@@ -19,7 +19,7 @@
  * wasm trap or a lost device drops the engine so the next call starts a fresh one.
  */
 
-import { formatLocalModelRef, localCatalogModel, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
+import { formatLocalModelRef, isLocalChatModel, localCatalogModel, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import {
   checkRecipe, EMBEDDER_CHAIN, embedderForHost, engineEmbeddingRevision, QWEN3_EMBEDDING, type EmbedRecipe,
 } from '@seanhogg/builderforce-memory/knowledge';
@@ -124,9 +124,15 @@ interface LiveEmbedEngine {
 }
 
 /** An unreadable record is reported. Only legacy engines could answer without stating a recipe. */
-async function embeddingContract(module: BfiModule, model: string): Promise<Omit<LiveEmbedEngine, 'engine'>> {
+async function embeddingContract(module: BfiModule, row: LocalCatalogModel): Promise<Omit<LiveEmbedEngine, 'engine'>> {
+  const { model } = row;
   const wasm = module.wasm === true;
-  const declared = [...EMBEDDER_CHAIN, QWEN3_EMBEDDING].find(link => link.engine === 'bfi' && link.model === model);
+  // Chat GGUFs outside the index defaults (e.g. Bonsai 1.7B) use the general
+  // recipe. Borrow its checks only. The loaded file and its identity stay the caller's.
+  // An embedding-only row must always have its own declaration.
+  const declared = [...EMBEDDER_CHAIN, QWEN3_EMBEDDING].find(link => link.engine === 'bfi' && link.model === model)
+    ?? (isLocalChatModel(row) ? EMBEDDER_CHAIN.find(link =>
+      link.engine === 'bfi' && link.engineKey === undefined && link.dimension === undefined) : undefined);
   if (!declared || (wasm && !declared.surfaces.includes('browser'))) {
     throw new Error(`bfi embed: no declared embedding recipe for ${model} on this host`);
   }
@@ -183,7 +189,7 @@ export function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder {
       const model = row();
       if ((await options.store.status(model.ref)) !== 'ready') throw new Error('bfi embed: the embedding model is not downloaded');
       const module = await options.loadBfi();
-      const contract = await embeddingContract(module, options.model);
+      const contract = await embeddingContract(module, model);
       const made = (await createWithinLimit(module, 'cpu', options.createTimeoutMs)) as unknown as BfiEmbedEngine;
       if (typeof made.embed !== 'function') {
         made.dispose?.();

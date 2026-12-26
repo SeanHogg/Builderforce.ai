@@ -74,6 +74,18 @@ describe('what an engine cut', () => {
 
 describe('the declared host recipe', () => {
   const states = (revision: string) => async () => ({ embedding: { revision, pooling: 'last-token', normalised: true } });
+  it('regression: a chat GGUF outside the index defaults uses general host checks and its own file', async () => {
+    const model = 'bonsai-1.7b-q1_0';
+    const open = vi.fn(async () => { throw new Error('file unavailable'); });
+    const missing = embedderOver(() => ({}), {}, open, model);
+    await expect(missing.embedder.embed(['a'])).rejects.toThrow('file unavailable');
+    expect(open).toHaveBeenCalledWith('local/bfi/' + model);
+    const run = (announced: string, answer: string) =>
+      embedderOver(() => ({ revision: answer }), { support: states(announced) }, undefined, model).embedder.embed(['a']);
+    await expect(run('r4', 'r4')).resolves.toMatchObject({ revision: 'r4', dimensions: 2 });
+    await expect(run('r4', 'r2')).rejects.toThrow(/changed its recipe/);
+    await expect(run('r4-web', 'r4-web')).rejects.toThrow(/not the declared one/);
+  });
   it('regression: Qwen still needs its own r3 entry on native hosts and is outside the browser chain', async () => {
     const qwen = (revision?: string, wasm = false, dimensions = 1024) => embedderOver(() => ({ revision: 'r3', dimensions }), {
       ...(wasm ? { wasm: true } : {}),
