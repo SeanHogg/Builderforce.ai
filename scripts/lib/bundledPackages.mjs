@@ -16,7 +16,7 @@ import { foldLineEndings } from './textHash.mjs';
 const SCOPED = /^(@[^/]+\/[^/]+|[^/]+)/;
 
 /** `…/node_modules/<name>/<rest>` split at the last node_modules; `null` for a path outside one. */
-function packagePath(file) {
+export function packagePath(file) {
   const path = file.replaceAll('\\', '/');
   const at = path.lastIndexOf('node_modules/');
   if (at === -1) return null;

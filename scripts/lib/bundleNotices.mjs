@@ -8,9 +8,10 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bundleContents } from './bundledPackages.mjs';
+import { bundleContents, packagePath } from './bundledPackages.mjs';
 import { fileInputs } from './bundleInputs.mjs';
 import { UNREAD_SOURCES } from './noticeChoices.mjs';
+import { nestedNotices } from './nestedNotices.mjs';
 import { ownContents } from './ownPackages.mjs';
 import { containedNotices, isOwnPackage, packageNotice, renderNotices } from './packageNotices.mjs';
 
@@ -22,6 +23,17 @@ export const portedFiles = (notice) => [...notice.matchAll(/^- (\S+)/gm)].map(([
 
 /** A built file of a linked package: without a source map only the package can say what is inside. */
 const PREBUILT = /[\\/]dist[\\/].*\.[cm]?js$/;
+
+/**
+ * A source of a linked package's map as a file: itself, or its package's manifest when that package is installed without
+ * its sources. `null`: neither. `undefined`: a private part of a package that is listed (UNREAD_SOURCES).
+ */
+function sourceOnDisk(source) {
+  if (existsSync(source)) return source;
+  const owner = packagePath(source);
+  if (owner && existsSync(join(owner.dir, 'package.json'))) return join(owner.dir, 'package.json');
+  return owner && UNREAD_SOURCES.some(({ folder }) => folder && owner.name.startsWith(folder)) ? undefined : null;
+}
 
 /** The bundled files that belong to this repository, as real paths: also the sources its own built packages were made of. */
 function workspaceFiles(metafiles, workingDir, repoRoot) {
@@ -42,8 +54,10 @@ function workspaceFiles(metafiles, workingDir, repoRoot) {
           continue;
         }
         const sources = (JSON.parse(readFileSync(`${file}.map`, 'utf8')).sources ?? []).map((source) => resolve(dirname(file), source));
-        for (const source of sources) if (inDependency(source) && !existsSync(source)) lost.add(`${relative(repoRoot, file)} contains ${source}, which is not installed, so its licence was not found`);
-        outputs[file] = { inputs: Object.fromEntries(sources.filter((source) => existsSync(source)).map((source) => [source, { bytesInOutput: 1 }])) };
+        const found = sources.map(sourceOnDisk);
+        const unknown = new Map(sources.filter((source, at) => found[at] === null && inDependency(source)).map((source) => [packagePath(source)?.name, source]));
+        for (const source of unknown.values()) lost.add(`${relative(repoRoot, file)} contains ${source}, which is not installed, so its licence was not found`);
+        outputs[file] = { inputs: Object.fromEntries(found.filter(Boolean).map((source) => [source, { bytesInOutput: 1 }])) };
       }
     }
   }
@@ -87,16 +101,18 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
     const unread = unrecognised.filter((source) => !UNREAD_SOURCES.some(({ name, prefix }) => source.startsWith(`${name}: ${prefix}`)));
     const named = results.flatMap(({ notice }) => notice ?? []);
     const contained = containedNotices(named);
+    const containedNames = new Set(contained.notices.map(({ name }) => name));
+    const nested = nestedNotices(outputs.flatMap((output) => Object.keys(output.inputs)).map((input) => realpathSync(resolve(workingDir, input))));
     const problems = [
-      ...inputs.flatMap((read) => read.problems), ...extra.problems, ...contained.problems, ...lost,
+      ...inputs.flatMap((read) => read.problems), ...extra.problems, ...contained.problems, ...nested.problems, ...lost,
       ...results.flatMap((result) => result.problems ?? []), ...inner.flatMap((part) => part.problems),
       ...unread.map((source) => `${source} names no package: read what it is, then add it to UNREAD_SOURCES in scripts/lib/noticeChoices.mjs`),
-      ...[...absent].map(([name, parent]) => `${name} is inside ${parent} but not installed, so its licence was not found`),
+      ...[...absent].filter(([name]) => !containedNames.has(name)).map(([name, parent]) => `${name} is inside ${parent} but not installed, so its licence was not found`),
     ];
     if (problems.length > 0) throw new Error(`Third-party notices of ${product}:\n  ${[...new Set(problems)].sort().join('\n  ')}`);
 
     const separate = named.filter(({ name }) => Object.hasOwn(elsewhere, name)).map(({ name }) => `\n${name}: its notices are in ${elsewhere[name]}.`);
-    const notices = [...extra.notices, ...inner.flatMap((part) => part.notices), ...contained.notices, ...named.filter(({ name }) => !Object.hasOwn(elsewhere, name))];
+    const notices = [...extra.notices, ...inner.flatMap((part) => part.notices), ...contained.notices, ...nested.notices, ...named.filter(({ name }) => !Object.hasOwn(elsewhere, name))];
     const rootNotice = readFileSync(join(repoRoot, NOTICES_FILE), 'utf8').replaceAll('\r\n', '\n').trim();
     const ported = new Set(portedFiles(rootNotice));
     if (files.some((file) => ported.has(relative(repoRoot, file).replaceAll('\\', '/')))) {

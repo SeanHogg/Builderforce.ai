@@ -180,3 +180,30 @@ test('regression: the webview writes the notices of its page and workers, and a 
   for (const name of reached) for (const [, next] of repo(`scripts/lib/${name}`).matchAll(/from '\.\/([\w.]+)'/g)) reached.add(next);
   assert.deepEqual(listed, [...reached].sort());
 });
+
+test('regression: a source an installed package does not publish counts as that package', () => {
+  // regression: brain-embedded's map names @babel/parser/src, which only Babel's repository has, and every build of it stopped.
+  put('packages/parsed/package.json', { name: '@seanhogg/parsed' });
+  put('packages/parsed/dist/index.js', '');
+  put('packages/parsed/dist/index.js.map', { sources: ['../../../node_modules/deep/src/a.ts', '../../../node_modules/deep/src/b.ts', '../../../node_modules/@babel/babel-helper-x/src/c.ts'] });
+  assert.ok(noticedPackages(run(['packages/parsed/dist/index.js'])).has('deep'));
+});
+
+test('regression: a package that is only inside another one is named by the table, for the version it was read in', () => {
+  // regression: mermaid's parser carries langium and chevrotain, which nobody installs, and Rovr's build stopped.
+  library('node_modules/@mermaid-js/parser', '@mermaid-js/parser', '1.2.1', { 'index.js.map': { sources: ['../../../node_modules/langium/lib/a.js'] } });
+  const names = noticedPackages(run(['node_modules/@mermaid-js/parser/index.js']));
+  for (const name of ['langium', 'chevrotain', 'vscode-uri', 'path-browserify']) assert.ok(names.has(name), name);
+  library('node_modules/@mermaid-js/parser', '@mermaid-js/parser', '9.9.9');
+  assert.throws(() => run(['node_modules/@mermaid-js/parser/index.js']), (error) => /says what 1\.2\.0 and 1\.2\.1 carries inside: look again/.test(error.message) && /langium is inside @mermaid-js\/parser but not installed/.test(error.message));
+});
+
+test('regression: a package in a folder of another one brings its licence, and stops the build when it declares one without a text', () => {
+  // regression: next/dist/compiled/react is React with its own LICENSE, and only next was named.
+  library('node_modules/outer', 'outer', '5.0.0', { 'compiled/inner/lib/a.js': '', 'esm/package.json': { type: 'module' }, 'esm/a.js': '', 'compiled/bare/b.js': '' });
+  put('node_modules/outer/compiled/inner/package.json', { name: 'inner', license: 'MIT' });
+  put('node_modules/outer/compiled/inner/LICENSE', 'MIT, Copyright Inner');
+  assert.match(run(['node_modules/outer/compiled/inner/lib/a.js', 'node_modules/outer/esm/a.js']), /^inner: https:\/\/www\.npmjs\.com\/package\/outer\n {2}Inside outer 5\.0\.0\.\n\nMIT, Copyright Inner$/m);
+  put('node_modules/outer/compiled/bare/package.json', { name: 'bare-inner', license: 'MIT' });
+  assert.throws(() => run(['node_modules/outer/compiled/bare/b.js']), /bare-inner, inside outer 5\.0\.0, declares MIT and carries no licence file/);
+});

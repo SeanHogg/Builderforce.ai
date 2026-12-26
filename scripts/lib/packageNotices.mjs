@@ -26,7 +26,7 @@ const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 export const tidy = (text) => foldLineEndings(text).replace(/^(?:[ \t]*\n)+|\s+$/g, '');
 
 /** The files of a package folder that carry a licence or a notice, also those in a LICENSES folder. */
-function legalFiles(dir) {
+export function legalFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
     if (LICENSE_DIR.test(name) && statSync(join(dir, name)).isDirectory()) return readdirSync(join(dir, name)).map((file) => `${name}/${file}`).filter((file) => statSync(join(dir, file)).isFile());
     return LICENSE_FILE.test(name) && statSync(join(dir, name)).isFile() ? [name] : [];
@@ -34,7 +34,7 @@ function legalFiles(dir) {
 }
 
 /** Those of them that are the package's licence: a NOTICE, a list of others' licences or an empty file is none. */
-const licenceFiles = (dir, names) => names.filter((name) => !THIRD_PARTY_FILE.test(basename(name)) && tidy(readFileSync(join(dir, name), 'utf8')) !== '');
+export const licenceFiles = (dir, names) => names.filter((name) => !THIRD_PARTY_FILE.test(basename(name)) && tidy(readFileSync(join(dir, name), 'utf8')) !== '');
 
 /** The licence a manifest declares, as one expression; `null` for none. The old forms are an object and a list. */
 export function declaredLicence({ license, licenses }) {
@@ -125,11 +125,16 @@ export function suppliedNotice(entry, { read = readSupplied } = {}) {
 export function containedNotices(notices, { contained = CONTAINED, read = readSupplied } = {}) {
   const found = { notices: [], problems: [] };
   for (const { name, version } of notices) {
-    for (const entry of contained.filter(({ inside }) => inside.name === name)) {
+    const entries = contained.filter(({ inside }) => inside.name === name);
+    const held = entries.filter(({ inside }) => inside.version === version);
+    if (entries.length > 0 && held.length === 0) {
+      const known = [...new Set(entries.map(({ inside }) => inside.version))].join(' and ');
+      found.problems.push(`${name} is ${version}; CONTAINED in scripts/lib/noticeChoices.mjs says what ${known} carries inside: look again`);
+    }
+    for (const entry of held) {
       const { notice, problems } = suppliedNotice(entry, { read });
       found.notices.push(notice);
       found.problems.push(...problems);
-      if (entry.inside.version !== version) found.problems.push(`${name} is ${version}; CONTAINED in scripts/lib/noticeChoices.mjs says what ${entry.inside.version} carries inside: look again`);
     }
   }
   return found;

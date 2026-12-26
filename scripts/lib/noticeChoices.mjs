@@ -52,6 +52,13 @@ export const CHOICES = [
   },
 ];
 
+/** A package whose texts were taken from what it published: `[noticeTexts file, sha256, path in the package]` each. */
+export function published(name, version, texts, remark) {
+  return { name, version, remark, texts: texts.map(([file, sha256, path]) => ({ file, url: `https://unpkg.com/${name}@${version}/${path}`, sha256 })) };
+}
+
+const LANGUAGE_SERVER = ['vscode-languageserver.txt', 'ec9ee83580841e8eb687aca9867f221503809ba6426c7f876ede17d91b9fcfd0', 'License.txt'];
+
 const raw = (repository, ref, path) => `https://github.com/${repository}/blob/${ref}/${path}`;
 
 /**
@@ -68,6 +75,11 @@ const raw = (repository, ref, path) => `https://github.com/${repository}/blob/${
  * @type {Supplied[]}
  */
 export const SUPPLIED = [
+  {
+    // drei's FaceLandmarker loads it. Rovr leaves it out (UNUSED_DREI_PARTS in clients/chrome/build.mjs).
+    name: '@mediapipe/tasks-vision', version: '0.10.17', remark: 'It declares Apache-2.0. MediaPipe has no tag v0.10.17; the text is the same in v0.10.15 and v0.10.18.',
+    texts: [{ file: 'mediapipe.txt', url: raw('google-ai-edge/mediapipe', 'v0.10.18', 'LICENSE'), sha256: '8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8' }],
+  },
   {
     name: '@react-three/fiber', version: '9.8.2',
     texts: [{ file: 'react-three-fiber.txt', url: raw('pmndrs/react-three-fiber', 'v9.8.2', 'LICENSE'), sha256: '9c35b5de7b7493a707fffe4eb23bd2f7f449153c1911f7c6eefb4e591fd5349a' }],
@@ -201,19 +213,41 @@ export const SUPPLIED = [
  * Source map entries outside their package that name no package, read by a person: the package's own sources, which lie
  * outside its published folder in its repository. Any other one stops the build.
  *
- * @type {Array<{ name: string, prefix: string }>}
+ * `folder`: the name such a source gets when a linked package's map points to it. No package of that name exists.
+ *
+ * @type {Array<{ name: string, prefix: string, folder?: string }>}
  */
 export const UNREAD_SOURCES = [
   { name: 'drizzle-orm', prefix: '../../../src/' },
+  // Private packages of Babel's repository, built into its parser under the same LICENSE.
+  { name: '@babel/parser', prefix: '../../babel-helper-', folder: '@babel/babel-helper-' },
+  // vscode-uri's own bundle, which langium brings in (CONTAINED).
+  { name: '@mermaid-js/parser', prefix: 'webpack://LIB/' },
 ];
 
 /**
  * What a package carries inside its own files without a source map or a word about it → the version of the package this
- * was read in. A new version of `inside` fails the build: look at what it was built from (its devDependencies) again.
+ * was read in. A new version of `inside` fails the build: look at what it was built from (its source maps, its
+ * devDependencies) again.
  *
  * @type {Array<Supplied & { inside: { name: string, version: string } }>}
  */
 export const CONTAINED = [
+  // Mermaid's parser: the versions stand in its source maps, except the last two (vscode-uri's bundle names only itself).
+  ...[['1.2.0', '4.2.0'], ['1.2.1', '4.2.1']].flatMap(([parser, langium]) => [
+    published('langium', langium, [['langium.txt', '599bf70b4e55f06250571d103dbd8441e0c47cb7f858c0147ca312ce38e9ef2a', 'LICENSE']]),
+    published('chevrotain-allstar', '0.3.1', [['chevrotain-allstar.txt', '61a510d06eccead56b802d9919e0575f0bbdd9dbdd35b886fb83e2ec391126e5', 'LICENSE']]),
+    ...['chevrotain', '@chevrotain/gast', '@chevrotain/regexp-to-ast', '@chevrotain/utils']
+      .map((name) => published(name, '11.1.2', [['apache-2.0.txt', 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30', 'LICENSE.txt']])),
+    ...[['vscode-jsonrpc', '8.2.0'], ['vscode-languageserver-types', '3.17.5'], ['vscode-languageserver-textdocument', '1.0.12']]
+      .map(([name, version]) => published(name, version, [LANGUAGE_SERVER, ['vscode-languageserver-ThirdPartyNotices.txt', 'a89123562fe364dc8e969e85614eb6c1f8452afe131d6e42bd1314bb2d092b04', 'thirdpartynotices.txt']])),
+    published('vscode-languageserver-protocol', '3.17.5', [LANGUAGE_SERVER, ['vscode-languageserver-protocol-ThirdPartyNotices.txt', '9265d27cf75775aa5ae19c5ba01846fb70ecd5121f8c39c81bef7e03f007072c', 'thirdpartynotices.txt']]),
+    published('vscode-uri', '3.1.0', [['vscode-uri.txt', 'c669138cb1eb01fbb745e8e460b291e4f2869c14a40061390b6095d845ed4c82', 'LICENSE.md']], 'Langium asks for ~3.1.0.'),
+    published('path-browserify', '1.0.1', [['path-browserify.txt', 'a22b9d5763f574e5db347c30acc0b33eaf4846767c03d2e27d012e864e79a824', 'LICENSE']], 'Inside vscode-uri, which asks for ^1.0.1.'),
+  ].map((entry) => ({ ...entry, inside: { name: '@mermaid-js/parser', version: parser } }))),
+  ...[['11.16.1', '4.1.1'], ['11.17.2', '4.3.0']].map(([mermaid, yaml]) => ({
+    ...published('js-yaml', yaml, [['js-yaml.txt', 'a07bc24468b9654ce76a547d47a2db282d07733b715db4c73a98bd63961f9550', 'LICENSE']]), inside: { name: 'mermaid', version: mermaid },
+  })),
   {
     name: 'pdfjs-dist', version: '6.4.299', inside: { name: 'unpdf', version: '1.9.1' }, remark: 'Built into unpdf 1.9.1, which names it as ~6.4.299.',
     texts: [{ file: 'pdfjs.txt', url: raw('mozilla/pdf.js', 'v6.4.299', 'LICENSE'), sha256: '0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594' }],

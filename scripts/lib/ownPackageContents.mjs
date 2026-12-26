@@ -1,3 +1,5 @@
+import { published } from './noticeChoices.mjs';
+
 /**
  * What is third-party inside our own published packages that carry no THIRD_PARTY_NOTICES yet, as data (`ownPackages.mjs`
  * applies it). One of two answers:
@@ -44,7 +46,7 @@ export const OWN_CONTENTS = [
   },
 ];
 
-/** A contained package whose text was taken from the published package itself. */
+/** A contained package with one licence file. */
 function part(name, version, file, sha256, path = 'LICENSE') {
-  return { name, version, texts: [{ file, url: `https://unpkg.com/${name}@${version}/${path}`, sha256 }] };
+  return published(name, version, [[file, sha256, path]]);
 }
