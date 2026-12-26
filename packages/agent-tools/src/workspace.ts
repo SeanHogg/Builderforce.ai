@@ -50,6 +50,8 @@ export interface SearchFound {
 
 /** The only thing a host writes. Paths are root-relative POSIX; "" is the root. */
 export interface WorkspaceFs {
+  /** Independent directory reads may overlap, including bounded read-ahead near a file cap. */
+  parallelList?: boolean;
   /** The immediate children of `dir` (one level; the provider walks). A missing or unreadable `dir` throws. */
   list(dir: string, opts: { signal?: AbortSignal }): AsyncIterable<WorkspaceEntry>;
   /** Read at most `maxBytes`; `truncated` says more remains. */

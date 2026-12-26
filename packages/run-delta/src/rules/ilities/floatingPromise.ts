@@ -10,18 +10,20 @@
  */
 
 import type { DeltaRule } from '../../contract.js';
-import { closeOf } from '../support/brackets.js';
-import { isJsPath, isTestPath, type TextView } from '../support/files.js';
+import { closeOf, levelClosesOf } from '../support/brackets.js';
+import { firstAtOrAfter, isJsPath, isTestPath, type TextView } from '../support/files.js';
 import { stateSides, type Hit } from '../support/stateRule.js';
-import { chainEnd, glued, statementStart, startsStatement, topLevelArgs } from '../support/statements.js';
+import { chainEnd, glued, occursIn, statementStart, startsStatement } from '../support/statements.js';
 
 /** Statements that are not a bare promise expression. */
 const NOT_EXPRESSION = /(?:await|return|yield|void|const|let|var|throw|export|import|if|for|while|switch|case|default|else|do|try|catch|finally|function|class|async|new|delete|typeof|type|interface|enum|declare|abstract|private|public|protected|static|readonly|get|set|module|namespace)\b/y;
-const ASSIGNMENT = /^[\w$.[\]\s]*(?:\?\?|&&|\|\||[^=!<>])=(?![=>])/;
+const ASSIGNMENT = /[\w$.[\]\s]*(?:\?\?|&&|\|\||[^=!<>])=(?![=>])/y;
 /** `key: value` — an object property (or a label), never `a ? b : c` at statement start. */
-const PROPERTY = /^(?:[\w$]+|'[^']*'|"[^"]*"|\[[^\]]*\])\s*:(?!:)/;
+const PROPERTY = /(?:[\w$]+|'[^']*'|"[^"]*"|\[[^\]]*\])\s*:(?!:)/y;
+const FETCH = /fetch\s*\(/y;
 
 const THEN = /\.\s*then\s*\(/g;
+const CATCH = /\.\s*catch\s*\(/g;
 const FOLLOWED_BY_CALL = /\s*\(/y;
 
 /**
@@ -45,15 +47,29 @@ function candidates(bare: string): number[] {
     return out.sort((a, b) => a - b);
 }
 
+// A strictly matched call has strictly matched children. Jump over each child so
+// nested callbacks cost one scan in total. Like topLevelArgs, count an empty
+// argument before a comma, but not the empty tail after a trailing comma.
+function hasSecondArgument(view: TextView, open: number, close: number): boolean {
+    let comma = false;
+    for (let i = open + 1; i < close; i++) {
+        const ch = view.bare[i]!;
+        if (comma && !/\s/.test(ch)) return true;
+        if (ch === ',') comma = true;
+        else if (ch === '(' || ch === '[' || ch === '{') i = closeOf(view, i);
+    }
+    return false;
+}
+
 /** Whether some `.then(` of the statement `[s, e)` passes a rejection handler (a second argument). */
 function thenHandles(view: TextView, s: number, e: number): boolean {
     const { bare } = view;
-    THEN.lastIndex = s;
-    for (let m = THEN.exec(bare); m && m.index < e; m = THEN.exec(bare)) {
+    const handling = view.memo('floatingPromise:handling', () => [...bare.matchAll(THEN)].filter((m) => {
         const open = m.index + m[0].length - 1, close = closeOf(view, open);
-        if (close > 0 && topLevelArgs(bare, open, close).length >= 2) return true;
-    }
-    return false;
+        return close > 0 && hasSecondArgument(view, open, close);
+    }).map((m) => ({ offset: m.index })));
+    const first = handling[firstAtOrAfter(handling, s)];
+    return first !== undefined && first.offset < e;
 }
 
 function hitsOf(view: TextView): Hit[] {
@@ -68,12 +84,14 @@ function hitsOf(view: TextView): Hit[] {
         seen.add(s);
         NOT_EXPRESSION.lastIndex = s;
         if (NOT_EXPRESSION.test(bare)) continue;
-        const e = chainEnd(bare, s);
-        const stmt = bare.slice(s, e);
-        if (ASSIGNMENT.test(stmt) || PROPERTY.test(stmt)) continue;
-        const key = /^fetch\s*\(/.test(stmt) ? 'fetch'
-            : /\.\s*then\s*\(/.test(stmt) && !/\.\s*catch\s*\(/.test(stmt) && !thenHandles(view, s, e) ? 'then' : undefined;
-        if (key) hits.push({ offset: s, length: Math.min(stmt.length, 120), key });
+        const e = chainEnd(bare, s, levelClosesOf(view));
+        // A statement running to the end of the file is matched in place: no copy of the rest of the file for each one.
+        const [text, from] = e === bare.length ? [bare, s] : [bare.slice(s, e), 0];
+        const opensWith = (re: RegExp): boolean => { re.lastIndex = from; return re.test(text); };
+        if (opensWith(ASSIGNMENT) || opensWith(PROPERTY)) continue;
+        const key = opensWith(FETCH) ? 'fetch'
+            : occursIn(view, THEN, s, e) && !occursIn(view, CATCH, s, e) && !thenHandles(view, s, e) ? 'then' : undefined;
+        if (key) hits.push({ offset: s, length: Math.min(e - s, 120), key });
     }
     return hits;
 }

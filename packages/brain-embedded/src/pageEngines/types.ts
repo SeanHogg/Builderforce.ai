@@ -10,6 +10,7 @@
  */
 
 import type { LocalRuntimeId, LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
+import { LOCAL_ENGINE_FAILURE_LABEL } from '../localEngineFailure';
 import { reportPageEngineFailure } from './engineFailure';
 
 /** The request as the streamer sends it: OpenAI `chat.completions` JSON. Gateway-only
@@ -71,6 +72,20 @@ export class PageEngineError extends Error {
     this.status = status;
     this.code = code;
   }
+}
+
+/** Keep the same status and runtime code across local and remote chat transports. */
+export function chatFailure(runtime: LocalRuntimeId, error: unknown): PageEngineError {
+  if (error instanceof PageEngineError) return error;
+  reportPageEngineFailure(runtime, 'chat', error);
+  return new PageEngineError(500, runtime + '_engine_failed', errorMessage(error));
+}
+
+/** Transcripts keep only the message. Preserve the codes the banner can translate,
+ *  leaving unrecognized engine details verbatim alongside the structured code. */
+export function codedMessage(e: PageEngineError): string {
+  if (!Object.hasOwn(LOCAL_ENGINE_FAILURE_LABEL, e.code) || e.message.includes(e.code)) return e.message;
+  return e.code + ': ' + e.message;
 }
 
 /** What an aborted request rejects with — re-thrown, never answered with a status. */

@@ -38,6 +38,8 @@ export interface CellReport {
   surface: string;
   repeats: number;
   stages: StageSample[];
+  /** Milliseconds per observed call across repeats. Unlabelled spans only contribute to stage totals. */
+  dispatchByTool?: Array<Distribution & { tool: string; calls: number; totalMs: number }>;
   endToEndMs: Distribution;
   overheadMs: Distribution;
   /** First-token p50/p95, only when every repeat that stamped one did so on the same clock (never pooled across clocks). */
@@ -60,6 +62,8 @@ export interface CellReport {
   userStopMs?: Distribution;
   /** Turns whose masked request hash changed from the recorded one; turns with no recorded hash. */
   drift: { changed: number; unrecorded: number };
+  /** Current repeats against the first run. Historical cassette coverage is independent. */
+  repeatChecks?: ReturnType<typeof compareRepeats>;
   /** Informational (D8 §2.5): how many engineering standards failed in any repeat's ledger; absent when no repeat carried one. */
   standardsFails?: number;
   /** The ids behind {@link standardsFails}, first-seen order; present exactly when it is. */
@@ -123,6 +127,20 @@ export function stageSamples(runs: readonly BenchRun[]): StageSample[] {
   return [...byKey.values()]
     .map(({ turnRatios, callRatios, ...s }): StageSample => ({ ...s, ...dist(s.samples), perTurnP50: percentile(turnRatios, 50), perCallP50: percentile(callRatios, 50) }))
     .sort((a, b) => order(a) - order(b) || (a.operation ?? "").localeCompare(b.operation ?? ""));
+}
+
+export function dispatchByTool(runs: readonly BenchRun[]) {
+  const samples = new Map<string, number[]>();
+  for (const run of runs) for (const m of run.workflow) {
+    if (m.stage !== "dispatch" || m.operation || m.status === "running" || !m.tool
+      || m.durationMs === undefined || !Number.isFinite(m.durationMs) || m.durationMs < 0) continue;
+    const values = samples.get(m.tool);
+    if (values) values.push(m.durationMs);
+    else samples.set(m.tool, [m.durationMs]);
+  }
+  return Array.from(samples, ([tool, values]) => ({
+    tool, calls: values.length, totalMs: values.reduce((a, b) => a + b, 0), ...dist(values),
+  })).sort((a, b) => b.totalMs - a.totalMs || a.tool.localeCompare(b.tool));
 }
 
 export function wasteOf(run: BenchRun): WasteCounters {
@@ -199,6 +217,8 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
     surface: first.surface,
     repeats: runs.length,
     stages: stageSamples(runs),
+    dispatchByTool: dispatchByTool(runs),
+    ...(records.length > 1 ? { repeatChecks: compareRepeats(records) } : {}),
     ...catalogCache(runs),
     endToEndMs: dist(runs.map((r) => r.endToEndMs)),
     overheadMs: dist(runs.map((r) => Math.max(0, r.endToEndMs - (r.modelMs ?? 0)))),
@@ -222,6 +242,28 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
     ...cellEfficiency(runs),
     compute: cellCompute(runs),
     errors: runs.flatMap((r) => (r.error ? [r.error] : [])),
+  };
+}
+
+/** Compare by lane and ordinal so interleaved children do not manufacture drift.
+ * Only counts enter the report, never answer text, request bodies or hashes. */
+function compareRepeats(records: readonly BenchRecord[]) {
+  const first = records[0]!;
+  const reference = new Map(first.drift.map(d => [d.turn, d.hash]));
+  let requestDifferences = 0, answerDifferences = 0, verificationDifferences = 0;
+  let requests = false, verified = false;
+  for (let i = 1; i < records.length; i++) {
+    const { run, drift } = records[i]!;
+    requests ||= first.drift.length > 0 || drift.length > 0;
+    verified ||= first.run.verified !== undefined || run.verified !== undefined;
+    if (drift.length !== reference.size || drift.some(d => reference.get(d.turn) !== d.hash) || new Set(drift.map(d => d.turn)).size !== reference.size) requestDifferences++;
+    if (run.outcomeText !== first.run.outcomeText) answerDifferences++;
+    if (run.verified !== first.run.verified) verificationDifferences++;
+  }
+  return {
+    comparisons: records.length - 1, answerDifferences,
+    ...(requests ? { requestDifferences } : {}),
+    ...(verified ? { verificationDifferences } : {}),
   };
 }
 

@@ -84,10 +84,20 @@ describe('pageEnginesFetch', () => {
     expect(await res.json()).toEqual({ error: { code: 'model_not_downloaded', message: 'model_not_downloaded' } });
   });
 
+  it.each([
+    ['context_too_large', 'prompt exceeds the window'],
+    ['context_exceeded', 'context_exceeded: prompt exceeds the window'],
+  ])('regression: a refusal preserves its code and prefixes only translatable messages (%s)', async (code, message) => {
+    const engine = fakeEngine(async () => { throw new PageEngineError(413, code, 'prompt exceeds the window'); });
+    const res = await pageEnginesFetch([engine])(CHAT_URL, post(msg));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: { code, message } });
+  });
+
   it('answers a failure on the first pull as a 500 named for the runtime', async () => {
     const res = await pageEnginesFetch([fakeEngine(async () => chunks([], new Error('gpu lost')))])(CHAT_URL, post(msg));
     expect(res.status).toBe(500);
-    expect(await res.json()).toMatchObject({ error: { code: 'webllm_engine_failed', message: 'gpu lost' } });
+    expect(await res.json()).toMatchObject({ error: { code: 'webllm_engine_failed', message: 'webllm_engine_failed: gpu lost' } });
   });
 
   it('refuses a body that is not JSON', async () => {
@@ -103,7 +113,7 @@ describe('pageEnginesFetch', () => {
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain('"content":"Hel"');
-    expect(body).toContain('"error":{"message":"device lost"}');
+    expect(body).toContain('"error":{"code":"webllm_engine_failed","message":"webllm_engine_failed: device lost"}');
   });
 
   it('re-throws an abort instead of answering it', async () => {

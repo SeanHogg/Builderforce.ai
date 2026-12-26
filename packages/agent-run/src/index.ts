@@ -180,6 +180,7 @@ export { packForModelHandoff, type HandoffAccessor, type ModelHandoffInput, type
 // The compaction primitives a surface sizes its own budgets with (the cost-loop session, the gateway summarizer).
 export {
   OBSERVATION_MASK_TURNS,
+  compactOwnedMessages,
   compactMessages,
   compactionBudget,
   compactionSummaryRequest,

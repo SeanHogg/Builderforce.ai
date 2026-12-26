@@ -140,6 +140,8 @@ export async function readRepoGraph(
         onScope?(scope: { files: number; listingTruncated: boolean }): void;
         /** What the held index is kept per (default `caps.repoRead`): a caller that wraps the read per call names the stable one it wraps. */
         indexKey?: object;
+        /** Charge successful reads in listing order, regardless of completion order. */
+        byteBudget?: { maxTotalBytes: number; maxFileBytes: number; size(content: string): number; onLimit(): void };
     },
     signal?: AbortSignal,
 ): Promise<SerializedRepoGraphShape | null> {
@@ -158,22 +160,41 @@ export async function readRepoGraph(
     const tally = new GraphReadTally();
     const paths = all.filter((p) => !isSkippedPath(p) && port.accepts(p, 0) && !ignored(rootRel(p)));
     deps.onScope?.({ files: paths.length, listingTruncated: !!listed.truncated });
-    // No file-count cap: files are read in bounded concurrent batches and fed to the builder as they arrive,
+    // Files are read in bounded concurrent batches and fed to the builder in listing order,
     // which keeps only what it parsed (imports, symbols), so memory follows the graph, not the source.
     deps.progress?.plan(paths.length);
     // Opened only now, right before the try that closes it: nothing between the two can throw and leave the pass open.
     const builder = graphBuild(port, deps.indexKey ?? read, prefix);
+    const budget = deps.byteBudget;
+    let remaining = budget?.maxTotalBytes ?? Infinity;
     try {
         for (let i = 0; i < paths.length; i += READ_BATCH) {
             if (signal?.aborted) return null;
+            if (budget && remaining === 0) {
+                budget.onLimit();
+                if (deps.onReads) for (const path of paths.slice(i)) tally.skip(rootRel(path), 'too-large');
+                break;
+            }
             const batch = await Promise.all(paths.slice(i, i + READ_BATCH).map((p) => read.readFile(p).catch(() => undefined)));
             batch.forEach((file, j) => {
                 const path = rootRel(paths[i + j]!);
                 if (!file?.ok || typeof file.content !== 'string') tally.skip(path, 'unreadable');
-                else if (file.truncated || file.content.length > MAX_GRAPH_FILE_BYTES) tally.skip(path, 'too-large');
-                // The listing is scope-relative to the workspace, exactly as the analyzers' paths are.
-                else if (builder.addFile(paths[i + j]!, file.content)) tally.read(path);
-                else tally.skip(path, 'unsupported');
+                else if (file.truncated || file.content.length > MAX_GRAPH_FILE_BYTES) {
+                    budget?.onLimit();
+                    tally.skip(path, 'too-large');
+                }
+                else {
+                    if (budget) {
+                        const size = budget.size(file.content);
+                        if (size > budget.maxFileBytes || size > remaining) {
+                            budget.onLimit();
+                            return tally.skip(path, 'too-large');
+                        }
+                        remaining -= size;
+                    }
+                    if (builder.addFile(paths[i + j]!, file.content)) tally.read(path);
+                    else tally.skip(path, 'unsupported');
+                }
             });
             deps.progress?.filesRead(batch.length, rootRel(paths[i + batch.length - 1]!));
         }

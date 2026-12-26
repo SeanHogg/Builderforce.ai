@@ -114,6 +114,8 @@ export function renderMarkdown(report: BenchReport, findings: readonly Consisten
   ];
   for (const c of report.cells) {
     parts.push("", `## ${c.promptId} · ${c.surface}`, "", stageTable(c));
+    const checks = c.repeatChecks;
+    if (checks) parts.push("", `Differences from the first run over ${checks.comparisons} repeats · requests ${checks.requestDifferences ?? "unmeasured"} · exact answer ${checks.answerDifferences} · verification ${checks.verificationDifferences ?? "unmeasured"}`);
     if (c.finishTurnsAvoided) parts.push("", `Model turns avoided at finish (p50 / p95) · ${ms(c.finishTurnsAvoided)}`);
     const cache = c.catalogCache;
     if (cache) parts.push("", `Tool catalog p50 / p95 ms · ${cache.hits} hits (${ms(cache.hitMs)}) · ${cache.misses} misses (${ms(cache.missMs)})`);

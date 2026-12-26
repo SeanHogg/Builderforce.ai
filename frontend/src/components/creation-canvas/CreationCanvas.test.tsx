@@ -1684,15 +1684,31 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.queryByRole('button', { name: 'Copy diagnostics' })).toBeNull();
   });
 
+  function openAccessibleOutline() {
+    openBoardMenu();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Accessible canvas outline' })[0]!);
+  }
+
+  it('regression: focusing a World card dismisses the outline without covering the board with settings', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="world-outline-focus-test" persistence="local" />);
+    await screen.findByTestId('agent-world-surface');
+    openAccessibleOutline();
+    fireEvent.click(await screen.findByRole('button', { name: 'Focus Campaign landing page' }));
+    expect(screen.queryByRole('complementary', { name: 'Accessible canvas outline' })).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('Campaign landing page')).not.toBeInTheDocument();
+    const fit = await screen.findByRole('button', { name: 'Fit canvas to view' });
+    expect(screen.getByTestId('agent-world-object-bar')).toContainElement(fit);
+  });
+
   it('opens and closes the accessible outline from the canvas command rail', () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="accessible-graph-test" persistence="local" />);
+    // A hosted flat board keeps the outline beside the card settings.
+    render(<CreationCanvas initialSurface="graph" hostSurfaces={{ graph: <div /> }} sessionId="accessible-graph-test" persistence="local" />);
 
     // The outline is off the board until asked for, and reachable from the same place as
     // zoom/fit rather than floating permanently over the canvas — which is the board
     // sheet now, since reading the board differently is not a stage of the arc.
     expect(screen.queryByRole('complementary', { name: 'Accessible canvas outline' })).not.toBeInTheDocument();
-    openBoardMenu();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Accessible canvas outline' })[0]!);
+    openAccessibleOutline();
 
     expect(screen.getByRole('complementary', { name: 'Accessible canvas outline' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Focus Fall campaign workflow' })).toBeInTheDocument();

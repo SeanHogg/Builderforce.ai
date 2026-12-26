@@ -31,6 +31,23 @@ export function bracketPairs(bare: string): BracketPairs {
     return pairs;
 }
 
+/**
+ * Opener → the closer that brings the depth back to where it was, whatever its kind; -1 if none. For `bare` text, computed
+ * once: what a scan that only COUNTS brackets (`chainEnd`, `statementTailEnd`) would find.
+ */
+export function levelClosesOf(view: TextView): BracketPairs {
+    return view.memo('levelCloses:bare', () => {
+        const { bare } = view, closes = new Int32Array(bare.length).fill(-1), open: number[] = [];
+        for (let i = 0; i < bare.length; i++) {
+            const code = bare.charCodeAt(i);
+            if (code === OPENS[0] || code === OPENS[1] || code === OPENS[2]) { open.push(i); continue; }
+            const at = openerOf(code) === 0 ? undefined : open.pop();
+            if (at !== undefined) closes[at] = i;
+        }
+        return closes;
+    });
+}
+
 /** {@link bracketPairs} of a view's `structure`, computed once. */
 export function bracketsOf(view: TextView): BracketPairs {
     return view.memo('bracketPairs', () => bracketPairs(view.structure));

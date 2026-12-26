@@ -37,7 +37,6 @@ async function openingStatements(prompt: BenchPrompt): Promise<Record<string, st
   }) as typeof pg.query);
   const run = await cloudBenchDriver(benchDatabase).start(prompt, scriptedBenchModel(), new AbortController().signal);
   expect(run.error).toBeUndefined();
-  (await import('node:fs')).appendFileSync('C:/tmp/bf-verify-080/baseline.txt', JSON.stringify(sent, (key, value) => Array.isArray(value) ? value.map(sql => sql.split(' from ')[1]?.split(' ')[0] ?? 'other') : value) + '\n');
   return sent;
 }
 
@@ -47,6 +46,8 @@ describe('regression: opening a cloud run reads the execution and its ticket onc
   it('model setup of a model-bound run reads neither row again', async () => {
     const sent = await openingStatements(BENCH_READ_ONLY_PROMPT);
     expect(readsOf('executions', sent.host_policy_gates!)).toHaveLength(1);
+    expect(readsOf('tasks', sent.host_policy_gates!)).toHaveLength(0);
+    expect(readsOf('executions', sent.host_identity_bind!)).toHaveLength(0);
     expect(sent.host_model_setup!.length).toBeGreaterThan(0);
     expect(readsOf('executions', sent.host_model_setup!)).toHaveLength(0);
     expect(readsOf('tasks', sent.host_model_setup!)).toHaveLength(0);
@@ -55,6 +56,8 @@ describe('regression: opening a cloud run reads the execution and its ticket onc
   it('nor does a greeting\'s', async () => {
     const sent = await openingStatements({ ...BENCH_READ_ONLY_PROMPT, id: 'greeting', prompt: 'Hello!' });
     expect(readsOf('executions', sent.host_policy_gates!)).toHaveLength(1);
+    expect(readsOf('tasks', sent.host_policy_gates!)).toHaveLength(0);
+    expect(readsOf('executions', sent.host_identity_bind!)).toHaveLength(0);
     expect(sent.host_model_setup!.length).toBeGreaterThan(0);
     expect(readsOf('executions', sent.host_model_setup!)).toHaveLength(0);
   }, 180_000);

@@ -4,6 +4,8 @@ import { DEFAULT_REGISTRIES } from '../registry/defaults.js';
 import { facts } from '../testing/fixturePorts.js';
 import { startWorkCounter, type WorkCounter } from '../testing/workCount.js';
 import { a11yViolation } from './ilities/a11yViolation.js';
+import { floatingPromise } from './ilities/floatingPromise.js';
+import { unboundedQuery } from './performance/unboundedQuery.js';
 import { catchSwallowed } from './ilities/catchSwallowed.js';
 import { routeSchemaChanged } from './ilities/routeSchemaChanged.js';
 import { nestedIteration } from './performance/nestedIteration.js';
@@ -24,7 +26,7 @@ let counter: WorkCounter;
 beforeAll(async () => { counter = await startWorkCounter(); });
 afterAll(() => counter.stop());
 
-type Unit = (k: number, after: boolean) => string;
+type Unit = (k: number, after: boolean, size: number) => string;
 
 /** One block of a file every rule here has something to read in: a component, two loops and a guarded route. */
 const everyRule: Unit = (k, after) => [
@@ -47,7 +49,7 @@ async function growth(work: (n: number) => () => void): Promise<number> {
 
 const derive = (rule: DeltaRule, unit: Unit) => (n: number): (() => void) => {
     const path = 'src/panels.tsx';
-    const side = (after: boolean) => new Map([[path, { path, text: Array.from({ length: n }, (_, k) => unit(k, after)).join('') }]]);
+    const side = (after: boolean) => new Map([[path, { path, text: Array.from({ length: n }, (_, k) => unit(k, after, n)).join('') }]]);
     const before = side(false), after = side(true);
     return () => {
         const out = rule.derive({
@@ -64,6 +66,17 @@ describe('rule work grows with the input, counted', () => {
             expect(await growth(derive(rule, everyRule))).toBeLessThan(LIMIT);
         }, 120_000);
 
+    it.each([
+        ['unclosed fetch', floatingPromise, () => 'fetch(a;\n'],
+        ['unclosed select', unboundedQuery, () => 'db.select().from(t).where(a;\n'],
+        ['unclosed SQL tail', unboundedQuery, () => "db.raw('SELECT * FROM t').where(a(b;\n"],
+        ['nested handlers', floatingPromise, (k: number, _after: boolean, n: number) =>
+            (k === 0 ? 'p.then(x);' : '') + 'p.then(' + (k === n - 1 ? 'v' + ',fail)'.repeat(n) + ';' : '')],
+    ] as const)('regression: %s statements share the scan', async (_name, rule, unit) => {
+        const ratio = await growth(derive(rule, unit));
+        expect(ratio).toBeLessThan(LIMIT);
+    }, 120_000);
+
     it('regression: a route reads the middleware covering its path, not every `.use` before it', async () => {
         const guarded: Unit = (k, after) =>
             `app.use('/v1/g${k}/*', requireAuth);\napp.get('/v1/g${k}/one', validator('query', z.${after ? 'any' : 'string'}()), show);\n`;
@@ -74,7 +87,7 @@ describe('rule work grows with the input, counted', () => {
         'regression: %s: brackets nothing closes are not each searched for to the end of the file', async (_id, rule) => {
             // The first block gives every rule something to find; no later one closes its calls or its `catch`.
             const unclosed: Unit = (k, after) => (k === 0
-                ? `${everyRule(1, after)}switch (n.kind) { case 'a': case 'b': case 'c': }\ntry { go(); } catch {}\nexec(req.body.cmd);\n`
+                ? `${everyRule(1, after, 1)}switch (n.kind) { case 'a': case 'b': case 'c': }\ntry { go(); } catch {}\nexec(req.body.cmd);\n`
                 : `app.use('/v1/u${k}/*', requireAuth;\napp.get('/v1/u${k}', show;\nuseEffect(() => go;\nswitch (n.kind;\nexec(req.body.cmd;\ntry { go(); } catch {\n`);
             expect(await growth(derive(rule, unclosed))).toBeLessThan(LIMIT);
         }, 120_000);

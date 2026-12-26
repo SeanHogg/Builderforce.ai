@@ -357,13 +357,13 @@ export async function runSubmitterLimitsExempt(
  *
  *  `submittedBy` is the run's `executions.submitted_by`; omit it for a path with no
  *  execution row and the run resolves as non-superadmin, which is the safe default.
- *  `known.limitsExempt` is the submitter's exemption when the caller already read it
- *  (`runSubmitterLimitsExempt`, the cloud run host) — it is then not read again here. */
+ *  The host can pass its in-flight submitter lookup. Resolve the independent tenant
+ *  plan alongside it and wait for both before deciding entitlement or funding. */
 export async function resolveCloudRouting(
   env: Env,
   tenantId: number,
   submittedBy?: string | null,
-  known?: { limitsExempt?: boolean },
+  known?: { limitsExempt?: boolean | Promise<boolean> },
 ): Promise<CloudRouting> {
   try {
     // `resolveIsSuperadmin` no-ops (and issues no query) for a null/machine subject,

@@ -137,7 +137,7 @@ export async function completeTurn(
   // The brief and the sections were made once for this step in `beforeTurn` (the spend hold was sized to them); a turn the kernel
   // hooks did not prepare makes them here.
   const { brief, sections, rendered } = made?.extras ?? await turnExtras(input, state, hooks, pctx, made?.tail);
-  const fields = hooks.model.turnFields?.(mctx);
+  const fields = hooks.model.turnFields?.(mctx, decision);
   const reasoning = hooks.guards.reasoning?.(pctx);
 
   // What the turn asks of the transport: the decision's role, strictness and exclusions, then the
@@ -260,7 +260,9 @@ export async function completeTurn(
 export async function dispatchCall(input: RunAgentInput, state: RunState, call: ParsedToolCall, watch: InterruptWatch, facts: TurnFacts = { refused: false }, step: number = state.step): Promise<LoopDispatchResult> {
   const invoke = () => dispatchCallCore(input, state, call, watch, facts, step);
   const verdict = (result: LoopDispatchResult) => result.isError || (result.data as { ok?: unknown } | null)?.ok === false ? 'failed' as const : 'completed' as const;
-  return measureWorkflow(input.ports.events, workflowScope(input, step), 'dispatch', () => isSpawnTool(call.name)
+  const scope = workflowScope(input, step);
+  scope.tool = call.name;
+  return measureWorkflow(input.ports.events, scope, 'dispatch', () => isSpawnTool(call.name)
     ? measureWorkflow(input.ports.events, workflowScope(input, step), 'spawn', invoke, verdict, input.signal)
     : invoke(), verdict, input.signal);
 }
