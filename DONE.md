@@ -1,3 +1,7 @@
+## Resolved 2026-12-26 — Editor translations
+
+- Removed 100 unused messages per editor language. All 1,676 translation calls resolve and the five catalogs agree on placeholders.
+
 ## Resolved 2026-12-26 — Account knowledge migration test uses the Node URL type
 
 The migration fixture passes a Node URL to readFileSync so the API type check uses matching filesystem and URL declarations.

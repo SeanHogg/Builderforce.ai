@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.334]
+
+- Removed 100 unused messages from each of the five editor translation catalogs.
+
 ## [2026.11.333]
 
 - Model Studio warns when a dataset split leaves no training or evaluation rows. Add examples from independent groups and rebuild.
