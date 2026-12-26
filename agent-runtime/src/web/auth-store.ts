@@ -50,25 +50,33 @@ export function readCredsJsonRaw(filePath: string): string | null {
   }
 }
 
+/**
+ * The creds in `filePath`, or null when there are none to use. A file that does not parse is reported and counts
+ * as none.
+ */
+function readUsableCreds(filePath: string): string | null {
+  const raw = readCredsJsonRaw(filePath);
+  if (!raw) {
+    return null;
+  }
+  try {
+    JSON.parse(raw);
+    return raw;
+  } catch (err) {
+    logCaughtError("web", err, "warn", `read WhatsApp ${path.basename(filePath)}`);
+    return null;
+  }
+}
+
 export function maybeRestoreCredsFromBackup(authDir: string): void {
   const logger = getChildLogger({ module: "web-session" });
   try {
     const credsPath = resolveWebCredsPath(authDir);
     const backupPath = resolveWebCredsBackupPath(authDir);
-    const raw = readCredsJsonRaw(credsPath);
-    if (raw) {
-      // Validate that creds.json is parseable.
-      JSON.parse(raw);
+    if (readUsableCreds(credsPath) || !readUsableCreds(backupPath)) {
       return;
     }
 
-    const backupRaw = readCredsJsonRaw(backupPath);
-    if (!backupRaw) {
-      return;
-    }
-
-    // Ensure backup is parseable before restoring.
-    JSON.parse(backupRaw);
     fsSync.copyFileSync(backupPath, credsPath);
     try {
       fsSync.chmodSync(credsPath, 0o600);
@@ -103,19 +111,15 @@ export async function webAuthExists(authDir: string = resolveDefaultWebAuthDir()
   }
 }
 
-async function clearLegacyBaileysAuthState(authDir: string) {
+/** Every file of a WhatsApp login in `authDir`, readable or not. */
+async function listAuthFiles(authDir: string): Promise<string[]> {
+  if (!fsSync.existsSync(authDir)) {
+    return [];
+  }
   const entries = await fs.readdir(authDir, { withFileTypes: true });
-  await Promise.all(
-    entries.map(async (entry) => {
-      if (!entry.isFile()) {
-        return;
-      }
-      if (!isLegacyWhatsAppAuthFile(entry.name)) {
-        return;
-      }
-      await fs.rm(path.join(authDir, entry.name), { force: true });
-    }),
-  );
+  return entries
+    .filter((entry) => entry.isFile() && isLegacyWhatsAppAuthFile(entry.name))
+    .map((entry) => path.join(authDir, entry.name));
 }
 
 export async function logoutWeb(params: {
@@ -125,13 +129,14 @@ export async function logoutWeb(params: {
 }) {
   const runtime = params.runtime ?? defaultRuntime;
   const resolvedAuthDir = resolveUserPath(params.authDir ?? resolveDefaultWebAuthDir());
-  const exists = await webAuthExists(resolvedAuthDir);
-  if (!exists) {
+  // Not `webAuthExists`: a damaged login has to go too, or the next login resumes it from its backup.
+  const authFiles = await listAuthFiles(resolvedAuthDir);
+  if (authFiles.length === 0) {
     runtime.log(info("No WhatsApp Web session found; nothing to delete."));
     return false;
   }
   if (params.isLegacyAuthDir) {
-    await clearLegacyBaileysAuthState(resolvedAuthDir);
+    await Promise.all(authFiles.map((file) => fs.rm(file, { force: true })));
   } else {
     await fs.rm(resolvedAuthDir, { recursive: true, force: true });
   }

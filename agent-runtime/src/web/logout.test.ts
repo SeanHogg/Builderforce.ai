@@ -14,10 +14,11 @@ describe("web logout", () => {
   let fixtureRoot = "";
   let caseId = 0;
   let logoutWeb: typeof import("./auth-store.js").logoutWeb;
+  let webAuthExists: typeof import("./auth-store.js").webAuthExists;
 
   beforeAll(async () => {
     fixtureRoot = await fsPromises.mkdtemp(path.join(os.tmpdir(), "builderforce-test-web-logout-"));
-    ({ logoutWeb } = await import("./auth-store.js"));
+    ({ logoutWeb, webAuthExists } = await import("./auth-store.js"));
   });
 
   afterAll(async () => {
@@ -90,5 +91,43 @@ describe("web logout", () => {
     await logoutWeb({ authDir: credsDir, isLegacyAuthDir: true, runtime: runtime as never });
 
     expect(fs.readdirSync(credsDir).toSorted()).toEqual(keep.toSorted());
+  });
+
+  // Baileys reads creds.json.bak when creds.json is damaged, and refuses to start when both are.
+  for (const [name, backup] of [
+    ["with a good backup", '{"me":{"id":"1@s.whatsapp.net"}}'],
+    ["with a damaged backup", '{"me":'],
+  ] as const) {
+    const writeDamagedLogin = async () => {
+      const dir = await makeCaseDir();
+      fs.writeFileSync(path.join(dir, "creds.json"), '{"me":');
+      fs.writeFileSync(path.join(dir, "creds.json.bak"), backup);
+      fs.writeFileSync(path.join(dir, "session-123.0.json"), "{}");
+      return dir;
+    };
+
+    it(`regression: a damaged creds.json ${name} is removed from an account folder`, async () => {
+      const authDir = await writeDamagedLogin();
+      expect(await logoutWeb({ authDir, runtime: runtime as never })).toBe(true);
+      expect(fs.existsSync(authDir)).toBe(false);
+    });
+
+    it(`regression: a damaged creds.json ${name} is removed from the shared folder, which keeps the rest`, async () => {
+      const authDir = await writeDamagedLogin();
+      fs.writeFileSync(path.join(authDir, "oauth.json"), "{}");
+      expect(await logoutWeb({ authDir, isLegacyAuthDir: true, runtime: runtime as never })).toBe(true);
+      expect(fs.readdirSync(authDir)).toEqual(["oauth.json"]);
+    });
+  }
+
+  it("regression: a creds.json that does not parse is restored from a good backup, like a missing one", async () => {
+    const authDir = await makeCaseDir();
+    const credsPath = path.join(authDir, "creds.json");
+    fs.writeFileSync(credsPath, '{"me":');
+    expect(await webAuthExists(authDir)).toBe(false);
+
+    fs.writeFileSync(`${credsPath}.bak`, '{"me":{}}');
+    expect(await webAuthExists(authDir)).toBe(true);
+    expect(fs.readFileSync(credsPath, "utf-8")).toBe('{"me":{}}');
   });
 });
