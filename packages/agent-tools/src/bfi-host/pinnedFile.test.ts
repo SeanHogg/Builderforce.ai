@@ -174,3 +174,19 @@ it("regression: a same-size replacement with the old modification time needs a f
   expect(await cache.matches(file, pin)).toBe(false);
   expect(await createFileDigests(dir).matches(file, pin)).toBe(false);
 });
+
+it("regression: download reuses a verified pinned file offline and repairs a different file", async () => {
+  const dir = tempDir();
+  const file = path.join(dir, "pinned.gguf");
+  writeFileSync(file, GOOD);
+  const fetchImpl = answering(GOOD);
+  const store = createFileModelStore(dir, fetchImpl);
+  const progress = vi.fn();
+  await store.download(REF, progress);
+  expect(fetchImpl).not.toHaveBeenCalled();
+  expect(progress).toHaveBeenLastCalledWith(1);
+  writeFileSync(file, SWAPPED);
+  await store.download(REF);
+  expect(fetchImpl).toHaveBeenCalledOnce();
+  expect(await textOf(store)).toBe(GOOD);
+});

@@ -272,8 +272,18 @@ The 55869e0ce row is slower in `dispatch` too, which that change did not touch, 
 | Priority and workload | Before | After | Verification |
 |---|---|---|---|
 | 1 · VS Code reruns a cached check after an edit | 3 fingerprints, 6 Git calls | 2 fingerprints, 4 Git calls | Reuse the invalidating read as the pre-command snapshot. The changed check still executes and compares against a fresh post-command snapshot. Nine tests passed. |
+| 2 · Construct chat, planning and closing requests | 6 calls to `nextTurn` | 3 calls | Ordinary and closing requests reuse the decision that set sampling and budget. The three roles and forced tool choice matched. 53 tests passed. No measured change to historical request hashes. |
+| 3 · Cloud admission with an unresolved submitter lookup | 0 plan reads started before release | 1 plan read started before release | The two independent reads now overlap. Both versions issued one read each and kept the Free plan closed to paid models. 30 tests passed. The hosted timings below regressed. |
+| 4 · Repeat consistency fixture, three runs on the same host | No repeat counts for request, answer or verification | 1 of 2 comparisons differed in each category | Interleaving child calls produced no false difference. The new report compares lane and turn hashes, exact answers and verifier results. No payloads are published. 32 tests passed. |
+| 5 · 1,000 writes with a snapshot after every write | 2,000 path index builds, 76.83 ms | 2 builds, 9.90 ms | Nine alternating local pairs, faster in all nine. The store gets independent arrays and the live state keeps its indexes. 25 tests passed. |
 
 Seven alternating local trials of the Git reads alone measured 713 → 391 ms median, faster in six pairs. This isolates Git launch cost on Windows. The recorded `node verify.mjs` command does not use the cache. In 15 standalone runs each, empty Node startup, direct verification and shell verification measured 95, 122 and 200 ms median. No speedup is claimed for that command. The independent acceptance verifier still runs outside the dispatch clock.
+
+The checkpoint comparison used one live state with unique writes and no intervening host reads. At 100 and 500 writes, medians went from 1.77 → 0.63 ms and 26.30 → 6.02 ms. Final snapshots matched at all three sizes. Storage still receives a complete snapshot. These results exclude serialization, I/O and fresh invocations that restore state.
+
+The [replay after priorities 1 and 2](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51987480553) measured **9.5 / 36.5 ms** against 8.5 / 29.5 previously. It stayed inside budgets with 22/34 accepted, 115 changed request hashes and 275 unrecorded requests. The first change's hosted run was cancelled. These separate runs cannot isolate either change's latency.
+
+The [priority 3 run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51988050687) was cancelled after uploading all 34 cells. Cloud model setup over 30 executions rose from 10 / 17 to 14 / 23 ms. Memory recall missed its 15 ms p50 limit at 16 ms. Overall time rose to 14 / 47 ms. Dispatch also rose from 881 to 1,122 ms. The controlled test proves overlap, while a latency benefit remains unproven.
 
 ### Priorities for speed and consistency
 

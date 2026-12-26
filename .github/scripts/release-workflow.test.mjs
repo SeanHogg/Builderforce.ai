@@ -115,7 +115,9 @@ test('regression: a red kernel suite stops the VSIX publish, as it stops the dep
 
 test('regression: the kernel leg typechecks the packages whose tests vitest runs untyped', () => {
   const block = jobBlock('verify-kernel');
-  assert.match(block, /if: \$\{\{ matrix\.package == 'agent-run' \|\| matrix\.package == 'run-delta' \}\}\n +run: pnpm run typecheck/);
+  const matrix = /package: \[([^\]]+)\]/.exec(block)?.[1].split(', ');
+  for (const name of ['agent-run', 'run-delta']) assert.ok(matrix?.includes(name));
+  assert.ok(block.includes('tsc --noEmit -p ../${{ matrix.package }}/tsconfig.json'));
 });
 
 test('regression: publish-extension does not depend on the frontend build', () => {
@@ -315,3 +317,10 @@ for (const file of readdirSync(captures).filter(name => name.endsWith('.json')))
     assert.deepEqual(failedJobs(run).map(job => job.name), run.expectedFailures);
   });
 }
+
+test('regression: every kernel package is tested and compiled, including standalone bench tests', () => {
+  const block = jobBlock('verify-kernel');
+  assert.match(block, /package: \[.*\bpipeline-bench\b.*\]/);
+  assert.match(block, /- run: pnpm run test/);
+  assert.match(block, /- run: pnpm --dir \.\.\/agent-tools exec tsc --noEmit -p \.\.\/\$\{\{ matrix\.package \}\}\/tsconfig\.json/);
+});

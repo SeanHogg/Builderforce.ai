@@ -1,3 +1,8 @@
+## Resolved 2026-12-26 — Model downloads and build checks
+
+- A repeat download of a verified pinned model uses the local file and reports completion without contacting the hub.
+- Release runs tests and TypeScript checks for nine kernel packages, including pipeline-bench. A missing local TypeScript parent now identifies the declaring file and the path it requested.
+
 ## Resolved 2026-12-26 — Index rebuilds and dataset splits
 
 - OWN-G033. Exact and lexical search stay available during embedding rebuilds. Saved batches survive a restart. The runtime shares progress with callers joining a sync and honors follow-up requests for a full reindex.

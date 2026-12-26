@@ -339,7 +339,7 @@ export interface ModelHook {
    * phase, whether the model is a hard pin and the models already broken this run (the turn's sampling rides the decision,
    * `ModelDecision.sampling`, decided once per turn). A transport reads them off the request and decides none.
    */
-  turnFields?(ctx: PolicyContext): { role: string; phase: string; strict?: boolean; excludeModels?: string[]; toolChoice?: "required" };
+  turnFields?(ctx: PolicyContext, decision?: ModelDecision | void): { role: string; phase: string; strict?: boolean; excludeModels?: string[]; toolChoice?: "required" };
   /** Before turn 1: the BYO preflight, as the `model.preflight` event the run emits. */
   preflight?(ctx: PolicyContext): Promise<Extract<RunEvent, { kind: "model.preflight" }>> | Extract<RunEvent, { kind: "model.preflight" }>;
   /**

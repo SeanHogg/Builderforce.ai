@@ -259,3 +259,16 @@ test('regression: a config saved with a byte order mark is read', () => {
     assert.deepEqual(findTsconfigProjects(tmp).map((project) => project.paths), [{ '@x/a': ['../pkg/src/index.ts'] }]);
   });
 });
+
+test('regression: a missing relative extends reports both the parent and declaring config', (t) => {
+  const diagnostics = t.mock.method(console, 'error', () => {});
+  withTree({
+    'app/tsconfig.json': JSON.stringify({ extends: './mid.json' }),
+    'app/mid.json': JSON.stringify({ extends: '../absent' }),
+  }, (tmp) => {
+    const config = readApp(tmp);
+    assert.deepEqual(config.missingConfigs, ['absent', 'absent.json']);
+    assert.equal(diagnostics.mock.calls.length, 1);
+    assert.match(diagnostics.mock.calls[0].arguments[0], /mid\.json extends "\.\.\/absent", which cannot be found/);
+  });
+});
