@@ -15,6 +15,41 @@ export const APPROVED_BY = 'planning model';
  * @type {{ file: string; blob: string; changed: string; reason: string; approvedBy: string; cases?: number }[]}
  */
 export const APPROVED_PERMANENT = [
+  {
+    file: 'api/src/application/runtime/cloudAgent/routing.creditPolicy.test.ts',
+    blob: 'a26a28769bfbdbaf0752db7981f13841bec965ca',
+    changed: 'Use the held submitter and exercise an exemption failure and an already classified ticket.',
+    reason: 'Measure the approved pipeline change without relaxing any existing threshold.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/runtime/costLoop/costLoopSession.test.ts',
+    blob: '1d51eefb98acc22ff29894372e313d15be81e2ab',
+    changed: 'Supply the required payload in the session fixture.',
+    reason: 'Measure the approved pipeline change without relaxing any existing threshold.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/runtime/costLoop/runBudget.tiered.test.ts',
+    blob: 'cb93824a40cc6ed27ba987d269596db3c4dab355',
+    changed: 'Exercise reporting with malformed payload text after removing the redundant database read.',
+    reason: 'Measure the approved pipeline change without relaxing any existing threshold.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/runtime/cloudRunAdmission.test.ts',
+    blob: '4a1eea61960c5010ace8e82b03dd6386491df0aa',
+    changed: 'Use held inputs and count ticket and execution reads during policy and identity checks.',
+    reason: 'Measure the approved pipeline change without relaxing any existing threshold.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/repos/resolveDefaultRepo.test.ts',
+    blob: '508c3c564fe675715078b3c00ba3ec17f06da924',
+    changed: 'Check the pinned repository and refusal of mismatched task and tenant IDs.',
+    reason: 'Measure the approved pipeline change without relaxing any existing threshold.',
+    approvedBy: APPROVED_BY,
+  },
   // Own Model spans name a model only to the workspace that owns it, coordinator-approved 2026-12-25.
   {
     file: 'agent-runtime/src/run/onPremLocalFirst.test.ts',
@@ -1861,7 +1896,7 @@ export const APPROVED_THIS_PUSH = [
     ["api/src/application/marketing/featureInterest.test.ts", "9b732a10d0a0cbfd5ab7602db0c07a68af1a95a7", "Type the activity recorder mock with the real function signature."],
     ["api/src/application/runOutcomes/verifiedOutcomeLearning.acceptance.test.ts", "ce23bb83eecb214f79ab6776acaf849f6e5e8a91", "Normalize missing result entries to an empty array before the existing count and content checks."],
     ["api/src/application/runtime/cloudAdapterTools.writeScope.test.ts", "b930cb894c14389df4310f280ef0bdf8e0c24450", "Accept the readonly tool schema array in the test helper."],
-    ["api/src/application/runtime/cloudAgent/runWritePaths.test.ts", "22de40ee71c2514366815172c473418ad6b89524", "Use an explicitly typed provider fixture for the write-scope assertions."],
+    ["api/src/application/runtime/cloudAgent/runWritePaths.test.ts", "9989ccaca73e1eeb2c3f6c2dcb4d663ded67c515", "Use an explicitly typed provider fixture for the write-scope assertions. Pass the admission read to the scope resolver, including the missing execution case."],
     ["api/src/infrastructure/database/connection.savepoint.pglite.test.ts", "a5348458d6506872163d54d7f2322896779636e6", "Await the query inside the transaction callback and inspect the PostgreSQL cause code wrapped by Drizzle."],
     ["api/src/presentation/routes/projectKnowledgePacks.portability.test.ts", "04ad79249f43611d3bc06be518a9ac78d1a90347", "Type the known final CRC byte in the intentionally damaged fixture."],
     ["api/src/presentation/routes/projectServerConversionRoutes.test.ts", "ab2ea6885f8003b380cf3b52963b03c5a4c5a787", "Check storage in env.UPLOADS on the launched conversion job."],

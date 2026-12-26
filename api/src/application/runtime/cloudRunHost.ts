@@ -144,26 +144,6 @@ export async function openCloudRunHost(
     return { stopped: { ok: false, output: 'Agent execution is halted by the platform operator.', cancelled: true, finished: true } };
   }
   const resume: CloudLoopState | undefined = opts.resume;
-  // Resolve the ticket repo ONCE per run. On the durable surface the first tick resolves it and every
-  // later tick reuses the persisted context — so the finalize tick can always open the PR for files
-  // earlier ticks committed, and the git credential is not re-decrypted on every alarm tick.
-  let repoCtx: TicketRepoContext | null;
-  let repoMiss: string;
-  if (resume && 'repoCtx' in resume) {
-    repoCtx = resume.repoCtx ?? null;
-    repoMiss = resume.repoMiss ?? '';
-  } else {
-    const repoResolved = await resolveTicketRepoContext(db, integrationCredentialSecret(env), tenantId, taskRow.id);
-    repoCtx = repoResolved.ok ? repoResolved.ctx : null;
-    repoMiss = repoResolved.ok ? '' : repoResolved.reason;
-  }
-  const writtenPaths = new Set<string>(resume?.run?.writtenPaths ?? resume?.writtenPaths ?? []);
-  const writtenHashes = seedWrittenHashes(resume?.writtenHashes);
-  // Rehearsals use frozen reads. Never reinterpret a legacy post-write checkpoint as a fresh tree.
-  const previousRef = resume?.codeHealthBaseRef !== undefined ? resume.codeHealthBaseRef
-    : writtenPaths.size || !repoCtx || opts.decorateProvider ? null : undefined;
-  const source = executionSource(previousRef, () => stampExecutionSourceRef(db, tenantId, executionId, repoCtx!));
-
   // Tenant "LLM" (migration 0211): a `tenant_model:<slug>` ref expands to its configured base model + system
   // directives so THIS run honours the tenant's model config on every surface. Its sampling params fill what
   // the caller did not set, exactly as the gateway route does.
@@ -176,6 +156,27 @@ export async function openCloudRunHost(
     resolveRunWritePaths(admitted),
     admitted,
   ]);
+  if (!admission.ticket || admission.ticket.id !== taskRow.id) throw new Error('Run admission did not match its ticket');
+  // Resolve the ticket repo ONCE per run. On the durable surface the first tick resolves it and every
+  // later tick reuses the persisted context — so the finalize tick can always open the PR for files
+  // earlier ticks committed, and the git credential is not re-decrypted on every alarm tick.
+  let repoCtx: TicketRepoContext | null;
+  let repoMiss: string;
+  if (resume && 'repoCtx' in resume) {
+    repoCtx = resume.repoCtx ?? null;
+    repoMiss = resume.repoMiss ?? '';
+  } else {
+    const repoResolved = await resolveTicketRepoContext(db, integrationCredentialSecret(env), tenantId, taskRow.id, admission.ticket);
+    repoCtx = repoResolved.ok ? repoResolved.ctx : null;
+    repoMiss = repoResolved.ok ? '' : repoResolved.reason;
+  }
+  const writtenPaths = new Set<string>(resume?.run?.writtenPaths ?? resume?.writtenPaths ?? []);
+  const writtenHashes = seedWrittenHashes(resume?.writtenHashes);
+  // Rehearsals use frozen reads. Never reinterpret a legacy post-write checkpoint as a fresh tree.
+  const previousRef = resume?.codeHealthBaseRef !== undefined ? resume.codeHealthBaseRef
+    : writtenPaths.size || !repoCtx || opts.decorateProvider ? null : undefined;
+  const source = executionSource(previousRef, () => stampExecutionSourceRef(db, tenantId, executionId, repoCtx!));
+
   const { tenantModel } = runModel;
   // A cloud run cannot execute a device-only artifact (gguf, onnx, an adapter): refuse it typed, never run the plan default.
   assertCloudServable(tenantModel);
@@ -194,7 +195,7 @@ export async function openCloudRunHost(
   const meterExecutionId = meterExecutionIdOf(executionId, opts.delegation);
   completed?.('host_policy_gates');
   const runIdentity = await ensureAgentRunIdentity(db, {
-    tenantId, executionId, agentRef: cloudAgentRef, issuedBy: `execution:${executionId}`, capabilities: [...surfaceCaps],
+    run: admission, tenantId, executionId, agentRef: cloudAgentRef, issuedBy: `execution:${executionId}`, capabilities: [...surfaceCaps],
   });
   const releasedModel = runIdentity.definition?.baseModel;
   if (typeof releasedModel === 'string' && releasedModel.trim() && releasedModel !== AGENT_DEFAULT_MODEL_SENTINEL) effectiveModel = releasedModel.trim();
