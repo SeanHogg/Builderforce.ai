@@ -9,6 +9,7 @@
  * Read as TEXT, no YAML dependency: these run in CI steps and guards before anything is installed, and the shape matched
  * (an importer key at two spaces, its dependencies at six, `specifier`/`version` at eight) is how pnpm writes v9.
  */
+import { posix } from 'node:path';
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
@@ -182,8 +183,40 @@ export function dependencySnapshots(lockText, importer, names) {
   }));
 }
 
-/** The entries `roots` reach, as `[key, entry]` sorted by key. */
-function snapshotClosure(lockText, roots) {
+/** The part of an importer block under `fields` (`dependencies`, …), in the block's own indentation. */
+function importerFields(block, fields) {
+  let inField = false;
+  return block.split('\n').filter((line) => {
+    const header = /^ {4}(\S+):$/.exec(line);
+    if (header) inField = fields.includes(header[1]);
+    return inField;
+  }).join('\n');
+}
+
+/**
+ * What an install of the published `importer` brings: {@link reachableSnapshots} without `devDependencies`, and with the
+ * production dependencies of the workspace packages it links to (a registry install resolves those to our own releases).
+ *
+ * @param {string} lockText
+ * @param {string} importer Repo-relative project directory. Throws when the lockfile has no such importer.
+ * @param {(key: string) => boolean} [follow] False for an entry whose own dependencies are left out (it is still listed).
+ */
+export function productionSnapshots(lockText, importer, follow) {
+  const roots = [];
+  const importers = new Set([importer]);
+  // A Set iterates what is added to it on the way, so linked packages are followed transitively and each once.
+  for (const current of importers) {
+    const block = importerBlock(lockText, current);
+    if (block === null) throw new Error(`pnpm-lock.yaml has no importer ${current}`);
+    const production = importerFields(block, ['dependencies', 'optionalDependencies']);
+    roots.push(...importerSnapshotKeys(production));
+    for (const [, target] of production.matchAll(/^ {8}version: link:(\S+)$/gm)) importers.add(posix.join(current, target));
+  }
+  return snapshotClosure(lockText, roots, follow);
+}
+
+/** The entries `roots` reach through those `follow` allows, as `[key, entry]` sorted by key. */
+function snapshotClosure(lockText, roots, follow = () => true) {
   const entries = snapshotEntries(lockText);
   const seen = new Set();
   const queue = [...roots];
@@ -192,7 +225,7 @@ function snapshotClosure(lockText, roots) {
     if (seen.has(key)) continue;
     seen.add(key);
     const entry = entries.get(key);
-    if (entry !== undefined) queue.push(...snapshotDependencyKeys(entry));
+    if (entry !== undefined && follow(key)) queue.push(...snapshotDependencyKeys(entry));
   }
   return [...seen].sort().map((key) => [key, entries.get(key) ?? null]);
 }

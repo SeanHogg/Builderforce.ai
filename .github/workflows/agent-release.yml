@@ -54,6 +54,28 @@ jobs:
           filters: ${{ env.AGENT_RUNTIME_FILTERS }}
       - run: pnpm run ${{ matrix.script }}
 
+  # No copyleft package in what an install of the CLI brings. Its own job for its own install set: brain-embedded is a
+  # workspace package only through an override, so AGENT_RUNTIME_FILTERS leaves its dependencies out.
+  licences-agents:
+    name: Licences of @seanhogg/builderforce-agents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - uses: ./.github/actions/pnpm-install
+        with:
+          filters: ${{ env.AGENT_RUNTIME_FILTERS }} packages/brain-embedded
+          ignore-scripts: 'true'
+      - run: node scripts/check-copyleft-deps.mjs agent-runtime
+
   # The on-prem agent CLI every installer (install.sh / install.ps1 / install-cli.sh,
   # the macOS app) fetches from npm. Its own job, not another package-npm leg: it is a
   # project with its own script names and a control-UI build, and a failure here
@@ -62,7 +84,7 @@ jobs:
   package-agents:
     name: Package @seanhogg/builderforce-agents
     runs-on: ubuntu-latest
-    needs: verify-agents
+    needs: [verify-agents, licences-agents]
     defaults:
       run:
         working-directory: agent-runtime
