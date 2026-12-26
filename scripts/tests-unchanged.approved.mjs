@@ -16,6 +16,13 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'packages/run-delta/src/rules/scalingWork.test.ts',
+    blob: '4a5125f9ad39595cd20b7c72ec2a0dca1538f829',
+    changed: 'Count unclosed fetch, select, SQL tail and nested rejection-handler scans at the existing sizes and limit.',
+    reason: 'Measure the approved pipeline change without relaxing any existing threshold.',
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'api/src/application/runtime/cloudAgent/routing.creditPolicy.test.ts',
     blob: 'a26a28769bfbdbaf0752db7981f13841bec965ca',
     changed: 'Use the held submitter and exercise an exemption failure and an already classified ticket.',

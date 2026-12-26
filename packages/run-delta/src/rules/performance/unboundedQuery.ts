@@ -16,13 +16,14 @@
  */
 
 import type { DeltaRule } from '../../contract.js';
-import { closeOf } from '../support/brackets.js';
+import { closeOf, levelClosesOf } from '../support/brackets.js';
 import { isJsPath, isTestPath, type TextView } from '../support/files.js';
 import { stateSides, type Hit } from '../support/stateRule.js';
-import { chainEnd, statementStart, statementTail } from '../support/statements.js';
+import { chainEnd, occursIn, statementStart, statementTailEnd } from '../support/statements.js';
 
 /** Calls on a chain that bound its rows. */
-export const BOUNDS = /\.\s*(?:limit|first|get|findFirst|findUnique|take|paginate)\s*\(/;
+const BOUNDS = /\.\s*(?:limit|first|get|findFirst|findUnique|take|paginate)\s*\(/g;
+const FROM = /\.\s*from\s*\(|(?<![\w$])knex\s*\(/g;
 const SELECT_CHAIN = /\.\s*select(?:Distinct)?\s*\(/g;
 const FIND_MANY = /findMany\s*\(/g;
 const SQL = /\bSELECT\b/gi;
@@ -30,7 +31,7 @@ const AGGREGATE_ONLY = /^\s*SELECT\s+(?:COUNT|SUM|AVG|MIN|MAX|TOTAL|EXISTS)\s*\(
 /** `const [row] = await …`: only the first row is read. */
 const FIRST_ROW = /^\s*(?:const|let|var)\s*\[\s*[A-Za-z_$][\w$]*\s*\]\s*(?::[^=]+)?=/;
 /** A primary-key lookup on the chain: `.where(eq(t.id, …))` (at most one row). */
-const BY_ID = /\.\s*where\s*\(\s*eq\s*\(\s*[\w$.]*\.id\s*,/;
+const BY_ID = /\.\s*where\s*\(\s*eq\s*\(\s*[\w$.]*\.id\s*,/g;
 /** Raw SQL filtered on the primary key: `WHERE id = ?` / `WHERE t.id = $1`. */
 const SQL_BY_ID = /\bWHERE\s+(?:\w+\.)?id\s*=/i;
 
@@ -41,18 +42,14 @@ function outerStart(bare: string, at: number): number {
     return s;
 }
 
-/** Whether the statement holding `at` takes one row: destructures the first, or looks up by primary key. */
-function oneRow(bare: string, start: number, at: number, chain: string): boolean {
-    return FIRST_ROW.test(bare.slice(start, at)) || BY_ID.test(chain);
-}
-
 function chainHits(view: TextView): Hit[] {
     const { bare } = view;
     const hits: Hit[] = [];
     for (const m of bare.matchAll(SELECT_CHAIN)) {
-        const start = statementStart(bare, m.index);
-        const chain = bare.slice(start, chainEnd(bare, m.index));
-        if (!/\.\s*from\s*\(|(?<![\w$])knex\s*\(/.test(chain) || BOUNDS.test(chain) || oneRow(bare, start, m.index, chain)) continue;
+        const start = statementStart(bare, m.index), end = chainEnd(bare, m.index, levelClosesOf(view));
+        const inChain = (re: RegExp): boolean => occursIn(view, re, start, end);
+        if (!inChain(FROM) || inChain(BOUNDS)) continue;
+        if (inChain(BY_ID) || FIRST_ROW.test(bare.slice(start, m.index))) continue; // takes one row
         hits.push({ offset: m.index, length: m[0].length, key: 'select' });
     }
     for (const m of bare.matchAll(FIND_MANY)) {
@@ -82,7 +79,7 @@ function sqlHits(view: TextView): Hit[] {
         const query = code.slice(open + 1, close);
         if (!/^\s*SELECT\b[\s\S]*\bFROM\b/i.test(query) || /\bLIMIT\b|\bTOP\s*\(?\s*\d|\bFETCH\s+FIRST\b/i.test(query)) continue;
         if (AGGREGATE_ONLY.test(query) && !/\bGROUP\s+BY\b/i.test(query)) continue;
-        if (SQL_BY_ID.test(query) || BOUNDS.test(statementTail(bare, close + 1))) continue;
+        if (SQL_BY_ID.test(query) || occursIn(view, BOUNDS, close + 1, statementTailEnd(view, close + 1))) continue;
         if (FIRST_ROW.test(bare.slice(outerStart(bare, open), open))) continue;
         hits.push({ offset: m.index, length: m[0].length, key: 'sql' });
     }
