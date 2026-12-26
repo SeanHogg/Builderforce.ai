@@ -22,6 +22,7 @@ export async function findKeyRowForExchange(db: Db, keyHash: string) {
     .select({
       id: tenantApiKeys.id,
       tenantId: tenantApiKeys.tenantId,
+      expiresAt: tenantApiKeys.expiresAt,
       revokedAt: tenantApiKeys.revokedAt,
       createdByUserId: tenantApiKeys.createdByUserId,
       client: tenantApiKeys.client,

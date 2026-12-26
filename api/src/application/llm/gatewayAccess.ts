@@ -15,6 +15,7 @@
  *   • `gatewayAccessTypes`          — `TenantAccess`, `TenantAccessError`
  *   • `gatewayTenantApiKeyLoader`   — the `bfk_*` key-row read, `keyIsExpired`
  *   • `gatewayActingWorkspace`      — membership read, workspace header, acting tenant
+ *   • `gatewaySession`              — is the session behind a JWT still open
  *   • `gatewayBearerPreAuth`        — pre-auth tenant / per-key limit reads for the limiter
  */
 import type { Context } from 'hono';
@@ -35,6 +36,7 @@ import { apiKeyPolicyOf } from '../apiWallet/apiKeyPolicy';
 import { TenantAccessError, type TenantAccess } from './gatewayAccessTypes';
 import { loadTenantApiKeyByHash, keyIsExpired } from './gatewayTenantApiKeyLoader';
 import { resolveAdminIssuer, resolveMembership, resolveKeyActingTenant } from './gatewayActingWorkspace';
+import { assertLiveSession } from './gatewaySession';
 
 export { TenantAccessError, type TenantAccess } from './gatewayAccessTypes';
 export { keyIsExpired } from './gatewayTenantApiKeyLoader';
@@ -191,7 +193,8 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
   // they never spend on a model.
   if (membership?.isService === true) throw new Error('Service accounts cannot use the LLM gateway');
 
-  return grant(c, {
+  // A person's session must still be open. Read beside the plan, so it adds no wait of its own.
+  const [access] = await Promise.all([grant(c, {
     userId: isServiceToken ? null : payload.sub,
     tenantId: payload.tid,
     // The LOWER of the token's claim and the membership NOW, as authMiddleware does, so a
@@ -206,5 +209,6 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
     // Service tokens (agentHost) are never superadmin.
     isSuperadmin: membership?.isSuperadmin === true,
     limitsExempt: membership?.limitsExempt === true,
-  });
+  }), membership ? assertLiveSession(c.env, requestDb(c), payload) : undefined]);
+  return access;
 }

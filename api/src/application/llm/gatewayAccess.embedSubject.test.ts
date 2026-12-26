@@ -16,6 +16,7 @@ vi.mock('./gatewayActingWorkspace', () => ({
   resolveKeyActingTenant: vi.fn(),
   resolveMembership: mocks.resolveMembership,
 }));
+vi.mock('./gatewaySession', () => ({ assertLiveSession: async () => undefined }));
 vi.mock('./gatewayBearerPreAuth', () => ({ resolveBearerTenantId: vi.fn(), resolveBearerKeyLimit: vi.fn() }));
 vi.mock('../tenant/tenantPlanSnapshot', () => ({ resolveTenantPlan: vi.fn(async () => ({})) }));
 vi.mock('../../infrastructure/database/connection', () => ({ buildDatabase: () => ({}) }));
@@ -27,6 +28,7 @@ const SECRET = 'test-secret';
 function ctx(token: string) {
   return {
     env: { JWT_SECRET: SECRET },
+    get: () => ({}),
     req: { header: (n: string) => (n === 'Authorization' ? `Bearer ${token}` : undefined), query: () => undefined },
   } as never;
 }

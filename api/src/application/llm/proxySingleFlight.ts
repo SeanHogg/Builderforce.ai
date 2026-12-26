@@ -13,7 +13,7 @@
  */
 
 import { SingleFlight } from './singleFlight';
-import type { ProxyResult } from './proxyTypes';
+import { undispatchedResult, type ProxyResult } from './proxyTypes';
 
 const completions = new SingleFlight<ProxyResult>();
 
@@ -22,17 +22,7 @@ export function coalescedFollowerResult(leader: ProxyResult): ProxyResult | null
   if (leader.response.status >= 400 || leader.response.bodyUsed) return null;
   const headers = new Headers(leader.response.headers);
   headers.set('x-builderforce-cache', 'coalesced');
-  return {
-    response: new Response(leader.response.clone().body, { status: leader.response.status, headers }),
-    resolvedModel: leader.resolvedModel,
-    resolvedVendor: leader.resolvedVendor,
-    retries: 0,
-    failovers: [],
-    outcome: 'response_cache_hit',
-    attempts: [],
-    byoFunded: false,
-    ...(leader.usage ? { cachedUsage: leader.usage } : {}),
-  };
+  return undispatchedResult(new Response(leader.response.clone().body, { status: leader.response.status, headers }), leader, leader.usage);
 }
 
 /**

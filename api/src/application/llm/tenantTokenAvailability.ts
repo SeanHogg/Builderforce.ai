@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 /**
  * tenantTokenAvailability — context-free answer to "does this tenant have token
  * budget left right now, and if not, why". THE single check the autonomous
@@ -339,17 +339,12 @@ export async function checkTenantTokenGate(
  */
 export async function tenantFundsOwnLlmRuns(env: Env | undefined, tenantId: number): Promise<boolean> {
   if (!env) return false;
-  try {
-    return await getOrSetCached(
-      env,
-      `byo-funded:${tenantId}`,
-      async () => (await listTenantProviderKeys(env, tenantId)).length > 0,
-      { kvTtlSeconds: 120 },
-    );
-  } catch (error) {
-    reportCaughtError(error, { source: 'application/llm/tenantTokenAvailability.ts', operation: 'tenantFundsOwnLlmRuns', context: { tenantId } });
-    return false;
-  }
+  return getOrSetCached(
+    env,
+    `byo-funded:${tenantId}`,
+    async () => (await listTenantProviderKeys(env, tenantId)).length > 0,
+    { kvTtlSeconds: 120 },
+  ).catch(reportedFallback(false, { source: 'application/llm/tenantTokenAvailability.ts', operation: 'tenantFundsOwnLlmRuns', context: { tenantId }, level: 'error' }));
 }
 
 /**

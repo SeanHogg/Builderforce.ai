@@ -31,7 +31,7 @@
 import type { Env } from '../../env';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { createIsolateMemo } from '../../infrastructure/cache/isolateMemo';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 import { bumpRoutingInputsVersion } from './routingInputsVersion';
 import { deferPastResponse } from '../shared/requestScope';
 
@@ -213,14 +213,9 @@ async function isRecordedLow(env: HeadroomEnv, tenantId: number, vendor: string)
  */
 export async function loadLowHeadroomVendors(env: HeadroomEnv, tenantId: number, vendorIds: Iterable<string>): Promise<Set<string>> {
   const vendors = [...new Set(vendorIds)];
-  const low = await Promise.all(vendors.map(async (vendor) => {
-    try {
-      return (await isRecordedLow(env, tenantId, vendor)) ? [vendor] : [];
-    } catch (error) {
-      reportCaughtError(error, { source: 'application/llm/providerHeadroom.ts', operation: 'loadLowHeadroomVendors' });
-      return [];
-    }
-  }));
+  const low = await Promise.all(vendors.map((vendor) => isRecordedLow(env, tenantId, vendor)
+    .then((isLow) => (isLow ? [vendor] : []))
+    .catch(reportedFallback<string[]>([], { source: 'application/llm/providerHeadroom.ts', operation: 'loadLowHeadroomVendors', level: 'error' }))));
   return new Set(low.flat());
 }
 

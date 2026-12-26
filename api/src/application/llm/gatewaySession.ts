@@ -8,26 +8,22 @@
  */
 import type { Env } from '../../env';
 import { UnauthorizedError } from '../../domain/shared/errors';
-import { invalidateCachedStrictAfterRevoke } from '../../infrastructure/cache/invalidateAfterDelete';
 import { OUTAGE_STALE_TTL_SECONDS, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import type { Db } from '../../infrastructure/database/connection';
 import { assertActiveToken, findActiveTokenCached } from '../auth/sessionRevocation';
 import { TenantAccessError } from './gatewayAccessTypes';
-import { loadTenantApiKey } from './gatewayTenantApiKeyLoader';
-
-const editorKeyCacheKey = (keyId: string) => `auth:editor-key:${keyId}`;
+import { keyIsExpired, loadTenantApiKey } from './gatewayTenantApiKeyLoader';
+import { editorKeyCacheKey } from './tenantApiKeyLifecycle';
 
 /** The creator of a live key, by key id; null when it is revoked, expired or unknown. */
-function liveKeyCreator(env: Env, db: Db, keyId: string): Promise<string | null> {
-  return getOrSetCached(env, editorKeyCacheKey(keyId), async () => {
+async function liveKeyCreator(env: Env, db: Db, keyId: string): Promise<string | null> {
+  const live = await getOrSetCached(env, editorKeyCacheKey(keyId), async () => {
     const key = await loadTenantApiKey(db, { id: keyId });
-    return key.ok ? (key.payload as { createdByUserId: string | null }).createdByUserId : null;
+    if (!key.ok) return null;
+    const { createdByUserId, expiresAt } = key.payload as { createdByUserId: string | null; expiresAt: string | null };
+    return { createdByUserId, expiresAt };
   }, { kvTtlSeconds: 5 * 60, l1TtlMs: 30_000, staleOnUnavailableSeconds: OUTAGE_STALE_TTL_SECONDS });
-}
-
-/** Drop the cached answer about a key that was just revoked. Throws when it could not be dropped. */
-export async function dropEditorKeyVerdict(env: Env, keyId: string): Promise<void> {
-  await invalidateCachedStrictAfterRevoke(env, editorKeyCacheKey(keyId));
+  return live && !keyIsExpired(live.expiresAt) ? live.createdByUserId : null;
 }
 
 /** Refuse (401) a person's session that was ended. A token with no `jti` is made and used in process. */

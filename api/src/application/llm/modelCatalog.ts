@@ -15,7 +15,7 @@ import type { Env } from '../../env';
 import { getOrSetCached, peekCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import { finiteNumber } from '@seanhogg/builderforce-memory/wire';
 import { catalogEntry } from './vendors';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
 const CACHE_KEY = 'openrouter-catalog:v1';
@@ -133,16 +133,10 @@ async function loadFromOpenRouter(env: Env): Promise<CatalogModel[]> {
  * so the page can still render our own Free/Pro records.
  */
 export async function getCatalogCached(env: Env): Promise<CatalogModel[]> {
-  try {
-    return await getOrSetCached(env, CACHE_KEY, () => loadFromOpenRouter(env), {
-      kvTtlSeconds: CACHE_TTL_SECONDS,
-    });
-  } catch (error) {
-    // An outage is visible: every row written while the catalog is down is flagged
-    // `cost_source = 'unpriced'` (usageCostSource.ts), and this is where it is reported.
-    reportCaughtError(error, { source: 'application/llm/modelCatalog.ts', operation: 'getCatalogCached' });
-    return [];
-  }
+  // An outage is visible: every row written while the catalog is down is flagged
+  // `cost_source = 'unpriced'` (usageCostSource.ts), and this is where it is reported.
+  return getOrSetCached(env, CACHE_KEY, () => loadFromOpenRouter(env), { kvTtlSeconds: CACHE_TTL_SECONDS })
+    .catch(reportedFallback<CatalogModel[]>([], { source: 'application/llm/modelCatalog.ts', operation: 'getCatalogCached', level: 'error' }));
 }
 
 /** The `supported_parameters` entry OpenRouter lists for a model that accepts its

@@ -3,7 +3,7 @@
  * support). Extracted verbatim from `builtinMcpService.ts`; each domain module imports what it uses.
  */
 
-import { reportCaughtError } from '../../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../../observability/caughtErrorReporter';
 import { and, eq } from 'drizzle-orm';
 import { snippet } from '../listProjection';
 import { buildTransactionalDatabase, type Db } from '../../../infrastructure/database/connection';
@@ -246,12 +246,9 @@ export async function readManagerRefOrNull(
   projectId: number,
   env: BuiltinCtx['env'],
 ): Promise<string | null> {
-  try {
-    return (await getEffectiveManagerPolicy(db, tenantId, projectId, env)).managerRef ?? null;
-  } catch (error) {
-    reportCaughtError(error, { source: 'application/llm/builtin/shared.ts', operation: 'readManagerRefOrNull' });
-    return null;
-  }
+  return getEffectiveManagerPolicy(db, tenantId, projectId, env)
+    .then((policy) => policy.managerRef ?? null)
+    .catch(reportedFallback(null, { source: 'application/llm/builtin/shared.ts', operation: 'readManagerRefOrNull', level: 'error' }));
 }
 
 /** A migration run's service and the provider factory its stored credential builds; throws when either is missing. */

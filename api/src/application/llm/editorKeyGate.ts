@@ -12,6 +12,7 @@
  */
 import type { Db } from '../../infrastructure/database/connection';
 import { coerceStringArrayOrNull } from '../../domain/shared/jsonColumn';
+import { keyIsExpired } from './gatewayTenantApiKeyLoader';
 import { resolveEditorKeySession } from './gatewayAccess';
 import { scopesOfKeyRow, keyIsUnrestricted } from './tenantApiKeyService';
 
@@ -80,10 +81,10 @@ export async function assertLiveEditorKey(
  * key limited by scopes or an origin allowlist (a public `bfr_` site key above all, which is a
  * least-privilege token and never becomes a member session), gets the one answer an unknown key gets.
  */
-export function assertExchangeableKeyRow<T extends { revokedAt: Date | null; scopesJson?: unknown; allowedOrigins?: unknown }>(
+export function assertExchangeableKeyRow<T extends { revokedAt: Date | null; expiresAt?: Date | null; scopesJson?: unknown; allowedOrigins?: unknown }>(
   row: T | undefined,
 ): { ok: true; row: T } | EditorKeyRefusal {
-  if (!row || row.revokedAt) return INVALID_API_KEY;
+  if (!row || row.revokedAt || keyIsExpired(row.expiresAt)) return INVALID_API_KEY;
   if (!keyIsUnrestricted({ scopes: scopesOfKeyRow(row), allowedOrigins: coerceStringArrayOrNull(row.allowedOrigins) })) return INVALID_API_KEY;
   return { ok: true, row };
 }

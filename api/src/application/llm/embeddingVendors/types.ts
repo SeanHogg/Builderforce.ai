@@ -19,8 +19,6 @@
  */
 
 import {
-  AUTH_STATUSES,
-  CASCADE_STATUSES,
   VendorFatalError,
   VendorRetryableError,
   executeVendorPost,
@@ -32,8 +30,6 @@ import {
 // this barrel instead of reaching across into `../vendors/types`. Keeps the
 // embeddings surface's dependency on the chat module explicit and narrow.
 export {
-  AUTH_STATUSES,
-  CASCADE_STATUSES,
   VendorFatalError,
   VendorRetryableError,
   fetchWithVendorTimeout,

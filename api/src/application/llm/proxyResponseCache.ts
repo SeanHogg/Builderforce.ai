@@ -10,7 +10,7 @@ import { principalScope } from './cacheScope';
 import type { ResponseCacheGrant } from './semanticChatCache';
 import type { VendorId } from './vendors';
 import { pickUsage } from './vendors';
-import { toLlmUsage, type ChatCompletionRequest, type LlmUsage, type ProxyEnv, type ProxyResult } from './proxyTypes';
+import { toLlmUsage, undispatchedResult, type ChatCompletionRequest, type LlmUsage, type ProxyEnv, type ProxyResult } from './proxyTypes';
 
 /** The usage block a stored chat-completion body carries, in ledger shape — or
  *  undefined when the upstream reported none. */
@@ -58,24 +58,11 @@ export async function responseCacheKeyFor(
 export async function readResponseCacheHit(env: ProxyEnv, cacheKey: string): Promise<ProxyResult | null> {
   const hit = await readCachedResponse(env, cacheKey);
   if (!hit) return null;
-  // `retries: 0` and `failovers: []` are the TRUTH for a cache hit — nothing was
-  // dispatched. `outcome` names it so a trace never reads as a fresh call, and
-  // no usage row should be written for it by the caller.
-  const cachedUsage = cachedUsageOf(hit.body);
-  return {
-    response: new Response(JSON.stringify(hit.body), {
-      status: 200,
-      headers: { 'content-type': 'application/json', 'x-builderforce-cache': 'hit' },
-    }),
-    resolvedModel: hit.resolvedModel,
-    resolvedVendor: hit.resolvedVendor as VendorId,
-    retries: 0,
-    failovers: [],
-    outcome: 'response_cache_hit',
-    attempts: [],
-    byoFunded: false,
-    ...(cachedUsage ? { cachedUsage } : {}),
-  };
+  const response = new Response(JSON.stringify(hit.body), {
+    status: 200,
+    headers: { 'content-type': 'application/json', 'x-builderforce-cache': 'hit' },
+  });
+  return undispatchedResult(response, { resolvedModel: hit.resolvedModel, resolvedVendor: hit.resolvedVendor as VendorId }, cachedUsageOf(hit.body));
 }
 
 /**

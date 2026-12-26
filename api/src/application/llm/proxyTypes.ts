@@ -384,3 +384,24 @@ export interface ByoDiagnostics {
    *  `undecryptable`, …). Only populated for a configured-but-unresolved provider. */
   unresolvedReasons?: Readonly<Record<string, string>>;
 }
+
+/**
+ * An (un-finalized) result this request was answered with but did not dispatch. `retries: 0` and
+ * `failovers: []` are the TRUTH for it. `outcome` names it so a trace never reads as a fresh call,
+ * and no usage row should be written for it by the caller.
+ */
+export function undispatchedResult(
+  response: Response, served: Pick<ProxyResult, 'resolvedModel' | 'resolvedVendor'>, cachedUsage: ProxyResult['cachedUsage'],
+): ProxyResult {
+  return {
+    response,
+    resolvedModel: served.resolvedModel,
+    resolvedVendor: served.resolvedVendor,
+    retries: 0,
+    failovers: [],
+    outcome: 'response_cache_hit',
+    attempts: [],
+    byoFunded: false,
+    ...(cachedUsage ? { cachedUsage } : {}),
+  };
+}

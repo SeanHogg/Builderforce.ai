@@ -71,3 +71,7 @@ describe('assertExchangeableKeyRow', () => {
       .toMatchObject({ ok: false, status: 401, code: 'invalid_api_key' });
   });
 });
+
+it('regression: exchange respects the key expiry time', () => {
+  expect(assertExchangeableKeyRow({ revokedAt: null, expiresAt: new Date(0) })).toEqual(assertExchangeableKeyRow(undefined));
+});
