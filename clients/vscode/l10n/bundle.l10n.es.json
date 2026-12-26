@@ -964,7 +964,7 @@
   "Disconnect": "Desconectar",
   "BuilderForce: disconnected {0}.": "BuilderForce: {0} desconectado.",
   "BuilderForce: could not disconnect {0} ({1}).": "BuilderForce: no se pudo desconectar {0} ({1}).",
-  "BuilderForce: only a workspace manager or owner can manage connections.": "BuilderForce: solo un gerente o propietario del espacio de trabajo puede gestionar las conexiones.",
+  "BuilderForce: only a workspace owner can manage connections.": "BuilderForce: solo el propietario del espacio de trabajo puede gestionar las conexiones.",
   "BuilderForce: could not load connections ({0}).": "BuilderForce: no se pudieron cargar las conexiones ({0}).",
   "$(add) Add model provider…": "$(add) Añadir proveedor de modelos…",
   "Connect a new BYO provider": "Conectar un nuevo proveedor BYO",
