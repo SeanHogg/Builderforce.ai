@@ -1,3 +1,7 @@
+## Resolved 2026-12-26 — Account knowledge migration test uses the Node URL type
+
+The migration fixture passes a Node URL to readFileSync so the API type check uses matching filesystem and URL declarations.
+
 ## Resolved 2026-12-26 — Model downloads and build checks
 
 - A repeat download of a verified pinned model uses the local file and reports completion without contacting the hub.
