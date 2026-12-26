@@ -36,4 +36,4 @@ MIT © 2026 Sean Hogg. You may use, change and sell this code. Any copy, or subs
 
 The runtime is partly ported from OpenClaw: any copy must also keep the notices in [THIRD_PARTY_NOTICES](./THIRD_PARTY_NOTICES).
 
-The package carries the `bfi` engine, partly ported from ggml, llama.cpp and ik_llama.cpp: any copy must also keep the notices in `dist/bfi-node/THIRD_PARTY_NOTICES` ([source](../packages/bfi-node/THIRD_PARTY_NOTICES)).
+The package carries the `bfi` engine, partly ported from ggml, llama.cpp and ik_llama.cpp: any copy must also keep the notices in `dist/bfi-node/` (`THIRD_PARTY_NOTICES*`, from [packages/bfi-node](../packages/bfi-node/)).
