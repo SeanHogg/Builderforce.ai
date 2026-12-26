@@ -19,9 +19,9 @@ env:
   # takes the whole subtree (agent-runtime itself included), and pnpm-install's `...` adds what they depend on.
   AGENT_RUNTIME_FILTERS: agent-runtime/**
 
+# Only publish-agents may publish: it alone gets `id-token: write` and NPM_TOKEN.
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   verify-agents:
@@ -63,6 +63,9 @@ jobs:
     name: Package @seanhogg/builderforce-agents
     runs-on: ubuntu-latest
     needs: verify-agents
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+      version: ${{ steps.package.outputs.version }}
     defaults:
       run:
         working-directory: agent-runtime
@@ -113,24 +116,108 @@ jobs:
           for part in dompurify marked lit @noble/ed25519; do
             grep -qE "(^|, )$part [0-9]" "$scratch/package/dist/control-ui/THIRD_PARTY_NOTICES" || { echo "::error::The control UI's notices do not name $part"; exit 1; }
           done
-          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          mv "$archive" "$RUNNER_TEMP/builderforce-agents.tgz"
+          {
+            echo "archive=$RUNNER_TEMP/builderforce-agents.tgz"
+            echo "sha256=$(sha256sum < "$RUNNER_TEMP/builderforce-agents.tgz" | cut -d' ' -f1)"
+            echo "version=$(node -p "require('$scratch/package/package.json').version")"
+          } >> "$GITHUB_OUTPUT"
 
       # The step above starts the CLI on THIS checkout's node_modules, which also has what npm lacks. This one installs
-      # the tarball from the registry into an empty folder, as a user does, and reads what it imports. It does not start
-      # it: starting the package belongs in a job that cannot publish.
+      # the tarball from the registry into an empty folder, as a user does, and reads what it imports.
+      # try-agents starts it.
       - name: Install the packed CLI into an empty folder
         env:
           AGENT_TARBALL: ${{ steps.package.outputs.archive }}
         run: node "$GITHUB_WORKSPACE/scripts/check-installable-tarball.mjs" "$AGENT_TARBALL"
 
-      # Built above, so skip `prepack` rather than build the same dist twice.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: builderforce-agents
+          path: ${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+          overwrite: true
+
+  # What a user does: install the packed CLI, install scripts included, and start it. It cannot publish.
+  try-agents:
+    name: Try the packed CLI (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: package-agents
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - uses: ./.github/actions/verified-artifact
+        id: tarball
+        with:
+          name: builderforce-agents
+          file: builderforce-agents.tgz
+          sha256: ${{ needs.package-agents.outputs.sha256 }}
+
+      - name: Install and start it
+        env:
+          AGENT_TARBALL: ${{ steps.tarball.outputs.path }}
+          VERSION: ${{ needs.package-agents.outputs.version }}
+        run: |
+          folder="$(mktemp -d)"
+          npm install --global --prefix "$folder" --no-audit --no-fund "$AGENT_TARBALL"
+          # npm puts the command in bin/, on Windows in the folder itself.
+          command="$folder/bin/builderforce"
+          if [ "$RUNNER_OS" = Windows ]; then command="$folder/builderforce"; fi
+          printed="$("$command" --version)"
+          echo "$printed"
+          case "$printed" in
+            *"$VERSION"*) ;;
+            *) echo "::error::builderforce --version did not print $VERSION"; exit 1 ;;
+          esac
+
+  publish-agents:
+    name: Publish @seanhogg/builderforce-agents
+    runs-on: ubuntu-latest
+    needs: [package-agents, try-agents]
+    if: inputs.publish
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: agent-runtime
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - uses: ./.github/actions/verified-artifact
+        id: tarball
+        with:
+          name: builderforce-agents
+          file: builderforce-agents.tgz
+          sha256: ${{ needs.package-agents.outputs.sha256 }}
+
       - uses: ./.github/actions/npm-publish-auth
-        if: inputs.publish
         with:
           npm-token: ${{ secrets.NPM_TOKEN }}
 
+      # Exactly the file that was tried; no script of the package runs here.
       - name: Publish if the version is new
-        if: inputs.publish
         env:
-          AGENT_TARBALL: ${{ steps.package.outputs.archive }}
+          AGENT_TARBALL: ${{ steps.tarball.outputs.path }}
         run: bash "$GITHUB_WORKSPACE/.github/scripts/npm-publish-if-new.sh" @seanhogg/builderforce-agents "$AGENT_TARBALL" --ignore-scripts
