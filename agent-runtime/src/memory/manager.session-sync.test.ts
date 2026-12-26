@@ -88,3 +88,29 @@ it.runIf(hasNodeSqliteSupport)("reindexes provider-backed session text with orig
   await manager.sync?.({ force: true });
   expect(manager.status().sourceCounts).toContainEqual({ source: "sessions", files: 0, chunks: 0 });
 });
+
+it.runIf(hasNodeSqliteSupport)("regression: session-only keyword sync preserves the model store and drops deleted transcripts", async () => {
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "session-lexical-"));
+  fixture.providerAvailable = false;
+  fixture.sessionsDir = path.join(root, "transcripts");
+  await fs.mkdir(fixture.sessionsDir);
+  const transcript = path.join(fixture.sessionsDir, "example.jsonl");
+  const original = path.join(root, "model.sqlite");
+  await fs.writeFile(original, "untouched");
+  await fs.writeFile(transcript, JSON.stringify({ type: "message", message: { role: "user", content: "vermilion" } }));
+  const cfg: BuilderForceAgentsConfig = { agents: { defaults: { workspace: root, memorySearch: {
+    experimental: { sessionMemory: true }, sources: ["sessions"], provider: "openai",
+    store: { path: original }, sync: { watch: false, onSearch: false, onSessionStart: false },
+    query: { minScore: 0 },
+  } } } };
+  const opened = await getMemorySearchManager({ cfg, agentId: "main" });
+  if (!opened.manager) throw new Error(opened.error ?? "missing session manager");
+  manager = opened.manager;
+  await manager.sync?.({});
+  expect(await manager.search("vermilion")).toEqual([expect.objectContaining({ source: "sessions", startLine: 1 })]);
+  await fs.rm(transcript);
+  expect(await manager.search("vermilion")).toEqual([]);
+  await manager.sync?.({ force: true });
+  expect(manager.status().sourceCounts).toContainEqual({ source: "sessions", files: 0, chunks: 0 });
+  expect(await fs.readFile(original, "utf8")).toBe("untouched");
+});

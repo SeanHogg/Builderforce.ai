@@ -649,10 +649,6 @@ export abstract class MemoryManagerSyncOps {
     needsFullReindex: boolean;
     progress?: MemorySyncProgressState;
   }) {
-    if (!this.provider) {
-      log.debug("Skipping session file sync in FTS-only mode (no embedding provider)");
-      return;
-    }
     await syncSessionFiles({
       ...this.syncSourceOptions(params),
       agentId: this.agentId,
@@ -694,7 +690,7 @@ export abstract class MemoryManagerSyncOps {
   }) {
     const progress = params?.progress ? this.createSyncProgress(params.progress) : undefined;
     if (!this.provider) {
-      await this.syncLexicalNotes(params?.force, progress);
+      await this.syncLexicalSources(params?.force, progress);
       return;
     }
     if (progress) {
@@ -767,7 +763,7 @@ export abstract class MemoryManagerSyncOps {
         this.shouldFallbackOnError(reason) && (await this.activateFallbackProvider(reason));
       if (activated) {
         if (!this.provider) {
-          await this.syncLexicalNotes(true, progress);
+          await this.syncLexicalSources(true, progress);
           return;
         }
         await this.runSafeReindex({
@@ -781,8 +777,8 @@ export abstract class MemoryManagerSyncOps {
     }
   }
 
-  private async syncLexicalNotes(force: boolean | undefined, progress?: MemorySyncProgressState) {
-    if (!this.fts.enabled || !this.sources.has("memory")) return;
+  private async syncLexicalSources(force: boolean | undefined, progress?: MemorySyncProgressState) {
+    if (!this.fts.enabled) return;
     const meta = this.readMeta();
     const needsFullReindex = Boolean(
       force ||
@@ -791,10 +787,15 @@ export abstract class MemoryManagerSyncOps {
       meta.chunkTokens !== this.settings.chunking.tokens ||
       meta.chunkOverlap !== this.settings.chunking.overlap,
     );
-    if (!needsFullReindex && !this.dirty) return;
-    // Refresh the Markdown source in place. Previously indexed session rows stay
-    // available when the configured embedding provider is temporarily missing.
-    await this.syncMemoryFiles({ needsFullReindex, progress });
+    if (!needsFullReindex && !this.dirty && !this.sessionsDirty) return;
+    if (this.sources.has("memory") && (needsFullReindex || this.dirty)) {
+      await this.syncMemoryFiles({ needsFullReindex, progress });
+    }
+    if (this.sources.has("sessions") && (needsFullReindex || this.sessionsDirty)) {
+      await this.syncSessionFiles({ needsFullReindex, progress });
+      this.sessionsDirtyFiles.clear();
+      this.sessionsDirty = false;
+    }
     this.writeMeta({
       model: FTS_ONLY_MODEL,
       provider: "none",

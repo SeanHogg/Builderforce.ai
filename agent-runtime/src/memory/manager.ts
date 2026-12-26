@@ -55,10 +55,11 @@ const log = createSubsystemLogger("memory");
 const INDEX_CACHE = new Map<string, MemoryIndexManager>();
 
 /** Isolate derived note corpora from one another in the runtime's existing private state directory. */
-function lexicalNotesPath(storePath: string, workspaceDir: string, extraPaths: string[]): string {
+function lexicalNotesPath(storePath: string, workspaceDir: string, extraPaths: string[], sessionAgent?: string): string {
   const { dir, name, ext } = path.parse(storePath);
   const grantedRoots = normalizeExtraMemoryPaths(workspaceDir, extraPaths).sort();
-  const scope = hashText(JSON.stringify([workspaceDir, grantedRoots])).slice(0, 24);
+  const roots = sessionAgent ? [workspaceDir, grantedRoots, sessionAgent] : [workspaceDir, grantedRoots];
+  const scope = hashText(JSON.stringify(roots)).slice(0, 24);
   return path.join(dir, `${name}.notes-${scope}${ext || ".sqlite"}`);
 }
 
@@ -160,14 +161,16 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       resolveAgentConfig(cfg, agentId)?.memorySearch,
     ];
     const verifySharedStore = configured.some((setting) => setting?.store?.path);
+    // A missing provider cannot identify its model database. Keep opted-in transcript
+    // search in an agent-scoped lexical store without modifying that database.
+    const sessions = settings.sources.includes("sessions");
     const isolatedNotes =
       !providerResult.provider &&
       settings.query.hybrid.enabled &&
-      !settings.sources.includes("sessions") &&
-      !verifySharedStore;
+      (sessions || !verifySharedStore);
     const configuredPath = settings.store.path;
     const storePath = isolatedNotes
-      ? lexicalNotesPath(configuredPath, workspaceDir, settings.extraPaths)
+      ? lexicalNotesPath(configuredPath, workspaceDir, settings.extraPaths, sessions ? agentId : undefined)
       : modelStorePath(configuredPath, providerResult.provider);
     if (!isolatedNotes) startFromEarlierStore(configuredPath, storePath);
     const effectiveSettings = { ...settings, store: { ...settings.store, path: storePath } };
@@ -241,6 +244,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     this.ensureIntervalSync();
     const statusOnly = params.purpose === "status";
     this.dirty = this.sources.has("memory") && (!statusOnly || meta?.scopeKey !== this.scopeKey);
+    this.sessionsDirty = !this.provider && this.sources.has("sessions") && !statusOnly;
     this.batch = this.resolveBatchConfig();
   }
 

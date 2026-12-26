@@ -716,7 +716,6 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
     options: { source: MemorySource; content?: string },
   ) {
     const provider = this.provider;
-    if (!provider && options.source === "sessions") return;
 
     const content = options.content ?? (await fs.readFile(entry.absPath, "utf-8"));
     const markdownChunks = chunkMarkdown(content, this.settings.chunking).filter(
