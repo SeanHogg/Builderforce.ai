@@ -99,6 +99,12 @@ async function sourceFile(root: string, path: string) {
   };
 }
 
+/** File paths, queries and model errors can contain workspace data. Only report the failed operation. */
+function unavailable(operation: string): undefined {
+  console.warn(`[code-index] ${operation} failed`);
+  return undefined;
+}
+
 function load(snapshot: StoredCodeIndex | undefined, embedder: EmbedderPort | undefined) {
   if (!snapshot) return undefined;
   try {
@@ -107,7 +113,7 @@ function load(snapshot: StoredCodeIndex | undefined, embedder: EmbedderPort | un
       ? index
       : undefined;
   } catch {
-    return undefined;
+    return unavailable("snapshot load");
   }
 }
 
@@ -140,7 +146,7 @@ async function refresh(input: Omit<SearchInput, "query" | "limit">, root: string
   let partial = "truncated" in listing && listing.truncated === true || paths.length > budget.maxFiles;
   let changed = !stored;
   for (const path of paths.slice(0, budget.maxFiles)) {
-    const source = await sourceFile(root, path).catch(() => undefined);
+    const source = await sourceFile(root, path).catch(() => unavailable("source read"));
     if (!source) { partial = true; continue; }
     if (bytes + source.size > budget.maxTotalBytes) { partial = true; break; }
     bytes += source.size;
@@ -148,7 +154,7 @@ async function refresh(input: Omit<SearchInput, "query" | "limit">, root: string
     let record = previous;
     let lines: string[] | undefined;
     if (!record || record.stamp !== source.stamp) {
-      const content = await source.text().catch(() => undefined);
+      const content = await source.text().catch(() => unavailable("source read"));
       if (content === undefined) { partial = true; continue; }
       const hash = sha256Hex(content);
       if (previous?.hash === hash) {
@@ -184,6 +190,7 @@ async function refresh(input: Omit<SearchInput, "query" | "limit">, root: string
       bound = fingerprint;
       changed = true;
     } catch {
+      unavailable("vector build");
       active = loadKnowledgeIndex(index.serialize());
     }
   }
@@ -194,7 +201,7 @@ async function refresh(input: Omit<SearchInput, "query" | "limit">, root: string
 }
 
 async function sharedSnapshot(input: SearchInput, root: string) {
-  const storage = await codeIndexStorage(root, input.rootId).catch(() => undefined);
+  const storage = await codeIndexStorage(root, input.rootId).catch(() => unavailable("snapshot storage"));
   if (!storage) return undefined;
   const lock = await storage.lock();
   if (!lock) {
@@ -242,6 +249,7 @@ async function readSharedIndex(input: SearchInput, root: string): Promise<CodeSn
       if (paths.some((path) => !isIndexStatePath(root, path))) invalidate();
     });
   } catch {
+    unavailable("file watch");
     // Filesystems without recursive watch can still use the shared on-disk snapshot.
   }
 
@@ -312,9 +320,10 @@ async function searchSnapshot(
   const hits = await active.search(input.query, {
     k: input.limit,
     ...(input.lexicalOnly ? { tiers: ["exact", "lexical"] } : {}),
-  }).catch(() =>
-    active.search(input.query, { k: input.limit, tiers: ["exact", "lexical"] }),
-  );
+  }).catch(() => {
+    unavailable("index search");
+    return active.search(input.query, { k: input.limit, tiers: ["exact", "lexical"] });
+  });
   const rows = new Map(snapshot.records.flatMap((record) =>
     record.chunks.map((chunk) => [chunkId(record, chunk), { record, chunk }] as const),
   ));
@@ -325,8 +334,8 @@ async function searchSnapshot(
     if (!row) continue;
     const { record, chunk } = row;
     if (!content.has(record.path)) {
-      const source = await sourceFile(root, record.path).catch(() => undefined);
-      const text = await source?.text().catch(() => undefined);
+      const source = await sourceFile(root, record.path).catch(() => unavailable("source read"));
+      const text = await source?.text().catch(() => unavailable("source read"));
       content.set(record.path, text !== undefined && sha256Hex(text) === record.hash ? text.split(/\r?\n/) : undefined);
     }
     const lines = content.get(record.path);
