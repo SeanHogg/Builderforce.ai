@@ -32,7 +32,7 @@ import { assertSafeUrl } from '../../infrastructure/net/ssrfGuard';
 import { encryptSecretForStorage } from '../../infrastructure/auth/MfaService';
 import { authKindOf, resolveAuthorization, type McpAuthKind } from './mcp/mcpExtensionAuth';
 import { assertToolConsented, filterConsentedTools } from './mcp/mcpToolConsent';
-import { callRemoteTool, listRemoteTools, type McpProtocol } from './mcp/mcpWireClient';
+import { callRemoteTool, listRemoteTools, type McpProtocol, type McpServerConnection } from './mcp/mcpWireClient';
 import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Read-through cache key for a tenant's merged MCP tool list [1406]. */
@@ -250,14 +250,7 @@ export async function listToolsForTenant(
     await Promise.all(
       rows.map(async (row) => {
         try {
-          const authorization = await resolveAuthorization(db, env, row, keyMaterial);
-          const listed = await listRemoteTools({
-            serverUrl: row.serverUrl,
-            sessionScope: `${row.tenantId}:${row.id}`,
-            authorization,
-            protocol: row.protocol as McpProtocol,
-            fetchImpl,
-          });
+          const listed = await listRemoteTools(await connectionTo(db, env, row, keyMaterial, fetchImpl));
           await rememberProtocol(db, row, listed.protocol);
           const seen = new Set<string>();
           for (const tool of filterConsentedTools(row.allowedTools, listed.tools)) {
@@ -285,6 +278,19 @@ export async function listToolsForTenant(
 
   if (!env) return load();
   return getOrSetCached(env, mcpToolsCacheKey(tenantId), load, { kvTtlSeconds: 60, l1TtlMs: 30_000 });
+}
+
+/** How to reach one extension's server, as both the listing and the relay do. */
+async function connectionTo(
+  db: Db, env: Env | undefined, row: typeof tenantMcpExtensions.$inferSelect, keyMaterial: string, fetchImpl: typeof fetch,
+): Promise<McpServerConnection> {
+  return {
+    serverUrl: row.serverUrl,
+    sessionScope: `${row.tenantId}:${row.id}`,
+    authorization: await resolveAuthorization(db, env, row, keyMaterial),
+    protocol: row.protocol as McpProtocol,
+    fetchImpl,
+  };
 }
 
 /** Persist the transport that actually answered, so `auto` probes only once. */
@@ -333,18 +339,8 @@ export async function callMcpTool(
 
   assertToolConsented(row.allowedTools, args.tool);
 
-  const authorization = await resolveAuthorization(db, args.env, row, args.keyMaterial);
-  const { protocol, result } = await callRemoteTool(
-    {
-      serverUrl: row.serverUrl,
-      sessionScope: `${row.tenantId}:${row.id}`,
-      authorization,
-      protocol: row.protocol as McpProtocol,
-      fetchImpl,
-    },
-    args.tool,
-    args.arguments,
-  );
+  const connection = await connectionTo(db, args.env, row, args.keyMaterial, fetchImpl);
+  const { protocol, result } = await callRemoteTool(connection, args.tool, args.arguments);
   await rememberProtocol(db, row, protocol);
   return result;
 }

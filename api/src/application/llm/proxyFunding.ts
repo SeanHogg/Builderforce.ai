@@ -61,6 +61,16 @@ export class ProxyFunding {
       || (this.cfg.xaiOAuthToken != null && result.resolvedVendor === 'xai-oauth');
   }
 
+  /** The tenant's own credentials on this request, as the vendor-id derivations read them. */
+  private get tenantCredentials() {
+    return {
+      anthropicOAuthToken: this.cfg.anthropicOAuthToken,
+      openaiCodexAuth: this.cfg.openaiCodexAuth,
+      xaiOAuthToken: this.cfg.xaiOAuthToken,
+      vendorKeys: this.cfg.tenantVendorKeys,
+    };
+  }
+
   /** Gateway vendor ids the tenant can serve from their OWN connected account this
    *  request — a BYO api-key (any provider) OR a connected subscription (Anthropic /
    *  ChatGPT-Codex / SuperGrok) on its OAuth vendor. Derived through the SHARED
@@ -71,12 +81,7 @@ export class ProxyFunding {
     // Memoized: the credentials are fixed for this instance's lifetime, and this set is
     // read per-candidate by the BYO chain filter and per-attempt by the cooldown scope
     // check — rebuilding it in those loops was pure waste.
-    this.connectedByoVendorsMemo ??= byoVendorIdsFromCredentials({
-      anthropicOAuthToken: this.cfg.anthropicOAuthToken,
-      openaiCodexAuth: this.cfg.openaiCodexAuth,
-      xaiOAuthToken: this.cfg.xaiOAuthToken,
-      vendorKeys: this.cfg.tenantVendorKeys,
-    });
+    this.connectedByoVendorsMemo ??= byoVendorIdsFromCredentials(this.tenantCredentials);
     return this.connectedByoVendorsMemo;
   }
 
@@ -86,12 +91,7 @@ export class ProxyFunding {
    *  SUBSCRIPTION ({@link subscriptionVendorIdsFromCredentials})? Only then is a 429 the
    *  whole account's; an API key's limits are per model (`vendors/accountFailure.ts`). */
   sharesAccountQuota(vendor: string): boolean {
-    this.subscriptionVendorsMemo ??= subscriptionVendorIdsFromCredentials({
-      anthropicOAuthToken: this.cfg.anthropicOAuthToken,
-      openaiCodexAuth: this.cfg.openaiCodexAuth,
-      xaiOAuthToken: this.cfg.xaiOAuthToken,
-      vendorKeys: this.cfg.tenantVendorKeys,
-    });
+    this.subscriptionVendorsMemo ??= subscriptionVendorIdsFromCredentials(this.tenantCredentials);
     return this.subscriptionVendorsMemo.has(vendor);
   }
 

@@ -24,7 +24,7 @@ interface RemoteToolDescriptor {
 
 /** Everything a call needs about ONE server. Deliberately not the DB row: this
  *  module knows nothing about tenants, sealing or storage. */
-interface McpServerConnection {
+export interface McpServerConnection {
   serverUrl: string;
   /** Fully-formed `Authorization` header value, or null for an open server. */
   authorization: string | null;
@@ -166,9 +166,11 @@ async function callToolOverMcp(
 // Legacy Builderforce REST shape — kept working for servers registered against it
 // ---------------------------------------------------------------------------
 
-async function listToolsOverLegacy(conn: McpServerConnection): Promise<RemoteToolDescriptor[]> {
+/** One call to a legacy server; an auth refusal is a challenge, never a transport failure. */
+async function legacyFetch(conn: McpServerConnection, path: string, init?: RequestInit): Promise<Response> {
   assertLiveSafe(conn.serverUrl);
-  const res = await fetchPublic(`${trimUrl(conn.serverUrl)}/tools`, {
+  const res = await fetchPublic(`${trimUrl(conn.serverUrl)}${path}`, {
+    ...init,
     headers: headersFor(conn, 'application/json'),
     redirect: 'manual',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -176,23 +178,18 @@ async function listToolsOverLegacy(conn: McpServerConnection): Promise<RemoteToo
   if (res.status === 401 || res.status === 403) {
     throw new McpAuthChallenge(res.status, res.headers.get('www-authenticate'));
   }
+  return res;
+}
+
+async function listToolsOverLegacy(conn: McpServerConnection): Promise<RemoteToolDescriptor[]> {
+  const res = await legacyFetch(conn, '/tools');
   if (!res.ok) throw new Error(`MCP server returned ${res.status} listing tools`);
   const body = (await res.json()) as { tools?: unknown[] };
   return (body.tools ?? []).map(toDescriptor).filter((t): t is RemoteToolDescriptor => t !== null);
 }
 
 async function callToolOverLegacy(conn: McpServerConnection, tool: string, args: unknown): Promise<unknown> {
-  assertLiveSafe(conn.serverUrl);
-  const res = await fetchPublic(`${trimUrl(conn.serverUrl)}/call`, {
-    method: 'POST',
-    headers: headersFor(conn, 'application/json'),
-    redirect: 'manual',
-    body: JSON.stringify({ tool, arguments: args ?? {} }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  }, conn.fetchImpl ? { fetchImpl: conn.fetchImpl } : {});
-  if (res.status === 401 || res.status === 403) {
-    throw new McpAuthChallenge(res.status, res.headers.get('www-authenticate'));
-  }
+  const res = await legacyFetch(conn, '/call', { method: 'POST', body: JSON.stringify({ tool, arguments: args ?? {} }) });
   if (!res.ok) throw new Error(`MCP extension returned ${res.status}`);
   return res.json().catch(() => ({}));
 }

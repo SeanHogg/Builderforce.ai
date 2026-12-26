@@ -3,7 +3,7 @@
  * the owner self-service flow and the superadmin mint-on-behalf flow.
  */
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { acrossTenants } from '../../infrastructure/database/tenantScope';
+import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { tenantApiKeys } from '../../infrastructure/database/schema';
@@ -94,6 +94,12 @@ export async function updateTenantApiKey(
   return toKeyRow(row);
 }
 
+/** Drop the cached resolution of the key a revoke just flagged; false when it flagged none. */
+async function dropRevokedKey(row: { keyHash: string } | undefined, env?: Env): Promise<boolean> {
+  if (row && env) await invalidateKeyCache(env, 'bfk', row.keyHash);
+  return row !== undefined;
+}
+
 /**
  * Revoke a key. Returns true if the key existed, was for the given tenant,
  * and was active. Also invalidates the auth cache so the revocation takes
@@ -110,18 +116,9 @@ export async function revokeTenantApiKey(
   const [row] = await db
     .update(tenantApiKeys)
     .set({ revokedAt: new Date() })
-    .where(and(
-      eq(tenantApiKeys.id, args.keyId),
-      eq(tenantApiKeys.tenantId, args.tenantId),
-      isNull(tenantApiKeys.revokedAt),
-    ))
+    .where(scopedToTenant(tenantApiKeys, args.tenantId, eq(tenantApiKeys.id, args.keyId), isNull(tenantApiKeys.revokedAt)))
     .returning({ id: tenantApiKeys.id, keyHash: tenantApiKeys.keyHash });
-  if (!row) return false;
-
-  if (args.env) {
-    await invalidateKeyCache(args.env, 'bfk', row.keyHash);
-  }
-  return true;
+  return dropRevokedKey(row, args.env);
 }
 
 /**
@@ -154,10 +151,5 @@ export async function revokeTenantApiKeyByRawKey(
     // The presented key IS the credential that governs the write: whoever holds it may revoke it, whatever its tenant.
     .where(acrossTenants(tenantApiKeys, 'session_credential', tenantApiKeyHashIs(keyHash), isNull(tenantApiKeys.revokedAt)))
     .returning({ id: tenantApiKeys.id, keyHash: tenantApiKeys.keyHash });
-  if (!row) return false;
-
-  if (args.env) {
-    await invalidateKeyCache(args.env, 'bfk', row.keyHash);
-  }
-  return true;
+  return dropRevokedKey(row, args.env);
 }

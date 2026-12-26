@@ -4,73 +4,22 @@
  */
 import type { Env } from '../../../env';
 import { getOrSetCached, getCacheVersion } from '../../../infrastructure/cache/readThroughCache';
+import type { EvalPoint, RecentEntry, TrainingPoint } from '../../../infrastructure/relay/evermindCoordinatorState';
 import type { RecordedSkipReason } from '../evermindTeacher';
 import { versionKey } from './head';
 import { coordinatorStub } from './coordinator';
 
-/** One inspectable contribution the coordinator merged (mirrors the DO's RecentEntry). */
-export interface ProjectEvermindRecentEntry {
-  /** Stable unique id — targets a specific learned memory (e.g. Validate highlight).
-   *  Backfilled from `at` for legacy ring entries written before ids were stamped. */
-  id: number;
-  kind: 'text' | 'delta';
-  version: number;
-  at: number;
-  weight: number;
-  /** True when this contribution's weights were fitted into the merge — i.e. it moved
-   *  the neocortex. Absent on rows written before the flag existed (all of which were
-   *  fitted), so read it as `fitted !== false`. */
-  fitted?: boolean;
-  prompt?: string;
-  /** Absent when a pinned teacher failed on a teach-a-task — see `skipReason`. */
-  text?: string;
-  /** True when a frontier teacher shaped what was learned (text-path only). */
-  distilled?: boolean;
-  /** The frontier model that distilled this entry (present when `distilled`). */
-  teacherModel?: string;
-  /** Why distillation did NOT happen, so a broken teacher is visible in the console.
-   *  {@link RecordedSkipReason}: the live teacher reasons plus the backfill buckets. */
-  skipReason?: RecordedSkipReason;
-  /** Operator-facing detail behind `skipReason` (HTTP status, exception message). */
-  skipDetail?: string;
-  /** The pinned teacher model that failed (present on a distillation fault). */
-  attemptedTeacherModel?: string;
-  /** The Brain chat that contributed this memory, when one did. Mirrors the DO's
-   *  `RecentEntry.chatId`; absent means project-wide, never "no chat". */
-  chatId?: number;
-}
+/** One inspectable contribution the coordinator merged: its `RecentEntry` without the embedding,
+ *  which it never returns. `id` is backfilled from `at` for ring entries written before ids were stamped. */
+export type ProjectEvermindRecentEntry = Omit<RecentEntry, 'emb' | 'embeddingFingerprint'>;
 
-/** One measured training run the coordinator recorded (mirrors the DO's TrainingPoint).
- *  The real signal behind a version bump: mean loss + how far the neocortex moved. */
-export interface ProjectEvermindTrainingPoint {
-  version: number;
-  at: number;
-  /** Mean next-token loss across the adaptations folded into this version. */
-  loss: number;
-  /** Training sequences fed to the trainer this merge. */
-  seqs: number;
-  /** Distinct neocortex weights the merge changed. */
-  moved: number;
-  /** L2 norm of the weight movement base→merged. */
-  deltaNorm: number;
-  /** Contributions folded into this version. */
-  merged: number;
-}
+/** One measured training run the coordinator recorded — the real signal behind a version bump:
+ *  mean loss + how far the neocortex moved. */
+export type ProjectEvermindTrainingPoint = TrainingPoint;
 
-/** The latest automatic regression check (mirrors the DO's EvalPoint): the PREVIOUS vs
- *  MERGED model scored on the same held-out set of prior taught examples. */
-export interface ProjectEvermindEvalPoint {
-  version: number;
-  at: number;
-  /** Mean held-out loss of the previous version's model. */
-  baseLoss: number;
-  /** Mean held-out loss of the merged (new) version's model. */
-  newLoss: number;
-  /** baseLoss - newLoss (positive = improved / retained on prior tasks, negative = regressed). */
-  delta: number;
-  /** How many held-out examples were scored. */
-  evalSize: number;
-}
+/** The latest automatic regression check: the PREVIOUS vs MERGED model scored on the same
+ *  held-out set of prior taught examples. */
+export type ProjectEvermindEvalPoint = EvalPoint;
 
 /** The coordinator's live learning snapshot: queued count + recent merged contributions. */
 export interface ProjectEvermindActivity {
@@ -149,24 +98,10 @@ type ProjectEvermindContributionState = 'pending' | 'merged' | 'dropped' | 'unkn
  * teacher fault is a `merged` row carrying a `skipReason`: the contribution DID learn,
  * un-distilled, which is exactly what the ring records.
  */
-interface ProjectEvermindContributionStatus {
+interface ProjectEvermindContributionStatus extends Partial<Pick<RecentEntry,
+  'kind' | 'version' | 'distilled' | 'teacherModel' | 'skipReason' | 'skipDetail' | 'attemptedTeacherModel'>> {
   contributionId: number;
   state: ProjectEvermindContributionState;
-  /** 'text' = a run/exemplar — the only value written today. 'delta' (a pre-diffed
-   *  weight delta pushed through `/learn` by an on-prem runner that ran the fit itself). Absent when unknown. */
-  kind?: 'text' | 'delta';
-  /** The version this contribution merged INTO (present only when `merged`). */
-  version?: number;
-  /** True when a frontier teacher shaped what was learned. */
-  distilled?: boolean;
-  /** The frontier model that distilled it (present when `distilled`). */
-  teacherModel?: string;
-  /** Why distillation did NOT happen — a broken teacher, made visible. */
-  skipReason?: RecordedSkipReason;
-  /** Operator-facing detail behind `skipReason` (HTTP status, exception message). */
-  skipDetail?: string;
-  /** The pinned teacher that failed (present on a distillation fault). */
-  attemptedTeacherModel?: string;
 }
 
 /**

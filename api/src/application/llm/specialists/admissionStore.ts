@@ -51,13 +51,8 @@ export async function loadActiveAdmissions(db: Db): Promise<SpecialistAdmission[
 }
 
 /** One candidate's verdict from a sweep pass. */
-interface AdmissionVerdict {
+interface AdmissionVerdict extends Pick<SpecialistAdmission, 'model' | 'dataset' | 'cases' | 'score' | 'frontierScore'> {
   jobId: SpecialistJobId;
-  model: string;
-  dataset: string;
-  cases: number;
-  score: number;
-  frontierScore: number;
   frontierModel: string;
   admitted: boolean;
 }

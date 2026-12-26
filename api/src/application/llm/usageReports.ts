@@ -43,6 +43,14 @@ const tokenTotals = (t: UsageTotals) => ({
   completionTokens: t.completionTokens,
 });
 
+/** The published snake_case counts of one breakdown row. */
+const breakdownCounts = (m: { requests: number; promptTokens: number; completionTokens: number; totalTokens: number }) => ({
+  requests: m.requests,
+  prompt_tokens: m.promptTokens,
+  completion_tokens: m.completionTokens,
+  total_tokens: m.totalTokens,
+});
+
 // ── GET /llm/v1/usage ─────────────────────────────────────────────────────────
 
 /** Detail mode — the row-level pageable per-call ledger. */
@@ -94,10 +102,7 @@ export function tenantUsageSummary(
       byModel: byModel.map((m) => ({
         llmProduct: m.llmProduct,
         model: m.model,
-        requests: m.requests,
-        prompt_tokens: m.promptTokens,
-        completion_tokens: m.completionTokens,
-        total_tokens: m.totalTokens,
+        ...breakdownCounts(m),
         retries: m.retries,
       })),
       byCredential: byCredentialRaw.map((r) => ({
@@ -111,13 +116,7 @@ export function tenantUsageSummary(
       byDay: byDay.map((d) => ({ day: d.day, requests: d.requests, total_tokens: d.totalTokens })),
       // A null user is a fully autonomous agent-host call; the contract names that bucket.
       byUser: byUser.map((u) => ({ user_id: u.userId ?? 'agentHost-runtime', requests: u.requests, total_tokens: u.totalTokens })),
-      bySource: bySource.map((s) => ({
-        source: s.kind,
-        requests: s.requests,
-        prompt_tokens: s.promptTokens,
-        completion_tokens: s.completionTokens,
-        total_tokens: s.totalTokens,
-      })),
+      bySource: bySource.map((s) => ({ source: s.kind, ...breakdownCounts(s) })),
     };
   });
 }
@@ -162,10 +161,7 @@ export function platformUsageReport(env: Env | undefined, core: DbHandle, days: 
       byModel: byModel.map((m) => ({
         model: m.model,
         vendor: vendorForModel(m.model),
-        requests: m.requests,
-        prompt_tokens: m.promptTokens,
-        completion_tokens: m.completionTokens,
-        total_tokens: m.totalTokens,
+        ...breakdownCounts(m),
         retries: m.retries,
         streamed_requests: m.streamedRequests,
       })),

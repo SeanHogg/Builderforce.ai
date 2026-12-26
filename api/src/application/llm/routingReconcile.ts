@@ -28,6 +28,12 @@ import { isCostLeverOn } from '@builderforce/cost-levers';
 import { sortStats, type ActionModelStat, type RoutingTable } from './routingFold';
 import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 
+/** Thumbs up and down per group, for every rollup of the ratings. */
+export const ratingCounts = {
+  up: sql<number>`count(*) FILTER (WHERE ${llmActionRatings.rating} = 1)::int`,
+  down: sql<number>`count(*) FILTER (WHERE ${llmActionRatings.rating} = -1)::int`,
+};
+
 /** How far back the reconcile aggregates outcomes — keeps the fact scan bounded as
  *  the table grows and lets stale model preferences age out. */
 export const ROUTING_WINDOW_DAYS = 60;
@@ -185,8 +191,7 @@ export async function reconcileRoutingTable(env: Env, db: Db, scope: RoutingScop
         .select({
           actionType: llmActionRatings.actionType,
           model: llmActionRatings.resolvedModel,
-          up: sql<number>`count(*) FILTER (WHERE ${llmActionRatings.rating} = 1)::int`,
-          down: sql<number>`count(*) FILTER (WHERE ${llmActionRatings.rating} = -1)::int`,
+          ...ratingCounts,
         })
         .from(llmActionRatings)
         .where(

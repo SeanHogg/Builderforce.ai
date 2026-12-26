@@ -7,10 +7,9 @@ import { credentialSecret } from '../integrations/credentialCrypto';
 import {
   MAX_CONNECTIONS_PER_TENANT,
   MAX_MODELS_PER_CONNECTION,
-  toModelList,
   type OpenRouterConnection,
 } from './openRouterConnectionModels';
-import { invalidateOpenRouterConnections, listOpenRouterConnections } from './openRouterConnectionStore';
+import { CONNECTION_COLUMNS, invalidateOpenRouterConnections, listOpenRouterConnections, toConnection } from './openRouterConnectionStore';
 
 type Env = HonoEnv['Bindings'];
 
@@ -78,18 +77,12 @@ export async function upsertOpenRouterConnection(
     ? await encryptSecretForStorage(apiKey, credentialSecret(env), { tenantId })
     : null;
 
-  let row: { id: number; label: string; models: unknown; priority: number | null; keyEnc: string | null } | undefined;
+  let row: Parameters<typeof toConnection>[0] | undefined;
   if (input.id == null) {
     [row] = await db
       .insert(tenantOpenRouterConnections)
       .values({ tenantId, label, models, keyEnc, createdByUserId: userId })
-      .returning({
-        id: tenantOpenRouterConnections.id,
-        label: tenantOpenRouterConnections.label,
-        models: tenantOpenRouterConnections.models,
-        priority: tenantOpenRouterConnections.priority,
-        keyEnc: tenantOpenRouterConnections.keyEnc,
-      });
+      .returning(CONNECTION_COLUMNS);
   } else {
     [row] = await db
       .update(tenantOpenRouterConnections)
@@ -106,25 +99,10 @@ export async function upsertOpenRouterConnection(
         eq(tenantOpenRouterConnections.tenantId, tenantId),
         eq(tenantOpenRouterConnections.id, input.id),
       ))
-      .returning({
-        id: tenantOpenRouterConnections.id,
-        label: tenantOpenRouterConnections.label,
-        models: tenantOpenRouterConnections.models,
-        priority: tenantOpenRouterConnections.priority,
-        keyEnc: tenantOpenRouterConnections.keyEnc,
-      });
+      .returning(CONNECTION_COLUMNS);
     if (!row) return { ok: false, reason: 'not_found' };
   }
 
   await invalidateOpenRouterConnections(env, tenantId);
-  return {
-    ok: true,
-    connection: {
-      id: row!.id,
-      label: row!.label,
-      models: toModelList(row!.models),
-      hasKey: !!row!.keyEnc,
-      priority: row!.priority,
-    },
-  };
+  return { ok: true, connection: toConnection(row!) };
 }

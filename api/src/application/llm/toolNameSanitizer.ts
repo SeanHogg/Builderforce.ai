@@ -1,5 +1,5 @@
 import { fnv1a32 } from '@builderforce/code/hash';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { rewriteSseLines } from './sseLineRewrite';
 /**
  * Bidirectional tool-call sanitizer — the SINGLE place the gateway makes
  * OpenAI-shape tool calls safe for strict vendors. It normalizes two fields
@@ -326,10 +326,7 @@ export class StreamingToolNameRestorer {
  * and unparseable payloads pass through untouched.
  */
 export function restoreStreamToolNames(source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
   const restorer = new StreamingToolNameRestorer();
-  let pending = '';
 
   const rewriteLine = (line: string): string => {
     // SSE data lines look like `data: {json}` (allow a missing space too). Any
@@ -341,27 +338,11 @@ export function restoreStreamToolNames(source: ReadableStream<Uint8Array>): Read
     return `data: ${JSON.stringify(parsed)}`;
   };
 
-  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      pending += decoder.decode(chunk, { stream: true });
-      // Emit only complete lines; keep the trailing partial line buffered.
-      const nl = pending.lastIndexOf('\n');
-      if (nl === -1) return;
-      const ready = pending.slice(0, nl + 1);
-      pending = pending.slice(nl + 1);
-      const out = ready.split('\n').map((l) => (l.endsWith('\r') ? rewriteLine(l.slice(0, -1)) + '\r' : rewriteLine(l))).join('\n');
-      controller.enqueue(encoder.encode(out));
-    },
-    flush(controller) {
-      const rest = pending + decoder.decode();
-      if (rest.length > 0) controller.enqueue(encoder.encode(rewriteLine(rest)));
-    },
-  });
-
-  source.pipeTo(writable).catch((error) => { /* stream may be cancelled by client */ 
-    reportCaughtError(error, { source: "application/llm/toolNameSanitizer.ts", operation: "restoreStreamToolNames" });
-  });
-  return readable;
+  return rewriteSseLines(
+    source,
+    { source: 'application/llm/toolNameSanitizer.ts', operation: 'restoreStreamToolNames' },
+    (line) => (line.endsWith('\r') ? `${rewriteLine(line.slice(0, -1))}\r` : rewriteLine(line)),
+  );
 }
 
 /** Restore tool names in a vendor response so the caller sees their original dots. */

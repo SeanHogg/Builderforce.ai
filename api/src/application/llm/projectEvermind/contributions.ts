@@ -2,38 +2,17 @@ import type { Db } from '../../../infrastructure/database/connection';
 import type { Env } from '../../../env';
 import { getOrSetCached, getCacheVersion } from '../../../infrastructure/cache/readThroughCache';
 import { evermindQualifiesForCoding, type EvermindCodingGate } from '../evermindCodingGate';
-import { getProjectEvermindHead, versionKey, type ProjectEvermindMode } from './head';
-import {
-  getProjectEvermindActivity,
-  type ProjectEvermindRecentEntry,
-  type ProjectEvermindTrainingPoint,
-  type ProjectEvermindEvalPoint,
-} from './activity';
+import { getProjectEvermindHead, versionKey, type ProjectEvermindHead } from './head';
+import { getProjectEvermindActivity, type ProjectEvermindActivity } from './activity';
 import { computeProjectAffect, loadProjectRestingProfile, type ProjectEvermindAffect } from './affect';
 
 /** The Evermind console's read payload: the head summary + live learning activity. */
-export interface ProjectEvermindContributions {
-  version: number;
+export interface ProjectEvermindContributions
+  extends Pick<ProjectEvermindHead, 'version' | 'mode' | 'contributions' | 'inferenceEnabled' | 'teacherModel' | 'lastLearnedAt' | 'quarantinedAt' | 'quarantineReason'>,
+    Pick<ProjectEvermindActivity, 'pending' | 'recent' | 'training' | 'eval'> {
   seeded: boolean;
-  mode: ProjectEvermindMode;
-  contributions: number;
-  inferenceEnabled: boolean;
-  teacherModel: string | null;
-  lastLearnedAt: string | null;
-  pending: number;
-  recent: ProjectEvermindRecentEntry[];
-  /** Per-version training telemetry (newest first) — loss + weight movement, the
-   *  real data behind each neocortex update, surfaced on the Knowledge Map. */
-  training: ProjectEvermindTrainingPoint[];
-  /** The latest automatic regression check (▲/▼ vs the previous version), or null. */
-  eval: ProjectEvermindEvalPoint | null;
   /** Current affective (limbic) state — powers the brain-map's limbic regions. */
   affect: ProjectEvermindAffect;
-  /** ISO timestamp this head auto-quarantined after a streak of incoherent serves
-   *  (null when healthy) — the console renders a badge + reason off it. */
-  quarantinedAt: string | null;
-  /** The probe-failure reason behind `quarantinedAt` (null when healthy). */
-  quarantineReason: string | null;
   /** The coding-quality gate's verdict for this head — "coding eval X% of baseline,
    *  needs 90%" in the console. See {@link evermindQualifiesForCoding}. */
   codingGate: EvermindCodingGate;
