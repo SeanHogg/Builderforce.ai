@@ -7,9 +7,9 @@
 - Full traces retain the kernel span and missing orchestration time stays unmeasured (`1791386d6`).
 - On the full-schema cloud fixtures (read-only and greeting), reusing the payload cut identity binding from 6 statements to 5. Reusing the ticket then removed the separate task read from policy setup (1 → 0). These are statement counts only.
 - Cloud startup reuses the admission rows. In [eight hosted replay pairs](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51966514280) (`1791386d6` → `9a1be7e5a`), median summed `host_model_setup` time fell from 642.5 to 561.5 ms over 140 samples per arm. All eight improved (median paired change −12.7%). Summed cell p50 fell 1.7%, median cell p50 stayed 8.5 ms. All 16 reports had 34 cells, no budget breaches and the same 12 known findings. The job failed during the output listing after the pairs finished.
-- **Six phases (§2):** five fixes are on main (b0bc8942a) and replayed one phase at a time. The reductions are proven by counts. Paired on one runner, they leave total replay time unchanged (−1.4%, faster in 5 of 8 pairs). A1 is on main (79a3536c1): settle time fell 12% on the surfaces it changes, and total time did not change measurably. A4 is not built.
+- **Six phases (§2):** five fixes are on main (b0bc8942a) and replayed one phase at a time. The reductions are proven by counts. Paired on one runner, they leave total replay time unchanged (−1.4%, faster in 5 of 8 pairs). A1 is on main (79a3536c1): settle time fell 12% on the surfaces it changes, and total time did not change measurably. A4 reduced reads of the packed array on a fitting turn with short tool results. For 10 / 100 / 1,000 rows, reads per row fell from 4 to 3 by returning the owned array, then to 1 by collecting masking candidates during token counting. No wall-time claim.
 - Run-delta, 500 → 2,000 statements. Counted work grew 15.87× → 3.98× for unclosed fetch calls, 15.93× → 4.01× for selects and 15.94× → 3.98× for raw SQL tails. Nested rejection handlers grew 3.99× → 4.07×. All 74 rules agreed on 24,000 generated inputs.
-- **Open:** A4, the 12 known turn-limit misses, the GPU compute measures, the complexity checks in CI, and the live benchmark (paused until paid runs resume).
+- **Open:** the 12 known turn-limit misses, the GPU compute measures, the complexity checks in CI, and the live benchmark (paused until paid runs resume).
 
 History for each change is in `git log` and in [DONE.md](../../DONE.md#shared-agent-pipeline-and-web-workspace). This document holds only the current design, the results and the open work.
 
@@ -221,7 +221,7 @@ The same declaration says how a surface crosses its steps: a durable one settles
 - **Result:** A1 removes settle work, too little to show in a replay's total time. The replay's runs have at most 8 turns, and the saving grows with the number of steps.
 - **One budget sits on its limit:** `cloud/plan-only` `host_model_setup` p50 measured 16–17 ms against 15 in 3 of 8 runs before and 6 of 8 after. A1 does not change that step or that surface. Its time follows the speed of the hosted machine: over 12 runs it was 8–10 ms on the fastest (replay total 493 ms) and 15–17 ms on the slowest (817 ms), about 2% of the total each time. The budget stays; the work inside the step is being reduced.
 
-**Order of the remaining work:** A4 (small: the kernel already has one token estimator and counts an unchanged row once; two array copies and the masking scan remain on a turn that fits), incremental checkpoints for durable stores, and last the `prepare` span merge.
+**Order of the remaining work:** incremental checkpoints for durable stores, and last the `prepare` span merge.
 
 **Kernel review with the deterministic tools.** `bench performance` analysed 37 kernel files:
 - 0 failed;
@@ -517,7 +517,7 @@ Use **Copy diagnostics** in Web or VSIX after the owner and its children settle.
 - [x] The repeated per-step work is removed. Steps 5 to 7 run once per invocation. Step 1's setup reads run concurrently. There is no per-span database write. The trace is delivered once in the outcome.
 - [x] The efficiency rules run in every settle, in the agent tool and in every bench cell, with 0 findings on all seven hosts.
 - [x] The duplicate audit took 102 groups to 0 in the eight measured directories.
-- [ ] The six phases (§2) are built and each is measured: A4 is open. The first five are measured one at a time by counts and together by paired run time; A1 is measured by both on its own.
+- [x] The six phases (§2) are built and each is measured. A4 is measured by indexed reads. The first five are measured one at a time by counts and together by paired run time; A1 is measured by both on its own.
 - [ ] Reach 34/34 accepted cells. Planning, single-edit and child tasks use 4, 6 and 8 turns against limits of 2, 4 and 6 (12 known findings). Keep the budgets and all cells.
 - [ ] Cut tool-execution cost: ship the git-spawn fix, add per-tool `dispatch` timing, then fix the next largest proven cause.
 - [ ] The nested-scan audit of the kernel's hot paths finds zero unnecessary nested scans or recomputation of unchanged state, and each fix is measured.
