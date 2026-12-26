@@ -17,7 +17,7 @@ const ALL_ON = {
 
 function args(env: Record<string, string>, over: Partial<CostLoopSessionArgs> = {}): CostLoopSessionArgs {
   return {
-    env: env as never, db: {} as never, tenantId: 7, executionId: 11, meterExecutionId: 11, plan: 'free', role: 'code',
+    run: { payload: null }, env: env as never, db: {} as never, tenantId: 7, executionId: 11, meterExecutionId: 11, plan: 'free', role: 'code',
     // A resumed tick with A2 totals, so no ledger/payload read is needed.
     resume: { tokenCap: 1_000, spentMillicents: 0, tokensUsed: 0 },
     record: vi.fn(async () => undefined),

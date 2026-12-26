@@ -1,3 +1,4 @@
+import { loadRunAdmission } from './runAdmission';
 import { describe, expect, it, vi } from 'vitest';
 import type { Capability, CapabilityProvider } from '@builderforce/agent-tools';
 
@@ -94,22 +95,22 @@ describe('ticket-bound scope (round 4, M2)', () => {
   it('regression: an execution of a conversion ticket is scoped even when its payload carries nothing', async () => {
     // A lane-entry trigger, a resident backfill, a manual Run, triage, an approval replay
     // and self-heal all dispatch with their own payload — none of them carries `writePaths`.
-    await expect(resolveRunWritePaths(dbWith(JSON.stringify({ runAuthority: { kind: 'autonomous' } }), [PROPOSALS]), 3, 9)).resolves.toEqual([PROPOSALS]);
-    await expect(resolveRunWritePaths(dbWith('free text', [PROPOSALS]), 3, 9)).resolves.toEqual([PROPOSALS]);
+    await expect(resolveRunWritePaths(loadRunAdmission(dbWith(JSON.stringify({ runAuthority: { kind: 'autonomous' } }), [PROPOSALS]), 3, 9))).resolves.toEqual([PROPOSALS]);
+    await expect(resolveRunWritePaths(loadRunAdmission(dbWith('free text', [PROPOSALS]), 3, 9))).resolves.toEqual([PROPOSALS]);
   });
 
   it('regression: an old ticket stays scoped however many runs came after it (no 50-entry history)', async () => {
     for (let run = 0; run < 60; run += 1) {
-      await expect(resolveRunWritePaths(dbWith(JSON.stringify({ runAuthority: { kind: 'autonomous' } }), [PROPOSALS]), 3, 1000 + run)).resolves.toEqual([PROPOSALS]);
+      await expect(resolveRunWritePaths(loadRunAdmission(dbWith(JSON.stringify({ runAuthority: { kind: 'autonomous' } }), [PROPOSALS]), 3, 1000 + run))).resolves.toEqual([PROPOSALS]);
     }
   });
 
   it('leaves an ordinary ticket’s execution unscoped', async () => {
-    await expect(resolveRunWritePaths(dbWith(JSON.stringify({}), null), 3, 9)).resolves.toBeNull();
+    await expect(resolveRunWritePaths(loadRunAdmission(dbWith(JSON.stringify({}), null), 3, 9))).resolves.toBeNull();
   });
 
   it('regression: an execution row that cannot be found refuses the run start rather than running unscoped', async () => {
-    await expect(resolveRunWritePaths(dbWith(null), 3, 9)).rejects.toThrow(/execution 9/);
+    await expect(resolveRunWritePaths(loadRunAdmission(dbWith(null), 3, 9))).rejects.toThrow(/execution 9/);
   });
 
   it('regression: a payload can only NARROW a ticket’s scope, never widen or replace it (round 5, M1)', () => {

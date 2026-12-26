@@ -18,12 +18,12 @@
  * {@link resolveLearnedRoutingInputs} is the read behind (2): the per-action model
  * ranking a tenant's own graded outcomes have produced.
  */
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import { evaluatePremiumModelAccess } from '../../../domain/tenant/planFeatures';
 import { resolveIsSuperadmin } from '../../../infrastructure/auth/superadminFlag';
 import { resolveUsageLimitsExemptFlag } from '../../../infrastructure/auth/usageLimitsExemptFlag';
-import { executions, tasks } from '../../../infrastructure/database/schema';
+import { tasks } from '../../../infrastructure/database/schema';
 import {
   RECOGNIZED_CODER_MODELS, codingModelsForPlan, pickCloudModel,
   type EffectivePlan,
@@ -339,16 +339,13 @@ export type CloudRouting = {
 /**
  * The usage-limit exemption of the user who SUBMITTED a run (`executions.submitted_by`), the
  * same rule `resolveCloudRouting` applies at admission. A failed read is reported and decides
- * metered — never spend operator money on a guess. `known` is the run's row when the caller
- * already holds it (the cloud run host, `loadRunAdmission`): it is then not read again.
+ * metered — never spend operator money on a guess.
  */
 export async function runSubmitterLimitsExempt(
-  env: Env, db: Db, tenantId: number, executionId: number, known?: { submittedBy: string | null },
+  env: Env, tenantId: number, executionId: number, run: { submittedBy: string | null },
 ): Promise<boolean> {
   try {
-    const [run] = known ? [known] : await db.select({ submittedBy: executions.submittedBy }).from(executions)
-      .where(and(eq(executions.id, executionId), eq(executions.tenantId, tenantId))).limit(1);
-    return await resolveUsageLimitsExemptFlag(env, submittingUserId(run?.submittedBy));
+    return await resolveUsageLimitsExemptFlag(env, submittingUserId(run.submittedBy));
   } catch (error) {
     reportCaughtError(error, { source: 'application/runtime/cloudAgent/routing.ts', operation: 'runSubmitterLimitsExempt', context: { tenantId, executionId } });
     return false;

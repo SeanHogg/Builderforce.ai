@@ -19,7 +19,6 @@ vi.mock('../../observability/caughtErrorReporter', () => ({
 
 import { readRunTokenCap, turnSpend } from './runBudget';
 import { computeCostMillicents } from '../../llm/usageLedger';
-import type { Db } from '../../../infrastructure/database/connection';
 import type { Env } from '../../../env';
 
 const env = {} as Env;
@@ -44,8 +43,7 @@ describe('regression: the run budget records the TIERED price (COM-G031)', () =>
 describe('regression: readRunTokenCap reports a failed read instead of swallowing it (G16)', () => {
   it('reports and falls back to the plan default', async () => {
     h.reported.length = 0;
-    const db = { select: () => { throw new Error('db down'); } } as unknown as Db;
-    const cap = await readRunTokenCap(db, 1, 1, 'free');
+    const cap = readRunTokenCap('free', { payload: 'malformed JSON' });
     expect(typeof cap).toBe('number');
     expect(h.reported.some((r) => r.operation === 'readRunTokenCap')).toBe(true);
   });

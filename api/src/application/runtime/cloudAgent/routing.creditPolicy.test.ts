@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
+  classify: vi.fn(),
   plan: vi.fn(),
   balance: vi.fn(),
   exempt: vi.fn(async (..._args: unknown[]) => false),
@@ -21,7 +22,12 @@ vi.mock('../../../infrastructure/database/connection', async (importActual) => (
   buildDatabase: () => ({}),
 }));
 
-import { resolveCloudRouting, runSubmitterLimitsExempt } from './routing';
+vi.mock('../../llm/classifyTask', () => ({ classifyTaskAction: h.classify }));
+vi.mock(import('../../llm/routingTable'), async (original) => ({
+  ...await original(), finestScopeStats: vi.fn(async () => undefined),
+}));
+
+import { resolveLearnedRoutingInputs, resolveCloudRouting, runSubmitterLimitsExempt } from './routing';
 import type { Env } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
 
@@ -84,22 +90,22 @@ describe('resolveCloudRouting — a known submitter exemption', () => {
 });
 
 describe('runSubmitterLimitsExempt', () => {
-  const dbWith = (rows: unknown[] | Error) => {
-    const chain = {
-      from: () => chain,
-      where: () => chain,
-      limit: () => (rows instanceof Error ? Promise.reject(rows) : Promise.resolve(rows)),
-    };
-    return { select: () => chain } as unknown as Db;
-  };
-
   it('reads the run\'s submitter and applies the exemption rule', async () => {
     h.exempt.mockResolvedValueOnce(true);
-    expect(await runSubmitterLimitsExempt(env, dbWith([{ submittedBy: 'user:u-1' }]), 1, 9)).toBe(true);
+    expect(await runSubmitterLimitsExempt(env, 1, 9, { submittedBy: 'user:u-1' })).toBe(true);
     expect(h.exempt).toHaveBeenLastCalledWith(env, 'u-1');
   });
 
   it('a failed read decides metered', async () => {
-    expect(await runSubmitterLimitsExempt(env, dbWith(new Error('db down')), 1, 9)).toBe(false);
+    h.exempt.mockRejectedValueOnce(new Error('db down'));
+    expect(await runSubmitterLimitsExempt(env, 1, 9, { submittedBy: 'user:u-1' })).toBe(false);
   });
+});
+
+it('regression: a ticket with a held action type is never classified again', async () => {
+  const result = await resolveLearnedRoutingInputs(env, {} as Db, {
+    tenantId: 1, projectId: 2, taskRow: { id: 3, title: 'Fix', description: null, actionType: 'bugfix' },
+  });
+  expect(result.actionType).toBe('bugfix');
+  expect(h.classify).not.toHaveBeenCalled();
 });

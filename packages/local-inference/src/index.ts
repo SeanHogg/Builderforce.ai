@@ -193,3 +193,4 @@ export {
   type LabelLogprobPort,
   type LogprobEngine,
 } from './logprobs.js';
+export { modelScreenForTenant, screenMessageModels, screenUsageModel } from './screenMessageModels.js';
