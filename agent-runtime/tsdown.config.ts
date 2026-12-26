@@ -4,6 +4,7 @@ import { declarationPathPackages } from "./scripts/declarationPathPackages.ts";
 import { jsoncParserEsmResolve } from "./scripts/jsoncParserEsmResolve.ts";
 import { memoryBundleResolve } from "./scripts/memoryBundleResolve.ts";
 import { packageEsmEntryResolve } from "./scripts/packageEsmEntryResolve.ts";
+import { recordInputs } from "./scripts/recordedInputs.mjs";
 
 // Bare packages tsconfig `paths` point at a `.d.ts` for tsc (today `web-tree-sitter`, loaded lazily
 // by packages/code's tree-sitter extractor): the bundle inlines each from its runtime ESM entry.
@@ -26,7 +27,8 @@ const base = {
   // from a declaration file. jsonc-parser's UMD `main` leaves unbundled relative requires (see its plugin).
   // The same tsconfig-paths-first rule parsed web-tree-sitter.d.ts as code once its path named a real
   // `.d.ts` ("Getters and setters must have an implementation"): `declarationPathRuntime` covers every such path.
-  plugins: [memoryBundleResolve(), jsoncParserEsmResolve, declarationPathRuntime],
+  // `recordInputs`: what each bundle contains, for dist/THIRD_PARTY_NOTICES (scripts/write-third-party-notices.ts).
+  plugins: [memoryBundleResolve(), jsoncParserEsmResolve, declarationPathRuntime, recordInputs()],
   // Compress syntax and strip whitespace for a smaller dist footprint, but never
   // mangle, so identifier names survive for stack traces, plugin discovery, and
   // dynamic property access at runtime. (Rolldown's shape — the esbuild-style

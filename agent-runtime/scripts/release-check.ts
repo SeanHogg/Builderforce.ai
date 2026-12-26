@@ -13,6 +13,10 @@ const requiredPathGroups = [
   "dist/plugin-sdk/index.js",
   "dist/plugin-sdk/index.d.ts",
   "dist/build-info.json",
+  "THIRD_PARTY_NOTICES",
+  "dist/THIRD_PARTY_NOTICES",
+  "dist/bfi-node/THIRD_PARTY_NOTICES",
+  "dist/control-ui/THIRD_PARTY_NOTICES",
 ];
 const forbiddenPrefixes = ["dist/Builderforce.app/"];
 
