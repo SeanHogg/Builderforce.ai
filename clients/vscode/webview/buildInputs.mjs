@@ -48,7 +48,7 @@ const MANIFEST_NAMES = ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
 const INSTALL_STATE = ['node_modules/.pnpm/lock.yaml', 'node_modules/.modules.yaml'];
 
 /** What makes `media/webview/THIRD_PARTY_NOTICES` (`scripts/lib/bundleNotices.mjs` and what it imports). */
-export const NOTICE_MODULES = ['bundleInputs.mjs', 'bundleNotices.mjs', 'bundledPackages.mjs', 'nestedNotices.mjs', 'noticeChoices.mjs', 'ownPackageContents.mjs', 'ownPackages.mjs', 'packageNotices.mjs', 'rollupInputs.mjs', 'textHash.mjs'];
+export const NOTICE_MODULES = ['bundleInputs.mjs', 'bundleNotices.mjs', 'bundledPackages.mjs', 'nestedNotices.mjs', 'noticeChoices.mjs', 'ownPackageContents.mjs', 'ownPackages.mjs', 'packageNotices.mjs', 'rollupInputs.mjs', 'textHash.mjs', 'unmappedPackages.mjs'];
 
 /**
  * The files `vite.config.ts` reads the versions it inlines from (`process.env.NEXT_PUBLIC_*_VERSION`),
