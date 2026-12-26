@@ -225,7 +225,7 @@ export function OpenRouterConnectionsPanel({
           </label>
           <label style={{ display: 'block', fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', marginBottom: 10 }}>
             {t('openRouter.apiKey')}
-            <input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-or-v1-…" style={{ ...inputStyle, marginTop: 5 }} />
+            <input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} style={{ ...inputStyle, marginTop: 5 }} />
           </label>
           {editing?.hasKey && (
             <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', marginBottom: 12 }}>

@@ -9,7 +9,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 process.env.TSX_TSCONFIG_PATH ??= resolve(root, 'tsconfig.json');
 rerunWithTsx(import.meta.url, { repoRoot: resolve(root, '../..') });
 
-const { compactOwnedMessages } = await import('../../agent-run/src/policy/compaction/compact.ts');
+const { compactOwnedMessages } = await import('../../agent-run/src/index.ts');
 const options = { maxTokens: 1_000_000, reserveOutputTokens: 0, maskObservationsAfterTurns: 2 };
 const repeats = 9;
 const median = values => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];

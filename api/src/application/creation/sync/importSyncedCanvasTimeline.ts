@@ -20,7 +20,7 @@
  */
 
 import { canvasTimelineRecordId } from '@builderforce/local-first';
-import type { Db, Tx } from '../../../infrastructure/database/connection';
+import { inSavepoint, type Db, type Tx } from '../../../infrastructure/database/connection';
 import {
   appliedNew,
   clampedClientTime,
@@ -97,7 +97,7 @@ async function createMessage(
   try {
     const human = fields.role === 'user' ? await displayNameOf(db, ctx.auth.userId) : null;
     const claimedAt = clampedClientTime(fields.createdAt, ctx.now);
-    const written = await tx.transaction(async (savepoint) => {
+    const written = await inSavepoint(tx, async (savepoint) => {
       const appended = await appendTimelineMessage(savepoint as unknown as Db, {
         sessionId: session.id,
         tenantId: session.tenantId,
