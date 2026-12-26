@@ -171,12 +171,14 @@ export function createLocalShell(root: string, opts: { jobOwner?: JobOwner } = {
         if (owner !== undefined && effect === "drop") invalidateRunCache(owner);
         return r;
       }
+      // The lookup and rerun refer to the same pre-command snapshot. A stale entry
+      // must not trigger another git status before starting the verifier.
+      const before = workspaceFingerprint(where.dir);
       if (!options.fresh) {
-        const hit = await cachedResult(owner, where.dir, command);
+        const hit = await cachedResult(owner, where.dir, command, before);
         if (hit) return hit;
       }
       const startedAt = new Date();
-      const before = workspaceFingerprint(where.dir);
       const r = await exec();
       await rememberResult(owner, where.dir, command, r, before, startedAt);
       return r;
