@@ -26,6 +26,7 @@ vi.mock("./runtime", () => ({
 }));
 vi.mock("./ownModelSpanPoster", () => ({
   createOwnModelSpanPoster: () => h.poster,
+  currentSpanWorkspace: () => ({ tenantId: 1 }),
   installOwnModelSpanPoster: () => h.uninstallPoster,
 }));
 vi.mock("../models/tenantModelRowsHost", () => ({

@@ -179,28 +179,37 @@ describe('what an interrupted rebuild left', () => {
         expect(leftovers(files)).toEqual([]);
     });
 
-    it('regression: a search that waits for the swap leaves no partial file behind', async () => {
+    it('regression: a search the swap lets in leaves no partial file behind', async () => {
         const files = await saved(sharedDisk(), scriptedEmbedder('old-model'));
         const embedder = scriptedEmbedder('new-model');
-        const { index } = app(files, embedder);
-        await index.size();
-        const proto = Object.getPrototypeOf(loadKnowledgeIndex(files.store.get(PATH)!)) as { compact(...args: unknown[]): Promise<void> };
-        const compact = proto.compact;
+        // The query's vector comes after the rebuild is over, as from a busy engine.
+        embedder.before = (texts) => (texts.includes('a query') ? new Promise((resolve) => setTimeout(resolve, 50)) : undefined);
+        let live = onDisk(files, embedder);
         const searches: Array<Promise<unknown>> = [];
-        vi.spyOn(proto, 'compact').mockImplementation(async function (this: typeof proto, ...args) {
-            await compact.apply(this, args);
-            // From here to the swap and past it: some of these wait at the gate, and are answered by the new index.
-            void (async () => {
-                for (let n = 0; n < 40; n++) {
-                    searches.push(index.search(`query ${n}`));
-                    await Promise.resolve();
-                }
-            })();
+        const errors: unknown[] = [];
+        const rebuild = new EmbedderRebuild({
+            rootId: ROOT, files, path: PATH, onError: (e) => errors.push(e),
+            host: {
+                live: () => live,
+                bound: () => embedder.fingerprint,
+                unembedded: () => false,
+                exclusive: (work) => work(),
+                takeIn: async () => {},
+                swap: async (next) => {
+                    live = next;
+                    searches.push(next.search('a query'));
+                },
+                persist: async () => {
+                    files.store.set(PATH, live.serialize());
+                    return true;
+                },
+            },
         });
-        await withinGuard(index.flush(), 10_000);
+        await rebuild.run(embedder);
         await Promise.all(searches);
         await new Promise((resolve) => setTimeout(resolve, 20));
-        expect(embedder.texts.some((t) => t.startsWith('query '))).toBe(true);
+        expect(embedder.texts).toContain('a query');
+        expect(errors).toEqual([]);
         expect(leftovers(files)).toEqual([]);
     });
 });

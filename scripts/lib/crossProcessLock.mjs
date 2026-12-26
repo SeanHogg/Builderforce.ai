@@ -128,9 +128,11 @@ async function reap(file, dead, isDead, pace) {
 
 /**
  * Add `pid` to the lock's keepers. Its own process is alive, so no waiter touches the file between the look and the
- * rename. Throws when the lock is no longer this holder's (someone deleted the file).
+ * rename. Throws when the lock is no longer this holder's (someone deleted the file), and, leaving the lock as it is, when
+ * `pid` is no process id: written down, it would make the lock read as damaged, and so as free to take.
  */
 async function keepWith(file, token, pid, pace) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error(`${file} cannot be kept with ${pid}: that is not a process id`);
   const holder = await patiently(() => readHolder(file), pace);
   if (holder?.token !== token) throw new Error(`${file} was removed or taken while this process held it`);
   await withDraft(file, [...holder.keepers, pid], token, pace, (draft) => patiently(() => renameSync(draft, file), pace));

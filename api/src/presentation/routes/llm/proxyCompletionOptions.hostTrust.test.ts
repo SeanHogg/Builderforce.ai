@@ -25,11 +25,16 @@ beforeEach(() => {
 });
 
 describe('the host a completion may use', () => {
-  it('regression: is chosen for the signed-in person, and for nobody on an API-key call', async () => {
+  it('regression: is chosen for the signed-in person, and for nobody on a call with a hand-made API key', async () => {
     await run({ userId: 'u1', tenantApiKeyId: null });
     expect(mocks.egress).toHaveBeenLastCalledWith(env, 7, 'u1', vendors);
-    await run({ userId: 'u1', tenantApiKeyId: 'k1' });
+    await run({ userId: 'u1', tenantApiKeyId: 'k1', tenantApiKeyClient: null });
     expect(mocks.egress).toHaveBeenLastCalledWith(env, 7, null, vendors);
+  });
+
+  it("regression: is chosen for the person whose editor sent its own sign-in key", async () => {
+    await run({ userId: 'u1', tenantApiKeyId: 'k1', tenantApiKeyClient: 'vscode' });
+    expect(mocks.egress).toHaveBeenLastCalledWith(env, 7, 'u1', vendors);
   });
 
   it('regression: a provider skipped for want of a trusted host is reported beside the other skipped ones', async () => {

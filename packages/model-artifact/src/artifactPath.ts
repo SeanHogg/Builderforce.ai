@@ -64,8 +64,20 @@ function isBlank(segment: string): boolean {
 /** `segment` without the trailing dots and spaces Windows drops from a file name. */
 const withoutTrailingDotsAndSpaces = (segment: string): string => segment.replace(/[. ]+$/, '');
 
+/**
+ * The name a filesystem that ignores case and Unicode form, and drops trailing dots and spaces
+ * (Windows, macOS), may give `path`: a comparison key, never a path to store. In this order, which
+ * bfi's `folded_path` repeats:
+ *  - NFC, so one letter spelled two ways (`è` / `e` + U+0300) is one;
+ *  - lower, upper, lower case, so characters that differ only in one direction (`ſ`/`s`, `ς`/`σ`) fold
+ *    together too; lower first, because upper case leaves `ẞ` alone but makes `ß` `SS`;
+ *  - NFC again, because a case mapping can leave a letter in pieces (`ΐ`) that its other case does not.
+ *
+ * The case and normalization data are the host's: bfi and every JS engine agree on the characters
+ * their Unicode versions share, and can differ on one whose data is newer than a host's tables.
+ */
 export const foldedArtifactPath = (path: string): string =>
-  path.split('/').map(withoutTrailingDotsAndSpaces).join('/').normalize('NFC').toUpperCase().toLowerCase().normalize('NFC');
+  path.split('/').map(withoutTrailingDotsAndSpaces).join('/').normalize('NFC').toLowerCase().toUpperCase().toLowerCase().normalize('NFC');
 
 export const TENANT_MANIFEST_SIDECAR = 'manifest.json';
 

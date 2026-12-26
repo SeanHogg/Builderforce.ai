@@ -52,13 +52,17 @@ function build(job, lock) {
     const child = spawn(`"${process.execPath}" "${LAUNCHER}"`, { cwd: job.dir, shell: true });
     const report = (error) => console.error(`[ensure-linked-builds] ${job.name}: could not start the build: ${error.message}`);
     let greeting = '';
+    let started = false;
     const greet = async (chunk) => {
       greeting += chunk;
       if (!greeting.includes('\n')) return;
       child.stdout.off('data', greet);
       child.stdout.on('data', (output) => chunks.push(output));
       try {
-        await lock.keepWith(Number(greeting));
+        const line = greeting.split('\n')[0].trim();
+        if (!/^[1-9]\d*$/.test(line)) throw new Error(`its launcher said "${line}" where its process id belongs`);
+        await lock.keepWith(Number(line));
+        started = true;
         child.stdin.write('build\n');
       } catch (error) {
         report(error);
@@ -73,8 +77,9 @@ function build(job, lock) {
       if (finished) return; // `error` and `close` can both fire for one child
       finished = true;
       const text = Buffer.concat(chunks).toString('utf8').replace(/\s+$/, '');
-      if (text) (status === 0 ? console.log : console.error)(text.split('\n').map((line) => `[${job.name}] ${line}`).join('\n'));
-      done(status === 0);
+      const ok = started && status === 0;
+      if (text) (ok ? console.log : console.error)(text.split('\n').map((line) => `[${job.name}] ${line}`).join('\n'));
+      done(ok);
     };
     child.on('error', (error) => {
       report(error);
@@ -85,10 +90,9 @@ function build(job, lock) {
 }
 
 /** Build one package under its lock. @returns {Promise<{ status: 'built' | 'current' | 'moved' | 'failed', moved?: string[] }>} */
-async function buildLocked(repo, job, lock) {
+async function buildLocked(repo, job, lock, reader) {
   const stamps = job.links.map((link) => link.stamp);
-  const look = (reader = createInputReader(repo)) => reader.snapshot(job.dir, job.manifest, stamps);
-  const reader = createInputReader(repo);
+  const look = (from) => from.snapshot(job.dir, job.manifest, stamps);
   const before = look(reader);
   if (job.isCurrent(before.digest)) return { status: 'current' };
   const unready = job.links.filter((link) => !link.isCurrent(reader.digest(link.dir, link.manifest)));

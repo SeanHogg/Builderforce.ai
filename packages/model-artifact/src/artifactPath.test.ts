@@ -54,15 +54,17 @@ describe('isSafeArtifactPath — the ONE artifact-path rule', () => {
 describe('foldedArtifactPath — the ONE comparison key', () => {
   it('regression: the key of every character is its own key, and that of its other spellings', () => {
     // regression: U+1E9E folded to ß, whose own key is ss.
+    const spellingsOf = (text: string) => [text.normalize('NFD'), text.normalize('NFC'), text.toUpperCase(), text.toLowerCase()];
     const unstable: string[] = [];
-    for (let code = 0; code <= 0x10ffff; code += 1) {
-      if (code >= 0xd800 && code <= 0xdfff) continue;
-      const char = String.fromCodePoint(code);
-      const spellings = [char.normalize('NFD'), char.normalize('NFC'), char.toUpperCase(), char.toLowerCase()];
-      // A character with one spelling is its own key.
-      if (spellings.every((spelling) => spelling === char)) continue;
-      const key = foldedArtifactPath(char);
-      if ([key, ...spellings].some((spelling) => foldedArtifactPath(spelling) !== key)) unstable.push(`U+${code.toString(16)}`);
+    for (let start = 0; start <= 0x10ffff; start += 256) {
+      if (start >= 0xd800 && start <= 0xdfff) continue;
+      const block = Array.from({ length: 256 }, (_, i) => String.fromCodePoint(start + i));
+      // A character with one spelling is its own key; most blocks hold no other.
+      if (spellingsOf(block.join('')).every((spelling) => spelling === block.join(''))) continue;
+      for (const char of block) {
+        const key = foldedArtifactPath(char);
+        if ([key, ...spellingsOf(char)].some((spelling) => foldedArtifactPath(spelling) !== key)) unstable.push(`U+${char.codePointAt(0)!.toString(16)}`);
+      }
     }
     expect(unstable).toEqual([]);
   });

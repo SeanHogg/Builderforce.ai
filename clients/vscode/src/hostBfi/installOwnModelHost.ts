@@ -18,7 +18,7 @@ import { installEditorTenantModelRows, type TenantModelRowsHost } from "../model
 import type { HostPageEngineBridge } from "../panels/pageEngineBridge";
 import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
 import { firstNativeFailureOf, isAddonMismatch, nativeFailureLine } from "./nativeFailure";
-import { createOwnModelSpanPoster, installOwnModelSpanPoster } from "./ownModelSpanPoster";
+import { createOwnModelSpanPoster, currentSpanWorkspace, installOwnModelSpanPoster } from "./ownModelSpanPoster";
 import { installHostBfiRuntime, type HostBfiRuntime } from "./runtime";
 
 export interface OwnModelHost {
@@ -51,6 +51,7 @@ export function installOwnModelHost(
     // store writes as the artifact's `manifest.json` (what `bfi ls` / `bfi serve` read).
     tenantManifest: (artifactId) => tenantModels?.rows.manifestOf(artifactId),
     postSpan: ownModelSpans,
+    workspace: currentSpanWorkspace,
     report,
     // Every window logs it; the person is told once per extension version on this machine.
     onNativeFailure: (error) => {

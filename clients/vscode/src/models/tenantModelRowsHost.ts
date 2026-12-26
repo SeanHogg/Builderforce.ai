@@ -45,8 +45,9 @@ export function installEditorTenantModelRows(
   onSessionChange(() => {
     if (disposed) return;
     rows.reset();
-    // Before the network read: a decode meanwhile must not post on the ended session's trace. Not a
-    // full `host.refresh()`: with no rows it could detach the port and end a running answer.
+    // Before the network read: a decode that starts meanwhile takes neither the ended session's minted
+    // trace nor its workspace. One already running keeps both; its span is posted for that workspace or
+    // refused (`ownModelSpanPoster.ts`). Not a full `host.refresh()`: with no rows it could detach the port and end a running answer.
     host.pushTenantTraces();
     // The host re-reads even when the new workspace has no rows: the old ones are gone.
     void rows.refresh(true).then(() => host.refresh()).catch(reportFailure);

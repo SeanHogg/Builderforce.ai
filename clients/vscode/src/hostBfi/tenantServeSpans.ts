@@ -16,13 +16,16 @@
  */
 import { startStage, type OwnModelSpan } from "@builderforce/model-artifact";
 import { localEngineFor, randomTraceId, tenantRowTraceId, type LocalCatalogModel } from "@seanhogg/builderforce-local-inference";
-import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
+import type { FileModelStore, SpanWorkspace } from "@builderforce/agent-tools/node-bfi-host";
 
 export interface TenantServeSpanDeps {
   /** The row a ref names (the static catalog plus the tenant rows). */
   rowOf(ref: string): LocalCatalogModel | undefined;
-  /** Hands one finished span to the authenticated span ingest. Never awaited by the store. */
-  post(span: OwnModelSpan): void;
+  /** Hands one finished span, and what {@link workspace} answered when its stage started, to the
+   *  authenticated span ingest. Never awaited by the store. */
+  post(span: OwnModelSpan, startedIn?: SpanWorkspace): void;
+  /** The workspace in use now, asked as a stage starts: a person may switch before it ends. */
+  workspace?: () => SpanWorkspace;
   /** Milliseconds; default `Date.now`. */
   clock?: () => number;
   /**
@@ -90,6 +93,7 @@ export function withTenantDecodeSpans<E extends ChatEngine>(engine: E, deps: Ten
     if (spanned.get(row.ref) === known) return engine.chatCompletions(body, signal);
     spanned.set(row.ref, known);
     const stage = startStage("serve", known || tenantSpanTraceId(row, deps), clock);
+    const startedIn = deps.workspace?.();
     const startedAt = clock();
     const base = { engine: engineOf(row), host: "vsix", residentBytes: row.bytes, cacheHit: false };
     let loadMs = 0;
@@ -111,7 +115,7 @@ export function withTenantDecodeSpans<E extends ChatEngine>(engine: E, deps: Ten
       stream = await engine.chatCompletions(body, signal);
     } catch (error) {
       loadMs = clock() - startedAt;
-      deps.post(stage.finish(metrics(), error, { model: row.model }));
+      deps.post(stage.finish(metrics(), error, { model: row.model }), startedIn);
       throw error;
     }
     loadMs = clock() - startedAt;
@@ -132,7 +136,7 @@ export function withTenantDecodeSpans<E extends ChatEngine>(engine: E, deps: Ten
         failure = error;
         throw error;
       } finally {
-        post(stage.finish(metrics(), failure, { model: row.model, ...(usageTokens !== undefined || chunks > 0 ? { outputTokens: usageTokens ?? chunks } : {}) }));
+        post(stage.finish(metrics(), failure, { model: row.model, ...(usageTokens !== undefined || chunks > 0 ? { outputTokens: usageTokens ?? chunks } : {}) }), startedIn);
       }
     })();
   };
@@ -147,6 +151,7 @@ export function withTenantServeSpans(store: FileModelStore, deps: TenantServeSpa
       const row = deps.rowOf(ref);
       if (row?.source.kind !== "tenant") return store.download(ref, onProgress, signal);
       const stage = startStage("serve", tenantSpanTraceId(row, deps), clock);
+      const startedIn = deps.workspace?.();
       const startedAt = clock();
       let cacheHit = false;
       const metrics = () => ({
@@ -160,10 +165,10 @@ export function withTenantServeSpans(store: FileModelStore, deps: TenantServeSpa
         cacheHit = (await store.status(ref)) === "ready";
         if (!cacheHit) await store.download(ref, onProgress, signal);
       } catch (error) {
-        deps.post(stage.finish(metrics(), error, { model: row.model }));
+        deps.post(stage.finish(metrics(), error, { model: row.model }), startedIn);
         throw error;
       }
-      deps.post(stage.finish(metrics(), undefined, { model: row.model }));
+      deps.post(stage.finish(metrics(), undefined, { model: row.model }), startedIn);
     },
   };
 }

@@ -233,28 +233,38 @@ describe('testing a connection requires the Developer role', () => {
       expect((await call(role, gateway, route)).status).toBe(200);
     });
 
-  it('regression: a provider test names the person running it, and a key names nobody', async () => {
-    await call('developer', gateway, 'POST /provider-keys/:provider/test');
-    expect(mocks.probeProvider.mock.lastCall?.slice(1)).toEqual([7, 'qwen', { callerUserId: 'u1' }]);
-    mocks.access = { tenantApiKeyId: 'k1', tenantApiKeyScopes: null, tenantApiKeyAllowedOrigins: null };
-    await call('developer', gateway, 'POST /provider-keys/:provider/test');
-    expect(mocks.probeProvider.mock.lastCall?.slice(1)).toEqual([7, 'qwen', { callerUserId: null }]);
+  it('regression: a provider test names the person running it, also from their editor, and a hand-made key names nobody', async () => {
+    const key = { tenantApiKeyId: 'k1', tenantApiKeyScopes: null, tenantApiKeyAllowedOrigins: null };
+    const caller = async (access: Record<string, unknown>) => {
+      mocks.access = access;
+      await call('developer', gateway, 'POST /provider-keys/:provider/test');
+      return mocks.probeProvider.mock.lastCall?.slice(1);
+    };
+    expect(await caller({})).toEqual([7, 'qwen', { callerUserId: 'u1' }]);
+    expect(await caller({ ...key, tenantApiKeyClient: 'vscode' })).toEqual([7, 'qwen', { callerUserId: 'u1' }]);
+    expect(await caller({ ...key, tenantApiKeyClient: null })).toEqual([7, 'qwen', { callerUserId: null }]);
   });
 });
 
 describe('a connection is tested once per cooldown', () => {
-  /** The limiter, in memory: one admission per named bucket. */
+  /** The limiter, in memory: one admission per named bucket. As the real one does, it counts in
+   *  whole seconds, so `resetAt` is always the next second and only `freesAt` says when a unit ages out. */
   const limiter = () => {
-    const taken = new Set<string>();
+    const taken = new Map<string, number>();
     return {
       taken,
       TENANT_RATE_LIMITER: {
         idFromName: (name: string) => name,
         get: (name: string) => ({
-          fetch: async () => {
+          fetch: async (request: Request) => {
+            const { windowMs } = await request.json<{ windowMs: number }>();
+            const second = Math.floor(Date.now() / 1000);
             const allowed = !taken.has(name);
-            taken.add(name);
-            return Response.json({ allowed, current: 1, limit: 1, resetAt: new Date(Date.now() + 8_000).toISOString() });
+            if (allowed) taken.set(name, second);
+            const iso = (at: number) => new Date(at * 1000).toISOString();
+            return Response.json({
+              allowed, current: 1, limit: 1, resetAt: iso(second + 1), freesAt: iso(taken.get(name)! + windowMs / 1000),
+            });
           },
         }),
       },
@@ -268,7 +278,9 @@ describe('a connection is tested once per cooldown', () => {
     const second = await call('owner', gateway, route, {}, { TENANT_RATE_LIMITER });
     expect(second.status).toBe(429);
     expect(second.body.code).toBe('connection_test_cooldown');
-    expect(Number(second.headers.get('Retry-After'))).toBeGreaterThan(0);
+    const wait = Number(second.headers.get('Retry-After'));
+    expect(wait).toBeGreaterThan(5);
+    expect(wait).toBeLessThanOrEqual(10);
     nothingHappened();
   });
 
