@@ -1,3 +1,8 @@
+## Resolved 2026-12-26 — Model uploads and embedded chat
+
+- OWN-G027. Small model uploads use the same registration claim and cleanup process as chunked uploads. A delayed registration cannot delete a saved model’s files.
+- Embedded chat reports when the engine folds a conversation, once per completion. Malformed responses produce a warning without chat text.
+
 ## Resolved 2026-12-26 — Chat usage, provider settings and local checks
 
 - IDE and agent chat count usage for paid and free BuilderForce routes. Free routes use no credits. Connected accounts and local models are excluded from this meter.

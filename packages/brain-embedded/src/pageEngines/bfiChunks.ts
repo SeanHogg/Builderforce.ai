@@ -17,17 +17,23 @@ export type BfiCrashes = Set<(error: unknown) => void>;
 /** The closing chunk's `usage` field carrying the engine's `reusedPrefixTokens` — ONE name, read by the perf harness. */
 export const REUSED_PREFIX_USAGE_KEY = 'reused_prefix_tokens';
 
+function reportChunkFailure(e: unknown): void {
+  reportPageEngineFailure('bfi', 'chunk', e instanceof SyntaxError ? 'Invalid engine JSON' : 'Unreadable engine response');
+}
+
 /** The completion's closing chunk — its finish reason and usage — so the streamer sees
  *  them even when the engine's own chunks did not carry them. */
 function closingChunk(finalJson: string): ChatCompletionChunk | null {
   try {
     const final = JSON.parse(finalJson) as {
+      prompt_folded?: boolean;
       model?: string;
       choices?: Array<{ finish_reason?: string | null }>;
       usage?: Record<string, unknown>;
       /** The engine's prefix-KV reuse signal (Rust `prefix.rs`): prompt tokens it did not prefill. */
       reusedPrefixTokens?: number;
     };
+    if (final.prompt_folded === true) console.info('[bfi] prompt_folded=true');
     const finish = final.choices?.[0]?.finish_reason ?? null;
     const reused = typeof final.reusedPrefixTokens === 'number' ? { [REUSED_PREFIX_USAGE_KEY]: final.reusedPrefixTokens } : {};
     const usage = final.usage || Object.keys(reused).length > 0 ? { ...final.usage, ...reused } : undefined;
@@ -37,7 +43,8 @@ function closingChunk(finalJson: string): ChatCompletionChunk | null {
       choices: [{ index: 0, delta: {}, finish_reason: finish }],
       ...(usage ? { usage } : {}),
     };
-  } catch {
+  } catch (e) {
+    reportChunkFailure(e);
     return null;
   }
 }
@@ -70,7 +77,7 @@ export async function* bfiChunks(
         } catch (e) {
           // A malformed chunk is dropped (the closing chunk still carries the outcome),
           // and said so.
-          reportPageEngineFailure('bfi', 'chunk', e);
+          reportChunkFailure(e);
         }
       },
       controller.signal,

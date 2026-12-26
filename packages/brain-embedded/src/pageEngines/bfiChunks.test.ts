@@ -125,3 +125,37 @@ describe('bfiChunks crash path', () => {
     expect((out[0] as { usage: Record<string, unknown> }).usage).toEqual({ prompt_tokens: 9 });
   });
 });
+
+it.each([true, false, undefined])('regression: reports prompt_folded=%s only once for folded completions without chat text', async (folded) => {
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+  try {
+    const { engine, seen, settle } = fakeEngine();
+    const run = (async () => {
+      for await (const chunk of bfiChunks(engine, '{}', undefined, (e) => e, new Set())) void chunk;
+    })();
+    const result = JSON.stringify({ prompt_folded: folded, choices: [{ finish_reason: 'stop', message: { content: 'private' } }] });
+    seen.push!(result);
+    settle().resolve(result);
+    await run;
+    expect(log.mock.calls).toEqual(folded ? [['[bfi] prompt_folded=true']] : []);
+  } finally {
+    log.mockRestore();
+  }
+});
+
+it('regression: malformed engine responses report failures without chat text', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const { engine, seen, settle } = fakeEngine();
+    const run = (async () => {
+      for await (const chunk of bfiChunks(engine, '{}', undefined, (e) => e, new Set())) void chunk;
+    })();
+    seen.push!('private text');
+    settle().resolve('private text');
+    await run;
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('private');
+  } finally {
+    warn.mockRestore();
+  }
+});
