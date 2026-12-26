@@ -9,13 +9,15 @@ const world = vi.hoisted(() => ({
   replace: vi.fn(),
   recent: vi.fn(),
   remembered: null as { sessionId: string; title: string } | null,
+  signedIn: true,
+  localBoards: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => world.pathname, useRouter: () => ({ replace: world.replace }) }));
-vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true, hasTenant: true }) }));
+vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: world.signedIn, hasTenant: world.signedIn }) }));
 vi.mock('@/lib/pendingWork', () => ({
   createLocalCreationSession: () => 'fresh-board',
-  listLocalCreationSessions: async () => [],
+  listLocalCreationSessions: world.localBoards,
   reportStudioFailure: vi.fn(),
   fetchRecentCanvases: world.recent,
   readLastCanvas: () => world.remembered,
@@ -33,7 +35,15 @@ function Stage() {
 const board = (sessionId: string): ActiveCanvas => ({
   sessionId, persistence: 'server', focusId: null, shareOpen: false, lens: 'canvas', surface: null, prompt: null, present: false, modelComparisonIds: [],
 });
-const mount = () => render(<ActiveCanvasProvider stageHosted><Stage /><LastBoardBridge /></ActiveCanvasProvider>);
+const page = () => <ActiveCanvasProvider stageHosted><Stage /><LastBoardBridge /></ActiveCanvasProvider>;
+const mount = () => render(page());
+
+/** The guest's boards on this device, answered when the test says so. */
+function heldLocalRead(): (rows: Array<{ sessionId: string }>) => void {
+  let answer: (rows: Array<{ sessionId: string }>) => void = () => undefined;
+  world.localBoards.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+  return (rows) => answer(rows);
+}
 
 /** The recent-boards read, answered when the test says so. */
 function heldRead(): (rows: Array<{ id: string }>) => void {
@@ -47,6 +57,9 @@ beforeEach(() => {
   world.replace.mockReset();
   world.recent.mockReset();
   world.remembered = null;
+  world.signedIn = true;
+  world.localBoards.mockReset().mockResolvedValue([]);
+  sessionStorage.clear();
 });
 
 describe('LastBoardBridge', () => {
@@ -62,6 +75,104 @@ describe('LastBoardBridge', () => {
     act(() => stage.current?.open(board(OPENED)));
     await act(async () => answer([{ id: RECENT }]));
     expect(stage.current?.active?.sessionId).toBe(OPENED);
+  });
+
+  it('lands on the last board from the dashboard, once', async () => {
+    world.pathname = '/dashboard';
+    world.recent.mockResolvedValue([{ id: RECENT }]);
+    const first = mount();
+    await waitFor(() => expect(world.replace).toHaveBeenCalledWith(`/create/${RECENT}`));
+    first.unmount();
+    // The same tab opens the dashboard again: it stays the dashboard, with the board under it.
+    stage.current = null;
+    mount();
+    await waitFor(() => expect(stage.current?.active?.sessionId).toBe(RECENT));
+    expect(world.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: a person who left the dashboard while the recent list loads is not pulled to a board', async () => {
+    world.pathname = '/dashboard';
+    const answer = heldRead();
+    const { rerender } = mount();
+    world.pathname = '/settings';
+    rerender(page());
+    await act(async () => answer([{ id: RECENT }]));
+    expect(world.replace).not.toHaveBeenCalled();
+    expect(stage.current?.active?.sessionId).toBe(RECENT);
+  });
+
+  describe.each([
+    ['a signed-in person', true],
+    ['a guest', false],
+  ])('%s', (_who, signedIn) => {
+    /** The read of whoever is here: held once, and answering the last board from then on. */
+    const held = () => {
+      const answer = signedIn ? heldRead() : heldLocalRead();
+      return () => act(async () => {
+        answer([{ id: RECENT, sessionId: RECENT }]);
+        world.recent.mockResolvedValue([{ id: RECENT }]);
+        world.localBoards.mockResolvedValue([{ sessionId: RECENT }]);
+      });
+    };
+    beforeEach(() => { world.signedIn = signedIn; });
+
+    it('regression: a read that was not used is asked again on the next page that needs a board', async () => {
+      const answer = held();
+      const { rerender } = mount();
+      world.pathname = '/create/new';
+      rerender(page());
+      await answer();
+      expect(stage.current?.active).toBeNull();
+      world.pathname = '/settings';
+      rerender(page());
+      await waitFor(() => expect(stage.current?.active?.sessionId).toBe(RECENT));
+    });
+
+    it('regression: a board closed on purpose stays closed, also after a read that was not used', async () => {
+      const answer = held();
+      const { rerender } = mount();
+      act(() => stage.current?.open(board(OPENED)));
+      await answer();
+      await act(async () => stage.current?.close());
+      world.pathname = '/insights';
+      await act(async () => rerender(page()));
+      expect(stage.current?.active).toBeNull();
+    });
+  });
+
+  it('regression: a guest who has gone to a page that is not a panel gets no board there', async () => {
+    world.signedIn = false;
+    const answer = heldLocalRead();
+    const { rerender } = mount();
+    world.pathname = '/blog';
+    rerender(page());
+    await act(async () => answer([{ sessionId: RECENT }]));
+    expect(stage.current?.active).toBeNull();
+  });
+
+  it('regression: a signed-in read that answers after sign-out opens no server board; the guest\'s own is restored', async () => {
+    const answer = heldRead();
+    const guestAnswer = heldLocalRead();
+    const { rerender } = mount();
+    world.signedIn = false;
+    await act(async () => rerender(page()));
+    await act(async () => answer([{ id: RECENT }]));
+    expect(stage.current?.active).toBeNull();
+    await act(async () => guestAnswer([{ sessionId: OPENED }]));
+    expect(stage.current?.active).toMatchObject({ sessionId: OPENED, persistence: 'local' });
+  });
+
+  it('regression: a guest read that answers after sign-in opens no local board; the account\'s last one is restored', async () => {
+    world.signedIn = false;
+    const answer = heldLocalRead();
+    const accountAnswer = heldRead();
+    const { rerender } = mount();
+    world.signedIn = true;
+    await act(async () => rerender(page()));
+    await act(async () => answer([{ sessionId: OPENED }]));
+    expect(stage.current?.active).toBeNull();
+    await act(async () => accountAnswer([{ id: RECENT }]));
+    expect(stage.current?.active).toMatchObject({ sessionId: RECENT, persistence: 'server' });
   });
 
   it.each([`/create/${OPENED}`, '/create/new', '/create/local'])('regression: restores nothing on %s, which brings its own board', async (pathname) => {

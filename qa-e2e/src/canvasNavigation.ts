@@ -6,9 +6,13 @@ export async function prepareCanvasPage(page: Page) {
   await page.addLocatorHandler(consent, () => consent.click());
   const invitation = page.locator('[data-guest-wall-overlay="shell"]');
   await page.addLocatorHandler(invitation, () => invitation.getByRole('button', { name: 'Close', exact: true }).click());
-  // The World's first-visit introduction is a modal over everything in the World, the outline included.
+  // The World's first-visit introduction is a modal over everything in the World, the outline included. The session menu belongs to the
+  // header, over the World: while it is open a person skips the introduction with Escape, and the menu stays.
   const introduction = page.getByTestId('agent-world-coach');
-  await page.addLocatorHandler(introduction, () => introduction.getByRole('button', { name: 'Skip', exact: true }).click());
+  await page.addLocatorHandler(introduction, async () => {
+    if (await page.getByTestId('canvas-more-menu').isVisible()) await page.keyboard.press('Escape');
+    else await introduction.getByRole('button', { name: 'Skip', exact: true }).click();
+  });
 }
 
 /** Compact World search opens the same object panel as its 3D place. */

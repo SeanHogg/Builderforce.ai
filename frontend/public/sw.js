@@ -186,7 +186,17 @@ const PRECACHE_URLS = [
   '/agentHost.png',
 ];
 
-/** Keep a page with no network: its HTML, and the scripts and styles that HTML names and this device does not hold yet. */
+/** Hold one script or style, unless a usable copy is held. A missing one is answered with 200 "Not Found": that is a failure, never a copy. */
+async function keepAsset(staticCache, path, init) {
+  const url = new URL(path, self.location.origin);
+  const held = await staticCache.match(path);
+  if (held && isCacheableStatic(url, held)) return;
+  const response = await fetch(new Request(url, init));
+  if (!isCacheableStatic(url, response)) throw new Error(path + ' is not a usable asset (' + response.status + ')');
+  await staticCache.put(path, response);
+}
+
+/** Keep a page with no network: its HTML, and the scripts and styles that HTML names. A page whose assets are not all usable is not kept. */
 async function precachePage(path, init) {
   const request = new Request(new URL(path, self.location.origin), init);
   const response = await fetch(request);
@@ -194,8 +204,7 @@ async function precachePage(path, init) {
   const html = await response.clone().text();
   const assets = [...new Set(Array.from(html.matchAll(/(?:src|href)="(\/_next\/static\/[^"?#]+)"/g), (match) => match[1]))];
   const staticCache = await caches.open(STATIC_CACHE);
-  const held = await Promise.all(assets.map((asset) => staticCache.match(asset)));
-  await staticCache.addAll(assets.filter((_, index) => !held[index]));
+  await Promise.all(assets.map((asset) => keepAsset(staticCache, asset, init)));
   const pages = await caches.open(PAGES_CACHE);
   await pages.put(request, response);
 }
@@ -206,6 +215,11 @@ async function precachePage(path, init) {
 const NEW_BOARD_PAGE = '/create/new';
 let newBoardWarmed;
 
+/** Best effort: the page is kept at a later visit instead, but a failure is never silent. */
+function reportNotKept(path, error) {
+  console.warn('[sw] ' + path + ' was not kept for offline use', error);
+}
+
 function warmNewBoardPage() {
   newBoardWarmed ??= caches.open(PAGES_CACHE)
     .then((pages) => pages.match(NEW_BOARD_PAGE))
@@ -213,7 +227,7 @@ function warmNewBoardPage() {
     .catch((error) => {
       // Best effort, and tried again at the next board opened.
       newBoardWarmed = undefined;
-      console.warn('[sw] /create/new was not kept for offline use', error);
+      reportNotKept(NEW_BOARD_PAGE, error);
     });
   return newBoardWarmed;
 }
@@ -234,7 +248,7 @@ self.addEventListener('install', (event) => {
         .then((cache) => cache.addAll(PRECACHE_URLS).catch(() => { /* non-fatal */ })),
       // Best effort: a failed shell fetch must not fail the install (it is cached again on the first visit).
       // A device's first offline board open needs the shell's own route chunk as well as its HTML.
-      precachePage(DEVICE_BOARD_SHELL).catch(() => { /* non-fatal */ }),
+      precachePage(DEVICE_BOARD_SHELL).catch((error) => reportNotKept(DEVICE_BOARD_SHELL, error)),
     ])
     // Intentionally no self.skipWaiting() — let the update banner drive activation
   );
@@ -270,6 +284,9 @@ self.addEventListener('fetch', (event) => {
   if (isOfflineCapable(url.pathname)) {
     const board = DEVICE_BOARD_PATH.exec(url.pathname);
     const isShell = url.pathname === DEVICE_BOARD_SHELL;
+    // Both pages read their query in the browser (`window.location`), and the server only echoes it back, so one copy under
+    // the bare path answers `?board=`, `?kit=` and `?prompt=` alike.
+    const bareKey = isShell || url.pathname === NEW_BOARD_PAGE;
     if (isRscRequest(request, url)) {
       const answer = networkFirstWithCache(request, RSC_CACHE, () => Response.error());
       event.respondWith(answer);
@@ -282,7 +299,7 @@ self.addEventListener('fetch', (event) => {
         request,
         PAGES_CACHE,
         board ? () => deviceBoardFallback(url, board, offlinePage) : offlinePage,
-        isShell ? new Request(url.origin + DEVICE_BOARD_SHELL) : request,
+        bareKey ? new Request(url.origin + url.pathname) : request,
         board ? (res) => deviceBoardFallback(url, board, () => res) : undefined,
       );
       event.respondWith(answer);

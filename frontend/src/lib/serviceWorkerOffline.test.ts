@@ -36,6 +36,7 @@ describe('offline service worker', () => {
       Response,
       caches,
       fetch: fetchFromNetwork,
+      console: { warn: vi.fn() },
       self: {
         location: { origin: 'https://builderforce.ai' },
         clients: { claim: vi.fn() },
@@ -105,11 +106,13 @@ describe('offline service worker: offline-capable routes', () => {
         if (failShellPrecache) throw new TypeError('shell fetch failed');
         return new Response(`<script src="${SHELL_CHUNK}"></script>`);
       }
+      if (req.url.endsWith(SHELL_CHUNK)) return new Response('script', { headers: { 'content-type': 'application/javascript' } });
       return new Response(`html:${req.url}`, { status: 200, headers: { 'Cross-Origin-Opener-Policy': 'same-origin' } });
     });
+    const warn = vi.fn();
     const source = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
     runInNewContext(source, {
-      URL, Request, Response, caches, fetch: network,
+      URL, Request, Response, caches, fetch: network, console: { warn },
       self: {
         location: { origin: 'https://builderforce.ai' },
         clients: { claim: vi.fn() },
@@ -134,7 +137,7 @@ describe('offline service worker: offline-capable routes', () => {
       await installation;
     };
     return {
-      stores, dispatch, request, install, SHELL_CHUNK,
+      stores, dispatch, request, install, warn, SHELL_CHUNK,
       setOnline: (v: boolean) => { online = v; },
       failShell: () => { failShellPrecache = true; },
       setServerStatus: (v: number) => { serverStatus = v; },
@@ -200,6 +203,14 @@ describe('offline service worker: offline-capable routes', () => {
       const failing = boot();
       failing.failShell();
       await expect(failing.install()).resolves.toBeUndefined();
+    });
+
+    it('regression: says so when the shell could not be kept at install', async () => {
+      const sw = boot();
+      sw.failShell();
+      await sw.install();
+      expect(sw.warn).toHaveBeenCalledTimes(1);
+      expect(sw.warn.mock.calls[0]![0]).toContain('/create/local');
     });
 
     it('redirects an offline, never-visited /create/<uuid> to the shell with the board id', async () => {
