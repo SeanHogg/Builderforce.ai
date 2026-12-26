@@ -2,7 +2,7 @@
 
 ## Results at a glance · 26 December 2026
 
-**The original 16 numbered steps, plus substeps 9a–c, group into six execution phases.** All seven hosts share one kernel. The [latest successful replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51983543851) measured **8.5 ms p50 / 29.5 ms p95** (median across 34 cells), with **22/34 accepted**, no new findings and no timing breaches. The trace still exposes every step, and Stop remains available throughout. On the 20-step fixture, setup and policy composition fell from **21 passes to 1**. The run still made all 21 model requests and checked all 20 tool calls.
+**The original 16 numbered steps, plus substeps 9a–c, group into six execution phases.** All seven hosts share one kernel. The [latest successful replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51988617980) measured **12.5 ms p50 / 44 ms p95** (median across 34 cells), with **22/34 accepted**, no new findings and no timing breaches. The trace still exposes every step, and Stop remains available throughout. On the 20-step fixture, setup and policy composition fell from **21 passes to 1**. The run still made all 21 model requests and checked all 20 tool calls.
 
 | Phase | Original steps | Reduction measured |
 |---|---|---|
@@ -27,24 +27,24 @@ Each row compares the same workload. Times are in milliseconds. The first two ro
 | [Cloud admission](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51966514280), model setup total across 140 samples | 642.5 | 561.5 | Faster in all 8 pairs, median paired reduction 12.7% |
 | Same cloud experiment, median cell p50 / p95 | 8.5 / 33.5 | 8.5 / 33.5 | Sum of cell p50s fell from 552 to 543.5. |
 
-**End-to-end replay.** The original build measured **11.5 / 42 ms** and the latest measured **8.5 / 29.5 ms**. These are separate hosted runs. Runner variation and intervening changes prevent attributing the difference to consolidation alone. Replay excludes live inference. See §3 for build history.
+**End-to-end replay.** The original build measured **11.5 / 42 ms** and the latest measured **12.5 / 44 ms**. These are separate hosted runs. Runner variation and intervening changes prevent attributing the difference to consolidation alone. Replay excludes live inference. See §3 for build history.
 
 ### Phase timings and coverage
 
-Both runs used 34 prompt and host combinations × five repeats. The table compares [d856b0961](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51976684422) with [a97c9e5a7](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51983543851). Values are **p50 / p95 milliseconds of the measured work** per execution reaching that phase.
+Each hosted replay used 34 prompt and host combinations × five repeats. The columns show [before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51983543851), [after 1–2](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51987480553), [after 3](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51988050687) and [after 4–5](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51988617980). Priorities are numbered in §4. The third run was cancelled after reporting all cells. Values are p50 / p95 milliseconds for the measured work in each phase.
 
-| Phase | Earlier | Latest | Executions in each run | Included spans |
-|---|---:|---:|---:|---|
-| Admit | 1 / 6 | **1 / 4** | 170 | surface, route, start, compose, work, opening rows |
-| Context | 0 / 4 | **0 / 3** | 135 | context_pack. The 35 greetings bypass packing. |
-| Turn | 6 / 32 | **4 / 20** | 110 | tool_selection, turn_compaction, turn_decision, model_request, model_synthesis |
-| Dispatch | 4 / 45 | **3 / 35** | 110 | dispatch, including nested spawn |
-| Finish check | 0 / 1 | **0 / 1** | 75 | ledger, finish gate, live_children, signoff_check |
-| Settle | 0 / 3 | **0 / 2** | 170 | settle, including save and grading |
+| Phase | Before | 1–2 | 3 | 4–5 | n | Included spans |
+|---|---:|---:|---:|---:|---:|---|
+| Admit | 1 / 4 | 1 / 6 | 1 / 5 | **1 / 6** | 170 | surface, route, start, compose, work, opening rows |
+| Context | 0 / 3 | 0 / 3 | 0 / 4 | **0 / 4** | 135 | context_pack. The 35 greetings bypass packing. |
+| Turn | 4 / 20 | 5 / 24 | 7 / 34 | **7 / 33** | 110 | tool_selection, turn_compaction, turn_decision, model_request, model_synthesis |
+| Dispatch | 3 / 35 | 3 / 37 | 3 / 44 | **3 / 40** | 110 | dispatch, including nested spawn |
+| Finish check | 0 / 1 | 0 / 1 | 0 / 1 | **0 / 1** | 75 | ledger, finish gate, live_children, signoff_check |
+| Settle | 0 / 2 | 0 / 2 | 0 / 3 | **0 / 3** | 170 | settle, including save and grading |
 
 To reproduce, use each artifact’s `bench-report.json`. Within each cell, sum the listed `stages[].samples` by repeat index, then pool the observed executions and take nearest-rank percentiles. Every present series had five samples. A zero is a measured millisecond value. Missing phases have no sample. The headline instead takes the median of cell percentiles.
 
-These are component timings. The report lacks the span boundaries needed for exclusive wall time. Do not add the rows. The kernel includes dispatch and finish checks. The verified-reply wrapper includes finish checks. The two direct-answer timers wrap settlement. Delivery (`outcome`, **0 / 5 ms**) can overlap settlement. Host operations can run concurrently or outside `surface`. Cloud model setup alone measured **9 / 15 ms** over 30 executions, down from 13 / 24. Track it separately from shared admission.
+These are component timings. The report lacks the span boundaries needed for exclusive wall time. Do not add the rows. The kernel includes dispatch and finish checks. The verified-reply wrapper includes finish checks. The two direct-answer timers wrap settlement. Delivery (`outcome`, **0 / 7 ms**) can overlap settlement. Host operations can run concurrently or outside `surface`. Cloud model setup alone measured **13 / 21 ms** over 30 executions, compared with 9 / 15 before the follow-up. Track it separately from shared admission.
 
 **Write tracking.** One local trial of `rememberWrite` wrote each path twice without intervening reads. At 100, 1,000 and 10,000 paths, times fell from 2.85, 32.33 and 864.92 ms to 2.55, 9.51 and 82.60 ms. Consecutive writes now update an ordered set. A host read or checkpoint materializes the array, so these times exclude checkpoint costs.
 
@@ -96,28 +96,28 @@ flowchart TB
   end
 ```
 
-**What runs where.** Counts use the 20-step fixture unless specified. Timings are pooled p50 / p95 milliseconds for the indicated span. Original is `4d7ef0031`, current is `a97c9e5a7`. An absent span is unmeasured.
+**What runs where.** Counts use the 20-step fixture unless specified. Timings are pooled p50 / p95 milliseconds for the indicated span. Original is `4d7ef0031`, current is `c6cc939a5`. An absent span is unmeasured.
 
 | # | Step | What it does | Runs before → after | Original | Now |
 |---|---|---|---|---:|---:|
-| 1 | surface (host setup) | Policy gates, directives, grounding, identity, tool catalog, model setup | 6 sequential reads → gates first, then overlapping work; setup spans across the bench 465 → 235 (−49.5%); the catalog is cached by version token | 1 / 3 | 0 / 2 |
+| 1 | surface (host setup) | Policy gates, directives, grounding, identity, tool catalog, model setup | 6 sequential reads → gates first, then overlapping work; setup spans across the bench 465 → 235 (−49.5%); the catalog is cached by version token | 1 / 3 | 1 / 3 |
 | 2 | route | Quick or full pipeline | once → once | 0 / 2 | 0 / 2 |
-| 3 | answered_prefetch | Settlement after a deterministic answer | not on every host → on all hosts through agent-run; `greeting` takes 0 model turns everywhere | 0 / 2 | 0 / 2 |
-| 4 | answered_memory | Settlement after a memory answer | not on every host → on all hosts; `memory-recall` takes 0 model turns everywhere | 0 / 1 | 0 / 1 |
-| 5 | start | Run id, journal, change set, state restore | 21 → 1 (−95%) | 0 / 0 | 0 / 0 |
+| 3 | answered_prefetch | Settlement after a deterministic answer | not on every host → on all hosts through agent-run; `greeting` takes 0 model turns everywhere | 0 / 2 | 1 / 3 |
+| 4 | answered_memory | Settlement after a memory answer | not on every host → on all hosts; `memory-recall` takes 0 model turns everywhere | 0 / 1 | 1 / 1 |
+| 5 | start | Run id, journal, change set, state restore | 21 → 1 (−95%) | 0 / 0 | 0 / 1 |
 | 6 | compose | Compose the policy modules | 21 → 1 (−95%) | 0 / 0 | 0 / 0 |
 | 7 | work | Load the work ledger, plan validation | re-planned after each yield (5) → once | 0 / 0 | 0 / 1 |
-| 8 | opening · context_pack | Opening rows and the context pack | once → once; a greeting is answered first and skips the pack, PreFetch and recall (kernel 3 → 0 calls, Brain preamble recall 1 → 0) | 0 / 9 | 0 / 3 |
-| 9 | kernel · model_request | One model turn | 21 → 21 requests; the 6 per-run caches are no longer rebuilt each step; a retry or coder hand-off no longer re-renders the context | 4 / 28 | 3 / 17 |
-| 9a–c | tool_selection · turn_compaction · turn_decision | The turn's tool menu, compaction, and model decision | newly timed | — | 1 / 4 · 0 / 2 · 0 / 1 |
-| 10 | dispatch | Gate each tool call, then run it | 20 → 20 calls; the gates are unchanged | 4 / 47 | 3 / 35 |
-| 11 | spawn | Start sub-agents | unchanged | 5 / 11 | 3 / 9 |
+| 8 | opening · context_pack | Opening rows and the context pack | once → once; a greeting is answered first and skips the pack, PreFetch and recall (kernel 3 → 0 calls, Brain preamble recall 1 → 0) | 0 / 9 | 0 / 4 |
+| 9 | kernel · model_request | One model turn | 21 → 21 requests; the 6 per-run caches are no longer rebuilt each step; a retry or coder hand-off no longer re-renders the context | 4 / 28 | 5 / 28 |
+| 9a–c | tool_selection · turn_compaction · turn_decision | The turn's tool menu, compaction, and model decision | newly timed | — | 1 / 5 · 0 / 2 · 0 / 2 |
+| 10 | dispatch | Gate each tool call, then run it | 20 → 20 calls; the gates are unchanged | 4 / 47 | 3 / 40 |
+| 11 | spawn | Start sub-agents | unchanged | 5 / 11 | 5 / 12 |
 | 12 | ledger | Open-work check before finishing | unchanged | 0 / 1 | 0 / 1 |
-| 13 | finish · close_out | Close-out only | Decision and close-out now have distinct labels. The finish gate and verified_reply each measured 0 / 2 ms. | 0 / 3 | Not observed |
+| 13 | finish · close_out | Close-out only | Decision and close-out now have distinct labels. The finish gate and verified_reply each measured 1 / 3 ms. | 0 / 3 | Not observed |
 | 14 | settle · store_save | Checkpoint write inside settlement | non-durable stores (Brain, agent reply, every on-prem store) snapshot only at the terminal settle: 20 / 200 / 1,418 → 1 / 1 / 1; durable stores and cloud unchanged; span rows: one per closed span → 0 | 0 / 2 | 0 / 1 |
-| 15 | grade | Build the outcome row | trace and efficiency report computed once, at settle | 0 / 1 | 0 / 0 |
-| 16 | outcome | Deliver the answer | delivers the trace once in the final payload | 0 / 8 | 0 / 5 |
-| ✕ | user_stop | Stop from any step; the whole tree settles | unchanged | 0 / 2 | 0 / 1 |
+| 15 | grade | Build the outcome row | trace and efficiency report computed once, at settle | 0 / 1 | 0 / 1 |
+| 16 | outcome | Deliver the answer | delivers the trace once in the final payload | 0 / 8 | 0 / 7 |
+| ✕ | user_stop | Stop from any step; the whole tree settles | unchanged | 0 / 2 | 0 / 2 |
 
 Run-delta, 500 → 2,000 statements. Counted work grew 15.87× → 3.98× for unclosed fetch calls, 15.93× → 4.01× for selects and 15.94× → 3.98× for raw SQL tails. Nested rejection handlers grew 3.99× → 4.07×. All 74 rules agreed on 24,000 generated inputs.
 
@@ -243,6 +243,9 @@ The flagged nesting in `runAgentLoop` is linear in the total number of tool call
 | 55869e0ce (kernel spans added) | 12.5 / 39.5 | 9.5 / 37.5 | 0 | 0 | 22/34 |
 | d856b0961 (hosted growth checks) | 12.5 / 45 | 9.5 / 40 | 0 | 0 | 22/34 |
 | a97c9e5a7 (per-tool report available) | 8.5 / 29.5 | 6 / 25 | 0 | 0 | 22/34 |
+| d5e49bab9 (1–2) | 9.5 / 36.5 | 6.5 / 30 | 0 | 0 | 22/34 |
+| 9fd823624 (3, cancelled after report) | 14 / 47 | 9.5 / 40.5 | 1 | 0 | 22/34 |
+| c6cc939a5 (4–5) | 12.5 / 44 | 8 / 37.5 | 0 | 0 | 22/34 |
 
 The 55869e0ce row is slower in `dispatch` too, which that change did not touch, so the likely cause is runner variation. No speed-up or slowdown is claimed from it.
 
@@ -265,7 +268,7 @@ The 55869e0ce row is slower in `dispatch` too, which that change did not touch, 
 
 ## 4. Where the time goes now
 
-**Dispatch is the largest measured part of the loop.** Across 110 executions with a kernel, the loop recorded 1,970 ms (12 / 46 ms p50 / p95). Dispatch accounted for 814 ms, model requests 551 ms, tool selection 118 ms, compaction 36 ms and turn decisions 25 ms. Dispatch totals were 481 ms in VS Code and 215 ms on-prem. The five other hosts together took 118 ms.
+**Before the follow-up** (`a97c9e5a7`), dispatch was the largest measured part of the loop. Across 110 executions with a kernel, the loop recorded 1,970 ms (12 / 46 ms p50 / p95). Dispatch accounted for 814 ms, model requests 551 ms, tool selection 118 ms, compaction 36 ms and turn decisions 25 ms. Dispatch totals were 481 ms in VS Code and 215 ms on-prem. The five other hosts together took 118 ms.
 
 ### Measured follow-up · 26 December 2026
 
@@ -284,6 +287,10 @@ The checkpoint comparison used one live state with unique writes and no interven
 The [replay after priorities 1 and 2](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51987480553) measured **9.5 / 36.5 ms** against 8.5 / 29.5 previously. It stayed inside budgets with 22/34 accepted, 115 changed request hashes and 275 unrecorded requests. The first change's hosted run was cancelled. These separate runs cannot isolate either change's latency.
 
 The [priority 3 run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51988050687) was cancelled after uploading all 34 cells. Cloud model setup over 30 executions rose from 10 / 17 to 14 / 23 ms. Memory recall missed its 15 ms p50 limit at 16 ms. Overall time rose to 14 / 47 ms. Dispatch also rose from 881 to 1,122 ms. The controlled test proves overlap, while a latency benefit remains unproven.
+
+**Final replay (`c6cc939a5`).** All 34 cells met timing budgets. Overall p50 / p95 rose from 8.5 / 29.5 to 12.5 / 44 ms across separate runners. Dispatch rose from 814 to 994 ms in total and `run_command` from 280 to 315 ms. The measured reductions in work have yet to translate into an overall speedup.
+
+**Repeat consistency.** Within each cell the four later repeats were compared to the first. Exact answers differed in **0/136** comparisons and verification differed in **0/20** eligible comparisons. Requests differed in **44/88** eligible comparisons across 11 cells, including all six VS Code cells using a model. Historical drift stayed at 115 changed and 275 unrecorded requests. Compare masked fields by lane and turn before changing model behavior. Replayed answers cannot prove live output parity.
 
 ### Priorities for speed and consistency
 
@@ -528,7 +535,7 @@ Use **Copy diagnostics** in Web or VSIX after the owner and its children settle.
 ## 7. Done when
 
 - [x] One entry, policy and tool registry on all seven hosts. The single-execution gate passes with empty allowlists.
-- [x] All 34 replay cells passed the consistency and timing gates in run 51983543851. The 12 known acceptance misses remain tracked separately.
+- [x] All 34 replay cells passed the consistency and timing gates in run 51988617980. The 12 known acceptance misses remain tracked separately.
 - [x] The repeated per-step work is removed. Steps 5 to 7 run once per invocation. Independent VS Code setup reads overlap after policy checks. There is no per-span database write. The trace is delivered once in the outcome.
 - [x] The efficiency rules run in every settle, in the agent tool and in every bench cell, with 0 findings on all seven hosts.
 - [x] The duplicate audit took 102 groups to 0 in the eight measured directories.
@@ -536,6 +543,6 @@ Use **Copy diagnostics** in Web or VSIX after the owner and its children settle.
 - [ ] Reach 34/34 accepted cells. Planning, single-edit and child tasks use 4, 6 and 8 turns against limits of 2, 4 and 6 (12 known findings). The canonical recordings include separate list and read turns, a repeated edit and two child conversations respectively. Verify reductions with fresh recordings once authorized.
 - [ ] Fix the next largest measured tool cost. Git discovery and per-tool `dispatch` timing are implemented.
 - [ ] The nested-scan audit of the kernel's hot paths finds zero unnecessary nested scans or recomputation of unchanged state, and each fix is measured.
-- [x] Hosted growth checks passed in runs 51976684422 and 51983543851. CI checks constant registry lookup, linear capability filtering and linear fitting-fold reads and allocations. At 100, 1,000 and 10,000 rows, all three local trials passed with one indexed read per row.
+- [x] Hosted growth checks passed in runs 51983543851 and 51988617980. CI checks constant registry lookup, linear capability filtering and linear fitting-fold reads and allocations. At 100, 1,000 and 10,000 rows, all three local trials passed with one indexed read per row.
 - [ ] Local model requests carry compute use (§5 item 7), and the bench and diagnostics report it. Replay cells read `unmeasured`.
 - [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request.
