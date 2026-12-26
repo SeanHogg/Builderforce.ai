@@ -1,3 +1,8 @@
+## Resolved 2026-12-26 — Agent CLI packaging and release jobs
+
+- The CLI bundles the embedder adapter and checks the imports of the packed package (`4aa8bdd53` and `3317b713c`).
+- Packaging, startup checks on Windows and Linux, and publication run in separate jobs (`70f5282ec`). REL-G031 tracks verification of the published replacement.
+
 ## Resolved 2026-12-26 — Model downloads and build checks
 
 - A repeat download of a verified pinned model uses the local file and reports completion without contacting the hub.
