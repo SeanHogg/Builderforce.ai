@@ -14,14 +14,14 @@ export async function workspaceRepoMap(
 ) {
   const read = caps.repoRead!;
   const limits = DEFAULT_REPO_MAP_LIMITS;
-  let bytes = 0;
   let partial = false;
 
   const snapshot = await readRepoGraph({
     path: "",
     repoGraph: repoMapPort,
-    // The read below is wrapped per call (its byte budget): the held repo map is kept per the workspace's own read.
+    // Keep the index on the workspace's stable read port, not the per-call wrapper.
     indexKey: read,
+    byteBudget: { ...limits, size: text => Buffer.byteLength(text), onLimit() { partial = true; } },
     caps: { ...caps, repoRead: {
       ...read,
       async listFiles(scope, glob, options) {
@@ -32,16 +32,7 @@ export async function workspaceRepoMap(
       },
       async readFile(path) {
         const result = await read.readFile(path);
-        if (!result.ok || typeof result.content !== "string") {
-          partial ||= repoMapPort.accepts(path, 0);
-          return result;
-        }
-        const size = Buffer.byteLength(result.content);
-        if (size > limits.maxFileBytes || size + bytes > limits.maxTotalBytes) {
-          partial = true;
-          return { ok: false, path };
-        }
-        bytes += size;
+        if (!result.ok || typeof result.content !== "string") partial ||= repoMapPort.accepts(path, 0);
         return result;
       },
     } },
