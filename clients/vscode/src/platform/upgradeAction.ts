@@ -1,9 +1,9 @@
-import { chatErrorAction, type ChatErrorAction } from "@seanhogg/builderforce-brain-embedded/chatError";
-import { MODEL_ARCHITECTURE_UNSUPPORTED } from "@builderforce/model-artifact";
+import { chatErrorAction, localEngineFailureText, type ChatErrorAction } from "@seanhogg/builderforce-brain-embedded/chatError";
 import * as vscode from "vscode";
 import { getWebBaseUrl } from "../gateway/gateway";
 import { downloadModelMessage } from "../models/downloadModelAction";
-import { architectureUnsupportedText } from "../models/localModelLabels";
+import { inferenceModeLabels } from "../models/inferenceModeLabels";
+import { localModelLabels } from "../models/localModelLabels";
 import { noLocalModelMessage } from "../models/noLocalModelPrompt";
 import { messageOf } from "../shared/messageOf";
 
@@ -80,8 +80,11 @@ export function formatChatErrorVerdict(message: string, action: ChatErrorAction 
   // The raw `no_local_model` / `no_specific_model` sentinel is never what a person reads.
   if (action?.kind === "no_local_model" || action?.kind === "no_specific_model") return noLocalModelMessage(action.kind);
   if (action?.kind === "adapter_base_missing" || action?.kind === "model_not_downloaded") return downloadModelMessage(action);
-  // The API words this refusal in English; the reader gets the sentence the pickers show.
-  if (action?.engineCode === MODEL_ARCHITECTURE_UNSUPPORTED) return architectureUnsupportedText();
+  // The banner's own sentence for the code: an engine (and the API) words its failures in English, behind a code.
+  if (action?.engineCode) {
+    const labels: Record<string, string | undefined> = { ...localModelLabels(), ...inferenceModeLabels() };
+    return localEngineFailureText(action.engineCode, (field) => labels[`app.${field}`], message) ?? message;
+  }
   const cta = upgradeActionForVerdict(action);
   return cta ? `${message}\n\n[${cta.label}](${cta.url})` : message;
 }

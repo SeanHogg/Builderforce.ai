@@ -70,7 +70,8 @@ export function reportCpuMove(code: string, why: string): void {
 /** How long a first passing refusal keeps the GPU from being asked again: other programs' memory comes
  *  and goes, and each attempt reloads the weights. */
 export const GPU_RETRY_MS = 5 * 60_000;
-/** Each refusal in a row doubles the wait, up to this: a GPU that is simply too small is soon left alone. */
+/** Each refusal in a row doubles the wait, up to this, where the CPU answers meanwhile: a GPU that is simply too
+ *  small is soon left alone. A model the CPU cannot take waits {@link GPU_RETRY_MS} each time ({@link createGpuRefusals}). */
 export const GPU_RETRY_MAX_MS = 80 * 60_000;
 
 /** The models the GPU did not take, each for as long as its code's row says and this engine lives. */
@@ -80,9 +81,10 @@ export function createGpuRefusals(onRefused?: (ref: string) => void, clock: () =
   const said = new Map<string, string>();
   return {
     forGood: forGood as ReadonlySet<string>,
-    /** `ref` was refused with `code`; `message` is what that turn's failure says to the chat. */
+    /** `ref` was refused with `code`; `message` is what that turn's failure says to the chat, when it has a code the chat words. */
     add(ref: string, code: string, message?: string): void {
-      if (message !== undefined) said.set(ref, message);
+      if (message === undefined) said.delete(ref);
+      else said.set(ref, message);
       if (refusalOf(code).remember === 'for_a_while') {
         const before = passing.get(ref)?.wait;
         const wait = before === undefined ? GPU_RETRY_MS : Math.min(before * 2, GPU_RETRY_MAX_MS);
@@ -92,12 +94,18 @@ export function createGpuRefusals(onRefused?: (ref: string) => void, clock: () =
       forGood.add(ref);
       onRefused?.(ref);
     },
+    /** The CPU cannot take `ref` either: every send is refused until the GPU is asked again, so it is asked after a first wait.
+     *  `message` is what the CPU said, when it was tried: that is the later refusals' reason, with the GPU's after it. */
+    noCpuFor(ref: string, message?: string): void {
+      if (message !== undefined) said.set(ref, said.has(ref) ? `${message}; before that, the GPU: ${said.get(ref)}` : message);
+      if (passing.has(ref)) passing.set(ref, { end: clock() + GPU_RETRY_MS, wait: GPU_RETRY_MS });
+    },
     /** The GPU loaded `ref`: its next refusal is a first one again. */
     taken(ref: string): void {
       passing.delete(ref);
       said.delete(ref);
     },
-    /** What the GPU's last refusal of `ref` said. */
+    /** What this device's last refusal of `ref` said. */
     messageOf: (ref: string): string | undefined => said.get(ref),
     /** The models refused lately for a reason that may pass. */
     forNow: (): string[] => [...passing].filter(([, { end }]) => clock() < end).map(([ref]) => ref),

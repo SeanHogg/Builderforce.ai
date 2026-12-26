@@ -969,6 +969,26 @@
     "message": "Este modelo no puede aceptar esta conversación. Inicia un chat nuevo o elige otro modelo.",
     "description": "Chat error: the model's own chat template refused the conversation"
   },
+  "gpuMemoryShort": {
+    "message": "La GPU no tiene suficiente memoria libre para este modelo en este momento. Cierra otras aplicaciones que usen la GPU e inténtalo de nuevo en unos minutos, o elige otro modelo.",
+    "description": "Chat error: the GPU has too little free memory for the model just now"
+  },
+  "conversationTooLong": {
+    "message": "Esta conversación es demasiado larga para este modelo. Inicia un chat nuevo o elige un modelo con un contexto mayor.",
+    "description": "Chat error: the conversation is longer than the model can read"
+  },
+  "modelLoadFailed": {
+    "message": "No se pudo cargar este modelo en este dispositivo. Quítalo y vuelve a descargarlo, o elige otro modelo.",
+    "description": "Chat error: the on-device model file did not load"
+  },
+  "engineFailed": {
+    "message": "Este modelo no ha podido responder en este dispositivo. Vuelve a enviar o elige otro modelo.",
+    "description": "Chat error: the on-device model failed for a reason with no sentence of its own"
+  },
+  "modelCannotRunHere": {
+    "message": "{reason} Elige otro modelo.",
+    "description": "Chat error: {reason} is the model list's own sentence on why this device cannot run the model"
+  },
   "failoverOff": {
     "message": "Tu modelo falló y la conmutación por error está desactivada, así que ningún otro modelo respondió. Activa la selección automática por error o elige otro modelo.",
     "description": "Chat error: the chosen model failed and automatic failover is off"

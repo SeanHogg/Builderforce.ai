@@ -15,6 +15,7 @@
 
 import { DECLINE_STATUS, isRequestRefusalStatus, type RunPolicyEvent } from '@builderforce/run-policy';
 import { BrainRequestError, TOOLS_UNSUPPORTED, type LocalEngineFailureCode } from './chatError';
+import { localEngineCode } from './localEngineFailure';
 import { StreamInterruptedError, TransportError } from './streamChatCompletion';
 
 /** The request's SHAPE is refused by the model itself (a pinned chat-only model asked to call tools, a conversation its
@@ -48,7 +49,9 @@ export function providerFailureEvent(error: unknown): ProviderFailureEvent | nul
     return { type: 'transport_failed', kind: error.unreachable ? 'unreachable' : 'transport' };
   }
   if (error instanceof BrainRequestError) {
+    // Read as the chat reads it: a local server puts the template's refusal in the message, under `invalid_request`.
     if (error.code && SHAPE_REFUSALS.has(error.code)) return null;
+    if (localEngineCode(error.code, error.message) === 'prompt_refused') return null;
     if (isRequestRefusalStatus(error.status) && error.status !== DECLINE_STATUS) return null;
     return { type: 'transport_failed', kind: 'transport', status: error.status };
   }

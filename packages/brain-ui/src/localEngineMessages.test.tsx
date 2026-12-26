@@ -36,9 +36,18 @@ describe('an engine failure, from the stream to the reader', () => {
   it.each([
     ['webgpu_unavailable', 503, ['Hel'], labels.engineDetached],
     ['webgpu_unavailable', 503, [], labels.engineDetached],
-    ['gpu_out_of_memory', 503, [], DEFAULT_LOCAL_MODEL_LABELS.localReasonVram],
-    ['gpu_buffer_limit', 503, [], DEFAULT_LOCAL_MODEL_LABELS.localReasonVram],
-    ['prompt_refused', 400, [], labels.promptRefused],
+    ['gpu_out_of_memory', 503, [], labels.gpuMemoryShort],
+    ['cpu_memory_exceeded', 503, [], `${DEFAULT_LOCAL_MODEL_LABELS.localReasonMemory} Pick another model.`],
+    ['context_exceeded', 413, [], labels.conversationTooLong],
+    ['bfi_load_failed', 503, [], labels.modelLoadFailed],
+    ['architecture_unsupported', 503, [], DEFAULT_LOCAL_MODEL_LABELS.localReasonArchitecture],
+    ['gpu_buffer_limit', 503, [], `${DEFAULT_LOCAL_MODEL_LABELS.localReasonBuffer} Pick another model.`],
+    ['memory_insufficient', 503, [], `${DEFAULT_LOCAL_MODEL_LABELS.localReasonMemory} Pick another model.`],
+    ['vram_too_small', 503, [], `${DEFAULT_LOCAL_MODEL_LABELS.localReasonVram} Pick another model.`],
+    ['no_gpu', 503, [], `${DEFAULT_LOCAL_MODEL_LABELS.localReasonWebgpu} Pick another model.`],
+    ['adapter_refused', 422, [], labels.modelLoadFailed],
+    ['bfi_engine_failed', 500, ['Hel'], labels.engineFailed],
+    ['prompt_refused', 400, [], `${labels.promptRefused} (said by the engine)`],
   ])('regression: %s (%i) after %j', async (code, status, words, sentence) => {
     const error = await streamedFailure(code, status, words);
     const banner = renderToStaticMarkup(<ChatErrorBanner error={error.message} action={chatErrorAction(error)} onDismiss={() => undefined} />);
@@ -49,6 +58,19 @@ describe('an engine failure, from the stream to the reader', () => {
       expect(html).toContain(asMarkup(sentence));
       expect(html).not.toContain(code);
     }
+  });
+
+  it('regression: a GPU short of memory just now is not said to be too small for the model', () => {
+    const raw = 'gpu_out_of_memory: weight upload';
+    expect(chatErrorMessage(raw, chatErrorAction(raw), labels)).toBe(
+      "The GPU doesn't have enough free memory for this model right now. Close other apps that use the GPU and try again in a few minutes, or pick another model.",
+    );
+  });
+
+  it('regression: the model list keeps the short reason, the chat adds what to do next', () => {
+    expect(DEFAULT_LOCAL_MODEL_LABELS.localReasonMemory).toBe('Needs more memory than this device has to run without a GPU.');
+    const said = chatErrorMessage('x', { kind: 'local_engine_failed', engineCode: 'cpu_memory_exceeded' }, { ...labels, localReasonMemory: 'Grund.', modelCannotRunHere: '{reason} Weiter.' });
+    expect(said).toBe('Grund. Weiter.');
   });
 
   it('regression: no code the chat knows is shown raw', () => {

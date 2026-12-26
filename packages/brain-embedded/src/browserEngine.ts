@@ -203,7 +203,7 @@ async function* sessionChunks(session: PromptApiSession, prompt: string, signal:
     }
     yield chunk({}, 'stop');
   } catch (e) {
-    if (isQuotaError(e) && !signal?.aborted) throw new PageEngineError(413, 'context_exceeded', errorMessage(e));
+    if (isQuotaError(e) && !signal?.aborted) throw new PageEngineError(413, 'context_exceeded', `context_exceeded: ${errorMessage(e)}`);
     throw e;
   } finally {
     session.destroy();
@@ -232,7 +232,7 @@ async function promptApiCompletions(
   } catch (e) {
     if (signal?.aborted) throw e;
     throw isQuotaError(e)
-      ? new PageEngineError(413, 'context_exceeded', errorMessage(e))
+      ? new PageEngineError(413, 'context_exceeded', `context_exceeded: ${errorMessage(e)}`)
       : new PageEngineError(503, 'browser_engine_unavailable', errorMessage(e));
   }
   // Refuse an oversized prompt up front when the build can measure it — the failover

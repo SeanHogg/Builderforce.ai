@@ -108,18 +108,8 @@ export function localModelLabelsFrom(lookup: LocalModelLabelLookup): LocalModelL
   return stringsFrom(DEFAULT_LOCAL_MODEL_LABELS, (key) => lookup(key as keyof LocalModelLabels));
 }
 
-/** Why a row is unsupported → the label that says so. A registry, so a new fit code
- *  is one entry here rather than a branch in the row. */
-export const LOCAL_UNSUPPORTED_LABEL: Record<NonNullable<LocalModelRow['reason']>, keyof LocalModelLabels> = {
-  webgpu_unavailable: 'localReasonWebgpu',
-  gpu_refused: 'localReasonGpuRefused',
-  shader_f16_unavailable: 'localReasonF16',
-  buffer_too_small: 'localReasonBuffer',
-  vram_too_small: 'localReasonVram',
-  memory_insufficient: 'localReasonMemory',
-  engine_unavailable: 'localReasonEngine',
-  architecture_unsupported: 'localReasonArchitecture',
-};
+/** Why a row is unsupported → the label that says so: the chat's failures read the same table. */
+export { LOCAL_UNSUPPORTED_LABEL } from '@seanhogg/builderforce-brain-embedded';
 
 /** Where a row runs → its badge. A registry, so a new backend is one entry here. */
 export const LOCAL_BACKEND_LABEL: Record<NonNullable<LocalModelRow['backend']>, keyof LocalModelLabels> = {

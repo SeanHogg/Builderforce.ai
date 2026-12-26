@@ -1,6 +1,6 @@
 {
   "name": "builderforce-api",
-  "version": "2026.10.107",
+  "version": "2026.10.108",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",

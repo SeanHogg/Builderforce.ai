@@ -73,6 +73,17 @@ export class PageEngineError extends Error {
   }
 }
 
+/** Keep the same status and runtime code across local and remote chat transports. */
+export function chatFailure(runtime: LocalRuntimeId, error: unknown): PageEngineError {
+  if (error instanceof PageEngineError) return error;
+  reportPageEngineFailure(runtime, 'chat', error);
+  return new PageEngineError(500, runtime + '_engine_failed', errorMessage(error));
+}
+
+/** An engine's refusal in words that carry its code: a streamer and a saved transcript row keep only the
+ *  message, and the chat's error banner localizes by the code (`chatErrorAction`). */
+export const codedMessage = (e: PageEngineError): string => (e.message.includes(e.code) ? e.message : `${e.code}: ${e.message}`);
+
 /** What an aborted request rejects with — re-thrown, never answered with a status. */
 export const abortReason = (signal: AbortSignal): unknown => signal.reason ?? new DOMException('Aborted', 'AbortError');
 

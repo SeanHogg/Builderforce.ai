@@ -11,6 +11,7 @@
  *     one user row on the device, never two;
  *   - a row written from another panel window appears live (`subscribeMessages`).
  */
+import messages from '../../_locales/en/messages.json';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useCallback, useState } from 'react';
@@ -46,10 +47,10 @@ vi.mock('@seanhogg/builderforce-brain-ui', async (importOriginal) => {
       return actual.AiSurface(props); } };
 });
 
-/** `chrome.*` as the panel reads it: no catalog (every `t()` is its key), English UI. */
+/** `chrome.*` as the panel reads it: keep keys visible inside the real error template, English UI. */
 beforeEach(() => {
   vi.stubGlobal('chrome', {
-    i18n: { getMessage: () => '', getUILanguage: () => 'en' },
+    i18n: { getMessage: (key: string) => key === 'modelCannotRunHere' ? messages.modelCannotRunHere.message : '', getUILanguage: () => 'en' },
     runtime: { id: 'rovr', onMessage: { addListener: () => undefined, removeListener: () => undefined }, sendMessage: async () => undefined },
     tabs: { create: () => undefined },
   });

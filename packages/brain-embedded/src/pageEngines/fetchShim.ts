@@ -20,9 +20,9 @@
 import { localChatCompletionsUrl, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import type { LocalFetch } from '../localFirstTransport';
 import {
-  PageEngineError,
+  chatFailure,
   abortReason,
-  errorMessage,
+  codedMessage,
   type ChatCompletionChunk,
   type ChatCompletionsRequest,
   type PageEngine,
@@ -39,21 +39,6 @@ function refusal(status: number, code: string, message = code): Response {
   });
 }
 
-/** The answer for a failure before anything streamed: the engine's own status when it
- *  gave one, else a 500 named for the runtime. */
-function refusalFor(engine: PageEngine, e: unknown): Response {
-  if (e instanceof PageEngineError) return refusal(e.status, e.code, e.message);
-  return refusal(500, `${engine.runtime}_engine_failed`, errorMessage(e));
-}
-
-/** A failure after the stream opened, as its in-band frame. An engine's code rides in
- *  the message too — a streamer keeps only the message, and the chat's error banner
- *  localizes by the code (`chatErrorAction`). */
-function inBandError(e: unknown): { message: string; code?: string } {
-  if (!(e instanceof PageEngineError)) return { message: errorMessage(e) };
-  return { code: e.code, message: e.message.includes(e.code) ? e.message : `${e.code}: ${e.message}` };
-}
-
 const encoder = new TextEncoder();
 const sseFrame = (data: unknown): Uint8Array => encoder.encode(`data: ${JSON.stringify(data)}\n\n`);
 const DONE_FRAME = encoder.encode('data: [DONE]\n\n');
@@ -64,6 +49,7 @@ const DONE_FRAME = encoder.encode('data: [DONE]\n\n');
  * so the engine releases its session.
  */
 function sseBody(
+  engine: PageEngine,
   first: IteratorResult<ChatCompletionChunk>,
   chunks: AsyncIterator<ChatCompletionChunk>,
   signal: AbortSignal | undefined,
@@ -85,7 +71,8 @@ function sseBody(
           controller.error(e);
           return;
         }
-        controller.enqueue(sseFrame({ error: inBandError(e) }));
+        const error = chatFailure(engine.runtime, e);
+        controller.enqueue(sseFrame({ error: { code: error.code, message: codedMessage(error) } }));
         controller.close();
       }
     },
@@ -140,7 +127,7 @@ async function answer(engine: PageEngine, init: RequestInit): Promise<Response> 
     body = JSON.parse(typeof init.body === 'string' ? init.body : '') as ChatCompletionsRequest;
     if (!body || typeof body !== 'object') throw new Error('not an object');
   } catch {
-    return refusal(400, 'invalid_request');
+    return refusal(400, 'local_request_invalid');
   }
   let chunks: AsyncIterator<ChatCompletionChunk> | undefined;
   try {
@@ -152,14 +139,15 @@ async function answer(engine: PageEngine, init: RequestInit): Promise<Response> 
       });
     }
     const first = await chunks.next();
-    return new Response(sseBody(first, chunks, signal), {
+    return new Response(sseBody(engine, first, chunks, signal), {
       status: 200,
       headers: { 'content-type': 'text/event-stream' },
     });
   } catch (e) {
     void chunks?.return?.(undefined);
     if (signal?.aborted) throw e;
-    return refusalFor(engine, e);
+    const error = chatFailure(engine.runtime, e);
+    return refusal(error.status, error.code, codedMessage(error));
   }
 }
 

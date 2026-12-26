@@ -141,5 +141,5 @@ describe("the log line", () => {
 
 it("regression: the native chat reads the localized sentence, not the API's English", () => {
   const api = "architecture_unsupported: Model bot is a llama model.";
-  expect(formatChatErrorVerdict(api, chatErrorAction(api))).toBe(REASON);
+  expect(formatChatErrorVerdict(api, chatErrorAction(api))).toBe(`${REASON} Pick another model.`);
 });

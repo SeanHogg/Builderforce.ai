@@ -87,7 +87,7 @@ describe('pageEnginesFetch', () => {
   it('answers a failure on the first pull as a 500 named for the runtime', async () => {
     const res = await pageEnginesFetch([fakeEngine(async () => chunks([], new Error('gpu lost')))])(CHAT_URL, post(msg));
     expect(res.status).toBe(500);
-    expect(await res.json()).toMatchObject({ error: { code: 'webllm_engine_failed', message: 'gpu lost' } });
+    expect(await res.json()).toMatchObject({ error: { code: 'webllm_engine_failed', message: 'webllm_engine_failed: gpu lost' } });
   });
 
   it('refuses a body that is not JSON', async () => {
@@ -103,7 +103,7 @@ describe('pageEnginesFetch', () => {
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain('"content":"Hel"');
-    expect(body).toContain('"error":{"message":"device lost"}');
+    expect(body).toContain('"error":{"code":"webllm_engine_failed","message":"webllm_engine_failed: device lost"}');
   });
 
   it('re-throws an abort instead of answering it', async () => {

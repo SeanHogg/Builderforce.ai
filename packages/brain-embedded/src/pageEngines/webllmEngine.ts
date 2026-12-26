@@ -172,7 +172,7 @@ export function createWebLlmEngine(options: WebLlmEngineOptions = {}): WebLlmPag
   ): Promise<AsyncIterable<ChatCompletionChunk>> {
     const modelId = typeof body.model === 'string' ? body.model : '';
     const row = localCatalogModel(formatLocalModelRef('webllm', modelId));
-    if (!row) throw new PageEngineError(404, 'model_not_found');
+    if (!row) throw new PageEngineError(404, 'local_model_not_found');
     if (hasTools(body) && !row.tools) throw new PageEngineError(400, TOOLS_UNSUPPORTED);
     const messages = toWebLlmMessages(body.messages);
     // A cache that cannot be read is a refusal with its reason — never a silent "not

@@ -2,6 +2,11 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.331]
+
+- Local model errors explain what happened in your language and offer the relevant recovery action.
+- In Canvas, Focus brings the selected card into view and keeps keyboard focus on the board when the outline closes.
+
 ## [2026.11.309]
 
 - **Notebook cells run on the canvas inside VS Code.** Cells used to do nothing in the extension. They now run in an isolated QuickJS engine on a separate thread, with no access to your files, network or environment, a time limit, a memory limit, and at most two cells at once.

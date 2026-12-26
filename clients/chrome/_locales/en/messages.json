@@ -1095,6 +1095,26 @@
     "message": "This model can't accept this conversation. Start a new chat, or pick another model.",
     "description": "Chat error: the model's own chat template refused the conversation"
   },
+  "gpuMemoryShort": {
+    "message": "The GPU doesn't have enough free memory for this model right now. Close other apps that use the GPU and try again in a few minutes, or pick another model.",
+    "description": "Chat error: the GPU has too little free memory for the model just now"
+  },
+  "conversationTooLong": {
+    "message": "This conversation is too long for this model. Start a new chat, or pick a model with a larger context.",
+    "description": "Chat error: the conversation is longer than the model can read"
+  },
+  "modelLoadFailed": {
+    "message": "This model couldn't be loaded on this device. Remove it and download it again, or pick another model.",
+    "description": "Chat error: the on-device model file did not load"
+  },
+  "engineFailed": {
+    "message": "This model couldn't answer on this device. Send again, or pick another model.",
+    "description": "Chat error: the on-device model failed for a reason with no sentence of its own"
+  },
+  "modelCannotRunHere": {
+    "message": "{reason} Pick another model.",
+    "description": "Chat error: {reason} is the model list's own sentence on why this device cannot run the model"
+  },
   "failoverOff": {
     "message": "Your model failed and failover is off, so no other model answered. Turn on auto-select failover, or choose another model.",
     "description": "Chat error: the chosen model failed and automatic failover is off"

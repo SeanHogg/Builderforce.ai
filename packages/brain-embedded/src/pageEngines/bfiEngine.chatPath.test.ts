@@ -27,14 +27,14 @@ afterEach(() => {
 });
 
 /** A chat over a page engine: `onGpu` loads a model on the GPU, `chat` answers wherever it runs. */
-function chatOver(device: LocalDeviceSupport, onGpu: () => Promise<unknown> = async () => loaded, chat: BfiEngineInstance['chat'] = streaming, open?: () => Promise<never>) {
+function chatOver(device: LocalDeviceSupport, onGpu: () => Promise<unknown> = async () => loaded, chat: BfiEngineInstance['chat'] = streaming, open?: () => Promise<never>, onCpu: () => Promise<unknown> = async () => loaded) {
   const opened: string[] = [];
   let time = 0;
   const { module } = fakeBfi(streaming, async (o) => {
     opened.push(String(o?.backend));
     if (open) return open();
     const { instance } = fakeBfi(chat);
-    if (o?.backend !== 'cpu') instance.load.mockImplementation(onGpu);
+    instance.load.mockImplementation(o?.backend === 'cpu' ? onCpu : onGpu);
     return instance;
   });
   module.BfiEngine.support = async () => device;
@@ -107,6 +107,101 @@ describe('a failed turn reaches the chat under a code it words', () => {
   });
 });
 
+describe('a failure of the model or the conversation, not of the GPU', () => {
+  it.each([
+    ['cpu_memory_exceeded: weights + KV over 4 GiB', 'cpu_memory_exceeded'],
+    ['load_failed: bad header', 'bfi_load_failed'],
+    ['unsupported_architecture: mamba', 'architecture_unsupported'],
+  ])('regression: "%s" at load', async (refusal, code) => {
+    const error = await chatOver(gpu, async () => Promise.reject(new Error(refusal))).failure();
+    expect(chatErrorAction(error)).toEqual(verdict(code));
+    expect(chatErrorAction(error.message)).toEqual(verdict(code));
+    expect(error.message).toContain(refusal);
+  });
+
+  it('regression: a conversation over the model\'s window', async () => {
+    const error = await chatOver(gpu, undefined, async () => Promise.reject(new Error('context_exceeded: 40000 > 32768'))).failure();
+    expect(error).toMatchObject({ status: 413 });
+    expect(chatErrorAction(error.message)).toEqual(verdict('context_exceeded'));
+  });
+});
+
+/** How many turns, one every GPU_RETRY_MS, ask the GPU for a model it never has memory for. */
+async function asksOfTheGpu(device: LocalDeviceSupport, turns: number): Promise<number> {
+  const onGpu = vi.fn(async () => Promise.reject(new Error('gpu_out_of_memory: weight upload')));
+  const chat = chatOver(device, onGpu);
+  for (let turn = 0; turn < turns; turn += 1) {
+    await chat.text().catch(() => undefined);
+    chat.wait(GPU_RETRY_MS);
+  }
+  return onGpu.mock.calls.length;
+}
+
+it('regression: with no CPU to answer, the GPU is asked again after every first wait; with one, ever less often', async () => {
+  expect(await asksOfTheGpu(gpu, 8)).toBe(8);
+  expect(await asksOfTheGpu(withCpu({ maxMemoryBytes: 1 }), 8)).toBe(8);
+  expect(await asksOfTheGpu(withCpu(), 8)).toBe(4);
+});
+
+it('regression: a model the CPU failed to load too does not wait longer each time', async () => {
+  const onGpu = vi.fn(async () => Promise.reject(new Error('gpu_out_of_memory: weight upload')));
+  const chat = chatOver(withCpu(), onGpu, undefined, undefined, async () => Promise.reject(new Error('cpu_memory_exceeded: too big')));
+  for (let turn = 0; turn < 4; turn += 1) {
+    expect(chatErrorAction(await chat.failure())).toEqual(verdict('cpu_memory_exceeded'));
+    chat.wait(GPU_RETRY_MS);
+  }
+  expect(onGpu).toHaveBeenCalledTimes(4);
+});
+
+it('regression: a model the engine itself moved off the GPU is refused later in the words of that move', async () => {
+  const moved = { ...loaded, fallback: { code: 'unsupported_type', detail: 'blk.0.attn_q.weight is Q3_K' } };
+  const chat = chatOver(gpu, async () => moved);
+  expect(await chat.text()).toBe('Hello');
+  // This device's record has no CPU backend to place it on, and the GPU is not asked again.
+  const error = await chat.failure();
+  expect(chatErrorAction(error)).toEqual(verdict('bfi_unsupported_type'));
+  expect(error.message).toContain('unsupported_type: blk.0.attn_q.weight is Q3_K');
+});
+
+it('regression: a move off the GPU for a reason the chat has no words for does not hide the fit\'s own', async () => {
+  const moved = { ...loaded, fallback: { code: 'a_later_code', detail: 'of a newer engine' } };
+  const chat = chatOver(gpu, async () => moved);
+  expect(await chat.text()).toBe('Hello');
+  const error = await chat.failure();
+  expect(error.message).not.toContain('a_later_code');
+  expect(chatErrorAction(error)).toEqual(verdict('gpu_refused'));
+});
+
+it('regression: when the CPU failed after the GPU refused, a turn inside the wait gives the CPU\'s reason first', async () => {
+  const cpu = { ...roomyCpu };
+  const chat = chatOver(
+    { ...gpu, backends: { cpu } },
+    async () => Promise.reject(new Error('gpu_out_of_memory: weight upload')),
+    undefined,
+    undefined,
+    async () => Promise.reject(new Error('load_failed: bad header')),
+  );
+  expect(chatErrorAction(await chat.failure())).toEqual(verdict('bfi_load_failed'));
+  // The CPU is not tried again: the device has less memory for it now.
+  cpu.maxMemoryBytes = 1;
+  const error = await chat.failure();
+  expect(chatErrorAction(error)).toEqual(verdict('bfi_load_failed'));
+  expect(chatErrorAction(error.message)).toEqual(verdict('bfi_load_failed'));
+  expect(error.message).toContain('gpu_out_of_memory: weight upload');
+  expect(chat.opened).toEqual(['webgpu', 'cpu']);
+});
+
+it('regression: a load that fails with a code of a later engine is told in general words, and the log keeps the engine\'s', async () => {
+  const error = await chatOver(gpu, async () => Promise.reject(new Error('a_later_code: of a newer engine'))).failure();
+  expect(chatErrorAction(error)).toEqual(verdict('bfi_engine_unavailable'));
+  expect(chatErrorAction(error.message)).toEqual(verdict('bfi_engine_unavailable'));
+  expect(vi.mocked(console.warn).mock.calls.flat().join()).toContain('a_later_code: of a newer engine');
+});
+
+it('regression: a model the engine does not know is not told as a cloud provider\'s code', async () => {
+  expect(chatErrorAction(await chatOver(gpu).failure('gone'))).toEqual(verdict('local_model_not_found'));
+});
+
 describe('a family the GPU does not load', () => {
   const refuse = async () => Promise.reject(new Error('unsupported_architecture: qwen3'));
 
@@ -120,6 +215,12 @@ describe('a family the GPU does not load', () => {
     const chat = chatOver(withCpu({ architectures: ['llama'] }), refuse);
     expect((await chat.failure(OWN!.model)).message).toContain('unsupported_architecture');
     expect(chat.opened).toEqual(['webgpu']);
+  });
+
+  it('regression: is told in the words of a family no local engine loads, on that turn and the next', async () => {
+    const chat = chatOver(withCpu({ architectures: ['llama'] }), refuse);
+    expect(chatErrorAction(await chat.failure(OWN!.model))).toEqual(verdict('architecture_unsupported'));
+    expect(chatErrorAction(await chat.failure(OWN!.model))).toEqual(verdict('architecture_unsupported'));
   });
 });
 

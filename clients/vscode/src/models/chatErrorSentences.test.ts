@@ -11,6 +11,8 @@ import { localModelLabels } from "./localModelLabels";
 
 const FIELDS = [
   "engineCrashed", "engineDetached", "modelKeepsCrashing", "gpuLost", "modelFormatUnsupported", "promptRefused", "localReasonVram", "localReasonArchitecture",
+  "localReasonMemory", "gpuMemoryShort", "conversationTooLong", "modelLoadFailed",
+  "localReasonWebgpu", "localReasonGpuRefused", "localReasonF16", "localReasonBuffer", "localReasonEngine", "modelCannotRunHere", "engineFailed",
 ] as const satisfies ReadonlyArray<keyof typeof DEFAULT_CHAT_ERROR_LABELS>;
 
 it.each([".de", ".es", ".fr", ".zh-cn"])("regression: bundle%s translates every engine failure the banner words", (name) => {
@@ -21,5 +23,13 @@ it.each([".de", ".es", ".fr", ".zh-cn"])("regression: bundle%s translates every 
     expect(english, field).toBeTruthy();
     expect(bundle[english], field).toBeTruthy();
     expect(bundle[english], field).not.toBe(english);
+  }
+});
+
+it("regression: the German sentences address the reader as the rest of the editor does", () => {
+  const bundle = JSON.parse(readFileSync(join(__dirname, "..", "..", "l10n", "bundle.l10n.de.json"), "utf8")) as Record<string, string>;
+  const labels = { ...localModelLabels(), ...inferenceModeLabels() };
+  for (const field of FIELDS) {
+    expect(bundle[labels[`app.${field}`]!], field).not.toMatch(/\b(Schließe|Starte|Entferne|Sende|Wähle|versuche|wähle|lade|dein\w*|du)\b/);
   }
 });
