@@ -35,6 +35,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyBfiNotices } from '../../scripts/lib/bfiNotices.mjs';
 import { bundleNotices, NOTICES_FILE } from '../../scripts/lib/bundleNotices.mjs';
+import { LEFT_OUT, leaveOut } from '../../scripts/lib/leftOutParts.mjs';
 import { pinnedInstallResolve,sourcePackageAliasMap, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -110,7 +111,10 @@ const diagramPeerAliases = {
 };
 
 /** The notices of what the five bundles contain (`package.mjs` refuses a zip without them). `rovr-virtual` is our own message catalogs. */
-const notices = bundleNotices({ product: 'Rovr', workingDir: process.cwd(), elsewhere: { '@seanhogg/bfi-web': 'bfi/THIRD_PARTY_NOTICES' }, ownNamespaces: ['rovr-virtual'] });
+const notices = bundleNotices({ product: 'Rovr', workingDir: process.cwd(), elsewhere: { '@seanhogg/bfi-web': 'bfi/THIRD_PARTY_NOTICES' }, ownNamespaces: ['rovr-virtual', LEFT_OUT] });
+
+/** What only drei's `FaceLandmarker` and `VideoTexture` load. The panel uses neither; the build fails once it does. */
+const UNUSED_DREI_PARTS = ['@mediapipe/tasks-vision', 'hls.js'];
 
 const shared = {
   bundle: true,
@@ -134,7 +138,7 @@ const shared = {
     ...diagramPeerAliases,
   },
   // ONE memory engine: a source-only package's own node_modules copy never bundles beside ours.
-  plugins: [sharedPackageTsResolve, webCatalogs, pinnedInstallResolve(here), notices.plugin],
+  plugins: [leaveOut('Rovr', UNUSED_DREI_PARTS), sharedPackageTsResolve, webCatalogs, pinnedInstallResolve(here), notices.plugin],
 };
 
 fs.rmSync(outDir, { recursive: true, force: true });
