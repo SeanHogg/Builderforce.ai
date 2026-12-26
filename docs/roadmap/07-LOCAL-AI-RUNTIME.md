@@ -315,7 +315,7 @@ The engine's `scripts/family-check.mjs` compares greedy answers from the Node ad
 
 **Release order**
 
-1. The app uses `builderforce-memory` 2026.10.113. Keep Bonsai as the default through engine verification. Check manifest parity, families, LoRA, kernels, embedding parity and retrieval. Compare the same 28 Bonsai texts against `6205b6c` on x64 and arm64. Stop if either minimum cosine falls below 0.9999.
+1. Use `builderforce-memory` 2026.10.114 and keep Bonsai as the default through engine verification. Check manifest parity, families, LoRA, kernels, embedding parity and retrieval. [Run 51986434660](https://github.com/SeanHogg/builderforce-inference/actions/runs/51986434660) compared 28 Bonsai texts against `6205b6c`. The minimum cosine was 0.99990944 on x64 and 0.99985919 on ARM64. Both needed 0.9999 to retain `r2`. Rebuild separately for native `r4` and browser `r4-web`. Keep the old store available for rollback. Search by text until replacement vectors and the engine agree. The native addon caps Bonsai input at 1,024 tokens, so keep its index separate from hosts using the model context limit.
 2. Require a green release dry run, then publish the engine and verify the actual CLI binaries and npm packages (COM-G040). Update the app to the released builds.
 3. Verify Qwen3-Embedding 0.6B Q8_0 by file size and digest. Require `embeddingModels["qwen3-embedding-0.6b"]` with revision `r3` for native search. Browser vectors use `r3-web` and need a separate index. Check `cut_tokens` at the shared 1,024-token limit including the end token.
 4. Switch the native search default last. Keep existing indexes available until replacements are ready. If the model is missing or refused, show a notice and use keyword search.

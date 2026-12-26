@@ -1,3 +1,7 @@
+## Resolved 2026-12-26 — Bonsai index preparation
+
+Memory 2026.10.114 separates native and browser revision histories. The local CLI seeds a separate database from a consistent snapshot, clears the copied vector cache and keeps the old database available. OWN-G052 tracks release verification and the later switch to Qwen.
+
 ## Resolved 2026-12-26 — Canvas outline focus and page engine error messages (extension 2026.11.335)
 
 The Canvas tests cover both layouts. World focus returns to the board, while a hosted flat board keeps its outline beside the settings. The page engine preserves unknown refusal messages verbatim and keeps recognized codes in transcripts for translation.
