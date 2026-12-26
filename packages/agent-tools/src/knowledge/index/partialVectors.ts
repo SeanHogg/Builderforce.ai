@@ -13,7 +13,7 @@
  * A failed write is reported and stops the saving, not the rebuild: the vectors made in this session stay in memory.
  */
 
-import { hashDocText, sha256Hex, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import { hashDocText, loadKnowledgeIndex, sha256Hex, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeIndexFiles } from './contract.js';
 import { deleteIndexFile, writeIndexAtomic } from './persistence.js';
 
@@ -160,6 +160,31 @@ export class PartialVectors {
                 return hashes.map((hash) => this.vectors.get(hash)!);
             },
         };
+    }
+
+    /**
+     * Embeds every card the compaction of the serialized index `bytes` would ask for and this store lacks. Only the
+     * compaction itself knows which those are, so one is started on a draft that is thrown away: its embedder keeps each
+     * batch here and hands back no vectors, and the engine refuses a short answer before it codes a card or builds a graph.
+     */
+    async fill(bytes: Uint8Array, check: () => void): Promise<void> {
+        let withheld = false;
+        const port = this.port(check);
+        const draft = loadKnowledgeIndex(bytes, {
+            ...port,
+            embed: async (texts) => {
+                withheld = false;
+                await port.embed(texts);
+                withheld = true;
+                return [];
+            },
+        });
+        try {
+            await draft.compact();
+        } catch (e) {
+            // Anything else (the embedder failed, the rebuild was superseded) left the last batch without its vectors.
+            if (!withheld) throw e;
+        }
     }
 
     private async embed(hashes: string[], texts: string[]): Promise<void> {

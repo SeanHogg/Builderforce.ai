@@ -22,7 +22,8 @@ vi.mock("../../src/runState.js", async (importOriginal) => {
 });
 
 const snapshots = vi.mocked(checkpointSnapshot);
-beforeEach(() => snapshots.mockClear());
+// Braces: a function returned from `beforeEach` is run as its cleanup, and `mockClear` returns the mock itself.
+beforeEach(() => { snapshots.mockClear(); });
 
 const call = (id: string, name: string, args: Record<string, unknown>): ModelCompletion => ({ content: "", toolCalls: [{ id, name, arguments: JSON.stringify(args) }] });
 

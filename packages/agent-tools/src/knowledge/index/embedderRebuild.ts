@@ -4,11 +4,13 @@
  * answers from its exact and lexical tiers (its `tiers` say so) and takes writes as usual:
  *
  *   1. SNAPSHOT the live index (its bytes and digest) in the exclusive section, so between two writes.
- *   2. BUILD a second index from those bytes and `compact()` it, outside the exclusive section and the read gate. Its embedder
- *      is the {@link PartialVectors} port: cards an earlier attempt or round embedded cost nothing.
- *   3. LAND it in the exclusive section if the live digest is still the snapshot's: only the swap is behind the read gate.
- *      Otherwise a write came in between, so go round again from the live index as it is now. Only cards that are new since
- *      are embedded. After {@link OPEN_ROUNDS} rounds the last one holds the writes (never the searches), so it ends.
+ *   2. EMBED its cards into the {@link PartialVectors} store, outside the exclusive section and the read gate: cards an
+ *      earlier attempt or round embedded cost nothing, and nothing is compacted.
+ *   3. If the live digest is no longer the snapshot's, a write came in between: go round again from the live index as it is
+ *      now. Only cards that are new since are embedded. After {@link OPEN_ROUNDS} rounds the last one holds the writes (never
+ *      the searches), so it ends.
+ *   4. COMPACT a second index from that last snapshot, ONCE, in the exclusive section: writes wait for it, so it cannot be out
+ *      of date. Only the swap that lands it is behind the read gate.
  *
  * Every round starts from the live index, so no change is replayed and none can be lost, stale or resurrected, and the
  * index that lands is byte for byte what `compact()` gives for those cards.
@@ -124,13 +126,14 @@ export class EmbedderRebuild {
         }
     }
 
-    /** Inside the exclusive section: the live index when it still needs `embedder`'s vectors. */
-    private snapshot(embedder: EmbedderPort): Snapshot | undefined {
+    /** Inside the exclusive section: the live index when it still needs `embedder`'s vectors; `seen` when it has not moved since. */
+    private snapshot(embedder: EmbedderPort, seen?: Snapshot): Snapshot | undefined {
         const { host } = this.o;
         if (host.bound() !== embedder.fingerprint) throw new RebuildSuperseded();
         const live = host.live();
         if (live === this.newer || !(lacksVectors(live) || host.unembedded())) return undefined;
-        return { live, bytes: live.serialize(), digest: live.digest() };
+        const digest = live.digest();
+        return seen?.digest === digest ? seen : { live, bytes: live.serialize(), digest };
     }
 
     private keepsNewer(snap: Snapshot, embedder: EmbedderPort): boolean {
@@ -156,17 +159,14 @@ export class EmbedderRebuild {
             const searchesWithout = lacksVectors(snap.live);
             this.leftovers = !!(files && path);
             const made = vectors = await PartialVectors.open(embedder, files, path, onError);
-            const port = made.port(() => {
+            const check = (): void => {
                 // Undefined for a moment while a dropped engine reloads: only another embedder supersedes.
                 const bound = host.bound();
                 if (bound !== undefined && bound !== embedder.fingerprint) throw new RebuildSuperseded();
-            });
-            const build = async (bytes: Uint8Array): Promise<LoadedIndex> => {
-                const next = loadKnowledgeIndex(bytes, port);
-                await next.compact();
-                return next;
             };
-            const land = async (next: LoadedIndex): Promise<void> => {
+            const land = async (bytes: Uint8Array): Promise<void> => {
+                const next = loadKnowledgeIndex(bytes, made.port(check));
+                await next.compact();
                 await host.swap(next);
                 made.release();
                 if (await host.persist()) await this.deleteLeftovers(made.fileCount);
@@ -177,17 +177,19 @@ export class EmbedderRebuild {
             ));
             for (let round = 0; snap && round < OPEN_ROUNDS; round++) {
                 const from: Snapshot = snap;
-                const next = await build(from.bytes);
+                await made.fill(from.bytes, check);
                 snap = await host.exclusive(async () => {
-                    const now = this.snapshot(embedder);
+                    const now = this.snapshot(embedder, from);
                     if (now?.digest !== from.digest) return now;
-                    await land(next);
+                    await land(from.bytes);
                     return undefined;
                 });
             }
             if (snap) await host.exclusive(async () => {
                 const last = this.snapshot(embedder);
-                if (last) await land(await build(last.bytes));
+                if (!last) return;
+                await made.fill(last.bytes, check);
+                await land(last.bytes);
             });
             if (searchesWithout) notice?.(new Error(`${HOST_EMBEDDER_REBUILT}: the knowledge cards of ${rootId} are embedded; knowledge search uses their vectors again`));
         } catch (e) {

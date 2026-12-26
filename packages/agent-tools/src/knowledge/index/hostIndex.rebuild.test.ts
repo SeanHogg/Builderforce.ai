@@ -159,6 +159,31 @@ describe('host knowledge index — re-embedding under a changed embedder', () =>
         expect((await index.recall('file501.ts')).tiers).toContain('dense');
     });
 
+    it.each([1, OPEN_ROUNDS])('regression: writes in %i rounds cost one compaction, not one a round', async (busy) => {
+        const files = await storedByOld(20);
+        const embedder = scriptedEmbedder('new-model');
+        const { index, errors } = host(files, embedder);
+        await index.size();
+        const engine = Object.getPrototypeOf(loadKnowledgeIndex(files.store.get(PATH)!)) as { compact(): Promise<void> };
+        const compact = engine.compact;
+        let compactions = 0;
+        vi.spyOn(engine, 'compact').mockImplementation(async function (this: typeof engine) {
+            await compact.call(this);
+            compactions++;
+        });
+        let rounds = 0;
+        embedder.before = async () => {
+            if (rounds < busy) await index.upsertGraph(fileGraph(ROOT, 1, 500 + rounds++));
+        };
+        await withinGuard(index.flush(), 10_000);
+        expect(compactions).toBe(1);
+        expect(errors).toEqual([]);
+        embedder.before = undefined;
+        expect(await index.size()).toBe(20 + busy);
+        expect((await index.recall('file500.ts')).tiers).toContain('dense');
+        expect(loadKnowledgeIndex(files.store.get(PATH)!, embedder).storage().nodes).toBe(20 + busy);
+    });
+
     it('regression: after an interruption the next session embeds only the cards that were not finished', async () => {
         const files = await storedByOld(3 * BATCH);
         const expected = await compacted(files.store.get(PATH)!);

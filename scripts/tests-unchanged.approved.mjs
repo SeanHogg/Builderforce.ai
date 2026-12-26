@@ -25,8 +25,8 @@ export const APPROVED_PERMANENT = [
   // Agent World drawer slide, coordinator-approved 2026-12-24.
   {
     file: 'packages/knowledge-graph-view/src/viewSpec/drawerOverlay.regression.test.tsx',
-    blob: 'd18d32a23be8873d808a7d5cd8de8ef87c8bda22',
-    changed: 'The slide case expects a transform animation (aw-drawer-in, .22s, from the collapsed strip, no fill mode) under prefers-reduced-motion: no-preference in place of transition:width, and asserts that no drawer rule in any shell stylesheet transitions anything and that nothing outside that block animates the drawer. The shadow assertion and every other case are unchanged.',
+    blob: 'e265e04b1ba30d611fa728c2b8e31342b09dafd4',
+    changed: 'The slide case expects a transform animation (aw-drawer-in, .22s, from the collapsed strip, no fill mode) under prefers-reduced-motion: no-preference in place of transition:width, and asserts that no drawer rule in any shell stylesheet transitions anything and that nothing outside that block animates the drawer. The shadow assertion and every other case are unchanged. Re-approved 2026-12-25 for an append-only case: the first-run card (.aw-coach) is layered one above the drawer.',
     reason: 'A transitioned width is read mid-slide by the object framing (panelShare) and the keyboard resize, which both need the final width. The drawer now takes its width at once and slides by transform.',
     approvedBy: APPROVED_BY,
   },

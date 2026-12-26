@@ -21,6 +21,7 @@ packages/brain-embedded/src/run/brainCloseOut.test.ts
 packages/brain-embedded/src/run/brainFold.deadline.test.ts
 packages/brain-embedded/src/run/brainFold.workingFolds.test.ts
 packages/brain-embedded/src/run/brainPlatformTools.unadvertised.test.ts
+packages/brain-embedded/src/run/brainStore.durable.test.ts
 packages/brain-embedded/src/run/conformance.test.ts
 packages/brain-embedded/src/run/excludeModelsFailover.test.ts
 packages/brain-embedded/src/run/foldParity.test.ts
