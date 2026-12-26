@@ -173,7 +173,7 @@ export async function openCloudRunHost(
   const admitted = loadRunAdmission(db, tenantId, executionId);
   const [runModel, writePaths, admission] = await Promise.all([
     resolveRunModel(env, db, tenantId, input.model),
-    resolveRunWritePaths(db, tenantId, executionId, admitted),
+    resolveRunWritePaths(admitted),
     admitted,
   ]);
   const { tenantModel } = runModel;
@@ -221,9 +221,9 @@ export async function openCloudRunHost(
   const [evermind, routing, loopCreds] = await Promise.all([
     resolveEvermindCodingPin(env, db, tenantId, effectiveModel),
     resume?.routing
-      ? refreshRunCreditRouting(env, tenantId, resume.routing, () => runSubmitterLimitsExempt(env, db, tenantId, executionId, admission))
+      ? refreshRunCreditRouting(env, tenantId, resume.routing, () => runSubmitterLimitsExempt(env, tenantId, executionId, admission))
       // Admission records the submitter's TRUE exemption (one read per run; resumed ticks carry it).
-      : runSubmitterLimitsExempt(env, db, tenantId, executionId, admission).then((limitsExempt) => resolveCloudRouting(env, tenantId, undefined, { limitsExempt })),
+      : runSubmitterLimitsExempt(env, tenantId, executionId, admission).then((limitsExempt) => resolveCloudRouting(env, tenantId, undefined, { limitsExempt })),
     resolveTenantLlmCredentials(env, tenantId),
   ]);
 

@@ -10,7 +10,7 @@
  */
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../infrastructure/database/connection';
-import { executions, llmUsageLog } from '../../../infrastructure/database/schema';
+import { llmUsageLog } from '../../../infrastructure/database/schema';
 import type { Env } from '../../../env';
 import { computeRecordedCostMillicents, usageDatabaseOf } from '../../llm/usageLedger';
 import { loadPriceBook, priceForUsage } from '../../llm/catalogView';
@@ -35,16 +35,13 @@ export async function ledgerRunSpend(db: Db, tenantId: number, meterExecutionId:
   return { spentMillicents: Number(row?.total ?? 0), tokensUsed: Number(row?.tokens ?? 0) };
 }
 
-/** The run's token cap: `payload.containmentLimits.maxTokens`, else the plan default. Best-effort read, skipped when the
- *  caller already holds the run's row (`known`: the cloud run host, `loadRunAdmission`). */
-export async function readRunTokenCap(
-  db: Db, tenantId: number, executionId: number, plan: string, known?: { payload: string | null },
-): Promise<number> {
+/** The run's token cap: `payload.containmentLimits.maxTokens`, else the plan default. */
+export function readRunTokenCap(
+  plan: string, run: { payload: string | null },
+): number {
   let override: unknown;
   try {
-    const [run] = known ? [known] : await db.select({ payload: executions.payload }).from(executions)
-      .where(and(eq(executions.id, executionId), eq(executions.tenantId, tenantId))).limit(1);
-    const parsed = run?.payload ? JSON.parse(run.payload) as { containmentLimits?: { maxTokens?: unknown } } : null;
+    const parsed = run.payload ? JSON.parse(run.payload) as { containmentLimits?: { maxTokens?: unknown } } : null;
     override = parsed?.containmentLimits?.maxTokens;
   } catch (error) {
     reportCaughtError(error, { source: 'application/runtime/costLoop/runBudget.ts', operation: 'readRunTokenCap' });

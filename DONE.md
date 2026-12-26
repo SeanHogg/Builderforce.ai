@@ -1,3 +1,7 @@
+## Resolved 2026-12-26 — Downloaded models belong to the machine (OWN-G050)
+
+A downloaded model remains available after a workspace switch. The editor keeps the local selection.
+
 ## ✅ RESOLVED 2026-12-25 — The VS Code extension's missing translations, and a check for them (OWN-G051)
 
 27 strings passed to `l10n.t` were in none of the five bundles, one of them newly wrapped in `visualizationPanel.ts`, so they always showed in English.

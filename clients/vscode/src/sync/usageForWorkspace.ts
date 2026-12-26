@@ -8,7 +8,7 @@
  * waits (`outgoingScreen.ts` in local-first bounds the wait) rather than lose the name for good.
  */
 import type { EntityDestination, OutgoingScreen } from "@builderforce/local-first";
-import type { TenantModelOwner } from "@seanhogg/builderforce-local-inference";
+import { screenUsageModel, type TenantModelOwner } from "@seanhogg/builderforce-local-inference";
 import { hostLog } from "../host/hostLog";
 import { isRefUndecided, modelRefForWorkspace } from "./modelRefForWorkspace";
 
@@ -23,10 +23,7 @@ export function usageForWorkspace(
   ownerOf?: (ref: string) => TenantModelOwner | undefined,
   inUse?: () => number | undefined,
 ): unknown {
-  const model = modelOf(payload);
-  if (model === undefined) return payload;
-  const told = modelRefForWorkspace(model, destination, ownerOf, inUse);
-  return told === model ? payload : { ...(payload as object), model: told };
+  return screenUsageModel(payload, (ref) => modelRefForWorkspace(ref, destination, ownerOf, inUse));
 }
 
 /** The usage screen as the sync coordinator takes it: it holds what cannot be decided, and says so once. */

@@ -47,8 +47,8 @@ export interface CostLoopSessionArgs {
   /** The run's policy role (explore / code / verify / plan / …). */
   role: string;
   resume?: CostLoopState;
-  /** The run's row, when the caller holds it: the token cap is read from its payload, not from the database again. */
-  run?: { payload: string | null };
+  /** The run's row: the token cap is read from its payload, not from the database again. */
+  run: { payload: string | null };
   /** Timeline writer (`recordCloudToolEvent` bound to this run). */
   record: (toolName: string, category: string, detail: Record<string, unknown>, result: string) => Promise<void>;
 }
@@ -145,7 +145,7 @@ export class CostLoopSession {
 export async function openCostLoopSession(args: CostLoopSessionArgs): Promise<CostLoopSession> {
   const budgetOn = isCostLeverOn(args.env, 'a2_run_budget', args.tenantId);
   const tokenCap = budgetOn
-    ? args.resume?.tokenCap ?? await readRunTokenCap(args.db, args.tenantId, args.executionId, args.plan, args.run)
+    ? args.resume?.tokenCap ?? readRunTokenCap(args.plan, args.run)
     : undefined;
   return new CostLoopSession(args, tokenCap);
 }

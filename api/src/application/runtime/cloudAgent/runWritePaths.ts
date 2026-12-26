@@ -30,7 +30,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Capability, CapabilityProvider, RepoWriteCapability } from '@builderforce/agent-tools';
 import type { Db } from '../../../infrastructure/database/connection';
 import { tasks } from '../../../infrastructure/database/schema';
-import { loadRunAdmission, type RunAdmission } from './runAdmission';
+import type { RunAdmission } from './runAdmission';
 import { RUN_WRITE_PATHS_KEY as PAYLOAD_KEY } from '../runDispatchPayload';
 
 /** EVERY capability a write-scoped run may hold: read the tree, and write it through the scoped `repoWrite`. */
@@ -191,7 +191,7 @@ export async function dispatchWritePaths(
  * execution's admission read, for a caller that needs its other columns too.
  */
 export async function resolveRunWritePaths(
-  db: Db, tenantId: number, executionId: number, run: Promise<RunAdmission> = loadRunAdmission(db, tenantId, executionId),
+  run: Promise<RunAdmission>,
 ): Promise<string[] | null> {
   const row = await run;
   return taskRunWritePaths(row.payload, row.taskWritePaths);

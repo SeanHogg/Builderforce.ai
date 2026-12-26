@@ -10,7 +10,6 @@ import { runSubmitterLimitsExempt } from './cloudAgent/routing';
 import { readRunTokenCap } from './costLoop/runBudget';
 import { resolveRunTokenCap } from '../../domain/containment/runLimits';
 import type { Env } from '../../env';
-import type { Db } from '../../infrastructure/database/connection';
 
 const h = vi.hoisted(() => ({ operation: 'closed' }));
 
@@ -62,17 +61,19 @@ describe('regression: opening a cloud run reads the execution and its ticket onc
 
 describe('regression: a held run row answers without a statement, and answers the same', () => {
   const select = vi.fn(() => { throw new Error('the row is already held'); });
-  const closed = { select } as unknown as Db;
+  function held<T extends object>(row: T): T {
+    return Object.assign(row, { select });
+  }
 
   it('the token cap is the payload\'s, or the plan\'s when it names none', async () => {
     const capped = { payload: JSON.stringify({ containmentLimits: { maxTokens: 5_000 } }) };
-    expect(await readRunTokenCap(closed, 1, 1, 'free', capped)).toBe(5_000);
-    expect(await readRunTokenCap(closed, 1, 1, 'free', { payload: null })).toBe(resolveRunTokenCap('free'));
+    expect(await readRunTokenCap('free', held(capped))).toBe(5_000);
+    expect(await readRunTokenCap('free', held({ payload: null }))).toBe(resolveRunTokenCap('free'));
     expect(select).not.toHaveBeenCalled();
   });
 
   it('a machine-dispatched run is metered', async () => {
-    expect(await runSubmitterLimitsExempt({} as Env, closed, 1, 1, { submittedBy: 'system:sweep' })).toBe(false);
+    expect(await runSubmitterLimitsExempt({} as Env, 1, 1, held({ submittedBy: 'system:sweep' }))).toBe(false);
     expect(select).not.toHaveBeenCalled();
   });
 });

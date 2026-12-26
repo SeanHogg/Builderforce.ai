@@ -19,6 +19,7 @@
  * before it exists. Pull is OFF unless asked for: the server projection holds only what push wrote.
  */
 
+import { modelScreenForTenant, screenMessageModels, screenUsageModel } from '@seanhogg/builderforce-local-inference';
 import {
   HttpSyncTransportError,
   PlatformAccessDenied,
@@ -159,7 +160,13 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
     baseUrl: options.baseUrl ?? API_ORIGIN,
     headers: options.headers ?? (() => getAuthHeaders()),
   });
+  const screenFor = (destination: EntityDestination) =>
+    modelScreenForTenant(destination.kind === 'bound' && destination.tenantId && /^[1-9]\d*$/.test(destination.tenantId) && Number.isSafeInteger(Number(destination.tenantId)) ? Number(destination.tenantId) : undefined);
   const coordinator = createSyncCoordinator({
+    outgoing: {
+      message: (payload, destination) => screenMessageModels(payload, screenFor(destination)),
+      usage: (payload, destination) => screenUsageModel(payload, screenFor(destination)),
+    },
     store: options.store,
     transport,
     policy: options.policy ?? webPlatformPolicy(),
