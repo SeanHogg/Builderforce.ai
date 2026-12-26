@@ -11,7 +11,6 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
 import { BFI_NOTICES } from '../../scripts/lib/bfiNotices.mjs';
-import { NOTICES_FILE } from '../../scripts/lib/bundleNotices.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, 'dist', 'extension');
@@ -38,7 +37,7 @@ function collect(dir, files = {}) {
 }
 
 const files = collect(root);
-const missing = ['LICENSE', NOTICES_FILE, ...BFI_NOTICES.map((name) => `bfi/${name}`)].filter((name) => !files[name]);
+const missing = ['LICENSE', ...BFI_NOTICES.map((name) => `bfi/${name}`)].filter((name) => !files[name]);
 if (missing.length) {
   console.error(`[rovr] dist/extension lacks ${missing.join(', ')} — every copy must carry the licence notices; run \`node build.mjs --production\` again.`);
   process.exit(1);

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, copyFileSync, mkdirSync, writeFileSync } from
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Ship the package's launcher and bind its browser lifetime to the IDE owner. Returns the directory the files came from. */
+/** Ship the package's launcher and bind its browser lifetime to the IDE owner. */
 export function writeIdeLauncherAssets(target) {
   const server = fileURLToPath(import.meta.resolve('@seanhogg/builderforce-webcontainers/launcher/server'));
   const dist = resolve(dirname(server), '..', '..');
@@ -16,5 +16,4 @@ export function writeIdeLauncherAssets(target) {
   const lifetime = readFileSync(new URL('./launcher-lifetime.js', import.meta.url), 'utf8');
   writeFileSync(page, lifetime + '\n' + readFileSync(page, 'utf8'));
   writeFileSync(join(target, 'package.json'), JSON.stringify({ type: 'module' }) + '\n');
-  return dist;
 }

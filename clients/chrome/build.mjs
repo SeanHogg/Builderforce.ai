@@ -34,7 +34,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyBfiNotices } from '../../scripts/lib/bfiNotices.mjs';
-import { bundleNotices, NOTICES_FILE } from '../../scripts/lib/bundleNotices.mjs';
 import { pinnedInstallResolve,sourcePackageAliasMap, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -109,9 +108,6 @@ const diagramPeerAliases = {
   ...(fs.existsSync(nodeModule('mermaid')) ? { mermaid: nodeModule('mermaid') } : {}),
 };
 
-/** The notices of everything the five bundles contain (`package.mjs` refuses a zip without them). */
-const notices = bundleNotices({ product: 'Rovr', workingDir: process.cwd(), elsewhere: { '@seanhogg/bfi-web': 'bfi/THIRD_PARTY_NOTICES' } });
-
 const shared = {
   bundle: true,
   splitting: false,
@@ -134,7 +130,7 @@ const shared = {
     ...diagramPeerAliases,
   },
   // ONE memory engine: a source-only package's own node_modules copy never bundles beside ours.
-  plugins: [sharedPackageTsResolve, webCatalogs, pinnedInstallResolve(here), notices.plugin],
+  plugins: [sharedPackageTsResolve, webCatalogs, pinnedInstallResolve(here)],
 };
 
 fs.rmSync(outDir, { recursive: true, force: true });
@@ -179,7 +175,6 @@ fs.copyFileSync(bfiWasm, path.join(outDir, 'bfi_web_bg.wasm'));
 // Our licence for the extension, and the engine's own notices in `bfi/` (`package.mjs` refuses a zip without them).
 fs.copyFileSync(path.join(here, 'LICENSE'), path.join(outDir, 'LICENSE'));
 copyBfiNotices({ from: path.dirname(bfiWasm), to: path.join(outDir, 'bfi') });
-notices.write(path.join(outDir, NOTICES_FILE));
 
 // The brand mark the web app already ships (no second icon pipeline): Chrome downscales
 // it for the toolbar, the side panel header and the extensions page.

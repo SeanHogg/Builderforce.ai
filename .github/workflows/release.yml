@@ -494,23 +494,6 @@ jobs:
           node ../../packages/bf-teach-helper/fetch.mjs
           npx --yes @vscode/vsce package --no-dependencies --out builderforce.vsix
 
-      # Read from the package itself: .vscodeignore decides what is really in it.
-      - name: Verify the licence notices in the packaged VSIX
-        run: |
-          python3 - <<'PY'
-          import zipfile
-          with zipfile.ZipFile('clients/vscode/builderforce.vsix') as archive:
-              for name in ('LICENSE.txt', 'out/THIRD_PARTY_NOTICES', 'out/bfi/LICENSE', 'out/bfi/THIRD_PARTY_NOTICES'):
-                  if not archive.read('extension/' + name).strip():
-                      raise ValueError(f'{name} is empty in the packaged VSIX')
-              notices = archive.read('extension/out/THIRD_PARTY_NOTICES').decode()
-              grammars = [entry.split('/')[-1] for entry in archive.namelist() if entry.startswith('extension/out/tree-sitter/tree-sitter-')]
-              for part in ('OpenClaw', 'quickjs', '@oxc-parser/', *(['web-tree-sitter', 'tree-sitter-rust'] if grammars else [])):
-                  if part not in notices:
-                      raise ValueError(f'out/THIRD_PARTY_NOTICES does not name {part}')
-              print(f'Verified the notices ({len(notices)} characters, {len(grammars)} grammars)')
-          PY
-
       - name: Verify the offline .NET files in the packaged VSIX
         if: steps.ide-dotnet.outputs.matched == 'true'
         run: |

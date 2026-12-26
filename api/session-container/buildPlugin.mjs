@@ -16,7 +16,6 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runtimePinProblem } from './pinCheck.mjs';
 import { syncShared } from './syncShared.mjs';
-import { bundleNotices, NOTICES_FILE } from '../../scripts/lib/bundleNotices.mjs';
 import { pinnedInstallResolve, sourcePackageAliasMap, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -50,9 +49,6 @@ export const PLUGIN_OUT = path.join(here, 'plugins', 'agents.js');
 export const READ_JSON_ENTRY = path.join(here, 'plugin', 'readJson.entry.mjs');
 export const READ_JSON_OUT = path.join(here, 'plugins', 'readJson.mjs');
 
-/** The notices of what both bundles contain; the Dockerfile refuses an image without them. */
-export const NOTICES_OUT = path.join(here, 'plugins', NOTICES_FILE);
-
 const readVersion = (file) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')).version; } catch { return undefined; }
 };
@@ -68,14 +64,13 @@ function assertOneRuntime() {
 export async function buildPlugin() {
   assertOneRuntime();
   syncShared();
-  const notices = bundleNotices({ product: "The session container's plugins" });
   const shared = {
     bundle: true,
     format: 'esm',
     alias: sourcePackageAliasMap(repoRoot),
     // The pinned runtime and memory engine come from the api's install, whoever imports them.
     nodePaths: [path.join(apiRoot, 'node_modules')],
-    plugins: [sourcePackageTsResolve, pinnedInstallResolve(apiRoot), notices.plugin],
+    plugins: [sourcePackageTsResolve, pinnedInstallResolve(apiRoot)],
     minify: true,
     treeShaking: true,
     legalComments: 'none',
@@ -83,7 +78,6 @@ export async function buildPlugin() {
   };
   await esbuild.build({ ...shared, entryPoints: [PLUGIN_ENTRY], outfile: PLUGIN_OUT, platform: 'browser', target: 'es2022' });
   await esbuild.build({ ...shared, entryPoints: [READ_JSON_ENTRY], outfile: READ_JSON_OUT, platform: 'node', target: 'node24' });
-  notices.write(NOTICES_OUT);
   return PLUGIN_OUT;
 }
 
