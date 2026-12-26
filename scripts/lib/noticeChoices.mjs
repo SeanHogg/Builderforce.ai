@@ -50,6 +50,12 @@ export const CHOICES = [
     statement: 'Licensed under MIT, by the licence file of its repository.',
     reason: 'package.json declares no licence, but its repository carries the MIT text at the commit the package was published from: https://github.com/pmndrs/react-three-rapier/blob/ae5c3fede5ca489fd7eaa8271e9d9c5eabc88e98/LICENSE',
   },
+  // React as Next builds it in (next/dist/compiled).
+  ...['react-builtin', 'react-dom-builtin', 'react-server-dom-webpack-builtin', 'scheduler-builtin'].map((name) => ({
+    name, expression: null, sha256: 'da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93',
+    statement: 'Licensed under MIT, by its licence file.',
+    reason: 'Its manifest declares no licence, but its folder holds the MIT text of React.',
+  })),
 ];
 
 /**
@@ -248,6 +254,9 @@ export const UNREAD_SOURCES = [
   ...['@formatjs/fast-memoize', '@formatjs/icu-messageformat-parser', '@formatjs/icu-skeleton-parser', 'intl-messageformat'].map((name) => ({ name, prefix: '../' })),
 ];
 
+/** The parts read in one version of a package, as entries for CONTAINED. */
+const within = (name, version, parts) => parts.map((part) => ({ ...part, inside: { name, version } }));
+
 /**
  * What a package carries inside its own files without a source map or a word about it → the version of the package this
  * was read in. A new version of `inside` fails the build: look at what it was built from (its source maps, its
@@ -286,6 +295,68 @@ export const CONTAINED = [
     name: 'pdfjs-dist', version: '6.4.299', inside: { name: 'unpdf', version: '1.9.1' }, remark: 'Built into unpdf 1.9.1, which names it as ~6.4.299.',
     texts: [{ file: 'pdfjs.txt', url: raw('mozilla/pdf.js', 'v6.4.299', 'LICENSE'), sha256: '0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594' }],
   },
+  // Found by reading the packages without a source map (UNMAPPED in unmappedPackages.mjs).
+  ...within('@huggingface/hub', '2.17.11', [
+    { name: 'hash-wasm', version: null, remark: 'Its SHA-256, by Aleksey Kravchenko.', texts: [{ file: 'hash-wasm.txt', url: 'https://unpkg.com/@huggingface/hub@2.17.11/src/vendor/hash-wasm/LICENSE', sha256: '9e418029853ad24c1ac23dff322e9bf6900e89a2b753ef86e1c69ff5bb04e85d' }, { file: 'rhash-sha256.txt', url: 'https://unpkg.com/@huggingface/hub@2.17.11/src/vendor/hash-wasm/sha256.c', sha256: 'a26eb88ba874fcfd93eaaeb7cf0ff7a2284f336f795de2fc57aa2880355e053a' }] },
+    { name: 'lz4js', version: null, texts: [{ file: 'lz4js.txt', url: 'https://unpkg.com/@huggingface/hub@2.17.11/src/vendor/lz4js/LICENSE', sha256: '217a7e74acab5d176f90cdc3b8f692d391e5df383f5026d73bc131576ee132d0' }] },
+    { name: 'Emscripten', version: '3.1.55', remark: 'Compiled the WebAssembly and made its loader.', texts: [{ file: 'emscripten.txt', url: raw('emscripten-core/emscripten', '3.1.55', 'LICENSE'), sha256: '620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86' }] },
+  ]),
+  ...within('@react-three/fiber', '9.8.2', [published('react-reconciler', '0.34.0', [['react.txt', 'da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93', 'LICENSE']])]),
+  ...within('@xyflow/system', '0.0.84', [published('d3-ease', '3.0.1', [['d3-ease.txt', 'b989d9085148d21ff64a75e14462aefa06b2589a55553b07b1460c70081c7d08', 'LICENSE']], 'Its cubic easing.')]),
+  ...within('@xterm/xterm', '5.5.0', [{ name: 'Fabrice Bellard\'s terminal for jslinux', version: null, remark: 'xterm.js was forked from it. Its notice stands in the source file.', texts: [{ file: 'xterm-css.txt', url: 'https://unpkg.com/@xterm/xterm@5.5.0/css/xterm.css', sha256: 'f18c60ef467344d9886e3c0782be05af9216902c9a8206e0cfca2c389d3c63cf' }] }]),
+  ...within('d3-array', '3.2.5', [published('quickselect', '2.0.0', [['quickselect.txt', '597034cb7c11c916ad407344ea99a0b08e3c443a6b4421460f1d23c411c69707', 'LICENSE']])]),
+  ...within('@upsetjs/venn.js', '2.0.0', [published('fmin', '0.0.4', [['fmin.txt', 'e4503e78185bff178d3ee91835f082d05771da1b3a2d795f17e03a40251bab77', 'LICENSE']])]),
+  ...within('roughjs', '4.6.6', [
+    published('hachure-fill', '0.5.2', [['hachure-fill.txt', '5e807b516a9be9229ed459880bf353a336e2d947867247290680d437017be391', 'LICENSE']]),
+    published('path-data-parser', '0.1.0', [['path-data-parser.txt', 'e9754a00aebde654e80f40bcf41dab667d6a41dfbbd2912bcf14fb07d468bf71', 'LICENSE']]),
+    published('points-on-curve', '0.2.0', [['path-data-parser.txt', 'e9754a00aebde654e80f40bcf41dab667d6a41dfbbd2912bcf14fb07d468bf71', 'LICENSE']]),
+    published('points-on-path', '0.2.1', [['points-on-path.txt', 'b6fc1f7f1d96a48bc97176f3dcef959e364c5c17ba44167511de421500a86c6c', 'LICENSE']]),
+  ]),
+  ...within('cytoscape', '3.35.1', [
+    published('lodash', '4.17.21', [['lodash.txt', 'f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc', 'LICENSE']]),
+    published('heap', '0.2.7', [['heap.txt', 'e78f28382ac236a42dcbc16caaaaf2e76da55ddc67053a8bcb3aabdfc72df9cc', 'LICENSE']]),
+    { name: 'Thenable', version: '1.0.7', remark: 'Its licence stands in the README.', texts: [{ file: 'thenable-README.txt', url: raw('rse/thenable', 'master', 'README.md'), sha256: '919f842b87ae9c8fe7316f5995d44756a657ca9911183ef790bbd9ad905c73ad' }] },
+    published('bezier-easing', '1.0.0', [['bezier-easing.txt', '32bfd1097d45b41ca6792bf07b389b26ee4045e7f7db28349f4199eef889c516', 'LICENSE']]),
+    { name: 'Framer.js', version: null, remark: 'Its spring function, adapted.', texts: [{ file: 'framer.txt', url: raw('koenbok/Framer', 'master', 'LICENSE'), sha256: '298012b8b6c965d489221b5b79be5f77ca2027ec65d47a80b16b73812cb60a46' }] },
+    published('gl-matrix', '3.4.3', [['gl-matrix.txt', 'f87e6877ea01390f34e32b1a618c3e5a718d0d57c4730d8195681419bcdc64d3', 'LICENSE.md']], 'cytoscape asks for ^3.4.3.'),
+  ]),
+  ...within('layout-base', '2.0.1', [{ name: 'JamaJS', version: null, remark: 'Its singular value decomposition, changed.', texts: [{ file: 'jamajs.txt', url: raw('dragonfly-ai/JamaJS', 'master', 'LICENSE'), sha256: 'c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08' }] }]),
+  ...within('node-forge', '1.4.4', [
+    { name: 'jsbn', version: null, remark: 'Its notice stands in the source file.', texts: [{ file: 'forge-jsbn.txt', url: raw('digitalbazaar/forge', 'v1.4.4', 'lib/jsbn.js'), sha256: '3bf58ee79680902bf77583fbbb963e833bc32ad33f734da467b54111e5a90ea5' }] },
+    { name: 'jsjws and RSAES-OAEP.js', version: null, remark: 'Its notice stands in the source file.', texts: [{ file: 'forge-pkcs1.txt', url: raw('digitalbazaar/forge', 'v1.4.4', 'lib/pkcs1.js'), sha256: '3e14ca7dd3cf2399c2ef64e8726dd929ac72a26913fdb29d65decdf6c5fffcc4' }] },
+    { name: 'base-x', version: null, remark: 'Its notice stands in the source file.', texts: [{ file: 'forge-baseN.txt', url: raw('digitalbazaar/forge', 'v1.4.4', 'lib/baseN.js'), sha256: 'd71ec6da4e385e9e4a661bf5b10f302c511602a9ea535eecd043c0696f20bd41' }] },
+    { name: 'DES by Paul Tero', version: null, remark: 'Its notice stands in the source file.', texts: [{ file: 'forge-des.txt', url: raw('digitalbazaar/forge', 'v1.4.4', 'lib/des.js'), sha256: '180313790550b11f74764ff88d5261a2a2cf932130109b9e35c2af8b7759fb96' }] },
+    { name: 'RSA-KEM by Lautaro Cozzani', version: null, remark: 'Its notice stands in the source file.', texts: [{ file: 'forge-kem.txt', url: raw('digitalbazaar/forge', 'v1.4.4', 'lib/kem.js'), sha256: '48e941df3f3bff28810d9d7f4fce651774d5570c6537e2c01298e731d0e314b1' }] },
+  ]),
+  ...within('three', '0.185.1', [
+    published('earcut', '3.0.2', [['earcut.txt', '324139c19d87af03fda38afea1590e00ca354c4159bdb2ae9e9cec070cfa46a8', 'LICENSE']]),
+    published('gl-matrix', '3.4.3', [['gl-matrix.txt', 'f87e6877ea01390f34e32b1a618c3e5a718d0d57c4730d8195681419bcdc64d3', 'LICENSE.md']], 'One function is based on it. three does not name the version.'),
+    published('paper', '0.12.17', [['paper.txt', 'f8833a38807922b4652421eb0cf29065400c55abd6f4832b9c3250dae87e1958', 'LICENSE.txt']], 'One function is a port of its getInteriorPoint. three does not name the version.'),
+  ]),
+  ...within('troika-three-text', '0.52.5', [
+    { name: 'Typr.ts', version: null, texts: [{ file: 'typr-ts.txt', url: raw('fredli74/Typr.ts', 'master', 'LICENSE'), sha256: '44b8cdb76bb7adb8fb3ca23a63d4bbf32c2be201bae44106e712094e6cff42a7' }] },
+    { name: 'woff2otf', version: null, texts: [{ file: 'woff2otf.txt', url: 'https://unpkg.com/troika-three-text@0.52.5/src/woff2otf.js', sha256: 'd9ea9d40f477e4498a79f245451797dd88ea450c3c7ac6d02c85a113ae8a01e7' }, { file: 'apache-2.0.txt', url: 'https://www.apache.org/licenses/LICENSE-2.0.txt', sha256: 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30' }] },
+    { name: '@unicode-font-resolver/client', version: '1.0.2', texts: [{ file: 'unicode-font-resolver.txt', url: raw('lojjic/unicode-font-resolver', 'main', 'LICENSE'), sha256: 'fed5391ffef25b9262519659e301030945e6d82bd2ffab748e8e9c76af803602' }] },
+    published('fflate', '0.8.2', [['fflate.txt', '805f6cb28bb8b6d3a0badd83c93bccd9671fa01a3b4b92b7042b0743325ac243', 'LICENSE']], 'Inside its copy of woff2otf, which does not name the version.'),
+  ]),
+  ...within('vfile', '6.0.3', [{ name: 'path-browserify', version: null, remark: 'Its notice stands in the source file.', texts: [{ file: 'vfile-minpath.txt', url: 'https://unpkg.com/vfile@6.0.3/lib/minpath.browser.js', sha256: 'f26f008da96444e756be6efc17708474d425369ce62e1f87504dbdefc2b72f05' }] }]),
+  ...within('zod', '4.6.7', [
+    { name: 'valibot', version: null, remark: 'Its Luhn check, adapted.', texts: [{ file: 'valibot.txt', url: raw('fabian-hiller/valibot', 'main', 'LICENSE.md'), sha256: '1ca6c9ca372cffe26c313464b9d9f0aef2417b27b2bad20396f4769005122d4d' }] },
+    { name: 'mapOnSchema by Jaen', version: null, remark: 'Its traversal pattern, adapted from https://gist.github.com/jaens/7e15ae1984bb338c86eb5e452dee3010, which zod names as Apache-2.0.', texts: [{ file: 'apache-2.0.txt', url: 'https://www.apache.org/licenses/LICENSE-2.0.txt', sha256: 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30' }] },
+  ]),
+  ...within('diff3', '0.0.3', [
+    { name: 'Synchrotron by Tony Garnock-Jones', version: null, texts: [{ file: 'diff3-synchrotron.txt', url: 'https://unpkg.com/diff3@0.0.3/diff3.js', sha256: 'fe03717258c4c5b24750d6f82265c3922bb47dabde538917836de91c4b6b7220' }] },
+    { name: 'onp by Tatsuhiko Kubo', version: null, texts: [{ file: 'diff3-onp.txt', url: 'https://unpkg.com/diff3@0.0.3/onp.js', sha256: '83dda06289059f957da08f807643394a9e08c2853cb792e1c50c5c79b7b4f4fe' }] },
+  ]),
+  ...within('pako', '1.0.11', [{ name: 'zlib', version: null, remark: 'pako is a port of it.', texts: [{ file: 'pako-zlib.txt', url: 'https://unpkg.com/pako@1.0.11/lib/zlib/deflate.js', sha256: '170d7d544d380b38d5f76ab5eda29475b44ef537f4564163d6d9bece85c51c13' }] }]),
+  ...within('get-intrinsic', '1.3.0', [published('lodash', '4.17.21', [['lodash.txt', 'f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc', 'LICENSE']], 'Its stringToPath, adapted.')]),
+  ...within('isomorphic-git', '1.44.16', [published('is-git-ref-name-valid', '1.0.0', [['is-git-ref-name-valid.txt', '00cbd6581a1acf33b6b40593bab7d5c251ff5ae08404cc47abc275930cd6ec60', 'LICENSE']])]),
+  ...within('yoga-layout', '3.2.1', [{ name: 'Emscripten', version: '3.1.28', remark: 'Compiled the WebAssembly and made its loader.', texts: [{ file: 'emscripten.txt', url: raw('emscripten-core/emscripten', '3.1.28', 'LICENSE'), sha256: '620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86' }] }]),
+  ...within('@jitl/quickjs-wasmfile-release-sync', '0.32.0', [{ name: 'Emscripten', version: '5.0.1', remark: 'Compiled the WebAssembly and made its loader.', texts: [{ file: 'emscripten.txt', url: raw('emscripten-core/emscripten', '5.0.1', 'LICENSE'), sha256: '620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86' }] }]),
+  ...within('bidi-js', '1.1.0', [{ name: 'Unicode data', version: null, remark: 'Tables made from the Unicode Character Database.', texts: [{ file: 'cldr-49.0.0.txt', url: 'https://unpkg.com/cldr-core@49.0.0/LICENSE', sha256: '65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804' }] }]),
+  ...within('get-east-asian-width', '1.7.0', [{ name: 'Unicode data', version: null, remark: 'Tables made from the Unicode Character Database.', texts: [{ file: 'cldr-49.0.0.txt', url: 'https://unpkg.com/cldr-core@49.0.0/LICENSE', sha256: '65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804' }] }]),
+  ...within('katex', '0.18.10', [{ name: 'React', version: '0.11.0', remark: 'Two string functions, adapted while React was under Apache-2.0. KaTeX does not name the version.', texts: [{ file: 'drizzle-orm.txt', url: raw('facebook/react', 'v0.11.0', 'LICENSE'), sha256: 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4' }] }]),
+  ...within('katex', '0.18.11', [{ name: 'React', version: '0.11.0', remark: 'Two string functions, adapted while React was under Apache-2.0. KaTeX does not name the version.', texts: [{ file: 'drizzle-orm.txt', url: raw('facebook/react', 'v0.11.0', 'LICENSE'), sha256: 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4' }] }]),
 ];
 
 /**

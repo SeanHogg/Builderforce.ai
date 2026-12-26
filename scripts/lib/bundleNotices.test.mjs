@@ -7,6 +7,8 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { noticedPackages } from './bundledPackages.mjs';
 import { bundleNotices, portedFiles } from './bundleNotices.mjs';
+import { ACCEPTED, CONTAINED } from './noticeChoices.mjs';
+import { UNDECIDED, UNMAPPED, undecidedParts, unmappedProblems } from './unmappedPackages.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'bundle-notices-'));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -235,4 +237,69 @@ test('regression: a package in a folder of another one brings its licence, and s
   assert.match(run(['node_modules/outer/compiled/inner/lib/a.js', 'node_modules/outer/esm/a.js']), /^inner: https:\/\/www\.npmjs\.com\/package\/outer\n {2}Inside outer 5\.0\.0\.\n\nMIT, Copyright Inner$/m);
   put('node_modules/outer/compiled/bare/package.json', { name: 'bare-inner', license: 'MIT' });
   assert.throws(() => run(['node_modules/outer/compiled/bare/b.js']), /bare-inner, inside outer 5\.0\.0, declares MIT and carries no licence file/);
+});
+
+test('regression: a package in a folder of another one is held to the accepted licences, like an installed one', () => {
+  // regression: next/dist/compiled/* only stopped the build without a licence file, so MPL or GPL code there passed.
+  const inside = (name, license) => {
+    library('node_modules/outer', 'outer', '5.0.0', { [`compiled/${name}/a.js`]: '', [`compiled/${name}/LICENSE`]: 'A licence text' });
+    put(`node_modules/outer/compiled/${name}/package.json`, { name, license });
+    return () => run([`node_modules/outer/compiled/${name}/a.js`]);
+  };
+  assert.throws(inside('mozilla', 'MPL-2.0'), /mozilla \(inside outer 5\.0\.0\) declares MPL-2\.0, which nobody accepted: ask, then add it to scripts\/lib\/noticeChoices\.mjs/);
+  assert.throws(inside('silent', undefined), /silent \(inside outer 5\.0\.0\) declares no licence, which nobody accepted/);
+  // A decision is for one text: next's React has CHOICES entries, and this file is another one.
+  assert.throws(inside('react-builtin', undefined), /react-builtin \(inside outer 5\.0\.0\): its licence file is not the one CHOICES/);
+  // One list for both: what ACCEPTED allows for an installed package passes in a folder too.
+  for (const accepted of ACCEPTED) assert.doesNotThrow(inside('allowed', accepted), accepted);
+});
+
+test('regression: a package without a source map stops the build until its version was read', () => {
+  // regression: such a package was only printed as "nothing inside these was looked for", and the build went on.
+  library('node_modules/closed', 'closed', '1.0.0');
+  const closed = (options) => () => run(['node_modules/closed/index.js'], undefined, options);
+  // The table counts by default wherever the repository's own notices are made.
+  assert.throws(closed({ repoRoot: REPO }), /closed 1\.0\.0 has bundled files without a usable source map \(index\.js\): .*UNMAPPED in scripts\/lib\/unmappedPackages\.mjs/);
+  assert.throws(closed({ unread: [{ contains: 'nothing', packages: ['closed 0.9.0'] }] }), /closed 1\.0\.0 has .*, which was read for 0\.9\.0/);
+  assert.doesNotThrow(closed({ unread: [{ contains: 'nothing', packages: ['closed 1.0.0'] }] }));
+  // layout-base 2.0.1 carries JamaJS and 1.0.2, bundled beside it, does not: a version read as clean passes for CONTAINED too.
+  library('node_modules/older', 'layout-base', '1.0.2');
+  const older = (unread) => () => run(['node_modules/older/index.js'], undefined, { unread });
+  assert.throws(older([{ contains: 'nothing', packages: ['layout-base 1.0.1'] }]), /layout-base is 1\.0\.2; CONTAINED [^\n]* look again/);
+  assert.doesNotThrow(older([{ contains: 'nothing', packages: ['layout-base 1.0.2'] }]));
+  // Our own packages say themselves what is in them (OWN_CONTENTS), and what CONTAINED names was read.
+  put('node_modules/@seanhogg/ours/package.json', { name: '@seanhogg/ours', version: '1.0.0' });
+  library('node_modules/holds', 'holds', '2.0.0');
+  const files = new Map([['node_modules/@seanhogg/ours', ['a.js']], ['node_modules/holds', ['index.js']]].map(([dir, names]) => [join(root, dir), names]));
+  assert.deepEqual(unmappedProblems(files, [], [{ inside: { name: 'holds', version: '2.0.0' } }]), []);
+  assert.match(unmappedProblems(files, [], []).join('\n'), /^holds 2\.0\.0 has [^\n]*$/);
+});
+
+test('every entry of UNMAPPED says what is inside, and names a package and version once', () => {
+  const packages = UNMAPPED.flatMap((entry) => entry.packages);
+  assert.equal(new Set(packages).size, packages.length);
+  for (const name of packages) assert.match(name, /^(@[\w.-]+\/)?[\w.-]+ \d+\.\d+\.\d+\S*$/);
+  for (const { contains } of UNMAPPED) assert.ok(contains.length > 0);
+});
+
+test('a part nobody decided on is named while its package is bundled, and at no other version', () => {
+  put('node_modules/open/package.json', { name: 'open', version: '1.0.0' });
+  const files = new Map([[join(root, 'node_modules/open'), ['index.js']]]);
+  assert.deepEqual(undecidedParts(files, [{ package: 'open 1.0.0', part: 'a function' }, { package: 'open 2.0.0', part: 'another' }]), ['open 1.0.0: a function']);
+  // A bundle with an undecided part is one whose package was read: CONTAINED or UNMAPPED must know it too.
+  const read = [...UNMAPPED.flatMap(({ packages }) => packages), ...CONTAINED.map(({ inside }) => `${inside.name} ${inside.version}`)];
+  for (const entry of UNDECIDED) assert.ok(read.includes(entry.package), entry.package);
+});
+
+test('regression: a bundle that ships no notices file stops the build when third-party code gets in', () => {
+  // regression: build-training-extension.mjs bundled torch-extension.js with no word about what went into it.
+  const check = (...inputs) => () => {
+    const collector = bundleNotices({ product: 'a.js', workingDir: root, repoRoot: root });
+    collector.addMetafile({ outputs: { 'a.js': { inputs: Object.fromEntries(inputs.map((input) => [input, { bytesInOutput: 1 }])) } } });
+    collector.expectNone();
+  };
+  assert.doesNotThrow(check('packages/loop/src/other.ts'));
+  assert.throws(check('packages/loop/src/other.ts', 'node_modules/dep/index.js'), /a\.js ships no notices file, and it now contains dep: /);
+  assert.throws(check('packages/loop/src/reasoning.ts'), /it now contains Code ported from OpenClaw/);
+  assert.match(repo('frontend/scripts/build-training-extension.mjs'), /plugins: \[notices\.plugin\][^]*^notices\.expectNone\(\);$/m);
 });

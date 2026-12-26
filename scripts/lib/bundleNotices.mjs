@@ -2,8 +2,8 @@
  * Writes THIRD_PARTY_NOTICES beside a set of esbuild bundles: ONE collector per shipped artefact, whose `plugin` goes into
  * every build of it. What was bundled comes from the metafiles, never from a list; `packageNotices.mjs` makes the text.
  *
- * Not seen: code a package copied into its own sources, and what a package pre-bundled without a source map. The build
- * prints the packages without one.
+ * Not seen: code a package copied into its own sources, and what a package pre-bundled without a source map. A package
+ * without one stops the build until someone read what is in it (`unmappedPackages.mjs`).
  */
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -13,6 +13,7 @@ import { fileInputs } from './bundleInputs.mjs';
 import { UNREAD_SOURCES } from './noticeChoices.mjs';
 import { nestedNotices } from './nestedNotices.mjs';
 import { ownContents } from './ownPackages.mjs';
+import { UNMAPPED, undecidedParts, unmappedProblems } from './unmappedPackages.mjs';
 import { containedNotices, isOwnPackage, packageNotice, renderNotices } from './packageNotices.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -87,8 +88,9 @@ function packageRoot(file) {
  * @param {Record<string, string>} [options.elsewhere]  Our packages whose notices the artefact ships as another file → that file.
  * @param {string[]} [options.ownNamespaces]  The namespaces of our own esbuild plugins that make modules (`fileInputs`).
  * @param {string} [options.repoRoot]
+ * @param {object[]} [options.unread]  The packages without a source map that someone read (UNMAPPED). It covers this repository's installs.
  */
-export function bundleNotices({ product, workingDir = process.cwd(), elsewhere = {}, ownNamespaces = [], repoRoot = REPO_ROOT }) {
+export function bundleNotices({ product, workingDir = process.cwd(), elsewhere = {}, ownNamespaces = [], repoRoot = REPO_ROOT, unread = resolve(repoRoot) === REPO_ROOT ? UNMAPPED : null }) {
   const metafiles = [];
   const folders = new Set();
   const extra = { notices: [], problems: [], separate: [] };
@@ -97,24 +99,25 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
     const inputs = metafiles.map((metafile) => fileInputs(metafile, workingDir, ownNamespaces));
     const outputs = inputs.flatMap(({ metafile }) => Object.values(metafile.outputs));
     const { files, built, lost, opaque } = workspaceFiles(inputs.map(({ metafile }) => metafile), workingDir, repoRoot);
-    const { installs, absent, unmapped, unrecognised } = bundleContents({ outputs: { ...outputs, ...built.outputs } }, workingDir);
+    const { installs, absent, unmapped, unmappedFiles, unrecognised } = bundleContents({ outputs: { ...outputs, ...built.outputs } }, workingDir);
     const roots = new Set(files.map(packageRoot).filter((dir) => dir !== null && existsSync(join(dir, NOTICES_FILE))).map((dir) => dir.replaceAll('\\', '/')));
-    const unread = unrecognised.filter((source) => !isPackagesOwn(source));
+    const unnamed = unrecognised.filter((source) => !isPackagesOwn(source));
     const results = [...new Set([...installs.keys(), ...roots, ...opaque, ...folders])].map((dir) => {
       const { name } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
       const result = packageNotice(dir);
       if (result.notice !== null || !isOwnPackage(name) || Object.hasOwn(elsewhere, name)) return result;
-      return { notice: null, inner: ownContents(dir, { unmapped: opaque.includes(dir) ? [...unmapped, name] : unmapped, unrecognised: unread }) };
+      return { notice: null, inner: ownContents(dir, { unmapped: opaque.includes(dir) ? [...unmapped, name] : unmapped, unrecognised: unnamed }) };
     });
     const inner = results.flatMap((result) => result.inner ?? []);
     const named = results.flatMap(({ notice }) => notice ?? []);
-    const contained = containedNotices([...named, ...inner.flatMap((part) => part.notices)]);
+    const contained = containedNotices([...named, ...inner.flatMap((part) => part.notices)], { without: (unread ?? []).flatMap(({ packages }) => packages) });
     const containedNames = new Set(contained.notices.map(({ name }) => name));
     const nested = nestedNotices(outputs.flatMap((output) => Object.keys(output.inputs)).map((input) => realpathSync(resolve(workingDir, input))));
     const problems = [
       ...inputs.flatMap((read) => read.problems), ...extra.problems, ...contained.problems, ...nested.problems, ...lost,
       ...results.flatMap((result) => result.problems ?? []), ...inner.flatMap((part) => part.problems),
-      ...unread.map((source) => `${source} names no package: read what it is, then add it to UNREAD_SOURCES in scripts/lib/noticeChoices.mjs`),
+      ...(unread ? unmappedProblems(unmappedFiles, unread) : []),
+      ...unnamed.map((source) => `${source} names no package: read what it is, then add it to UNREAD_SOURCES in scripts/lib/noticeChoices.mjs`),
       ...[...absent].filter(([name]) => !containedNames.has(name)).map(([name, parent]) => `${name} is inside ${parent} but not installed, so its licence was not found`),
     ];
     if (problems.length > 0) throw new Error(`Third-party notices of ${product}:\n  ${[...new Set(problems)].sort().join('\n  ')}`);
@@ -127,7 +130,7 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
       notices.push({ name: 'Code ported from OpenClaw', version: null, url: 'https://github.com/openclaw/openclaw', remarks: [], texts: [rootNotice] });
     }
     const intro = `Third-party notices\n===================\n\n${product} contains the software below. Each part keeps its own copyright notice and licence, reproduced here in\nfull. Our own licence is in LICENSE.${[...new Set([...separate, ...extra.separate])].sort().join('')}`;
-    return { text: renderNotices(intro, notices), count: notices.length, unmapped: unmapped.filter((name) => !isOwnPackage(name)) };
+    return { text: renderNotices(intro, notices), count: notices.length, names: notices.map(({ name }) => name), unmapped: unmapped.filter((name) => !isOwnPackage(name)), undecided: undecidedParts(unmappedFiles) };
   }
 
   return {
@@ -150,13 +153,20 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
       if (!readFileSync(source, 'utf8').includes(name)) extra.problems.push(`${relative(repoRoot, source)} does not name ${name}`);
       extra.separate.push(`\n${name}: its notices are in ${file}.`);
     },
+    /** Instead of `write`, for a bundle that ships no notices file: throws when it would need one. */
+    expectNone() {
+      const { names } = text();
+      if (names.length > 0) throw new Error(`${product} ships no notices file, and it now contains ${[...new Set(names)].sort().join(', ')}: write one beside it (\`write\`), or keep them out`);
+      console.log(`[notices] ${product}: nothing third-party in it`);
+    },
     /** After the last build. Throws, naming every package, when a licence is missing or undecided. */
     write(file) {
       const start = performance.now();
       const result = text();
       writeFileSync(file, result.text);
       console.log(`[notices] ${product}: ${result.count} notices, ${(Buffer.byteLength(result.text) / 1024).toFixed(0)} KiB, ${(performance.now() - start).toFixed(0)} ms → ${file}`);
-      if (result.unmapped.length > 0) console.log(`[notices] ${product}: nothing inside these was looked for, they have files without a usable source map:\n  ${result.unmapped.join(', ')}`);
+      if (result.unmapped.length > 0) console.log(`[notices] ${product}: nothing but a person can look into these, they have files without a usable source map:\n  ${result.unmapped.join(', ')}`);
+      if (result.undecided.length > 0) console.log(`[notices] ${product}: nobody decided on the licence of these parts yet:\n  ${result.undecided.join('\n  ')}`);
     },
   };
 }

@@ -69,6 +69,30 @@ function suppliedTexts({ name, texts }, read) {
   return { texts: loaded.map(({ text }) => tidy(text)), problems: wrong.map(({ file }) => `${name}: noticeTexts/${file} is not the pinned text`) };
 }
 
+/**
+ * Whether a package may be used under what it declares: the one rule for an installed package and for one that lies in a
+ * folder of another. Accepted is what ACCEPTED lists, and what CHOICES decided for this package.
+ *
+ * @param {{ name: string, label: string, expression: string | null, legal: string[], licences: string[] }} pack
+ *   `legal`: the paths of its licence and notice files. `licences`: those that are its own licence.
+ * @returns {{ choice: object | undefined, problems: string[] }}
+ */
+export function licenceDecision({ name, label, expression, legal, licences }, { choices = CHOICES, accepted = ACCEPTED } = {}) {
+  const problems = [];
+  const choice = choices.find((entry) => entry.name === name);
+  if (choice) {
+    if (choice.expression !== expression) problems.push(`${label} declares ${expression ?? 'no licence'}; CHOICES in scripts/lib/noticeChoices.mjs was decided for ${choice.expression ?? 'none'}`);
+    if (choice.sha256 && !legal.some((file) => textSha256(readFileSync(file, 'utf8')) === choice.sha256)) problems.push(`${label}: its licence file is not the one CHOICES in scripts/lib/noticeChoices.mjs was decided for`);
+  } else if (expression === null || !isAccepted(expression, accepted)) {
+    problems.push(`${label} declares ${expression ?? 'no licence'}, which nobody accepted: ask, then add it to scripts/lib/noticeChoices.mjs`);
+  }
+  // What a manifest says and what the licence file is can differ: libsignal 6 would pass as MIT with a GPL text.
+  if (!choice && expression !== null && !/GPL/.test(expression) && licences.some((file) => GPL_TEXT.test(readFileSync(file, 'utf8')))) {
+    problems.push(`${label} declares ${expression}, and its licence file is or contains a GNU licence: ask, then add it to CHOICES in scripts/lib/noticeChoices.mjs`);
+  }
+  return { choice, problems };
+}
+
 /** Why a version must not be used (REFUSED), or `null`. */
 export function refusedReason(name, version, refused = REFUSED) {
   const inOrder = (...versions) => versions.every((next, at) => at === 0 || versions[at - 1].localeCompare(next, 'en', { numeric: true }) <= 0);
@@ -91,21 +115,12 @@ export function packageNotice(dir, { choices = CHOICES, supplied = SUPPLIED, acc
   const notice = { name, version, url: repositoryUrl(manifest), remarks: [], texts: names.map((file) => tidy(readFileSync(join(dir, file), 'utf8'))).filter(Boolean) };
   if (own) return { notice: notice.texts.length > 0 ? notice : null, problems: [] };
 
-  const problems = [];
   const expression = declaredLicence(manifest);
-  if (choice) {
-    if (choice.expression !== expression) problems.push(`${label} declares ${expression ?? 'no licence'}; CHOICES in scripts/lib/noticeChoices.mjs was decided for ${choice.expression ?? 'none'}`);
-    if (choice.sha256 && !names.some((file) => textSha256(readFileSync(join(dir, file), 'utf8')) === choice.sha256)) problems.push(`${label}: its licence file is not the one CHOICES in scripts/lib/noticeChoices.mjs was decided for`);
-    notice.remarks.push(choice.statement);
-  } else if (expression === null || !isAccepted(expression, accepted)) {
-    problems.push(`${label} declares ${expression ?? 'no licence'}, which nobody accepted: ask, then add it to scripts/lib/noticeChoices.mjs`);
-  }
   const licences = licenceFiles(dir, names);
   const reason = refusedReason(name, version, refused);
-  // What a manifest says and what the licence file is can differ: libsignal 6 would pass as MIT with a GPL text.
-  if (!choice && expression !== null && !/GPL/.test(expression) && licences.some((file) => GPL_TEXT.test(readFileSync(join(dir, file), 'utf8')))) {
-    problems.push(`${label} declares ${expression}, and its licence file is or contains a GNU licence: ask, then add it to CHOICES in scripts/lib/noticeChoices.mjs`);
-  }
+  const inDir = (files) => files.map((file) => join(dir, file));
+  const { problems } = licenceDecision({ name, label, expression, legal: inDir(names), licences: inDir(licences) }, { choices, accepted });
+  if (choice) notice.remarks.push(choice.statement);
   if (reason) problems.push(`${label} is refused: ${reason} (REFUSED in scripts/lib/noticeChoices.mjs)`);
   if (licences.length === 0) {
     const versions = supplied.filter((candidate) => candidate.name === name);
@@ -129,13 +144,16 @@ export function suppliedNotice(entry, { read = readSupplied } = {}) {
   return { notice: { name: entry.name, version: entry.version, url: entry.texts[0].url, remarks: entry.remark ? [entry.remark] : [], texts }, problems };
 }
 
-/** The notices of what the packages `notices` names carry inside, by the CONTAINED table. */
-export function containedNotices(notices, { contained = CONTAINED, read = readSupplied } = {}) {
+/**
+ * The notices of what the packages `notices` names carry inside, by the CONTAINED table.
+ * `without`: the versions (`<name> <version>`) someone read that carry none of it.
+ */
+export function containedNotices(notices, { contained = CONTAINED, read = readSupplied, without = [] } = {}) {
   const found = { notices: [], problems: [] };
   for (const { name, version } of notices) {
     const entries = contained.filter(({ inside }) => inside.name === name);
     const held = entries.filter(({ inside }) => inside.version === version);
-    if (entries.length > 0 && held.length === 0) {
+    if (entries.length > 0 && held.length === 0 && !without.includes(`${name} ${version}`)) {
       const known = [...new Set(entries.map(({ inside }) => inside.version))].join(' and ');
       found.problems.push(`${name} is ${version}; CONTAINED in scripts/lib/noticeChoices.mjs says what ${known} carries inside: look again`);
     }
