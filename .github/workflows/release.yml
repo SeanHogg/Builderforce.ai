@@ -1256,7 +1256,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [agent-run, agent-loop, agent-tools, code, run-guards, run-delta, run-policy, agent-env]
+        package: [agent-run, agent-loop, agent-tools, code, run-guards, run-delta, run-policy, agent-env, pipeline-bench]
     defaults:
       run:
         working-directory: packages/${{ matrix.package }}
@@ -1286,16 +1286,14 @@ jobs:
           cache-scope: verify-kernel-${{ matrix.package }}
           filters: >-
             packages/${{ matrix.package }} packages/agent-tools packages/code packages/agent-run
+            packages/learned-routing packages/workload packages/pipeline-route packages/local-inference
             packages/tool-output-policy
 
       - run: pnpm run test
 
-      # run-delta holds compile-time contract tests (`analyzerShape.test.ts`: agent-tools' structural analyzer
-      # types against run-delta's contract) that vitest does not type-check, so its leg also compiles. agent-run keeps its
-      # tests under `test/`, which no host's typecheck reads, so its leg compiles too.
-      - name: Typecheck (agent-run, run-delta)
-        if: ${{ matrix.package == 'agent-run' || matrix.package == 'run-delta' }}
-        run: pnpm run typecheck
+      # Vitest transpiles tests without checking their types. Use the compiler already installed
+      # for agent-tools, including for packages that do not declare a TypeScript dependency.
+      - run: pnpm --dir ../agent-tools exec tsc --noEmit -p ../${{ matrix.package }}/tsconfig.json
 
   # @webdit/torch — the training engine (PRD 31 §W9 phase 7) whose kernels the frontend's
   # browser trainer imports by source. Its suites live in `test/`, which no other job's
