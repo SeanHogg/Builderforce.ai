@@ -260,7 +260,9 @@ export async function completeTurn(
 export async function dispatchCall(input: RunAgentInput, state: RunState, call: ParsedToolCall, watch: InterruptWatch, facts: TurnFacts = { refused: false }, step: number = state.step): Promise<LoopDispatchResult> {
   const invoke = () => dispatchCallCore(input, state, call, watch, facts, step);
   const verdict = (result: LoopDispatchResult) => result.isError || (result.data as { ok?: unknown } | null)?.ok === false ? 'failed' as const : 'completed' as const;
-  return measureWorkflow(input.ports.events, workflowScope(input, step), 'dispatch', () => isSpawnTool(call.name)
+  const scope = workflowScope(input, step);
+  scope.tool = call.name;
+  return measureWorkflow(input.ports.events, scope, 'dispatch', () => isSpawnTool(call.name)
     ? measureWorkflow(input.ports.events, workflowScope(input, step), 'spawn', invoke, verdict, input.signal)
     : invoke(), verdict, input.signal);
 }

@@ -27,11 +27,11 @@ Each row compares the same workload. Times are in milliseconds. The first two ro
 | [Cloud admission](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51966514280), model setup total across 140 samples | 642.5 | 561.5 | Faster in all 8 pairs, median paired reduction 12.7% |
 | Same cloud experiment, median cell p50 / p95 | 8.5 / 33.5 | 8.5 / 33.5 | Sum of cell p50s fell from 552 to 543.5. |
 
-**End-to-end replay, median across 34 cells.** The original build (`4d7ef0031`) measured **11.5 / 42 ms** p50 / p95. After removing per-span writes (`5dd9d6d1a`) it measured **9.5 / 35.5 ms**. The [A4 build](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51974222379) (`2f77bb0b2`, five repeats) measured **12.5 / 45.5 ms**. These runs used different machines. The paired results show faster stages, with no demonstrated end-to-end speedup across the whole program. Live model time remains unmeasured.
+**End-to-end replay, median across 34 cells.** The original build (`4d7ef0031`) measured **11.5 / 42 ms** p50 / p95. After removing per-span writes (`5dd9d6d1a`) it measured **9.5 / 35.5 ms**. The [A4 build](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51974222379) (`2f77bb0b2`, five repeats) measured **12.5 / 45.5 ms**. The [growth-check build](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51976684422) measured **12.5 / 45 ms** across five repeats. These runs used different machines. The paired results show faster stages, with no demonstrated end-to-end speedup across the whole program. Live model time remains unmeasured.
 
 **Write tracking.** One local trial of `rememberWrite` wrote each path twice without intervening reads. At 100, 1,000 and 10,000 paths, times fell from 2.85, 32.33 and 864.92 ms to 2.55, 9.51 and 82.60 ms. Consecutive writes now update an ordered set. A host read or checkpoint materializes the array, so these times exclude checkpoint costs.
 
-**Acceptance** remains 22/34. The 12 misses exceed turn limits. The A4 replay failed two cloud model-setup budgets. Planning took 16 ms and read-only took 18 ms against the same 15 ms p50 limit. The earlier 16 cloud comparison reports had no breaches. That job failed while listing outputs after measurement. The follow-up identity, ticket and transcript changes have isolated work counts only. Full traces retain the kernel span and distinguish missing orchestration time from zero (`1791386d6`).
+**Acceptance** remains 22/34. The 12 misses exceed turn limits. All 34 cells were inside timing budgets on the growth-check build. The earlier A4 replay failed two cloud model-setup budgets. Planning took 16 ms and read-only took 18 ms against the same 15 ms p50 limit. The earlier 16 cloud comparison reports had no breaches. That job failed while listing outputs after measurement. The follow-up identity, ticket and transcript changes have isolated work counts only. Full traces retain the kernel span and distinguish missing orchestration time from zero (`1791386d6`).
 
 History for each change is in `git log` and in [DONE.md](../../DONE.md#shared-agent-pipeline-and-web-workspace). This document holds only the current design, the results and the open work.
 
@@ -302,11 +302,11 @@ Kernel totals across 110 turns at 55869e0ce:
 
 **Tool execution** is the largest cost, about 1,440 ms of `dispatch`. Most of it is on the VS Code host (831 ms) and on-prem (402 ms). The same five recorded calls cost single-digit milliseconds on the in-memory hosts.
 
-The first proven cause: `gitIgnoredMatcher` started a `git ls-files` process on every `search_code` call and every code-index refresh, even outside a repository. A fix is in review. It checks for a repository on the filesystem before starting git, and leaves behaviour inside a repository unchanged.
+`gitIgnoredMatcher` used to start `git ls-files` on every search and code-index refresh outside a repository. The filesystem check shipped in `922ea1d8f`. All 14 Git ignore tests passed, including zero spawns outside a repository and a real Git lookup inside one.
 
 **Compaction** costs 57 ms over 110 turns, so it is not a target.
 
-**Next measurement:** per-tool timing on `dispatch` spans, so the VS Code and on-prem costs can be attributed to individual tools.
+**Per-tool timing.** Each JSON cell's `dispatchByTool` lists observed calls, total milliseconds and per-call p50 and p95 across repeats, highest total first. It excludes nested guard operations and missing durations. Older unlabelled dispatches still count toward stage totals.
 
 ## 5. Acceptance criteria for every pipeline change
 
@@ -537,14 +537,14 @@ Use **Copy diagnostics** in Web or VSIX after the owner and its children settle.
 ## 7. Done when
 
 - [x] One entry, policy and tool registry on all seven hosts. The single-execution gate passes with empty allowlists.
-- [ ] All 34 replay cells match paths and tool sequences and stay within timing budgets. Two cloud model-setup breaches remain on the A4 replay.
+- [x] All 34 replay cells passed the consistency and timing gates in run 51976684422. The 12 known acceptance misses remain tracked separately.
 - [x] The repeated per-step work is removed. Steps 5 to 7 run once per invocation. Step 1's setup reads run concurrently. There is no per-span database write. The trace is delivered once in the outcome.
 - [x] The efficiency rules run in every settle, in the agent tool and in every bench cell, with 0 findings on all seven hosts.
 - [x] The duplicate audit took 102 groups to 0 in the eight measured directories.
 - [x] The six phases (§2) are built and each is measured. A4 is measured by indexed reads. The first five are measured one at a time by counts and together by paired run time; A1 is measured by both on its own.
-- [ ] Reach 34/34 accepted cells. Planning, single-edit and child tasks use 4, 6 and 8 turns against limits of 2, 4 and 6 (12 known findings). Keep the budgets and all cells.
-- [ ] Cut tool-execution cost: ship the git-spawn fix, add per-tool `dispatch` timing, then fix the next largest proven cause.
+- [ ] Reach 34/34 accepted cells. Planning, single-edit and child tasks use 4, 6 and 8 turns against limits of 2, 4 and 6 (12 known findings). The canonical recordings include separate list and read turns, a repeated edit and two child conversations respectively. Verify reductions with fresh recordings once authorized.
+- [ ] Fix the next largest measured tool cost. Git discovery and per-tool `dispatch` timing are implemented.
 - [ ] The nested-scan audit of the kernel's hot paths finds zero unnecessary nested scans or recomputation of unchanged state, and each fix is measured.
-- [ ] Confirm hosted growth results for §5. CI now checks constant registry lookup, linear capability filtering and linear fitting-fold reads and allocations. At 100, 1,000 and 10,000 rows, all three local trials passed with one indexed read per row.
+- [x] Hosted growth checks passed in run 51976684422. CI checks constant registry lookup, linear capability filtering and linear fitting-fold reads and allocations. At 100, 1,000 and 10,000 rows, all three local trials passed with one indexed read per row.
 - [ ] Local model requests carry compute use (§5 item 7), and the bench and diagnostics report it. Replay cells read `unmeasured`.
 - [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request.

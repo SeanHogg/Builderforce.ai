@@ -16,6 +16,8 @@ export interface WorkflowMetric {
   entryPoint: string;
   step: number;
   operation?: WorkflowOperation;
+  /** Bounded tool identifier on dispatch spans only. */
+  tool?: string;
   status: WorkflowStatus;
   startedAt: number;
   endedAt?: number;
@@ -32,7 +34,7 @@ export interface WorkflowMetric {
   owner?: string;
 }
 export interface WorkflowSink { workflow?(metric: WorkflowMetric): Promise<void> | void }
-export interface WorkflowScope { runId?: string; entryPoint: string; step: number; operation?: WorkflowOperation; executor?: string; parentRunId?: string; depth?: number; owner?: string }
+export interface WorkflowScope { runId?: string; entryPoint: string; step: number; operation?: WorkflowOperation; tool?: string; executor?: string; parentRunId?: string; depth?: number; owner?: string }
 /**
  * An executor label or a parent run id is an IDENTIFIER (an agent id, a run ref), so it is safe to keep verbatim in a report.
  * Anything else (free text, a path, an over-long value) is dropped where the metric is made AND where an untrusted one is read.
@@ -123,6 +125,7 @@ interface SpanFields {
   hasOperation: boolean;
   operation: WorkflowOperation | undefined;
   executor: string | undefined;
+  tool: string | undefined;
   parentRunId: string | undefined;
   owner: string | undefined;
   depth: number | undefined;
@@ -135,7 +138,7 @@ interface SpanFields {
  * exactly when the scope had them, each identifier field only when valid, the close's `endedAt` / `durationMs` /
  * `counters` last.
  *
- * KEY ORDER IS CANONICAL, not the scope's own: `schemaVersion, id, runId, entryPoint, step, operation, executor,
+ * KEY ORDER IS CANONICAL, not the scope's own: `schemaVersion, id, runId, entryPoint, step, operation, tool, executor,
  * parentRunId, owner, depth, stage, status, startedAt, endedAt, durationMs, counters`. A scope written in another order
  * (the browser worker's `{ entryPoint, runId, step, operation }`) yields the same values in this order. Nothing compares
  * metrics as strings or bytes (sinks serialize them for transport only; readers go through `workflowMetricOf`), so the
@@ -147,6 +150,7 @@ function spanMetric(f: SpanFields, status: WorkflowStatus, endedAt?: number, cou
   m.entryPoint = f.entryPoint;
   m.step = f.step;
   if (f.hasOperation) m.operation = f.operation;
+  if (f.tool) m.tool = f.tool;
   if (f.executor) m.executor = f.executor;
   if (f.parentRunId) m.parentRunId = f.parentRunId;
   if (f.owner) m.owner = f.owner;
@@ -170,6 +174,7 @@ export function beginWorkflowStage(sink: WorkflowSink | undefined, scope: Workfl
     hasRunId: 'runId' in scope, runId: scope.runId,
     entryPoint: scope.entryPoint, step: scope.step,
     hasOperation: 'operation' in scope, operation: scope.operation,
+    tool: stage === 'dispatch' ? identifierOf(scope.tool) : undefined,
     executor: emittedExecutorOf(scope.executor), parentRunId: emittedParentRunIdOf(scope.parentRunId),
     owner: emittedOwnerOf(scope.owner), depth: workflowDepthOf(scope.depth),
     stage, startedAt,
@@ -265,6 +270,7 @@ export function workflowMetricOf(value: unknown): WorkflowMetric | null {
   return { schemaVersion: 1, id: m.id, stage: m.stage, status: m.status, step: m.step, entryPoint: m.entryPoint, startedAt: m.startedAt,
     ...(m.runId !== undefined ? { runId: m.runId } : {}),
     ...(m.operation !== undefined ? { operation: m.operation } : {}),
+    ...(m.stage === 'dispatch' && identifierOf(m.tool) ? { tool: m.tool } : {}),
     ...identifiersOf(m),
     ...(m.status !== 'running' ? { endedAt: m.endedAt, durationMs: m.durationMs } : {}), ...(counters ? { counters } : {}) };
 }
