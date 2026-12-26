@@ -16,15 +16,16 @@ interface OperationDef { readonly stage: WorkflowStage; readonly per: OperationS
 export const WORKFLOW_STAGE_DEFS = {
   // The host's per-run setup, once per host invocation (`brainRunHost.runTurn`).
   surface: { per: 'invocation' },
-  // Restore the state and bind policy: once per `prepareAgent`, i.e. once per host invocation (a durable host re-enters the run
-  // per tick; an in-process host prepares once and continues the live state). The collector counts every tick an invocation.
+  // Restore the state and bind policy: once per `prepareAgent`, i.e. once per host invocation (a host that resumes
+  // re-enters the run; `openRun` prepares once and continues the live state). The collector counts every tick an invocation.
   start: { per: 'invocation' },
   // The route is decided at admission; a resume never scores a second time.
   route: { per: 'run' },
   work: { per: 'run' },
   opening: { per: 'run' },
   compose: { per: 'invocation' },
-  // One kernel loop per tick (every tick is counted an invocation). A tick need NOT advance the step: a parked approval and a resumable-error
+  // One kernel loop per tick (every tick is counted an invocation): one per step on a durable store, one for the whole run on a store
+  // that keeps nothing. A tick need NOT advance the step: a parked approval and a resumable-error
   // retry end the loop before `step++` (agent-loop), so a per-step scope would report an ordinary retry as an error.
   kernel: { per: 'invocation' },
   dispatch: { per: 'call' },
@@ -47,7 +48,7 @@ export const WORKFLOW_OPERATION_DEFS = {
   // One request per kernel turn. A cascade failover or a coder re-ask inside the same turn is counted (`RunTally.retriedRequests`)
   // into the turn scope (`turnScopeCount`), so an ordinary recovery is not an error; a request nothing counted still is.
   model_request: { stage: 'kernel', per: 'turn', model: true },
-  // The ONE forced closing turn of a run that ended without an answer.
+  // The ONE forced closing turn of a run that ended without an answer: after the loop, inside its `kernel` span.
   model_synthesis: { stage: 'kernel', per: 'run', model: true },
   // What a kernel turn does before its request (`kernelHooks` `beforeTurn`), each once per turn: the turn's tool selection (the forced
   // ladder, the surface's menu, the tools policy), the compaction hook (with its apply and its event), and the model decision plus the

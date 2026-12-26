@@ -145,7 +145,7 @@ describe("contract: a transcript row's tool calls are never edited once the row 
     const result = await runAgent({ task: { prompt: "Find the incident tools", dispatch: { source: "chat" } }, policy: { ...TEST_POLICY }, ports });
     // An in-place edit of a frozen call would have thrown inside the run and failed it.
     expect(result.kind).not.toBe("failed");
-    const rows = result.state.messages ?? [];
+    const rows = (result.state.messages ?? []) as RunMessage[];
     const withCalls = rows.filter((row) => row.toolCalls && row.toolCalls.length > 0);
     expect(withCalls.length).toBeGreaterThan(0);
     for (const row of withCalls) expect(Object.isFrozen(row.toolCalls)).toBe(true);

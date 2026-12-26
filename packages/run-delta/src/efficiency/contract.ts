@@ -34,6 +34,8 @@ export interface TraceSpan {
 
 export interface RunTrace {
     spans: readonly TraceSpan[];
+    /** Closed spans the host counted but could not keep. Above 0, a sum over `spans` is a partial one. Absent ⇒ none. */
+    spansDropped?: number;
     /** Steps (checkpoint ticks) the run took. Absent ⇒ not measured. */
     steps?: number;
     /**

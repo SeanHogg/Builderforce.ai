@@ -79,13 +79,19 @@ function conjunctsOf(id) {
   return parts;
 }
 
-function assertExplicitStatus(id) {
+/**
+ * Every direct need of the job is checked by its own result. `planned` names the needs the plan may leave out (need → plan output):
+ * such a need must pass whenever it was planned, so its one accepted check is success, or that output being 'false'.
+ */
+function assertExplicitStatus(id, planned = {}) {
   const conjuncts = conjunctsOf(id);
   assert.ok(conjuncts.includes('!cancelled()'), `${id}: if must have a top-level !cancelled()`);
   const needs = needsOf(id).filter((n) => n !== 'plan');
   assert.ok(needs.length > 0, `${id}: expected needs besides plan`);
   for (const need of needs) {
-    assert.ok(conjuncts.includes(`needs.${need}.result == 'success'`), `${id}: if must have a top-level conjunct needs.${need}.result == 'success'`);
+    const passed = `needs.${need}.result == 'success'`;
+    const check = planned[need] ? `(${passed} || needs.plan.outputs.${planned[need]} == 'false')` : passed;
+    assert.ok(conjuncts.includes(check), `${id}: if must have a top-level conjunct ${check}`);
   }
 }
 
@@ -97,7 +103,19 @@ test('regression: release.yml no longer has the bundled offline-work-acceptance 
 });
 
 test('regression: publish-extension runs when build-frontend is skipped', () => {
-  assertExplicitStatus('publish-extension');
+  assertExplicitStatus('publish-extension', { 'verify-kernel': 'kernel' });
+});
+
+test('regression: a red kernel suite stops the VSIX publish, as it stops the deploys', () => {
+  for (const id of ['publish-extension', 'deploy-api', 'deploy-frontend']) {
+    assert.ok(needsOf(id).includes('verify-kernel'), id);
+    assert.ok(conjunctsOf(id).includes("(needs.verify-kernel.result == 'success' || needs.plan.outputs.kernel == 'false')"), id);
+  }
+});
+
+test('regression: the kernel leg typechecks the packages whose tests vitest runs untyped', () => {
+  const block = jobBlock('verify-kernel');
+  assert.match(block, /if: \$\{\{ matrix\.package == 'agent-run' \|\| matrix\.package == 'run-delta' \}\}\n +run: pnpm run typecheck/);
 });
 
 test('regression: publish-extension does not depend on the frontend build', () => {

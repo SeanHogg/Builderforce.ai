@@ -15,6 +15,11 @@ export const APPROVED_BY = 'planning model';
  * @type {{ file: string; blob: string; changed: string; reason: string; approvedBy: string; cases?: number }[]}
  */
 export const APPROVED_PERMANENT = [
+  // Type-only, 2026-12-25: agent-run's tests now compile, so CI typechecks them (release.yml verify-kernel).
+  ...[
+    ['packages/agent-run/test/kernelSelection.memo.test.ts', 'acb4fc5da983b539d036d516c61063e83feb998c', 'The `names` helper accepts the `void` a tools hook may answer (an empty list, as before).'],
+    ['packages/agent-run/test/tools/selectionInputs.test.ts', 'e3bbd72ccb9da646297cc5376969a29a2daf394a', 'The transcript rows of the outcome are read as RunMessage[].'],
+  ].map(([file, blob, changed]) => ({ file, blob, changed: `${changed} No assertion or input changed.`, reason: 'The six type errors came with the file (922ea1d8f); vitest does not typecheck, so nothing reported them.', approvedBy: APPROVED_BY })),
   // One kernel loop per run on a store that keeps nothing (openRun.ts), 2026-12-25.
   {
     file: 'packages/agent-run/test/entry/checkpointNonDurableStore.regression.test.ts',

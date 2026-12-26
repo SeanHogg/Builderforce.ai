@@ -52,7 +52,8 @@ describe('runPrepared opens the run through openRun', () => {
     const s: Scenario = {
       key: 9401,
       script: () => [say('Done.')],
-      request: () => ({ modelPreflight, pipeline: { routing: 'auto' as const }, userTurn: 'fix the typo in a.ts' }),
+      // A project: the ticket close-out binds only for a run that has one (`closeOutPort`).
+      request: () => ({ modelPreflight, pipeline: { routing: 'auto' as const }, projectId: 11, userTurn: 'fix the typo in a.ts' }),
     };
     const capture = await runOn(s);
     expect(capture.threw).toBeUndefined();
