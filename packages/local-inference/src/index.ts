@@ -61,7 +61,7 @@ export {
   type ServerStampedRuntimeId,
 } from './runtimes.js';
 export { createPushStream, type PushStream } from './pushStream.js';
-export { LOCAL_MODEL_PREFIX, canonicalLocalModelRef, clientPinOf, formatLocalModelRef, isLocalModelRef, parseLocalModelRef, runsOnDevice, GATEWAY_ATTEMPT_TARGET, hostedCatalogId, hostedDirectRef, pricedId, servedIdentity, servedOnDevice, servedRef, type ServedIdentity, type ServedResult } from './ref.js';
+export { LOCAL_MODEL_PREFIX, canonicalLocalModelRef, clientPinOf, formatLocalModelRef, isLocalModelRef, isTenantModelRef, parseDirectModelRef, parseLocalModelRef, runsOnDevice, tenantArtifactIdOf, tenantArtifactOfRef, tenantModelId, tenantServedName, GATEWAY_ATTEMPT_TARGET, hostedCatalogId, hostedDirectRef, pricedId, servedIdentity, servedOnDevice, servedRef, type ServedIdentity, type ServedResult } from './ref.js';
 export {
   GATEWAY_COMPLETIONS_PATH,
   LOCAL_COMPLETIONS_PATH,
@@ -109,6 +109,8 @@ export {
   type TenantArtifactFile,
 } from './tenantCatalog.js';
 export { randomTraceId, tenantRowTraceId } from './tenantTrace.js';
+export { TENANT_SPAN_WITHHELD, tenantModelOwner, type TenantModelOwner } from './tenantOwner.js';
+export { ownModelRefOwner, unnamedModelRef, type WorkspaceModelFacts } from './ownModelOwner.js';
 export {
   resolveTenantAdapterBase,
   tenantAdapterSourceOf,

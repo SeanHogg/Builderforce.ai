@@ -13,20 +13,22 @@
  * `own_model.route` span (after the final decision, with the model actually chosen) on the
  * row's artifact trace, through the host's ONE span poster (installed into `hostBfi/ownModelSpanSink.ts`) —
  * once per session per stage and decision: every run resolves its stages, and the same decision
- * again is not a new routing event. A PICKED tenant model that is only `downloadable` is
- * downloaded before its first decode (`routeTenantPick`), through the host's ONE provisioner
- * and its progress notification — never a second downloader.
+ * again is not a new routing event. A stage kept on a model this workspace does not own (a local pick
+ * outlives a workspace switch) still runs on it, but its span is withheld: it would name that model
+ * here. A PICKED tenant model that is only `downloadable` is downloaded before its first decode
+ * (`routeTenantPick`), through the host's ONE provisioner and its progress notification — never a second downloader.
  *
  * Unit tested over its injected deps (the defaults bind the installed instances).
  */
 import { MODEL_ARCHITECTURE_UNSUPPORTED, isRoutableTenantModel, startStage, type OwnModelSpan } from "@builderforce/model-artifact";
-import { tenantRowTraceId, type LocalModel } from "@seanhogg/builderforce-local-inference";
+import { TENANT_SPAN_WITHHELD, tenantRowTraceId, type LocalModel, type TenantModelOwner } from "@seanhogg/builderforce-local-inference";
 import { hostModelProvisioner, type ProvisionOutcome } from "../hostBfi/provision";
 import { postOwnModelSpan } from "../hostBfi/ownModelSpanSink";
 import { hostLog } from "../host/hostLog";
 import type { ModelRoute, RouteRequest } from "./modelRoute";
 import { installedTenantModelRows, isUnsupportedTenantModel, tenantLocalModels, tenantTraceId } from "./tenantModelRows";
 import type { TenantRoutingEntry } from "./tenantRouting";
+import { workspaceModelOwner } from "./workspaceModelOwner";
 
 /** The candidate list attribute, capped so a long list never bloats a span row (as the cloud caps it). */
 const MAX_CANDIDATES_ATTRIBUTE = 12;
@@ -42,6 +44,10 @@ export interface TenantRoleDeps {
   /** Offer to download `ref`, which `role` would run on if it were here. At most once per session; never waits. */
   offer(ref: string, role: string): void;
   postSpan(span: OwnModelSpan): void;
+  /** Whose an own-model ref is (undefined: not an own model). Default: asked of the workspace in use. */
+  ownerOf?(ref: string): TenantModelOwner | undefined;
+  /** Hears why a span was not recorded. */
+  report?(line: string): void;
   clock?: () => number;
 }
 
@@ -72,7 +78,11 @@ const defaultDeps: TenantRoleDeps = {
   isReady: (ref) => readyRefsOf(tenantLocalModels()).has(ref),
   offer: offerInEditor,
   postSpan: postOwnModelSpan,
+  report: hostLog,
 };
+
+/** Stands for a decision whose span was withheld: logged once, and the next own decision is a new one. */
+const WITHHELD = "withheld";
 
 /** The decision last recorded per stage, per deps (the defaults: the editor session). */
 const recordedDecisions = new WeakMap<TenantRoleDeps, Map<string, string>>();
@@ -112,6 +122,17 @@ export function decideTenantStageModel(role: string, current: string | undefined
   const best = candidates[0]!;
   const chosen = current ?? best.ref;
   const reason: TenantRouteReason = chosen === best.ref ? "tenant_model_ranked_first" : "outranked";
+  const considered = [...(current && current !== best.ref ? [current] : []), ...candidates.map((c) => c.ref)].slice(0, MAX_CANDIDATES_ATTRIBUTE);
+  // The span IS the choice, so without a model's name it would say nothing true: withheld whole when any
+  // ref it would name is not shown to be this workspace's. The listing's own rows are.
+  const foreign = [chosen, ...considered]
+    .filter((ref) => !candidates.some((c) => c.ref === ref))
+    .map(deps.ownerOf ?? workspaceModelOwner)
+    .find((owner) => owner !== undefined && owner !== "own");
+  if (foreign !== undefined) {
+    if (decisionChanged(deps, role, WITHHELD)) deps.report?.(`[own-model] own_model.route span not recorded: ${TENANT_SPAN_WITHHELD[foreign]}`);
+    return chosen;
+  }
   const traceId = tenantRowTraceId(
     { source: { kind: "tenant", artifactId: best.artifactId, files: [], ...(best.traceId ? { traceId: best.traceId } : {}) } },
     () => tenantTraceId(best.artifactId),
@@ -121,7 +142,7 @@ export function decideTenantStageModel(role: string, current: string | undefined
   const span = timer.finish(
     {
       role,
-      candidates: [...(current && current !== best.ref ? [current] : []), ...candidates.map((c) => c.ref)].slice(0, MAX_CANDIDATES_ATTRIBUTE).join(","),
+      candidates: considered.join(","),
       chosen,
       reason,
       decisionMs: 0,

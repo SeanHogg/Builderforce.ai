@@ -5,6 +5,7 @@ import {
   promptAccountId,
   DEFAULT_ACCOUNT_ID,
   normalizeAccountId,
+  resolveOnboardingAccountId,
   type ChannelOnboardingAdapter,
   type ChannelOnboardingDmPolicy,
   type BuilderForceAgentsConfig,
@@ -138,22 +139,6 @@ async function promptNextcloudTalkAllowFrom(params: {
   };
 }
 
-async function promptNextcloudTalkAllowFromForAccount(params: {
-  cfg: CoreConfig;
-  prompter: WizardPrompter;
-  accountId?: string;
-}): Promise<CoreConfig> {
-  const accountId =
-    params.accountId && normalizeAccountId(params.accountId)
-      ? (normalizeAccountId(params.accountId) ?? DEFAULT_ACCOUNT_ID)
-      : resolveDefaultNextcloudTalkAccountId(params.cfg);
-  return promptNextcloudTalkAllowFrom({
-    cfg: params.cfg,
-    prompter: params.prompter,
-    accountId,
-  });
-}
-
 const dmPolicy: ChannelOnboardingDmPolicy = {
   label: "Nextcloud Talk",
   channel,
@@ -161,11 +146,13 @@ const dmPolicy: ChannelOnboardingDmPolicy = {
   allowFromKey: "channels.nextcloud-talk.allowFrom",
   getCurrent: (cfg) => cfg.channels?.["nextcloud-talk"]?.dmPolicy ?? "pairing",
   setPolicy: (cfg, policy) => setNextcloudTalkDmPolicy(cfg as CoreConfig, policy as DmPolicy),
-  promptAllowFrom: promptNextcloudTalkAllowFromForAccount as (params: {
-    cfg: BuilderForceAgentsConfig;
-    prompter: WizardPrompter;
-    accountId?: string | undefined;
-  }) => Promise<BuilderForceAgentsConfig>,
+  promptAllowFrom: async ({ cfg, prompter, accountId }) => {
+    const coreCfg = cfg as CoreConfig;
+    const defaultAccountId = resolveDefaultNextcloudTalkAccountId(coreCfg);
+    const id = resolveOnboardingAccountId({ accountId, defaultAccountId });
+    const next = await promptNextcloudTalkAllowFrom({ cfg: coreCfg, prompter, accountId: id });
+    return next as BuilderForceAgentsConfig;
+  },
 };
 
 export const nextcloudTalkOnboardingAdapter: ChannelOnboardingAdapter = {

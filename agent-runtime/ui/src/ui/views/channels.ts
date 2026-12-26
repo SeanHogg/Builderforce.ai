@@ -15,13 +15,9 @@ import type {
   WhatsAppStatus,
 } from "../types.ts";
 import { renderChannelConfigSection } from "./channels.config.ts";
-import { renderDiscordCard } from "./channels.discord.ts";
-import { renderGoogleChatCard } from "./channels.googlechat.ts";
-import { renderIMessageCard } from "./channels.imessage.ts";
 import { renderNostrCard } from "./channels.nostr.ts";
+import { renderProbeCard } from "./channels.probe-card.ts";
 import { channelEnabled, renderChannelAccountCount } from "./channels.shared.ts";
-import { renderSignalCard } from "./channels.signal.ts";
-import { renderSlackCard } from "./channels.slack.ts";
 import { renderTelegramCard } from "./channels.telegram.ts";
 import type { ChannelKey, ChannelsChannelData, ChannelsProps } from "./channels.types.ts";
 import { renderWhatsAppCard } from "./channels.whatsapp.ts";
@@ -99,6 +95,13 @@ function resolveChannelOrder(snapshot: ChannelsStatusSnapshot | null): ChannelKe
   return ["whatsapp", "telegram", "discord", "googlechat", "slack", "signal", "imessage", "nostr"];
 }
 
+function formatGoogleChatAudience(status?: GoogleChatStatus | null): string {
+  if (!status?.audienceType) {
+    return "n/a";
+  }
+  return status.audience ? `${status.audienceType} · ${status.audience}` : status.audienceType;
+}
+
 function renderChannel(key: ChannelKey, props: ChannelsProps, data: ChannelsChannelData) {
   const accountCountLabel = renderChannelAccountCount(key, data.channelAccounts);
   switch (key) {
@@ -116,33 +119,54 @@ function renderChannel(key: ChannelKey, props: ChannelsProps, data: ChannelsChan
         accountCountLabel,
       });
     case "discord":
-      return renderDiscordCard({
+      return renderProbeCard({
         props,
-        discord: data.discord,
+        channelId: "discord",
+        title: "Discord",
+        subtitle: "Bot status and channel configuration.",
+        status: data.discord,
         accountCountLabel,
       });
     case "googlechat":
-      return renderGoogleChatCard({
+      return renderProbeCard({
         props,
-        googleChat: data.googlechat,
+        channelId: "googlechat",
+        title: "Google Chat",
+        subtitle: "Chat API webhook status and channel configuration.",
+        status: data.googlechat,
         accountCountLabel,
+        noStatusLabel: "n/a",
+        detailRows: [
+          { label: "Credential", value: data.googlechat?.credentialSource ?? "n/a" },
+          { label: "Audience", value: formatGoogleChatAudience(data.googlechat) },
+        ],
       });
     case "slack":
-      return renderSlackCard({
+      return renderProbeCard({
         props,
-        slack: data.slack,
+        channelId: "slack",
+        title: "Slack",
+        subtitle: "Socket mode status and channel configuration.",
+        status: data.slack,
         accountCountLabel,
       });
     case "signal":
-      return renderSignalCard({
+      return renderProbeCard({
         props,
-        signal: data.signal,
+        channelId: "signal",
+        title: "Signal",
+        subtitle: "signal-cli status and channel configuration.",
+        status: data.signal,
         accountCountLabel,
+        detailRows: [{ label: "Base URL", value: data.signal?.baseUrl ?? "n/a" }],
       });
     case "imessage":
-      return renderIMessageCard({
+      return renderProbeCard({
         props,
-        imessage: data.imessage,
+        channelId: "imessage",
+        title: "iMessage",
+        subtitle: "macOS bridge status and channel configuration.",
+        status: data.imessage,
         accountCountLabel,
       });
     case "nostr": {

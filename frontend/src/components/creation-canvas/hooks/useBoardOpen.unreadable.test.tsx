@@ -16,7 +16,7 @@ const h = vi.hoisted(() => ({
 vi.mock('../canvasRuntimeState', () => ({ useCanvasRuntimeState: () => ({ setAllMembers: vi.fn(), setCurrentUserId: vi.fn(), setLoadingSession: h.setLoadingSession, setMembers: vi.fn() }) }));
 vi.mock('@/lib/localFirst/studioRuntime', () => ({ getStudioRuntime: async () => h.runtime, studioDestination: () => ({ kind: 'none' }) }));
 vi.mock('@/lib/pendingWork', () => ({ awaitBoardCreated: async () => undefined, updateLocalCreationSession: async () => undefined, writeLocalCreationSession: async () => undefined }));
-vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { recordOutcome: async () => undefined }, parseLlmError: vi.fn() }));
+vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { recordOutcome: async () => undefined }, parseLlmError: vi.fn(), brain: {} }));
 vi.mock('@/domains/canvas/infrastructure/localFirst/boardReplica', () => ({ readBoard: async () => undefined }));
 vi.mock('@/domains/canvas/infrastructure/localFirst/boardOpen', () => ({ reconcileBoard: async () => h.outcome }));
 

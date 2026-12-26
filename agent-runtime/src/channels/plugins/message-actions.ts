@@ -17,44 +17,35 @@ export function listChannelMessageActions(cfg: BuilderForceAgentsConfig): Channe
   return Array.from(actions);
 }
 
-export function supportsChannelMessageButtons(cfg: BuilderForceAgentsConfig): boolean {
-  for (const plugin of listChannelPlugins()) {
-    if (plugin.actions?.supportsButtons?.({ cfg })) {
-      return true;
-    }
-  }
-  return false;
+type MessageFeature = "supportsButtons" | "supportsCards";
+type ChannelFeatureParams = { cfg: BuilderForceAgentsConfig; channel?: string };
+
+function someChannelSupports(feature: MessageFeature, cfg: BuilderForceAgentsConfig): boolean {
+  return listChannelPlugins().some((plugin) => Boolean(plugin.actions?.[feature]?.({ cfg })));
 }
 
-export function supportsChannelMessageButtonsForChannel(params: {
-  cfg: BuilderForceAgentsConfig;
-  channel?: string;
-}): boolean {
+function channelSupports(feature: MessageFeature, params: ChannelFeatureParams): boolean {
   if (!params.channel) {
     return false;
   }
   const plugin = getChannelPlugin(params.channel as Parameters<typeof getChannelPlugin>[0]);
-  return plugin?.actions?.supportsButtons?.({ cfg: params.cfg }) === true;
+  return plugin?.actions?.[feature]?.({ cfg: params.cfg }) === true;
+}
+
+export function supportsChannelMessageButtons(cfg: BuilderForceAgentsConfig): boolean {
+  return someChannelSupports("supportsButtons", cfg);
+}
+
+export function supportsChannelMessageButtonsForChannel(params: ChannelFeatureParams): boolean {
+  return channelSupports("supportsButtons", params);
 }
 
 export function supportsChannelMessageCards(cfg: BuilderForceAgentsConfig): boolean {
-  for (const plugin of listChannelPlugins()) {
-    if (plugin.actions?.supportsCards?.({ cfg })) {
-      return true;
-    }
-  }
-  return false;
+  return someChannelSupports("supportsCards", cfg);
 }
 
-export function supportsChannelMessageCardsForChannel(params: {
-  cfg: BuilderForceAgentsConfig;
-  channel?: string;
-}): boolean {
-  if (!params.channel) {
-    return false;
-  }
-  const plugin = getChannelPlugin(params.channel as Parameters<typeof getChannelPlugin>[0]);
-  return plugin?.actions?.supportsCards?.({ cfg: params.cfg }) === true;
+export function supportsChannelMessageCardsForChannel(params: ChannelFeatureParams): boolean {
+  return channelSupports("supportsCards", params);
 }
 
 export async function dispatchChannelMessageAction(

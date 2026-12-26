@@ -29,7 +29,8 @@
 import { and, eq } from 'drizzle-orm';
 import type { Capability, CapabilityProvider, RepoWriteCapability } from '@builderforce/agent-tools';
 import type { Db } from '../../../infrastructure/database/connection';
-import { executions, tasks } from '../../../infrastructure/database/schema';
+import { tasks } from '../../../infrastructure/database/schema';
+import { loadRunAdmission, type RunAdmission } from './runAdmission';
 import { RUN_WRITE_PATHS_KEY as PAYLOAD_KEY } from '../runDispatchPayload';
 
 /** EVERY capability a write-scoped run may hold: read the tree, and write it through the scoped `repoWrite`. */
@@ -186,16 +187,13 @@ export async function dispatchWritePaths(
  * can only NARROW, never widen ({@link taskRunWritePaths}); a payload's alone when the
  * ticket is unscoped. Null only for an ordinary (unscoped) run. Throws when the execution
  * row is missing: a run whose scope cannot be read must not start unscoped, so the
- * failure fails the run start like any other host-composition error.
+ * failure fails the run start like any other host-composition error. `run` is the
+ * execution's admission read, for a caller that needs its other columns too.
  */
-export async function resolveRunWritePaths(db: Db, tenantId: number, executionId: number): Promise<string[] | null> {
-  const [row] = await db
-    .select({ payload: executions.payload, taskWritePaths: tasks.writePaths })
-    .from(executions)
-    .leftJoin(tasks, eq(tasks.id, executions.taskId))
-    .where(and(eq(executions.id, executionId), eq(executions.tenantId, tenantId)))
-    .limit(1);
-  if (!row) throw new Error(`Cannot resolve the write scope: execution ${executionId} not found in tenant ${tenantId}`);
+export async function resolveRunWritePaths(
+  db: Db, tenantId: number, executionId: number, run: Promise<RunAdmission> = loadRunAdmission(db, tenantId, executionId),
+): Promise<string[] | null> {
+  const row = await run;
   return taskRunWritePaths(row.payload, row.taskWritePaths);
 }
 

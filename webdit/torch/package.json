@@ -32,6 +32,7 @@
     "webgpu": "^0.6.2"
   },
   "dependencies": {
+    "@builderforce/code": "workspace:*",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67"
   }
 }

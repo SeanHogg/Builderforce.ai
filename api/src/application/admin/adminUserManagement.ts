@@ -28,6 +28,7 @@ import {
   revokeSuperadminStanding,
 } from '../../infrastructure/auth/superadminFlag';
 import { isUsageLimitsExempt, type UsageLimitsExemptSetting } from '../../domain/tenant/usageLimitsExempt';
+import { invalidateOnlineAgentHost } from '../llm/egressHosts';
 import { tenantLimitsExemptMemberCacheKey } from '../llm/tenantTokenAvailability';
 
 const PASSWORD_RESET_TTL_MS = 24 * 60 * 60 * 1000;
@@ -133,6 +134,8 @@ export async function setUserSuspended(db: Db, env: Env, userId: string, suspend
   const drops = await Promise.allSettled([
     suspended ? revokeSuperadminStanding(env, userId) : invalidateSuperadminFlag(env, userId),
     ...tenantIds.map((tenantId) => invalidateJwtMembershipCache(env, tenantId, userId, change)),
+    // A suspended manager's agent host stops carrying the workspace's provider calls.
+    ...tenantIds.map((tenantId) => invalidateOnlineAgentHost(env, tenantId)),
   ]);
   const failed = drops.find((drop): drop is PromiseRejectedResult => drop.status === 'rejected');
   if (failed) throw failed.reason;

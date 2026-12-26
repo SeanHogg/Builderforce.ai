@@ -1,5 +1,8 @@
-const MAX_ASSISTANT_NAME = 50;
-const MAX_ASSISTANT_AVATAR = 200;
+import {
+  coerceIdentityValue,
+  MAX_ASSISTANT_AVATAR,
+  MAX_ASSISTANT_NAME,
+} from "../../../src/shared/assistant-identity-limits.js";
 
 export const DEFAULT_ASSISTANT_NAME = "Assistant";
 export const DEFAULT_ASSISTANT_AVATAR = "A";
@@ -9,20 +12,6 @@ export type AssistantIdentity = {
   name: string;
   avatar: string | null;
 };
-
-function coerceIdentityValue(value: string | undefined, maxLength: number): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return undefined;
-  }
-  if (trimmed.length <= maxLength) {
-    return trimmed;
-  }
-  return trimmed.slice(0, maxLength);
-}
 
 export function normalizeAssistantIdentity(
   input?: Partial<AssistantIdentity> | null,

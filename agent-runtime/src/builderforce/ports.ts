@@ -20,6 +20,7 @@ export interface ITelemetryService {
     agentNodeId?: string | null;
     linkApiUrl?: string | null;
     linkApiKey?: string | null;
+    linkTenantId?: number | null;
   }): void;
   emitWorkflowStart(workflowId: string, description?: string): void;
   emitWorkflowEnd(workflowId: string, failed: boolean): void;

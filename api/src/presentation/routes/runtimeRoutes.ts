@@ -1449,9 +1449,9 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
     return c.json(body);
   });
 
-  // Broadcast an existing task to all currently connected agentHosts in the tenant.
-  // STARTS a run and fans it out to every connected host — the widest-blast-radius
-  // dispatch in the file.
+  // Broadcast an existing task to the tenant's connected agentHosts: the ones a manager
+  // registered, and the caller's own. STARTS a run and fans it out — the
+  // widest-blast-radius dispatch in the file.
   router.post('/tasks/:taskId/broadcast', requireRole(TenantRole.DEVELOPER), async (c) => {
     const taskId = Number(c.req.param('taskId'));
     const body = await parseBody(c, BroadcastBody);
@@ -1481,7 +1481,7 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
 
     // Through the one strict-pin decision: a caller's `modelStrict` is re-decided before any host sees it (D4).
     const results = await broadcastTaskToHosts(c.env as Env, db, c.get('tenantId'), {
-      execution, payload: body.payload, task: taskRow,
+      execution, payload: body.payload, submittedBy: c.get('userId'), task: taskRow,
     });
 
     return c.json({

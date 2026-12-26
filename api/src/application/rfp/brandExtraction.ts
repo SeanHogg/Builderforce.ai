@@ -25,6 +25,7 @@
  * `frontend/src/lib/brandPalette.ts`. Re-implementing image decoding in a Worker
  * to do the same job worse is not a trade worth making.
  */
+import { chromaScore, hslDistance, rgbToHex, rgbToHsl, type Hsl } from '@builderforce/creation-canvas-contract';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { BrandPalette } from './types';
 
@@ -53,8 +54,6 @@ const DEFAULT_EXTRACTED: BrandPalette = {
 
 // ── colour maths ─────────────────────────────────────────────────────────────
 
-interface Hsl { h: number; s: number; l: number }
-
 function normalizeHex(raw: string): string | null {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(raw.trim());
   if (!m) return null;
@@ -64,39 +63,14 @@ function normalizeHex(raw: string): string | null {
   return `#${hex}`;
 }
 
-function rgbToHex(r: number, g: number, b: number): string {
-  const c = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
-  return `#${c(r)}${c(g)}${c(b)}`;
-}
-
 function toHsl(hex: string): Hsl {
   const n = parseInt(hex.slice(1), 16);
-  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) return { h: 0, s: 0, l };
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  const h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return { h: h * 60, s, l };
+  return rgbToHsl((n >> 16) & 255, (n >> 8) & 255, n & 255);
 }
 
-/** How brand-like a colour is: saturated, and neither near-white nor near-black.
- *  Greys, page backgrounds and body text all score ~0, which is the point. */
-function chromaScore(hex: string): number {
-  const { s, l } = toHsl(hex);
-  if (l > 0.95 || l < 0.05) return 0;
-  const midness = 1 - Math.abs(l - 0.5) * 1.6;
-  return s * Math.max(midness, 0.05);
-}
-
-/** Perceptual distance, so "primary" and "secondary" are not the same colour
- *  twice with a rounding error between them. */
-function distance(a: string, b: string): number {
-  const ha = toHsl(a), hb = toHsl(b);
-  const dh = Math.min(Math.abs(ha.h - hb.h), 360 - Math.abs(ha.h - hb.h)) / 180;
-  return Math.sqrt(dh * dh + (ha.s - hb.s) ** 2 + (ha.l - hb.l) ** 2);
-}
+/** A declared colour darker than this is page ink, not brand. */
+const DARKEST_BRAND_LIGHTNESS = 0.05;
+const brandScore = (hex: string): number => chromaScore(toHsl(hex), DARKEST_BRAND_LIGHTNESS);
 
 /** Readable ink for a background — the same rule the document renderer needs. */
 function readableText(background: string): string {
@@ -137,7 +111,7 @@ function readBrandVariables(css: string): { name: string; hex: string }[] {
       const rgb = RGB_IN_TEXT.exec(value);
       return rgb ? rgbToHex(Number(rgb[1]), Number(rgb[2]), Number(rgb[3])) : null;
     })();
-    if (hex && chromaScore(hex) > 0.08) out.push({ name: (m[1] ?? '').toLowerCase(), hex });
+    if (hex && brandScore(hex) > 0.08) out.push({ name: (m[1] ?? '').toLowerCase(), hex });
   }
   return out;
 }
@@ -234,7 +208,7 @@ export async function extractSitePalette(input: string): Promise<ExtractedPalett
 
   // Rank the usage candidates: frequency weighted by how brand-like the colour is.
   const usage = [...tally.entries()]
-    .map(([hex, count]) => ({ hex, score: Math.log2(count + 1) * chromaScore(hex) }))
+    .map(([hex, count]) => ({ hex, score: Math.log2(count + 1) * brandScore(hex) }))
     .filter((c) => c.score > 0)
     .sort((a, b) => b.score - a.score);
 
@@ -249,7 +223,7 @@ export async function extractSitePalette(input: string): Promise<ExtractedPalett
   const take = (pools: { list: string[]; source: PaletteSource }[]): { hex: string; source: PaletteSource } | null => {
     for (const pool of pools) {
       for (const hex of pool.list) {
-        if (picked.every((p) => distance(p, hex) > 0.18)) return { hex, source: pool.source };
+        if (picked.every((p) => hslDistance(toHsl(p), toHsl(hex)) > 0.18)) return { hex, source: pool.source };
       }
     }
     return null;

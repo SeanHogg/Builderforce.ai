@@ -3,9 +3,10 @@ import type { OwnModelSpan } from "@builderforce/model-artifact";
 import { formatLocalModelRef, tenantCatalogRows } from "@seanhogg/builderforce-local-inference";
 import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import { createHostPageEngineBridge } from "../panels/pageEngineBridge";
-import { createTenantTraceMap, HOST_BFI_SPAN_FRAME, HOST_BFI_TRACES_FRAME, type HostBfiWorkerData } from "./protocol";
+import { createTenantTraceMap, HOST_BFI_REPORT_FRAME, HOST_BFI_SPAN_FRAME, HOST_BFI_TRACES_FRAME, type HostBfiWorkerData } from "./protocol";
 import { installHostBfiRuntime } from "./runtime";
 import { withTenantDecodeSpans } from "./tenantServeSpans";
+import { createWorkerSpans } from "./workerSpans";
 
 /**
  * The tenant's own models on the host worker: a downloaded tenant row attaches the port like
@@ -102,6 +103,20 @@ describe("installHostBfiRuntime — tenant rows", () => {
     expect(receive).not.toHaveBeenCalledWith(expect.objectContaining({ type: HOST_BFI_SPAN_FRAME }));
   });
 
+  it("regression: a line the worker reports is written where the host reports, and never reaches the bridge", async () => {
+    const bridge = createHostPageEngineBridge({ probeTimeoutMs: 20 });
+    const receive = vi.spyOn(bridge, "receive");
+    const report = vi.fn();
+    const { spawn, handlers } = fakeSpawn();
+    installHostBfiRuntime({ extensionPath: "/ext", storagePath: "/s", bridge, store: fakeStore([BASE]), spawn, tenantRows: () => ROWS, report });
+    await flush();
+    void bridge.probe({ fresh: true });
+    await flush();
+    handlers.get("message")!({ type: HOST_BFI_REPORT_FRAME, line: "[own-model] why" });
+    expect(report).toHaveBeenCalledWith("[own-model] why");
+    expect(receive).not.toHaveBeenCalledWith(expect.objectContaining({ type: HOST_BFI_REPORT_FRAME }));
+  });
+
   it("regression: the worker is spawned with each tenant artifact's host-memoized trace", async () => {
     const bridge = createHostPageEngineBridge({ probeTimeoutMs: 20 });
     const traced = tenantCatalogRows([{ id: "base1", format: "gguf", files: [{ path: "model.gguf", bytes: 10 }], traceId: "e".repeat(32) }]);
@@ -174,20 +189,14 @@ describe("installHostBfiRuntime — tenant rows", () => {
     await flush();
     const spawned = (spawn as unknown as { mock: { calls: Array<[string, HostBfiWorkerData]>; results: Array<{ value: { postMessage: ReturnType<typeof vi.fn> } }> } }).mock;
     const postMessage = spawned.results[0]!.value.postMessage;
-    // The worker's side, as `worker.ts` wires it: every frame the host posts, then a decode held open.
-    const traces = createTenantTraceMap(spawned.calls[0]![1].tenantTraces, spawned.calls[0]![1].workspace);
-    postMessage.mockImplementation((message: unknown) => void traces.receive(message));
+    // The worker's own wiring (`workerSpans.ts`): every frame the host posts, then a decode held open.
+    const spans = createWorkerSpans(spawned.calls[0]![1], (frame) => handlers.get("message")!(frame));
+    postMessage.mockImplementation((message: unknown) => void spans.receive(message));
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
-    const engine = withTenantDecodeSpans(
+    const engine = spans.wrap(
       { chatCompletions: async (_request: { model: string }) => (async function* () { await held; if (failure) throw failure; yield { choices: [{ delta: { content: "hi" } }] }; })() },
-      {
-        rowOf: (ref) => ROWS.find((r) => r.ref === ref),
-        ref: (model) => formatLocalModelRef("bfi", model),
-        traceOf: traces.traceOf,
-        workspace: traces.workspace,
-        post: (span, workspace) => handlers.get("message")!({ type: HOST_BFI_SPAN_FRAME, span, workspace }),
-      },
+      (ref) => ROWS.find((r) => r.ref === ref),
     );
     tenantId = 1;
     void bridge.probe({ fresh: true });
@@ -196,7 +205,7 @@ describe("installHostBfiRuntime — tenant rows", () => {
     const drained = (async () => { for await (const chunk of stream) void chunk; })().catch((e: unknown) => e);
     tenantId = 2;
     runtime.pushTenantTraces();
-    expect(traces.workspace()).toEqual({ tenantId: 2 });
+    expect(postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: HOST_BFI_TRACES_FRAME, workspace: { tenantId: 2 } }));
     release();
     expect(await drained).toBe(failure);
     expect(posted).toEqual([["own_model.serve", { tenantId: 1 }]]);

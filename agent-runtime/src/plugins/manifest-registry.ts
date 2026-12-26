@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { resolveEnvCacheMs } from "../config/cache-utils.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { resolveUserPath } from "../utils.js";
 import { normalizePluginsConfig, type NormalizedPluginsConfig } from "./config-state.js";
@@ -66,27 +67,15 @@ export function clearPluginManifestRegistryCache(): void {
   registryCache.clear();
 }
 
+/** 0 when the manifest cache is off. */
 function resolveManifestCacheMs(env: NodeJS.ProcessEnv): number {
-  const raw = env.BUILDERFORCE_AGENTS_PLUGIN_MANIFEST_CACHE_MS?.trim();
-  if (raw === "" || raw === "0") {
+  if (env.BUILDERFORCE_AGENTS_DISABLE_PLUGIN_MANIFEST_CACHE?.trim()) {
     return 0;
   }
-  if (!raw) {
-    return DEFAULT_MANIFEST_CACHE_MS;
-  }
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed)) {
-    return DEFAULT_MANIFEST_CACHE_MS;
-  }
-  return Math.max(0, parsed);
-}
-
-function shouldUseManifestCache(env: NodeJS.ProcessEnv): boolean {
-  const disabled = env.BUILDERFORCE_AGENTS_DISABLE_PLUGIN_MANIFEST_CACHE?.trim();
-  if (disabled) {
-    return false;
-  }
-  return resolveManifestCacheMs(env) > 0;
+  return resolveEnvCacheMs(
+    env.BUILDERFORCE_AGENTS_PLUGIN_MANIFEST_CACHE_MS,
+    DEFAULT_MANIFEST_CACHE_MS,
+  );
 }
 
 function buildCacheKey(params: {
@@ -158,7 +147,7 @@ export function loadPluginManifestRegistry(params: {
   const normalized = normalizePluginsConfig(config.plugins);
   const cacheKey = buildCacheKey({ workspaceDir: params.workspaceDir, plugins: normalized });
   const env = params.env ?? process.env;
-  const cacheEnabled = params.cache !== false && shouldUseManifestCache(env);
+  const cacheEnabled = params.cache !== false && resolveManifestCacheMs(env) > 0;
   if (cacheEnabled) {
     const cached = registryCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {

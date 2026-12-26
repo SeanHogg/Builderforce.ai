@@ -1,8 +1,7 @@
-import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { delimiter, dirname, join } from "node:path";
-import { isWSL2Sync } from "@seanhogg/builderforce-agents/plugin-sdk";
+import { generatePkce, isWSL2Sync } from "@seanhogg/builderforce-agents/plugin-sdk";
 
 const CLIENT_ID_KEYS = ["BUILDERFORCE_AGENTS_GEMINI_OAUTH_CLIENT_ID", "GEMINI_CLI_OAUTH_CLIENT_ID"];
 const CLIENT_SECRET_KEYS = [
@@ -182,12 +181,6 @@ function resolveOAuthClientConfig(): { clientId: string; clientSecret?: string }
 
 function shouldUseManualOAuthFlow(isRemote: boolean): boolean {
   return isRemote || isWSL2Sync();
-}
-
-function generatePkce(): { verifier: string; challenge: string } {
-  const verifier = randomBytes(32).toString("hex");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
-  return { verifier, challenge };
 }
 
 function buildAuthUrl(challenge: string, verifier: string): string {

@@ -16,7 +16,9 @@ import path from "node:path";
 import { projectDirPath } from "../builderforce/project-dir.js";
 import { logDebug } from "../logger.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
-import { builderforceAuthHeaders, fetchBuilderforce } from "./builderforce-http.js";
+import { isSameHost, tenantIdOf } from "./builderforce-context.js";
+import { builderforceAuthHeaders } from "./builderforce-http.js";
+import { OtelSpanQueue } from "./otel-span-queue.js";
 
 export type SpanKind =
   | "workflow.start"
@@ -53,11 +55,6 @@ export type WorkflowSpan = {
   estimatedCostUsd?: number;
 };
 
-/** Flush the OTel batch at this many queued spans… */
-const OTEL_FLUSH_SPANS = 25;
-/** …or this long after the first one was queued, whichever comes first. */
-const OTEL_FLUSH_MS = 2_000;
-
 /**
  * WorkflowTelemetryService encapsulates all mutable telemetry state.
  * A single instance (exported as `telemetryService`) is shared across the process.
@@ -67,12 +64,8 @@ const OTEL_FLUSH_MS = 2_000;
  */
 export class WorkflowTelemetryService {
   private projectRoot: string | null = null;
-  private agentNodeId: string | null = null;
-  private apiUrl: string | null = null;
-  private apiKey: string | null = null;
-  /** Spans waiting for the next batched OTel POST. */
-  private otelBuffer: WorkflowSpan[] = [];
-  private otelTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The host link, and the spans waiting for the next batched OTel POST on it. */
+  private readonly otel = new OtelSpanQueue<WorkflowSpan>();
   /**
    * Active trace ID for the current workflow (W3C-compatible, 32 hex chars).
    * Set when a workflow starts, cleared when it ends.
@@ -85,6 +78,10 @@ export class WorkflowTelemetryService {
    * clients through the Builderforce WebSocket relay.
    */
   private relayHook: ((event: string, payload: unknown) => void) | null = null;
+
+  private get agentNodeId(): string | null {
+    return this.otel.link.agentNodeId;
+  }
 
   /** Returns the active workflow trace ID, or null if no workflow is running. */
   getActiveTraceId(): string | null {
@@ -101,22 +98,42 @@ export class WorkflowTelemetryService {
   }
 
   /**
-   * Initialise telemetry. Call once at gateway startup after projectRoot is known.
+   * Initialise telemetry at gateway startup, after projectRoot is known; again when the host is linked anew
+   * (what is still queued leaves on the link it was recorded under).
    * @param opts.projectRoot  Absolute path to the workspace root (.builderForceAgents parent).
    * @param opts.agentNodeId       Optional agentNode instance ID to tag all spans with.
    * @param opts.linkApiUrl   Builderforce.ai base URL for forwarding spans.
    * @param opts.linkApiKey   Builderforce.ai API key for Bearer auth.
+   * @param opts.linkTenantId The workspace the linked host belongs to, when known.
    */
   init(opts: {
     projectRoot: string;
     agentNodeId?: string | null;
     linkApiUrl?: string | null;
     linkApiKey?: string | null;
+    linkTenantId?: number | null;
   }): void {
     this.projectRoot = opts.projectRoot;
-    this.agentNodeId = opts.agentNodeId ?? null;
-    this.apiUrl = opts.linkApiUrl ?? null;
-    this.apiKey = opts.linkApiKey ?? null;
+    this.otel.relink({
+      apiUrl: opts.linkApiUrl ?? null,
+      apiKey: opts.linkApiKey ?? null,
+      agentNodeId: opts.agentNodeId ?? null,
+      // From YAML a person may have edited: a quoted number is still the id.
+      tenantId: tenantIdOf(opts.linkTenantId),
+    });
+  }
+
+  /** The server named the workspace `host` belongs to. Ignored unless this telemetry posts as that host. */
+  learnWorkspace(host: { agentNodeId: string; apiKey: string }, tenantId: number): void {
+    const { link } = this.otel;
+    if (isSameHost(link.agentNodeId, host.agentNodeId) && link.apiKey === host.apiKey) {
+      this.otel.relink({ ...link, tenantId });
+    }
+  }
+
+  /** The workspace the spans are posted to (the linked host's); `tenantId` undefined = not linked, or not known. */
+  linkedWorkspace(): { tenantId: number | undefined } {
+    return { tenantId: this.otel.link.tenantId };
   }
 
   /**
@@ -203,7 +220,7 @@ export class WorkflowTelemetryService {
     }
 
     this.syncToBuilderforce(span);
-    this.forwardToOtelProxy(span);
+    this.otel.push(span);
 
     const relayEvent = this.spanToRelayEvent(span.kind);
     if (this.relayHook && relayEvent) {
@@ -236,14 +253,15 @@ export class WorkflowTelemetryService {
    *   task.fail         → PATCH /api/workflows/:wfId/tasks/:tid  (status=failed)
    */
   private syncToBuilderforce(span: WorkflowSpan): void {
-    if (!this.apiUrl || !this.apiKey || !this.agentNodeId) {
+    const { apiUrl, apiKey, agentNodeId } = this.otel.link;
+    if (!apiUrl || !apiKey || !agentNodeId) {
       return;
     }
 
-    const base = normalizeBaseUrl(this.apiUrl);
+    const base = normalizeBaseUrl(apiUrl);
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
-      ...builderforceAuthHeaders(this.apiKey, this.agentNodeId),
+      ...builderforceAuthHeaders(apiKey, agentNodeId),
     };
     if (span.traceId) {
       headers["X-Trace-Id"] = span.traceId;
@@ -299,54 +317,9 @@ export class WorkflowTelemetryService {
     }
   }
 
-  /**
-   * Queue a span for the Builderforce OTel ingest endpoint. Spans leave in ONE POST
-   * (an array) every {@link OTEL_FLUSH_SPANS} spans or {@link OTEL_FLUSH_MS}, instead of
-   * one request per span — each request is a database write on the server.
-   */
-  private forwardToOtelProxy(span: WorkflowSpan): void {
-    if (!this.apiUrl || !this.apiKey || !this.agentNodeId) {
-      return;
-    }
-    if (Number.isNaN(parseInt(this.agentNodeId, 10))) {
-      return;
-    }
-    this.otelBuffer.push(span);
-    if (this.otelBuffer.length >= OTEL_FLUSH_SPANS) {
-      this.flushOtelSpans();
-      return;
-    }
-    if (!this.otelTimer) {
-      this.otelTimer = setTimeout(() => this.flushOtelSpans(), OTEL_FLUSH_MS);
-      // A pending flush must never keep the process alive on its own.
-      this.otelTimer.unref?.();
-    }
-  }
-
   /** Send every queued span now (fire-and-forget). Also called at shutdown. */
   flushOtelSpans(): void {
-    if (this.otelTimer) {
-      clearTimeout(this.otelTimer);
-      this.otelTimer = null;
-    }
-    const batch = this.otelBuffer.splice(0);
-    if (batch.length === 0 || !this.apiUrl || !this.apiKey || !this.agentNodeId) {
-      return;
-    }
-    // The server resolves a host from `Authorization: Bearer` + `X-AgentHost-Id` (or
-    // `?agentHostId=`); a bare bearer key names no host and is refused with a 401.
-    fetchBuilderforce(
-      `${normalizeBaseUrl(this.apiUrl)}/api/telemetry/spans`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-AgentHost-Id": this.agentNodeId,
-        },
-        body: JSON.stringify(batch),
-      },
-      this.apiKey,
-    ).catch((err) => logDebug(`[telemetry] otel proxy forward failed: ${String(err)}`));
+    this.otel.flush();
   }
 
   private spanToRelayEvent(kind: SpanKind): string | null {
@@ -386,6 +359,7 @@ export function initTelemetry(opts: {
   agentNodeId?: string | null;
   linkApiUrl?: string | null;
   linkApiKey?: string | null;
+  linkTenantId?: number | null;
 }): void {
   telemetryService.init(opts);
 }

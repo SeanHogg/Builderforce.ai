@@ -1,12 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { resolveStateDir } from "../config/paths.js";
-import {
-  type DeviceAuthEntry,
-  type DeviceAuthStore,
-  normalizeDeviceAuthRole,
-  normalizeDeviceAuthScopes,
-} from "../shared/device-auth.js";
+import type { DeviceAuthEntry, DeviceAuthStore } from "../shared/device-auth.js";
+import { createDeviceAuthTokens } from "../shared/device-auth-tokens.js";
 
 const DEVICE_AUTH_FILE = "device-auth.json";
 
@@ -43,25 +39,20 @@ function writeStore(filePath: string, store: DeviceAuthStore): void {
   }
 }
 
+function fileDeviceAuthTokens(env?: NodeJS.ProcessEnv) {
+  const filePath = resolveDeviceAuthPath(env);
+  return createDeviceAuthTokens({
+    read: () => readStore(filePath),
+    write: (store) => writeStore(filePath, store),
+  });
+}
+
 export function loadDeviceAuthToken(params: {
   deviceId: string;
   role: string;
   env?: NodeJS.ProcessEnv;
 }): DeviceAuthEntry | null {
-  const filePath = resolveDeviceAuthPath(params.env);
-  const store = readStore(filePath);
-  if (!store) {
-    return null;
-  }
-  if (store.deviceId !== params.deviceId) {
-    return null;
-  }
-  const role = normalizeDeviceAuthRole(params.role);
-  const entry = store.tokens[role];
-  if (!entry || typeof entry.token !== "string") {
-    return null;
-  }
-  return entry;
+  return fileDeviceAuthTokens(params.env).load(params);
 }
 
 export function storeDeviceAuthToken(params: {
@@ -71,26 +62,7 @@ export function storeDeviceAuthToken(params: {
   scopes?: string[];
   env?: NodeJS.ProcessEnv;
 }): DeviceAuthEntry {
-  const filePath = resolveDeviceAuthPath(params.env);
-  const existing = readStore(filePath);
-  const role = normalizeDeviceAuthRole(params.role);
-  const next: DeviceAuthStore = {
-    version: 1,
-    deviceId: params.deviceId,
-    tokens:
-      existing && existing.deviceId === params.deviceId && existing.tokens
-        ? { ...existing.tokens }
-        : {},
-  };
-  const entry: DeviceAuthEntry = {
-    token: params.token,
-    role,
-    scopes: normalizeDeviceAuthScopes(params.scopes),
-    updatedAtMs: Date.now(),
-  };
-  next.tokens[role] = entry;
-  writeStore(filePath, next);
-  return entry;
+  return fileDeviceAuthTokens(params.env).save(params);
 }
 
 export function clearDeviceAuthToken(params: {
@@ -98,20 +70,5 @@ export function clearDeviceAuthToken(params: {
   role: string;
   env?: NodeJS.ProcessEnv;
 }): void {
-  const filePath = resolveDeviceAuthPath(params.env);
-  const store = readStore(filePath);
-  if (!store || store.deviceId !== params.deviceId) {
-    return;
-  }
-  const role = normalizeDeviceAuthRole(params.role);
-  if (!store.tokens[role]) {
-    return;
-  }
-  const next: DeviceAuthStore = {
-    version: 1,
-    deviceId: store.deviceId,
-    tokens: { ...store.tokens },
-  };
-  delete next.tokens[role];
-  writeStore(filePath, next);
+  fileDeviceAuthTokens(params.env).clear(params);
 }

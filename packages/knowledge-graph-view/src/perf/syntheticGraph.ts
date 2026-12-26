@@ -5,6 +5,7 @@
  * Seeded PRNG only: the same call always gives the same graph. Test-only code (not exported from the package).
  */
 
+import { mulberry32 } from '@builderforce/code/hash';
 import { OUTLINE_BADGE_KEYS } from '@seanhogg/builderforce-memory/knowledge';
 import type { Finding, GraphOutline, KEdge, KNode, KnowledgeGraph, NodeRef, OutlineFile } from '@seanhogg/builderforce-memory/knowledge';
 import { LAYER_ORDER } from '../surface/layers';
@@ -22,17 +23,6 @@ export const PERF_STATS = {
 export const PREFIX = 'src:perf::';
 const PARTITIONS = ['application', 'domain', 'entry', 'infrastructure', 'presentation']; // sorted, as an outline holds them
 const TOPS = ['Builderforce.ai', '.claude', '.vscode', ''] as const; // '' = a root-level area
-
-function rng(seed: number): () => number {
-    let a = seed >>> 0;
-    return () => {
-        a = (a + 0x6d2b79f5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
 
 const ref = (path: string): NodeRef => `${PREFIX}${path}` as NodeRef;
 const areaRef = (name: string): NodeRef => ref(`area/${name}`);
@@ -87,7 +77,7 @@ export interface PerfGraphOptions {
 export function buildPerfGraph(opts: PerfGraphOptions = {}): PerfGraph {
     const scale = opts.scale ?? 1;
     const P = buildStats(scale);
-    const r = rng(0x5eed);
+    const r = mulberry32(0x5eed);
 
     // Areas: 95 'other' (no layer), the rest spread over the layers as the real stations are.
     const layers: Array<string | undefined> = [];

@@ -1,6 +1,7 @@
 /**
  * rules/support/brackets.ts — every bracket pair of one source, from ONE stack pass, so a rule that asks for the
- * partner of many brackets stays linear (`matchClose` / `matchOpen` walk the text again for each one).
+ * partner of many brackets stays linear. `matchClose` / `matchOpen` walk the text again for each one, to its very end
+ * when nothing closes it: they are for a short fragment, never for a whole file.
  */
 
 import type { TextView } from './files.js';
@@ -34,3 +35,11 @@ export function bracketPairs(bare: string): BracketPairs {
 export function bracketsOf(view: TextView): BracketPairs {
     return view.memo('bracketPairs', () => bracketPairs(view.structure));
 }
+
+const bareBracketsOf = (view: TextView): BracketPairs => view.memo('bracketPairs:bare', () => bracketPairs(view.bare));
+
+/** The offset closing the opener at `open` in a view's `bare` text; -1 if unclosed. */
+export const closeOf = (view: TextView, open: number): number => bareBracketsOf(view)[open] ?? -1;
+
+/** The offset opening the closer at `close` in a view's `bare` text; -1 if none. */
+export const openOf = (view: TextView, close: number): number => bareBracketsOf(view)[close] ?? -1;

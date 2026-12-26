@@ -89,6 +89,18 @@ describe('model connections below the Manager role', () => {
     }
   });
 
+  it('regression: Save in an open OpenRouter drawer looks disabled once the role is lost', async () => {
+    perm.role = 'manager';
+    const view = render(<ProviderKeysSettings />);
+    fireEvent.click(await card('OpenRouter'));
+    fireEvent.click(await screen.findByRole('button', { name: 'providerKeys.openRouter.edit' }));
+    expect(button('providerKeys.save')).toHaveStyle({ opacity: '1' });
+    perm.role = 'developer';
+    view.rerender(<ProviderKeysSettings />);
+    expect(button('providerKeys.save')).toBeDisabled();
+    expect(button('providerKeys.save')).toHaveStyle({ opacity: '0.5' });
+  });
+
   it('regression: the precedence order is shown but cannot be changed', async () => {
     const setPriority = vi.spyOn(api.providerKeysApi, 'setPriority');
     render(<ProviderKeysSettings priorityOpen />);

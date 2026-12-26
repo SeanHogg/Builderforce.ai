@@ -340,35 +340,42 @@ function isTaskNotRunning(res: { stdout: string; stderr: string; code: number })
   return detail.includes("not running");
 }
 
-export async function stopScheduledTask({
-  stdout,
-  env,
-}: {
+type ScheduledTaskControl = {
   stdout: NodeJS.WritableStream;
   env?: Record<string, string | undefined>;
-}): Promise<void> {
+};
+
+/** Ends the running task; `failure` is unset when it ended or was not running. */
+async function endScheduledTask(
+  env: ScheduledTaskControl["env"],
+): Promise<{ taskName: string; failure?: Error }> {
   await assertSchtasksAvailable();
   const taskName = resolveTaskName(env ?? (process.env as Record<string, string | undefined>));
   const res = await execSchtasks(["/End", "/TN", taskName]);
   if (res.code !== 0 && !isTaskNotRunning(res)) {
-    throw new Error(`schtasks end failed: ${res.stderr || res.stdout}`.trim());
+    return { taskName, failure: schtasksError("end", res) };
+  }
+  return { taskName };
+}
+
+function schtasksError(action: string, res: { stdout: string; stderr: string }): Error {
+  return new Error(`schtasks ${action} failed: ${res.stderr || res.stdout}`.trim());
+}
+
+export async function stopScheduledTask({ stdout, env }: ScheduledTaskControl): Promise<void> {
+  const { taskName, failure } = await endScheduledTask(env);
+  if (failure) {
+    throw failure;
   }
   stdout.write(`${formatLine("Stopped Scheduled Task", taskName)}\n`);
 }
 
-export async function restartScheduledTask({
-  stdout,
-  env,
-}: {
-  stdout: NodeJS.WritableStream;
-  env?: Record<string, string | undefined>;
-}): Promise<void> {
-  await assertSchtasksAvailable();
-  const taskName = resolveTaskName(env ?? (process.env as Record<string, string | undefined>));
-  await execSchtasks(["/End", "/TN", taskName]);
+export async function restartScheduledTask({ stdout, env }: ScheduledTaskControl): Promise<void> {
+  // A failed end is not fatal here: the run below decides the outcome.
+  const { taskName } = await endScheduledTask(env);
   const res = await execSchtasks(["/Run", "/TN", taskName]);
   if (res.code !== 0) {
-    throw new Error(`schtasks run failed: ${res.stderr || res.stdout}`.trim());
+    throw schtasksError("run", res);
   }
   stdout.write(`${formatLine("Restarted Scheduled Task", taskName)}\n`);
 }

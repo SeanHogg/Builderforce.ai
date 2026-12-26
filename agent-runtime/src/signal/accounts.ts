@@ -1,4 +1,7 @@
-import { createAccountListHelpers } from "../channels/plugins/account-helpers.js";
+import {
+  createAccountConfigHelpers,
+  createAccountListHelpers,
+} from "../channels/plugins/account-helpers.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { SignalAccountConfig } from "../config/types.js";
 import { normalizeAccountId } from "../routing/session-key.js";
@@ -16,24 +19,7 @@ const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers("si
 export const listSignalAccountIds = listAccountIds;
 export const resolveDefaultSignalAccountId = resolveDefaultAccountId;
 
-function resolveAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): SignalAccountConfig | undefined {
-  const accounts = cfg.channels?.signal?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  return accounts[accountId] as SignalAccountConfig | undefined;
-}
-
-function mergeSignalAccountConfig(cfg: BuilderForceAgentsConfig, accountId: string): SignalAccountConfig {
-  const { accounts: _ignored, ...base } = (cfg.channels?.signal ?? {}) as SignalAccountConfig & {
-    accounts?: unknown;
-  };
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-  return { ...base, ...account };
-}
+const { mergeAccountConfig } = createAccountConfigHelpers<SignalAccountConfig>("signal");
 
 export function resolveSignalAccount(params: {
   cfg: BuilderForceAgentsConfig;
@@ -41,7 +27,7 @@ export function resolveSignalAccount(params: {
 }): ResolvedSignalAccount {
   const accountId = normalizeAccountId(params.accountId);
   const baseEnabled = params.cfg.channels?.signal?.enabled !== false;
-  const merged = mergeSignalAccountConfig(params.cfg, accountId);
+  const merged = mergeAccountConfig(params.cfg, accountId);
   const accountEnabled = merged.enabled !== false;
   const enabled = baseEnabled && accountEnabled;
   const host = merged.httpHost?.trim() || "127.0.0.1";

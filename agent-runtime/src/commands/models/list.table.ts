@@ -1,6 +1,7 @@
 import type { RuntimeEnv } from "../../runtime.js";
+import { truncateWithDots } from "../../shared/truncate-text.js";
 import { colorize, theme } from "../../terminal/theme.js";
-import { formatTag, isRich, pad, truncate } from "./list.format.js";
+import { formatTag, isRich, pad } from "./list.format.js";
 import type { ModelRow } from "./list.types.js";
 import { formatTokenK } from "./shared.js";
 
@@ -48,7 +49,7 @@ export function printModelTable(
   runtime.log(rich ? theme.heading(header) : header);
 
   for (const row of rows) {
-    const keyLabel = pad(truncate(row.key, MODEL_PAD), MODEL_PAD);
+    const keyLabel = pad(truncateWithDots(row.key, MODEL_PAD), MODEL_PAD);
     const inputLabel = pad(row.input || "-", INPUT_PAD);
     const ctxLabel = pad(formatTokenK(row.contextWindow), CTX_PAD);
     const localText = row.local === null ? "-" : row.local ? "yes" : "no";

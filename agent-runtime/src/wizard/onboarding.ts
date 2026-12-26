@@ -14,6 +14,7 @@ import {
   resolveGatewayPort,
   writeConfigFile,
 } from "../config/config.js";
+import { hasConfiguredModelOrAuth } from "../config/configured-model.js";
 import { readSharedEnvVar } from "../infra/env-file.js";
 import type { RuntimeEnv } from "../runtime.js";
 import { defaultRuntime } from "../runtime.js";
@@ -66,15 +67,6 @@ async function requireRiskAcknowledgement(params: {
   if (!ok) {
     throw new WizardCancelledError("risk not accepted");
   }
-}
-
-function hasConfiguredModelOrAuth(config: BuilderForceAgentsConfig): boolean {
-  const defaultsModel = config.agents?.defaults?.model;
-  const hasDefaultModel =
-    typeof defaultsModel?.primary === "string" && defaultsModel.primary.trim().length > 0;
-  const hasModelCatalog =
-    Boolean(config.models) && Object.keys(config.models as Record<string, unknown>).length > 0;
-  return hasDefaultModel || hasModelCatalog;
 }
 
 function hasConfiguredChannels(config: BuilderForceAgentsConfig): boolean {

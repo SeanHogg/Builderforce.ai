@@ -50,6 +50,7 @@ import { cloudRunCreditRouting, refreshRunCreditRouting } from './cloudAgent/run
 import { NO_PACK, taskOf } from './cloudTask';
 import { openingAnswer, type RunTask, ownerRunSystemPrompt, turnRole } from '@builderforce/agent-run';
 import { composeRunProvider } from './cloudAgent/runProvider';
+import { loadRunAdmission } from './cloudAgent/runAdmission';
 import { resolveRunWritePaths, runScopeInputs, scopeRunProvider } from './cloudAgent/runWritePaths';
 import { platformToolSchemasFor } from './cloudAdapterTools';
 import { seedWrittenHashes, type WrittenFileHashes } from './cloudAgent/writtenFileHashes';
@@ -168,9 +169,12 @@ export async function openCloudRunHost(
   // the caller did not set, exactly as the gateway route does.
   // Expanded by the strict-pin decision's input seam (`strictPinInputs`), so the on-prem dispatch decides over the same model.
   // Independent lookups. Issuing credentials still waits for the resolved write scope.
-  const [runModel, writePaths] = await Promise.all([
+  // The execution and its ticket are read once here; every later step that needs one of their columns takes this row.
+  const admitted = loadRunAdmission(db, tenantId, executionId);
+  const [runModel, writePaths, admission] = await Promise.all([
     resolveRunModel(env, db, tenantId, input.model),
-    resolveRunWritePaths(db, tenantId, executionId),
+    resolveRunWritePaths(db, tenantId, executionId, admitted),
+    admitted,
   ]);
   const { tenantModel } = runModel;
   // A cloud run cannot execute a device-only artifact (gguf, onnx, an adapter): refuse it typed, never run the plan default.
@@ -217,9 +221,9 @@ export async function openCloudRunHost(
   const [evermind, routing, loopCreds] = await Promise.all([
     resolveEvermindCodingPin(env, db, tenantId, effectiveModel),
     resume?.routing
-      ? refreshRunCreditRouting(env, tenantId, resume.routing, () => runSubmitterLimitsExempt(env, db, tenantId, executionId))
+      ? refreshRunCreditRouting(env, tenantId, resume.routing, () => runSubmitterLimitsExempt(env, db, tenantId, executionId, admission))
       // Admission records the submitter's TRUE exemption (one read per run; resumed ticks carry it).
-      : runSubmitterLimitsExempt(env, db, tenantId, executionId).then((limitsExempt) => resolveCloudRouting(env, tenantId, undefined, { limitsExempt })),
+      : runSubmitterLimitsExempt(env, db, tenantId, executionId, admission).then((limitsExempt) => resolveCloudRouting(env, tenantId, undefined, { limitsExempt })),
     resolveTenantLlmCredentials(env, tenantId),
   ]);
 
@@ -247,10 +251,10 @@ export async function openCloudRunHost(
   const [learned, prices, cost, tenantModels] = await Promise.all([
     resume || openingAnswer(task, NO_PACK)
       ? { actionType: 'other' as ActionType, actionStats: undefined }
-      : resolveLearnedRoutingInputs(env, db, { tenantId, projectId, taskRow }),
+      : resolveLearnedRoutingInputs(env, db, { tenantId, projectId, taskRow: { ...taskRow, actionType: admission.taskActionType } }),
     pricesForCall(env, runRole, opts.arcStage),
     openCostLoopSession({
-      env, db, tenantId, executionId, taskId: taskRow.id, meterExecutionId, plan: routing.effectivePlan, role: runRole,
+      env, db, tenantId, executionId, taskId: taskRow.id, meterExecutionId, plan: routing.effectivePlan, role: runRole, run: admission,
       ...(resume ? { resume } : {}),
       record: (toolName, category, detail, result) => recordCloudToolEvent(db, { tenantId, cloudAgentRef, executionId, toolName, category, detail, result }),
     }),

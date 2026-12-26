@@ -9,7 +9,8 @@
  */
 
 import type { DeltaRule, RuleFinding } from '../../contract.js';
-import { filePairs, isJsPath, isTestPath, matchClose, redact, squash, type TextView } from '../support/files.js';
+import { closeOf } from '../support/brackets.js';
+import { filePairs, isJsPath, isTestPath, redact, squash, type TextView } from '../support/files.js';
 import { heuristicFinding, ruleIdentity } from '../support/identity.js';
 import { routesOf } from '../support/routes.js';
 import { declarationsOf, topLevelArgs } from '../support/statements.js';
@@ -26,13 +27,13 @@ function contracts(view: TextView, guards: Readonly<Record<string, number>>): Ma
     for (const r of routesOf(view, guards)) {
         if (r.kind !== 'http-route') continue;
         const open = bare.indexOf('(', r.offset);
-        const close = open < 0 ? -1 : matchClose(bare, open);
+        const close = closeOf(view, open);
         if (close < 0) continue;
         const parts: string[] = [];
         for (const [from, to] of topLevelArgs(bare, open, close)) {
             const m = VALIDATOR.exec(code.slice(from, to));
             if (!m) continue;
-            const vOpen = bare.indexOf('(', from), vClose = matchClose(bare, vOpen);
+            const vOpen = bare.indexOf('(', from), vClose = closeOf(view, vOpen);
             const schemaArg = vClose < 0 ? undefined : topLevelArgs(bare, vOpen, vClose)[1];
             if (!schemaArg) continue;
             const schema = squash(code.slice(schemaArg[0], schemaArg[1]));

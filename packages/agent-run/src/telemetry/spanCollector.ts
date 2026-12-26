@@ -4,19 +4,21 @@
  * that CLOSES is also appended, as a {@link CompactSpan} (registry ids and numbers only), to `RunState.spans`. The list rides every
  * checkpoint (`checkpointSnapshot` copies it) and is delivered once, in the final outcome payload (`runTrace.ts`).
  *
- * - Bounded: past {@link MAX_TRACE_SPANS} a span is counted in `spansDropped`, never kept, and nothing throws.
+ * - Bounded: past {@link MAX_TRACE_SPANS} one span is counted in `spansDropped` for each that closes, and nothing throws. A stage
+ *   span that covers its whole stage takes the place of the latest operation kept, if there is one ({@link appendSpan}): a run in
+ *   one kernel loop closes its only `kernel` span last.
  * - Own spans only: a sub-agent that shares the sink emits under its own run id / depth and is not collected here.
  * - Measured hosts only: a sink with no `workflow` measures no spans (`beginWorkflowStage` is a no-op there), so the run carries
  *   no trace and reports it unmeasured. The sink is returned unchanged in that case.
  * - Spans that close before the state exists (`route`, `start`) wait in a small buffer until {@link SpanCollection.attach}.
  * - ONE trace on every host: the settle of a tick that does NOT end the run (a yield, a pause, a resumable exception) is never
- *   collected. A durable host saves its checkpoint before that settle's spans close, so they could never ride its trace; an
- *   in-process host drops them here too, by the same rule ({@link openSettle} / {@link decideSettle} / {@link closeSettle}). Nor is
+ *   collected. A durable host saves its checkpoint before that settle's spans close, so they could never ride its trace; a host
+ *   that continues the live state (a pause answered in place) drops them here too, by the same rule ({@link openSettle} / {@link decideSettle} / {@link closeSettle}). Nor is
  *   anything that closes after such a settle and before the next tick begins (the state is marked between ticks).
  */
 import { MAX_TRACE_SPANS, compactSpansOf, type CompactSpan } from '@builderforce/learned-routing';
 import type { EventSink, RunState } from '../contract.js';
-import { isModelSpan } from './workflowRegistry.js';
+import { isModelSpan, operationScopeOf } from './workflowRegistry.js';
 import { workflowDepthOf, type WorkflowMetric, type WorkflowScope } from './workflowMetrics.js';
 
 export interface SpanCollection {
@@ -24,9 +26,10 @@ export interface SpanCollection {
   events: EventSink;
   /**
    * A tick begins (`runTick`, on every host): what closes from here on is that tick's, so the between-ticks mark a non-terminal
-   * settle left on the live state is cleared. The first tick after {@link attach} is the attaching invocation's own; every later
-   * tick of the same live state (an in-process host continuing it, with no second `prepareAgent`) counts one more invocation, as a
-   * durable host's re-entry for that tick does, so a per-invocation stage (`kernel`) is held to the same count on both hosts.
+   * settle left on the live state is cleared. A run whose store keeps nothing takes all its steps in one tick; one on a durable store
+   * takes a tick per step (`openRun`). The first tick after {@link attach} is the attaching invocation's own; every later tick of the
+   * same live state (with no second `prepareAgent`) counts one more invocation, as a re-entry in a new process does, so a
+   * per-invocation stage (`kernel`) is held to one span per tick wherever the ticks ran.
    */
   tick(): void;
   /**
@@ -46,7 +49,7 @@ export function compactSpanFrom(metric: WorkflowMetric, origin: number): Compact
 }
 
 /**
- * The span lists this module built (and so already holds valid, capped): an in-process tick's live list is re-bound as it is,
+ * The span lists this module built (and so already holds valid, capped): a live state's own list is re-bound as it is,
  * and only a list that came back through a store (JSON, a structured clone) is validated again at attach.
  */
 const builtLists = new WeakSet<CompactSpan[]>();
@@ -57,11 +60,27 @@ function builtList(spans: CompactSpan[] = []): CompactSpan[] {
   return spans;
 }
 
-/** Append one span to the run's list, or count it dropped once the list is full. Never throws. */
+/** A stage's own span that closes once per run or per invocation: it covers the operations inside it, and closes after them. */
+function coversItsStage(span: CompactSpan): boolean {
+  if (span.op) return false;
+  const per = operationScopeOf(span.stage);
+  return per === 'run' || per === 'invocation';
+}
+
+/**
+ * Append one span to the run's list. Once the list is full one span is counted dropped: this one, or, when it covers its stage, the
+ * latest operation kept, whose place it takes. Never throws.
+ */
 export function appendSpan(target: RunState, span: CompactSpan): void {
   const spans = target.spans ?? (target.spans = builtList());
-  if (spans.length < MAX_TRACE_SPANS) spans.push(span);
-  else target.spansDropped = (target.spansDropped ?? 0) + 1;
+  if (spans.length < MAX_TRACE_SPANS) { spans.push(span); return; }
+  target.spansDropped = (target.spansDropped ?? 0) + 1;
+  if (!coversItsStage(span)) return;
+  let operation = spans.length - 1;
+  while (operation >= 0 && !spans[operation]!.op) operation -= 1;
+  if (operation < 0) return;
+  spans.splice(operation, 1);
+  spans.push(span);
 }
 
 /**

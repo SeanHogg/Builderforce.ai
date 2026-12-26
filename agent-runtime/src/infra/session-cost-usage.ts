@@ -9,6 +9,7 @@ import {
   resolveSessionTranscriptsDirForAgent,
 } from "../config/sessions/paths.js";
 import type { SessionEntry } from "../config/sessions/types.js";
+import { emptyUsageTotals } from "../shared/usage-totals.js";
 import { countToolResults, extractToolCallNames } from "../utils/transcript-tools.js";
 import { estimateUsageCost, resolveModelCostConfig } from "../utils/usage-format.js";
 import type {
@@ -50,20 +51,6 @@ export type {
   SessionUsageTimePoint,
   SessionUsageTimeSeries,
 } from "./session-cost-usage.types.js";
-
-const emptyTotals = (): CostUsageTotals => ({
-  input: 0,
-  output: 0,
-  cacheRead: 0,
-  cacheWrite: 0,
-  totalTokens: 0,
-  totalCost: 0,
-  inputCost: 0,
-  outputCost: 0,
-  cacheReadCost: 0,
-  cacheWriteCost: 0,
-  missingCostEntries: 0,
-});
 
 const toFiniteNumber = (value: unknown): number | undefined => {
   if (typeof value !== "number") {
@@ -343,7 +330,7 @@ export async function loadCostUsageSummary(params?: {
   }
 
   const dailyMap = new Map<string, CostUsageTotals>();
-  const totals = emptyTotals();
+  const totals = emptyUsageTotals();
 
   const sessionsDir = resolveSessionTranscriptsDirForAgent(params?.agentId);
   const entries = await fs.promises.readdir(sessionsDir, { withFileTypes: true }).catch(() => []);
@@ -377,7 +364,7 @@ export async function loadCostUsageSummary(params?: {
           return;
         }
         const dayKey = formatDayKey(entry.timestamp ?? now);
-        const bucket = dailyMap.get(dayKey) ?? emptyTotals();
+        const bucket = dailyMap.get(dayKey) ?? emptyUsageTotals();
         applyUsageTotals(bucket, entry.usage);
         if (entry.costBreakdown?.total !== undefined) {
           applyCostBreakdown(bucket, entry.costBreakdown);
@@ -513,7 +500,7 @@ export async function loadSessionCostSummary(params: {
     return null;
   }
 
-  const totals = emptyTotals();
+  const totals = emptyUsageTotals();
   let firstActivity: number | undefined;
   let lastActivity: number | undefined;
   const activityDatesSet = new Set<string>();
@@ -691,7 +678,7 @@ export async function loadSessionCostSummary(params: {
             provider: entry.provider,
             model: entry.model,
             count: 0,
-            totals: emptyTotals(),
+            totals: emptyUsageTotals(),
           } as SessionModelUsage);
         existing.count += 1;
         applyUsageTotals(existing.totals, entry.usage);

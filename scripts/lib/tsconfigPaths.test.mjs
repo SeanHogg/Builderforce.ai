@@ -1,6 +1,6 @@
 /** `extends` handling in tsconfigPaths.mjs (plain node:test; registered in frontend/scripts/checks.manifest.mjs). */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
@@ -129,6 +129,128 @@ test('regression: a config that cannot be read is not reported as bad JSON', () 
     assert.match(refused['app/tsconfig.json'][1], /^could not be read: EISDIR/);
     assert.deepEqual(refused['nil/tsconfig.json'], ['nil/tsconfig.json', 'does not hold a JSON object']);
     assert.throws(() => readTsconfig(join(tmp, 'gone.json')), (error) => /^could not be read: ENOENT/.test(error.reason));
+  });
+});
+
+/** `readTsconfig` of `app/tsconfig.json`, its files named relative to the tree. */
+function readApp(tmp) {
+  const names = (files) => files.map((file) => toPosix(relative(realpathSync(tmp), file)));
+  const config = readTsconfig(join(realpathSync(tmp), 'app', 'tsconfig.json'));
+  return { ...config, configFiles: names(config.configFiles), missingConfigs: names(config.missingConfigs) };
+}
+
+const paths = (target) => ({ compilerOptions: { paths: { '@x/a': [target] } } });
+
+test('regression: of several extended configs the later one wins, and each one\'s paths stay relative to itself', () => {
+  withTree({
+    'app/tsconfig.json': JSON.stringify({ extends: ['../one/base', '../two/base.json'], compilerOptions: { target: 'own' } }),
+    'one/base.json': JSON.stringify({ ...paths('./one.ts'), include: ['src'] }),
+    'two/base.json': JSON.stringify({ compilerOptions: { ...paths('./two.ts').compilerOptions, target: 'two' } }),
+  }, (tmp) => {
+    const config = readApp(tmp);
+    assert.deepEqual(config.compilerOptions, { paths: { '@x/a': ['../two/two.ts'] }, target: 'own' });
+    assert.deepEqual(config.include, ['../one/src'], 'what the later one does not say comes from the earlier');
+    assert.deepEqual(config.configFiles, ['app/tsconfig.json', 'one/base.json', 'two/base.json']);
+  });
+});
+
+test('regression: a config two extended ones share counts for each of them', () => {
+  const extending = (more) => JSON.stringify({ extends: './base.json', ...more });
+  withTree({
+    'app/tsconfig.json': JSON.stringify({ extends: ['./one.json', './two.json'] }),
+    'app/one.json': extending(paths('./one.ts')),
+    'app/two.json': extending({}),
+    'app/base.json': JSON.stringify(paths('./base.ts')),
+  }, (tmp) => {
+    const config = readApp(tmp);
+    assert.deepEqual(config.compilerOptions.paths, { '@x/a': ['./base.ts'] }, 'two.json has it from base.json, and comes last');
+    assert.equal(config.configFiles.filter((file) => file === 'app/base.json').length, 1);
+  });
+});
+
+test('regression: a config in a package is found as tsc finds it, from the config that extends it', () => {
+  withTree({
+    'app/tsconfig.json': JSON.stringify({
+      extends: ['@scope/base', 'field', 'plain/configs/strict', 'plain/configs/strict.json', 'exporting/configs/strict'],
+    }),
+    'node_modules/@scope/base/package.json': '{}',
+    'node_modules/@scope/base/tsconfig.json': JSON.stringify({ extends: 'nested/tsconfig.json', ...paths('./types.d.ts') }),
+    'node_modules/@scope/base/node_modules/nested/package.json': '{}',
+    'node_modules/@scope/base/node_modules/nested/tsconfig.json': '{}',
+    'node_modules/field/package.json': JSON.stringify({ main: 'index.js', tsconfig: './shared.json' }),
+    'node_modules/field/index.js': '',
+    'node_modules/field/shared.json': '{}',
+    'node_modules/plain/package.json': '{}',
+    'node_modules/plain/configs/strict.js': '',
+    'node_modules/plain/configs/strict.json': '{}',
+    'node_modules/exporting/package.json': JSON.stringify({ exports: { './configs/*': './internal/*.json' } }),
+    'node_modules/exporting/internal/strict.json': '{}',
+  }, (tmp) => {
+    const config = readApp(tmp);
+    assert.deepEqual(config.configFiles, [
+      'app/tsconfig.json', 'node_modules/@scope/base/tsconfig.json', 'node_modules/@scope/base/node_modules/nested/tsconfig.json',
+      'node_modules/field/shared.json', 'node_modules/plain/configs/strict.json', 'node_modules/exporting/internal/strict.json',
+    ]);
+    assert.deepEqual(config.compilerOptions.paths, { '@x/a': ['../node_modules/@scope/base/types.d.ts'] });
+    assert.deepEqual(config.unresolvedExtends, []);
+  });
+});
+
+test('regression: an extended config that is not there is named, whichever config extends it', () => {
+  withTree({
+    'app/tsconfig.json': JSON.stringify({ extends: ['./gone', './mid.json'] }),
+    'app/mid.json': JSON.stringify({ extends: ['../gone.json', 'no-such-package/tsconfig.json', 'hidden/secret.json', 'hidden/open'] }),
+    'node_modules/hidden/package.json': JSON.stringify({ exports: { './open.json': './open.json' } }),
+    'node_modules/hidden/secret.json': '{}',
+    'node_modules/hidden/open.json': '{}', // exported with its extension only, and tsc adds none to an exported path
+  }, (tmp) => {
+    const config = readApp(tmp);
+    assert.deepEqual(config.missingConfigs, ['app/gone', 'app/gone.json', 'gone.json']);
+    assert.deepEqual(config.unresolvedExtends.map(({ file, spec }) => [toPosix(relative(realpathSync(tmp), file)), spec]), [
+      ['app/mid.json', 'no-such-package/tsconfig.json'], ['app/mid.json', 'hidden/secret.json'], ['app/mid.json', 'hidden/open'],
+    ]);
+  });
+});
+
+test('regression: a directory of the extended name is not where the missing config would be', () => {
+  withTree({ 'app/tsconfig.json': JSON.stringify({ extends: './configs' }), 'app/configs/readme': '' }, (tmp) => {
+    assert.deepEqual(readApp(tmp).missingConfigs, ['app/configs.json']);
+  });
+});
+
+test('regression: a package manifest that cannot be read leaves the config unresolved, with the reason, and is reported', (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
+  withTree({
+    'app/tsconfig.json': JSON.stringify({ extends: 'half/tsconfig.json', ...paths('./own.ts') }),
+    'node_modules/half/package.json': '{ "name": "ha',
+    'node_modules/half/tsconfig.json': '{}',
+  }, (tmp) => {
+    const [unresolved, ...others] = readApp(tmp).unresolvedExtends;
+    assert.deepEqual(others, []);
+    assert.equal(unresolved.spec, 'half/tsconfig.json');
+    assert.match(unresolved.reason, /half[\\/]package\.json is not valid JSON: /);
+
+    assert.deepEqual(findTsconfigProjects(tmp).map((project) => project.paths), [paths('./own.ts').compilerOptions.paths]);
+    assert.equal(errors.mock.callCount(), 1);
+    assert.match(errors.mock.calls[0].arguments[0], /app[\\/]tsconfig\.json extends "half\/tsconfig\.json".*package\.json is not valid JSON: /);
+  });
+});
+
+test('a manifest of the repo itself that cannot be read still throws, though node_modules links to it', () => {
+  withTree({
+    'app/tsconfig.json': JSON.stringify({ extends: 'own/tsconfig.json' }),
+    'packages/own/package.json': '{ nope',
+    'packages/own/tsconfig.json': '{}',
+    'node_modules/readme': '',
+  }, (tmp) => {
+    symlinkSync(join(tmp, 'packages', 'own'), join(tmp, 'node_modules', 'own'), 'junction');
+    assert.throws(() => readTsconfig(join(tmp, 'app', 'tsconfig.json')), (error) => /^is not valid JSON: /.test(error.reason));
+  });
+});
+
+test('configs that extend each other end the chain', () => {
+  withTree({ 'app/tsconfig.json': JSON.stringify({ extends: './b.json' }), 'app/b.json': JSON.stringify({ extends: './tsconfig.json', ...paths('./b.ts') }) }, (tmp) => {
+    assert.deepEqual(readTsconfig(join(tmp, 'app', 'tsconfig.json')).compilerOptions.paths, { '@x/a': ['./b.ts'] });
   });
 });
 

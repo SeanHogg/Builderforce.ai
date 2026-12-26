@@ -12,7 +12,7 @@ import type { ResolvedArtifacts } from '../../domain/shared/types';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { agentHosts } from '../../infrastructure/database/schema';
-import { agentHostOnlineCondition } from '../../infrastructure/database/agentHostOnline';
+import { hostIdsAllowedFor } from '../llm/egressHosts';
 import type { AgentHostRelayDO } from '../../infrastructure/relay/AgentHostRelayDO';
 import type { HostDispatchFrameType } from '@builderforce/agent-tools';
 
@@ -87,7 +87,13 @@ export async function withdrawFromAgentHost(env: DispatchEnv, agentHostId: numbe
   });
 }
 
-export async function getDispatchTargets(db: Db, tenantId: number, assignedAgentHostId?: number | null): Promise<number[]> {
+/**
+ * The hosts a run goes to: the pinned one, whoever registered it, because someone chose it by name;
+ * with none pinned, every online host `submittedBy` may use (`hostIdsAllowedFor`).
+ */
+export async function getDispatchTargets(
+  db: Db, tenantId: number, assignedAgentHostId?: number | null, submittedBy: string | null = null,
+): Promise<number[]> {
   if (assignedAgentHostId != null) {
     const [row] = await db
       .select({ id: agentHosts.id })
@@ -101,16 +107,7 @@ export async function getDispatchTargets(db: Db, tenantId: number, assignedAgent
     return row ? [row.id] : [];
   }
 
-  const rows = await db
-    .select({ id: agentHosts.id })
-    .from(agentHosts)
-    .where(
-      and(
-        eq(agentHosts.tenantId, tenantId),
-        agentHostOnlineCondition(),
-      ),
-    );
-  return rows.map((row) => row.id);
+  return hostIdsAllowedFor(db, tenantId, submittedBy);
 }
 
 /**

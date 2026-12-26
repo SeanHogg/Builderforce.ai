@@ -27,6 +27,7 @@
     "finish:close_out": "packages/brain-embedded/src/runStore/deterministicFinish.ts",
     "finish:verified_reply": "packages/agent-run/src/kernelHooks.ts",
     "settle": "packages/agent-run/src/runSettle.ts",
+    "stepBoundary": "packages/agent-run/src/openRun.ts",
     "grade": "packages/agent-run/src/telemetry/outcomeRow.ts",
     "outcome": "packages/agent-run/src/runSettle.ts",
     "outcome:answered_prefetch": "packages/agent-run/src/policy/context/openingAnswer.ts",

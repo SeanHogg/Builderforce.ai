@@ -29,7 +29,8 @@ export const SYNC_EVENT_RETENTION_DAYS = 90;
 export const DEPENDENCY_UNRESOLVABLE = 'dependency_unresolvable';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const HOLD_MAX_AGE_MS = 7 * DAY_MS;
+/** How long any hold but a `dependency_pending` one lasts: the server's, and an outgoing screen's (`outgoingScreen.ts`). */
+export const HOLD_MAX_AGE_MS = 7 * DAY_MS;
 const DEPENDENCY_PENDING_MAX_AGE_MS = SYNC_EVENT_RETENTION_DAYS * DAY_MS;
 
 /**

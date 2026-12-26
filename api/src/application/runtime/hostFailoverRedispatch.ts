@@ -2,11 +2,10 @@
  * PRD 39 §4b — the reaper's fleet-failover re-dispatch of a stranded self-hosted run
  * onto another online host in its tenant, and the reason recorded when it is refused.
  */
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import { siblingDatabase, type Db } from '../../infrastructure/database/connection';
-import { agentHosts } from '../../infrastructure/database/schema';
-import { agentHostOnlineCondition } from '../../infrastructure/database/agentHostOnline';
+import { hostIdsAllowedFor } from '../llm/egressHosts';
 import { asAgentHostId, asExecutionId, asTenantId } from '../../domain/shared/types';
 import type { ExecutionRepository } from '../../infrastructure/repositories/ExecutionRepository';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
@@ -60,13 +59,12 @@ export async function redispatchHostRun(env: Env, db: Db, executionRepo: Executi
     return false;
   }
 
-  // Failover target: another ONLINE host in the SAME tenant, never the dead one —
-  // `dispatchCloudRun` finds online hosts through `agentHostOnlineCondition`; reusing it
-  // keeps "online" meaning the same thing everywhere.
+  // Failover target: another ONLINE host in the SAME tenant, never the dead one, that the
+  // run's submitter may use — nobody named it, so the broadcast's rule applies.
   const deadHostId = row.agent_host_id;
-  const target = await pickFailoverHost(db, row.tenant_id, deadHostId);
-  if (target == null) {
-    failoverRefusals.set(row.id, hostFailoverUnsafeReason(deadHostId == null ? 'the run has no host to fail over from' : 'no other host in the tenant is online'));
+  const [target] = await hostIdsAllowedFor(db, row.tenant_id, row.submitted_by, { except: deadHostId, limit: 1 });
+  if (target === undefined) {
+    failoverRefusals.set(row.id, hostFailoverUnsafeReason(deadHostId == null ? 'the run has no host to fail over from' : 'no other host that may take this run is online'));
     return false;
   }
 
@@ -103,22 +101,6 @@ export async function redispatchHostRun(env: Env, db: Db, executionRepo: Executi
     } } });
   }
   return true;
-}
-
-/** Another ONLINE host in the tenant (never the dead one), via the shared predicate. */
-async function pickFailoverHost(db: Db, tenantId: number, deadHostId: number | null): Promise<number | null> {
-  const rows = await db
-    .select({ id: agentHosts.id })
-    .from(agentHosts)
-    .where(
-      and(
-        eq(agentHosts.tenantId, tenantId),
-        agentHostOnlineCondition(),
-        deadHostId == null ? undefined : ne(agentHosts.id, deadHostId),
-      ),
-    )
-    .limit(1);
-  return rows[0]?.id ?? null;
 }
 
 /** The relay frame that offers a stranded run to its failover host (task context joined). */

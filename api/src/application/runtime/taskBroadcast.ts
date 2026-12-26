@@ -1,5 +1,6 @@
 /**
- * taskBroadcast — fan a submitted run out to every connected host in the tenant (`POST /tasks/:taskId/broadcast`).
+ * taskBroadcast — fan a submitted run out to the tenant's connected hosts (`POST /tasks/:taskId/broadcast`): the ones a
+ * manager registered and the submitter's own.
  *
  * The broadcast is a host delivery like any other, so its payload goes through THE strict-pin decision first
  * (`strictPinnedPayload`, D4): a caller's `modelStrict` never reaches a host — the server drops it and decides again, exactly
@@ -56,7 +57,7 @@ export async function broadcastTaskFor(db: Db, tenantId: number, taskId: number,
   return refusal ? { ok: false as const, status: 409 as const, refusal } : { ok: true as const, task };
 }
 
-/** Deliver the run to every connected host, its payload carrying the server's strict-pin decision. */
+/** Deliver the run to every connected host its submitter may use, its payload carrying the server's strict-pin decision. */
 export async function broadcastTaskToHosts(
   env: Env,
   db: Db,
@@ -65,11 +66,13 @@ export async function broadcastTaskToHosts(
     execution: SubmittedExecution;
     /** The caller's payload — only the fallback for the one `submit` stored (`storedPayloadOf`). */
     payload: string | undefined;
+    /** Who broadcast it: the run goes to trusted hosts and to this person's own. */
+    submittedBy?: string | null;
     task: Pick<ExecutionTaskRow, 'id' | 'title' | 'description'>;
   },
 ): Promise<BroadcastDelivery[]> {
   const [targets, payload] = await Promise.all([
-    getDispatchTargets(db, tenantId, null),
+    getDispatchTargets(db, tenantId, null, run.submittedBy),
     strictPinnedPayload(env, db, tenantId, storedPayloadOf(run.execution, run.payload)),
   ]);
   const message: DispatchMessage = {

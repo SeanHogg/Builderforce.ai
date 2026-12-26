@@ -58,85 +58,66 @@ function resolveSystemPathDirs(platform: NodeJS.Platform): string[] {
   return [];
 }
 
+type VersionManagerLayout = {
+  /** Bin directory below NVM_DIR; unset when NVM_DIR itself goes on the PATH. */
+  nvmSubdir?: string;
+  /** Bin directory below FNM_DIR. */
+  fnmSubdir: string;
+  /** Default install locations of version managers, relative to the home directory. */
+  homeDirs: string[];
+};
+
+const VERSION_MANAGER_LAYOUTS: Partial<Record<NodeJS.Platform, VersionManagerLayout>> = {
+  darwin: {
+    // nvm has no stable default path on macOS: it relies on NVM_DIR and the user's shell config.
+    fnmSubdir: "aliases/default/bin",
+    homeDirs: [
+      "Library/Application Support/fnm/aliases/default/bin", // fnm default
+      ".fnm/aliases/default/bin", // fnm if customized to ~/.fnm
+      "Library/pnpm", // pnpm default
+      ".local/share/pnpm", // pnpm XDG fallback
+    ],
+  },
+  linux: {
+    nvmSubdir: "current/bin",
+    fnmSubdir: "current/bin",
+    homeDirs: [
+      ".nvm/current/bin", // nvm with current symlink
+      ".fnm/current/bin", // fnm
+      ".local/share/pnpm", // pnpm global bin
+    ],
+  },
+};
+
 /**
- * Resolve common user bin directories for macOS.
- * These are paths where npm global installs and node version managers typically place binaries.
- *
- * Key differences from Linux:
- * - fnm: macOS uses ~/Library/Application Support/fnm (not ~/.local/share/fnm)
- * - pnpm: macOS uses ~/Library/pnpm (not ~/.local/share/pnpm)
+ * Common user bin directories of a platform: where npm global installs and node version managers
+ * typically place binaries. Env-configured roots come before the defaults.
  */
-export function resolveDarwinUserBinDirs(
+function resolveUserBinDirs(
+  platform: NodeJS.Platform,
   home: string | undefined,
   env?: Record<string, string | undefined>,
 ): string[] {
-  if (!home) {
+  const layout = VERSION_MANAGER_LAYOUTS[platform];
+  if (!home || !layout) {
     return [];
   }
 
   const dirs: string[] = [];
-
-  // Env-configured bin roots (override defaults when present).
-  // Note: FNM_DIR on macOS defaults to ~/Library/Application Support/fnm
-  // Note: PNPM_HOME on macOS defaults to ~/Library/pnpm
-  addNonEmptyDir(dirs, env?.PNPM_HOME);
-  addNonEmptyDir(dirs, appendSubdir(env?.NPM_CONFIG_PREFIX, "bin"));
-  addNonEmptyDir(dirs, appendSubdir(env?.BUN_INSTALL, "bin"));
-  addNonEmptyDir(dirs, appendSubdir(env?.VOLTA_HOME, "bin"));
-  addNonEmptyDir(dirs, appendSubdir(env?.ASDF_DATA_DIR, "shims"));
-  // nvm: no stable default path, relies on env or user's shell config
-  // User must set NVM_DIR and source nvm.sh for it to work
-  addNonEmptyDir(dirs, env?.NVM_DIR);
-  // fnm: use aliases/default (not current)
-  addNonEmptyDir(dirs, appendSubdir(env?.FNM_DIR, "aliases/default/bin"));
   // pnpm: binary is directly in PNPM_HOME (not in bin subdirectory)
-
-  // Common user bin directories
-  addCommonUserBinDirs(dirs, home);
-
-  // Node version managers - macOS specific paths
-  // nvm: no stable default path, depends on user's shell configuration
-  // fnm: macOS default is ~/Library/Application Support/fnm, not ~/.fnm
-  dirs.push(`${home}/Library/Application Support/fnm/aliases/default/bin`); // fnm default
-  dirs.push(`${home}/.fnm/aliases/default/bin`); // fnm if customized to ~/.fnm
-  // pnpm: macOS default is ~/Library/pnpm, not ~/.local/share/pnpm
-  dirs.push(`${home}/Library/pnpm`); // pnpm default
-  dirs.push(`${home}/.local/share/pnpm`); // pnpm XDG fallback
-
-  return dirs;
-}
-
-/**
- * Resolve common user bin directories for Linux.
- * These are paths where npm global installs and node version managers typically place binaries.
- */
-export function resolveLinuxUserBinDirs(
-  home: string | undefined,
-  env?: Record<string, string | undefined>,
-): string[] {
-  if (!home) {
-    return [];
-  }
-
-  const dirs: string[] = [];
-
-  // Env-configured bin roots (override defaults when present).
   addNonEmptyDir(dirs, env?.PNPM_HOME);
   addNonEmptyDir(dirs, appendSubdir(env?.NPM_CONFIG_PREFIX, "bin"));
   addNonEmptyDir(dirs, appendSubdir(env?.BUN_INSTALL, "bin"));
   addNonEmptyDir(dirs, appendSubdir(env?.VOLTA_HOME, "bin"));
   addNonEmptyDir(dirs, appendSubdir(env?.ASDF_DATA_DIR, "shims"));
-  addNonEmptyDir(dirs, appendSubdir(env?.NVM_DIR, "current/bin"));
-  addNonEmptyDir(dirs, appendSubdir(env?.FNM_DIR, "current/bin"));
+  addNonEmptyDir(
+    dirs,
+    layout.nvmSubdir ? appendSubdir(env?.NVM_DIR, layout.nvmSubdir) : env?.NVM_DIR,
+  );
+  addNonEmptyDir(dirs, appendSubdir(env?.FNM_DIR, layout.fnmSubdir));
 
-  // Common user bin directories
   addCommonUserBinDirs(dirs, home);
-
-  // Node version managers
-  dirs.push(`${home}/.nvm/current/bin`); // nvm with current symlink
-  dirs.push(`${home}/.fnm/current/bin`); // fnm
-  dirs.push(`${home}/.local/share/pnpm`); // pnpm global bin
-
+  dirs.push(...layout.homeDirs.map((dir) => `${home}/${dir}`));
   return dirs;
 }
 
@@ -151,12 +132,7 @@ export function getMinimalServicePathParts(options: MinimalServicePathOptions = 
   const systemDirs = resolveSystemPathDirs(platform);
 
   // Add user bin directories for version managers (npm global, nvm, fnm, volta, etc.)
-  const userDirs =
-    platform === "linux"
-      ? resolveLinuxUserBinDirs(options.home, options.env)
-      : platform === "darwin"
-        ? resolveDarwinUserBinDirs(options.home, options.env)
-        : [];
+  const userDirs = resolveUserBinDirs(platform, options.home, options.env);
 
   const add = (dir: string) => {
     if (!dir) {

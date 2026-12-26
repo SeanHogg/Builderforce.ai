@@ -1,24 +1,14 @@
+import { getBrowserJson, postBrowserJson } from "./client-actions-request.js";
 import type { BrowserActionOk, BrowserActionTargetOk } from "./client-actions-types.js";
-import { buildProfileQuery, withBaseUrl } from "./client-actions-url.js";
-import { fetchBrowserJson } from "./client-fetch.js";
 
 export async function browserCookies(
   baseUrl: string | undefined,
   opts: { targetId?: string; profile?: string } = {},
 ): Promise<{ ok: true; targetId: string; cookies: unknown[] }> {
-  const q = new URLSearchParams();
-  if (opts.targetId) {
-    q.set("targetId", opts.targetId);
-  }
-  if (opts.profile) {
-    q.set("profile", opts.profile);
-  }
-  const suffix = q.toString() ? `?${q.toString()}` : "";
-  return await fetchBrowserJson<{
-    ok: true;
-    targetId: string;
-    cookies: unknown[];
-  }>(withBaseUrl(baseUrl, `/cookies${suffix}`), { timeoutMs: 20000 });
+  return await getBrowserJson(baseUrl, "/cookies", {
+    targetId: opts.targetId,
+    profile: opts.profile,
+  });
 }
 
 export async function browserCookiesSet(
@@ -29,26 +19,16 @@ export async function browserCookiesSet(
     profile?: string;
   },
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(withBaseUrl(baseUrl, `/cookies/set${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetId: opts.targetId, cookie: opts.cookie }),
-    timeoutMs: 20000,
-  });
+  const { targetId, cookie, profile } = opts;
+  return await postBrowserJson(baseUrl, "/cookies/set", { targetId, cookie }, { profile });
 }
 
 export async function browserCookiesClear(
   baseUrl: string | undefined,
   opts: { targetId?: string; profile?: string } = {},
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(withBaseUrl(baseUrl, `/cookies/clear${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetId: opts.targetId }),
-    timeoutMs: 20000,
-  });
+  const { targetId, profile } = opts;
+  return await postBrowserJson(baseUrl, "/cookies/clear", { targetId }, { profile });
 }
 
 export async function browserStorageGet(
@@ -60,22 +40,11 @@ export async function browserStorageGet(
     profile?: string;
   },
 ): Promise<{ ok: true; targetId: string; values: Record<string, string> }> {
-  const q = new URLSearchParams();
-  if (opts.targetId) {
-    q.set("targetId", opts.targetId);
-  }
-  if (opts.key) {
-    q.set("key", opts.key);
-  }
-  if (opts.profile) {
-    q.set("profile", opts.profile);
-  }
-  const suffix = q.toString() ? `?${q.toString()}` : "";
-  return await fetchBrowserJson<{
-    ok: true;
-    targetId: string;
-    values: Record<string, string>;
-  }>(withBaseUrl(baseUrl, `/storage/${opts.kind}${suffix}`), { timeoutMs: 20000 });
+  return await getBrowserJson(baseUrl, `/storage/${opts.kind}`, {
+    targetId: opts.targetId,
+    key: opts.key,
+    profile: opts.profile,
+  });
 }
 
 export async function browserStorageSet(
@@ -88,19 +57,12 @@ export async function browserStorageSet(
     profile?: string;
   },
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(
-    withBaseUrl(baseUrl, `/storage/${opts.kind}/set${q}`),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        targetId: opts.targetId,
-        key: opts.key,
-        value: opts.value,
-      }),
-      timeoutMs: 20000,
-    },
+  const { targetId, key, value, profile } = opts;
+  return await postBrowserJson(
+    baseUrl,
+    `/storage/${opts.kind}/set`,
+    { targetId, key, value },
+    { profile },
   );
 }
 
@@ -108,29 +70,16 @@ export async function browserStorageClear(
   baseUrl: string | undefined,
   opts: { kind: "local" | "session"; targetId?: string; profile?: string },
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(
-    withBaseUrl(baseUrl, `/storage/${opts.kind}/clear${q}`),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetId: opts.targetId }),
-      timeoutMs: 20000,
-    },
-  );
+  const { kind, targetId, profile } = opts;
+  return await postBrowserJson(baseUrl, `/storage/${kind}/clear`, { targetId }, { profile });
 }
 
 export async function browserSetOffline(
   baseUrl: string | undefined,
   opts: { offline: boolean; targetId?: string; profile?: string },
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(withBaseUrl(baseUrl, `/set/offline${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetId: opts.targetId, offline: opts.offline }),
-    timeoutMs: 20000,
-  });
+  const { targetId, offline, profile } = opts;
+  return await postBrowserJson(baseUrl, "/set/offline", { targetId, offline }, { profile });
 }
 
 export async function browserSetHeaders(
@@ -141,13 +90,8 @@ export async function browserSetHeaders(
     profile?: string;
   },
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(withBaseUrl(baseUrl, `/set/headers${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetId: opts.targetId, headers: opts.headers }),
-    timeoutMs: 20000,
-  });
+  const { targetId, headers, profile } = opts;
+  return await postBrowserJson(baseUrl, "/set/headers", { targetId, headers }, { profile });
 }
 
 export async function browserSetHttpCredentials(
@@ -160,20 +104,12 @@ export async function browserSetHttpCredentials(
     profile?: string;
   } = {},
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(
-    withBaseUrl(baseUrl, `/set/credentials${q}`),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        targetId: opts.targetId,
-        username: opts.username,
-        password: opts.password,
-        clear: opts.clear,
-      }),
-      timeoutMs: 20000,
-    },
+  const { targetId, username, password, clear, profile } = opts;
+  return await postBrowserJson(
+    baseUrl,
+    "/set/credentials",
+    { targetId, username, password, clear },
+    { profile },
   );
 }
 
@@ -189,22 +125,12 @@ export async function browserSetGeolocation(
     profile?: string;
   } = {},
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(
-    withBaseUrl(baseUrl, `/set/geolocation${q}`),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        targetId: opts.targetId,
-        latitude: opts.latitude,
-        longitude: opts.longitude,
-        accuracy: opts.accuracy,
-        origin: opts.origin,
-        clear: opts.clear,
-      }),
-      timeoutMs: 20000,
-    },
+  const { targetId, latitude, longitude, accuracy, origin, clear, profile } = opts;
+  return await postBrowserJson(
+    baseUrl,
+    "/set/geolocation",
+    { targetId, latitude, longitude, accuracy, origin, clear },
+    { profile },
   );
 }
 
@@ -216,69 +142,38 @@ export async function browserSetMedia(
     profile?: string;
   },
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(withBaseUrl(baseUrl, `/set/media${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      targetId: opts.targetId,
-      colorScheme: opts.colorScheme,
-    }),
-    timeoutMs: 20000,
-  });
+  const { targetId, colorScheme, profile } = opts;
+  return await postBrowserJson(baseUrl, "/set/media", { targetId, colorScheme }, { profile });
 }
 
 export async function browserSetTimezone(
   baseUrl: string | undefined,
   opts: { timezoneId: string; targetId?: string; profile?: string },
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(withBaseUrl(baseUrl, `/set/timezone${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      targetId: opts.targetId,
-      timezoneId: opts.timezoneId,
-    }),
-    timeoutMs: 20000,
-  });
+  const { targetId, timezoneId, profile } = opts;
+  return await postBrowserJson(baseUrl, "/set/timezone", { targetId, timezoneId }, { profile });
 }
 
 export async function browserSetLocale(
   baseUrl: string | undefined,
   opts: { locale: string; targetId?: string; profile?: string },
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(withBaseUrl(baseUrl, `/set/locale${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetId: opts.targetId, locale: opts.locale }),
-    timeoutMs: 20000,
-  });
+  const { targetId, locale, profile } = opts;
+  return await postBrowserJson(baseUrl, "/set/locale", { targetId, locale }, { profile });
 }
 
 export async function browserSetDevice(
   baseUrl: string | undefined,
   opts: { name: string; targetId?: string; profile?: string },
 ): Promise<BrowserActionTargetOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTargetOk>(withBaseUrl(baseUrl, `/set/device${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetId: opts.targetId, name: opts.name }),
-    timeoutMs: 20000,
-  });
+  const { targetId, name, profile } = opts;
+  return await postBrowserJson(baseUrl, "/set/device", { targetId, name }, { profile });
 }
 
 export async function browserClearPermissions(
   baseUrl: string | undefined,
   opts: { targetId?: string; profile?: string } = {},
 ): Promise<BrowserActionOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionOk>(withBaseUrl(baseUrl, `/set/geolocation${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetId: opts.targetId, clear: true }),
-    timeoutMs: 20000,
-  });
+  const { targetId, profile } = opts;
+  return await postBrowserJson(baseUrl, "/set/geolocation", { targetId, clear: true }, { profile });
 }

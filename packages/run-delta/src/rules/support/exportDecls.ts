@@ -13,7 +13,8 @@
  *  - `export { a, b as c } [from '…']`: one entry per exported name.
  */
 
-import { matchClose, redact, squash, type TextView } from './files.js';
+import { closeOf } from './brackets.js';
+import { redact, squash, type TextView } from './files.js';
 
 export interface ExportDecl {
     name: string;
@@ -40,14 +41,15 @@ function depthZero(bare: string, from: number, stops: string): number {
 }
 
 /** Top-level members of the `{…}` body opening at `open`. */
-function membersOf(code: string, bare: string, open: number): string[] {
-    const close = matchClose(bare, open);
+function membersOf(view: TextView, open: number): string[] {
+    const { code, bare } = view;
+    const close = closeOf(view, open);
     if (close < 0) return [];
     const out: string[] = [];
     let start = open + 1;
     for (let i = open + 1; i <= close; i++) {
         const ch = bare[i]!;
-        if (ch === '(' || ch === '[' || ch === '{') { const c = matchClose(bare, i); if (c > 0 && c < close) { i = c; continue; } }
+        if (ch === '(' || ch === '[' || ch === '{') { const c = closeOf(view, i); if (c > 0 && c < close) { i = c; continue; } }
         if (i === close || ch === ';' || ch === ',' || ch === '\n') {
             const m = squash(code.slice(start, i));
             if (m) out.push(redact(m));
@@ -94,7 +96,7 @@ function compute(view: TextView): Map<string, ExportDecl> {
             put({ name, signature: squash(code.slice(start, depthZero(bare, nameEnd, '{;'))), line });
         } else if (kind === 'interface' || kind.endsWith('enum')) {
             const open = depthZero(bare, nameEnd, '{;');
-            put({ name, signature: squash(code.slice(start, open)), members: bare[open] === '{' ? membersOf(code, bare, open) : [], line });
+            put({ name, signature: squash(code.slice(start, open)), members: bare[open] === '{' ? membersOf(view, open) : [], line });
         } else if (kind === 'type') {
             put({ name, signature: squash(code.slice(start, typeEnd(bare, nameEnd))), line });
         } else {
@@ -103,7 +105,7 @@ function compute(view: TextView): Map<string, ExportDecl> {
             if (bare[eq] === '=') {
                 const rhs = /^=\s*(?:async\s+)?(?:<[^>]*>\s*)?\(/.exec(bare.slice(eq, eq + 200));
                 if (rhs) {
-                    const close = matchClose(bare, eq + rhs[0].length - 1);
+                    const close = closeOf(view, eq + rhs[0].length - 1);
                     const arrow = close < 0 ? -1 : bare.indexOf('=>', close);
                     if (arrow > 0 && arrow - close < 400) signature += ` = ${squash(code.slice(eq + 1, arrow + 2))}`;
                 }

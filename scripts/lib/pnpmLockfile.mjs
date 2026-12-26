@@ -15,6 +15,14 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 /** Exact `x.y.z[-pre]`: a registry version, not a `link:` path or a range. THE one rule for "an exact version". */
 export const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
+let latest = { text: '', lines: [''] };
+
+/** The lines of a lockfile. The latest one's are kept: a digest asks for some eighty importers of the same large text. */
+function linesOf(lockText) {
+  if (latest.text !== lockText) latest = { text: lockText, lines: lockText.replace(/\r\n/g, '\n').split('\n') };
+  return latest.lines;
+}
+
 /**
  * The text of `importers.<importer>` (its lines, LF-normalised), or null when the lockfile has no such importer.
  *
@@ -22,7 +30,7 @@ export const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
  * @param {string} [importer] Repo-relative project directory; `.` is the workspace root.
  */
 export function importerBlock(lockText, importer = '.') {
-  const lines = lockText.replace(/\r\n/g, '\n').split('\n');
+  const lines = linesOf(lockText);
   const start = lines.indexOf('importers:');
   if (start === -1) return null;
   const header = new RegExp(`^ {2}(?:'${escape(importer)}'|"${escape(importer)}"|${escape(importer)}):$`);
@@ -85,7 +93,7 @@ const unquote = (text) => {
  * @param {string} name
  */
 export function lockSection(lockText, name) {
-  const lines = lockText.replace(/\r\n/g, '\n').split('\n');
+  const lines = linesOf(lockText);
   const start = lines.indexOf(`${name}:`);
   if (start === -1) return null;
   let end = lines.length;

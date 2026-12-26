@@ -1,4 +1,4 @@
-import { sanitizeAgentId } from "../routing/session-key.js";
+import { normalizeAgentId } from "../routing/session-key.js";
 import { isRecord } from "../utils.js";
 import {
   buildDeliveryFromLegacyPayload,
@@ -302,7 +302,7 @@ export function normalizeCronJobInput(
     } else if (typeof agentId === "string") {
       const trimmed = agentId.trim();
       if (trimmed) {
-        next.agentId = sanitizeAgentId(trimmed);
+        next.agentId = normalizeAgentId(trimmed);
       } else {
         delete next.agentId;
       }

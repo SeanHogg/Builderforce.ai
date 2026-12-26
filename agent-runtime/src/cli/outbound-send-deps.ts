@@ -1,13 +1,5 @@
 import type { OutboundSendDeps } from "../infra/outbound/deliver.js";
-
-export type CliDeps = {
-  sendMessageWhatsApp: NonNullable<OutboundSendDeps["sendWhatsApp"]>;
-  sendMessageTelegram: NonNullable<OutboundSendDeps["sendTelegram"]>;
-  sendMessageDiscord: NonNullable<OutboundSendDeps["sendDiscord"]>;
-  sendMessageSlack: NonNullable<OutboundSendDeps["sendSlack"]>;
-  sendMessageSignal: NonNullable<OutboundSendDeps["sendSignal"]>;
-  sendMessageIMessage: NonNullable<OutboundSendDeps["sendIMessage"]>;
-};
+import type { CliDeps } from "./deps.js";
 
 // Provider docking: extend this mapping when adding new outbound send deps.
 export function createOutboundSendDeps(deps: CliDeps): OutboundSendDeps {

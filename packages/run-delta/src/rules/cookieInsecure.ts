@@ -11,10 +11,10 @@
 
 import type { DeltaRule } from '../contract.js';
 import { compileEntries } from './support/entryForms.js';
-import { isCodePath, isTestPath, matchClose, type TextView } from './support/files.js';
+import { isCodePath, isTestPath, type TextView } from './support/files.js';
 import { regexHits, stateSides, type Hit } from './support/stateRule.js';
 import { topLevelArgs } from './support/statements.js';
-import { liveText } from './support/taint.js';
+import { liveCloseOf, liveText } from './support/taint.js';
 
 const SETTERS = compileEntries({ cookie: ['setCookie(', '.cookie(', 'cookies.set('] }, 'any');
 const HEADER = /Set-Cookie['"\x60]?\s*[,:]/gi;
@@ -46,7 +46,7 @@ function hitsOf(view: TextView): Hit[] {
     const hits: Hit[] = [];
     for (const h of SETTERS.scan(live)) {
         const open = h.offset + h.length - 1;
-        const close = matchClose(live, open);
+        const close = liveCloseOf(view, open);
         if (close < 0 || /\breq\s*$/.test(live.slice(Math.max(0, h.offset - 8), h.offset))) continue; // `c.req.cookie(` reads
         const opts = topLevelArgs(live, open, close)[optionsIndex(h.entry)];
         // Options passed as a variable or a call cannot be read here: no finding rather than a guess.

@@ -9,10 +9,13 @@ export type AgentMediaPayload = {
 
 export function buildAgentMediaPayload(
   mediaList: Array<{ path: string; contentType?: string | null }>,
+  /** `alignMediaTypes` keeps MediaTypes parallel to MediaPaths, with "" for an unknown type. */
+  opts?: { alignMediaTypes?: boolean },
 ): AgentMediaPayload {
   const first = mediaList[0];
   const mediaPaths = mediaList.map((media) => media.path);
-  const mediaTypes = mediaList.map((media) => media.contentType).filter(Boolean) as string[];
+  const paddedTypes = mediaList.map((media) => media.contentType ?? "");
+  const mediaTypes = opts?.alignMediaTypes ? paddedTypes : paddedTypes.filter(Boolean);
   return {
     MediaPath: first?.path,
     MediaType: first?.contentType ?? undefined,

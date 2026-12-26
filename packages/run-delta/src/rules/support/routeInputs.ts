@@ -17,9 +17,8 @@ export interface RouteInput { kind: string; entry: string }
 
 function spanText(view: TextView, route: RouteFact): string {
     if (route.offset < 0) return '';
-    const live = liveText(view);
-    const span = callSpanAt(live, route.offset);
-    return span ? live.slice(span[0], span[1] + 1) : '';
+    const span = callSpanAt(view, route.offset);
+    return span ? liveText(view).slice(span[0], span[1] + 1) : '';
 }
 
 export function routeInputs(view: TextView, route: RouteFact, reg: TaintRegistry): RouteInput[] {

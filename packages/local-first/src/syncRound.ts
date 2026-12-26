@@ -17,11 +17,15 @@
  * (`recordPayloadMarker.ts`) and COMMITS that before the push, so a resend after a lost response
  * carries the bytes the server already hashed. A marker whose row is gone is acknowledged — there
  * is nothing left to import (as `queueImport` sends nothing for a deleted row).
+ *
+ * A host may SCREEN a payload on its way out (`outgoingScreen.ts`). The screened payload is committed the
+ * same way and for the same reason, so it is decided once per event, whatever changes by a resend. An
+ * event its screen cannot decide yet is skipped by the pick, and asked again inside the commit.
  */
 
-import type { EntityDestination, JournalEvent, LocalRecord } from './records.js';
+import type { EntityDestination, JournalEvent } from './records.js';
 import { destinationKey } from './records.js';
-import { SCAN_STOP, type LocalFirstTransaction, type PendingLookup } from './storeContract.js';
+import { SCAN_STOP, type LocalFirstStore, type LocalFirstTransaction, type PendingLookup } from './storeContract.js';
 import {
   MappedFacts,
   loadMappedEntities,
@@ -33,10 +37,12 @@ import {
 import { backingOff, batchEvents, jsonBytes, wireDependencies, wireEvent } from './syncBatch.js';
 import { isHeldEvent } from './holdLimits.js';
 import { partitionUnboundPending, type UnboundSyncRefusal } from './creationDestination.js';
-import { importPayload } from './journalRules.js';
+import { ScreenHolds, awaitsScreen, recordPayloadOf, reportHolds, screenHoldMark, type OutgoingPayloads } from './outgoingScreen.js';
 import { isRecordPayloadMarker, materializedEvent } from './recordPayloadMarker.js';
 import { clone } from './clone.js';
 import { awaitsChatBind } from './chatBindLease.js';
+
+export { sendablePayload } from './outgoingScreen.js';
 
 export interface RoundLimits {
   readonly maxEvents: number;
@@ -49,13 +55,23 @@ export interface PickedRound {
   /** Cloned, wired; record-payload markers still markers (`materializeRound` fills them). */
   readonly batch: JournalEvent[];
   readonly refused: UnboundSyncRefusal[];
+  /** The rows passed over because their screen cannot decide them yet. */
+  readonly holds: ScreenHolds;
+  /** Every event of the partition was considered (the batch did not fill before the end). */
+  readonly whole: boolean;
 }
 
 /** Pick the next batch for `destination` (see the module comment). Read-only. */
-export async function pickRound(tx: LocalFirstTransaction, destination: EntityDestination, limits: RoundLimits): Promise<PickedRound> {
+export async function pickRound(
+  tx: LocalFirstTransaction,
+  destination: EntityDestination,
+  limits: RoundLimits,
+  outgoing: OutgoingPayloads = {},
+): Promise<PickedRound> {
   const key = destinationKey(destination);
+  const holds = await ScreenHolds.load(tx, destination, outgoing, limits.at);
   const lookup = tx.pendingLookup?.();
-  if (!lookup) return pickGeneral(tx, key, limits);
+  if (!lookup) return pickGeneral(tx, key, limits, holds);
 
   // A first look at the head of the queue: the journal keeps its events in sequence order, so the
   // next batch is almost always among the first fresh events — read just those, not the queue.
@@ -68,9 +84,9 @@ export async function pickRound(tx: LocalFirstTransaction, destination: EntityDe
   }, destination);
   if (truncated) {
     head.sort(bySequence);
-    const picked = await walk(tx, key, lookup, head, limits);
+    const picked = await walk(tx, key, lookup, head, limits, holds);
     // Only a FULL batch from the head is the batch: held events come after fresh work anyway.
-    if (picked.full) return { batch: picked.batch, refused: picked.refused };
+    if (picked.full) return { batch: picked.batch, refused: picked.refused, holds, whole: false };
   }
 
   // The whole partition, in `batchEvents`' order: fresh work first, held events after it.
@@ -78,8 +94,8 @@ export async function pickRound(tx: LocalFirstTransaction, destination: EntityDe
   await tx.scanPending((event) => { if (!event.deadLetter) partition.push(event as JournalEvent); }, destination);
   partition.sort(bySequence);
   const ordered = [...partition.filter((event) => !isHeldEvent(event)), ...partition.filter(isHeldEvent)];
-  const picked = await walk(tx, key, lookup, ordered, limits);
-  return { batch: picked.batch, refused: picked.refused };
+  const picked = await walk(tx, key, lookup, ordered, limits, holds);
+  return { batch: picked.batch, refused: picked.refused, holds, whole: !picked.full };
 }
 
 /** Fresh events read for the first look at a round (`pickRound`). */
@@ -93,6 +109,7 @@ async function walk(
   lookup: PendingLookup,
   candidates: readonly JournalEvent[],
   limits: RoundLimits,
+  holds: ScreenHolds,
 ): Promise<{ batch: JournalEvent[]; refused: UnboundSyncRefusal[]; full: boolean }> {
   const facts = new MappedFacts();
   const index: DependencyIndex = storeDependencyIndex(lookup, facts.mapped);
@@ -120,6 +137,8 @@ async function walk(
     // A dependent never goes up ahead of what it waits on: a skipped dependency is pending here
     // and not selected, so its dependents are skipped with it.
     if (wired.dependsOn.some((id) => pendingHere(id) && !selected.has(id))) continue;
+    // Skipped, never the end of the walk: undecided rows at the head must not starve the rest.
+    if (await holds.holds(event)) continue;
     // Same byte rule as `batchEvents`. A marker is sized once it is filled (`materializeRound`).
     const size = jsonBytes(wired);
     if (batch.length > 0 && bytes + size > limits.maxBytes) { full = true; break; }
@@ -160,7 +179,7 @@ function stuckCheck(tx: LocalFirstTransaction, index: DependencyIndex, facts: Ma
 }
 
 /** The general algorithm, over every pending event (a transaction without the store's indexes). */
-async function pickGeneral(tx: LocalFirstTransaction, key: string, limits: RoundLimits): Promise<PickedRound> {
+async function pickGeneral(tx: LocalFirstTransaction, key: string, limits: RoundLimits, holds: ScreenHolds): Promise<PickedRound> {
   const every: JournalEvent[] = [];
   await tx.scanPending((event) => { every.push(event as JournalEvent); });
   every.sort((a, b) => a.localSequence - b.localSequence);
@@ -174,14 +193,21 @@ async function pickGeneral(tx: LocalFirstTransaction, key: string, limits: Round
   // G10: an unbound event parked in the bound partition (a record rebound without its events, or a
   // destination smuggled onto an unbound value) is refused here, not pushed and not dropped.
   const { syncable, refused } = partitionUnboundPending(wireDependencies(sendable, every, mapped));
-  const picked = batchEvents(syncable, limits.maxEvents, limits.maxBytes, limits.at);
-  return { batch: clone(picked.batch), refused };
+  // An event its screen cannot decide yet is skipped, and so is what waits on it.
+  const waiting = new Set<string>();
+  for (const event of syncable) {
+    if (event.dependsOn.some((id) => waiting.has(id)) || await holds.holds(event)) waiting.add(event.eventId);
+  }
+  const picked = batchEvents(syncable.filter((event) => !waiting.has(event.eventId)), limits.maxEvents, limits.maxBytes, limits.at);
+  return { batch: clone(picked.batch), refused, holds, whole: true };
 }
 
 export interface MaterializedRound {
   /** What to push: every event carries its payload. A prefix of the picked batch within the byte limit. */
   readonly batch: JournalEvent[];
   readonly bytes: number;
+  /** The types whose rows are in the batch undecided: their hold lasted too long. */
+  readonly gaveUp?: ReadonlySet<JournalEvent['entityType']>;
 }
 
 /**
@@ -196,9 +222,11 @@ export async function materializeRound(
   picked: readonly JournalEvent[],
   maxBytes: number,
   at: number = Date.now(),
+  outgoing: OutgoingPayloads = {},
 ): Promise<MaterializedRound> {
   const out: JournalEvent[] = [];
   const gone: string[] = [];
+  const holds = picked[0] ? await ScreenHolds.load(tx, picked[0].destination, outgoing, at) : undefined;
   let bytes = 0;
   for (const wired of picked) {
     const current = tx.pendingLookup ? tx.pendingLookup().byId(wired.eventId) : (await tx.pending()).find((event) => event.eventId === wired.eventId);
@@ -208,18 +236,24 @@ export async function materializeRound(
     if (await awaitsChatBind(tx, current, at)) break;
     // As it is NOW (another commit may have filled it since the pick), with the wired dependencies.
     let wire: JournalEvent = { ...current, dependsOn: wired.dependsOn };
-    if (isRecordPayloadMarker(current)) {
-      // Filling a marker without committing it would let a resend carry other bytes than the
-      // first push: a transaction that cannot persist it must not send it.
+    const marker = isRecordPayloadMarker(current);
+    if (marker || awaitsScreen(current, outgoing)) {
+      // Filling a marker (or screening a payload) without committing it would let a resend carry other
+      // bytes than the first push: a transaction that cannot persist it must not send it.
       if (!tx.materializeEvent) throw new Error('record_payload_marker_needs_materialize_event');
-      const record = await tx.get(current.entityType, current.clientEntityId);
-      if (!record || record.deletedAt) {
+      const record = marker ? await tx.get(current.entityType, current.clientEntityId) : undefined;
+      if (marker && (!record || record.deletedAt)) {
         // Nothing left to import. Its dependents were wired to it: stop here, so none of them goes
         // up this round — the next round resolves the acknowledged dependency as satisfied.
         gone.push(current.eventId);
         break;
       }
-      const payload = await recordPayloadOf(tx, current, record);
+      const own = record ? await recordPayloadOf(tx, current, record) : current.payload;
+      // Undecided since the pick (the workspace in use changed): left for a round that can decide it. Nothing
+      // is awaited between this and the screen, so the answer is of the same moment.
+      if (holds?.holdsPayload(current, own)) break;
+      const screen = outgoing[current.entityType];
+      const payload = screen ? screen(own, current.destination) : own;
       const filled = materializedEvent(current, payload);
       wire = { ...filled, dependsOn: wired.dependsOn };
       const size = jsonBytes(wire);
@@ -235,21 +269,36 @@ export async function materializeRound(
     bytes += size;
   }
   if (gone.length > 0) await tx.acknowledge(gone);
-  return { batch: out, bytes };
+  return { batch: out, bytes, ...(holds?.gaveUp.size ? { gaveUp: holds.gaveUp } : {}) };
 }
 
-/** An import is the row as the server should adopt it (`importPayload`); any other write is the row. */
-async function recordPayloadOf(tx: LocalFirstTransaction, event: JournalEvent, record: LocalRecord): Promise<unknown> {
-  if (event.operation !== 'import') return record.payload;
-  return importPayload(record, await tx.mapping(record.entityType, record.id, record.destination));
+export interface TakenRound extends MaterializedRound {
+  readonly refused: UnboundSyncRefusal[];
 }
 
 /**
- * The payload `event` goes up with if it were sent now: its own, or — for a record-payload
- * marker — the one read from its record (undefined when the row is gone). Read-only.
+ * PICK (a read that costs the batch), then MATERIALIZE what must be fixed before it is sent, in one
+ * commit. `assertHolds` throws when the caller lost its lease: nothing is committed then.
  */
-export async function sendablePayload(tx: LocalFirstTransaction, event: JournalEvent): Promise<unknown> {
-  if (!isRecordPayloadMarker(event)) return event.payload;
-  const record = await tx.get(event.entityType, event.clientEntityId);
-  return record && !record.deletedAt ? recordPayloadOf(tx, event, record) : undefined;
+export async function takeRound(
+  store: LocalFirstStore,
+  destination: EntityDestination,
+  limits: RoundLimits,
+  assertHolds: () => void,
+  outgoing: OutgoingPayloads = {},
+): Promise<TakenRound> {
+  const { batch, refused, holds, whole } = await store.read((tx) => pickRound(tx, destination, limits, outgoing));
+  const mark = holds.nextMark(whole);
+  if (batch.length === 0 && !mark) return { batch, bytes: 0, refused };
+  assertHolds();
+  const settle = mark !== undefined || batch.some((event) => isRecordPayloadMarker(event) || awaitsScreen(event, outgoing));
+  const { gaveUp, ...taken }: MaterializedRound = settle
+    ? await store.transact(async (tx) => {
+      if (mark) await tx.setReadMark(screenHoldMark(destination), mark.since);
+      return materializeRound(tx, batch, limits.maxBytes, limits.at, outgoing);
+    })
+    : { batch, bytes: batch.reduce((total, event) => total + jsonBytes(event), 0) };
+  if (mark?.since) reportHolds(outgoing, holds.held, 'held', destination);
+  if (gaveUp) reportHolds(outgoing, gaveUp, 'gave_up', destination);
+  return { ...taken, refused };
 }

@@ -46,7 +46,9 @@
 // v20: the tree-sitter grammars moved (web-tree-sitter 0.27, @repomix/tree-sitter-wasms 0.1.19, the vendored Rust 0.24.2 and Swift 0.7.3): a Rust
 // multi-line inner attribute, a Rust `&raw` borrow of a variable and a Swift `#expect` parse clean, and Kotlin reads the
 // tree-sitter-grammars node names.
-export const DETECTOR_VERSION = 20;
+// v21: the candidate rule (run-delta duplicateScope) treats wasm-bindgen's `snippets/<crate>-<16 hex>/` output as generated, so a grouping
+// cached under the old rule must not be compared with one measured under the new.
+export const DETECTOR_VERSION = 21;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;

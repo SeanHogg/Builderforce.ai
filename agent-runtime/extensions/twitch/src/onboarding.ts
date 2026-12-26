@@ -117,54 +117,29 @@ async function promptToken(
   ).trim();
 }
 
-/**
- * Prompt for Twitch username.
- */
-async function promptUsername(
+type AccountPrompt = (
   prompter: WizardPrompter,
   account: TwitchAccountConfig | null,
-): Promise<string> {
-  return String(
-    await prompter.text({
-      message: "Twitch bot username",
-      initialValue: account?.username ?? "",
-      validate: (value) => (value?.trim() ? undefined : "Required"),
-    }),
-  ).trim();
+) => Promise<string>;
+
+/** A prompt for one required account field, prefilled with its current value. */
+function requiredFieldPrompt(
+  field: "username" | "clientId" | "channel",
+  message: string,
+): AccountPrompt {
+  return async (prompter, account) =>
+    String(
+      await prompter.text({
+        message,
+        initialValue: account?.[field] ?? "",
+        validate: (value) => (value?.trim() ? undefined : "Required"),
+      }),
+    ).trim();
 }
 
-/**
- * Prompt for Twitch Client ID.
- */
-async function promptClientId(
-  prompter: WizardPrompter,
-  account: TwitchAccountConfig | null,
-): Promise<string> {
-  return String(
-    await prompter.text({
-      message: "Twitch Client ID",
-      initialValue: account?.clientId ?? "",
-      validate: (value) => (value?.trim() ? undefined : "Required"),
-    }),
-  ).trim();
-}
-
-/**
- * Prompt for optional channel name.
- */
-async function promptChannelName(
-  prompter: WizardPrompter,
-  account: TwitchAccountConfig | null,
-): Promise<string> {
-  const channelName = String(
-    await prompter.text({
-      message: "Channel to join",
-      initialValue: account?.channel ?? "",
-      validate: (value) => (value?.trim() ? undefined : "Required"),
-    }),
-  ).trim();
-  return channelName;
-}
+const promptUsername = requiredFieldPrompt("username", "Twitch bot username");
+const promptClientId = requiredFieldPrompt("clientId", "Twitch Client ID");
+const promptChannelName = requiredFieldPrompt("channel", "Channel to join");
 
 /**
  * Prompt for token refresh credentials (client secret and refresh token).

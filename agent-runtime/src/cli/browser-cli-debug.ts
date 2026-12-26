@@ -1,16 +1,8 @@
 import type { Command } from "commander";
-import { danger } from "../globals.js";
 import { defaultRuntime } from "../runtime.js";
 import { shortenHomePath } from "../utils.js";
+import { runBrowserCommand } from "./browser-cli-run.js";
 import { callBrowserRequest, type BrowserParentOpts } from "./browser-cli-shared.js";
-import { runCommandWithRuntime } from "./cli-utils.js";
-
-function runBrowserDebug(action: () => Promise<void>) {
-  return runCommandWithRuntime(defaultRuntime, action, (err) => {
-    defaultRuntime.error(danger(String(err)));
-    defaultRuntime.exit(1);
-  });
-}
 
 function resolveDebugQuery(params: {
   targetId?: unknown;
@@ -38,7 +30,7 @@ export function registerBrowserDebugCommands(
     .action(async (ref: string, opts, cmd) => {
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
-      await runBrowserDebug(async () => {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest(
           parent,
           {
@@ -68,7 +60,7 @@ export function registerBrowserDebugCommands(
     .action(async (opts, cmd) => {
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
-      await runBrowserDebug(async () => {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest<{
           errors: Array<{ timestamp: string; name?: string; message: string }>;
         }>(
@@ -109,7 +101,7 @@ export function registerBrowserDebugCommands(
     .action(async (opts, cmd) => {
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
-      await runBrowserDebug(async () => {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest<{
           requests: Array<{
             timestamp: string;
@@ -166,7 +158,7 @@ export function registerBrowserDebugCommands(
     .action(async (opts, cmd) => {
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
-      await runBrowserDebug(async () => {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest(
           parent,
           {
@@ -201,7 +193,7 @@ export function registerBrowserDebugCommands(
     .action(async (opts, cmd) => {
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
-      await runBrowserDebug(async () => {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest<{ path: string }>(
           parent,
           {

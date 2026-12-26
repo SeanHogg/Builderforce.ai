@@ -101,26 +101,17 @@ export function formatMentionAllForCard(): string {
   return `<at id=all></at>`;
 }
 
+function createMentionPrefixer(formatMention: (target: MentionTarget) => string) {
+  return (targets: MentionTarget[], message: string): string =>
+    [...targets.map(formatMention), message].join(" ");
+}
+
 /**
  * Build complete message with @mentions (text format)
  */
-export function buildMentionedMessage(targets: MentionTarget[], message: string): string {
-  if (targets.length === 0) {
-    return message;
-  }
-
-  const mentionParts = targets.map((t) => formatMentionForText(t));
-  return `${mentionParts.join(" ")} ${message}`;
-}
+export const buildMentionedMessage = createMentionPrefixer(formatMentionForText);
 
 /**
  * Build card content with @mentions (Markdown format)
  */
-export function buildMentionedCardContent(targets: MentionTarget[], message: string): string {
-  if (targets.length === 0) {
-    return message;
-  }
-
-  const mentionParts = targets.map((t) => formatMentionForCard(t));
-  return `${mentionParts.join(" ")} ${message}`;
-}
+export const buildMentionedCardContent = createMentionPrefixer(formatMentionForCard);

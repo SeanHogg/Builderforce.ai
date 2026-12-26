@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { LEGACY_MANIFEST_KEYS, MANIFEST_KEY } from "../compat/legacy-names.js";
+import { trimmedStringArray } from "../shared/string-normalization.js";
 import { isRecord } from "../utils.js";
 import type { PluginConfigUiHint, PluginKind } from "./types.js";
 
@@ -25,13 +26,6 @@ export type PluginManifest = {
 export type PluginManifestLoadResult =
   | { ok: true; manifest: PluginManifest; manifestPath: string }
   | { ok: false; error: string; manifestPath: string };
-
-function normalizeStringList(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.map((entry) => (typeof entry === "string" ? entry.trim() : "")).filter(Boolean);
-}
 
 export function resolvePluginManifestPath(rootDir: string): string {
   for (const filename of PLUGIN_MANIFEST_FILENAMES) {
@@ -74,10 +68,10 @@ export function loadPluginManifest(rootDir: string): PluginManifestLoadResult {
   const name = typeof raw.name === "string" ? raw.name.trim() : undefined;
   const description = typeof raw.description === "string" ? raw.description.trim() : undefined;
   const version = typeof raw.version === "string" ? raw.version.trim() : undefined;
-  const channels = normalizeStringList(raw.channels);
-  const providers = normalizeStringList(raw.providers);
-  const skills = normalizeStringList(raw.skills);
-  const hooks = normalizeStringList(raw.hooks);
+  const channels = trimmedStringArray(raw.channels);
+  const providers = trimmedStringArray(raw.providers);
+  const skills = trimmedStringArray(raw.skills);
+  const hooks = trimmedStringArray(raw.hooks);
 
   let uiHints: Record<string, PluginConfigUiHint> | undefined;
   if (isRecord(raw.uiHints)) {

@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { readPackageJsonSync } from "../infra/package-json.js";
+import { trimmedStringArray } from "../shared/string-normalization.js";
 import { resolveConfigDir, resolveUserPath } from "../utils.js";
 import { resolveBundledPluginsDir } from "./bundled-dir.js";
 import {
@@ -37,25 +39,8 @@ function isExtensionFile(filePath: string): boolean {
   return !filePath.endsWith(".d.ts");
 }
 
-function readPackageManifest(dir: string): PackageManifest | null {
-  const manifestPath = path.join(dir, "package.json");
-  if (!fs.existsSync(manifestPath)) {
-    return null;
-  }
-  try {
-    const raw = fs.readFileSync(manifestPath, "utf-8");
-    return JSON.parse(raw) as PackageManifest;
-  } catch {
-    return null;
-  }
-}
-
 function resolvePackageExtensions(manifest: PackageManifest): string[] {
-  const raw = getPackageManifestMetadata(manifest)?.extensions;
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-  return raw.map((entry) => (typeof entry === "string" ? entry.trim() : "")).filter(Boolean);
+  return trimmedStringArray(getPackageManifestMetadata(manifest)?.extensions);
 }
 
 function deriveIdHint(params: {
@@ -155,7 +140,7 @@ function discoverInDirectory(params: {
       continue;
     }
 
-    const manifest = readPackageManifest(fullPath);
+    const manifest = readPackageJsonSync<PackageManifest>(fullPath);
     const extensions = manifest ? resolvePackageExtensions(manifest) : [];
 
     if (extensions.length > 0) {
@@ -241,7 +226,7 @@ function discoverFromPath(params: {
   }
 
   if (stat.isDirectory()) {
-    const manifest = readPackageManifest(resolved);
+    const manifest = readPackageJsonSync<PackageManifest>(resolved);
     const extensions = manifest ? resolvePackageExtensions(manifest) : [];
 
     if (extensions.length > 0) {

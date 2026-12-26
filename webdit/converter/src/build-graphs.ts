@@ -1,5 +1,6 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { seededUniform } from "@webdit/torch";
 import { renderMiniGraphs } from "./onnx";
 
 export interface BuildGraphsOptions {
@@ -55,7 +56,7 @@ function synthMiniWeights(seed: number): {
   teProj: Float32Array;
   vaeProj: Float32Array;
 } {
-  const rng = mulberry32(seed);
+  const rng = seededUniform(seed);
   return {
     ditScale: filled(4, () => rng() * 0.5),
     ditBias: filled(4, () => (rng() - 0.5) * 0.2),
@@ -68,15 +69,4 @@ function filled(n: number, fn: () => number): Float32Array {
   const a = new Float32Array(n);
   for (let i = 0; i < n; i++) a[i] = fn();
   return a;
-}
-
-function mulberry32(seed: number): () => number {
-  let state = (seed >>> 0) || 0x12345678;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }

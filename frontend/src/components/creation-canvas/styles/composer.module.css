@@ -165,6 +165,8 @@
        nowhere on a 360px screen to drag a full-width card TO, and no Brain panel beside
        the board to dock it into. Closing stays — it is the way to see the whole surface. */
   :global([data-canvas-shell]:not([data-host='editor'])) .composerDock [data-testid='canvas-panel-drag-handle'] { display:none; }
+  /* While the Brain pill is in this row (`.brainDockLauncher[data-prompt='float']`, from 112px in), the name ends before it in every language. */
+  :global([data-canvas-shell]:not([data-host='editor']):has([data-testid='canvas-brain-launcher'][data-prompt='float'])) .promptChromeName { min-width:0; max-width:92px; margin-inline-end:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   :global([data-canvas-shell]:not([data-host='editor'])) .composerActionsTrigger { display:grid; }
   :global([data-canvas-shell]:not([data-host='editor'])) .composerIntent { min-height:44px; }
   :global([data-canvas-shell]:not([data-host='editor'])) .composerIntentSegment { height:40px; padding:0 12px 0 10px; font-size:13px; }

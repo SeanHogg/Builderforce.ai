@@ -1,11 +1,12 @@
 /**
  * OpenAI Codex (ChatGPT OAuth) — native port of `@mariozechner/pi-ai`'s
- * `utils/oauth/openai-codex.js` + `pkce.js` (PI cutover). CLI-only (uses node:crypto +
+ * `utils/oauth/openai-codex.js` (PI cutover). CLI-only (uses node:crypto +
  * node:http for the OAuth callback). Faithful copy of pi 0.54's PKCE authorization-code
  * flow + token refresh; live auth verification owed (no OAuth endpoints in CI).
  */
 
 import type { OAuthCredentials } from "../../builderforce/model/types.js";
+import { generatePkce } from "./pkce.js";
 
 let _randomBytes: ((n: number) => { toString(enc: string): string }) | null = null;
 let _http: typeof import("node:http") | null = null;
@@ -16,22 +17,6 @@ if (typeof process !== "undefined" && (process.versions?.node || process.version
   import("node:http").then((m) => {
     _http = m;
   });
-}
-
-// ── PKCE (port of pi's pkce.js) ──────────────────────────────────────────────
-function base64urlEncode(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
-}
-export async function generatePKCE(): Promise<{ verifier: string; challenge: string }> {
-  const verifierBytes = new Uint8Array(32);
-  crypto.getRandomValues(verifierBytes);
-  const verifier = base64urlEncode(verifierBytes);
-  const data = new TextEncoder().encode(verifier);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const challenge = base64urlEncode(new Uint8Array(hashBuffer));
-  return { verifier, challenge };
 }
 
 const CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";
@@ -155,7 +140,7 @@ async function refreshAccessToken(refreshToken: string): Promise<TokenResult> {
 async function createAuthorizationFlow(
   originator = "pi",
 ): Promise<{ verifier: string; state: string; url: string }> {
-  const { verifier, challenge } = await generatePKCE();
+  const { verifier, challenge } = generatePkce("base64url");
   const state = createState();
   const url = new URL(AUTHORIZE_URL);
   url.searchParams.set("response_type", "code");

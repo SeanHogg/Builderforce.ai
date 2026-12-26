@@ -5,6 +5,7 @@
  */
 
 import * as vscode from "vscode";
+import { logLine } from "../diagnostics/errorReporter";
 import { gitRunner } from "./execRunner";
 import { getModels } from "../gateway/gateway";
 import { isServableLocalModel } from "@seanhogg/builderforce-local-inference";
@@ -25,6 +26,7 @@ import { createShipPorts, type ShipPortsRun } from "./shipPorts";
 const bindShipPorts = createShipPorts({
   vscode,
   git: gitRunner,
+  log: (line) => logLine(line),
   getCatalog: () => getModels(shipCatalogSecrets()).catch(() => undefined),
   getLocalCatalog: async () => (await localFirstCandidates()).flatMap(({ models }) =>
     models.filter(isServableLocalModel).map(({ ref }) => ref)),

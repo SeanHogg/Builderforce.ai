@@ -7,6 +7,7 @@ import type {
 } from "../controllers/devices.ts";
 import type { ExecApprovalsFile, ExecApprovalsSnapshot } from "../controllers/exec-approvals.ts";
 import { formatRelativeTimestamp, formatList } from "../format.ts";
+import { listNodesSupporting, type NodeOption } from "./nodes-by-command.ts";
 import { renderExecApprovals, resolveExecApprovalsState } from "./nodes-exec-approvals.ts";
 export type NodesProps = {
   loading: boolean;
@@ -223,11 +224,6 @@ type BindingAgent = {
   binding?: string | null;
 };
 
-type BindingNode = {
-  id: string;
-  label: string;
-};
-
 type BindingState = {
   ready: boolean;
   disabled: boolean;
@@ -236,7 +232,7 @@ type BindingState = {
   configSaving: boolean;
   defaultBinding?: string | null;
   agents: BindingAgent[];
-  nodes: BindingNode[];
+  nodes: NodeOption[];
   onBindDefault: (nodeId: string | null) => void;
   onBindAgent: (agentIndex: number, nodeId: string | null) => void;
   onSave: () => void;
@@ -246,7 +242,7 @@ type BindingState = {
 
 function resolveBindingsState(props: NodesProps): BindingState {
   const config = props.configForm;
-  const nodes = resolveExecNodes(props.nodes);
+  const nodes = listNodesSupporting(props.nodes, ["system.run"]);
   const { defaultBinding, agents } = resolveAgentBindings(config);
   const ready = Boolean(config);
   const disabled = props.configSaving || props.configFormMode === "raw";
@@ -405,31 +401,6 @@ function renderAgentBinding(agent: BindingAgent, state: BindingState) {
       </div>
     </div>
   `;
-}
-
-function resolveExecNodes(nodes: Array<Record<string, unknown>>): BindingNode[] {
-  const list: BindingNode[] = [];
-  for (const node of nodes) {
-    const commands = Array.isArray(node.commands) ? node.commands : [];
-    const supports = commands.some((cmd) => String(cmd) === "system.run");
-    if (!supports) {
-      continue;
-    }
-    const nodeId = typeof node.nodeId === "string" ? node.nodeId.trim() : "";
-    if (!nodeId) {
-      continue;
-    }
-    const displayName =
-      typeof node.displayName === "string" && node.displayName.trim()
-        ? node.displayName.trim()
-        : nodeId;
-    list.push({
-      id: nodeId,
-      label: displayName === nodeId ? nodeId : `${displayName} · ${nodeId}`,
-    });
-  }
-  list.sort((a, b) => a.label.localeCompare(b.label));
-  return list;
 }
 
 function resolveAgentBindings(config: Record<string, unknown> | null): {

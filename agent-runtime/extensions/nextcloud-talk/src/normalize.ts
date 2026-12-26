@@ -1,3 +1,5 @@
+import { createTargetIdMatcher } from "@seanhogg/builderforce-agents/plugin-sdk";
+
 export function normalizeNextcloudTalkMessagingTarget(raw: string): string | undefined {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -25,15 +27,7 @@ export function normalizeNextcloudTalkMessagingTarget(raw: string): string | und
   return `nextcloud-talk:${normalized}`.toLowerCase();
 }
 
-export function looksLikeNextcloudTalkTargetId(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return false;
-  }
-
-  if (/^(nextcloud-talk|nc-talk|nc):/i.test(trimmed)) {
-    return true;
-  }
-
-  return /^[a-z0-9]{8,}$/i.test(trimmed);
-}
+export const looksLikeNextcloudTalkTargetId = createTargetIdMatcher([
+  /^(nextcloud-talk|nc-talk|nc):/i,
+  /^[a-z0-9]{8,}$/i,
+]);

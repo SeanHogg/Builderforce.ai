@@ -13,7 +13,8 @@
  */
 
 import * as path from "path";
-import { planInRunVerify, type PackageScriptRunner } from "@builderforce/run-guards";
+import { detectRunner, readPackageScripts } from "@builderforce/agent-run";
+import { planInRunVerify } from "@builderforce/run-guards";
 import type { CheckRecord } from "./types";
 import { DID_NOT_FINISH, execRunner, type Argv, type Runner } from "./execRunner";
 
@@ -41,15 +42,6 @@ function argvOf(command: string): Argv | null {
   return words.length && words.every((w) => /^[\w@.:/=+-]+$/.test(w)) ? words : null;
 }
 
-/** The runner the lockfile names (npm when none does) — only a ROOT lockfile selects it. */
-async function detectRunner(sandbox: VerifySandboxLike): Promise<PackageScriptRunner> {
-  const atRoot = async (name: string): Promise<boolean> =>
-    (await sandbox.list(name).catch(() => [] as string[])).includes(name);
-  if (await atRoot("pnpm-lock.yaml")) return "pnpm";
-  if (await atRoot("yarn.lock")) return "yarn";
-  return "npm";
-}
-
 /** The shell port `runSandboxVerify` calls: the host's real process runner, exit code real. */
 export function vsixVerifyShell(cwd: string, runner: Runner = execRunner): VerifyShellLike {
   return {
@@ -63,19 +55,6 @@ export function vsixVerifySandbox(pkgDir: string, readFile: (p: string) => Promi
     read: (p) => readFile(path.join(pkgDir, p)),
     list: async (glob) => ((await readFile(path.join(pkgDir, glob))) !== null ? [glob] : []),
   };
-}
-
-/** The repo's declared package.json scripts, or null (missing / unreadable / malformed). */
-async function readPackageScripts(sandbox: VerifySandboxLike): Promise<Record<string, string> | null> {
-  const content = await sandbox.read("package.json").catch(() => null);
-  if (content === null) return null;
-  try {
-    const scripts = (JSON.parse(content) as { scripts?: unknown }).scripts;
-    if (!scripts || typeof scripts !== "object" || Array.isArray(scripts)) return null;
-    return Object.fromEntries(Object.entries(scripts).filter((e): e is [string, string] => typeof e[1] === "string"));
-  } catch {
-    return null;
-  }
 }
 
 /** Keep ONLY typecheck commands — the plan filtered so `test` scripts never run here. */

@@ -1,41 +1,17 @@
+import type { ToolDisplaySpec } from "../../../src/agents/tool-display-common.js";
 import {
-  defaultTitle,
-  normalizeToolName,
-  normalizeVerb,
-  resolveActionSpec,
-  resolveDetailFromKeys,
-  resolveExecDetail,
-  resolveReadDetail,
-  resolveWebFetchDetail,
-  resolveWebSearchDetail,
-  resolveWriteDetail,
-  type ToolDisplaySpec as ToolDisplaySpecBase,
-} from "../../../src/agents/tool-display-common.js";
+  formatToolDetailText,
+  resolveToolDisplayText,
+  type ToolDisplayConfig,
+  type ToolDisplayParams,
+  type ToolDisplayText,
+} from "../../../src/agents/tool-display-resolve.js";
 import type { IconName } from "./icons.ts";
 import rawConfig from "./tool-display.json" with { type: "json" };
 
-type ToolDisplaySpec = ToolDisplaySpecBase & {
-  icon?: string;
-};
+export type ToolDisplay = ToolDisplayText & { icon: IconName };
 
-type ToolDisplayConfig = {
-  version?: number;
-  fallback?: ToolDisplaySpec;
-  tools?: Record<string, ToolDisplaySpec>;
-};
-
-export type ToolDisplay = {
-  name: string;
-  icon: IconName;
-  title: string;
-  label: string;
-  verb?: string;
-  detail?: string;
-};
-
-const TOOL_DISPLAY_CONFIG = rawConfig as ToolDisplayConfig;
-const FALLBACK = TOOL_DISPLAY_CONFIG.fallback ?? { icon: "puzzle" };
-const TOOL_MAP = TOOL_DISPLAY_CONFIG.tools ?? {};
+const TOOL_DISPLAY_CONFIG = rawConfig as ToolDisplayConfig<ToolDisplaySpec & { icon?: string }>;
 
 function shortenHomeInString(input: string): string {
   if (!input) {
@@ -58,89 +34,18 @@ function shortenHomeInString(input: string): string {
   return input;
 }
 
-export function resolveToolDisplay(params: {
-  name?: string;
-  args?: unknown;
-  meta?: string;
-}): ToolDisplay {
-  const name = normalizeToolName(params.name);
-  const key = name.toLowerCase();
-  const spec = TOOL_MAP[key];
-  const icon = (spec?.icon ?? FALLBACK.icon ?? "puzzle") as IconName;
-  const title = spec?.title ?? defaultTitle(name);
-  const label = spec?.label ?? title;
-  const actionRaw =
-    params.args && typeof params.args === "object"
-      ? ((params.args as Record<string, unknown>).action as string | undefined)
-      : undefined;
-  const action = typeof actionRaw === "string" ? actionRaw.trim() : undefined;
-  const actionSpec = resolveActionSpec(spec, action);
-  const fallbackVerb =
-    key === "web_search"
-      ? "search"
-      : key === "web_fetch"
-        ? "fetch"
-        : key.replace(/_/g, " ").replace(/\./g, " ");
-  const verb = normalizeVerb(actionSpec?.label ?? action ?? fallbackVerb);
-
-  let detail: string | undefined;
-  if (key === "exec") {
-    detail = resolveExecDetail(params.args);
-  }
-  if (!detail && key === "read") {
-    detail = resolveReadDetail(params.args);
-  }
-  if (!detail && (key === "write" || key === "edit" || key === "attach")) {
-    detail = resolveWriteDetail(key, params.args);
-  }
-
-  if (!detail && key === "web_search") {
-    detail = resolveWebSearchDetail(params.args);
-  }
-
-  if (!detail && key === "web_fetch") {
-    detail = resolveWebFetchDetail(params.args);
-  }
-
-  const detailKeys = actionSpec?.detailKeys ?? spec?.detailKeys ?? FALLBACK.detailKeys ?? [];
-  if (!detail && detailKeys.length > 0) {
-    detail = resolveDetailFromKeys(params.args, detailKeys, {
-      mode: "first",
-      coerce: { includeFalse: true, includeZero: true },
-    });
-  }
-
-  if (!detail && params.meta) {
-    detail = params.meta;
-  }
-
-  if (detail) {
-    detail = shortenHomeInString(detail);
-  }
-
-  return {
-    name,
-    icon,
-    title,
-    label,
-    verb,
-    detail,
-  };
+export function resolveToolDisplay(params: ToolDisplayParams): ToolDisplay {
+  const { spec, text } = resolveToolDisplayText(params, {
+    config: TOOL_DISPLAY_CONFIG,
+    detailOptions: { mode: "first", coerce: { includeFalse: true, includeZero: true } },
+    shortenHome: shortenHomeInString,
+  });
+  const icon = (spec?.icon ?? TOOL_DISPLAY_CONFIG.fallback?.icon ?? "puzzle") as IconName;
+  return { ...text, icon };
 }
 
 export function formatToolDetail(display: ToolDisplay): string | undefined {
-  if (!display.detail) {
-    return undefined;
-  }
-  if (display.detail.includes(" · ")) {
-    const compact = display.detail
-      .split(" · ")
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0)
-      .join(", ");
-    return compact ? `with ${compact}` : undefined;
-  }
-  return display.detail;
+  return formatToolDetailText(display.detail);
 }
 
 export function formatToolSummary(display: ToolDisplay): string {

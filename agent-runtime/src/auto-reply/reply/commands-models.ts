@@ -16,7 +16,7 @@ import {
   type ProviderInfo,
 } from "../../telegram/model-buttons.js";
 import type { ReplyPayload } from "../types.js";
-import type { CommandHandler } from "./commands-types.js";
+import { defineTextCommand } from "./text-command.js";
 
 const PAGE_SIZE_DEFAULT = 20;
 const PAGE_SIZE_MAX = 100;
@@ -310,19 +310,14 @@ export async function resolveModelsCommandReply(params: {
   return payload;
 }
 
-export const handleModelsCommand: CommandHandler = async (params, allowTextCommands) => {
-  if (!allowTextCommands) {
-    return null;
-  }
-
-  const reply = await resolveModelsCommandReply({
-    cfg: params.cfg,
-    commandBodyNormalized: params.command.commandBodyNormalized,
-    surface: params.ctx.Surface,
-    currentModel: params.model ? `${params.provider}/${params.model}` : undefined,
-  });
-  if (!reply) {
-    return null;
-  }
-  return { reply, shouldContinue: false };
-};
+export const handleModelsCommand = defineTextCommand({
+  name: "/models",
+  acceptsArgs: true,
+  reply: async (params) =>
+    (await resolveModelsCommandReply({
+      cfg: params.cfg,
+      commandBodyNormalized: params.command.commandBodyNormalized,
+      surface: params.ctx.Surface,
+      currentModel: params.model ? `${params.provider}/${params.model}` : undefined,
+    })) ?? undefined,
+});

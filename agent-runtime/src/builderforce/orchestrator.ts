@@ -169,9 +169,10 @@ export class AgentOrchestrator {
     agentNodeId?: string | null,
     linkApiUrl?: string | null,
     linkApiKey?: string | null,
+    linkTenantId?: number | null,
   ): void {
     this.projectRoot = root;
-    this.telemetry?.init({ projectRoot: root, agentNodeId, linkApiUrl, linkApiKey });
+    this.telemetry?.init({ projectRoot: root, agentNodeId, linkApiUrl, linkApiKey, linkTenantId });
     // Load user-defined routing rules asynchronously — non-fatal if absent
     void this.loadRoutingRules(root);
   }

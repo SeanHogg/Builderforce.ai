@@ -1,53 +1,45 @@
 import crypto from "node:crypto";
 import path from "node:path";
-import type { BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
-import { resolveBlueBubblesServerAccount } from "./account-resolve.js";
 import { postMultipartFormData } from "./multipart.js";
-import { getCachedBlueBubblesPrivateApiStatus } from "./probe.js";
-import { blueBubblesFetchWithTimeout, buildBlueBubblesApiUrl } from "./types.js";
+import {
+  jsonRequest,
+  requestPrivateApi,
+  requireText,
+  type PrivateApiRequestOpts,
+} from "./private-api-request.js";
 
-export type BlueBubblesChatOpts = {
-  serverUrl?: string;
-  password?: string;
-  accountId?: string;
-  timeoutMs?: number;
-  cfg?: BuilderForceAgentsConfig;
-};
+export type BlueBubblesChatOpts = PrivateApiRequestOpts;
 
-function resolveAccount(params: BlueBubblesChatOpts) {
-  return resolveBlueBubblesServerAccount(params);
-}
+const chatPath = (guid: string, suffix = ""): string =>
+  `/api/v1/chat/${encodeURIComponent(guid)}${suffix}`;
 
-function assertPrivateApiEnabled(accountId: string, feature: string): void {
-  if (getCachedBlueBubblesPrivateApiStatus(accountId) === false) {
-    throw new Error(
-      `BlueBubbles ${feature} requires Private API, but it is disabled on the BlueBubbles server.`,
-    );
+const messagePath = (guid: string, suffix: string): string =>
+  `/api/v1/message/${encodeURIComponent(guid)}${suffix}`;
+
+/** Sends a chat presence signal; does nothing for a blank chat or without the Private API. */
+async function sendChatSignal(
+  chatGuid: string,
+  signal: "read" | "typing",
+  method: "POST" | "DELETE",
+  opts: BlueBubblesChatOpts,
+): Promise<void> {
+  const trimmed = chatGuid.trim();
+  if (!trimmed) {
+    return;
   }
+  await requestPrivateApi({
+    opts,
+    path: chatPath(trimmed, `/${signal}`),
+    action: signal,
+    request: { method },
+  });
 }
 
 export async function markBlueBubblesChatRead(
   chatGuid: string,
   opts: BlueBubblesChatOpts = {},
 ): Promise<void> {
-  const trimmed = chatGuid.trim();
-  if (!trimmed) {
-    return;
-  }
-  const { baseUrl, password, accountId } = resolveAccount(opts);
-  if (getCachedBlueBubblesPrivateApiStatus(accountId) === false) {
-    return;
-  }
-  const url = buildBlueBubblesApiUrl({
-    baseUrl,
-    path: `/api/v1/chat/${encodeURIComponent(trimmed)}/read`,
-    password,
-  });
-  const res = await blueBubblesFetchWithTimeout(url, { method: "POST" }, opts.timeoutMs);
-  if (!res.ok) {
-    const errorText = await res.text().catch(() => "");
-    throw new Error(`BlueBubbles read failed (${res.status}): ${errorText || "unknown"}`);
-  }
+  await sendChatSignal(chatGuid, "read", "POST", opts);
 }
 
 export async function sendBlueBubblesTyping(
@@ -55,28 +47,7 @@ export async function sendBlueBubblesTyping(
   typing: boolean,
   opts: BlueBubblesChatOpts = {},
 ): Promise<void> {
-  const trimmed = chatGuid.trim();
-  if (!trimmed) {
-    return;
-  }
-  const { baseUrl, password, accountId } = resolveAccount(opts);
-  if (getCachedBlueBubblesPrivateApiStatus(accountId) === false) {
-    return;
-  }
-  const url = buildBlueBubblesApiUrl({
-    baseUrl,
-    path: `/api/v1/chat/${encodeURIComponent(trimmed)}/typing`,
-    password,
-  });
-  const res = await blueBubblesFetchWithTimeout(
-    url,
-    { method: typing ? "POST" : "DELETE" },
-    opts.timeoutMs,
-  );
-  if (!res.ok) {
-    const errorText = await res.text().catch(() => "");
-    throw new Error(`BlueBubbles typing failed (${res.status}): ${errorText || "unknown"}`);
-  }
+  await sendChatSignal(chatGuid, "typing", typing ? "POST" : "DELETE", opts);
 }
 
 /**
@@ -88,43 +59,19 @@ export async function editBlueBubblesMessage(
   newText: string,
   opts: BlueBubblesChatOpts & { partIndex?: number; backwardsCompatMessage?: string } = {},
 ): Promise<void> {
-  const trimmedGuid = messageGuid.trim();
-  if (!trimmedGuid) {
-    throw new Error("BlueBubbles edit requires messageGuid");
-  }
-  const trimmedText = newText.trim();
-  if (!trimmedText) {
-    throw new Error("BlueBubbles edit requires newText");
-  }
-
-  const { baseUrl, password, accountId } = resolveAccount(opts);
-  assertPrivateApiEnabled(accountId, "edit");
-  const url = buildBlueBubblesApiUrl({
-    baseUrl,
-    path: `/api/v1/message/${encodeURIComponent(trimmedGuid)}/edit`,
-    password,
+  const guid = requireText(messageGuid, "edit", "messageGuid");
+  const text = requireText(newText, "edit", "newText");
+  await requestPrivateApi({
+    opts,
+    path: messagePath(guid, "/edit"),
+    action: "edit",
+    feature: "edit",
+    request: jsonRequest("POST", {
+      editedMessage: text,
+      backwardsCompatibilityMessage: opts.backwardsCompatMessage ?? `Edited to: ${text}`,
+      partIndex: typeof opts.partIndex === "number" ? opts.partIndex : 0,
+    }),
   });
-
-  const payload = {
-    editedMessage: trimmedText,
-    backwardsCompatibilityMessage: opts.backwardsCompatMessage ?? `Edited to: ${trimmedText}`,
-    partIndex: typeof opts.partIndex === "number" ? opts.partIndex : 0,
-  };
-
-  const res = await blueBubblesFetchWithTimeout(
-    url,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    opts.timeoutMs,
-  );
-
-  if (!res.ok) {
-    const errorText = await res.text().catch(() => "");
-    throw new Error(`BlueBubbles edit failed (${res.status}): ${errorText || "unknown"}`);
-  }
 }
 
 /**
@@ -135,37 +82,16 @@ export async function unsendBlueBubblesMessage(
   messageGuid: string,
   opts: BlueBubblesChatOpts & { partIndex?: number } = {},
 ): Promise<void> {
-  const trimmedGuid = messageGuid.trim();
-  if (!trimmedGuid) {
-    throw new Error("BlueBubbles unsend requires messageGuid");
-  }
-
-  const { baseUrl, password, accountId } = resolveAccount(opts);
-  assertPrivateApiEnabled(accountId, "unsend");
-  const url = buildBlueBubblesApiUrl({
-    baseUrl,
-    path: `/api/v1/message/${encodeURIComponent(trimmedGuid)}/unsend`,
-    password,
+  const guid = requireText(messageGuid, "unsend", "messageGuid");
+  await requestPrivateApi({
+    opts,
+    path: messagePath(guid, "/unsend"),
+    action: "unsend",
+    feature: "unsend",
+    request: jsonRequest("POST", {
+      partIndex: typeof opts.partIndex === "number" ? opts.partIndex : 0,
+    }),
   });
-
-  const payload = {
-    partIndex: typeof opts.partIndex === "number" ? opts.partIndex : 0,
-  };
-
-  const res = await blueBubblesFetchWithTimeout(
-    url,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    opts.timeoutMs,
-  );
-
-  if (!res.ok) {
-    const errorText = await res.text().catch(() => "");
-    throw new Error(`BlueBubbles unsend failed (${res.status}): ${errorText || "unknown"}`);
-  }
 }
 
 /**
@@ -176,33 +102,33 @@ export async function renameBlueBubblesChat(
   displayName: string,
   opts: BlueBubblesChatOpts = {},
 ): Promise<void> {
-  const trimmedGuid = chatGuid.trim();
-  if (!trimmedGuid) {
-    throw new Error("BlueBubbles rename requires chatGuid");
-  }
-
-  const { baseUrl, password, accountId } = resolveAccount(opts);
-  assertPrivateApiEnabled(accountId, "renameGroup");
-  const url = buildBlueBubblesApiUrl({
-    baseUrl,
-    path: `/api/v1/chat/${encodeURIComponent(trimmedGuid)}`,
-    password,
+  const guid = requireText(chatGuid, "rename", "chatGuid");
+  await requestPrivateApi({
+    opts,
+    path: chatPath(guid),
+    action: "rename",
+    feature: "renameGroup",
+    request: jsonRequest("PUT", { displayName }),
   });
+}
 
-  const res = await blueBubblesFetchWithTimeout(
-    url,
-    {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ displayName }),
-    },
-    opts.timeoutMs,
-  );
-
-  if (!res.ok) {
-    const errorText = await res.text().catch(() => "");
-    throw new Error(`BlueBubbles rename failed (${res.status}): ${errorText || "unknown"}`);
-  }
+async function changeParticipant(
+  action: "addParticipant" | "removeParticipant",
+  chatGuid: string,
+  address: string,
+  opts: BlueBubblesChatOpts,
+): Promise<void> {
+  const guid = requireText(chatGuid, action, "chatGuid");
+  const participant = requireText(address, action, "address");
+  await requestPrivateApi({
+    opts,
+    path: chatPath(guid, "/participant"),
+    action,
+    feature: action,
+    request: jsonRequest(action === "addParticipant" ? "POST" : "DELETE", {
+      address: participant,
+    }),
+  });
 }
 
 /**
@@ -213,37 +139,7 @@ export async function addBlueBubblesParticipant(
   address: string,
   opts: BlueBubblesChatOpts = {},
 ): Promise<void> {
-  const trimmedGuid = chatGuid.trim();
-  if (!trimmedGuid) {
-    throw new Error("BlueBubbles addParticipant requires chatGuid");
-  }
-  const trimmedAddress = address.trim();
-  if (!trimmedAddress) {
-    throw new Error("BlueBubbles addParticipant requires address");
-  }
-
-  const { baseUrl, password, accountId } = resolveAccount(opts);
-  assertPrivateApiEnabled(accountId, "addParticipant");
-  const url = buildBlueBubblesApiUrl({
-    baseUrl,
-    path: `/api/v1/chat/${encodeURIComponent(trimmedGuid)}/participant`,
-    password,
-  });
-
-  const res = await blueBubblesFetchWithTimeout(
-    url,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ address: trimmedAddress }),
-    },
-    opts.timeoutMs,
-  );
-
-  if (!res.ok) {
-    const errorText = await res.text().catch(() => "");
-    throw new Error(`BlueBubbles addParticipant failed (${res.status}): ${errorText || "unknown"}`);
-  }
+  await changeParticipant("addParticipant", chatGuid, address, opts);
 }
 
 /**
@@ -254,39 +150,7 @@ export async function removeBlueBubblesParticipant(
   address: string,
   opts: BlueBubblesChatOpts = {},
 ): Promise<void> {
-  const trimmedGuid = chatGuid.trim();
-  if (!trimmedGuid) {
-    throw new Error("BlueBubbles removeParticipant requires chatGuid");
-  }
-  const trimmedAddress = address.trim();
-  if (!trimmedAddress) {
-    throw new Error("BlueBubbles removeParticipant requires address");
-  }
-
-  const { baseUrl, password, accountId } = resolveAccount(opts);
-  assertPrivateApiEnabled(accountId, "removeParticipant");
-  const url = buildBlueBubblesApiUrl({
-    baseUrl,
-    path: `/api/v1/chat/${encodeURIComponent(trimmedGuid)}/participant`,
-    password,
-  });
-
-  const res = await blueBubblesFetchWithTimeout(
-    url,
-    {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ address: trimmedAddress }),
-    },
-    opts.timeoutMs,
-  );
-
-  if (!res.ok) {
-    const errorText = await res.text().catch(() => "");
-    throw new Error(
-      `BlueBubbles removeParticipant failed (${res.status}): ${errorText || "unknown"}`,
-    );
-  }
+  await changeParticipant("removeParticipant", chatGuid, address, opts);
 }
 
 /**
@@ -296,25 +160,14 @@ export async function leaveBlueBubblesChat(
   chatGuid: string,
   opts: BlueBubblesChatOpts = {},
 ): Promise<void> {
-  const trimmedGuid = chatGuid.trim();
-  if (!trimmedGuid) {
-    throw new Error("BlueBubbles leaveChat requires chatGuid");
-  }
-
-  const { baseUrl, password, accountId } = resolveAccount(opts);
-  assertPrivateApiEnabled(accountId, "leaveGroup");
-  const url = buildBlueBubblesApiUrl({
-    baseUrl,
-    path: `/api/v1/chat/${encodeURIComponent(trimmedGuid)}/leave`,
-    password,
+  const guid = requireText(chatGuid, "leaveChat", "chatGuid");
+  await requestPrivateApi({
+    opts,
+    path: chatPath(guid, "/leave"),
+    action: "leaveChat",
+    feature: "leaveGroup",
+    request: { method: "POST" },
   });
-
-  const res = await blueBubblesFetchWithTimeout(url, { method: "POST" }, opts.timeoutMs);
-
-  if (!res.ok) {
-    const errorText = await res.text().catch(() => "");
-    throw new Error(`BlueBubbles leaveChat failed (${res.status}): ${errorText || "unknown"}`);
-  }
 }
 
 /**
@@ -327,21 +180,10 @@ export async function setGroupIconBlueBubbles(
   filename: string,
   opts: BlueBubblesChatOpts & { contentType?: string } = {},
 ): Promise<void> {
-  const trimmedGuid = chatGuid.trim();
-  if (!trimmedGuid) {
-    throw new Error("BlueBubbles setGroupIcon requires chatGuid");
-  }
+  const guid = requireText(chatGuid, "setGroupIcon", "chatGuid");
   if (!buffer || buffer.length === 0) {
     throw new Error("BlueBubbles setGroupIcon requires image buffer");
   }
-
-  const { baseUrl, password, accountId } = resolveAccount(opts);
-  assertPrivateApiEnabled(accountId, "setGroupIcon");
-  const url = buildBlueBubblesApiUrl({
-    baseUrl,
-    path: `/api/v1/chat/${encodeURIComponent(trimmedGuid)}/icon`,
-    password,
-  });
 
   // Build multipart form-data
   const boundary = `----BlueBubblesFormBoundary${crypto.randomUUID().replace(/-/g, "")}`;
@@ -365,15 +207,17 @@ export async function setGroupIconBlueBubbles(
   // Close multipart body
   parts.push(encoder.encode(`--${boundary}--\r\n`));
 
-  const res = await postMultipartFormData({
-    url,
-    boundary,
-    parts,
-    timeoutMs: opts.timeoutMs ?? 60_000, // longer timeout for file uploads
+  await requestPrivateApi({
+    opts,
+    path: chatPath(guid, "/icon"),
+    action: "setGroupIcon",
+    feature: "setGroupIcon",
+    request: (url) =>
+      postMultipartFormData({
+        url,
+        boundary,
+        parts,
+        timeoutMs: opts.timeoutMs ?? 60_000, // longer timeout for file uploads
+      }),
   });
-
-  if (!res.ok) {
-    const errorText = await res.text().catch(() => "");
-    throw new Error(`BlueBubbles setGroupIcon failed (${res.status}): ${errorText || "unknown"}`);
-  }
 }

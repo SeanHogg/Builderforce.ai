@@ -16,7 +16,8 @@
  * (the same identifier, or earlier in the same call chain) whose prefix covers the route.
  */
 
-import { escapeRegex, matchClose, matchOpen, type TextView } from './files.js';
+import { closeOf, openOf } from './brackets.js';
+import { escapeRegex, type TextView } from './files.js';
 import { topLevelArgs } from './statements.js';
 
 export interface RouteFact {
@@ -61,12 +62,13 @@ function identBack(s: string, end: number): { name: string; start: number } | un
 }
 
 /** Walks back from the `.` before a method call to the chain's root receiver. */
-export function receiverOf(bare: string, dot: number): Receiver {
+export function receiverOf(view: TextView, dot: number): Receiver {
+    const { bare } = view;
     let i = skipBack(bare, dot - 1);
     const names: string[] = [];
     for (let guard = 0; guard < 256 && i >= 0; guard++) {
         if (bare[i] === ')') {
-            const open = matchOpen(bare, i);
+            const open = openOf(view, i);
             if (open < 0) break;
             const callee = identBack(bare, skipBack(bare, open - 1));
             if (!callee) return { label: 'chain', scope: `chain@${open}` };
@@ -87,11 +89,33 @@ export function receiverOf(bare: string, dot: number): Receiver {
     return { label, scope: `${label}@${Math.max(0, i)}` };
 }
 
-/** `/api/*` and `/api/` cover `/api/x`; an absent path covers every route. */
-function covers(prefix: string | undefined, path: string): boolean {
-    if (prefix === undefined || prefix === '' || prefix === '*' || prefix === '/*') return true;
-    const p = prefix.replace(/\/?\*$/, '');
-    return path === p || path.startsWith(p.endsWith('/') ? p : `${p}/`);
+/**
+ * The guards of the `.use(…)` calls added so far, by receiver scope and prefix. `/api/*` and `/api/` cover
+ * `/api/x`; an absent prefix covers every route. A route looks up its own path's prefixes, never every `.use`.
+ */
+class InheritedGuards {
+    private readonly byScope = new Map<string, Map<string, Set<string>>>();
+
+    add(scope: string, prefix: string | undefined, guards: readonly string[]): void {
+        if (guards.length === 0) return;
+        // '' holds the guards that cover every path.
+        const key = prefix === undefined || prefix === '*' || prefix === '/*' ? '' : prefix.replace(/\/?\*$/, '');
+        let prefixes = this.byScope.get(scope);
+        if (!prefixes) this.byScope.set(scope, (prefixes = new Map()));
+        const held = prefixes.get(key);
+        if (held) for (const g of guards) held.add(g); else prefixes.set(key, new Set(guards));
+    }
+
+    covering(scope: string, path: string): string[] {
+        const prefixes = this.byScope.get(scope);
+        if (!prefixes) return [];
+        const out = [...(prefixes.get('') ?? []), ...(prefixes.get(path) ?? [])];
+        for (let i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1)) {
+            if (i > 0) out.push(...(prefixes.get(path.slice(0, i)) ?? []));
+            out.push(...(prefixes.get(path.slice(0, i + 1)) ?? []));
+        }
+        return out;
+    }
 }
 
 /** The last top-level argument of the call spanning `(open, close)`, when it is a plain (dotted) identifier. */
@@ -114,7 +138,7 @@ function compute(view: TextView, guardNames: readonly string[]): RouteFact[] {
     const guardRe = guardNames.length > 0 ? new RegExp(`(?<![\\w$])(?:${guardNames.map(escapeRegex).join('|')})(?![\\w$])`, 'g') : undefined;
     const guardsIn = (from: number, to: number): string[] =>
         guardRe ? [...new Set([...bare.slice(from, to).matchAll(guardRe)].map((m) => m[0]))].sort() : [];
-    const span = (open: number): [number, number] | undefined => { const c = matchClose(bare, open); return c < 0 ? undefined : [open, c]; };
+    const span = (open: number): [number, number] | undefined => { const c = closeOf(view, open); return c < 0 ? undefined : [open, c]; };
 
     const facts: RouteFact[] = [];
     const counts = new Map<string, number>();
@@ -124,24 +148,31 @@ function compute(view: TextView, guardNames: readonly string[]): RouteFact[] {
         return n === 1 ? key : `${key} #${n}`;
     };
 
-    const uses: Array<{ scope: string; offset: number; prefix?: string; guards: string[] }> = [];
+    const uses: Array<{ scope: string; offset: number; prefix?: string; guards: string[] }> = []; // in offset order
     for (const m of bare.matchAll(USE)) {
         const s = span(m.index + m[0].length - 1);
         if (!s) continue;
-        const recv = receiverOf(bare, m.index);
+        const recv = receiverOf(view, m.index);
         const prefix = USE_PATH.exec(code.slice(s[0], s[1]))?.[2];
         const guards = guardsIn(s[0], s[1]);
         uses.push({ scope: recv.scope, offset: m.index, ...(prefix !== undefined ? { prefix } : {}), guards });
         facts.push({ key: `use ${recv.label} ${prefix ?? '*'}`, kind: 'middleware', offset: m.index, line: view.lineAt(m.index), guards });
     }
 
+    // Routes come in offset order too: each `.use` is added once, before the first route after it.
+    const inheritedGuards = new InheritedGuards();
+    let nextUse = 0;
     for (const m of code.matchAll(HTTP)) {
         if (bare[m.index] !== code[m.index]) continue; // inside a string or comment
         const s = span(m.index + m[0].indexOf('('));
         if (!s) continue;
-        const recv = receiverOf(bare, m.index);
+        const recv = receiverOf(view, m.index);
         const routePath = m[3]!;
-        const inherited = uses.filter((u) => u.scope === recv.scope && u.offset < m.index && covers(u.prefix, routePath)).flatMap((u) => u.guards);
+        for (; nextUse < uses.length && uses[nextUse]!.offset < m.index; nextUse++) {
+            const u = uses[nextUse]!;
+            inheritedGuards.add(u.scope, u.prefix, u.guards);
+        }
+        const inherited = inheritedGuards.covering(recv.scope, routePath);
         const handler = handlerOf(code, bare, s[0], s[1]);
         facts.push({
             key: `${m[1]!.toUpperCase()} ${routePath}`, kind: 'http-route', offset: m.index, line: view.lineAt(m.index),

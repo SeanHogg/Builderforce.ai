@@ -1,7 +1,11 @@
-import type { BaseProbeResult, MSTeamsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
+import {
+  readStringEntries,
+  type BaseProbeResult,
+  type MSTeamsConfig,
+} from "@seanhogg/builderforce-agents/plugin-sdk";
 import { formatUnknownError } from "./errors.js";
 import { loadMSTeamsSdkWithAuth } from "./sdk.js";
-import { resolveMSTeamsCredentials } from "./token.js";
+import { readAccessToken, resolveMSTeamsCredentials } from "./token.js";
 
 export type ProbeMSTeamsResult = BaseProbeResult<string> & {
   appId?: string;
@@ -12,18 +16,6 @@ export type ProbeMSTeamsResult = BaseProbeResult<string> & {
     scopes?: string[];
   };
 };
-
-function readAccessToken(value: unknown): string | null {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (value && typeof value === "object") {
-    const token =
-      (value as { accessToken?: unknown }).accessToken ?? (value as { token?: unknown }).token;
-    return typeof token === "string" ? token : null;
-  }
-  return null;
-}
 
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
   const parts = token.split(".");
@@ -42,23 +34,8 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
   }
 }
 
-function readStringArray(value: unknown): string[] | undefined {
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-  const out = value.map((entry) => String(entry).trim()).filter(Boolean);
-  return out.length > 0 ? out : undefined;
-}
-
 function readScopes(value: unknown): string[] | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-  const out = value
-    .split(/\s+/)
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-  return out.length > 0 ? out : undefined;
+  return typeof value === "string" ? readStringEntries(value.split(/\s+/)) : undefined;
 }
 
 export async function probeMSTeams(cfg?: MSTeamsConfig): Promise<ProbeMSTeamsResult> {
@@ -88,7 +65,7 @@ export async function probeMSTeams(cfg?: MSTeamsConfig): Promise<ProbeMSTeamsRes
       const payload = accessToken ? decodeJwtPayload(accessToken) : null;
       graph = {
         ok: true,
-        roles: readStringArray(payload?.roles),
+        roles: readStringEntries(payload?.roles),
         scopes: readScopes(payload?.scp),
       };
     } catch (err) {

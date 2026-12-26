@@ -13,13 +13,13 @@
  * once, so every tier below sees absolute paths.
  */
 
-import * as fs from "fs/promises";
 import * as path from "path";
 import type { CheckRecord, GitPort, ReviewerPort, VerifierPort } from "./types";
 import { pathDiagnostics, type VscodeLike } from "./pathDiagnostics";
 import { createVerifyCache } from "./cache";
 import { runFullTier } from "./fullTier";
 import { createGitPort, type GitRunner } from "./gitPort";
+import { readTextOrNull } from "./readTextOrNull";
 import { createReviewerPort, type ReviewerDeps } from "./reviewerPort";
 
 /** Host services the verifier and git ports need — the editor, the real fs, git. */
@@ -31,14 +31,8 @@ export interface VerifyHostDeps {
   git: GitRunner;
   /** The file reader (default: the real fs, UTF-8; null when absent). */
   readText?: (abs: string) => Promise<string | null>;
-}
-
-async function readText(abs: string): Promise<string | null> {
-  try {
-    return await fs.readFile(abs, "utf8");
-  } catch {
-    return null;
-  }
+  /** Told of a file the default reader found but could not read. */
+  log?: (line: string) => void;
 }
 
 /** A path the model named, absolute: workspace-relative paths resolve against `root`. */
@@ -53,7 +47,7 @@ export function absoluteIn(root: string, p: string): string {
  * own lookup finds them.
  */
 export function createVerifierPort(deps: VerifyHostDeps): VerifierPort {
-  const read = deps.readText ?? readText;
+  const read = deps.readText ?? readTextOrNull(deps.log);
   const cache = createVerifyCache<readonly CheckRecord[]>();
   const diagnostics = (absPaths: readonly string[]) => pathDiagnostics(absPaths, deps.vscode, { root: deps.root });
   return {

@@ -4,10 +4,7 @@ import {
   normalizeStringList,
   parseBuilderForceAgentsManifestInstallBase,
   parseFrontmatterBool,
-  resolveBuilderForceAgentsManifestBlock,
-  resolveBuilderForceAgentsManifestInstall,
-  resolveBuilderForceAgentsManifestOs,
-  resolveBuilderForceAgentsManifestRequires,
+  resolveBuilderForceAgentsManifestMetadata,
 } from "../shared/frontmatter.js";
 import type {
   BuilderForceAgentsHookMetadata,
@@ -53,36 +50,18 @@ function parseInstallSpec(input: unknown): HookInstallSpec | undefined {
 export function resolveBuilderForceAgentsMetadata(
   frontmatter: ParsedHookFrontmatter,
 ): BuilderForceAgentsHookMetadata | undefined {
-  const metadataObj = resolveBuilderForceAgentsManifestBlock({ frontmatter });
-
-  // Author attribution lives in top-level frontmatter
-  const author = getFrontmatterString(frontmatter, "author");
-  const authorUrl = getFrontmatterString(frontmatter, "author-url");
-  const license = getFrontmatterString(frontmatter, "license");
-
-  if (!metadataObj) {
-    if (author || authorUrl || license) {
-      return { author, authorUrl, license, events: [] };
-    }
-    return undefined;
+  const { attribution, manifest } = resolveBuilderForceAgentsManifestMetadata(
+    frontmatter,
+    parseInstallSpec,
+  );
+  if (!manifest) {
+    return attribution ? { ...attribution, events: [] } : undefined;
   }
-  const requires = resolveBuilderForceAgentsManifestRequires(metadataObj);
-  const install = resolveBuilderForceAgentsManifestInstall(metadataObj, parseInstallSpec);
-  const osRaw = resolveBuilderForceAgentsManifestOs(metadataObj);
-  const eventsRaw = normalizeStringList(metadataObj.events);
   return {
-    always: typeof metadataObj.always === "boolean" ? metadataObj.always : undefined,
-    emoji: typeof metadataObj.emoji === "string" ? metadataObj.emoji : undefined,
-    homepage: typeof metadataObj.homepage === "string" ? metadataObj.homepage : undefined,
-    hookKey: typeof metadataObj.hookKey === "string" ? metadataObj.hookKey : undefined,
-    export: typeof metadataObj.export === "string" ? metadataObj.export : undefined,
-    author,
-    authorUrl,
-    license,
-    os: osRaw.length > 0 ? osRaw : undefined,
-    events: eventsRaw.length > 0 ? eventsRaw : [],
-    requires: requires,
-    install: install.length > 0 ? install : undefined,
+    ...manifest.common,
+    hookKey: getFrontmatterString(manifest.block, "hookKey"),
+    export: getFrontmatterString(manifest.block, "export"),
+    events: normalizeStringList(manifest.block.events),
   };
 }
 

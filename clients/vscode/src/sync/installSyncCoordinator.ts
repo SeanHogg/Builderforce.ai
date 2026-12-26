@@ -22,6 +22,7 @@ import {
   type EntityDestination,
   type JournalEvent,
   type LocalFirstStore,
+  type OutgoingPayloads,
   type PlatformPolicy,
   type SyncLease,
   type SyncTransport,
@@ -38,6 +39,8 @@ export interface SyncCoordinatorHost {
   readonly transport: SyncTransport;
   readonly policy: PlatformPolicy;
   readonly lease: SyncCoordinatorLease;
+  /** What a row may tell the account it goes to (`usageForWorkspace.ts`). */
+  readonly outgoing?: OutgoingPayloads;
   /**
    * Current durability holder, when the host knows one. A non-empty holder
    * other than `deviceId` blocks start and the drain. Empty, missing, and
@@ -113,6 +116,7 @@ export function installSyncCoordinator(host: SyncCoordinatorHost): InstallSyncCo
     transport: host.transport,
     policy: host.policy,
     lease: host.lease,
+    ...(host.outgoing ? { outgoing: host.outgoing } : {}),
   });
   if (heldByAnotherDevice(host)) {
     return { installed: true, started: false, reason: "lease_busy" };

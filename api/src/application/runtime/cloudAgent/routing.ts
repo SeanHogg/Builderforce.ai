@@ -24,7 +24,6 @@ import { evaluatePremiumModelAccess } from '../../../domain/tenant/planFeatures'
 import { resolveIsSuperadmin } from '../../../infrastructure/auth/superadminFlag';
 import { resolveUsageLimitsExemptFlag } from '../../../infrastructure/auth/usageLimitsExemptFlag';
 import { executions, tasks } from '../../../infrastructure/database/schema';
-import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
 import {
   RECOGNIZED_CODER_MODELS, codingModelsForPlan, pickCloudModel,
   type EffectivePlan,
@@ -218,21 +217,19 @@ export interface LearnedRoutingInputs {
  *      first that has real signal (a model with `n >= MIN_SAMPLES`) for this action.
  * Returns `{ actionType: 'other' }` (no stats) when the kill switch is off or anything
  * throws — so the router simply keeps today's static order. Never blocks a run.
+ * The label comes with the task: the host read it with the run (`loadRunAdmission`).
  */
 export async function resolveLearnedRoutingInputs(
   env: Env,
   db: Db,
-  args: { tenantId: number; projectId: number; taskRow: { id: number; title: string; description: string | null } },
+  args: { tenantId: number; projectId: number; taskRow: { id: number; title: string; description: string | null; actionType: string | null } },
 ): Promise<LearnedRoutingInputs> {
   if (!learnedRoutingEnabled(env)) return { actionType: 'other' };
   try {
     // 1. Classify-once + cache on the task column.
     let actionType: ActionType = 'other';
-    const [row] = await db
-      .select({ actionType: tasks.actionType })
-      .from(tasks).where(scopedToTenant(tasks, args.tenantId, eq(tasks.id, args.taskRow.id))).limit(1);
-    if (row?.actionType) {
-      actionType = normalizeActionType(row.actionType);
+    if (args.taskRow.actionType) {
+      actionType = normalizeActionType(args.taskRow.actionType);
     } else {
       // D6: with the batch lever on, a model label is deferred to the batch API (the
       // lexical verdict answers now); the batch result lands on this same task column.
@@ -342,11 +339,14 @@ export type CloudRouting = {
 /**
  * The usage-limit exemption of the user who SUBMITTED a run (`executions.submitted_by`), the
  * same rule `resolveCloudRouting` applies at admission. A failed read is reported and decides
- * metered — never spend operator money on a guess.
+ * metered — never spend operator money on a guess. `known` is the run's row when the caller
+ * already holds it (the cloud run host, `loadRunAdmission`): it is then not read again.
  */
-export async function runSubmitterLimitsExempt(env: Env, db: Db, tenantId: number, executionId: number): Promise<boolean> {
+export async function runSubmitterLimitsExempt(
+  env: Env, db: Db, tenantId: number, executionId: number, known?: { submittedBy: string | null },
+): Promise<boolean> {
   try {
-    const [run] = await db.select({ submittedBy: executions.submittedBy }).from(executions)
+    const [run] = known ? [known] : await db.select({ submittedBy: executions.submittedBy }).from(executions)
       .where(and(eq(executions.id, executionId), eq(executions.tenantId, tenantId))).limit(1);
     return await resolveUsageLimitsExemptFlag(env, submittingUserId(run?.submittedBy));
   } catch (error) {

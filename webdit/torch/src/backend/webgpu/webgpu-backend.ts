@@ -195,32 +195,30 @@ export class WebGPUBackend implements Backend<GpuTensor> {
     return out;
   }
 
-  private rowOp(name: "softmax" | "log_softmax", a: GpuTensor): GpuTensor {
-    const { rows, cols } = rowsOf(a.shape, name);
-    const out = this.alloc(a.shape);
-    this.dispatcher.run(name, [bind(a), bind(out)], u32(rows, cols), rows);
-    return out;
-  }
-
-  private rowBackward(name: "softmax_backward" | "log_softmax_backward", y: GpuTensor, gy: GpuTensor): GpuTensor {
-    sameShape(y.shape, gy.shape, name);
-    const { rows, cols } = rowsOf(y.shape, name);
-    const out = this.alloc(y.shape);
-    this.dispatcher.run(name, [bind(y), bind(gy), bind(out)], u32(rows, cols), rows);
+  /** Runs a last-dim kernel, one invocation per row, over inputs that share the first one's shape. */
+  private rowKernel(
+    name: "softmax" | "log_softmax" | "softmax_backward" | "log_softmax_backward",
+    first: GpuTensor,
+    ...rest: GpuTensor[]
+  ): GpuTensor {
+    for (const other of rest) sameShape(first.shape, other.shape, name);
+    const { rows, cols } = rowsOf(first.shape, name);
+    const out = this.alloc(first.shape);
+    this.dispatcher.run(name, [bind(first), ...rest.map((t) => bind(t)), bind(out)], u32(rows, cols), rows);
     return out;
   }
 
   softmax(a: GpuTensor): GpuTensor {
-    return this.rowOp("softmax", a);
+    return this.rowKernel("softmax", a);
   }
   softmaxBackward(y: GpuTensor, gy: GpuTensor): GpuTensor {
-    return this.rowBackward("softmax_backward", y, gy);
+    return this.rowKernel("softmax_backward", y, gy);
   }
   logSoftmax(a: GpuTensor): GpuTensor {
-    return this.rowOp("log_softmax", a);
+    return this.rowKernel("log_softmax", a);
   }
   logSoftmaxBackward(y: GpuTensor, gy: GpuTensor): GpuTensor {
-    return this.rowBackward("log_softmax_backward", y, gy);
+    return this.rowKernel("log_softmax_backward", y, gy);
   }
 
   layerNorm(x: GpuTensor, gamma: GpuTensor | null, beta: GpuTensor | null, eps: number): LayerNormForward<GpuTensor> {

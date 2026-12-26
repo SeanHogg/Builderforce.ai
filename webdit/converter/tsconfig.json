@@ -11,7 +11,10 @@
     "rootDir": "./src",
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@builderforce/code/hash": ["../../packages/code/src/hash/fnv.ts"]
+    }
   },
   "include": ["src/**/*"]
 }

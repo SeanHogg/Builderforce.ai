@@ -1,4 +1,5 @@
 import { normalizeWhatsAppTarget } from "../../../whatsapp/normalize.js";
+import { createTargetIdMatcher } from "./target-id-matcher.js";
 
 export function normalizeWhatsAppMessagingTarget(raw: string): string | undefined {
   const trimmed = raw.trim();
@@ -8,16 +9,8 @@ export function normalizeWhatsAppMessagingTarget(raw: string): string | undefine
   return normalizeWhatsAppTarget(trimmed) ?? undefined;
 }
 
-export function looksLikeWhatsAppTargetId(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return false;
-  }
-  if (/^whatsapp:/i.test(trimmed)) {
-    return true;
-  }
-  if (trimmed.includes("@")) {
-    return true;
-  }
-  return /^\+?\d{3,}$/.test(trimmed);
-}
+export const looksLikeWhatsAppTargetId = createTargetIdMatcher([
+  /^whatsapp:/i,
+  /@/,
+  /^\+?\d{3,}$/,
+]);

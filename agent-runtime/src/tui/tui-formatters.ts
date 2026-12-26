@@ -322,13 +322,3 @@ export function formatContextUsageLine(params: {
   const extra = [remainingLabel, pctLabel].filter(Boolean).join(", ");
   return `tokens ${totalLabel}/${ctxLabel}${extra ? ` (${extra})` : ""}`;
 }
-
-export function asString(value: unknown, fallback = ""): string {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
-  return fallback;
-}

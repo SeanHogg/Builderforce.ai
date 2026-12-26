@@ -22,14 +22,15 @@ function shippedFiles(dir, manifest) {
  * @property {string} name
  * @property {object} manifest
  * @property {string} stamp  The file recording the input digest its dist was built from.
- * @property {BuiltPackage[]} links  Every built package it links, directly or through others, that this plan checked.
+ * @property {BuiltPackage[]} links  Every built package it links or bundles, directly or through others, that this plan checked.
  * @property {() => boolean} complete  Whether every shipped file exists.
  * @property {(digest: string) => boolean} isCurrent  Whether its dist is complete and was built from inputs of this digest.
  */
 
-/** @returns {BuiltPackage | undefined} */
+const isBuilt = (manifest) => Boolean(manifest?.scripts?.build && manifest.main?.replace(/^\.\//, '').startsWith('dist/'));
+
+/** @returns {BuiltPackage} */
 function builtPackage(dir, manifest, links) {
-  if (!manifest.scripts?.build || !manifest.main?.replace(/^\.\//, '').startsWith('dist/')) return undefined;
   const stamp = join(dir, 'dist', STAMP);
   const outputs = shippedFiles(dir, manifest);
   const complete = () => outputs.every(existsSync);
@@ -50,6 +51,11 @@ export function planBuilds(consumers, { includeRoots, reader }) {
   const visited = new Map();
   const pending = [];
   const nothing = { level: -1, built: [] };
+  const manifests = new Map();
+  const manifestOf = (dir) => {
+    if (!manifests.has(dir)) manifests.set(dir, readManifest(dir));
+    return manifests.get(dir);
+  };
 
   /**
    * Post-order: a package's links are decided before the package itself is checked. `level` is the deepest pending level in
@@ -61,12 +67,15 @@ export function planBuilds(consumers, { includeRoots, reader }) {
     if (!key) return nothing;
     if (visited.has(key)) return visited.get(key);
     visited.set(key, nothing);
-    const manifest = readManifest(dir);
+    const manifest = manifestOf(dir);
     if (!manifest) return nothing;
-    const under = linkedTargets(dir, manifest).map(visit);
+    const targets = linkedTargets(dir, manifest);
+    // A build can also reach a built package that nothing on the way to it links: through a source-only one it bundles.
+    if (isBuilt(manifest)) targets.push(...reader.packages(dir, manifest).filter((used) => isBuilt(manifestOf(used))));
+    const under = targets.map(visit);
     const links = [...new Set(under.flatMap((link) => link.built))];
     let level = Math.max(-1, ...under.map((link) => link.level));
-    const self = builtPackage(dir, manifest, links);
+    const self = isBuilt(manifest) && builtPackage(dir, manifest, links);
     if (self && !self.isCurrent(reader.digest(dir, manifest))) {
       level += 1;
       (pending[level] ??= []).push(self);

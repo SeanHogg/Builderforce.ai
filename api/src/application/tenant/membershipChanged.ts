@@ -29,6 +29,7 @@ import { invalidateJwtMembershipCache } from '../../infrastructure/auth/keyResol
 import { invalidateTeamCaches } from '../kernel/TeamRoster';
 import type { Env } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { invalidateOnlineAgentHost } from '../llm/egressHosts';
 import { bumpInboxes } from '../messaging/dmThreadsCache';
 import { invalidateMyWorkspaces, invalidateTenantSnapshot } from './tenantReadCache';
 
@@ -69,6 +70,8 @@ export async function membershipChanged(
       invalidateMyWorkspaces(env, userIds),
       // A DM inbox shows only people the viewer may reach, which membership decides.
       bumpInboxes(env, userIds),
+      // Whose agent host may carry the workspace's provider calls follows the registrant's role.
+      invalidateOnlineAgentHost(env, tenantId),
     ]).catch((error: unknown) => {
       reportCaughtError(error, { source: 'application/tenant/membershipChanged.ts', operation: 'membershipChanged', context: { tenantId } });
     }),

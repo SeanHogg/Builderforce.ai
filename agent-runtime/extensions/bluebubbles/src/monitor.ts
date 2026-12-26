@@ -1,10 +1,11 @@
-import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
 import {
+  normalizeWebhookPath,
   registerWebhookTarget,
   rejectNonPostWebhookRequest,
   resolveWebhookTargets,
+  safeEqualSecret,
 } from "@seanhogg/builderforce-agents/plugin-sdk";
 import {
   normalizeWebhookMessage,
@@ -18,7 +19,6 @@ import {
 } from "./monitor-reply-cache.js";
 import {
   DEFAULT_WEBHOOK_PATH,
-  normalizeWebhookPath,
   resolveWebhookPathFromConfig,
   type BlueBubblesCoreRuntime,
   type BlueBubblesMonitorOptions,
@@ -323,18 +323,10 @@ function normalizeAuthToken(raw: string): string {
   return value;
 }
 
-function safeEqualSecret(aRaw: string, bRaw: string): boolean {
-  const a = normalizeAuthToken(aRaw);
-  const b = normalizeAuthToken(bRaw);
-  if (!a || !b) {
-    return false;
-  }
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) {
-    return false;
-  }
-  return timingSafeEqual(bufA, bufB);
+/** Compares both sides without padding or a `Bearer ` prefix; an empty token never matches. */
+function authTokensMatch(providedRaw: string, expectedRaw: string): boolean {
+  const provided = normalizeAuthToken(providedRaw);
+  return provided !== "" && safeEqualSecret(provided, normalizeAuthToken(expectedRaw));
 }
 
 function getHostName(hostHeader?: string | string[]): string {
@@ -475,7 +467,7 @@ export async function handleBlueBubblesWebhookRequest(
       passwordlessTargets.push(target);
       continue;
     }
-    if (safeEqualSecret(guid, token)) {
+    if (authTokensMatch(guid, token)) {
       strictMatches.push(target);
       if (strictMatches.length > 1) {
         break;

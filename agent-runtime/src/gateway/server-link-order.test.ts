@@ -13,6 +13,7 @@ vi.mock("../infra/env-file.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../infra/env-file.js")>()),
   isOfflineMode: mocks.offline,
   readSharedEnvVar: mocks.env,
+  readRuntimeEnvVar: mocks.env,
 }));
 vi.mock("../builderforce/project-context.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../builderforce/project-context.js")>()),

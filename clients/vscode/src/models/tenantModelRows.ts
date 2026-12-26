@@ -9,7 +9,8 @@
  * `ttlCache`; the last answer stays readable synchronously (`rows()`), because the host
  * store and the picker read rows per call and cannot await. Signed out = no rows. A failed
  * read is reported and keeps the last answer (a flaky network must not unlist a model that
- * is already on disk).
+ * is already on disk). A read that got no answer (signed out, or the key exchange unreachable)
+ * keeps it too and is never cached: `readFor()` says which workspace the answer was read for.
  *
  * Free of `vscode` (the authenticated reader and the store are injected), so it is unit
  * tested in the harness.
@@ -27,6 +28,7 @@ import type { TenantCatalogSnapshot } from "@builderforce/agent-tools/node-bfi-h
 import { downloadTraceOf, isTraceId, type ArtifactDigestAlg, type ArtifactManifest } from "@builderforce/model-artifact";
 import { ttlCache } from "../localFirst/ttlCache";
 import { messageOf } from "../shared/messageOf";
+import { NO_REGISTERED_MODELS, registeredModelsOf, type RegisteredModelView, type RegisteredModels } from "./registeredModels";
 import { tenantRoutingOf, type TenantModelRoutingView, type TenantRoutingEntry } from "./tenantRouting";
 
 /** The listing routes, relative to the API base. */
@@ -52,18 +54,20 @@ export interface TenantArtifactView {
   promoted?: unknown;
 }
 
-/** The part of one registered model (`tenantModelView`) a row needs: its name, and the roles it opted into. */
-export interface TenantModelView extends TenantModelRoutingView {
+/** The part of one registered model (`tenantModelView`) a row needs: its name, the roles it opted into, and the refs it is known by. */
+export interface TenantModelView extends TenantModelRoutingView, RegisteredModelView {
   name?: unknown;
   artifactId?: unknown;
 }
 
 export interface TenantModelRowsDeps {
-  /** The authenticated JSON read (current workspace); undefined when signed out. */
+  /** The authenticated JSON read (current workspace); undefined when signed out or the session could not be reached. */
   fetchJson<T>(path: string): Promise<T | undefined>;
   /** Whether a row's files are in the machine store (the host runtime's store), looked up in `snapshot`:
    *  the listing this refresh just read, which `rows()` / `manifestOf()` do not answer yet. */
   status(ref: string, snapshot: TenantCatalogSnapshot): Promise<"absent" | "ready">;
+  /** The workspace those reads act as, once one is known. */
+  tenantId?(): number | undefined;
   /** Where a failed read is reported. */
   report(line: string): void;
   ttlMs?: number;
@@ -76,6 +80,10 @@ export interface TenantModelRows {
   localModels(): readonly LocalModel[];
   /** Each row's routing facts (roles, promoted), synchronously: what role routing reads. */
   routing(): readonly TenantRoutingEntry[];
+  /** The refs and projects the workspace's registered models show to be its own, from the last answer. */
+  registered(): RegisteredModels;
+  /** The workspace whose artifacts and registered models were both read; undefined until they are. A model they do not name is not its own. */
+  readFor(): number | undefined;
   /** An artifact's §2 manifest from the last answer, synchronously: what the host store downloads against. */
   manifestOf(artifactId: string): ArtifactManifest | undefined;
   /** Re-read when the cached answer is stale, or always with `force` (a publish, a sign-in,
@@ -206,10 +214,12 @@ interface Answer {
   rows: readonly LocalCatalogModel[];
   models: readonly LocalModel[];
   routing: readonly TenantRoutingEntry[];
+  registered: RegisteredModels;
   manifests: ReadonlyMap<string, ArtifactManifest>;
+  readFor?: number | undefined;
 }
 
-const NO_ANSWER: Answer = { rows: [], models: [], routing: [], manifests: new Map() };
+const NO_ANSWER: Answer = { rows: [], models: [], routing: [], registered: NO_REGISTERED_MODELS, manifests: new Map() };
 
 const KEY = "tenant";
 
@@ -254,15 +264,18 @@ export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRow
   let inflight: Promise<boolean> | undefined;
   let generation = 0;
 
-  const read = async (): Promise<Answer> => {
+  /** The listing as an answer; `complete` when both routes answered. Undefined when there is no answer to publish. */
+  const read = async (): Promise<{ answer: Answer; complete: boolean } | undefined> => {
     // Taken before the first await: a read that outlives a reset mints nothing for the session after it.
     const session = traceSession;
     const [artifacts, models] = await Promise.all([
       deps.fetchJson<{ artifacts?: TenantArtifactView[] }>(TENANT_ARTIFACTS_PATH),
       deps.fetchJson<{ models?: TenantModelView[] }>(TENANT_MODELS_PATH),
     ]);
-    // Signed out: the tenant has no models on this machine's pickers.
-    if (!artifacts) return NO_ANSWER;
+    // Signed out (its reset emptied the rows), or the session is unreachable: not an answer, so nothing is concluded from it.
+    if (!artifacts) return undefined;
+    // Asked after the reads: they are what signs the editor in, and a workspace switch during them drops this read.
+    const readFor = models ? deps.tenantId?.() : last.readFor;
     const rows = tenantRowsOf(artifacts.artifacts ?? [], models?.models ?? [], session);
     const manifests = storeManifestsOf(artifacts.artifacts ?? [], deps.report);
     // Readiness is asked of THIS listing; every other caller keeps the published answer until the commit below.
@@ -280,7 +293,8 @@ export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRow
         return tenantPickerModel(row, ready);
       }),
     );
-    return { rows, models: picker, routing, manifests };
+    const registered = models ? registeredModelsOf(models.models ?? []) : last.registered;
+    return { answer: { rows, models: picker, routing, registered, manifests, readFor }, complete: models !== undefined };
   };
 
   const refresh = (force = false): Promise<boolean> => {
@@ -288,13 +302,14 @@ export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRow
     if (inflight) return inflight;
     const started = generation;
     const pending: Promise<boolean> = read()
-      .then((answer) => {
+      .then((got) => {
         // A reset while this read was in flight belongs to another session: drop it.
-        if (started !== generation) return false;
+        if (!got || started !== generation) return false;
+        const { answer, complete } = got;
         const changed = !sameRefs(answer.rows, last.rows) || !sameRefs(answer.models, last.models) || answer.models.some((m, i) => m.state !== last.models[i]?.state)
           || JSON.stringify(answer.routing) !== JSON.stringify(last.routing);
         last = answer;
-        cache.set(KEY, answer);
+        if (complete) cache.set(KEY, answer);
         return changed;
       })
       .catch((e: unknown) => {
@@ -330,6 +345,8 @@ export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRow
     rows: () => last.rows,
     localModels: () => last.models,
     routing: () => last.routing,
+    registered: () => last.registered,
+    readFor: () => last.readFor,
     manifestOf: (artifactId) => last.manifests.get(artifactId),
     refresh,
     refreshAfterChange,

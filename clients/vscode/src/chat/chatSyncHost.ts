@@ -46,6 +46,9 @@ import { hostLog } from "../host/hostLog";
 import { installSyncCoordinator } from "../sync/installSyncCoordinator";
 import { BACKGROUND_BEAT_MS, editorPresenceHeaders, extensionVersionOf } from "../sync/editorPresenceHeaders";
 import { drainSync } from "../sync/syncDrain";
+import { messageForWorkspace } from "../sync/messageForWorkspace";
+import { usageScreen } from "../sync/usageForWorkspace";
+import { installedTenantModelRows } from "../models/tenantModelRows";
 import { createPassScheduler, type PassOutcome } from "../sync/syncPassScheduler";
 import { localBrainApplication } from "../localFirst/localFirstStore";
 import { platformFetch, platformPolicy } from "../platform/platformPolicy";
@@ -93,6 +96,8 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
 
   const coordinatorForScope = () => installSyncCoordinator({
     synchronizeGranted: policy.allows("synchronize"), deviceId: local.deviceId, store: local.store, transport, policy, lease,
+    // The device's own rows keep the model that served; the account is told only of models it owns.
+    outgoing: { usage: usageScreen, message: messageForWorkspace },
   });
 
   const pass = async (): Promise<PassOutcome | void> => {
@@ -100,6 +105,9 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
     if (!destination) return;
     const installed = coordinatorForScope();
     if (!installed.installed || !installed.started) return;
+    // A usage row names its model once: read which models are this workspace's first (cached; a failed read is reported there,
+    // and a row it leaves undecided is held).
+    await installedTenantModelRows()?.refresh().catch((error: unknown) => hostLog(`[chat sync] tenant models unreadable: ${messageOf(error)}`));
     // Chats first: a ticket's import waits on the import of the chat it was created in.
     await bindChatHistoryForSync(local.store, local.deviceId, destination);
     await bindWorkForSync(local.store, local.deviceId, destination);

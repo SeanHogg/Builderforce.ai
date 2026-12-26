@@ -7,6 +7,7 @@ import type {
   LeaveEvent,
   PostbackEvent,
 } from "@line/bot-sdk";
+import { isSenderIdAllowed } from "../channels/sender-id-allowed.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { danger, logVerbose } from "../globals.js";
 import { resolvePairingIdLabel } from "../pairing/pairing-labels.js";
@@ -16,7 +17,8 @@ import {
   upsertChannelPairingRequest,
 } from "../pairing/pairing-store.js";
 import type { RuntimeEnv } from "../runtime.js";
-import { firstDefined, isSenderAllowed, normalizeAllowFromWithStore } from "./bot-access.js";
+import { firstDefined } from "../shared/first-defined.js";
+import { normalizeAllowFromWithStore } from "./bot-access.js";
 import {
   getLineSourceInfo,
   buildLineMessageContext,
@@ -143,7 +145,7 @@ async function shouldProcessLineEvent(
         logVerbose("Blocked line group message (group allowFrom override, no sender ID)");
         return false;
       }
-      if (!isSenderAllowed({ allow: effectiveGroupAllow, senderId })) {
+      if (!isSenderIdAllowed({ allow: effectiveGroupAllow, senderId, allowWhenEmpty: false })) {
         logVerbose(`Blocked line group sender ${senderId} (group allowFrom override)`);
         return false;
       }
@@ -161,7 +163,7 @@ async function shouldProcessLineEvent(
         logVerbose("Blocked line group message (groupPolicy: allowlist, no groupAllowFrom)");
         return false;
       }
-      if (!isSenderAllowed({ allow: effectiveGroupAllow, senderId })) {
+      if (!isSenderIdAllowed({ allow: effectiveGroupAllow, senderId, allowWhenEmpty: false })) {
         logVerbose(`Blocked line group message from ${senderId} (groupPolicy: allowlist)`);
         return false;
       }
@@ -174,7 +176,9 @@ async function shouldProcessLineEvent(
     return false;
   }
 
-  const dmAllowed = dmPolicy === "open" || isSenderAllowed({ allow: effectiveDmAllow, senderId });
+  const dmAllowed =
+    dmPolicy === "open" ||
+    isSenderIdAllowed({ allow: effectiveDmAllow, senderId, allowWhenEmpty: false });
   if (!dmAllowed) {
     if (dmPolicy === "pairing") {
       if (!senderId) {
@@ -253,16 +257,10 @@ async function handleUnfollowEvent(
   logVerbose(`line: user ${userId ?? "unknown"} unfollowed`);
 }
 
-async function handleJoinEvent(event: JoinEvent, _context: LineHandlerContext): Promise<void> {
-  const groupId = event.source.type === "group" ? event.source.groupId : undefined;
-  const roomId = event.source.type === "room" ? event.source.roomId : undefined;
-  logVerbose(`line: bot joined ${groupId ? `group ${groupId}` : `room ${roomId}`}`);
-}
-
-async function handleLeaveEvent(event: LeaveEvent, _context: LineHandlerContext): Promise<void> {
-  const groupId = event.source.type === "group" ? event.source.groupId : undefined;
-  const roomId = event.source.type === "room" ? event.source.roomId : undefined;
-  logVerbose(`line: bot left ${groupId ? `group ${groupId}` : `room ${roomId}`}`);
+function handleMembershipEvent(event: JoinEvent | LeaveEvent): void {
+  const { groupId, roomId } = getLineSourceInfo(event.source);
+  const change = event.type === "join" ? "joined" : "left";
+  logVerbose(`line: bot ${change} ${groupId ? `group ${groupId}` : `room ${roomId}`}`);
 }
 
 async function handlePostbackEvent(
@@ -305,10 +303,8 @@ export async function handleLineWebhookEvents(
           await handleUnfollowEvent(event, context);
           break;
         case "join":
-          await handleJoinEvent(event, context);
-          break;
         case "leave":
-          await handleLeaveEvent(event, context);
+          handleMembershipEvent(event);
           break;
         case "postback":
           await handlePostbackEvent(event, context);

@@ -15,7 +15,7 @@
  * `vscode`-free (the poster is injected), so it is unit tested in the harness.
  */
 import { startStage, type OwnModelSpan } from "@builderforce/model-artifact";
-import { localEngineFor, randomTraceId, tenantRowTraceId, type LocalCatalogModel } from "@seanhogg/builderforce-local-inference";
+import { TENANT_SPAN_WITHHELD, localEngineFor, randomTraceId, tenantModelOwner, tenantRowTraceId, type LocalCatalogModel } from "@seanhogg/builderforce-local-inference";
 import type { FileModelStore, SpanWorkspace } from "@builderforce/agent-tools/node-bfi-host";
 
 export interface TenantServeSpanDeps {
@@ -26,6 +26,8 @@ export interface TenantServeSpanDeps {
   post(span: OwnModelSpan, startedIn?: SpanWorkspace): void;
   /** The workspace in use now, asked as a stage starts: a person may switch before it ends. */
   workspace?: () => SpanWorkspace;
+  /** Hears why a span was not recorded. */
+  report?(line: string): void;
   /** Milliseconds; default `Date.now`. */
   clock?: () => number;
   /**
@@ -79,21 +81,38 @@ function chunkContent(chunk: unknown): { hasContent: boolean; completionTokens?:
  * content chunk) over the time from the first token to the last. Catalog rows pass through.
  * A failed first decode still finishes its span, with the error. "First" is per journey trace: when
  * a model's known trace changes (a workspace switch under a live worker), its next decode is
- * recorded on the new one.
+ * recorded on the new one. A decode that starts before the workspace is known does not count; the first
+ * of each model is still posted, so the host reports it once, not on every decode.
+ *
+ * A model another workspace owns (the machine store holds every workspace's) still runs, but its
+ * span is withheld: it would name that workspace's artifact and trace in the one in use.
  */
 export function withTenantDecodeSpans<E extends ChatEngine>(engine: E, deps: TenantServeSpanDeps & { ref: (model: string) => string }): E {
   const clock = deps.clock ?? (() => Date.now());
   // The trace each model was last recorded on ("" = none known, so one was minted): one entry per
   // model, replaced when its trace changes, so switching sessions never grows it.
   const spanned = new Map<string, string>();
+  // The workspace each model's span was last withheld from: logged once, not per decode.
+  const withheldFrom = new Map<string, number>();
+  // The models whose decode with no workspace known was handed over to be reported: once each.
+  const reportedUnknown = new Set<string>();
   const chatCompletions = async (body: { model?: unknown }, signal?: AbortSignal): Promise<AsyncIterable<unknown>> => {
     const row = deps.rowOf(deps.ref(typeof body.model === "string" ? body.model : ""));
     if (row?.source.kind !== "tenant") return engine.chatCompletions(body, signal);
+    const startedIn = deps.workspace?.();
+    const current = startedIn?.tenantId;
+    if (current !== undefined && tenantModelOwner(row, current) === "other") {
+      if (withheldFrom.get(row.ref) !== current) deps.report?.(`[own-model] own_model.serve span not recorded: ${TENANT_SPAN_WITHHELD.other}`);
+      withheldFrom.set(row.ref, current);
+      return engine.chatCompletions(body, signal);
+    }
     const known = tenantSpanTraceId(row, { traceOf: deps.traceOf, mintTrace: () => "" });
     if (spanned.get(row.ref) === known) return engine.chatCompletions(body, signal);
-    spanned.set(row.ref, known);
+    if (startedIn && current === undefined) {
+      if (reportedUnknown.has(row.ref)) return engine.chatCompletions(body, signal);
+      reportedUnknown.add(row.ref);
+    } else spanned.set(row.ref, known);
     const stage = startStage("serve", known || tenantSpanTraceId(row, deps), clock);
-    const startedIn = deps.workspace?.();
     const startedAt = clock();
     const base = { engine: engineOf(row), host: "vsix", residentBytes: row.bytes, cacheHit: false };
     let loadMs = 0;

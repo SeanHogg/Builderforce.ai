@@ -23,6 +23,10 @@ function fakeTransport(content: string, fail?: Error) {
   return { transport, requests };
 }
 
+/** The workspace the host is linked to, and a row of a model it owns. */
+const workspace = () => ({ tenantId: 7 });
+const ownedRow = (model: string) => ({ source: { kind: "tenant" as const, artifactId: model.replace("tenant-", ""), files: ["model.gguf"], tenantId: 7 } });
+
 const ask = (model: string | undefined, strict?: boolean): ModelRequest => ({
   messages: [{ role: "user", content: "hi" }],
   ...(model ? { model } : {}),
@@ -91,7 +95,7 @@ describe("onPremLocalFirstTransport", () => {
     const local: ModelTransport = { complete: async () => { now += 500; return { content: "ok", usage: { inputTokens: 10, outputTokens: 50 } }; } };
     const t = onPremLocalFirstTransport({
       gateway: fakeTransport("cloud").transport, local: () => local, endpoint: async () => ENDPOINT,
-      postSpan: (span) => spans.push(span), clock: () => now, spanned: new Set(),
+      postSpan: (span) => spans.push(span), workspace, tenantRow: ownedRow, clock: () => now, spanned: new Set(),
     });
     await t.complete(ask("local/bfi/tenant-abc"));
     expect(spans).toHaveLength(1);
@@ -109,10 +113,10 @@ describe("onPremLocalFirstTransport", () => {
     const spans: OwnModelSpan[] = [];
     const trace = "0123456789abcdef".repeat(2);
     const local: ModelTransport = { complete: async () => ({ content: "ok", usage: { inputTokens: 1, outputTokens: 1 } }) };
-    const tenantRow = vi.fn((model: string) => (model === "tenant-abc" ? { source: { kind: "tenant" as const, artifactId: "abc", files: ["model.gguf"], traceId: trace } } : undefined));
+    const tenantRow = vi.fn((model: string) => (model === "tenant-abc" ? { source: { ...ownedRow(model).source, traceId: trace } } : undefined));
     const t = onPremLocalFirstTransport({
       gateway: fakeTransport("cloud").transport, local: () => local, endpoint: async () => ENDPOINT,
-      postSpan: (span) => spans.push(span), tenantRow, spanned: new Set(),
+      postSpan: (span) => spans.push(span), workspace, tenantRow, spanned: new Set(),
     });
     await t.complete(ask("local/bfi/tenant-abc"));
     expect(spans.map((s) => s.traceId)).toEqual([trace]);
@@ -121,7 +125,7 @@ describe("onPremLocalFirstTransport", () => {
     // A row with no trace gets a crypto-random W3C id.
     await onPremLocalFirstTransport({
       gateway: fakeTransport("cloud").transport, local: () => local, endpoint: async () => ENDPOINT,
-      postSpan: (span) => spans.push(span), tenantRow: () => undefined, spanned: new Set(),
+      postSpan: (span) => spans.push(span), workspace, tenantRow: ownedRow, spanned: new Set(),
     }).complete(ask("local/bfi/tenant-abc"));
     expect(spans[1]!.traceId).toMatch(/^[0-9a-f]{32}$/);
   });
@@ -131,7 +135,7 @@ describe("onPremLocalFirstTransport", () => {
     const local: ModelTransport = { complete: async () => ({ content: "ok", usage: { inputTokens: 1, outputTokens: 1 } }) };
     const t = onPremLocalFirstTransport({
       gateway: fakeTransport("cloud").transport, local: () => local, endpoint: async () => ENDPOINT,
-      postSpan: (span) => spans.push(span), spanned: new Set(),
+      postSpan: (span) => spans.push(span), workspace, tenantRow: ownedRow, spanned: new Set(),
     });
     for (let i = 0; i < 3; i++) await t.complete(ask("local/bfi/tenant-abc"));
     expect(spans).toHaveLength(1);
@@ -143,7 +147,7 @@ describe("onPremLocalFirstTransport", () => {
     const spans: OwnModelSpan[] = [];
     const t = onPremLocalFirstTransport({
       gateway: fakeTransport("cloud").transport, local: () => fakeTransport("", new Error("bad gguf")).transport,
-      endpoint: async () => ENDPOINT, postSpan: (span) => spans.push(span), spanned: new Set(),
+      endpoint: async () => ENDPOINT, postSpan: (span) => spans.push(span), workspace, tenantRow: ownedRow, spanned: new Set(),
     });
     expect((await t.complete(ask("local/bfi/tenant-abc"))).content).toBe("cloud");
     expect(spans[0]).toMatchObject({ kind: "own_model.serve", error: "bad gguf" });

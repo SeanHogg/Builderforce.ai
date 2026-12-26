@@ -1,12 +1,22 @@
-import { select } from "@clack/prompts";
+import { multiselect, select } from "@clack/prompts";
 import { stylePromptHint, stylePromptMessage } from "./prompt-style.js";
 
-export function selectStyled<T>(params: Parameters<typeof select<T>>[0]) {
-  return select({
+function styleChoicePrompt<P extends { message: string; options: { hint?: string }[] }>(
+  params: P,
+): P {
+  return {
     ...params,
     message: stylePromptMessage(params.message),
     options: params.options.map((opt) =>
       opt.hint === undefined ? opt : { ...opt, hint: stylePromptHint(opt.hint) },
     ),
-  });
+  };
+}
+
+export function selectStyled<T>(params: Parameters<typeof select<T>>[0]) {
+  return select(styleChoicePrompt(params));
+}
+
+export function multiselectStyled<T>(params: Parameters<typeof multiselect<T>>[0]) {
+  return multiselect(styleChoicePrompt(params));
 }

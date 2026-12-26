@@ -35,11 +35,14 @@ export async function ledgerRunSpend(db: Db, tenantId: number, meterExecutionId:
   return { spentMillicents: Number(row?.total ?? 0), tokensUsed: Number(row?.tokens ?? 0) };
 }
 
-/** The run's token cap: `payload.containmentLimits.maxTokens`, else the plan default. Best-effort read. */
-export async function readRunTokenCap(db: Db, tenantId: number, executionId: number, plan: string): Promise<number> {
+/** The run's token cap: `payload.containmentLimits.maxTokens`, else the plan default. Best-effort read, skipped when the
+ *  caller already holds the run's row (`known`: the cloud run host, `loadRunAdmission`). */
+export async function readRunTokenCap(
+  db: Db, tenantId: number, executionId: number, plan: string, known?: { payload: string | null },
+): Promise<number> {
   let override: unknown;
   try {
-    const [run] = await db.select({ payload: executions.payload }).from(executions)
+    const [run] = known ? [known] : await db.select({ payload: executions.payload }).from(executions)
       .where(and(eq(executions.id, executionId), eq(executions.tenantId, tenantId))).limit(1);
     const parsed = run?.payload ? JSON.parse(run.payload) as { containmentLimits?: { maxTokens?: unknown } } : null;
     override = parsed?.containmentLimits?.maxTokens;

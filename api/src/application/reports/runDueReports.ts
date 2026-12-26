@@ -12,6 +12,7 @@ import { eachRow } from '../operations/eachRow';
  */
 
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
+import { parseJsonArray } from '../../domain/shared/json';
 import { sendReportEmail } from '../../infrastructure/email/EmailService';
 import { sendTransactionalEmail } from '../email/sendEmail';
 import { selectDue } from '../schedule/dueSchedules';
@@ -47,13 +48,7 @@ export type ScheduledReportGenerator = (
 
 /** Parse the JSON `recipients` text column into a list of valid-looking emails. */
 export function parseRecipients(raw: string | null | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string' && x.includes('@')) : [];
-  } catch {
-    return [];
-  }
+  return parseJsonArray(raw).filter((x): x is string => typeof x === 'string' && x.includes('@'));
 }
 
 /**

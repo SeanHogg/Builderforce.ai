@@ -14,6 +14,7 @@
  */
 
 import type { EntityDestination, LocalEntityType, LocalRecord } from './records.js';
+import { shallowCopy } from './shallowCopy.js';
 
 export interface ServerCursorChange<T = unknown> {
   readonly clientEntityId?: string;
@@ -139,12 +140,6 @@ function b64urlDecode(text: string): string {
   return atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
 }
 
-function copyBody<T>(body: T): T {
-  if (body === null || typeof body !== 'object') return body;
-  if (Array.isArray(body)) return body.slice() as T;
-  return { ...(body as object) } as T;
-}
-
 function copyDestination(destination: EntityDestination): EntityDestination {
   if (destination.kind === 'unbound') return { kind: 'unbound' };
   return { ...destination };
@@ -154,7 +149,7 @@ function copyRecord<T>(record: LocalRecord<T>): LocalRecord<T> {
   return {
     ...record,
     destination: copyDestination(record.destination),
-    payload: copyBody(record.payload),
+    payload: shallowCopy(record.payload),
     ...(record.provenance ? { provenance: { ...record.provenance } } : {}),
   };
 }
@@ -214,7 +209,7 @@ export function materialize<T>(
     destination: change.destination ? copyDestination(change.destination) : existing ? copyDestination(existing.destination) : { kind: 'unbound' },
     occurredAt: change.occurredAt ?? existing?.occurredAt ?? stamp,
     updatedAt: change.updatedAt ?? stamp,
-    payload: copyBody(body as T),
+    payload: shallowCopy(body as T),
     ...(provenance ? { provenance: { ...provenance } } : {}),
   };
 }

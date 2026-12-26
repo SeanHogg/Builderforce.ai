@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { pickDefaultAccountId } from "../channels/plugins/account-helpers.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type {
   LineConfig,
@@ -165,11 +166,7 @@ export function listLineAccountIds(cfg: BuilderForceAgentsConfig): string[] {
 }
 
 export function resolveDefaultLineAccountId(cfg: BuilderForceAgentsConfig): string {
-  const ids = listLineAccountIds(cfg);
-  if (ids.includes(DEFAULT_ACCOUNT_ID)) {
-    return DEFAULT_ACCOUNT_ID;
-  }
-  return ids[0] ?? DEFAULT_ACCOUNT_ID;
+  return pickDefaultAccountId(listLineAccountIds(cfg));
 }
 
 export function normalizeAccountId(accountId: string | undefined): string {

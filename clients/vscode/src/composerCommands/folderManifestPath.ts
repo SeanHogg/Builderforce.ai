@@ -4,11 +4,7 @@
  */
 import * as path from "node:path";
 import { MANIFEST_READ_ORDER } from "@builderforce/composer-commands";
-
-const samePath = (a: string, b: string): boolean => {
-  const norm = (p: string) => path.resolve(p).replace(/[\\/]+$/, "");
-  return process.platform === "win32" ? norm(a).toLowerCase() === norm(b).toLowerCase() : norm(a) === norm(b);
-};
+import { samePath } from "../shared/samePath";
 
 /**
  * Is this file a workspace folder's manifest — `<folder>/.builderforce/builderforce.json` or a

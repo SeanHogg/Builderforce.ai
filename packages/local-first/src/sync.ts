@@ -13,9 +13,8 @@ import type { LocalFirstStore, LocalFirstTransaction } from './store.js';
 import type { CoordinatorLeaseFence } from './syncLease.js';
 import { rebaseImportsOntoMapping, rebaseNewerWrites } from './journalRules.js';
 import { nextHoldTransition, type HoldStatus } from './holdLimits.js';
-import { jsonBytes } from './syncBatch.js';
-import { materializeRound, pickRound } from './syncRound.js';
-import { isRecordPayloadMarker } from './recordPayloadMarker.js';
+import { takeRound } from './syncRound.js';
+import { withOwnPayload, type OutgoingPayloads } from './outgoingScreen.js';
 import { addSyncSummary, countReceipt, emptySyncSummary, type SyncSummary } from './syncSummary.js';
 import { parseSyncId, type SyncId } from './entityId.js';
 import { isAlreadySatisfiedDelete, isPermanentRefusal } from './permanentRefusals.js';
@@ -107,6 +106,8 @@ export interface SyncCoordinatorOptions {
   maxPullRecords?: number;
   newId?: () => string;
   now?: () => Date;
+  /** Screens rows before their first push: what the destination may be told (`outgoingScreen.ts`). */
+  outgoing?: OutgoingPayloads;
 }
 
 /**
@@ -207,7 +208,6 @@ async function mergePulled(
   return payload === undefined ? 'not-stored' : 'stored';
 }
 
-
 export function createSyncCoordinator(options: SyncCoordinatorOptions) {
   const maxEvents = options.maxEvents ?? 100;
   const maxBytes = options.maxBytes ?? 512 * 1024;
@@ -277,7 +277,7 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
           await tx.delete(record.entityType, record.id);
           continue;
         }
-        const outcome = await mergePulled(tx, record, destination, now());
+        const outcome = await mergePulled(tx, await withOwnPayload(tx, record, destination, options), destination, now());
         if (isLink(record)) linkIndex.invalidate();
         if (outcome === 'conflict') count += 1;
         else if (outcome === 'not-stored') skipped += 1;
@@ -298,17 +298,12 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
   ): Promise<SyncSummary> => {
     const pulled = round.pull === false ? { count: 0, conflicts: 0 } : await pull(destination, fence);
     if (round.push === false) return { ...emptySyncSummary(0), pulled: pulled.count, conflicts: pulled.conflicts, bytes: 0 };
-    // PICK (a read that costs the batch, `syncRound.ts`), then MATERIALIZE the picked
-    // record-payload markers in one commit BEFORE the push: a resend after a lost response
-    // must carry the bytes the server already hashed.
-    const picked = await options.store.read((tx) => pickRound(tx, destination, { maxEvents, maxBytes, at: now().getTime() }));
-    const summary: SyncSummary = { ...emptySyncSummary(picked.refused.length), pulled: pulled.count, conflicts: pulled.conflicts, bytes: 0 };
-    if (picked.batch.length === 0) return summary;
-    assertFenceHolds(fence);
-    const { batch, bytes } = picked.batch.some(isRecordPayloadMarker)
-      ? await options.store.transact((tx) => materializeRound(tx, picked.batch, maxBytes, now().getTime()))
-      : { batch: picked.batch, bytes: picked.batch.reduce((total, event) => total + jsonBytes(event), 0) };
-    summary.bytes = bytes;
+    // Everything the batch carries is committed BEFORE the push: a resend after a lost response
+    // must carry the bytes the server already hashed (`syncRound.ts`).
+    const { batch, bytes, refused } = await takeRound(
+      options.store, destination, { maxEvents, maxBytes, at: now().getTime() }, () => assertFenceHolds(fence), options.outgoing,
+    );
+    const summary: SyncSummary = { ...emptySyncSummary(refused.length), pulled: pulled.count, conflicts: pulled.conflicts, bytes };
     if (batch.length === 0) return summary;
     assertFenceHolds(fence);
     const receipts = await options.transport.push({

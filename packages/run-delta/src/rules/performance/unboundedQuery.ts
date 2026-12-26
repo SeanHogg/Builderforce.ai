@@ -16,7 +16,8 @@
  */
 
 import type { DeltaRule } from '../../contract.js';
-import { isJsPath, isTestPath, matchClose, type TextView } from '../support/files.js';
+import { closeOf } from '../support/brackets.js';
+import { isJsPath, isTestPath, type TextView } from '../support/files.js';
 import { stateSides, type Hit } from '../support/stateRule.js';
 import { chainEnd, statementStart, statementTail } from '../support/statements.js';
 
@@ -57,7 +58,7 @@ function chainHits(view: TextView): Hit[] {
     for (const m of bare.matchAll(FIND_MANY)) {
         if (/[\w$]/.test(bare[m.index - 1] ?? '')) continue;
         const open = m.index + m[0].length - 1;
-        const close = matchClose(bare, open);
+        const close = closeOf(view, open);
         if (close < 0 || /\b(?:take|limit)\s*:/.test(bare.slice(open, close))) continue;
         if (FIRST_ROW.test(bare.slice(statementStart(bare, m.index), m.index))) continue;
         hits.push({ offset: m.index, length: m[0].length, key: 'findMany' });

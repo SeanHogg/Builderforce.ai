@@ -1,10 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { cancel, confirm, isCancel, multiselect } from "@clack/prompts";
+import { cancel, confirm, isCancel } from "@clack/prompts";
 import { isNixMode } from "../config/config.js";
 import { resolveGatewayService } from "../daemon/service.js";
 import type { RuntimeEnv } from "../runtime.js";
-import { stylePromptHint, stylePromptMessage, stylePromptTitle } from "../terminal/prompt-style.js";
+import { multiselectStyled } from "../terminal/prompt-select-styled.js";
+import { stylePromptMessage, stylePromptTitle } from "../terminal/prompt-style.js";
 import { resolveHomeDir } from "../utils.js";
 import { resolveCleanupPlanFromDisk } from "./cleanup-plan.js";
 import { removePath } from "./cleanup-utils.js";
@@ -21,15 +22,6 @@ export type UninstallOptions = {
   nonInteractive?: boolean;
   dryRun?: boolean;
 };
-
-const multiselectStyled = <T>(params: Parameters<typeof multiselect<T>>[0]) =>
-  multiselect({
-    ...params,
-    message: stylePromptMessage(params.message),
-    options: params.options.map((opt) =>
-      opt.hint === undefined ? opt : { ...opt, hint: stylePromptHint(opt.hint) },
-    ),
-  });
 
 function buildScopeSelection(opts: UninstallOptions): {
   scopes: Set<UninstallScope>;

@@ -248,20 +248,13 @@ function normalizeAllowHost(value: string): string {
   return trimmed.replace(/^\*\.?/, "");
 }
 
-export function resolveAllowedHosts(input?: string[]): string[] {
+/** Normalizes a configured host allowlist; `defaults` applies when none is configured. */
+export function resolveAllowedHosts(
+  input: string[] | undefined,
+  defaults: readonly string[],
+): string[] {
   if (!Array.isArray(input) || input.length === 0) {
-    return DEFAULT_MEDIA_HOST_ALLOWLIST.slice();
-  }
-  const normalized = input.map(normalizeAllowHost).filter(Boolean);
-  if (normalized.includes("*")) {
-    return ["*"];
-  }
-  return normalized;
-}
-
-export function resolveAuthAllowedHosts(input?: string[]): string[] {
-  if (!Array.isArray(input) || input.length === 0) {
-    return DEFAULT_MEDIA_AUTH_HOST_ALLOWLIST.slice();
+    return defaults.slice();
   }
   const normalized = input.map(normalizeAllowHost).filter(Boolean);
   if (normalized.includes("*")) {

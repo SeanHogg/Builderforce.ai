@@ -18,6 +18,7 @@ import { createTypingCallbacks } from "../../channels/typing.js";
 import { resolveMarkdownTableMode } from "../../config/markdown-tables.js";
 import { readSessionUpdatedAt, resolveStorePath } from "../../config/sessions.js";
 import { danger, logVerbose, shouldLogVerbose } from "../../globals.js";
+import { buildAgentMediaPayload } from "../../plugin-sdk/agent-media-payload.js";
 import { buildAgentSessionKey } from "../../routing/resolve-route.js";
 import { resolveThreadSessionKeys } from "../../routing/session-key.js";
 import { buildUntrustedChannelMetadata } from "../../security/channel-metadata.js";
@@ -27,7 +28,6 @@ import { normalizeDiscordSlug, resolveDiscordOwnerAllowFrom } from "./allow-list
 import { resolveTimestampMs } from "./format.js";
 import type { DiscordMessagePreflightContext } from "./message-handler.preflight.js";
 import {
-  buildDiscordMediaPayload,
   resolveDiscordMessageText,
   resolveForwardedMediaList,
   resolveMediaList,
@@ -469,7 +469,7 @@ export async function processDiscordMessage(ctx: DiscordMessagePreflightContext)
       });
     }
   }
-  const mediaPayload = buildDiscordMediaPayload(mediaList);
+  const mediaPayload = buildAgentMediaPayload(mediaList);
   const threadKeys = resolveThreadSessionKeys({
     baseSessionKey,
     threadId: threadChannel ? messageChannelId : undefined,

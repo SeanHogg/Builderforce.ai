@@ -1,10 +1,15 @@
+import {
+  parseTimestampMs,
+  readJsonFileWithFallback,
+  withLockedJsonFile,
+  writeJsonFileAtomically,
+} from "@seanhogg/builderforce-agents/plugin-sdk";
 import type {
   MSTeamsConversationStore,
   MSTeamsConversationStoreEntry,
   StoredConversationReference,
 } from "./conversation-store.js";
 import { resolveMSTeamsStorePath } from "./storage.js";
-import { readJsonFile, withFileLock, writeJsonFile } from "./store-fs.js";
 
 type ConversationStoreData = {
   version: 1;
@@ -15,17 +20,6 @@ const STORE_FILENAME = "msteams-conversations.json";
 const MAX_CONVERSATIONS = 1000;
 const CONVERSATION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 
-function parseTimestamp(value: string | undefined): number | null {
-  if (!value) {
-    return null;
-  }
-  const parsed = Date.parse(value);
-  if (!Number.isFinite(parsed)) {
-    return null;
-  }
-  return parsed;
-}
-
 function pruneToLimit(
   conversations: Record<string, StoredConversationReference & { lastSeenAt?: string }>,
 ) {
@@ -35,8 +29,8 @@ function pruneToLimit(
   }
 
   entries.sort((a, b) => {
-    const aTs = parseTimestamp(a[1].lastSeenAt) ?? 0;
-    const bTs = parseTimestamp(b[1].lastSeenAt) ?? 0;
+    const aTs = parseTimestampMs(a[1].lastSeenAt) ?? 0;
+    const bTs = parseTimestampMs(b[1].lastSeenAt) ?? 0;
     return aTs - bTs;
   });
 
@@ -52,7 +46,7 @@ function pruneExpired(
   let removed = false;
   const kept: typeof conversations = {};
   for (const [conversationId, reference] of Object.entries(conversations)) {
-    const lastSeenAt = parseTimestamp(reference.lastSeenAt);
+    const lastSeenAt = parseTimestampMs(reference.lastSeenAt);
     // Preserve legacy entries that have no lastSeenAt until they're seen again.
     if (lastSeenAt != null && nowMs - lastSeenAt > ttlMs) {
       removed = true;
@@ -86,7 +80,7 @@ export function createMSTeamsConversationStoreFs(params?: {
   const empty: ConversationStoreData = { version: 1, conversations: {} };
 
   const readStore = async (): Promise<ConversationStoreData> => {
-    const { value } = await readJsonFile<ConversationStoreData>(filePath, empty);
+    const { value } = await readJsonFileWithFallback<ConversationStoreData>(filePath, empty);
     if (
       value.version !== 1 ||
       !value.conversations ||
@@ -135,7 +129,7 @@ export function createMSTeamsConversationStoreFs(params?: {
     reference: StoredConversationReference,
   ): Promise<void> => {
     const normalizedId = normalizeConversationId(conversationId);
-    await withFileLock(filePath, empty, async () => {
+    await withLockedJsonFile(filePath, empty, async () => {
       const store = await readStore();
       store.conversations[normalizedId] = {
         ...reference,
@@ -144,19 +138,19 @@ export function createMSTeamsConversationStoreFs(params?: {
       const nowMs = Date.now();
       store.conversations = pruneExpired(store.conversations, nowMs, ttlMs).conversations;
       store.conversations = pruneToLimit(store.conversations);
-      await writeJsonFile(filePath, store);
+      await writeJsonFileAtomically(filePath, store);
     });
   };
 
   const remove = async (conversationId: string): Promise<boolean> => {
     const normalizedId = normalizeConversationId(conversationId);
-    return await withFileLock(filePath, empty, async () => {
+    return await withLockedJsonFile(filePath, empty, async () => {
       const store = await readStore();
       if (!(normalizedId in store.conversations)) {
         return false;
       }
       delete store.conversations[normalizedId];
-      await writeJsonFile(filePath, store);
+      await writeJsonFileAtomically(filePath, store);
       return true;
     });
   };

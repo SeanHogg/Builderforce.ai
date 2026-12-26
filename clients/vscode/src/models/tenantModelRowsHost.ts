@@ -9,9 +9,11 @@
 import type * as vscode from "vscode";
 import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import { authed } from "../bfApi/transport";
-import { onSessionChange } from "../bfApi/session";
+import { onSessionChange, workspaceTenantId } from "../bfApi/session";
 import { messageOf } from "../shared/messageOf";
 import { createTenantModelRows, installTenantModelRows, type TenantModelRows } from "./tenantModelRows";
+import { installEditorWorkspace } from "./workspaceModelOwner";
+import { createWorkspaceProjects } from "./workspaceProjects";
 
 export interface TenantModelRowsHost {
   readonly rows: TenantModelRows;
@@ -29,6 +31,7 @@ export function installEditorTenantModelRows(
     fetchJson: (path) => authed(secrets, path, { asTenant: "current" }),
     // Against the listing being read: the store's own rows are still the last published answer.
     status: (ref, snapshot) => host.store.status(ref, snapshot),
+    tenantId: () => workspaceTenantId(),
     report,
   });
   let disposed = false;
@@ -40,6 +43,18 @@ export function installEditorTenantModelRows(
   };
   // The ONE installed instance: its `refresh` also re-reads the host, so a caller of the slot (the picker) needs no second holder.
   const uninstall = installTenantModelRows({ ...rows, refresh: (force) => refresh(force ?? false) });
+  // Whose a model is (`workspaceModelOwner.ts`) is asked of the workspace these rows are read for.
+  const projects = createWorkspaceProjects({
+    tenantId: () => workspaceTenantId(),
+    read: async (tenantId) => {
+      const listed = await authed<{ projects?: Array<{ id: number }> }>(secrets, "/api/projects", { asTenant: tenantId });
+      // No answer is not "no projects": that would settle whose a project's model is.
+      if (!listed) throw new Error("the session could not be reached");
+      return (listed.projects ?? []).map((p) => p.id);
+    },
+    report,
+  });
+  const uninstallWorkspace = installEditorWorkspace({ tenantId: () => workspaceTenantId(), hasProject: projects.hasProject, projectsRead: projects.isRead });
   const reportFailure = (e: unknown) => report(`[models] tenant models refresh failed: ${messageOf(e)}`);
   // The session moved: the old workspace's rows are not this one's.
   onSessionChange(() => {
@@ -59,6 +74,7 @@ export function installEditorTenantModelRows(
     dispose() {
       disposed = true;
       uninstall();
+      uninstallWorkspace();
     },
   };
 }

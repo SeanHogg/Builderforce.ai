@@ -15,6 +15,27 @@ export const APPROVED_BY = 'planning model';
  * @type {{ file: string; blob: string; changed: string; reason: string; approvedBy: string; cases?: number }[]}
  */
 export const APPROVED_PERMANENT = [
+  // Own Model spans name a model only to the workspace that owns it, coordinator-approved 2026-12-25.
+  {
+    file: 'agent-runtime/src/run/onPremLocalFirst.test.ts',
+    blob: '31a7a201abb7a93aa065143c466516083c66e135',
+    changed: 'The four cases that expect an own_model.serve span now name the workspace the host is linked to and give the tenant model a row that workspace owns. The row with no trace is an owned row without one, where it was no row at all. No assertion changed and no case removed.',
+    reason: 'An injected span poster that named no workspace used to get every span. It is now held to the ownership rule like the host\'s own poster, so a case that expects a span must show whose the model is.',
+    approvedBy: APPROVED_BY,
+  },
+  // Type-only, 2026-12-25: agent-run's tests now compile, so CI typechecks them (release.yml verify-kernel).
+  ...[
+    ['packages/agent-run/test/kernelSelection.memo.test.ts', 'acb4fc5da983b539d036d516c61063e83feb998c', 'The `names` helper accepts the `void` a tools hook may answer (an empty list, as before).'],
+    ['packages/agent-run/test/tools/selectionInputs.test.ts', 'e3bbd72ccb9da646297cc5376969a29a2daf394a', 'The transcript rows of the outcome are read as RunMessage[].'],
+  ].map(([file, blob, changed]) => ({ file, blob, changed: `${changed} No assertion or input changed.`, reason: 'The six type errors came with the file (922ea1d8f); vitest does not typecheck, so nothing reported them.', approvedBy: APPROVED_BY })),
+  // One kernel loop per run on a store that keeps nothing (openRun.ts), 2026-12-25.
+  {
+    file: 'packages/agent-run/test/entry/checkpointNonDurableStore.regression.test.ts',
+    blob: '4dfb92fb75821acf2a4457919c6b338213fa501f',
+    changed: 'On a NON-durable store the run now settles once (was once per step) and its trace holds one kernel tick (was 20): the settle counts expected are 1, and the delivered-trace comparison leaves out only the invocation count and the top-level kernel spans, whose exact counts are asserted per store kind instead. The durable store stays pinned at one settle, snapshot and save per step, now by exact number in every case (5 of 5, 20 of 20). Requests, outcome, kept rows and every other span and count are still compared whole. No case removed.',
+    reason: 'openRun crosses the steps of a non-durable run inside one kernel loop, since its per-step settle saved nothing. The old counts pinned that settle. Planning-model decision under the user\'s standing approval for the protected-test consequences of an approved change.',
+    approvedBy: APPROVED_BY,
+  },
   {
     file: 'packages/agent-run/test/telemetry/kernelOperationSpans.regression.test.ts',
     blob: '4006ee112b5b99c1cde804d24242cdc7ccaeb27d',
@@ -130,9 +151,9 @@ export const APPROVED_PERMANENT = [
     reason: 'Review of e9a4b60e5 (LOW): the regression must fail on the old cubic scan and never flake on wall-clock noise; the look-ahead bound and a deep longest-match rejoin are pinned structurally.',
   },
   {
-    file: 'packages/code/src/duplicates/languages.test.ts', blob: '5e87a8088e5a5c8d3705914ae5ebd48cc8401f68', approvedBy: 'planning model',
-    changed: 'The pinned DETECTOR_VERSION moves 12 → 19; the JS/TS digest assertion it guards is unchanged. Then: The pin moves on to 20 (12 → 20 in all); the JS/TS digest assertion it guards is unchanged.',
-    reason: 'The multi-language review fixes bump the detector (v13 … v18, then v19: declared compound platform words and target-triple qualifiers, the source-set arch gated by isPlatformBound) so every cached grouping is invalidated; the line pins the cache version only. Then: v20 is the tree-sitter grammar upgrade (web-tree-sitter 0.27.3 with @repomix/tree-sitter-wasms 0.1.19 and the vendored Rust 0.24.2 / Swift 0.7.3 grammars): every cached fingerprint is invalidated; the line pins the cache version only.',
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'bff96681a3465d505d628afcb566d4761410ab22', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 19; the JS/TS digest assertion it guards is unchanged. Then: The pin moves on to 20, then 21 (12 → 21 in all); the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fixes bump the detector (v13 … v18, then v19: declared compound platform words and target-triple qualifiers, the source-set arch gated by isPlatformBound) so every cached grouping is invalidated; the line pins the cache version only. Then: v20 is the tree-sitter grammar upgrade (web-tree-sitter 0.27.3 with @repomix/tree-sitter-wasms 0.1.19 and the vendored Rust 0.24.2 / Swift 0.7.3 grammars): every cached fingerprint is invalidated; the line pins the cache version only. Then: v21 (2026-12-25) stops measuring wasm-bindgen snippets, so a grouping cached under the old rule is not compared with a new one; under the user\'s standing approval for the protected-test consequences of an approved change.',
   },
   {
     file: 'packages/code/src/duplicates/sourceSets.test.ts', blob: 'b7221a4b6bf0c07466f0f45b36ff8399d82ac97b', approvedBy: 'planning model',
@@ -1690,7 +1711,7 @@ export const APPROVED_THIS_PUSH = [
   // Security review round 2 (2026-12-18): fail closed for a role-less caller / a dead key creator.
   {
     file: 'api/src/presentation/routes/llmRoutes.test.ts',
-    blob: 'a21df4fc8c65046785a29df45b1ea59038dc2987',
+    blob: '1caee6df75a2c7fcfcb48ea7ff924f1fee816f0c',
     changed: "'keeps the developer floor when the creator is no longer an active member (no membership row)' becomes 'regression: refuses a key whose creator is no longer an active member ...': it now expects requireTenantAccess to reject (/no longer an active member/) instead of resolving userId null / role developer. One `regression:` case is added (an active creator with an unparseable role runs as viewer). Re-bound 2026-12-18 (security review H1): 'resolves a valid bfk_* key to the tenant + effective plan, as an anonymous developer when it has no creator' becomes 'regression: ... as a read-only viewer when it has no creator': it expects role 'viewer' (was 'developer') and adds `expect(access.isSuperadmin).toBe(false)`. Re-bound 2026-12-25: the 'PUT /provider-keys/<local runtime>' fixture gives its key a creator who is a manager ('user-mgr'), so the three storing cases expect that id as the author (was null); the 'POST /provider-keys/:provider/test' fixture gives its key a creator who is a developer, and its already-connected-runtime case a host registered by a manager, answered through `selectDistinctOn` in mockDb (the host lookup's query now); no assertion changed. Every other case is unchanged.",
     reason: "Security review M2: a bfk_* key whose creator was removed or deactivated must not keep running as the anonymous DEVELOPER floor; an unparseable creator role falls to VIEWER. The old case pinned the superseded floor. H1: a key with no recorded creator (never recorded, or nulled when the creator was deleted — FK on delete set null) runs as read-only VIEWER, never DEVELOPER, and a key never carries superadmin of its own. 2026-12-25: storing a provider connection requires the Manager role and testing one the Developer role, which a key with no creator does not have; a host carries a key's provider call only when a current manager registered it.",
     approvedBy: APPROVED_BY,

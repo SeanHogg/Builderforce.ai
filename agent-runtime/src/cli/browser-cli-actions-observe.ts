@@ -1,16 +1,8 @@
 import type { Command } from "commander";
-import { danger } from "../globals.js";
 import { defaultRuntime } from "../runtime.js";
 import { shortenHomePath } from "../utils.js";
+import { runBrowserCommand } from "./browser-cli-run.js";
 import { callBrowserRequest, type BrowserParentOpts } from "./browser-cli-shared.js";
-import { runCommandWithRuntime } from "./cli-utils.js";
-
-function runBrowserObserve(action: () => Promise<void>) {
-  return runCommandWithRuntime(defaultRuntime, action, (err) => {
-    defaultRuntime.error(danger(String(err)));
-    defaultRuntime.exit(1);
-  });
-}
 
 export function registerBrowserActionObserveCommands(
   browser: Command,
@@ -24,7 +16,7 @@ export function registerBrowserActionObserveCommands(
     .action(async (opts, cmd) => {
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
-      await runBrowserObserve(async () => {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest<{ messages: unknown[] }>(
           parent,
           {
@@ -53,7 +45,7 @@ export function registerBrowserActionObserveCommands(
     .action(async (opts, cmd) => {
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
-      await runBrowserObserve(async () => {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest<{ path: string }>(
           parent,
           {
@@ -88,7 +80,7 @@ export function registerBrowserActionObserveCommands(
     .action(async (url: string, opts, cmd) => {
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
-      await runBrowserObserve(async () => {
+      await runBrowserCommand(async () => {
         const timeoutMs = Number.isFinite(opts.timeoutMs) ? opts.timeoutMs : undefined;
         const maxChars = Number.isFinite(opts.maxChars) ? opts.maxChars : undefined;
         const result = await callBrowserRequest<{ response: { body: string } }>(

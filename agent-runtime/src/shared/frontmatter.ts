@@ -68,7 +68,7 @@ export type BuilderForceAgentsManifestRequires = {
   skills: string[];
 };
 
-export function resolveBuilderForceAgentsManifestRequires(
+function resolveBuilderForceAgentsManifestRequires(
   metadataObj: Record<string, unknown>,
 ): BuilderForceAgentsManifestRequires | undefined {
   const requiresRaw =
@@ -87,7 +87,7 @@ export function resolveBuilderForceAgentsManifestRequires(
   };
 }
 
-export function resolveBuilderForceAgentsManifestInstall<T>(
+function resolveBuilderForceAgentsManifestInstall<T>(
   metadataObj: Record<string, unknown>,
   parseInstallSpec: (input: unknown) => T | undefined,
 ): T[] {
@@ -97,10 +97,65 @@ export function resolveBuilderForceAgentsManifestInstall<T>(
     .filter((entry): entry is T => Boolean(entry));
 }
 
-export function resolveBuilderForceAgentsManifestOs(
+function resolveBuilderForceAgentsManifestOs(
   metadataObj: Record<string, unknown>,
 ): string[] {
   return normalizeStringList(metadataObj.os);
+}
+
+/** Author fields kept in the top-level frontmatter, outside the metadata block. */
+type ManifestAttribution = { author?: string; authorUrl?: string; license?: string };
+
+/** The metadata fields a skill and a hook share, plus the raw `block` for the fields only one of them has. */
+type BuilderForceAgentsManifestMetadata<TInstall> = {
+  /** Undefined when the frontmatter names no author, author URL or license. */
+  attribution?: ManifestAttribution;
+  /** Undefined when there is no valid metadata block. `common` repeats the author fields as written. */
+  manifest?: {
+    block: Record<string, unknown>;
+    common: ManifestAttribution & {
+      always?: boolean;
+      emoji?: string;
+      homepage?: string;
+      os?: string[];
+      requires?: BuilderForceAgentsManifestRequires;
+      install?: TInstall[];
+    };
+  };
+};
+
+export function resolveBuilderForceAgentsManifestMetadata<TInstall>(
+  frontmatter: Record<string, unknown>,
+  parseInstallSpec: (input: unknown) => TInstall | undefined,
+): BuilderForceAgentsManifestMetadata<TInstall> {
+  const authorFields: ManifestAttribution = {
+    author: getFrontmatterString(frontmatter, "author"),
+    authorUrl: getFrontmatterString(frontmatter, "author-url"),
+    license: getFrontmatterString(frontmatter, "license"),
+  };
+  const attribution = Object.values(authorFields).some(Boolean) ? authorFields : undefined;
+
+  const block = resolveBuilderForceAgentsManifestBlock({ frontmatter });
+  if (!block) {
+    return { attribution };
+  }
+  const install = resolveBuilderForceAgentsManifestInstall(block, parseInstallSpec);
+  const os = resolveBuilderForceAgentsManifestOs(block);
+  return {
+    attribution,
+    manifest: {
+      block,
+      common: {
+        ...authorFields,
+        always: typeof block.always === "boolean" ? block.always : undefined,
+        emoji: getFrontmatterString(block, "emoji"),
+        homepage: getFrontmatterString(block, "homepage"),
+        os: os.length > 0 ? os : undefined,
+        requires: resolveBuilderForceAgentsManifestRequires(block),
+        install: install.length > 0 ? install : undefined,
+      },
+    },
+  };
 }
 
 export type ParsedBuilderForceAgentsManifestInstallBase = {

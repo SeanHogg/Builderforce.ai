@@ -26,7 +26,8 @@
     "convert": "tsx src/cli.ts"
   },
   "dependencies": {
-    "@webdit/shared": "workspace:*"
+    "@webdit/shared": "workspace:*",
+    "@webdit/torch": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.12.0",

@@ -60,37 +60,9 @@ export const normalizeAllowFromWithStore = (params: {
   return normalizeAllowFrom(combined);
 };
 
-export const firstDefined = <T>(...values: Array<T | undefined>) => {
-  for (const value of values) {
-    if (typeof value !== "undefined") {
-      return value;
-    }
-  }
-  return undefined;
-};
-
-export const isSenderAllowed = (params: {
-  allow: NormalizedAllowFrom;
-  senderId?: string;
-  senderUsername?: string;
-}) => {
-  const { allow, senderId } = params;
-  if (!allow.hasEntries) {
-    return true;
-  }
-  if (allow.hasWildcard) {
-    return true;
-  }
-  if (senderId && allow.entries.includes(senderId)) {
-    return true;
-  }
-  return false;
-};
-
 export const resolveSenderAllowMatch = (params: {
   allow: NormalizedAllowFrom;
   senderId?: string;
-  senderUsername?: string;
 }): AllowFromMatch => {
   const { allow, senderId } = params;
   if (allow.hasWildcard) {

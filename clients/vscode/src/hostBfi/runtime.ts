@@ -54,7 +54,7 @@ import { bfiSupportWithoutWasm, createBfiEmbedder, withGpuRefused, type BfiEmbed
 import type { HostPageEngineBridge, PageEnginePort } from "../panels/pageEngineBridge";
 import { createModelFileServer, type ModelFileServer } from "./modelFileServer";
 import { nativeFailureLine } from "./nativeFailure";
-import { HOST_BFI_TRACES_FRAME, isHostBfiGpuRefusedFrame, isHostBfiSpanFrame, type HostBfiTracesFrame, type HostBfiWorkerData } from "./protocol";
+import { HOST_BFI_TRACES_FRAME, isHostBfiGpuRefusedFrame, isHostBfiReportFrame, isHostBfiSpanFrame, type HostBfiTracesFrame, type HostBfiWorkerData } from "./protocol";
 import { tenantTracesOf, withTenantServeSpans } from "./tenantServeSpans";
 
 export interface HostBfiRuntimeOptions {
@@ -223,6 +223,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       // credentials); every other frame is the engine protocol's.
       w.on("message", (message: unknown) => {
         if (isHostBfiSpanFrame(message)) options.postSpan?.(message.span, message.workspace ?? { tenantId: undefined });
+        else if (isHostBfiReportFrame(message)) report(message.line);
         else if (isHostBfiGpuRefusedFrame(message)) gpuRefused.add(message.ref);
         else events.onMessage(message);
       });

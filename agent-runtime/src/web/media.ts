@@ -319,40 +319,43 @@ async function loadWebMediaInternal(
   });
 }
 
+type WebMediaAccessOptions = Pick<WebMediaOptions, "ssrfPolicy" | "localRoots">;
+
+/** Folds the `(maxBytes, options)` call form into the single options object. */
+function toWebMediaOptions(
+  maxBytesOrOptions: number | WebMediaOptions | undefined,
+  access: WebMediaAccessOptions | undefined,
+): WebMediaOptions {
+  if (typeof maxBytesOrOptions === "number" || maxBytesOrOptions === undefined) {
+    return {
+      maxBytes: maxBytesOrOptions,
+      ssrfPolicy: access?.ssrfPolicy,
+      localRoots: access?.localRoots,
+    };
+  }
+  return maxBytesOrOptions;
+}
+
 export async function loadWebMedia(
   mediaUrl: string,
   maxBytesOrOptions?: number | WebMediaOptions,
-  options?: { ssrfPolicy?: SsrFPolicy; localRoots?: readonly string[] | "any" },
+  options?: WebMediaAccessOptions,
 ): Promise<WebMediaResult> {
-  if (typeof maxBytesOrOptions === "number" || maxBytesOrOptions === undefined) {
-    return await loadWebMediaInternal(mediaUrl, {
-      maxBytes: maxBytesOrOptions,
-      optimizeImages: true,
-      ssrfPolicy: options?.ssrfPolicy,
-      localRoots: options?.localRoots,
-    });
-  }
+  const resolved = toWebMediaOptions(maxBytesOrOptions, options);
   return await loadWebMediaInternal(mediaUrl, {
-    ...maxBytesOrOptions,
-    optimizeImages: maxBytesOrOptions.optimizeImages ?? true,
+    ...resolved,
+    optimizeImages: resolved.optimizeImages ?? true,
   });
 }
 
+/** Like `loadWebMedia`, but never re-encodes images. */
 export async function loadWebMediaRaw(
   mediaUrl: string,
   maxBytesOrOptions?: number | WebMediaOptions,
-  options?: { ssrfPolicy?: SsrFPolicy; localRoots?: readonly string[] | "any" },
+  options?: WebMediaAccessOptions,
 ): Promise<WebMediaResult> {
-  if (typeof maxBytesOrOptions === "number" || maxBytesOrOptions === undefined) {
-    return await loadWebMediaInternal(mediaUrl, {
-      maxBytes: maxBytesOrOptions,
-      optimizeImages: false,
-      ssrfPolicy: options?.ssrfPolicy,
-      localRoots: options?.localRoots,
-    });
-  }
   return await loadWebMediaInternal(mediaUrl, {
-    ...maxBytesOrOptions,
+    ...toWebMediaOptions(maxBytesOrOptions, options),
     optimizeImages: false,
   });
 }

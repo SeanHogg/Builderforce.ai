@@ -110,6 +110,8 @@ describe('two apps save one index', () => {
         const { index } = app(files, undefined);
         await index.upsertGraph(fileGraph(ROOT, 1, 700));
         const held = (await tryIndexLock(files, PATH, 'save'))!;
+        // Earlier saves read the lock too: the clock may only move once THIS save has looked at it, so after it set its deadline.
+        files.reads.length = 0;
         const before = files.store.get(PATH)!;
         const now = Date.now.bind(Date);
         let ahead = 0;

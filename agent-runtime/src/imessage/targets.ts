@@ -1,4 +1,4 @@
-import { isAllowedParsedChatSender } from "../plugin-sdk/allow-from.js";
+import { createChatSenderAllowCheck } from "../plugin-sdk/allow-from.js";
 import { normalizeE164 } from "../utils.js";
 import {
   parseChatAllowTargetPrefixes,
@@ -142,23 +142,10 @@ export function parseIMessageAllowTarget(raw: string): IMessageAllowTarget {
   return { kind: "handle", handle: normalizeIMessageHandle(trimmed) };
 }
 
-export function isAllowedIMessageSender(params: {
-  allowFrom: Array<string | number>;
-  sender: string;
-  chatId?: number | null;
-  chatGuid?: string | null;
-  chatIdentifier?: string | null;
-}): boolean {
-  return isAllowedParsedChatSender({
-    allowFrom: params.allowFrom,
-    sender: params.sender,
-    chatId: params.chatId,
-    chatGuid: params.chatGuid,
-    chatIdentifier: params.chatIdentifier,
-    normalizeSender: normalizeIMessageHandle,
-    parseAllowTarget: parseIMessageAllowTarget,
-  });
-}
+export const isAllowedIMessageSender = createChatSenderAllowCheck({
+  normalizeSender: normalizeIMessageHandle,
+  parseAllowTarget: parseIMessageAllowTarget,
+});
 
 export function formatIMessageChatTarget(chatId?: number | null): string {
   if (!chatId || !Number.isFinite(chatId)) {

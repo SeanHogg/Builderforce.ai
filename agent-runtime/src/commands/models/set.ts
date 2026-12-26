@@ -2,11 +2,16 @@ import { logConfigUpdated } from "../../config/logging.js";
 import type { RuntimeEnv } from "../../runtime.js";
 import { applyDefaultModelPrimaryUpdate, updateConfig } from "./shared.js";
 
-export async function modelsSetCommand(modelRaw: string, runtime: RuntimeEnv) {
-  const updated = await updateConfig((cfg) => {
-    return applyDefaultModelPrimaryUpdate({ cfg, modelRaw, field: "model" });
-  });
+function createSetPrimaryModelCommand(field: "model" | "imageModel", label: string) {
+  return async (modelRaw: string, runtime: RuntimeEnv) => {
+    const updated = await updateConfig((cfg) => {
+      return applyDefaultModelPrimaryUpdate({ cfg, modelRaw, field });
+    });
 
-  logConfigUpdated(runtime);
-  runtime.log(`Default model: ${updated.agents?.defaults?.model?.primary ?? modelRaw}`);
+    logConfigUpdated(runtime);
+    runtime.log(`${label}: ${updated.agents?.defaults?.[field]?.primary ?? modelRaw}`);
+  };
 }
+
+export const modelsSetCommand = createSetPrimaryModelCommand("model", "Default model");
+export const modelsSetImageCommand = createSetPrimaryModelCommand("imageModel", "Image model");

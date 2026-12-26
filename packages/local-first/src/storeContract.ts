@@ -105,9 +105,10 @@ export interface LocalFirstTransaction {
    */
   pendingLookup?(): PendingLookup;
   /**
-   * Turn a record-payload marker (`payloadFrom: 'record'`, `recordPayloadMarker.ts`) into an event
-   * carrying `payload` and its hash, in place (same id and sequence). Returns the materialized
-   * event, or undefined when `eventId` is not a pending marker. Optional for hand-rolled fakes.
+   * Fix what a pending event is sent with: a record-payload marker (`payloadFrom: 'record'`,
+   * `recordPayloadMarker.ts`), or an event whose payload was screened (`syncRound.ts`), becomes one
+   * carrying `payload` and its hash, in place (same id and sequence). Returns that event, or undefined
+   * when `eventId` is not pending or was fixed before. Optional for hand-rolled fakes.
    */
   materializeEvent?(eventId: string, payload: unknown): Promise<JournalEvent | undefined>;
   acknowledge(eventIds: readonly string[]): Promise<void>;

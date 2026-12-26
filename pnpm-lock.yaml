@@ -2632,6 +2632,9 @@ importers:
       '@webdit/shared':
         specifier: workspace:*
         version: link:../shared
+      '@webdit/torch':
+        specifier: workspace:*
+        version: link:../torch
     devDependencies:
       '@types/node':
         specifier: ^20.12.0
@@ -2685,6 +2688,9 @@ importers:
 
   webdit/torch:
     dependencies:
+      '@builderforce/code':
+        specifier: workspace:*
+        version: link:../../packages/code
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67

@@ -122,10 +122,10 @@ interface LocalRuntimeShape<Id extends string> {
    *  page runtime whose engine the host can run itself (`bfi`, whose wasm has a CPU
    *  backend), so a pinned model keeps running locally with the page closed. */
   fallbackReach?: 'host';
-  /** The `owned_by` this runtime stamps on its `/v1/models` rows, when distinctive.
+  /** The `owned_by` values this runtime stamps on its `/v1/models` rows, when distinctive (`bfi serve`: its own models and the tenant artifacts).
    *  `bfi serve` starts at Ollama's port 11434 and walks upward when it is taken, so the
    *  Ollama URL can be answered by bfi; this is how a probe tells them apart. */
-  ownedBy?: string;
+  ownedBy?: readonly string[];
   /** The gateway vendor (`direct/<vendor>/<model>`) whose models this runtime serves when
    *  the CLIENT must make the call — Kimi Code, whose edge refuses the gateway. A gateway
    *  ref on that vendor is dispatched from the user's machine (`clientPinOf`). */
@@ -199,7 +199,7 @@ const KIMI_CODE_CATALOG_ALIASES: Readonly<Record<string, string>> = {
  * unions above are read off them. `automaticRank`, not array position, owns automatic preference.
  */
 const RUNTIME_DATA = [
-  { id: 'bfi-serve', automaticRank: 30, label: 'Synapse', onDevice: true, catalog: 'probe', tools: 'all', reach: 'http', ownedBy: 'bfi', serverStamped: true },
+  { id: 'bfi-serve', automaticRank: 30, label: 'Synapse', onDevice: true, catalog: 'probe', tools: 'all', reach: 'http', ownedBy: ['bfi', 'tenant'], serverStamped: true },
   {
     id: 'ollama',
     automaticRank: 50,

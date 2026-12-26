@@ -2,16 +2,18 @@ import type { BuilderForceAgentsConfig } from "../config/config.js";
 
 export function resolveGatewayProbeAuth(params: {
   cfg: BuilderForceAgentsConfig;
-  mode: "local" | "remote";
+  /** Defaults to the configured `gateway.mode`. */
+  mode?: "local" | "remote";
   env?: NodeJS.ProcessEnv;
 }): { token?: string; password?: string } {
   const env = params.env ?? process.env;
+  const mode = params.mode ?? (params.cfg.gateway?.mode === "remote" ? "remote" : "local");
   const authToken = params.cfg.gateway?.auth?.token;
   const authPassword = params.cfg.gateway?.auth?.password;
   const remote = params.cfg.gateway?.remote;
 
   const token =
-    params.mode === "remote"
+    mode === "remote"
       ? typeof remote?.token === "string" && remote.token.trim()
         ? remote.token.trim()
         : undefined
@@ -20,7 +22,7 @@ export function resolveGatewayProbeAuth(params: {
 
   const password =
     env.BUILDERFORCE_AGENTS_GATEWAY_PASSWORD?.trim() ||
-    (params.mode === "remote"
+    (mode === "remote"
       ? typeof remote?.password === "string" && remote.password.trim()
         ? remote.password.trim()
         : undefined

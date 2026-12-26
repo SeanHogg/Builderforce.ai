@@ -1,8 +1,24 @@
 import { stripEnvelope } from "../../../../src/shared/chat-envelope.js";
 import { stripThinkingTags } from "../format.ts";
 
-const textCache = new WeakMap<object, string | null>();
-const thinkingCache = new WeakMap<object, string | null>();
+type MessageExtractor = (message: unknown) => string | null;
+
+/** Remembers the extractor's result per message object; other values are extracted every time. */
+function cachePerMessage(extract: MessageExtractor): MessageExtractor {
+  const cache = new WeakMap<object, string | null>();
+  return (message) => {
+    if (!message || typeof message !== "object") {
+      return extract(message);
+    }
+    const cached = cache.get(message);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const value = extract(message);
+    cache.set(message, value);
+    return value;
+  };
+}
 
 export function extractText(message: unknown): string | null {
   const m = message as Record<string, unknown>;
@@ -35,18 +51,7 @@ export function extractText(message: unknown): string | null {
   return null;
 }
 
-export function extractTextCached(message: unknown): string | null {
-  if (!message || typeof message !== "object") {
-    return extractText(message);
-  }
-  const obj = message;
-  if (textCache.has(obj)) {
-    return textCache.get(obj) ?? null;
-  }
-  const value = extractText(message);
-  textCache.set(obj, value);
-  return value;
-}
+export const extractTextCached = cachePerMessage(extractText);
 
 export function extractThinking(message: unknown): string | null {
   const m = message as Record<string, unknown>;
@@ -79,18 +84,7 @@ export function extractThinking(message: unknown): string | null {
   return extracted.length > 0 ? extracted.join("\n") : null;
 }
 
-export function extractThinkingCached(message: unknown): string | null {
-  if (!message || typeof message !== "object") {
-    return extractThinking(message);
-  }
-  const obj = message;
-  if (thinkingCache.has(obj)) {
-    return thinkingCache.get(obj) ?? null;
-  }
-  const value = extractThinking(message);
-  thinkingCache.set(obj, value);
-  return value;
-}
+export const extractThinkingCached = cachePerMessage(extractThinking);
 
 export function extractRawText(message: unknown): string | null {
   const m = message as Record<string, unknown>;

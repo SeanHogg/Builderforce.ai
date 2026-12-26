@@ -163,7 +163,7 @@ export interface RunState {
   /** The run's own finished workflow spans (`telemetry/spanCollector.ts`): bounded, numbers and registry ids only, carried across every
    *  checkpoint and delivered ONCE in the final outcome payload. Absent ⇒ the host measures no spans (not measured, never empty). */
   spans?: import("@builderforce/learned-routing").CompactSpan[];
-  spansDropped?: number;           // spans past the collector's cap: counted, never kept
+  spansDropped?: number;           // spans closed past the collector's cap: one is counted for each, the span itself or the operation whose place a stage span took
   spansStartedAt?: number;         // epoch ms the first span was measured against: each span's `at` is an offset from it
   invocations?: number;            // ticks this run spanned (a durable host's re-entries, an in-process host's continued ticks), counted with the spans
 }

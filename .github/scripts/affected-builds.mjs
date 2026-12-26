@@ -110,7 +110,7 @@ export function affectedBuilds(files, full = false) {
   const distribution = sharedBuild || touches('distribution', 'server.json');
   const extension = frontend || distribution || touches(...dependencyDirs(['clients/vscode']));
   const agent = sharedBuild || sharedSource || touches(...dependencyDirs(['agent-runtime']), 'apps/shared/BuilderforceKit/Tools/CanvasA2UI');
-  const webdit = sharedBuild || touches('webdit/torch');
+  const webdit = sharedBuild || touches('webdit/torch', 'packages/code/src/hash');
   const cdn = sharedBuild || touches('packages/insights-sdk', 'infra/cdn');
   return {
     api,

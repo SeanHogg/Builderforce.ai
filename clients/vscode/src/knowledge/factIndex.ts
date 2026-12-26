@@ -30,6 +30,7 @@ import {
 } from "@builderforce/agent-tools/knowledge";
 import type { CandidateRowsPort, StoredCandidates } from "@builderforce/agent-tools/node-knowledge-store";
 import { hasFileFacts } from "@builderforce/agent-tools/node-file-facts";
+import { forEachLimited } from "@builderforce/code/schedule";
 import {
   FACT_KINDS, canonicalJson, emptyFactGraph, importNeighbours, updateFactGraph,
   type FactChange, type FactGraph, type FactKind, type FactRule, type FileFacts, type Finding, type MountFact, type RuleTraceEntry,
@@ -86,13 +87,6 @@ const ALL: readonly FactKind[] = FACT_KINDS;
 /** Extract failures that are final for the file's bytes (not retried). */
 const FINAL_FACTS_ERRORS = /^file_facts_invalid_order\b/;
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
-/** Runs `fn` over `items` with at most `width` in flight (a sliding window, never lockstep batches); stops taking new ones on abort. */
-async function forEachLimited<T>(items: readonly T[], width: number, signal: AbortSignal | undefined, fn: (item: T) => Promise<void>): Promise<void> {
-  let next = 0;
-  const lane = async (): Promise<void> => { while (next < items.length && !signal?.aborted) await fn(items[next++]!); };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(width, items.length)) }, lane));
-}
 
 export class FactIndex {
   private graph: FactGraph = emptyFactGraph();
@@ -242,7 +236,7 @@ export class FactIndex {
     const rawChanged = new Map<string, FileFacts | null>();
     const applied = new Map<string, string>();
     const work = [...files].sort((a, b) => compare(a[0], b[0]));
-    await forEachLimited(work, this.opts.concurrency?.() ?? 4, signal, async ([path, hash]) => {
+    await forEachLimited(work, this.opts.concurrency?.() ?? 4, async ([path, hash]) => {
       if (hash === "" || !hasFacts(path)) { rawChanged.set(path, null); applied.set(path, hash); return; }
       try {
         rawChanged.set(path, (await this.opts.facts(path, hash, signal)) ?? null);
@@ -253,7 +247,7 @@ export class FactIndex {
         // no facts at this hash. Anything else (`facts_grammar_unavailable`, a read) is transient: left un-applied, retried.
         if (FINAL_FACTS_ERRORS.test(messageOf(error))) { rawChanged.set(path, null); applied.set(path, hash); }
       }
-    });
+    }, signal);
     const added = [...this.listing].filter((p) => !listingBefore.has(p));
     const removed = [...listingBefore].filter((p) => !this.listing.has(p));
     return this.apply(rawChanged, applied, added.length > 0 || removed.length > 0 ? { added, removed } : undefined);

@@ -1,5 +1,6 @@
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import {
+  type GroupPolicyChannel,
   resolveChannelGroupRequireMention,
   resolveChannelGroupToolsPolicy,
   resolveToolsBySender,
@@ -153,6 +154,36 @@ function resolveSlackChannelPolicyEntry(
   return channels["*"];
 }
 
+/** Tool policy from `channels.<channel>.groups`, for channels that keep it there. */
+function resolveConfiguredGroupToolPolicy(
+  channel: GroupPolicyChannel,
+  params: GroupMentionParams,
+): GroupToolPolicyConfig | undefined {
+  return resolveChannelGroupToolsPolicy({
+    cfg: params.cfg,
+    channel,
+    groupId: params.groupId,
+    accountId: params.accountId,
+    senderId: params.senderId,
+    senderName: params.senderName,
+    senderUsername: params.senderUsername,
+    senderE164: params.senderE164,
+  });
+}
+
+/** Mention rule from `channels.<channel>.groups`, for channels that keep it there. */
+function resolveConfiguredGroupRequireMention(
+  channel: GroupPolicyChannel,
+  params: GroupMentionParams,
+): boolean {
+  return resolveChannelGroupRequireMention({
+    cfg: params.cfg,
+    channel,
+    groupId: params.groupId,
+    accountId: params.accountId,
+  });
+}
+
 export function resolveTelegramGroupRequireMention(
   params: GroupMentionParams,
 ): boolean | undefined {
@@ -165,30 +196,18 @@ export function resolveTelegramGroupRequireMention(
   if (typeof requireMention === "boolean") {
     return requireMention;
   }
-  return resolveChannelGroupRequireMention({
-    cfg: params.cfg,
-    channel: "telegram",
+  return resolveConfiguredGroupRequireMention("telegram", {
+    ...params,
     groupId: chatId ?? params.groupId,
-    accountId: params.accountId,
   });
 }
 
 export function resolveWhatsAppGroupRequireMention(params: GroupMentionParams): boolean {
-  return resolveChannelGroupRequireMention({
-    cfg: params.cfg,
-    channel: "whatsapp",
-    groupId: params.groupId,
-    accountId: params.accountId,
-  });
+  return resolveConfiguredGroupRequireMention("whatsapp", params);
 }
 
 export function resolveIMessageGroupRequireMention(params: GroupMentionParams): boolean {
-  return resolveChannelGroupRequireMention({
-    cfg: params.cfg,
-    channel: "imessage",
-    groupId: params.groupId,
-    accountId: params.accountId,
-  });
+  return resolveConfiguredGroupRequireMention("imessage", params);
 }
 
 export function resolveDiscordGroupRequireMention(params: GroupMentionParams): boolean {
@@ -210,27 +229,13 @@ export function resolveDiscordGroupRequireMention(params: GroupMentionParams): b
 }
 
 export function resolveGoogleChatGroupRequireMention(params: GroupMentionParams): boolean {
-  return resolveChannelGroupRequireMention({
-    cfg: params.cfg,
-    channel: "googlechat",
-    groupId: params.groupId,
-    accountId: params.accountId,
-  });
+  return resolveConfiguredGroupRequireMention("googlechat", params);
 }
 
 export function resolveGoogleChatGroupToolPolicy(
   params: GroupMentionParams,
 ): GroupToolPolicyConfig | undefined {
-  return resolveChannelGroupToolsPolicy({
-    cfg: params.cfg,
-    channel: "googlechat",
-    groupId: params.groupId,
-    accountId: params.accountId,
-    senderId: params.senderId,
-    senderName: params.senderName,
-    senderUsername: params.senderUsername,
-    senderE164: params.senderE164,
-  });
+  return resolveConfiguredGroupToolPolicy("googlechat", params);
 }
 
 export function resolveSlackGroupRequireMention(params: GroupMentionParams): boolean {
@@ -242,58 +247,29 @@ export function resolveSlackGroupRequireMention(params: GroupMentionParams): boo
 }
 
 export function resolveBlueBubblesGroupRequireMention(params: GroupMentionParams): boolean {
-  return resolveChannelGroupRequireMention({
-    cfg: params.cfg,
-    channel: "bluebubbles",
-    groupId: params.groupId,
-    accountId: params.accountId,
-  });
+  return resolveConfiguredGroupRequireMention("bluebubbles", params);
 }
 
 export function resolveTelegramGroupToolPolicy(
   params: GroupMentionParams,
 ): GroupToolPolicyConfig | undefined {
   const { chatId } = parseTelegramGroupId(params.groupId);
-  return resolveChannelGroupToolsPolicy({
-    cfg: params.cfg,
-    channel: "telegram",
+  return resolveConfiguredGroupToolPolicy("telegram", {
+    ...params,
     groupId: chatId ?? params.groupId,
-    accountId: params.accountId,
-    senderId: params.senderId,
-    senderName: params.senderName,
-    senderUsername: params.senderUsername,
-    senderE164: params.senderE164,
   });
 }
 
 export function resolveWhatsAppGroupToolPolicy(
   params: GroupMentionParams,
 ): GroupToolPolicyConfig | undefined {
-  return resolveChannelGroupToolsPolicy({
-    cfg: params.cfg,
-    channel: "whatsapp",
-    groupId: params.groupId,
-    accountId: params.accountId,
-    senderId: params.senderId,
-    senderName: params.senderName,
-    senderUsername: params.senderUsername,
-    senderE164: params.senderE164,
-  });
+  return resolveConfiguredGroupToolPolicy("whatsapp", params);
 }
 
 export function resolveIMessageGroupToolPolicy(
   params: GroupMentionParams,
 ): GroupToolPolicyConfig | undefined {
-  return resolveChannelGroupToolsPolicy({
-    cfg: params.cfg,
-    channel: "imessage",
-    groupId: params.groupId,
-    accountId: params.accountId,
-    senderId: params.senderId,
-    senderName: params.senderName,
-    senderUsername: params.senderUsername,
-    senderE164: params.senderE164,
-  });
+  return resolveConfiguredGroupToolPolicy("imessage", params);
 }
 
 export function resolveDiscordGroupToolPolicy(
@@ -362,14 +338,5 @@ export function resolveSlackGroupToolPolicy(
 export function resolveBlueBubblesGroupToolPolicy(
   params: GroupMentionParams,
 ): GroupToolPolicyConfig | undefined {
-  return resolveChannelGroupToolsPolicy({
-    cfg: params.cfg,
-    channel: "bluebubbles",
-    groupId: params.groupId,
-    accountId: params.accountId,
-    senderId: params.senderId,
-    senderName: params.senderName,
-    senderUsername: params.senderUsername,
-    senderE164: params.senderE164,
-  });
+  return resolveConfiguredGroupToolPolicy("bluebubbles", params);
 }

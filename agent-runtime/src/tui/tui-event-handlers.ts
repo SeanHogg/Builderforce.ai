@@ -1,7 +1,9 @@
 import { toPosixPath } from "@builderforce/code/walk";
 import { logRejection } from "../logger.js";
 import { normalizeAgentId, parseAgentSessionKey } from "../routing/session-key.js";
-import { asString, extractTextFromMessage, isCommandMessage } from "./tui-formatters.js";
+import { primitiveText } from "../shared/string-normalization.js";
+import { shortenToOneLine } from "../shared/truncate-text.js";
+import { extractTextFromMessage, isCommandMessage } from "./tui-formatters.js";
 import { TuiStreamAssembler } from "./tui-stream-assembler.js";
 import type { AgentEvent, ChatEvent, TuiStateAccess } from "./tui-types.js";
 
@@ -107,14 +109,6 @@ function getStringArg(args: unknown, keys: string[]): string | null {
   return null;
 }
 
-function shortenText(value: string, max = 60): string {
-  const collapsed = value.replace(/\s+/g, " ").trim();
-  if (collapsed.length <= max) {
-    return collapsed;
-  }
-  return `${collapsed.slice(0, Math.max(1, max - 1))}…`;
-}
-
 function shortenPath(path: string): string {
   const cleaned = toPosixPath(path);
   const segments = cleaned.split("/").filter(Boolean);
@@ -146,13 +140,13 @@ function formatToolAction(toolName: string, args: unknown): string {
   if (normalizedToolName === "grep_search") {
     const query = getStringArg(args, ["query"]);
     const scope = getStringArg(args, ["includePattern"]);
-    const queryPart = query ? ` "${shortenText(query, 44)}"` : "";
+    const queryPart = query ? ` "${shortenToOneLine(query, 44)}"` : "";
     const scopePart = scope ? ` in ${shortenPath(scope)}` : "";
     return `Grep${queryPart}${scopePart}`;
   }
   if (normalizedToolName === "file_search") {
     const query = getStringArg(args, ["query"]);
-    return query ? `Find files "${shortenText(query, 48)}"` : "Find files";
+    return query ? `Find files "${shortenToOneLine(query, 48)}"` : "Find files";
   }
   if (normalizedToolName === "read" || normalizedToolName === "read_file") {
     if (pathArg) {
@@ -171,11 +165,11 @@ function formatToolAction(toolName: string, args: unknown): string {
   }
   if (normalizedToolName === "exec" || normalizedToolName === "run_in_terminal") {
     const command = getStringArg(args, ["command"]);
-    return command ? `Run "${shortenText(command, 52)}"` : "Run command";
+    return command ? `Run "${shortenToOneLine(command, 52)}"` : "Run command";
   }
   if (normalizedToolName === "search_subagent" || normalizedToolName === "semantic_search") {
     const query = getStringArg(args, ["query"]);
-    return query ? `Search "${shortenText(query, 48)}"` : "Search workspace";
+    return query ? `Search "${shortenToOneLine(query, 48)}"` : "Search workspace";
   }
   return `Use ${toolName}`;
 }
@@ -184,20 +178,12 @@ function formatCount(value: number, singular: string, plural: string): string {
   return `${value} ${value === 1 ? singular : plural}`;
 }
 
-function sanitizeReasonText(value: string, max = 140): string {
-  const collapsed = value.replace(/\s+/g, " ").trim();
-  if (!collapsed) {
-    return "";
-  }
-  if (collapsed.length <= max) {
-    return collapsed;
-  }
-  return `${collapsed.slice(0, Math.max(1, max - 1))}…`;
-}
+/** Length cap of a failure reason shown in the activity line. */
+const REASON_MAX_CHARS = 140;
 
 function extractErrorSummary(value: unknown): string {
   if (typeof value === "string") {
-    return sanitizeReasonText(value);
+    return shortenToOneLine(value, REASON_MAX_CHARS);
   }
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value);
@@ -221,7 +207,7 @@ function extractErrorSummary(value: unknown): string {
   for (const key of keys) {
     const candidate = record[key];
     if (typeof candidate === "string") {
-      const text = sanitizeReasonText(candidate);
+      const text = shortenToOneLine(candidate, REASON_MAX_CHARS);
       if (text) {
         return text;
       }
@@ -259,7 +245,7 @@ function extractStopReason(data: unknown): string {
   for (const key of keys) {
     const candidate = record[key];
     if (typeof candidate === "string") {
-      const text = sanitizeReasonText(candidate, 80);
+      const text = shortenToOneLine(candidate, 80);
       if (text) {
         return text;
       }
@@ -719,7 +705,10 @@ export function createEventHandlers(context: EventHandlerContext) {
       }
       const messageError =
         evt.message && typeof evt.message === "object" && !Array.isArray(evt.message)
-          ? sanitizeReasonText(asString((evt.message as Record<string, unknown>).errorMessage, ""))
+          ? shortenToOneLine(
+              primitiveText((evt.message as Record<string, unknown>).errorMessage, ""),
+              REASON_MAX_CHARS,
+            )
           : "";
       if (stopReason === "error") {
         const detail =
@@ -763,7 +752,9 @@ export function createEventHandlers(context: EventHandlerContext) {
       if (wasActiveRun) {
         setActivityStatus("error");
       }
-      const errorMessage = evt.replyStreamed ? "" : sanitizeReasonText(evt.errorMessage ?? "");
+      const errorMessage = evt.replyStreamed
+        ? ""
+        : shortenToOneLine(evt.errorMessage ?? "", REASON_MAX_CHARS);
       emitExecutionAction(errorMessage ? `run error: ${errorMessage}` : "run error");
       scheduleSessionInfoRefresh();
       maybeRefreshHistoryForRun(evt.runId);
@@ -802,9 +793,9 @@ export function createEventHandlers(context: EventHandlerContext) {
       const allowToolEvents = verbose !== "off";
       const allowToolOutput = verbose === "full";
       const data = evt.data ?? {};
-      const phase = asString(data.phase, "");
-      const toolCallId = asString(data.toolCallId, "");
-      const toolName = asString(data.name, "tool");
+      const phase = primitiveText(data.phase, "");
+      const toolCallId = primitiveText(data.toolCallId, "");
+      const toolName = primitiveText(data.name, "tool");
       const normalizedToolName = normalizeToolName(toolName);
       if (!toolCallId) {
         return;
@@ -891,13 +882,13 @@ export function createEventHandlers(context: EventHandlerContext) {
       }
       if (phase === "error") {
         const errorMessage =
-          asString(evt.data?.error, "") ||
-          asString(evt.data?.errorMessage, "") ||
-          asString(evt.data?.message, "") ||
-          asString(evt.data?.detail, "") ||
+          primitiveText(evt.data?.error, "") ||
+          primitiveText(evt.data?.errorMessage, "") ||
+          primitiveText(evt.data?.message, "") ||
+          primitiveText(evt.data?.detail, "") ||
           "unknown";
         const termination = getRunTermination(evt.runId);
-        termination.errorMessage = sanitizeReasonText(errorMessage);
+        termination.errorMessage = shortenToOneLine(errorMessage, REASON_MAX_CHARS);
         termination.stopReason = termination.stopReason || "error";
         chatLog.addSystem(`run error: ${errorMessage}`);
         reportRunActivitySummary(evt.runId);

@@ -84,7 +84,7 @@ function runOf(scenario: Scenario, tools: ToolsHook): KernelRun {
 }
 
 const ctx = { step: 1, stepInCall: 1 } as unknown as TurnContext<RunMessage>;
-const names = (tools: readonly ToolSchema[] | undefined) => (tools ?? []).map((t) => t.function.name);
+const names = (tools: readonly ToolSchema[] | void) => (tools ? tools.map((t) => t.function.name) : []);
 /** The old path: the original selection, asked afresh on every ask. */
 const foreign: ToolsHook = { ...toolsHook, select: (c: PolicyContext, o: readonly ToolSchema[]) => legacySelectedTools(c, o) };
 

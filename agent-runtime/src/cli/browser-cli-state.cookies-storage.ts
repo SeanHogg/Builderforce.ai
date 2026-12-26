@@ -1,6 +1,6 @@
 import type { Command } from "commander";
-import { danger } from "../globals.js";
 import { defaultRuntime } from "../runtime.js";
+import { runBrowserCommand } from "./browser-cli-run.js";
 import { callBrowserRequest, type BrowserParentOpts } from "./browser-cli-shared.js";
 import { inheritOptionFromParent } from "./command-options.js";
 
@@ -29,7 +29,7 @@ export function registerBrowserCookiesAndStorageCommands(
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
       const targetId = resolveTargetId(opts.targetId, cmd);
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest<{ cookies?: unknown[] }>(
           parent,
           {
@@ -47,10 +47,7 @@ export function registerBrowserCookiesAndStorageCommands(
           return;
         }
         defaultRuntime.log(JSON.stringify(result.cookies ?? [], null, 2));
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   cookies
@@ -64,7 +61,7 @@ export function registerBrowserCookiesAndStorageCommands(
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
       const targetId = resolveTargetId(opts.targetId, cmd);
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest(
           parent,
           {
@@ -83,10 +80,7 @@ export function registerBrowserCookiesAndStorageCommands(
           return;
         }
         defaultRuntime.log(`cookie set: ${name}`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   cookies
@@ -97,7 +91,7 @@ export function registerBrowserCookiesAndStorageCommands(
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
       const targetId = resolveTargetId(opts.targetId, cmd);
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest(
           parent,
           {
@@ -115,10 +109,7 @@ export function registerBrowserCookiesAndStorageCommands(
           return;
         }
         defaultRuntime.log("cookies cleared");
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   const storage = browser.command("storage").description("Read/write localStorage/sessionStorage");
@@ -135,7 +126,7 @@ export function registerBrowserCookiesAndStorageCommands(
         const parent = parentOpts(cmd2);
         const profile = parent?.browserProfile;
         const targetId = resolveTargetId(opts.targetId, cmd2);
-        try {
+        await runBrowserCommand(async () => {
           const result = await callBrowserRequest<{ values?: Record<string, string> }>(
             parent,
             {
@@ -154,10 +145,7 @@ export function registerBrowserCookiesAndStorageCommands(
             return;
           }
           defaultRuntime.log(JSON.stringify(result.values ?? {}, null, 2));
-        } catch (err) {
-          defaultRuntime.error(danger(String(err)));
-          defaultRuntime.exit(1);
-        }
+        });
       });
 
     cmd
@@ -170,7 +158,7 @@ export function registerBrowserCookiesAndStorageCommands(
         const parent = parentOpts(cmd2);
         const profile = parent?.browserProfile;
         const targetId = resolveTargetId(opts.targetId, cmd2);
-        try {
+        await runBrowserCommand(async () => {
           const result = await callBrowserRequest(
             parent,
             {
@@ -190,10 +178,7 @@ export function registerBrowserCookiesAndStorageCommands(
             return;
           }
           defaultRuntime.log(`${kind}Storage set: ${key}`);
-        } catch (err) {
-          defaultRuntime.error(danger(String(err)));
-          defaultRuntime.exit(1);
-        }
+        });
       });
 
     cmd
@@ -204,7 +189,7 @@ export function registerBrowserCookiesAndStorageCommands(
         const parent = parentOpts(cmd2);
         const profile = parent?.browserProfile;
         const targetId = resolveTargetId(opts.targetId, cmd2);
-        try {
+        await runBrowserCommand(async () => {
           const result = await callBrowserRequest(
             parent,
             {
@@ -222,10 +207,7 @@ export function registerBrowserCookiesAndStorageCommands(
             return;
           }
           defaultRuntime.log(`${kind}Storage cleared`);
-        } catch (err) {
-          defaultRuntime.error(danger(String(err)));
-          defaultRuntime.exit(1);
-        }
+        });
       });
   }
 

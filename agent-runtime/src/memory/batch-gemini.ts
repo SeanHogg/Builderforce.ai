@@ -1,3 +1,4 @@
+import { parseBatchOutputLines } from "./batch-output.js";
 import { runEmbeddingBatchGroups } from "./batch-runner.js";
 import { buildBatchHeaders, normalizeBatchBaseUrl } from "./batch-utils.js";
 import { debugEmbeddingsLog } from "./embeddings-debug.js";
@@ -180,17 +181,6 @@ async function fetchGeminiFileContent(params: {
   return await res.text();
 }
 
-function parseGeminiBatchOutput(text: string): GeminiBatchOutputLine[] {
-  if (!text.trim()) {
-    return [];
-  }
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as GeminiBatchOutputLine);
-}
-
 async function waitForGeminiBatch(params: {
   gemini: GeminiEmbeddingClient;
   batchName: string;
@@ -310,7 +300,7 @@ export async function runGeminiEmbeddingBatches(params: {
         gemini: params.gemini,
         fileId: completed.outputFileId,
       });
-      const outputLines = parseGeminiBatchOutput(content);
+      const outputLines = parseBatchOutputLines<GeminiBatchOutputLine>(content);
       const errors: string[] = [];
       const remaining = new Set(group.map((request) => request.custom_id));
 

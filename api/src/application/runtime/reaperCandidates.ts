@@ -24,6 +24,7 @@ export function pullHostCandidates(db: Db, hostRunning: SQL): Promise<HostCandid
       error_message: executions.errorMessage,
       task_id: tasks.id,
       task_title: tasks.title,
+      submitted_by: executions.submittedBy,
     })
     .from(executions)
     .innerJoin(tasks, eq(tasks.id, executions.taskId))

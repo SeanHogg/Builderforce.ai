@@ -118,25 +118,24 @@ export interface SpineInput {
     nodeLabel(ref: string): string;
 }
 
-/**
- * Puts the drawn line's crumb ("VS Code line") right after the root: root › line › station. No label ⇒ the items
- * unchanged. Picking it goes back up to the line (`selectStation(null)`). Applied to `buildSpine`'s items.
- */
-export function withLineCrumb(items: readonly SpineItem[], line: string | null | undefined): SpineItem[] {
-    if (!line) return [...items];
+/** Puts a crumb of `kind` right after the root; no label ⇒ the items unchanged. */
+const crumbAfterRoot = (kind: 'line' | 'system') => (items: readonly SpineItem[], label: string | null | undefined): SpineItem[] => {
+    if (!label) return [...items];
     const [root, ...rest] = items;
-    return root ? [root, { kind: 'line', label: line }, ...rest] : [{ kind: 'line', label: line }];
-}
+    return root ? [root, { kind, label }, ...rest] : [{ kind, label }];
+};
 
 /**
- * A root of several systems starts its crumb at the system (PRD 41 A9): root › system › line › station. No name ⇒ the items
- * unchanged. Picking it steps back up to the line list like the line crumb. Applied after `withLineCrumb`.
+ * Puts the drawn line's crumb ("VS Code line") right after the root: root › line › station. Picking it goes back up to the
+ * line (`selectStation(null)`). Applied to `buildSpine`'s items.
  */
-export function withSystemCrumb(items: readonly SpineItem[], system: string | null | undefined): SpineItem[] {
-    if (!system) return [...items];
-    const [root, ...rest] = items;
-    return root ? [root, { kind: 'system', label: system }, ...rest] : [{ kind: 'system', label: system }];
-}
+export const withLineCrumb = crumbAfterRoot('line');
+
+/**
+ * A root of several systems starts its crumb at the system (PRD 41 A9): root › system › line › station. Picking it steps back
+ * up to the line list like the line crumb. Applied after `withLineCrumb`.
+ */
+export const withSystemCrumb = crumbAfterRoot('system');
 
 /** station › file › symbol under the reviewed folder; absent levels are left out (the line crumb is `withLineCrumb`). */
 export function buildSpine({ rootTitle, station, node, nodeLabel }: SpineInput): SpineItem[] {

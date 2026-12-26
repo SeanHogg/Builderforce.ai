@@ -56,6 +56,8 @@ export interface TenantArtifactListing {
   contextTokens?: number;
   /** The artifact's journey trace id (32 hex), copied onto the row's source for the serve span. */
   traceId?: string;
+  /** The workspace that owns it, when the listing is not one workspace's own (the manifests of a machine store). */
+  tenantId?: number;
   /** For a `lora-adapter`: the artifact it applies over (the manifest's `adapterOf`); wins over `baseArtifactId`. */
   adapterOf?: string;
   /** For a `lora-adapter`: the id of the base artifact it adapts (the listing's `baseArtifactId`). */
@@ -166,6 +168,7 @@ function tenantRow(artifact: TenantArtifactListing): LocalCatalogModel | null {
       files: [primary.path, ...files.filter((f) => f !== primary).map((f) => f.path)],
       // Only a real 32-hex trace id rides on: anything else would orphan the serve span's journey.
       ...(isTraceId(artifact.traceId) ? { traceId: artifact.traceId } : {}),
+      ...(artifact.tenantId !== undefined ? { tenantId: artifact.tenantId } : {}),
     },
     requires: {
       minBufferBytes: WEBGPU_DEFAULT_BINDING_BYTES,
@@ -248,6 +251,7 @@ function adapterRow(
       files: [weights.path, ...files.filter((f) => f !== weights).map((f) => f.path)],
       // Only a real 32-hex trace id rides on: anything else would orphan the serve span's journey.
       ...(isTraceId(artifact.traceId) ? { traceId: artifact.traceId } : {}),
+      ...(artifact.tenantId !== undefined ? { tenantId: artifact.tenantId } : {}),
       adapterOf: resolved.kind === 'tenant' ? resolved.listing.id : base.ref,
       baseRef: base.ref,
       ...(artifact.architecture ? { architecture: artifact.architecture } : {}),
@@ -296,6 +300,7 @@ export function tenantRowsOfManifests(manifests: readonly ArtifactManifest[], re
       id: m.id,
       format: m.format,
       files: m.files,
+      tenantId: m.tenantId,
       ...(isTraceId(m.traceId) ? { traceId: m.traceId } : {}),
       ...(m.architecture ? { architecture: m.architecture } : {}),
       ...(m.adapterOf ? { adapterOf: m.adapterOf } : {}),

@@ -16,7 +16,8 @@ vi.mock('../observability/caughtErrorReporter', async (original) => ({
 vi.setConfig({ hookTimeout: 60_000, testTimeout: 60_000 });
 
 import { __clearL1CacheForTests } from '../../infrastructure/cache/readThroughCache';
-import { onlineAgentHostId, onlyUntrustedHostsOnline, untrustedHostReasons } from './egressHosts';
+import { membershipChanged } from '../tenant/membershipChanged';
+import { hostIdsAllowedFor, onlineAgentHostId, onlyUntrustedHostsOnline, untrustedHostReasons } from './egressHosts';
 import { buildHostEgressForVendors } from './hostEgress';
 
 const env = {} as Env;
@@ -125,6 +126,14 @@ describe('the cached answer', () => {
     expect(box.reads).toBe(1);
   });
 
+  it('regression: a role change is seen by the next call, not after the TTL', async () => {
+    const id = await connect('manager', 1);
+    expect(await onlineAgentHostId(env, TENANT, 'viewer')).toBe(id);
+    await pg.exec("UPDATE tenant_members SET role = 'developer' WHERE user_id = 'manager'");
+    await membershipChanged(env, TENANT, ['manager'], 'revoke');
+    expect(await onlineAgentHostId(env, TENANT, 'viewer')).toBeNull();
+  });
+
   it('a failed read is reported and means "no host"', async () => {
     const db = box.db;
     box.db = { selectDistinctOn: () => { throw new Error('database down'); } };
@@ -133,6 +142,31 @@ describe('the cached answer', () => {
       expect(await onlyUntrustedHostsOnline(env, TENANT, 'viewer')).toBe(false);
     } finally { box.db = db; }
     expect(box.report).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ operation: 'onlineHosts' }), { env });
+  });
+});
+
+describe('every host that may be handed work', () => {
+  const allowed = (caller: string | null, options?: Parameters<typeof hostIdsAllowedFor>[3]) => hostIdsAllowedFor(box.db as never, TENANT, caller, options);
+
+  it("regression: is the managers' and the caller's own, online and in this workspace", async () => {
+    const managers = await connect('manager', 1);
+    const viewers = await connect('viewer', 2);
+    await connect('developer', 3);
+    await connect(null, 4);
+    await connect('manager', 5, 'connected = false');
+    await connect('manager', 6, "status = 'inactive'");
+    await connect('manager', 7, 'tenant_id = 8');
+    expect((await allowed('viewer')).sort()).toEqual([managers, viewers]);
+    expect(await allowed('owner')).toEqual([managers]);
+    expect(await allowed(null)).toEqual([managers]);
+    expect(await allowed('viewer', { except: managers })).toEqual([viewers]);
+    expect(await allowed('viewer', { limit: 1 })).toHaveLength(1);
+  });
+
+  it('regression: a person who left has no host here, not even their own', async () => {
+    await connect('viewer', 1);
+    await pg.exec("UPDATE tenant_members SET is_active = false WHERE user_id = 'viewer'");
+    expect(await allowed('viewer')).toEqual([]);
   });
 });
 

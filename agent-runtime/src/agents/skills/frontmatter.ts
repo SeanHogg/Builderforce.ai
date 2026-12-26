@@ -7,10 +7,7 @@ import {
   normalizeStringList,
   parseBuilderForceAgentsManifestInstallBase,
   parseFrontmatterBool,
-  resolveBuilderForceAgentsManifestBlock,
-  resolveBuilderForceAgentsManifestInstall,
-  resolveBuilderForceAgentsManifestOs,
-  resolveBuilderForceAgentsManifestRequires,
+  resolveBuilderForceAgentsManifestMetadata,
 } from "../../shared/frontmatter.js";
 import type {
   BuilderForceAgentsSkillMetadata,
@@ -95,35 +92,18 @@ function parseInstallSpec(input: unknown): SkillInstallSpec | undefined {
 export function resolveBuilderForceAgentsMetadata(
   frontmatter: ParsedSkillFrontmatter,
 ): BuilderForceAgentsSkillMetadata | undefined {
-  const metadataObj = resolveBuilderForceAgentsManifestBlock({ frontmatter });
-
-  // Author attribution lives in top-level frontmatter, not inside the metadata JSON5 block
-  const author = getFrontmatterString(frontmatter, "author");
-  const authorUrl = getFrontmatterString(frontmatter, "author-url");
-  const license = getFrontmatterString(frontmatter, "license");
-
-  if (!metadataObj) {
-    // Still return attribution-only metadata when author info is present
-    if (author || authorUrl || license) {
-      return { author, authorUrl, license };
-    }
-    return undefined;
+  const { attribution, manifest } = resolveBuilderForceAgentsManifestMetadata(
+    frontmatter,
+    parseInstallSpec,
+  );
+  if (!manifest) {
+    // Attribution-only metadata when author info is present
+    return attribution;
   }
-  const requires = resolveBuilderForceAgentsManifestRequires(metadataObj);
-  const install = resolveBuilderForceAgentsManifestInstall(metadataObj, parseInstallSpec);
-  const osRaw = resolveBuilderForceAgentsManifestOs(metadataObj);
   return {
-    always: typeof metadataObj.always === "boolean" ? metadataObj.always : undefined,
-    emoji: typeof metadataObj.emoji === "string" ? metadataObj.emoji : undefined,
-    homepage: typeof metadataObj.homepage === "string" ? metadataObj.homepage : undefined,
-    skillKey: typeof metadataObj.skillKey === "string" ? metadataObj.skillKey : undefined,
-    primaryEnv: typeof metadataObj.primaryEnv === "string" ? metadataObj.primaryEnv : undefined,
-    author,
-    authorUrl,
-    license,
-    os: osRaw.length > 0 ? osRaw : undefined,
-    requires: requires,
-    install: install.length > 0 ? install : undefined,
+    ...manifest.common,
+    skillKey: getFrontmatterString(manifest.block, "skillKey"),
+    primaryEnv: getFrontmatterString(manifest.block, "primaryEnv"),
   };
 }
 

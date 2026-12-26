@@ -11,6 +11,7 @@ import { resolveStoredModelOverride } from "../auto-reply/reply/model-selection.
 import { listSkillCommandsForAgents } from "../auto-reply/skill-commands.js";
 import { buildCommandsMessagePaginated } from "../auto-reply/status.js";
 import { resolveChannelConfigWrites } from "../channels/plugins/config-writes.js";
+import { isSenderIdAllowed } from "../channels/sender-id-allowed.js";
 import { loadConfig } from "../config/config.js";
 import { writeConfigFile } from "../config/io.js";
 import { loadSessionStore, resolveStorePath } from "../config/sessions.js";
@@ -22,11 +23,7 @@ import { readChannelAllowFromStore } from "../pairing/pairing-store.js";
 import { resolveAgentRoute } from "../routing/resolve-route.js";
 import { resolveThreadSessionKeys } from "../routing/session-key.js";
 import { withTelegramApiErrorLogging } from "./api-logging.js";
-import {
-  isSenderAllowed,
-  normalizeAllowFromWithStore,
-  type NormalizedAllowFrom,
-} from "./bot-access.js";
+import { normalizeAllowFromWithStore, type NormalizedAllowFrom } from "./bot-access.js";
 import type { TelegramMediaRef } from "./bot-message-context.js";
 import { RegisterTelegramHandlerParams } from "./bot-native-commands.js";
 import {
@@ -325,18 +322,8 @@ export const registerTelegramHandlers = ({
   const loadStoreAllowFrom = async () =>
     readChannelAllowFromStore("telegram", process.env, accountId).catch(() => []);
 
-  const isAllowlistAuthorized = (
-    allow: NormalizedAllowFrom,
-    senderId: string,
-    senderUsername: string,
-  ) =>
-    allow.hasWildcard ||
-    (allow.hasEntries &&
-      isSenderAllowed({
-        allow,
-        senderId,
-        senderUsername,
-      }));
+  const isAllowlistAuthorized = (allow: NormalizedAllowFrom, senderId: string) =>
+    isSenderIdAllowed({ allow, senderId, allowWhenEmpty: false });
 
   const shouldSkipGroupMessage = (params: {
     isGroup: boolean;
@@ -344,7 +331,6 @@ export const registerTelegramHandlers = ({
     chatTitle?: string;
     resolvedThreadId?: number;
     senderId: string;
-    senderUsername: string;
     effectiveGroupAllow: NormalizedAllowFrom;
     hasGroupAllowOverride: boolean;
     groupConfig?: TelegramGroupConfig;
@@ -356,7 +342,6 @@ export const registerTelegramHandlers = ({
       chatTitle,
       resolvedThreadId,
       senderId,
-      senderUsername,
       effectiveGroupAllow,
       hasGroupAllowOverride,
       groupConfig,
@@ -369,7 +354,6 @@ export const registerTelegramHandlers = ({
       hasGroupAllowOverride,
       effectiveGroupAllow,
       senderId,
-      senderUsername,
       enforceAllowOverride: true,
       requireSenderForAllowOverride: true,
     });
@@ -401,7 +385,6 @@ export const registerTelegramHandlers = ({
       groupConfig,
       effectiveGroupAllow,
       senderId,
-      senderUsername,
       resolveGroupPolicy,
       enforcePolicy: true,
       useTopicAndGroupOverrides: true,
@@ -795,7 +778,6 @@ export const registerTelegramHandlers = ({
       });
       const dmPolicy = telegramCfg.dmPolicy ?? "pairing";
       const senderId = callback.from?.id ? String(callback.from.id) : "";
-      const senderUsername = callback.from?.username ?? "";
       if (
         shouldSkipGroupMessage({
           isGroup,
@@ -803,7 +785,6 @@ export const registerTelegramHandlers = ({
           chatTitle: callbackMessage.chat.title,
           resolvedThreadId,
           senderId,
-          senderUsername,
           effectiveGroupAllow,
           hasGroupAllowOverride,
           groupConfig,
@@ -819,13 +800,13 @@ export const registerTelegramHandlers = ({
             return;
           }
           if (dmPolicy !== "open") {
-            const allowed = isAllowlistAuthorized(effectiveDmAllow, senderId, senderUsername);
+            const allowed = isAllowlistAuthorized(effectiveDmAllow, senderId);
             if (!allowed) {
               return;
             }
           }
         } else {
-          const allowed = isAllowlistAuthorized(effectiveGroupAllow, senderId, senderUsername);
+          const allowed = isAllowlistAuthorized(effectiveGroupAllow, senderId);
           if (!allowed) {
             return;
           }
@@ -1050,7 +1031,6 @@ export const registerTelegramHandlers = ({
     isForum: boolean;
     messageThreadId?: number;
     senderId: string;
-    senderUsername: string;
     requireConfiguredGroup: boolean;
     sendOversizeWarning: boolean;
     oversizeLogMessage: string;
@@ -1092,7 +1072,6 @@ export const registerTelegramHandlers = ({
           chatTitle: event.msg.chat.title,
           resolvedThreadId,
           senderId: event.senderId,
-          senderUsername: event.senderUsername,
           effectiveGroupAllow,
           hasGroupAllowOverride,
           groupConfig,
@@ -1130,7 +1109,6 @@ export const registerTelegramHandlers = ({
       isForum: msg.chat.is_forum === true,
       messageThreadId: msg.message_thread_id,
       senderId: msg.from?.id != null ? String(msg.from.id) : "",
-      senderUsername: msg.from?.username ?? "",
       requireConfiguredGroup: false,
       sendOversizeWarning: true,
       oversizeLogMessage: "media exceeds size limit",
@@ -1183,7 +1161,6 @@ export const registerTelegramHandlers = ({
           : post.from?.id != null
             ? String(post.from.id)
             : "",
-      senderUsername: post.sender_chat?.username ?? post.from?.username ?? "",
       requireConfiguredGroup: true,
       sendOversizeWarning: false,
       oversizeLogMessage: "channel post media exceeds size limit",

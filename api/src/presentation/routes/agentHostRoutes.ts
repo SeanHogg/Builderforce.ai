@@ -18,7 +18,7 @@ import { effectiveSkillsForHost } from '../../application/skills/skillAssignment
 import { listPlatformPersonas } from '../../application/persona/platformPersonaCatalog';
 import { invalidateAgentHostDirectory, listAgentHostDirectory } from '../../application/agentHost/agentHostDirectory';
 import { invalidateTenantPlan } from '../../application/tenant/tenantPlanCache';
-import { authMiddleware, requireRole } from '../middleware/authMiddleware';
+import { authMiddleware, isManager, requireRole } from '../middleware/authMiddleware';
 import {
   agentHosts,
   agentHostProjects,
@@ -437,19 +437,23 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
     await bumpTenantAgentHostCount(c.env, tenantId);
     await invalidateAgentHostDirectory(c.env, tenantId);
 
-    await db
-      .update(tenants)
-      .set({
-        defaultAgentHostId: inserted.id,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(tenants.id, tenantId),
-          isNull(tenants.defaultAgentHostId),
-        ),
-      );
-    await invalidateTenantPlan(c.env, tenantId);
+    // The default host takes the workspace's work that names no host, so choosing it is a manager's
+    // act, as `PUT /tenants/:id/default-agentHost` requires. Anyone else's host is only registered.
+    if (isManager(c)) {
+      await db
+        .update(tenants)
+        .set({
+          defaultAgentHostId: inserted.id,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(tenants.id, tenantId),
+            isNull(tenants.defaultAgentHostId),
+          ),
+        );
+      await invalidateTenantPlan(c.env, tenantId);
+    }
 
     return c.json({
       agentHost:   inserted,
@@ -472,6 +476,7 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
       await invalidateAgentHostKeyCache(c.env, deleted.apiKeyHash);
       await bumpTenantAgentHostCount(c.env, tenantId);
       await invalidateAgentHostDirectory(c.env, tenantId);
+      await invalidateOnlineAgentHost(c.env, tenantId);
       // Its telemetry lives on the run-telemetry database, beyond the FK cascade.
       await cascadeAgentHostDelete(db, tenantId, id);
     }

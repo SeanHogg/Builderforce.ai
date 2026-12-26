@@ -39,7 +39,8 @@ export function createOwnModelSpanPoster(report: (line: string) => void): OwnMod
       if (tenantId === undefined) throw new Error("no workspace was known when it started");
       const request = { method: "POST", body: JSON.stringify([span]), asTenant: tenantId };
       const r = await authedRaw<unknown>(await outboxSecrets(), SPANS_PATH, request).catch((error: unknown) => {
-        throw isWorkspaceParked(error) ? new Error(`it was measured in workspace #${tenantId}, which is not the one in use now`) : error;
+        // Refused while that workspace IS the one in use: it is parked, and the transport's error says why.
+        throw isWorkspaceParked(error) && workspaceTenantId() !== tenantId ? new Error(`it was measured in workspace #${tenantId}, which is not the one in use now`) : error;
       });
       if (r.status >= 400) throw new Error(`${SPANS_PATH} → HTTP ${r.status}`);
     })().catch((error: unknown) => report(`[own-model] ${span.kind} span not sent: ${messageOf(error)}`));

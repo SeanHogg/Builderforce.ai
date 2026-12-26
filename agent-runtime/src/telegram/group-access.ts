@@ -1,3 +1,4 @@
+import { isSenderIdAllowed } from "../channels/sender-id-allowed.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { ChannelGroupPolicy } from "../config/group-policy.js";
 import type {
@@ -5,8 +6,8 @@ import type {
   TelegramGroupConfig,
   TelegramTopicConfig,
 } from "../config/types.js";
-import { isSenderAllowed, type NormalizedAllowFrom } from "./bot-access.js";
-import { firstDefined } from "./bot-access.js";
+import { firstDefined } from "../shared/first-defined.js";
+import type { NormalizedAllowFrom } from "./bot-access.js";
 
 export type TelegramGroupBaseBlockReason =
   | "group-disabled"
@@ -24,7 +25,6 @@ export const evaluateTelegramGroupBaseAccess = (params: {
   hasGroupAllowOverride: boolean;
   effectiveGroupAllow: NormalizedAllowFrom;
   senderId?: string;
-  senderUsername?: string;
   enforceAllowOverride: boolean;
   requireSenderForAllowOverride: boolean;
 }): TelegramGroupBaseAccessResult => {
@@ -46,10 +46,10 @@ export const evaluateTelegramGroupBaseAccess = (params: {
     return { allowed: false, reason: "group-override-unauthorized" };
   }
 
-  const allowed = isSenderAllowed({
+  const allowed = isSenderIdAllowed({
     allow: params.effectiveGroupAllow,
     senderId,
-    senderUsername: params.senderUsername ?? "",
+    allowWhenEmpty: true,
   });
   if (!allowed) {
     return { allowed: false, reason: "group-override-unauthorized" };
@@ -81,7 +81,6 @@ export const evaluateTelegramGroupPolicyAccess = (params: {
   groupConfig?: TelegramGroupConfig;
   effectiveGroupAllow: NormalizedAllowFrom;
   senderId?: string;
-  senderUsername?: string;
   resolveGroupPolicy: (chatId: string | number) => ChannelGroupPolicy;
   enforcePolicy: boolean;
   useTopicAndGroupOverrides: boolean;
@@ -120,12 +119,11 @@ export const evaluateTelegramGroupPolicyAccess = (params: {
     if (!params.allowEmptyAllowlistEntries && !params.effectiveGroupAllow.hasEntries) {
       return { allowed: false, reason: "group-policy-allowlist-empty", groupPolicy };
     }
-    const senderUsername = params.senderUsername ?? "";
     if (
-      !isSenderAllowed({
+      !isSenderIdAllowed({
         allow: params.effectiveGroupAllow,
         senderId,
-        senderUsername,
+        allowWhenEmpty: true,
       })
     ) {
       return { allowed: false, reason: "group-policy-allowlist-unauthorized", groupPolicy };

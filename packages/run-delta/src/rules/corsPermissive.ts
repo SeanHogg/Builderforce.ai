@@ -8,18 +8,20 @@
  */
 
 import type { DeltaRule, RuleFinding } from '../contract.js';
+import { closeOf } from './support/brackets.js';
 import { insecureConfigHits, isSurfacePath } from './support/configRule.js';
-import { isCodePath, matchClose, type TextView } from './support/files.js';
+import { isCodePath, type TextView } from './support/files.js';
 import { stateSides, type Hit } from './support/stateRule.js';
 
 /** The `{…}` object literal enclosing `offset` in masked code, or undefined at top level. */
-function enclosingObject(bare: string, offset: number): [number, number] | undefined {
+function enclosingObject(view: TextView, offset: number): [number, number] | undefined {
+    const { bare } = view;
     let depth = 0;
     for (let i = offset - 1; i >= 0 && offset - i < 20_000; i--) {
         const ch = bare[i]!;
         if (ch === '}') depth++;
         else if (ch === '{') {
-            if (depth === 0) { const close = matchClose(bare, i); return close < 0 ? undefined : [i, close]; }
+            if (depth === 0) { const close = closeOf(view, i); return close < 0 ? undefined : [i, close]; }
             depth--;
         }
     }
@@ -31,7 +33,7 @@ const REFLECTED = /:\s*true\b/;
 function hitsOf(view: TextView, open: readonly Hit[], credentials: readonly Hit[]): Hit[] {
     if (open.length === 0 || credentials.length === 0) return [...open];
     return open.map((h) => {
-        const span = isCodePath(view.path) ? enclosingObject(view.bare, h.offset) : [0, view.text.length] as [number, number];
+        const span = isCodePath(view.path) ? enclosingObject(view, h.offset) : [0, view.text.length] as [number, number];
         const withCredentials = span !== undefined && credentials.some((c) => c.offset > span[0] && c.offset < span[1]);
         if (!withCredentials) return h;
         return { ...h, params: { credentials: 1, ...(REFLECTED.test(h.key) ? { reflected: 1 } : {}) } };

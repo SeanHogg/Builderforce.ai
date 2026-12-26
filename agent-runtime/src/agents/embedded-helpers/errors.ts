@@ -232,28 +232,22 @@ function isLikelyHttpErrorText(raw: string): boolean {
   return HTTP_ERROR_HINTS.some((hint) => message.includes(hint));
 }
 
-function shouldRewriteContextOverflowText(raw: string): boolean {
-  if (!isContextOverflowError(raw)) {
-    return false;
-  }
+/** Whether the text is itself an error report, not prose that merely mentions one. */
+function readsAsErrorText(raw: string, errorHead: RegExp): boolean {
   return (
     isRawApiErrorPayload(raw) ||
     isLikelyHttpErrorText(raw) ||
     ERROR_PREFIX_RE.test(raw) ||
-    CONTEXT_OVERFLOW_ERROR_HEAD_RE.test(raw)
+    errorHead.test(raw)
   );
 }
 
+function shouldRewriteContextOverflowText(raw: string): boolean {
+  return isContextOverflowError(raw) && readsAsErrorText(raw, CONTEXT_OVERFLOW_ERROR_HEAD_RE);
+}
+
 function shouldRewriteBillingText(raw: string): boolean {
-  if (!isBillingErrorMessage(raw)) {
-    return false;
-  }
-  return (
-    isRawApiErrorPayload(raw) ||
-    isLikelyHttpErrorText(raw) ||
-    ERROR_PREFIX_RE.test(raw) ||
-    BILLING_ERROR_HEAD_RE.test(raw)
-  );
+  return isBillingErrorMessage(raw) && readsAsErrorText(raw, BILLING_ERROR_HEAD_RE);
 }
 
 type ErrorPayload = Record<string, unknown>;

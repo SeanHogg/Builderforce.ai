@@ -41,6 +41,18 @@ export function isConfigPathTruthyWithDefaults(
   return isTruthy(value);
 }
 
+/** One named entry of a config `entries` map; undefined when the map or the entry is not an object. */
+export function resolveConfigEntry<T extends object>(
+  entries: Record<string, T | undefined> | undefined,
+  key: string,
+): T | undefined {
+  if (!entries || typeof entries !== "object") {
+    return undefined;
+  }
+  const entry = entries[key];
+  return entry && typeof entry === "object" ? entry : undefined;
+}
+
 export type RuntimeRequires = {
   bins?: string[];
   anyBins?: string[];

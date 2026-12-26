@@ -1,5 +1,6 @@
 import type { FenceSpan } from "../markdown/fences.js";
 import { findFenceSpanAt, isSafeFenceBreak, parseFenceSpans } from "../markdown/fences.js";
+import { stripLeadingNewlines } from "../shared/strip-leading-newlines.js";
 
 export type BlockReplyChunking = {
   minChars: number;
@@ -352,14 +353,6 @@ export class EmbeddedBlockChunker {
 
     return { index: -1 };
   }
-}
-
-function stripLeadingNewlines(value: string): string {
-  let i = 0;
-  while (i < value.length && value[i] === "\n") {
-    i++;
-  }
-  return i > 0 ? value.slice(i) : value;
 }
 
 function findNextParagraphBreak(

@@ -4,6 +4,7 @@ import { normalizeChatType } from "../channels/chat-type.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { shouldLogVerbose } from "../globals.js";
 import { logDebug } from "../logger.js";
+import { normalizeIdText } from "../shared/string-normalization.js";
 import { listBindings } from "./bindings.js";
 import {
   buildAgentMainSessionKey,
@@ -11,7 +12,6 @@ import {
   DEFAULT_ACCOUNT_ID,
   DEFAULT_MAIN_KEY,
   normalizeAgentId,
-  sanitizeAgentId,
 } from "./session-key.js";
 
 /** @deprecated Use ChatType from channels/chat-type.js */
@@ -61,16 +61,6 @@ function normalizeToken(value: string | undefined | null): string {
   return (value ?? "").trim().toLowerCase();
 }
 
-function normalizeId(value: unknown): string {
-  if (typeof value === "string") {
-    return value.trim();
-  }
-  if (typeof value === "number" || typeof value === "bigint") {
-    return String(value).trim();
-  }
-  return "";
-}
-
 function normalizeAccountId(value: string | undefined | null): string {
   const trimmed = (value ?? "").trim();
   return trimmed ? trimmed : DEFAULT_ACCOUNT_ID;
@@ -104,7 +94,7 @@ export function buildAgentSessionKey(params: {
     channel,
     accountId: params.accountId,
     peerKind: peer?.kind ?? "direct",
-    peerId: peer ? normalizeId(peer.id) || "unknown" : null,
+    peerId: peer ? normalizeIdText(peer.id) || "unknown" : null,
     dmScope: params.dmScope,
     identityLinks: params.identityLinks,
   });
@@ -118,18 +108,18 @@ function listAgents(cfg: BuilderForceAgentsConfig) {
 function pickFirstExistingAgentId(cfg: BuilderForceAgentsConfig, agentId: string): string {
   const trimmed = (agentId ?? "").trim();
   if (!trimmed) {
-    return sanitizeAgentId(resolveDefaultAgentId(cfg));
+    return normalizeAgentId(resolveDefaultAgentId(cfg));
   }
   const normalized = normalizeAgentId(trimmed);
   const agents = listAgents(cfg);
   if (agents.length === 0) {
-    return sanitizeAgentId(trimmed);
+    return normalizeAgentId(trimmed);
   }
   const match = agents.find((agent) => normalizeAgentId(agent.id) === normalized);
   if (match?.id?.trim()) {
-    return sanitizeAgentId(match.id.trim());
+    return normalizeAgentId(match.id.trim());
   }
-  return sanitizeAgentId(resolveDefaultAgentId(cfg));
+  return normalizeAgentId(resolveDefaultAgentId(cfg));
 }
 
 function matchesChannel(
@@ -226,7 +216,7 @@ function normalizePeerConstraint(
     return { state: "none" };
   }
   const kind = normalizeChatType(peer.kind);
-  const id = normalizeId(peer.id);
+  const id = normalizeIdText(peer.id);
   if (!kind || !id) {
     return { state: "invalid" };
   }
@@ -248,8 +238,8 @@ function normalizeBindingMatch(
   return {
     accountPattern: (match?.accountId ?? "").trim(),
     peer: normalizePeerConstraint(match?.peer),
-    guildId: normalizeId(match?.guildId) || null,
-    teamId: normalizeId(match?.teamId) || null,
+    guildId: normalizeIdText(match?.guildId) || null,
+    teamId: normalizeIdText(match?.teamId) || null,
     roles: Array.isArray(rawRoles) && rawRoles.length > 0 ? rawRoles : null,
   };
 }
@@ -295,9 +285,9 @@ function matchesBindingScope(match: NormalizedBindingMatch, scope: BindingScope)
 export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentRoute {
   const channel = normalizeToken(input.channel);
   const accountId = normalizeAccountId(input.accountId);
-  const peer = input.peer ? { kind: input.peer.kind, id: normalizeId(input.peer.id) } : null;
-  const guildId = normalizeId(input.guildId);
-  const teamId = normalizeId(input.teamId);
+  const peer = input.peer ? { kind: input.peer.kind, id: normalizeIdText(input.peer.id) } : null;
+  const guildId = normalizeIdText(input.guildId);
+  const teamId = normalizeIdText(input.teamId);
   const memberRoleIds = input.memberRoleIds ?? [];
   const memberRoleIdSet = new Set(memberRoleIds);
 
@@ -355,7 +345,7 @@ export function resolveAgentRoute(input: ResolveAgentRouteInput): ResolvedAgentR
   }
   // Thread parent inheritance: if peer (thread) didn't match, check parent peer binding
   const parentPeer = input.parentPeer
-    ? { kind: input.parentPeer.kind, id: normalizeId(input.parentPeer.id) }
+    ? { kind: input.parentPeer.kind, id: normalizeIdText(input.parentPeer.id) }
     : null;
   const baseScope = {
     guildId,

@@ -347,7 +347,8 @@ export async function probeLocalRuntimes(
   return results.map(({ probe, ownedBy }) => ({
     ...probe,
     models: probe.models.filter((m) => {
-      const owner = LOCAL_RUNTIMES.find((r) => r.ownedBy !== undefined && r.ownedBy === ownedBy.get(m.model));
+      const stamp = ownedBy.get(m.model);
+      const owner = stamp === undefined ? undefined : LOCAL_RUNTIMES.find((r) => r.ownedBy?.includes(stamp));
       return !owner || owner.id === probe.provider || !probed.has(owner.id);
     }),
   }));

@@ -112,49 +112,18 @@ function execText(
   }
 }
 
-function inferKindFromIdentifier(identifier: string): BrowserExecutable["kind"] {
-  const id = identifier.toLowerCase();
-  if (id.includes("brave")) {
-    return "brave";
-  }
-  if (id.includes("edge")) {
-    return "edge";
-  }
-  if (id.includes("chromium")) {
-    return "chromium";
-  }
-  if (id.includes("canary")) {
-    return "canary";
-  }
-  if (
-    id.includes("opera") ||
-    id.includes("vivaldi") ||
-    id.includes("yandex") ||
-    id.includes("thebrowser")
-  ) {
-    return "chromium";
-  }
-  return "chrome";
-}
+/** Name fragments that identify a browser kind; the first match wins. */
+const BROWSER_KIND_MARKERS: ReadonlyArray<readonly [RegExp, BrowserExecutable["kind"]]> = [
+  [/brave/i, "brave"],
+  [/edge/i, "edge"],
+  [/chromium/i, "chromium"],
+  [/canary|sxs/i, "canary"],
+  [/opera|vivaldi|yandex|thebrowser/i, "chromium"],
+];
 
-function inferKindFromExecutableName(name: string): BrowserExecutable["kind"] {
-  const lower = name.toLowerCase();
-  if (lower.includes("brave")) {
-    return "brave";
-  }
-  if (lower.includes("edge") || lower.includes("msedge")) {
-    return "edge";
-  }
-  if (lower.includes("chromium")) {
-    return "chromium";
-  }
-  if (lower.includes("canary") || lower.includes("sxs")) {
-    return "canary";
-  }
-  if (lower.includes("opera") || lower.includes("vivaldi") || lower.includes("yandex")) {
-    return "chromium";
-  }
-  return "chrome";
+/** Kind of a known Chromium-based browser, from its bundle id or executable name. */
+export function inferBrowserKind(name: string): BrowserExecutable["kind"] {
+  return BROWSER_KIND_MARKERS.find(([marker]) => marker.test(name))?.[1] ?? "chrome";
 }
 
 function detectDefaultChromiumExecutable(platform: NodeJS.Platform): BrowserExecutable | null {
@@ -196,7 +165,7 @@ function detectDefaultChromiumExecutableMac(): BrowserExecutable | null {
   if (!exists(exePath)) {
     return null;
   }
-  return { kind: inferKindFromIdentifier(bundleId), path: exePath };
+  return { kind: inferBrowserKind(bundleId), path: exePath };
 }
 
 function detectDefaultBrowserBundleIdMac(): string | null {
@@ -281,7 +250,7 @@ function detectDefaultChromiumExecutableLinux(): BrowserExecutable | null {
   if (!CHROMIUM_EXE_NAMES.has(exeName)) {
     return null;
   }
-  return { kind: inferKindFromExecutableName(exeName), path: resolved };
+  return { kind: inferBrowserKind(exeName), path: resolved };
 }
 
 function detectDefaultChromiumExecutableWindows(): BrowserExecutable | null {
@@ -303,7 +272,7 @@ function detectDefaultChromiumExecutableWindows(): BrowserExecutable | null {
   if (!CHROMIUM_EXE_NAMES.has(exeName)) {
     return null;
   }
-  return { kind: inferKindFromExecutableName(exeName), path: exePath };
+  return { kind: inferBrowserKind(exeName), path: exePath };
 }
 
 function findDesktopFilePath(desktopId: string): string | null {

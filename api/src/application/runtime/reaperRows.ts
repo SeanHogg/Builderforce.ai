@@ -25,6 +25,8 @@ export interface CloudCandidateRow extends ReapedRow {
 /** A stranded self-hosted run + the task context the failover re-dispatch relays. */
 export interface HostCandidateRow extends ReapedRow {
   task_title: string | null;
+  /** Who submitted the run; decides which other host may take it over. */
+  submitted_by: string;
 }
 
 /**

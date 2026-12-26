@@ -58,11 +58,11 @@ if (cacheKey) {
   console.log(createHash('sha256').update(consumers.map(({ root, manifest }) => reader.digest(root, manifest)).join('\n')).digest('hex'));
   process.exit(0);
 }
-const plan = () => planBuilds(consumers, { includeRoots, reader: createInputReader(repo) });
+const plan = (reader) => planBuilds(consumers, { includeRoots, reader });
 if (checkOnly) {
   // Compare, never build: a test run that would import a stale dist must stop and say so.
   const fix = `node scripts/ensure-linked-builds.mjs ${roots.map((root) => relative(repo, root).split(sep).join('/') || '.').join(' ')}`;
-  const stale = plan().flat();
+  const stale = plan(createInputReader(repo)).flat();
   const builders = await Promise.all(stale.map(async (job) => ({ name: job.name, pid: await builderOf(repo, job) })));
   const building = builders.filter(({ pid }) => pid !== undefined);
   const verdict = checkVerdict(stale.map((job) => job.name), fix, building);

@@ -9,7 +9,8 @@ import { TenantRole } from '../../domain/shared/types';
  */
 import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';
-import { authMiddleware } from '../middleware/authMiddleware';
+import { authMiddleware, requireRole } from '../middleware/authMiddleware';
+import { hostIdsAllowedFor } from '../../application/llm/egressHosts';
 import { isValidRoomCode } from '../../application/guest/guestToken';
 import { isValidVisitorId } from '../../application/marketing/MarketingService';
 import { claimGuestRoom } from '../../application/guest/guestRoomClient';
@@ -18,7 +19,7 @@ import { idempotentReplay } from '../middleware/idempotentReplay';
 import { fetchWebDocumentCached } from '../../application/web/webFetch';
 import { recordOutboundFetch, enforceOutboundFetchCap, outboundFetchRefusal } from '../../application/web/outboundFetchLedger';
 import { planLimitRefusal } from '../middleware/planLimitRefusal';
-import { agentHosts, users } from '../../infrastructure/database/schema';
+import { users } from '../../infrastructure/database/schema';
 import { recordActivity, resolveActorFromContext } from '../../application/activity/activityLog';
 import { ChatTicketService } from '../../application/brain/ChatTicketService';
 import { attachChatSummaries } from '../../application/brain/chatSummaries';
@@ -815,8 +816,9 @@ export function createBrainRoutes(brainService: BrainService, db: Db): Hono<Hono
   router.post('/uploads/sign', handleAssetSign);
   router.get('/uploads/*', handleTenantAssetRead);
 
-  // POST /projects/:id/memory-sync — push consolidated project memory to all tenant agentHosts
-  router.post('/projects/:id/memory-sync', async (c) => {
+  // POST /projects/:id/memory-sync — push consolidated project memory to the online agentHosts
+  // the caller may use: the ones a manager registered, and the caller's own.
+  router.post('/projects/:id/memory-sync', requireRole(TenantRole.DEVELOPER), async (c) => {
     const id = parseId(c.req.param('id'));
     if (!id) return c.json({ error: 'Invalid project id' }, 400);
 
@@ -830,11 +832,7 @@ export function createBrainRoutes(brainService: BrainService, db: Db): Hono<Hono
       return c.json({ error: 'No consolidated memory to sync' }, 404);
     }
 
-    // Find all agentHosts in this tenant
-    const hostRows = await db
-      .select({ id: agentHosts.id })
-      .from(agentHosts)
-      .where(eq(agentHosts.tenantId, tenantId));
+    const hostIds = await hostIdsAllowedFor(db, tenantId, c.get('userId'));
 
     // Dispatch memory.sync to each agentHost via relay DO
     const payload = {
@@ -845,9 +843,9 @@ export function createBrainRoutes(brainService: BrainService, db: Db): Hono<Hono
     };
 
     let dispatched = 0;
-    for (const agentHost of hostRows) {
+    for (const hostId of hostIds) {
       try {
-        const stub = env.AGENT_HOST_RELAY.get(env.AGENT_HOST_RELAY.idFromName(String(agentHost.id)));
+        const stub = env.AGENT_HOST_RELAY.get(env.AGENT_HOST_RELAY.idFromName(String(hostId)));
         const res = await stub.fetch(new Request('https://do/dispatch', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -859,7 +857,7 @@ export function createBrainRoutes(brainService: BrainService, db: Db): Hono<Hono
       }
     }
 
-    return c.json({ ok: true, dispatched, total: hostRows.length });
+    return c.json({ ok: true, dispatched, total: hostIds.length });
   });
 
   // PATCH /messages/:id/feedback — store thumbs-up/down on a message AND file the

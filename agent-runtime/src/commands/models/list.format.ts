@@ -46,13 +46,3 @@ export const formatTag = (tag: string, rich: boolean) => {
   }
   return theme.muted(tag);
 };
-
-export const truncate = (value: string, max: number) => {
-  if (value.length <= max) {
-    return value;
-  }
-  if (max <= 3) {
-    return value.slice(0, max);
-  }
-  return `${value.slice(0, max - 3)}...`;
-};

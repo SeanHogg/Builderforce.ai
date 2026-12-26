@@ -28,7 +28,7 @@ import { AcpRelayChannels } from "../acp/relay-channels.js";
 import { ACP_RELAY_FRAME } from "../acp/relay-stream.js";
 import { buildAssignedCapabilityAppend } from "../agents/assigned-capabilities.js";
 import { resolveRelayTaskModel } from "../agents/model-routing.js";
-import { loadProjectContext, updateProjectContextFields } from "../builderforce/project-context.js";
+import { loadProjectContext } from "../builderforce/project-context.js";
 import { projectDirPath } from "../builderforce/project-dir.js";
 import type { IRelayService } from "../builderforce/relay-service.js";
 import { GatewayClient, type GatewayClientOptions } from "../gateway/client.js";
@@ -44,6 +44,7 @@ import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
 import type { RelayTaskEngine, EngineDispatch } from "./agent-engine.js";
 import { onAgentEvent } from "./agent-events.js";
 import { resolveApproval } from "./approval-gate.js";
+import { syncAssignmentContext } from "./builderforce-assignment-sync.js";
 import {
   makeCodingAgent,
   makeCodingFs,
@@ -51,11 +52,6 @@ import {
   makeCodingHttp,
 } from "./builderforce-coding-dispatch-adapters.js";
 import { runCodingDispatch } from "./builderforce-coding-dispatch.js";
-import {
-  buildLocalMachineProfile,
-  mergeBuilderforceContext,
-  type AssignmentContextResponse,
-} from "./builderforce-context.js";
 import { builderforceAuthHeaders, fetchBuilderforce } from "./builderforce-http.js";
 import {
   RelayHeartbeat,
@@ -229,7 +225,6 @@ export class BuilderforceRelayService implements IRelayService {
 
   private readonly upstreamWsUrl: string;
   private readonly heartbeatHttpUrl: string;
-  private readonly assignmentContextUrl: string;
   private readonly gatewayWsUrl: string;
 
   /**
@@ -865,7 +860,6 @@ export class BuilderforceRelayService implements IRelayService {
     // `gates` declares the wire level this build reads: compact `sideEffect` class gates (an older host is sent them spelled out per tool).
     this.upstreamWsUrl = `${base}/api/agent-hosts/${opts.agentNodeId}/upstream?gates=${SIDE_EFFECT_GATES_WIRE_LEVEL}`;
     this.heartbeatHttpUrl = `${normalizeBaseUrl(opts.baseUrl)}/api/agent-hosts/${opts.agentNodeId}/heartbeat`;
-    this.assignmentContextUrl = `${normalizeBaseUrl(opts.baseUrl)}/api/agent-hosts/${opts.agentNodeId}/assignment-context`;
     this.gatewayWsUrl = opts.gatewayUrl ?? "ws://127.0.0.1:18789";
     this.toolAudit = createToolAuditPersister({
       url: `${normalizeBaseUrl(opts.baseUrl)}/api/agent-hosts/${opts.agentNodeId}/tool-audit`,
@@ -1668,46 +1662,9 @@ export class BuilderforceRelayService implements IRelayService {
   // Heartbeat → delegated to this.heartbeat (RelayHeartbeat in builderforce-relay-helpers.ts)
 
   private async syncAssignmentContext(reason: string): Promise<void> {
-    if (!this.opts.workspaceDir) {
-      return;
-    }
-    try {
-      const response = await fetchBuilderforce(
-        this.assignmentContextUrl,
-        {
-          method: "GET",
-          signal: AbortSignal.timeout(10_000),
-        },
-        this.opts.apiKey,
-      );
-      if (!response.ok) {
-        logDebug(`[builderforce-relay] assignment-context ${reason} failed: ${response.status}`);
-        return;
-      }
-      const assignmentContext = (await response.json()) as AssignmentContextResponse;
-      const context = await loadProjectContext(this.opts.workspaceDir);
-      if (!context) {
-        return;
-      }
-
-      const machineProfile = buildLocalMachineProfile({
-        workspaceDirectory: this.opts.workspaceDir,
-        rootInstallDirectory: process.cwd(),
-        gatewayPort: 18789,
-        tunnelUrl: process.env.BUILDERFORCE_AGENTS_PUBLIC_TUNNEL_URL,
-        tunnelStatus: process.env.BUILDERFORCE_AGENTS_PUBLIC_TUNNEL_URL ? "connected" : "none",
-      });
-
-      const builderforce = mergeBuilderforceContext({
-        existing: context.builderforce,
-        assignmentContext,
-        fallback: { instanceId: this.opts.agentNodeId, url: this.opts.baseUrl },
-        machineProfile,
-      });
-
-      await updateProjectContextFields(this.opts.workspaceDir, { builderforce });
-    } catch (err) {
-      logDebug(`[builderforce-relay] assignment-context ${reason} failed: ${String(err)}`);
+    const { baseUrl, apiKey, agentNodeId, workspaceDir } = this.opts;
+    if (workspaceDir) {
+      await syncAssignmentContext({ baseUrl, apiKey, agentNodeId, workspaceDir, reason });
     }
   }
 }

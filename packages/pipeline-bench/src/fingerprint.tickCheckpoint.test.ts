@@ -70,6 +70,38 @@ describe("missingDurableSaves — a durable store's lost tick save is reported, 
   });
 });
 
+describe("spans that opened in the same millisecond, a sub-agent's numbered by its own sequence", () => {
+  /** One instant for every span, numbered from `from` in the order given, as a process numbers its own. */
+  const tied = (list: WorkflowMetric[], from: number) => list.map((m, i) => ({ ...m, startedAt: 7, id: `7:${from + i}` }));
+  const childOf = (list: WorkflowMetric[]) => list.map((m) => ({ ...m, runId: "child", parentRunId: "r", depth: 1 }));
+
+  it("regression: a lost tick save is reported, and a terminal settle is not judged by the other run's later kernels", () => {
+    const complete = [true, true, true], lost = [true, false, true], noTerminal = [true, true, false];
+    // The sub-agent's numbers start again below the owner's, equal them, or run far above them.
+    for (const [ownerFrom, childFrom] of [[500, 1], [1, 1], [1, 500]] as const) {
+      const both = (owner: boolean[], child: boolean[]) => [...tied(threeTicks(1, owner), ownerFrom), ...childOf(tied(threeTicks(1, child), childFrom))];
+      expect(missingDurableSaves(both(complete, complete))).toBe(0);
+      expect(missingDurableSaves(both(lost, complete))).toBe(1);
+      expect(missingDurableSaves(both(complete, lost))).toBe(1);
+      expect(missingDurableSaves(both(noTerminal, complete))).toBe(0);
+      expect(missingDurableSaves(both(complete, noTerminal))).toBe(0);
+    }
+  });
+
+  it("regression: a sub-agent's span that sorts inside the owner's durable restore pair does not put the pair on the path", () => {
+    const owner = tied(of("r", spans([
+      ["start", undefined, 1], ["compose", undefined, 1], ["kernel", undefined, 1], ["settle", undefined, 1], ["settle", "store_save", 1],
+      ["start", undefined, 1], ["compose", undefined, 1], ["kernel", undefined, 1], ["settle", undefined, 1], ["settle", "store_save", 1],
+    ])).map((m, i) => ({ ...m, step: i < 3 ? 0 : 1 })), 1);
+    const ownerSteps = (list: WorkflowMetric[]) => stagePath(list).filter((step) => !step.startsWith("child:"));
+    expect(ownerSteps(owner).filter((step) => step === "start")).toHaveLength(1);
+    for (const between of [4, 5, 6, 7]) {
+      const child = childOf(tied(spans([["kernel", undefined, 1]]), between + 0.5));
+      expect(ownerSteps([...owner, ...child])).toEqual(ownerSteps(owner));
+    }
+  });
+});
+
 describe("stagePath — tick checkpoint saves", () => {
   it("regression: an in-process run on a durable store and one on a store that keeps nothing take one path", () => {
     const durable = of("r", spans([

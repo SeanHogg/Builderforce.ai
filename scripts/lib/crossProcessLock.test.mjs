@@ -21,7 +21,7 @@ test('a free lock is taken, names its holder, and leaves nothing behind when rel
   const { dir, file } = lockPath(t);
   const lock = await acquireLock(file, { waitMs: 0 });
   assert.equal(readHolder(file).pid, process.pid);
-  lock.release();
+  await lock.release();
   assert.deepEqual(readdirSync(dir), []);
 });
 
@@ -32,11 +32,11 @@ test('regression: a live holder is waited for, and the lock is had once it is re
   let polls = 0;
   const second = await acquireLock(file, {
     waitMs: 1000, now: () => 0, onWait: (pid) => waits.push(pid),
-    sleep: async () => { if (++polls === 3) first.release(); },
+    sleep: async () => { if (++polls === 3) await first.release(); },
   });
   assert.equal(polls, 3);
   assert.deepEqual(waits, [process.pid]);
-  second.release();
+  await second.release();
 });
 
 test('regression: the wait for a live holder is bounded, and its error names the process and the file', async (t) => {
@@ -49,7 +49,7 @@ test('regression: the wait for a live holder is bounded, and its error names the
   );
   assert.equal(clock, 1000);
   assert.equal(readHolder(file).pid, process.pid, 'the holder keeps its lock');
-  held.release();
+  await held.release();
 });
 
 test('regression: the lock of a process that has exited is taken over', async (t) => {
@@ -58,14 +58,14 @@ test('regression: the lock of a process that has exited is taken over', async (t
   writeFileSync(file, `${pid} gone`);
   const lock = await acquireLock(file, { waitMs: 0 });
   assert.equal(readHolder(file).pid, process.pid);
-  lock.release();
+  await lock.release();
   assert.deepEqual(readdirSync(dir), []);
 });
 
 test('regression: a damaged lock file is taken over', async (t) => {
   const { file } = lockPath(t);
   writeFileSync(file, '\0\0\0');
-  (await acquireLock(file, { waitMs: 0 })).release();
+  await (await acquireLock(file, { waitMs: 0 })).release();
   assert.equal(existsSync(file), false);
 });
 
@@ -92,7 +92,7 @@ test('regression: a waiter that died while removing a dead lock does not keep it
   writeFileSync(file, `${DEAD} gone`);
   writeFileSync(`${file}.reap-gone`, `${DEAD} reaper`);
   const lock = await acquireLock(file, { waitMs: 1000, now: () => 0, sleep: async () => {}, isAlive });
-  lock.release();
+  await lock.release();
   assert.deepEqual(readdirSync(dir), []);
 });
 
@@ -195,7 +195,7 @@ test('regression: a lock is held while a process it is kept with exists, though 
   const next = await acquireLock(file, { ...options, waitMs: 1000, now: () => 0, sleep: async () => living.clear() });
   assert.deepEqual(waits, [KEEPER, KEEPER]);
   assert.notEqual(readHolder(file).token, token);
-  next.release();
+  await next.release();
   assert.deepEqual(readdirSync(dir), []);
 });
 
@@ -225,7 +225,7 @@ test('regression: releasing a lock another process holds by now leaves it alone'
   const lock = await acquireLock(file, { waitMs: 0 });
   writeFileSync(file, `${process.pid} successor`);
   t.mock.method(console, 'error', () => {});
-  lock.release();
+  await lock.release();
   assert.equal(readFileSync(file, 'utf8'), `${process.pid} successor`);
   assert.equal(console.error.mock.callCount(), 1);
 });

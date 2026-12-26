@@ -4,6 +4,7 @@ import { getBaseUrl, getWebBaseUrl, SECRET_KEY } from "../gateway/gateway";
 import { navigateFromCanvas } from "./canvasHostActions";
 import { authLabels } from "../auth/authLabels";
 import { getSelectedProject } from "../project/projectState";
+import { mountSidebarWebview } from "./sidebarWebview";
 import { renderWebviewHtml } from "./webviewShared";
 import { handleSharedHostMessage } from "./webviewHostBridge";
 
@@ -22,15 +23,12 @@ export class VoiceMarketplaceViewProvider implements vscode.WebviewViewProvider 
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
-    view.webview.options = {
-      enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(this.ctx.extensionUri, "media")],
-    };
-    // Listener BEFORE html: the bundled app posts `ready` at module load.
-    view.webview.onDidReceiveMessage((m) => void this.onMessage(m as { type?: string }));
-    view.webview.html = renderWebviewHtml(view.webview, this.ctx, { title: vscode.l10n.t("Voice marketplace") });
-    view.onDidChangeVisibility(() => { if (view.visible) void this.sendInit(); });
-    view.onDidDispose(() => { if (this.view === view) this.view = undefined; });
+    mountSidebarWebview(view, this.ctx, {
+      html: () => renderWebviewHtml(view.webview, this.ctx, { title: vscode.l10n.t("Voice marketplace") }),
+      onMessage: (m) => void this.onMessage(m as { type?: string }),
+      onVisible: () => void this.sendInit(),
+      onDispose: () => { if (this.view === view) this.view = undefined; },
+    });
     void this.sendInit();
   }
 

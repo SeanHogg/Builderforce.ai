@@ -9,7 +9,8 @@
  */
 
 /**
- * The most spans one run carries (the run's collector stops appending here and counts the rest in `spansDropped`).
+ * The most spans one run carries. At the cap the run's collector counts one span in `spansDropped` for each that closes: the span
+ * itself, or, when it covers its stage, an earlier operation, whose place it takes.
  *
  * A TYPICAL full trace is 4096 spans × ~70 B (`{"stage":"dispatch","op":"governance_check","ms":12,"startedAt":123456,"step":42}`)
  * ≈ 287 KB. The bounds the parse holds a payload to allow far more, though, so the caps alone do NOT keep a body under
@@ -68,7 +69,7 @@ export interface CompactSpan {
 /** The run's trace as it is carried and delivered: its spans plus the counts the efficiency rules hold them to. Absent ⇒ not measured. */
 export interface RunOutcomeTrace {
   spans: CompactSpan[];
-  /** Spans the collector could not keep once it held {@link MAX_TRACE_SPANS}. */
+  /** Closed spans the trace does not hold: one for each that closed once the collector held {@link MAX_TRACE_SPANS}. */
   spansDropped?: number;
   /** The run's real step count. */
   steps?: number;

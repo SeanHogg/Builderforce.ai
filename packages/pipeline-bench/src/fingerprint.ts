@@ -8,6 +8,7 @@ import { parseAskUser } from "@builderforce/agent-loop";
 import type { WorkflowMetric } from "@builderforce/agent-run";
 import { BENCH_LANES, stageKey, type BenchPrompt, type BenchRun, type BenchToolCall, type Fingerprint } from "./contract.js";
 import { samplingByRoleOf } from "./samplingByRole.js";
+import { spanKey, stepCheckpointSpans } from "./stepBoundaries.js";
 import { toolRankerOf } from "./advertisedTools.js";
 import type { StopOutcome } from "./stopTrigger.js";
 
@@ -18,7 +19,7 @@ const sequenceOf = (id: string): number => Number(id.split(":").pop()) || 0;
 export function orderedSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
   const seen = new Map<string, WorkflowMetric>();
   for (const m of metrics) {
-    const key = `${m.runId ?? ""}:${m.id}`;
+    const key = spanKey(m);
     if (!seen.has(key)) seen.set(key, m);
   }
   return [...seen.values()].sort((a, b) => a.startedAt - b.startedAt || sequenceOf(a.id) - sequenceOf(b.id));
@@ -26,26 +27,40 @@ export function orderedSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric
 
 /**
  * A durable invocation rebinds policy after a saved checkpoint. Compare its logical
- * path with an inline continuation only for the complete, same-run restore pair.
+ * path with an inline continuation only for the complete, same-run restore pair. A step
+ * checkpoint's settle and reopened kernel are left out as well: which crossing a run must
+ * make depends on its store, and `stepBoundaryFindings` judges that.
+ * The pair is read off the run's OWN spans: a sub-agent's may open between them, or in the same millisecond with a number of its own.
  * Raw spans still drive timings and operation counts.
  */
 function logicalSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
   const ordered = orderedSpans(metrics);
   const lastKernel = lastKernelTicks(ordered);
+  const checkpoints = stepCheckpointSpans(ordered, metrics);
+  // Each run's own spans, and where each span stands among them.
+  const byRun = new Map<string | undefined, WorkflowMetric[]>();
+  const ownAt = ordered.map((m) => {
+    const own = byRun.get(m.runId) ?? [];
+    byRun.set(m.runId, own);
+    return own.push(m) - 1;
+  });
+  const restored = new Set<WorkflowMetric>();
   const path: WorkflowMetric[] = [];
   for (let i = 0; i < ordered.length; i++) {
     const m = ordered[i]!;
     if (m.stage === "start" && !m.operation && m.runId && m.step > 0) {
-      const settle = ordered[i - 2], save = ordered[i - 1], compose = ordered[i + 1], kernel = ordered[i + 2];
+      const own = byRun.get(m.runId)!;
+      const at = ownAt[i]!;
+      const settle = own[at - 2], save = own[at - 1], compose = own[at + 1], kernel = own[at + 2];
       if (settle?.stage === "settle" && !settle.operation && save?.operation === "store_save"
         && compose?.stage === "compose" && !compose.operation && kernel?.stage === "kernel" && !kernel.operation
-        && kernel.runId === m.runId && kernel.step === m.step
-        && [settle, save, m, compose].every(s => s.runId === m.runId && s.step === m.step && s.status === "completed")) {
-        i++;
+        && kernel.step === m.step
+        && [settle, save, m, compose].every(s => s.step === m.step && s.status === "completed")) {
+        restored.add(compose);
         continue;
       }
     }
-    if (isTickCheckpoint(m, i, lastKernel)) continue;
+    if (restored.has(m) || checkpoints.has(i) || isTickCheckpoint(m, i, lastKernel)) continue;
     path.push(m);
   }
   return path;
@@ -62,6 +77,11 @@ function lastKernelTicks(ordered: readonly WorkflowMetric[]): Map<string | undef
   return last;
 }
 
+/** Whether a later kernel tick of the same run opened after the span at `at`, by opening order: a fast run opens both in one millisecond. */
+function reopensAfter(m: WorkflowMetric, at: number, lastKernel: ReadonlyMap<string | undefined, number>): boolean {
+  return (lastKernel.get(m.runId) ?? -1) > at;
+}
+
 /**
  * A save that a later kernel tick of the same run follows is a tick's checkpoint, and is left out of the compared path. The
  * terminal save, which no kernel follows, stays on every host. Raw spans still drive timings and operation counts, and a save that
@@ -69,7 +89,7 @@ function lastKernelTicks(ordered: readonly WorkflowMetric[]): Map<string | undef
  * before the save is dropped.
  */
 function isTickCheckpoint(m: WorkflowMetric, at: number, lastKernel: ReadonlyMap<string | undefined, number>): boolean {
-  return m.stage === "settle" && m.operation === "store_save" && (lastKernel.get(m.runId) ?? -1) > at;
+  return m.stage === "settle" && m.operation === "store_save" && reopensAfter(m, at, lastKernel);
 }
 
 /**
@@ -78,19 +98,25 @@ function isTickCheckpoint(m: WorkflowMetric, at: number, lastKernel: ReadonlyMap
  * match a correct one, and its resume would break unseen. A settle is read off its CLOSED span, which carries the store's
  * durability; only `durable: 1` is judged. A span without that counter (an older recording) is not, and neither is `durable: 0`: a
  * store wrongly flagged so is caught by {@link ownerStoreKeepsNothing} against what its surface declares. A settle is non-terminal
- * when a later kernel tick of the same run opens after it; its save is the completed `store_save` of the same run and step.
+ * when a later kernel tick of the same run opens after it; its save is the completed `store_save` the same run opened inside it, before its next settle. A step
+ * number does not tell them apart: the last checkpoint and the terminal settle share one, and so do a parked call's.
  */
 export function missingDurableSaves(metrics: readonly WorkflowMetric[]): number {
-  const lastKernelAt = new Map<string | undefined, number>();
-  const saved = new Set<string>();
-  for (const m of metrics) {
-    if (m.stage === "kernel" && !m.operation) lastKernelAt.set(m.runId, Math.max(lastKernelAt.get(m.runId) ?? -Infinity, m.startedAt));
-    else if (m.stage === "settle" && m.operation === "store_save" && m.status === "completed") saved.add(`${m.runId ?? ""}:${m.step}`);
+  const ordered = orderedSpans(metrics);
+  const lastKernel = lastKernelTicks(ordered);
+  const openedAt = new Map(ordered.map((m, i) => [spanKey(m), i]));
+  const completedSaves = new Set(metrics.filter((m) => m.operation === "store_save" && m.status === "completed").map(spanKey));
+  const lastSettle = new Map<string | undefined, string>();
+  const saved = new Set<string | undefined>();
+  for (const m of ordered) {
+    if (m.stage === "settle" && !m.operation) lastSettle.set(m.runId, spanKey(m));
+    else if (completedSaves.has(spanKey(m))) saved.add(lastSettle.get(m.runId));
   }
   let missing = 0;
   for (const m of metrics) {
     if (m.stage !== "settle" || m.operation || m.status === "running" || m.counters?.durable !== 1) continue;
-    if ((lastKernelAt.get(m.runId) ?? -Infinity) > m.startedAt && !saved.has(`${m.runId ?? ""}:${m.step}`)) missing += 1;
+    const key = spanKey(m);
+    if (reopensAfter(m, openedAt.get(key)!, lastKernel) && !saved.has(key)) missing += 1;
   }
   return missing;
 }

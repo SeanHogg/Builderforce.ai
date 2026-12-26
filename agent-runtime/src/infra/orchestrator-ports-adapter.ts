@@ -32,6 +32,7 @@ export class WorkflowTelemetryAdapter implements ITelemetryService {
     agentNodeId?: string | null;
     linkApiUrl?: string | null;
     linkApiKey?: string | null;
+    linkTenantId?: number | null;
   }): void {
     initTelemetry(opts);
   }

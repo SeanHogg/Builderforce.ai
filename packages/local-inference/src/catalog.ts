@@ -77,6 +77,8 @@ export type LocalModelSource =
       artifactId: string;
       files: string[];
       traceId?: string;
+      /** The workspace that owns the artifact, on a row rebuilt from its stored manifest: one machine store holds every workspace's. */
+      tenantId?: number;
       adapterOf?: string;
       baseRef?: string;
       architecture?: string;

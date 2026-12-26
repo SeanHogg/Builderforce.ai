@@ -8,6 +8,8 @@ import type { OwnModelSpan } from "@builderforce/model-artifact";
 const h = vi.hoisted(() => ({
   /** The workspace selected now; the token at hand acts as it. */
   selected: 1 as number | undefined,
+  /** The workspace the token acts as when it is not the selected one (a parked re-scope). */
+  tokenActsAs: undefined as number | undefined,
   telemetry: true,
   /** Held so a test can switch the workspace between a post and its send. */
   secrets: async (): Promise<unknown> => ({}),
@@ -22,7 +24,7 @@ vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api.example" }
 vi.mock("../sync/outboxStorage", () => ({ trackReachability: <T>(p: T) => p, outboxSecrets: () => h.secrets() }));
 vi.mock("../bfApi/session", () => ({
   exchangeJwt: async () => (h.selected === undefined ? undefined : `jwt-${h.selected}`),
-  tenantOfToken: (token: string) => Number(token.slice("jwt-".length)),
+  tenantOfToken: (token: string) => h.tokenActsAs ?? Number(token.slice("jwt-".length)),
   workspaceTenantId: () => h.selected,
 }));
 vi.mock("@seanhogg/builderforce-brain-embedded", () => ({ NOT_SIGNED_IN: "not_signed_in" }));
@@ -39,6 +41,7 @@ const bearers = () => sent.mock.calls.map(([, init]) => (init!.headers as Record
 
 beforeEach(() => {
   h.selected = 1;
+  h.tokenActsAs = undefined;
   h.telemetry = true;
   h.secrets = async () => ({});
   sent.mockClear();
@@ -67,6 +70,14 @@ describe("createOwnModelSpanPoster", () => {
     createOwnModelSpanPoster(report)(SPAN, { tenantId: undefined });
     await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(1));
     expect(report).toHaveBeenCalledWith("[own-model] own_model.serve span not sent: no workspace was known when it started");
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("regression: a refusal while its own workspace is still in use keeps the transport's reason", async () => {
+    h.tokenActsAs = 9;
+    createOwnModelSpanPoster(report)(SPAN, currentSpanWorkspace());
+    await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(1));
+    expect(report).toHaveBeenCalledWith("[own-model] own_model.serve span not sent: The workspace you selected can't be reached right now. BuilderForce will retry automatically.");
     expect(sent).not.toHaveBeenCalled();
   });
 

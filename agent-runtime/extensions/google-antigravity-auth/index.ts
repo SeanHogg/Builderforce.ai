@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import {
   buildOauthProviderAuthResult,
   emptyPluginConfigSchema,
+  generatePkce,
   isWSL2Sync,
   type BuilderForceAgentsPluginApi,
   type ProviderAuthContext,
@@ -42,12 +43,6 @@ const RESPONSE_PAGE = `<!DOCTYPE html>
     </main>
   </body>
 </html>`;
-
-function generatePkce(): { verifier: string; challenge: string } {
-  const verifier = randomBytes(32).toString("hex");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
-  return { verifier, challenge };
-}
 
 function shouldUseManualOAuthFlow(isRemote: boolean): boolean {
   return isRemote || isWSL2Sync();

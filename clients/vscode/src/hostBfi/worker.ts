@@ -19,16 +19,15 @@ import { readFileSync } from "node:fs";
 import { parentPort, workerData } from "node:worker_threads";
 import { createBfiEngine, forgetBfiWeb, loadBfiWeb, serveEngineWorker, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
 import { createFileModelStore, createHubLfsLookup, loadNativeBfi, storedTenantRowsReader } from "@builderforce/agent-tools/node-bfi-host";
-import { formatLocalModelRef, localCatalogModel } from "@seanhogg/builderforce-local-inference";
+import { localCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { loadBfiNode } from "@seanhogg/bfi-node";
-import { createTenantTraceMap, HOST_BFI_GPU_REFUSED_FRAME, HOST_BFI_SPAN_FRAME, type HostBfiGpuRefusedFrame, type HostBfiSpanFrame, type HostBfiWorkerData } from "./protocol";
-import { withTenantDecodeSpans } from "./tenantServeSpans";
+import { HOST_BFI_GPU_REFUSED_FRAME, type HostBfiGpuRefusedFrame, type HostBfiWorkerData } from "./protocol";
+import { createWorkerSpans } from "./workerSpans";
 
 const port = parentPort;
 if (!port) throw new Error("bfiHostWorker must run in a worker thread");
 const data = workerData as HostBfiWorkerData;
-// The host's tenant traces and workspace: seeded at spawn, replaced whenever either changes there.
-const traces = createTenantTraceMap(data.tenantTraces, data.workspace);
+const spans = createWorkerSpans(data, (frame) => port.postMessage(frame));
 
 const served = serveEngineWorker(
   {
@@ -36,7 +35,7 @@ const served = serveEngineWorker(
     listen: (onMessage) => {
       // The traces frame is this worker's own; every other frame is the engine protocol's.
       const listener = (message: unknown) => {
-        if (!traces.receive(message)) onMessage(message);
+        if (!spans.receive(message)) onMessage(message);
       };
       port.on("message", listener);
       return () => port.off("message", listener);
@@ -59,9 +58,8 @@ const native = loadNativeBfi<BfiModule>({ loadBfiNode }, data.nativePath, (error
 const rows = storedTenantRowsReader(data.modelDir);
 const rowOf = (ref: string) => localCatalogModel(ref) ?? rows().find((row) => row.ref === ref);
 
-// The first decode of each tenant model posts its `own_model.serve` span to the host, which
-// forwards it to the span ingest (the worker holds no credentials).
-const engine = withTenantDecodeSpans(
+// The first decode of each tenant model posts its `own_model.serve` span to the host (`workerSpans.ts`).
+const engine = spans.wrap(
   createBfiEngine({
     loadBfi: async () => native ?? loadBfiWeb(readFileSync(data.wasmPath)),
     // `hubDigests`: an `hf-file` download is verified against the hub API's LFS sha256 first —
@@ -79,12 +77,5 @@ const engine = withTenantDecodeSpans(
     onTrap: (error) => served.fatal(error),
     onGpuRefused: (ref) => port.postMessage({ type: HOST_BFI_GPU_REFUSED_FRAME, ref } satisfies HostBfiGpuRefusedFrame),
   }),
-  {
-    rowOf,
-    ref: (model) => formatLocalModelRef("bfi", model),
-    // An older manifest carries no trace: ride the one the host memoized for the artifact.
-    traceOf: traces.traceOf,
-    workspace: traces.workspace,
-    post: (span, workspace) => port.postMessage({ type: HOST_BFI_SPAN_FRAME, span, workspace } satisfies HostBfiSpanFrame),
-  },
+  rowOf,
 );

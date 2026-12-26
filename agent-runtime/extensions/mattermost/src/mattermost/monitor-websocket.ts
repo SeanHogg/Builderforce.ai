@@ -1,7 +1,10 @@
-import type { ChannelAccountSnapshot, RuntimeEnv } from "@seanhogg/builderforce-agents/plugin-sdk";
+import {
+  rawDataToString,
+  type ChannelAccountSnapshot,
+  type RuntimeEnv,
+} from "@seanhogg/builderforce-agents/plugin-sdk";
 import WebSocket from "ws";
 import type { MattermostPost } from "./client.js";
-import { rawDataToString } from "./monitor-helpers.js";
 
 export type MattermostEventPayload = {
   event?: string;

@@ -19,15 +19,19 @@
  * `startStage`, §4a) through the host's span poster (`telemetryService.emitSpan` → `POST
  * /api/telemetry/spans` with the host key). Metrics a non-streaming call cannot see (first token,
  * load, resident bytes, cache) are left out and LISTED by the span (`missingMetrics`), never invented.
+ * The machine store holds every workspace's models: one that is not shown to belong to the workspace
+ * this host is linked to still serves, but its span is withheld (`tenantModelOwner`). Asked when the
+ * serve starts and again as its span is posted: the host may be linked to another workspace in between.
  */
 
 import { gatewayModelTransport } from "@builderforce/agent-run/gateway-transport";
 import type { ModelCompletion, ModelRequest, ModelTransport } from "@builderforce/agent-run";
 import { startStage, type OwnModelSpan } from "@builderforce/model-artifact";
 import {
-  parseLocalModelRef, runLocalFirst, tenantRowTraceId, type LocalCatalogModel, type LocalEndpoint, type LocalFirstAttempt,
+  TENANT_SPAN_WITHHELD, parseLocalModelRef, runLocalFirst, tenantArtifactIdOf, tenantModelId, tenantModelOwner, tenantRowTraceId, tenantServedName,
+  type LocalCatalogModel, type LocalEndpoint, type LocalFirstAttempt,
 } from "@seanhogg/builderforce-local-inference";
-import { storedTenantRows } from "@builderforce/agent-tools/node-bfi-host";
+import { storedTenantRows, type SpanWorkspace } from "@builderforce/agent-tools/node-bfi-host";
 import { onPremModelStoreDir } from "../agents/knowledge/index/onPremEmbedder.js";
 import { readSynapseEndpoint } from "../infra/synapse-endpoint.js";
 import { telemetryService } from "../infra/workflow-telemetry.js";
@@ -35,8 +39,6 @@ import { logWarn } from "../logger.js";
 
 /** The local runtimes an on-prem host serves through `bfi serve`. */
 const BFI_RUNTIMES: ReadonlySet<string> = new Set(["bfi-serve", "bfi"]);
-/** The model-id prefix a tenant's own artifact has on its engine (`local-inference` `tenantModelRef`). */
-const TENANT_MODEL_ID_PREFIX = "tenant-";
 
 export interface OnPremLocalFirstDeps {
   /** The gateway transport: every non-local model, and the fallback. */
@@ -49,6 +51,8 @@ export interface OnPremLocalFirstDeps {
   postSpan?: (span: OwnModelSpan) => void;
   /** The tenant row a bfi model id names, for its artifact's journey trace. Default: the machine store's sidecar rows. */
   tenantRow?: (bfiModel: string) => Pick<LocalCatalogModel, "source"> | undefined;
+  /** The workspace the spans are posted to. Default: the one this host is linked to. */
+  workspace?: () => SpanWorkspace;
   clock?: () => number;
   /** The models whose served span was already posted (a tenant model spans once per process). Default: the process-wide set. */
   spanned?: Set<string>;
@@ -76,6 +80,12 @@ function bfiTransport(endpoint: LocalEndpoint): ModelTransport {
 /** The span poster every on-prem serve writes through (the linked host's telemetry, a no-op when unlinked). */
 const hostSpanPoster = (span: OwnModelSpan): void => telemetryService.emitSpan(span as unknown as Record<string, unknown>);
 
+/** The workspace {@link hostSpanPoster} posts to: the one this host is linked to. */
+const hostWorkspace = (): SpanWorkspace => telemetryService.linkedWorkspace();
+
+/** Why a span of a model whose owner IS known is withheld: nothing says which workspace this host posts to. */
+export const NO_WORKSPACE_ID = "this host's link has no workspace id; it is read from Builderforce.ai when the host connects, or run `builderforce connect` to link the host again";
+
 /** The `own_model.serve` span of one tenant-model serve. */
 export function serveSpan(timer: ReturnType<typeof startStage>, model: string, completion: ModelCompletion | undefined, wallMs: number, error?: unknown): OwnModelSpan {
   const output = completion?.usage?.outputTokens;
@@ -99,10 +109,39 @@ export function onPremLocalFirstTransport(deps: OnPremLocalFirstDeps): ModelTran
   const endpointOf = deps.endpoint ?? readSynapseEndpoint;
   const localOf = deps.local ?? bfiTransport;
   const postSpan = deps.postSpan ?? hostSpanPoster;
+  const workspace = deps.workspace ?? hostWorkspace;
   const tenantRowOf = deps.tenantRow ?? storedTenantRow;
   const clock = deps.clock ?? Date.now;
   const spanned = deps.spanned ?? processSpanned;
   const { gateway } = deps;
+  /** The models whose withheld span was logged: once per run, not per serve. */
+  const withheld = new Set<string>();
+
+  /** Whether a span may name `row`'s model to the workspace this host posts to NOW; when not, why is logged. */
+  const mayName = (bfiModel: string, row: ReturnType<typeof tenantRowOf>): boolean => {
+    const { tenantId } = workspace();
+    const owner = tenantModelOwner(row, tenantId);
+    if (owner === "own") return true;
+    if (!withheld.has(bfiModel)) logWarn(`[on-prem] own_model.serve span not recorded: ${row && tenantId === undefined ? NO_WORKSPACE_ID : TENANT_SPAN_WITHHELD[owner]}`);
+    withheld.add(bfiModel);
+    return false;
+  };
+
+  /** A tenant model's serve span, timed from now: `post` finishes it and sends it, or answers false. None when it may not be posted. */
+  const startServe = (bfiModel: string, ref: string) => {
+    const row = tenantRowOf(bfiModel);
+    if (!mayName(bfiModel, row)) return undefined;
+    // The serve span joins the artifact's journey (its row's trace), else a fresh crypto-random one.
+    const timer = startStage("serve", tenantRowTraceId(row), clock);
+    const startedAt = clock();
+    return {
+      post(completion: ModelCompletion | undefined, error?: unknown): boolean {
+        if (!mayName(bfiModel, row)) return false;
+        postSpan(serveSpan(timer, ref, completion, clock() - startedAt, error));
+        return true;
+      },
+    };
+  };
 
   return {
     ...(gateway.window ? { window: (model: string) => gateway.window!(model) } : {}),
@@ -110,32 +149,30 @@ export function onPremLocalFirstTransport(deps: OnPremLocalFirstDeps): ModelTran
     async complete(request: ModelRequest, signal?: AbortSignal): Promise<ModelCompletion> {
       const bfiModel = bfiModelOf(request.model);
       if (!bfiModel) return gateway.complete(request, signal);
+      const artifactId = tenantArtifactIdOf(bfiModel);
+      // `bfi serve` knows a tenant artifact by its served name alone; the ref's `tenant-<id>` spelling is no model there.
+      const servedModel = artifactId === undefined ? bfiModel : tenantServedName(artifactId);
       const endpoint = await endpointOf();
       const plan: LocalFirstAttempt[] = [
-        ...(endpoint ? [{ kind: "local" as const, ref: request.model!, provider: "bfi-serve" as const, model: bfiModel, endpoint }] : []),
+        ...(endpoint ? [{ kind: "local" as const, ref: request.model!, provider: "bfi-serve" as const, model: servedModel, endpoint }] : []),
         // A pinned model is never swapped: no cloud leg. Otherwise the gateway routes (a local ref names nothing it serves).
         ...(request.strict ? [] : [{ kind: "cloud" as const }]),
       ];
       if (plan.length === 0) throw new Error(`local_runtime_unreachable: ${request.model} is pinned to this machine's bfi engine, and no bfi serve is running`);
-      const tenant = bfiModel.startsWith(TENANT_MODEL_ID_PREFIX);
       const { result } = await runLocalFirst(plan, async (attempt) => {
         if (attempt.kind === "cloud") {
           const { model: _local, strict: _strict, ...routed } = request;
           return gateway.complete(routed, signal);
         }
-        // The serve span joins the artifact's journey (its row's trace), else a fresh crypto-random one.
-        const timer = tenant ? startStage("serve", tenantRowTraceId(tenantRowOf(bfiModel)), clock) : undefined;
-        const startedAt = clock();
+        const serve = artifactId === undefined ? undefined : startServe(tenantModelId(artifactId), request.model!);
         try {
           const completion = await localOf(attempt.endpoint).complete({ ...request, model: attempt.model }, signal);
           // One serve span per model per process: every later serve is the same journey step, not a new event.
-          if (timer && !spanned.has(request.model!)) {
-            spanned.add(request.model!);
-            postSpan(serveSpan(timer, request.model!, completion, clock() - startedAt));
-          }
-          return { ...completion, model: completion.model ?? request.model! };
+          if (serve && !spanned.has(request.model!) && serve.post(completion)) spanned.add(request.model!);
+          // The engine answers with its bare name, which says neither where it ran nor whose it is: the ref does.
+          return { ...completion, model: request.model! };
         } catch (error) {
-          if (timer) postSpan(serveSpan(timer, request.model!, undefined, clock() - startedAt, error));
+          serve?.post(undefined, error);
           throw error;
         }
       }, {

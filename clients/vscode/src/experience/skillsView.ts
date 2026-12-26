@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { getBaseUrl, getWebBaseUrl } from "../gateway/gateway";
 import { authLabels } from "../auth/authLabels";
+import { mountSidebarWebview } from "../panels/sidebarWebview";
 import { renderWebviewHtml } from "../panels/webviewShared";
 import { handleSharedHostMessage, type WebviewInbound } from "../panels/webviewHostBridge";
 import type { SkillsController } from "./skillsController";
@@ -27,18 +28,13 @@ export class SkillsViewProvider implements vscode.WebviewViewProvider {
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
-    view.webview.options = {
-      enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(this.ctx.extensionUri, "media")],
-    };
-    // Listener BEFORE html: the bundle posts `ready` at module load.
-    view.webview.onDidReceiveMessage((m: unknown) => void this.onMessage(m));
-    view.webview.html = renderWebviewHtml(view.webview, this.ctx, { title: vscode.l10n.t("Procedures") });
-    view.onDidChangeVisibility(() => {
-      if (view.visible) void this.controller?.push();
-    });
-    view.onDidDispose(() => {
-      if (this.view === view) this.view = undefined;
+    mountSidebarWebview(view, this.ctx, {
+      html: () => renderWebviewHtml(view.webview, this.ctx, { title: vscode.l10n.t("Procedures") }),
+      onMessage: (m) => void this.onMessage(m),
+      onVisible: () => void this.controller?.push(),
+      onDispose: () => {
+        if (this.view === view) this.view = undefined;
+      },
     });
   }
 

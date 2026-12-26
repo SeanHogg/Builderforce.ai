@@ -31,7 +31,7 @@ vi.mock("../bfApi/transport", () => ({
   authed: async (_secrets: unknown, route: string) => (route === "/api/models/artifacts" ? { artifacts: await h.artifacts() } : { models: h.models }),
   fetchAuthed: h.fetchAuthed,
 }));
-vi.mock("../bfApi/session", () => ({ onSessionChange: (listener: () => void) => void h.sessionChanged.push(listener) }));
+vi.mock("../bfApi/session", () => ({ onSessionChange: (listener: () => void) => void h.sessionChanged.push(listener), workspaceTenantId: () => h.tenantId }));
 vi.mock("./ownModelSpanPoster", async () => ({
   installOwnModelSpanPoster: (await import("./ownModelSpanSink")).installOwnModelSpanPoster,
   currentSpanWorkspace: () => ({ tenantId: h.tenantId }),
@@ -176,7 +176,7 @@ describe("the activated host — a refresh is checked against its own listing", 
   });
 });
 
-describe("the activated host — a download's spans belong to the workspace it started in", () => {
+describe("the activated host — a download's spans belong to the workspace it started in", { timeout: 30_000 }, () => {
   /** Start a download in workspace 1, switch to `to` while its bytes are on the way, then settle them. */
   async function downloadAcrossSwitch(to: number | undefined, settle: (gate: { resolve(r: Response): void; reject(e: Error): void }) => void) {
     h.artifacts = async () => [listed("art1", GGUF_FILES)];

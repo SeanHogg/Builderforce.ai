@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import fsp from "node:fs/promises";
 import path from "node:path";
 import type { Command } from "commander";
 import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../agents/agent-scope.js";
@@ -19,8 +18,10 @@ import { recordHookInstall } from "../hooks/installs.js";
 import type { HookEntry } from "../hooks/types.js";
 import { loadWorkspaceHookEntries } from "../hooks/workspace.js";
 import { resolveArchiveKind } from "../infra/archive.js";
+import { readPackageVersion } from "../infra/package-json.js";
 import { buildPluginStatusReport } from "../plugins/status.js";
 import { defaultRuntime } from "../runtime.js";
+import { formatMissingRequirements } from "../shared/requirements.js";
 import { formatDocsLink } from "../terminal/links.js";
 import { renderTable } from "../terminal/table.js";
 import { theme } from "../terminal/theme.js";
@@ -132,26 +133,6 @@ function formatHookSource(hook: HookStatusEntry): string {
   return `plugin:${hook.pluginId ?? "unknown"}`;
 }
 
-function formatHookMissingSummary(hook: HookStatusEntry): string {
-  const missing: string[] = [];
-  if (hook.missing.bins.length > 0) {
-    missing.push(`bins: ${hook.missing.bins.join(", ")}`);
-  }
-  if (hook.missing.anyBins.length > 0) {
-    missing.push(`anyBins: ${hook.missing.anyBins.join(", ")}`);
-  }
-  if (hook.missing.env.length > 0) {
-    missing.push(`env: ${hook.missing.env.join(", ")}`);
-  }
-  if (hook.missing.config.length > 0) {
-    missing.push(`config: ${hook.missing.config.join(", ")}`);
-  }
-  if (hook.missing.os.length > 0) {
-    missing.push(`os: ${hook.missing.os.join(", ")}`);
-  }
-  return missing.join("; ");
-}
-
 function exitHooksCliWithError(err: unknown): never {
   defaultRuntime.error(
     `${theme.error("Error:")} ${err instanceof Error ? err.message : String(err)}`,
@@ -176,16 +157,6 @@ function createInstallLogger() {
 
 function logGatewayRestartHint() {
   defaultRuntime.log("Restart the gateway to load hooks.");
-}
-
-async function readInstalledPackageVersion(dir: string): Promise<string | undefined> {
-  try {
-    const raw = await fsp.readFile(path.join(dir, "package.json"), "utf-8");
-    const parsed = JSON.parse(raw) as { version?: unknown };
-    return typeof parsed.version === "string" ? parsed.version : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 type HookInternalEntryLike = Record<string, unknown> & { enabled?: boolean };
@@ -250,7 +221,7 @@ export function formatHooksList(report: HookStatusReport, opts: HooksListOptions
   const eligible = hooks.filter((h) => h.eligible);
   const tableWidth = Math.max(60, (process.stdout.columns ?? 120) - 1);
   const rows = hooks.map((hook) => {
-    const missing = formatHookMissingSummary(hook);
+    const missing = formatMissingRequirements(hook.missing);
     return {
       Status: formatHookStatus(hook),
       Hook: formatHookName(hook),
@@ -713,7 +684,7 @@ export function registerHooksCli(program: Command): void {
           defaultRuntime.log(theme.error(`Invalid install path for "${hookId}": ${String(err)}`));
           continue;
         }
-        const currentVersion = await readInstalledPackageVersion(installPath);
+        const currentVersion = await readPackageVersion(installPath);
 
         if (opts.dryRun) {
           const probe = await installHooksFromNpmSpec({
@@ -749,7 +720,8 @@ export function registerHooksCli(program: Command): void {
           continue;
         }
 
-        const nextVersion = result.version ?? (await readInstalledPackageVersion(result.targetDir));
+        const nextVersion =
+          result.version ?? (await readPackageVersion(result.targetDir)) ?? undefined;
         nextCfg = recordHookInstall(nextCfg, {
           hookId,
           source: "npm",

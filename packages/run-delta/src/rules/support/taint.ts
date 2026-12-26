@@ -23,6 +23,7 @@
 import type { RuleInput } from '../../contract.js';
 import { compileEntries, type EntryHit, type EntryScanner } from './entryForms.js';
 import { bindingNames } from './bindings.js';
+import { bracketPairs } from './brackets.js';
 import { firstAtOrAfter, matchClose, perInput, type TextView } from './files.js';
 import { arrowBodies } from './functions.js';
 
@@ -124,11 +125,14 @@ export function expressionEnd(live: string, start: number): number {
     return limit;
 }
 
-/** The `(…)` call span opening at or after `from`: `[open, close]`, or undefined. */
-export function callSpanAt(live: string, from: number): [number, number] | undefined {
-    const open = live.indexOf('(', from);
-    if (open < 0) return undefined;
-    const close = matchClose(live, open);
+/** The offset closing the opener at `open` in a view's {@link liveText}; -1 if unclosed. */
+export const liveCloseOf = (view: TextView, open: number): number =>
+    view.memo('taint:brackets', () => bracketPairs(liveText(view)))[open] ?? -1;
+
+/** The `(…)` call span opening at or after `from` in a view's {@link liveText}: `[open, close]`, or undefined. */
+export function callSpanAt(view: TextView, from: number): [number, number] | undefined {
+    const open = liveText(view).indexOf('(', from);
+    const close = liveCloseOf(view, open);
     return close < 0 ? undefined : [open, close];
 }
 
@@ -237,14 +241,14 @@ function resolve(e: Expr, tainted: ReadonlyMap<string, Chain>): Chain | undefine
 
 const reaches = (c: Chain, sinkKind: string): boolean => !c.cleanFor.has(sinkKind) && !c.cleanFor.has(ANY_SINK);
 
-function argumentOf(live: string, hit: EntryHit): { start: number; end: number } | undefined {
+function argumentOf(view: TextView, live: string, hit: EntryHit): { start: number; end: number } | undefined {
     if (hit.form === 'assign') {
         const start = hit.offset + hit.length;
         return { start, end: expressionEnd(live, start) };
     }
     if (hit.form !== 'call' && hit.form !== 'method' && hit.form !== 'call-any') return undefined;
     const open = hit.offset + hit.length - 1;
-    const close = matchClose(live, open);
+    const close = liveCloseOf(view, open);
     if (close < 0) return undefined;
     if (hit.form === 'call-any') return { start: open + 1, end: close };
     let depth = 0;
@@ -279,7 +283,7 @@ export function taintPaths(view: TextView, reg: TaintRegistry): TaintPath[] {
         const out: TaintPath[] = [];
         for (const [k, sink] of sinks.entries()) {
             if (out.length >= MAX_PATHS_PER_FILE) break;
-            const arg = argumentOf(live, sink);
+            const arg = argumentOf(view, live, sink);
             if (!arg || live.slice(arg.start, arg.end).trim() === '') continue;
             // In scope: the sink's own function and every enclosing one (closures), never a sibling's body.
             const visible = new Set([TOP, ...sinkScopes[k]!]);

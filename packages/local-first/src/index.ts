@@ -172,7 +172,7 @@ export {
   isRecordPayloadMarker,
   recordPayloadMarker,
 } from './recordPayloadMarker.js';
-export { sendablePayload } from './syncRound.js';
+export { sendablePayload, type OutgoingPayloads, type OutgoingScreen } from './outgoingScreen.js';
 export { BIND_PENDING_HOLDER, CHAT_BIND_LEASE_MS, awaitsChatBind, claimChatBind, liveChatBindHolder, releaseChatBind } from './chatBindLease.js';
 export { pruneSettledReceipts } from './receiptPruning.js';
 export { recordKey, splitRecordKey } from './recordKey.js';
@@ -216,3 +216,11 @@ export {
 } from './ingestServerRecords.js';
 
 export { consumeSteps, consumeStepsAsync } from './consumeSteps.js';
+export { shallowCopy } from './shallowCopy.js';
+export {
+  checkNetworkDenial,
+  type NetworkDenialAccount,
+  type NetworkDenialOutcome,
+  type NetworkDenialSelfCheckHost,
+  type NetworkDenialSelfCheckReport,
+} from './networkDenialSelfCheck.js';

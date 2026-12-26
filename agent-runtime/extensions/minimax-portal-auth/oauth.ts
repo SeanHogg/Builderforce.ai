@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { generatePkce, toFormUrlEncoded } from "@seanhogg/builderforce-agents/plugin-sdk";
 
 export type MiniMaxRegion = "cn" | "global";
 
@@ -48,19 +49,6 @@ type TokenResult =
   | { status: "success"; token: MiniMaxOAuthToken }
   | TokenPending
   | { status: "error"; message: string };
-
-function toFormUrlEncoded(data: Record<string, string>): string {
-  return Object.entries(data)
-    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
-    .join("&");
-}
-
-function generatePkce(): { verifier: string; challenge: string; state: string } {
-  const verifier = randomBytes(32).toString("base64url");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
-  const state = randomBytes(16).toString("base64url");
-  return { verifier, challenge, state };
-}
 
 async function requestOAuthCode(params: {
   challenge: string;
@@ -191,7 +179,8 @@ export async function loginMiniMaxPortalOAuth(params: {
   region?: MiniMaxRegion;
 }): Promise<MiniMaxOAuthToken> {
   const region = params.region ?? "global";
-  const { verifier, challenge, state } = generatePkce();
+  const { verifier, challenge } = generatePkce("base64url");
+  const state = randomBytes(16).toString("base64url");
   const oauth = await requestOAuthCode({ challenge, state, region });
   const verificationUrl = oauth.verification_uri;
 

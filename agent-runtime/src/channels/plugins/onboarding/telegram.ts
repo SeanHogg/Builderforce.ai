@@ -11,7 +11,12 @@ import { formatDocsLink } from "../../../terminal/links.js";
 import type { WizardPrompter } from "../../../wizard/prompts.js";
 import { fetchTelegramChatId } from "../../telegram/api.js";
 import type { ChannelOnboardingAdapter, ChannelOnboardingDmPolicy } from "../onboarding-types.js";
-import { addWildcardAllowFrom, mergeAllowFromEntries, promptAccountId } from "./helpers.js";
+import {
+  addWildcardAllowFrom,
+  mergeAllowFromEntries,
+  promptAccountId,
+  resolveOnboardingAccountId,
+} from "./helpers.js";
 
 const channel = "telegram" as const;
 
@@ -154,22 +159,6 @@ async function promptTelegramAllowFrom(params: {
   };
 }
 
-async function promptTelegramAllowFromForAccount(params: {
-  cfg: BuilderForceAgentsConfig;
-  prompter: WizardPrompter;
-  accountId?: string;
-}): Promise<BuilderForceAgentsConfig> {
-  const accountId =
-    params.accountId && normalizeAccountId(params.accountId)
-      ? (normalizeAccountId(params.accountId) ?? DEFAULT_ACCOUNT_ID)
-      : resolveDefaultTelegramAccountId(params.cfg);
-  return promptTelegramAllowFrom({
-    cfg: params.cfg,
-    prompter: params.prompter,
-    accountId,
-  });
-}
-
 const dmPolicy: ChannelOnboardingDmPolicy = {
   label: "Telegram",
   channel,
@@ -177,7 +166,11 @@ const dmPolicy: ChannelOnboardingDmPolicy = {
   allowFromKey: "channels.telegram.allowFrom",
   getCurrent: (cfg) => cfg.channels?.telegram?.dmPolicy ?? "pairing",
   setPolicy: (cfg, policy) => setTelegramDmPolicy(cfg, policy),
-  promptAllowFrom: promptTelegramAllowFromForAccount,
+  promptAllowFrom: ({ cfg, prompter, accountId }) => {
+    const defaultAccountId = resolveDefaultTelegramAccountId(cfg);
+    const id = resolveOnboardingAccountId({ accountId, defaultAccountId });
+    return promptTelegramAllowFrom({ cfg, prompter, accountId: id });
+  },
 };
 
 export const telegramOnboardingAdapter: ChannelOnboardingAdapter = {

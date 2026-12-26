@@ -43,6 +43,6 @@ export function CanvasHeaderRegion() {
     commands={lensDef.chrome.commandBar && <CanvasDesktopCommandBar />}
     secondaryActions={<StudioHeaderActions />}
     promptControl={promptControlProps && <PromptPlacementControl {...promptControlProps} />}
-    health={!hostSurfaces && !presentMode && surface !== 'app' && <AppHealthPill />}
+    health={!hostSurfaces && !presentMode && surface !== 'app' && <AppHealthPill onlyProblems={phoneViewport && worldOnStage} />}
   />;
 }

@@ -17,7 +17,7 @@ import {
   buildDossier, DOSSIER_EXTRACTORS, HISTORY_DAYS, HISTORY_MAX_COMMITS, resolveDossierScope,
   type CodeDossier, type DossierFacet, type HistoryCommit,
 } from "@builderforce/agent-tools/knowledge";
-import { BoundedCache } from "./boundedCache";
+import { Lru } from "@builderforce/code/cache";
 
 /** Finished dossiers kept (small: a handful of answers each). */
 export const DOSSIER_CACHE_KEPT = 64;
@@ -55,8 +55,8 @@ export function dossierKey(version: string, head: string | undefined, scope: str
 export const historyKey = (rootId: string, head: string): string => `${rootId}|${head}`;
 
 export class KnowledgeDossier {
-  private readonly dossiers = new BoundedCache<CodeDossier>(DOSSIER_CACHE_KEPT);
-  private readonly histories = new BoundedCache<readonly HistoryCommit[]>(HISTORY_CACHE_KEPT);
+  private readonly dossiers = new Lru<CodeDossier>(DOSSIER_CACHE_KEPT);
+  private readonly histories = new Lru<readonly HistoryCommit[]>(HISTORY_CACHE_KEPT);
 
   constructor(private readonly ports: DossierPorts) {}
 

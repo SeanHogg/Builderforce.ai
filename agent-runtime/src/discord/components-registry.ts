@@ -45,43 +45,23 @@ export function registerDiscordComponentEntries(params: {
   }
 }
 
-export function resolveDiscordComponentEntry(params: {
-  id: string;
-  consume?: boolean;
-}): DiscordComponentEntry | null {
-  const entry = componentEntries.get(params.id);
-  if (!entry) {
-    return null;
-  }
-  const now = Date.now();
-  if (isExpired(entry, now)) {
-    componentEntries.delete(params.id);
-    return null;
-  }
-  if (params.consume !== false) {
-    componentEntries.delete(params.id);
-  }
-  return entry;
+/** Looks up a live entry by id; it is removed once expired, or on read unless `consume` is false. */
+function createEntryResolver<T extends { expiresAt?: number }>(entries: Map<string, T>) {
+  return (params: { id: string; consume?: boolean }): T | null => {
+    const entry = entries.get(params.id);
+    if (!entry) {
+      return null;
+    }
+    const expired = isExpired(entry, Date.now());
+    if (expired || params.consume !== false) {
+      entries.delete(params.id);
+    }
+    return expired ? null : entry;
+  };
 }
 
-export function resolveDiscordModalEntry(params: {
-  id: string;
-  consume?: boolean;
-}): DiscordModalEntry | null {
-  const entry = modalEntries.get(params.id);
-  if (!entry) {
-    return null;
-  }
-  const now = Date.now();
-  if (isExpired(entry, now)) {
-    modalEntries.delete(params.id);
-    return null;
-  }
-  if (params.consume !== false) {
-    modalEntries.delete(params.id);
-  }
-  return entry;
-}
+export const resolveDiscordComponentEntry = createEntryResolver(componentEntries);
+export const resolveDiscordModalEntry = createEntryResolver(modalEntries);
 
 export function clearDiscordComponentEntries(): void {
   componentEntries.clear();

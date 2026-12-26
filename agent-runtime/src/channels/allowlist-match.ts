@@ -1,3 +1,5 @@
+import type { GroupPolicy } from "../config/types.base.js";
+
 export type AllowlistMatchSource =
   | "wildcard"
   | "id"
@@ -22,11 +24,15 @@ export function formatAllowlistMatchMeta(
   return `matchKey=${match?.matchKey ?? "none"} matchSource=${match?.matchSource ?? "none"}`;
 }
 
-export function resolveAllowlistMatchSimple(params: {
+export type AllowlistSenderParams = {
   allowFrom: Array<string | number>;
   senderId: string;
   senderName?: string | null;
-}): AllowlistMatch<"wildcard" | "id" | "name"> {
+};
+
+export function resolveAllowlistMatchSimple(
+  params: AllowlistSenderParams,
+): AllowlistMatch<"wildcard" | "id" | "name"> {
   const allowFrom = params.allowFrom
     .map((entry) => String(entry).trim().toLowerCase())
     .filter(Boolean);
@@ -49,4 +55,18 @@ export function resolveAllowlistMatchSimple(params: {
   }
 
   return { allowed: false };
+}
+
+/** Whether a group policy lets this id or name through; "allowlist" checks `allowFrom`. */
+export function isAllowedByGroupPolicy(
+  params: AllowlistSenderParams & { groupPolicy: GroupPolicy },
+): boolean {
+  const { groupPolicy } = params;
+  if (groupPolicy === "disabled") {
+    return false;
+  }
+  if (groupPolicy === "open") {
+    return true;
+  }
+  return resolveAllowlistMatchSimple(params).allowed;
 }

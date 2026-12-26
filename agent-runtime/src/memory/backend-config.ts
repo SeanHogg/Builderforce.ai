@@ -126,27 +126,15 @@ function resolvePath(raw: string, workspaceDir: string): string {
   return path.normalize(path.resolve(workspaceDir, trimmed));
 }
 
-function resolveIntervalMs(raw: string | undefined): number {
+function resolveIntervalMs(raw: string | undefined, fallback: string): number {
   const value = raw?.trim();
   if (!value) {
-    return parseDurationMs(DEFAULT_QMD_INTERVAL, { defaultUnit: "m" });
+    return parseDurationMs(fallback, { defaultUnit: "m" });
   }
   try {
     return parseDurationMs(value, { defaultUnit: "m" });
   } catch {
-    return parseDurationMs(DEFAULT_QMD_INTERVAL, { defaultUnit: "m" });
-  }
-}
-
-function resolveEmbedIntervalMs(raw: string | undefined): number {
-  const value = raw?.trim();
-  if (!value) {
-    return parseDurationMs(DEFAULT_QMD_EMBED_INTERVAL, { defaultUnit: "m" });
-  }
-  try {
-    return parseDurationMs(value, { defaultUnit: "m" });
-  } catch {
-    return parseDurationMs(DEFAULT_QMD_EMBED_INTERVAL, { defaultUnit: "m" });
+    return parseDurationMs(fallback, { defaultUnit: "m" });
   }
 }
 
@@ -307,11 +295,11 @@ export function resolveMemoryBackendConfig(params: {
     includeDefaultMemory,
     sessions: resolveSessionConfig(qmdCfg?.sessions, workspaceDir),
     update: {
-      intervalMs: resolveIntervalMs(qmdCfg?.update?.interval),
+      intervalMs: resolveIntervalMs(qmdCfg?.update?.interval, DEFAULT_QMD_INTERVAL),
       debounceMs: resolveDebounceMs(qmdCfg?.update?.debounceMs),
       onBoot: qmdCfg?.update?.onBoot !== false,
       waitForBootSync: qmdCfg?.update?.waitForBootSync === true,
-      embedIntervalMs: resolveEmbedIntervalMs(qmdCfg?.update?.embedInterval),
+      embedIntervalMs: resolveIntervalMs(qmdCfg?.update?.embedInterval, DEFAULT_QMD_EMBED_INTERVAL),
       commandTimeoutMs: resolveTimeoutMs(
         qmdCfg?.update?.commandTimeoutMs,
         DEFAULT_QMD_COMMAND_TIMEOUT_MS,

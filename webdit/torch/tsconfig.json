@@ -9,7 +9,10 @@
     "declaration": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "types": ["@webgpu/types"]
+    "types": ["@webgpu/types"],
+    "paths": {
+      "@builderforce/code/hash": ["../../packages/code/src/hash/fnv.ts"]
+    }
   },
   "include": ["src/**/*"]
 }

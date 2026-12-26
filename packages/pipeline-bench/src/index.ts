@@ -19,3 +19,4 @@ export * from "./analyze.js";
 export * from "./stopTrigger.js";
 export * from "./knownFindings.js";
 export * from "./realModel.js";
+export * from "./stepBoundaries.js";

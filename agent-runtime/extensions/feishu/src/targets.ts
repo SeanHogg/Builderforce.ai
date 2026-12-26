@@ -1,22 +1,7 @@
-import type { FeishuIdType } from "./types.js";
+import { createTargetIdMatcher } from "@seanhogg/builderforce-agents/plugin-sdk";
 
 const CHAT_ID_PREFIX = "oc_";
 const OPEN_ID_PREFIX = "ou_";
-const USER_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
-
-export function detectIdType(id: string): FeishuIdType | null {
-  const trimmed = id.trim();
-  if (trimmed.startsWith(CHAT_ID_PREFIX)) {
-    return "chat_id";
-  }
-  if (trimmed.startsWith(OPEN_ID_PREFIX)) {
-    return "open_id";
-  }
-  if (USER_ID_REGEX.test(trimmed)) {
-    return "user_id";
-  }
-  return null;
-}
 
 export function normalizeFeishuTarget(raw: string): string | null {
   const trimmed = raw.trim();
@@ -38,17 +23,6 @@ export function normalizeFeishuTarget(raw: string): string | null {
   return trimmed;
 }
 
-export function formatFeishuTarget(id: string, type?: FeishuIdType): string {
-  const trimmed = id.trim();
-  if (type === "chat_id" || trimmed.startsWith(CHAT_ID_PREFIX)) {
-    return `chat:${trimmed}`;
-  }
-  if (type === "open_id" || trimmed.startsWith(OPEN_ID_PREFIX)) {
-    return `user:${trimmed}`;
-  }
-  return trimmed;
-}
-
 export function resolveReceiveIdType(id: string): "chat_id" | "open_id" | "user_id" {
   const trimmed = id.trim();
   if (trimmed.startsWith(CHAT_ID_PREFIX)) {
@@ -60,19 +34,7 @@ export function resolveReceiveIdType(id: string): "chat_id" | "open_id" | "user_
   return "user_id";
 }
 
-export function looksLikeFeishuId(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return false;
-  }
-  if (/^(chat|user|open_id):/i.test(trimmed)) {
-    return true;
-  }
-  if (trimmed.startsWith(CHAT_ID_PREFIX)) {
-    return true;
-  }
-  if (trimmed.startsWith(OPEN_ID_PREFIX)) {
-    return true;
-  }
-  return false;
-}
+export const looksLikeFeishuId = createTargetIdMatcher([
+  /^(chat|user|open_id):/i,
+  new RegExp(`^(${CHAT_ID_PREFIX}|${OPEN_ID_PREFIX})`),
+]);

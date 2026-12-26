@@ -84,6 +84,65 @@ test('regression: every config a tsconfig extends is an input, and the paths it 
   for (const file of ['config/browser.json', 'config/base.json', 'packages/a/src/index.ts']) assert.ok(inputs.includes(file), file);
 });
 
+/** A workspace whose package `built` extends `parent`, and a function giving its digest as the files are now. */
+function extending(t, parent, files = {}) {
+  const root = workspaceOf(t, { 'packages/built/package.json': built, 'packages/built/tsconfig.json': { extends: parent }, ...files });
+  const digest = () => createInputReader(root).digest(join(root, 'packages', 'built'), built);
+  return { digest, write: (file, text) => writeFileSync(join(root, file), text) };
+}
+
+test('regression: an edit to any config of an extends array changes the digest', (t) => {
+  const { digest, write } = extending(t, ['../../one.json', '../../two.json'], { 'one.json': {}, 'two.json': {} });
+  const digests = [digest()];
+  for (const file of ['one.json', 'two.json']) {
+    write(file, '{ "compilerOptions": {} }');
+    digests.push(digest());
+  }
+  assert.equal(new Set(digests).size, 3);
+});
+
+test('regression: an edit to a config extended from a package changes the digest', (t) => {
+  const file = 'node_modules/@tsconfig/x/tsconfig.json';
+  const { digest, write } = extending(t, '@tsconfig/x/tsconfig.json', { 'node_modules/@tsconfig/x/package.json': {}, [file]: {} });
+  const before = digest();
+  write(file, '{ "compilerOptions": {} }');
+  assert.notEqual(digest(), before);
+});
+
+test('regression: an extended config that is missing changes the digest once it is there', (t) => {
+  for (const parent of ['../../later.json', '../../later', ['../../later.json', '../../there.json']]) {
+    const { digest, write } = extending(t, parent, { 'there.json': {} });
+    const before = digest();
+    assert.equal(digest(), before);
+    write('later.json', '{}');
+    assert.notEqual(digest(), before, String(parent));
+  }
+});
+
+test('regression: a directory of the extended name does not stop the digest, and the config created beside it changes it', (t) => {
+  const { digest, write } = extending(t, '../../configs', { 'configs/readme': '' });
+  const before = digest();
+  write('configs.json', '{}');
+  assert.notEqual(digest(), before);
+});
+
+test('regression: a missing extended config is an input before it exists', (t) => {
+  const inputs = inputsOf(t, { 'packages/built/package.json': built, 'packages/built/tsconfig.json': { extends: '../../later.json' } });
+  assert.ok(inputs.includes('later.json'));
+});
+
+test('regression: an extended package that cannot be found is reported once, and changes the digest once installed', (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const { digest, write } = extending(t, 'late-package/tsconfig.json', { 'node_modules/late-package/readme': '' });
+  const before = digest();
+  assert.equal(digest(), before);
+  assert.equal(errors.mock.callCount(), 1);
+  assert.match(errors.mock.calls[0].arguments[0], /packages[\\/]built[\\/]tsconfig\.json extends "late-package\/tsconfig\.json", which cannot be found/);
+  write('node_modules/late-package/package.json', '{}');
+  write('node_modules/late-package/tsconfig.json', '{}');
+  assert.notEqual(digest(), before);
+});
+
 test('regression: a tsconfig path to another drive ends the search for its package', (t) => {
   // Only Windows has drives; elsewhere this is a missing file in the package. A process of its own: an endless loop cannot be timed out here.
   const root = workspaceOf(t, {

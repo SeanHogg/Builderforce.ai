@@ -10,6 +10,8 @@
  * No fetch, no database, no server route.
  */
 
+import { shallowCopy } from './shallowCopy.js';
+
 export interface PullChange<T = unknown> {
   readonly clientEntityId: string;
   readonly deletedAt?: string | null;
@@ -57,12 +59,6 @@ function isNonBlank(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
-function copyBody<T>(body: T): T {
-  if (body === null || typeof body !== 'object') return body;
-  if (Array.isArray(body)) return body.slice() as T;
-  return { ...(body as object) } as T;
-}
-
 function isTombstone(change: PullChange): boolean {
   return isNonBlank(change.deletedAt);
 }
@@ -78,7 +74,7 @@ function withoutBody<T>(change: PullChange<T>): PullChange<T> {
 function copyChange<T>(change: PullChange<T>): PullChange<T> {
   if (isTombstone(change)) return Object.freeze(withoutBody(change));
   const copy = { ...change } as PullChange<T> & { body?: T };
-  if (copy.body !== undefined) copy.body = copyBody(copy.body);
+  if (copy.body !== undefined) copy.body = shallowCopy(copy.body);
   return Object.freeze(copy);
 }
 

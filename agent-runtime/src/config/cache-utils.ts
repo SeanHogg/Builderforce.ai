@@ -14,6 +14,19 @@ export function resolveCacheTtlMs(params: {
   return defaultTtlMs;
 }
 
+/** Cache lifetime from an env var: unset or non-numeric gives the default; blank, "0" or negative disables it. */
+export function resolveEnvCacheMs(envValue: string | undefined, defaultMs: number): number {
+  const raw = envValue?.trim();
+  if (raw === undefined) {
+    return defaultMs;
+  }
+  if (raw === "") {
+    return 0;
+  }
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) ? Math.max(0, parsed) : defaultMs;
+}
+
 export function isCacheEnabled(ttlMs: number): boolean {
   return ttlMs > 0;
 }

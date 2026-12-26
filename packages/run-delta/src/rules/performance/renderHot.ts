@@ -16,7 +16,8 @@
  */
 
 import type { DeltaRule } from '../../contract.js';
-import { isTestPath, firstAtOrAfter, matchClose, type TextView } from '../support/files.js';
+import { closeOf } from '../support/brackets.js';
+import { isTestPath, firstAtOrAfter, type TextView } from '../support/files.js';
 import { hasAttr, inlineAttrs, isJsxPath, jsxTags, type JsxTag } from '../support/jsx.js';
 import { loopsOf } from '../support/loops.js';
 import { stateSides, type Hit } from '../support/stateRule.js';
@@ -47,7 +48,7 @@ function hitsOf(view: TextView): Hit[] {
     for (const m of bare.matchAll(EFFECT)) {
         if (/[\w$]/.test(bare[m.index - 1] ?? '')) continue;
         const open = m.index + m[0].length - 1;
-        const close = matchClose(bare, open);
+        const close = closeOf(view, open);
         if (close < 0 || topLevelArgs(bare, open, close).length >= 2) continue;
         hits.push({ offset: m.index, length: m[0].length, key: 'effect-without-deps', params: { call: m[1]! } });
     }

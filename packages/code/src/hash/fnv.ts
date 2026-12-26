@@ -6,6 +6,8 @@
  * `.toString(16).padStart(8, "0")`.
  */
 
+export { mulberry32 } from "./mulberry32.js";
+
 export const FNV_OFFSET_BASIS = 2166136261;
 export const FNV_PRIME = 16777619;
 

@@ -28,8 +28,6 @@ export type ResolvedFeishuAccount = {
   config: FeishuConfig;
 };
 
-export type FeishuIdType = "open_id" | "user_id" | "union_id" | "chat_id";
-
 export type FeishuMessageContext = {
   chatId: string;
   messageId: string;

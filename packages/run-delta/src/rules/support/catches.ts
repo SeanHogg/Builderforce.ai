@@ -8,7 +8,8 @@
  * `.catch(console.error)`) FORWARDS the error: `forwards` is set and it is never a catch-all.
  */
 
-import { matchClose, type TextView } from './files.js';
+import { closeOf } from './brackets.js';
+import type { TextView } from './files.js';
 import { glued } from './statements.js';
 
 export interface CatchSite {
@@ -45,13 +46,13 @@ function compute(view: TextView): CatchSite[] {
     for (const m of bare.matchAll(CLAUSE)) {
         if (glued(bare, m.index)) continue;
         const open = m.index + m[0].length - 1;
-        const close = matchClose(bare, open);
+        const close = closeOf(view, open);
         if (close < 0) continue;
         out.push({ kind: 'clause', offset: m.index, length: m[0].length - 1, ...parseParam((m[1] ?? '').replace(/:[\s\S]*$/, '')), forwards: false, from: open + 1, to: close });
     }
     for (const m of bare.matchAll(HANDLER)) {
         const open = m.index + m[0].length - 1;
-        const close = matchClose(bare, open);
+        const close = closeOf(view, open);
         if (close < 0) continue;
         const args = bare.slice(open + 1, close);
         const fn = FUNCTION_LITERAL.exec(args);

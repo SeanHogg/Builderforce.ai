@@ -1,5 +1,8 @@
+import { normalizeControlUiBasePath as normalizeBasePath } from "../../../src/gateway/control-ui-shared.js";
 import { t } from "../i18n/index.ts";
 import type { IconName } from "./icons.js";
+
+export { normalizeBasePath };
 
 export const TAB_GROUPS = [
   { label: "chat", tabs: ["chat"] },
@@ -43,23 +46,6 @@ const TAB_PATHS: Record<Tab, string> = {
 };
 
 const PATH_TO_TAB = new Map(Object.entries(TAB_PATHS).map(([tab, path]) => [path, tab as Tab]));
-
-export function normalizeBasePath(basePath: string): string {
-  if (!basePath) {
-    return "";
-  }
-  let base = basePath.trim();
-  if (!base.startsWith("/")) {
-    base = `/${base}`;
-  }
-  if (base === "/") {
-    return "";
-  }
-  if (base.endsWith("/")) {
-    base = base.slice(0, -1);
-  }
-  return base;
-}
 
 export function normalizePath(path: string): string {
   if (!path) {

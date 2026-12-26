@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { extractBatchErrorMessage, formatUnavailableBatchError } from "./batch-error-utils.js";
 import { postJsonWithRetry } from "./batch-http.js";
 import { waitForBatch } from "./batch-poll.js";
-import { applyEmbeddingBatchOutputLine } from "./batch-output.js";
+import { applyEmbeddingBatchOutputLine, parseBatchOutputLines } from "./batch-output.js";
 import { runEmbeddingBatchGroups } from "./batch-runner.js";
 import { uploadBatchJsonlFile } from "./batch-upload.js";
 import { buildBatchHeaders, normalizeBatchBaseUrl } from "./batch-utils.js";
@@ -93,12 +93,7 @@ async function readVoyageBatchError(params: {
     if (!text.trim()) {
       return undefined;
     }
-    const lines = text
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as VoyageBatchOutputLine);
-    return extractBatchErrorMessage(lines);
+    return extractBatchErrorMessage(parseBatchOutputLines<VoyageBatchOutputLine>(text));
   } catch (err) {
     return formatUnavailableBatchError(err);
   }

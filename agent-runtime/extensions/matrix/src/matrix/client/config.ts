@@ -2,6 +2,7 @@ import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "@seanhogg/builderforce-a
 import { MatrixClient } from "@vector-im/matrix-bot-sdk";
 import { getMatrixRuntime } from "../../runtime.js";
 import type { CoreConfig } from "../../types.js";
+import { resolveMatrixAccountEntry } from "../account-config.js";
 import { ensureMatrixSdkLoggingConfigured } from "./logging.js";
 import type { MatrixAuth, MatrixResolvedConfig } from "./types.js";
 
@@ -35,18 +36,7 @@ export function resolveMatrixConfigForAccount(
 ): MatrixResolvedConfig {
   const normalizedAccountId = normalizeAccountId(accountId);
   const matrixBase = cfg.channels?.matrix ?? {};
-  const accounts = cfg.channels?.matrix?.accounts;
-
-  // Try to get account-specific config first (direct lookup, then case-insensitive fallback)
-  let accountConfig = accounts?.[normalizedAccountId];
-  if (!accountConfig && accounts) {
-    for (const key of Object.keys(accounts)) {
-      if (normalizeAccountId(key) === normalizedAccountId) {
-        accountConfig = accounts[key];
-        break;
-      }
-    }
-  }
+  const accountConfig = resolveMatrixAccountEntry(cfg, normalizedAccountId);
 
   // Deep merge: account-specific values override top-level values, preserving
   // nested object inheritance (dm, actions, groups) so partial overrides work.

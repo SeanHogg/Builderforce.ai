@@ -25,6 +25,7 @@ import {
 } from "../../infra/session-cost-usage.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import { buildUsageAggregateTail } from "../../shared/usage-aggregates.js";
+import { emptyUsageTotals, mergeUsageTotals } from "../../shared/usage-totals.js";
 import {
   ErrorCodes,
   errorShape,
@@ -452,19 +453,7 @@ export const usageHandlers: GatewayRequestHandlers = {
 
     // Load usage for each session
     const sessions: SessionUsageEntry[] = [];
-    const aggregateTotals = {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 0,
-      totalCost: 0,
-      inputCost: 0,
-      outputCost: 0,
-      cacheReadCost: 0,
-      cacheWriteCost: 0,
-      missingCostEntries: 0,
-    };
+    const aggregateTotals = emptyUsageTotals();
     const aggregateMessages: SessionMessageCounts = {
       total: 0,
       user: 0,
@@ -502,36 +491,6 @@ export const usageHandlers: GatewayRequestHandlers = {
     >();
     const modelDailyMap = new Map<string, SessionDailyModelUsage>();
 
-    const emptyTotals = (): CostUsageSummary["totals"] => ({
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 0,
-      totalCost: 0,
-      inputCost: 0,
-      outputCost: 0,
-      cacheReadCost: 0,
-      cacheWriteCost: 0,
-      missingCostEntries: 0,
-    });
-    const mergeTotals = (
-      target: CostUsageSummary["totals"],
-      source: CostUsageSummary["totals"],
-    ) => {
-      target.input += source.input;
-      target.output += source.output;
-      target.cacheRead += source.cacheRead;
-      target.cacheWrite += source.cacheWrite;
-      target.totalTokens += source.totalTokens;
-      target.totalCost += source.totalCost;
-      target.inputCost += source.inputCost;
-      target.outputCost += source.outputCost;
-      target.cacheReadCost += source.cacheReadCost;
-      target.cacheWriteCost += source.cacheWriteCost;
-      target.missingCostEntries += source.missingCostEntries;
-    };
-
     for (const merged of limitedEntries) {
       const agentId = parseAgentSessionKey(merged.key)?.agentId;
       const usage = await loadSessionCostSummary({
@@ -545,17 +504,7 @@ export const usageHandlers: GatewayRequestHandlers = {
       });
 
       if (usage) {
-        aggregateTotals.input += usage.input;
-        aggregateTotals.output += usage.output;
-        aggregateTotals.cacheRead += usage.cacheRead;
-        aggregateTotals.cacheWrite += usage.cacheWrite;
-        aggregateTotals.totalTokens += usage.totalTokens;
-        aggregateTotals.totalCost += usage.totalCost;
-        aggregateTotals.inputCost += usage.inputCost;
-        aggregateTotals.outputCost += usage.outputCost;
-        aggregateTotals.cacheReadCost += usage.cacheReadCost;
-        aggregateTotals.cacheWriteCost += usage.cacheWriteCost;
-        aggregateTotals.missingCostEntries += usage.missingCostEntries;
+        mergeUsageTotals(aggregateTotals, usage);
       }
 
       const channel = merged.storeEntry?.channel ?? merged.storeEntry?.origin?.provider;
@@ -586,10 +535,10 @@ export const usageHandlers: GatewayRequestHandlers = {
                 provider: entry.provider,
                 model: entry.model,
                 count: 0,
-                totals: emptyTotals(),
+                totals: emptyUsageTotals(),
               } as SessionModelUsage);
             modelExisting.count += entry.count;
-            mergeTotals(modelExisting.totals, entry.totals);
+            mergeUsageTotals(modelExisting.totals, entry.totals);
             byModelMap.set(modelKey, modelExisting);
 
             const providerKey = entry.provider ?? "unknown";
@@ -599,10 +548,10 @@ export const usageHandlers: GatewayRequestHandlers = {
                 provider: entry.provider,
                 model: undefined,
                 count: 0,
-                totals: emptyTotals(),
+                totals: emptyUsageTotals(),
               } as SessionModelUsage);
             providerExisting.count += entry.count;
-            mergeTotals(providerExisting.totals, entry.totals);
+            mergeUsageTotals(providerExisting.totals, entry.totals);
             byProviderMap.set(providerKey, providerExisting);
           }
         }
@@ -658,14 +607,14 @@ export const usageHandlers: GatewayRequestHandlers = {
         }
 
         if (agentId) {
-          const agentTotals = byAgentMap.get(agentId) ?? emptyTotals();
-          mergeTotals(agentTotals, usage);
+          const agentTotals = byAgentMap.get(agentId) ?? emptyUsageTotals();
+          mergeUsageTotals(agentTotals, usage);
           byAgentMap.set(agentId, agentTotals);
         }
 
         if (channel) {
-          const channelTotals = byChannelMap.get(channel) ?? emptyTotals();
-          mergeTotals(channelTotals, usage);
+          const channelTotals = byChannelMap.get(channel) ?? emptyUsageTotals();
+          mergeUsageTotals(channelTotals, usage);
           byChannelMap.set(channel, channelTotals);
         }
 

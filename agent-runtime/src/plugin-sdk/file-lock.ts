@@ -51,10 +51,12 @@ async function readLockPayload(lockPath: string): Promise<LockFilePayload | null
   }
 }
 
-async function resolveNormalizedFilePath(filePath: string): Promise<string> {
+/** The one spelling of a path that the lock is keyed by: absolute, with its directory's symlinks resolved. */
+export async function resolveNormalizedFilePath(filePath: string): Promise<string> {
   const resolved = path.resolve(filePath);
   const dir = path.dirname(resolved);
-  await fs.mkdir(dir, { recursive: true });
+  // Locked files hold credentials and state, so a directory created here is private to the user.
+  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   try {
     const realDir = await fs.realpath(dir);
     return path.join(realDir, path.basename(resolved));

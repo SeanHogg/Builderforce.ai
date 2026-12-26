@@ -65,6 +65,12 @@ describe('setUserSuspended — cached standing', () => {
     expect(h.revokeSessionTokens).toHaveBeenCalledTimes(1);
   });
 
+  it('regression: suspending drops the cached choice of agent host in every workspace of the user', async () => {
+    await setUserSuspended(asDb(fakeDb([[], [{ tenantId: 4 }, { tenantId: 5 }]])), env, 'u1', true);
+    expect(h.invalidateCached).toHaveBeenCalledWith(env, 'llm:egress-hosts:4');
+    expect(h.invalidateCached).toHaveBeenCalledWith(env, 'llm:egress-hosts:5');
+  });
+
   it('regression: a failing cache drop still leaves sessions revoked and the other drops attempted, and the error surfaces', async () => {
     const boom = new Error('KV delete failed');
     h.invalidateJwt.mockImplementation(async (...a: unknown[]) => { if (a[1] === 4) throw boom; });

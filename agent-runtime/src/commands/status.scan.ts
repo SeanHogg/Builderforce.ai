@@ -2,6 +2,7 @@ import { withProgress } from "../cli/progress.js";
 import { loadConfig } from "../config/config.js";
 import { buildGatewayConnectionDetails, callGateway } from "../gateway/call.js";
 import { normalizeControlUiBasePath } from "../gateway/control-ui-shared.js";
+import { resolveGatewayProbeAuth } from "../gateway/probe-auth.js";
 import { probeGateway } from "../gateway/probe.js";
 import { collectChannelStatusIssues } from "../infra/channels-status-issues.js";
 import { resolveOsSummary } from "../infra/os-summary.js";
@@ -11,9 +12,9 @@ import { getMemorySearchManager } from "../memory/index.js";
 import type { MemoryProviderStatus } from "../memory/types.js";
 import { runExec } from "../process/exec.js";
 import type { RuntimeEnv } from "../runtime.js";
+import { pickGatewaySelfPresence } from "./gateway-presence.js";
 import { buildChannelsTable } from "./status-all/channels.js";
 import { getAgentLocalStatuses } from "./status.agent-local.js";
-import { pickGatewaySelfPresence, resolveGatewayProbeAuth } from "./status.gateway-probe.js";
 import { getStatusSummary } from "./status.summary.js";
 import { getUpdateCheckResult } from "./status.update.js";
 
@@ -104,7 +105,7 @@ export async function scanStatus(
       progress.tick();
 
       progress.setLabel("Resolving agents…");
-      const agentStatus = await getAgentLocalStatuses();
+      const agentStatus = await getAgentLocalStatuses(cfg);
       progress.tick();
 
       progress.setLabel("Probing gateway…");
@@ -118,7 +119,7 @@ export async function scanStatus(
         ? null
         : await probeGateway({
             url: gatewayConnection.url,
-            auth: resolveGatewayProbeAuth(cfg),
+            auth: resolveGatewayProbeAuth({ cfg }),
             timeoutMs: Math.min(opts.all ? 5000 : 2500, opts.timeoutMs ?? 10_000),
           }).catch(() => null); // error-logging: failure treated as absent/unavailable
       const gatewayReachable = gatewayProbe?.ok === true;

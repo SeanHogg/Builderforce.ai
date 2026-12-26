@@ -268,7 +268,7 @@ export class Transaction implements LocalFirstTransaction {
   async materializeEvent(eventId: string, payload: unknown): Promise<JournalEvent | undefined> {
     this.assertMutable();
     const event = this.events.get(eventId);
-    if (!event || !isRecordPayloadMarker(event)) return undefined;
+    if (!event || (event.materializedAt !== undefined && !isRecordPayloadMarker(event))) return undefined;
     const materialized = materializedEvent(event, payload);
     this.events.set(eventId, materialized);
     if (materialized.idempotencyKey !== undefined) this.addedKeys.add(materialized);

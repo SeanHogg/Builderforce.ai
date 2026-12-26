@@ -1,5 +1,5 @@
-import fs from "node:fs/promises";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { readPackageVersion } from "../infra/package-json.js";
 import type { UpdateChannel } from "../infra/update-channels.js";
 import { resolveUserPath } from "../utils.js";
 import { discoverBuilderForceAgentsPlugins } from "./discovery.js";
@@ -47,16 +47,6 @@ type BundledPluginSource = {
   localPath: string;
   npmSpec?: string;
 };
-
-async function readInstalledPackageVersion(dir: string): Promise<string | undefined> {
-  try {
-    const raw = await fs.readFile(`${dir}/package.json`, "utf-8");
-    const parsed = JSON.parse(raw) as { version?: unknown };
-    return typeof parsed.version === "string" ? parsed.version : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 function resolveBundledPluginSources(params: {
   workspaceDir?: string;
@@ -200,7 +190,7 @@ export async function updateNpmInstalledPlugins(params: {
       });
       continue;
     }
-    const currentVersion = await readInstalledPackageVersion(installPath);
+    const currentVersion = await readPackageVersion(installPath);
 
     if (params.dryRun) {
       let probe: Awaited<ReturnType<typeof installPluginFromNpmSpec>>;
@@ -276,7 +266,7 @@ export async function updateNpmInstalledPlugins(params: {
       continue;
     }
 
-    const nextVersion = result.version ?? (await readInstalledPackageVersion(result.targetDir));
+    const nextVersion = result.version ?? (await readPackageVersion(result.targetDir)) ?? undefined;
     next = recordPluginInstall(next, {
       pluginId,
       source: "npm",

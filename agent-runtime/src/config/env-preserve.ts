@@ -14,16 +14,8 @@
  * resolves to), the new value is kept as-is.
  */
 
+import { isPlainObject } from "../utils.js";
 import { resolveEnvVarsInString } from "./env-substitution.js";
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.prototype.toString.call(value) === "[object Object]"
-  );
-}
 
 /**
  * Deep-walk the incoming config and restore `${VAR}` references from the

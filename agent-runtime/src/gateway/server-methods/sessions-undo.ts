@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { resolveDefaultAgentId } from "../../agents/agent-scope.js";
 import { SessionManager } from "../../builderforce/agent-loop/session-manager.js";
-import { updateSessionStore, type SessionEntry } from "../../config/sessions.js";
+import { updateSessionStore } from "../../config/sessions.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import { ErrorCodes, errorShape } from "../protocol/index.js";
-import { loadSessionEntry, resolveSessionTranscriptCandidates } from "../session-utils.js";
+import { loadSessionEntry } from "../session-utils.js";
+import { resolveExistingTranscript } from "./session-existing-transcript.js";
 
 export type SessionsUndoResult = {
   ok: true;
@@ -55,26 +56,6 @@ export function rewindLastTurn(sessionFile: string): { undone: boolean; leafId: 
   return { undone: true, leafId: manager.getLeafId() };
 }
 
-function resolveParentTranscript(params: {
-  entry: SessionEntry;
-  storePath: string;
-  agentId: string;
-}): string | undefined {
-  if (params.entry.sessionId) {
-    return resolveSessionTranscriptCandidates(
-      params.entry.sessionId,
-      params.storePath,
-      params.entry.sessionFile,
-      params.agentId,
-    ).find((candidate) => fs.existsSync(candidate));
-  }
-  const sessionFile = params.entry.sessionFile?.trim();
-  if (sessionFile && fs.existsSync(sessionFile)) {
-    return sessionFile;
-  }
-  return undefined;
-}
-
 export async function undoGatewaySession(key: string): Promise<SessionsUndoResult | UndoError> {
   const loaded = loadSessionEntry(key);
   const entry = loaded.entry;
@@ -87,7 +68,7 @@ export async function undoGatewaySession(key: string): Promise<SessionsUndoResul
 
   const parsed = parseAgentSessionKey(loaded.canonicalKey);
   const agentId = parsed?.agentId ?? resolveDefaultAgentId(loaded.cfg);
-  const parentFile = resolveParentTranscript({
+  const parentFile = resolveExistingTranscript({
     entry,
     storePath: loaded.storePath,
     agentId,

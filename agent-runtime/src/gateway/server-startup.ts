@@ -396,6 +396,7 @@ async function startBuilderforceServices(
         String(agentNodeId),
         baseUrl,
         apiKey,
+        ctx?.builderforce?.tenantId,
       );
 
       // Local Ollama egress carve-out: only when THIS machine's own config already

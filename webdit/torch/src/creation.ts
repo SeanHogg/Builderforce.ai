@@ -1,3 +1,4 @@
+import { mulberry32 } from "@builderforce/code/hash";
 import { type AnyTypedArray, type DType, newTypedArray } from "./dtype";
 import { contiguousStrides, productOf, type Shape } from "./shape";
 import { Tensor } from "./tensor";
@@ -52,19 +53,20 @@ export function fromIntArray(data: number[] | BigInt64Array, shape: Shape): Tens
   return Tensor.contiguous(arr, shape, "int64");
 }
 
-/** Box-Muller normal sampler with optional seed (deterministic when given). */
-export function randn(shape: Shape, seed?: number): Tensor {
+function sampled(shape: Shape, sample: () => number): Tensor {
   const data = new Float32Array(productOf(shape));
-  const sample = seededGaussian(seed);
   for (let i = 0; i < data.length; i++) data[i] = sample();
   return Tensor.contiguous(data, shape, "float32");
 }
 
+/** Standard normal samples (deterministic when seeded). */
+export function randn(shape: Shape, seed?: number): Tensor {
+  return sampled(shape, seededGaussian(seed));
+}
+
+/** Uniform samples in [0, 1) (deterministic when seeded). */
 export function rand(shape: Shape, seed?: number): Tensor {
-  const data = new Float32Array(productOf(shape));
-  const u = seed === undefined ? Math.random : mulberry32(seed);
-  for (let i = 0; i < data.length; i++) data[i] = u();
-  return Tensor.contiguous(data, shape, "float32");
+  return sampled(shape, seededUniform(seed));
 }
 
 export function eye(n: number, dtype: DType = "float32"): Tensor {
@@ -86,19 +88,14 @@ export function tensorOf(data: AnyTypedArray, shape: Shape, dtype: DType): Tenso
   return new Tensor(data, shape, contiguousStrides(shape), 0, dtype);
 }
 
-function mulberry32(seed: number): () => number {
-  let state = (seed >>> 0) || 0x12345678;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+/** Uniform draws in [0, 1): `Math.random` without a seed; a zero seed draws as 0x12345678. */
+export function seededUniform(seed?: number): () => number {
+  return seed === undefined ? Math.random : mulberry32((seed >>> 0) || 0x12345678);
 }
 
-function seededGaussian(seed?: number): () => number {
-  const u = seed === undefined ? Math.random : mulberry32(seed);
+/** Standard normal draws (Box-Muller) over {@link seededUniform}. */
+export function seededGaussian(seed?: number): () => number {
+  const u = seededUniform(seed);
   return () => {
     let a = u();
     while (a <= 0) a = u();

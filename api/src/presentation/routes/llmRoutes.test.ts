@@ -393,9 +393,9 @@ function mockDb(opts: {
    *  day+month scan (sumTenantTextTokensDayAndMonth) used when a monthly cap is
    *  active. */
   usageRow?:  { used?: bigint | number | null; day?: number; month?: number };
-  /** Rows for the local-egress host lookup (a `selectDistinctOn`), with each registrant's role.
+  /** Rows for the local-egress host lookup (a `selectDistinctOn`): each registrant's newest host.
    *  Default `[]` — no runtime connected, so vendors call out directly. */
-  agentHostRows?: Array<{ id: number; connectedAt: Date; registeredBy: string; role: string; suspended: boolean }>;
+  agentHostRows?: Array<{ id: number; connectedAt: Date; registeredBy: string; trusted: boolean }>;
 }) {
   // Drizzle-style chainable selects: each terminal `.limit(1)` resolves
   // with `[row]`. Two distinct lookups happen in the bfk_* path: the key
@@ -429,7 +429,7 @@ function mockDb(opts: {
     },
   }));
   // The online-agent-host lookup (local egress) reads its own canned rows, not the key/tenant queue.
-  const hostChain = { from: () => hostChain, leftJoin: () => hostChain, where: () => hostChain, orderBy: () => Promise.resolve(opts.agentHostRows ?? []) };
+  const hostChain = { from: () => hostChain, where: () => hostChain, orderBy: () => Promise.resolve(opts.agentHostRows ?? []) };
   const selectDistinctOn = vi.fn(() => hostChain);
   const update = vi.fn(() => ({
     set:   () => ({
@@ -920,7 +920,7 @@ describe('POST /provider-keys/:provider/test', () => {
       keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null, createdByUserId: 'user-dev' },
       membershipRow: { userId: 'user-dev', role: 'developer', isSuperadmin: false },
       tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
-      agentHostRows: [{ id: 7, connectedAt: new Date(), registeredBy: 'user-mgr', role: 'manager', suspended: false }],
+      agentHostRows: [{ id: 7, connectedAt: new Date(), registeredBy: 'user-mgr', trusted: true }],
     }));
     mocks.llmProxyForPlan.mockReturnValue({
       complete: vi.fn(async () => ({

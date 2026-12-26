@@ -1,8 +1,8 @@
 /**
  * What the extension host hands its `bfi` worker. Every frame between them is
  * brain-embedded's: the page-engine frames and the engine-worker lifecycle's
- * (`engineWorker.invalidate` / `engineWorker.fatal`) — except the frames below: the span and
- * GPU-refused frames, worker to host only, and the tenant-traces frame, host to worker only.
+ * (`engineWorker.invalidate` / `engineWorker.fatal`) — except the frames below: the span,
+ * report and GPU-refused frames, worker to host only, and the tenant-traces frame, host to worker only.
  *
  * Pure — no Node imports — shared by `runtime.ts` and `worker.ts`.
  */
@@ -41,6 +41,19 @@ export interface HostBfiSpanFrame {
   span: import("@builderforce/model-artifact").OwnModelSpan;
   /** The workspace the decode started in: the host posts the span for it, whichever is in use by then. */
   workspace?: SpanWorkspace;
+}
+
+/** A line the worker has for the person reading the BuilderForce output channel, which only the host writes. */
+export const HOST_BFI_REPORT_FRAME = "hostBfi.report";
+
+export interface HostBfiReportFrame {
+  type: typeof HOST_BFI_REPORT_FRAME;
+  line: string;
+}
+
+export function isHostBfiReportFrame(message: unknown): message is HostBfiReportFrame {
+  const frame = message as { type?: unknown; line?: unknown } | null | undefined;
+  return frame?.type === HOST_BFI_REPORT_FRAME && typeof frame.line === "string";
 }
 
 /**

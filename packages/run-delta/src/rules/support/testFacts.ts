@@ -7,7 +7,8 @@
  * Not recognized: `test.each(table)(name, fn)` (its name is not the first argument).
  */
 
-import { matchClose, squash, type TextView } from './files.js';
+import { closeOf } from './brackets.js';
+import { squash, type TextView } from './files.js';
 
 export interface TestFact {
     /** `describe > describe > name`. */
@@ -49,7 +50,7 @@ function compute(view: TextView): TestFact[] {
         if (bare[m.index] !== code[m.index]) continue;
         const word = m[1]!, mods = m[2] ?? '';
         const open = code.indexOf('(', m.index + word.length + mods.length);
-        const close = matchClose(bare, open);
+        const close = closeOf(view, open);
         if (close < 0) continue;
         raws.push({
             name: m[4]!, container: CONTAINERS.has(word), open, close, offset: m.index, afterName: m.index + m[0].length,

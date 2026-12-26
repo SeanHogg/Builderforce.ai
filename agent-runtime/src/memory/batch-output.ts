@@ -14,6 +14,15 @@ export type EmbeddingBatchOutputLine = {
   };
 };
 
+/** Parses a provider's JSONL batch output file; blank lines are skipped, malformed ones throw. */
+export function parseBatchOutputLines<TLine>(text: string): TLine[] {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as TLine);
+}
+
 export function applyEmbeddingBatchOutputLine(params: {
   line: EmbeddingBatchOutputLine;
   remaining: Set<string>;

@@ -10,7 +10,8 @@
  */
 
 import type { DeltaRule } from '../../contract.js';
-import { isJsPath, isTestPath, matchClose, type TextView } from '../support/files.js';
+import { closeOf } from '../support/brackets.js';
+import { isJsPath, isTestPath, type TextView } from '../support/files.js';
 import { stateSides, type Hit } from '../support/stateRule.js';
 import { chainEnd, glued, statementStart, startsStatement, topLevelArgs } from '../support/statements.js';
 
@@ -45,10 +46,11 @@ function candidates(bare: string): number[] {
 }
 
 /** Whether some `.then(` of the statement `[s, e)` passes a rejection handler (a second argument). */
-function thenHandles(bare: string, s: number, e: number): boolean {
+function thenHandles(view: TextView, s: number, e: number): boolean {
+    const { bare } = view;
     THEN.lastIndex = s;
     for (let m = THEN.exec(bare); m && m.index < e; m = THEN.exec(bare)) {
-        const open = m.index + m[0].length - 1, close = matchClose(bare, open);
+        const open = m.index + m[0].length - 1, close = closeOf(view, open);
         if (close > 0 && topLevelArgs(bare, open, close).length >= 2) return true;
     }
     return false;
@@ -70,7 +72,7 @@ function hitsOf(view: TextView): Hit[] {
         const stmt = bare.slice(s, e);
         if (ASSIGNMENT.test(stmt) || PROPERTY.test(stmt)) continue;
         const key = /^fetch\s*\(/.test(stmt) ? 'fetch'
-            : /\.\s*then\s*\(/.test(stmt) && !/\.\s*catch\s*\(/.test(stmt) && !thenHandles(bare, s, e) ? 'then' : undefined;
+            : /\.\s*then\s*\(/.test(stmt) && !/\.\s*catch\s*\(/.test(stmt) && !thenHandles(view, s, e) ? 'then' : undefined;
         if (key) hits.push({ offset: s, length: Math.min(stmt.length, 120), key });
     }
     return hits;

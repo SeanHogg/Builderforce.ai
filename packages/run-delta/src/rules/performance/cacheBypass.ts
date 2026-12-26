@@ -9,7 +9,8 @@
  */
 
 import type { DeltaRule } from '../../contract.js';
-import { escapeRegex, isJsPath, isTestPath, matchClose, type TextView } from '../support/files.js';
+import { closeOf } from '../support/brackets.js';
+import { escapeRegex, isJsPath, isTestPath, type TextView } from '../support/files.js';
 import { stateSides, type Hit } from '../support/stateRule.js';
 
 const callRe = (names: readonly string[]) => new RegExp(`(?<![\\w$])(${names.map(escapeRegex).join('|')})\\s*\\(`, 'g');
@@ -20,7 +21,7 @@ function hitsOf(view: TextView, reads: RegExp, helpers: RegExp | undefined): Hit
     if (helpers) {
         for (const m of bare.matchAll(helpers)) {
             const open = m.index + m[0].length - 1;
-            const close = matchClose(bare, open);
+            const close = closeOf(view, open);
             if (close > 0) wrapped.push([open, close]);
         }
     }
@@ -28,7 +29,7 @@ function hitsOf(view: TextView, reads: RegExp, helpers: RegExp | undefined): Hit
     for (const m of bare.matchAll(reads)) {
         if (/\bfunction\s*\*?\s*$/.test(bare.slice(Math.max(0, m.index - 20), m.index))) continue;
         const open = m.index + m[0].length - 1;
-        const close = matchClose(bare, open);
+        const close = closeOf(view, open);
         if (close > 0 && /^\s*(?::[^{;=]*)?\{/.test(bare.slice(close + 1, close + 200)) && !/[=(,]\s*$/.test(bare.slice(Math.max(0, m.index - 20), m.index))) continue; // a method declaration
         if (wrapped.some(([a, b]) => m.index > a && m.index < b)) continue;
         hits.push({ offset: m.index, length: m[0].length, key: m[1]!, params: { call: m[1]! } });

@@ -10,8 +10,8 @@ import type {
 import { danger, info } from "../globals.js";
 import { defaultRuntime } from "../runtime.js";
 import { shortenHomePath } from "../utils.js";
+import { runBrowserCommand } from "./browser-cli-run.js";
 import { callBrowserRequest, type BrowserParentOpts } from "./browser-cli-shared.js";
-import { runCommandWithRuntime } from "./cli-utils.js";
 
 async function fetchBrowserStatus(
   parent: BrowserParentOpts,
@@ -50,13 +50,6 @@ async function runBrowserToggle(
   }
   const name = status.profile ?? "builderforce";
   defaultRuntime.log(info(`🤖 browser [${name}] running: ${status.running}`));
-}
-
-function runBrowserCommand(action: () => Promise<void>) {
-  return runCommandWithRuntime(defaultRuntime, action, (err) => {
-    defaultRuntime.error(danger(String(err)));
-    defaultRuntime.exit(1);
-  });
 }
 
 function logBrowserTabs(tabs: BrowserTab[], json?: boolean) {

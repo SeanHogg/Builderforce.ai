@@ -3,6 +3,7 @@ import type { APIAttachment } from "discord-api-types/v10";
 import { logVerbose } from "../../globals.js";
 import { fetchRemoteMedia } from "../../media/fetch.js";
 import { saveMediaBuffer } from "../../media/store.js";
+import { normalizeIdText } from "../../shared/string-normalization.js";
 
 export type DiscordMediaInfo = {
   path: string;
@@ -53,26 +54,16 @@ export function __resetDiscordChannelInfoCacheForTest() {
   DISCORD_CHANNEL_INFO_CACHE.clear();
 }
 
-function normalizeDiscordChannelId(value: unknown): string {
-  if (typeof value === "string") {
-    return value.trim();
-  }
-  if (typeof value === "number" || typeof value === "bigint") {
-    return String(value).trim();
-  }
-  return "";
-}
-
 export function resolveDiscordMessageChannelId(params: {
   message: Message;
   eventChannelId?: string | number | null;
 }): string {
   const message = params.message as DiscordMessageWithChannelId;
   return (
-    normalizeDiscordChannelId(message.channelId) ||
-    normalizeDiscordChannelId(message.channel_id) ||
-    normalizeDiscordChannelId(message.rawData?.channel_id) ||
-    normalizeDiscordChannelId(params.eventChannelId)
+    normalizeIdText(message.channelId) ||
+    normalizeIdText(message.channel_id) ||
+    normalizeIdText(message.rawData?.channel_id) ||
+    normalizeIdText(params.eventChannelId)
   );
 }
 
@@ -326,27 +317,4 @@ function formatDiscordSnapshotAuthor(
     return `@${author.id}`;
   }
   return undefined;
-}
-
-export function buildDiscordMediaPayload(
-  mediaList: Array<{ path: string; contentType?: string }>,
-): {
-  MediaPath?: string;
-  MediaType?: string;
-  MediaUrl?: string;
-  MediaPaths?: string[];
-  MediaUrls?: string[];
-  MediaTypes?: string[];
-} {
-  const first = mediaList[0];
-  const mediaPaths = mediaList.map((media) => media.path);
-  const mediaTypes = mediaList.map((media) => media.contentType).filter(Boolean) as string[];
-  return {
-    MediaPath: first?.path,
-    MediaType: first?.contentType,
-    MediaUrl: first?.path,
-    MediaPaths: mediaPaths.length > 0 ? mediaPaths : undefined,
-    MediaUrls: mediaPaths.length > 0 ? mediaPaths : undefined,
-    MediaTypes: mediaTypes.length > 0 ? mediaTypes : undefined,
-  };
 }

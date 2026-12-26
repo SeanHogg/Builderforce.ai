@@ -148,7 +148,8 @@ async function runLevel(repo, jobs, limit, reader, record) {
  * Build what `plan` finds stale, level by level, planning again while inputs move.
  *
  * @param {string} repo
- * @param {() => import('./linkedBuildPlan.mjs').BuiltPackage[][]} plan  A fresh look at the packages, each time it is called.
+ * @param {(reader: ReturnType<typeof createInputReader>) => import('./linkedBuildPlan.mjs').BuiltPackage[][]} plan
+ *   Called once a round, with a new reader.
  * @param {number} limit  Builds at a time.
  * @returns {Promise<{ rebuilt: string[], failed: string[], unsettled: Map<string, string[]> }>}
  *   `unsettled`: package → the files that moved during its last build, when the rounds ran out.

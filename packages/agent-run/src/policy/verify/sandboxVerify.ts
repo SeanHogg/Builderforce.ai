@@ -46,7 +46,7 @@ export interface SandboxVerifyResult {
 }
 
 /** The repo's declared package.json scripts, or null (missing / unreadable / malformed). */
-async function readPackageScripts(sandbox: VerifySandbox): Promise<Record<string, string> | null> {
+export async function readPackageScripts(sandbox: VerifySandbox): Promise<Record<string, string> | null> {
   const content = await sandbox.read("package.json").catch((error: unknown) => { sandbox.onError?.("read", error); return null; });
   if (content === null) return null;
   try {
@@ -60,7 +60,7 @@ async function readPackageScripts(sandbox: VerifySandbox): Promise<Record<string
 
 /** The package manager the repo's lockfile names (npm when none does). Only a ROOT
  *  lockfile selects the runner — a nested `packages/x/yarn.lock` does not. */
-async function detectRunner(sandbox: VerifySandbox): Promise<PackageScriptRunner> {
+export async function detectRunner(sandbox: VerifySandbox): Promise<PackageScriptRunner> {
   const atRoot = async (name: string): Promise<boolean> => {
     const listed = await sandbox.list(name).catch((error: unknown) => { sandbox.onError?.("list", error); return [] as string[]; });
     return (listed ?? []).includes(name);

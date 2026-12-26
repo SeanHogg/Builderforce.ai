@@ -22,6 +22,7 @@ import { resolveControlCommandGate } from "../channels/command-gating.js";
 import { formatLocationText, toLocationContext } from "../channels/location.js";
 import { logInboundDrop } from "../channels/logging.js";
 import { resolveMentionGatingWithBypass } from "../channels/mention-gating.js";
+import { isSenderIdAllowed } from "../channels/sender-id-allowed.js";
 import { recordInboundSession } from "../channels/session.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { loadConfig } from "../config/config.js";
@@ -33,13 +34,9 @@ import { buildPairingReply } from "../pairing/pairing-messages.js";
 import { upsertChannelPairingRequest } from "../pairing/pairing-store.js";
 import { resolveAgentRoute } from "../routing/resolve-route.js";
 import { resolveThreadSessionKeys } from "../routing/session-key.js";
+import { firstDefined } from "../shared/first-defined.js";
 import { withTelegramApiErrorLogging } from "./api-logging.js";
-import {
-  firstDefined,
-  isSenderAllowed,
-  normalizeAllowFromWithStore,
-  resolveSenderAllowMatch,
-} from "./bot-access.js";
+import { normalizeAllowFromWithStore, resolveSenderAllowMatch } from "./bot-access.js";
 import {
   buildGroupLabel,
   buildSenderLabel,
@@ -203,7 +200,6 @@ export const buildTelegramMessageContext = async ({
     hasGroupAllowOverride,
     effectiveGroupAllow,
     senderId,
-    senderUsername,
     enforceAllowOverride: true,
     requireSenderForAllowOverride: false,
   });
@@ -263,13 +259,11 @@ export const buildTelegramMessageContext = async ({
     }
 
     if (dmPolicy !== "open") {
-      const senderUsername = msg.from?.username ?? "";
       const senderUserId = msg.from?.id != null ? String(msg.from.id) : null;
       const candidate = senderUserId ?? String(chatId);
       const allowMatch = resolveSenderAllowMatch({
         allow: effectiveDmAllow,
         senderId: candidate,
-        senderUsername,
       });
       const allowMatchMeta = `matchKey=${allowMatch.matchKey ?? "none"} matchSource=${
         allowMatch.matchSource ?? "none"
@@ -339,10 +333,10 @@ export const buildTelegramMessageContext = async ({
 
   const botUsername = primaryCtx.me?.username?.toLowerCase();
   const allowForCommands = isGroup ? effectiveGroupAllow : effectiveDmAllow;
-  const senderAllowedForCommands = isSenderAllowed({
+  const senderAllowedForCommands = isSenderIdAllowed({
     allow: allowForCommands,
     senderId,
-    senderUsername,
+    allowWhenEmpty: true,
   });
   const useAccessGroups = cfg.commands?.useAccessGroups !== false;
   const hasControlCommandInMessage = hasControlCommand(msg.text ?? msg.caption ?? "", cfg, {

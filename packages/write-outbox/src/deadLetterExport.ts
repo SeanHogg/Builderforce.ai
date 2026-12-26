@@ -8,23 +8,11 @@
  * `exportAndRequeueDeadLetter` in `./deadLetterRepair.ts`.
  */
 
+import { bodyOf, occurredAtOf, queueNameOf, reasonOf, retentionOf, type DeadLetterRecord } from "./deadLetterRecord.js";
 import { classifyUserWorkQueue } from "./queueClass.js";
 import type { OutboxRetention } from "./types.js";
 
-/** A dead letter, or the overlapping fields of an outbox entry. */
-export interface DeadLetterRecord {
-  id: string;
-  /** Queue name. A string `key` is used when this is absent (lane name). */
-  queue?: string;
-  key?: unknown;
-  item?: unknown;
-  /** Explicit body. When the property is present, including null, it wins over `item`. */
-  payload?: unknown;
-  reason?: string;
-  occurredAt?: string;
-  retention?: OutboxRetention;
-  deadLetter?: { reason?: string; at?: string };
-}
+export type { DeadLetterRecord } from "./deadLetterRecord.js";
 
 export interface DeadLetterExportRow {
   id: string;
@@ -64,41 +52,6 @@ function clip(value: string, limit: number): string {
   return `${value.slice(0, limit)}…`;
 }
 
-function queueNameOf(record: DeadLetterRecord): string {
-  if (typeof record.queue === "string" && record.queue.trim() !== "") return record.queue.trim();
-  if (typeof record.key === "string" && record.key.trim() !== "") return record.key.trim();
-  return "";
-}
-
-function reasonOf(record: DeadLetterRecord): string {
-  const fromLetter = record.deadLetter?.reason;
-  if (typeof fromLetter === "string" && fromLetter.trim() !== "") return fromLetter;
-  if (typeof record.reason === "string") return record.reason;
-  return "";
-}
-
-function occurredAtOf(record: DeadLetterRecord): string {
-  const fromLetter = record.deadLetter?.at;
-  if (typeof fromLetter === "string" && fromLetter.trim() !== "") return fromLetter;
-  if (typeof record.occurredAt === "string") return record.occurredAt;
-  return "";
-}
-
-/**
- * The body a repair may resend. An explicit `payload` property, even null,
- * wins over `item` so a stripped body cannot be repaired from a stale item.
- */
-function bodyOf(record: DeadLetterRecord): { present: boolean; value: unknown } {
-  if ("payload" in record) {
-    const value = record.payload;
-    return { present: value !== undefined && value !== null, value };
-  }
-  if ("item" in record && record.item !== undefined && record.item !== null) {
-    return { present: true, value: record.item };
-  }
-  return { present: false, value: undefined };
-}
-
 function summarizePayload(value: unknown): string {
   if (value === undefined || value === null) return "";
   if (typeof value === "string") return clip(value, SUMMARY_LIMIT);
@@ -113,22 +66,9 @@ function summarizePayload(value: unknown): string {
   }
 }
 
-/**
- * Known queue names win over a retention stamp. A live constructor that
- * built diagnostics telemetry as durable must not be repaired as user work.
- * An unknown queue may still use an explicit retention; otherwise it stays
- * unclassified and is not requeued.
- */
-function retentionOf(record: DeadLetterRecord, queue: string): OutboxRetention | "unclassified" {
-  const classified = classifyUserWorkQueue(queue);
-  if (classified) return classified.retention;
-  if (record.retention === "durable" || record.retention === "best-effort") return record.retention;
-  return "unclassified";
-}
-
 function decide(record: DeadLetterRecord): DeadLetterRepairDecision {
   const queue = queueNameOf(record);
-  const retention = retentionOf(record, queue);
+  const retention = retentionOf(record, classifyUserWorkQueue(queue));
   const body = bodyOf(record);
   const id = typeof record.id === "string" ? record.id : "";
   if (!body.present) {

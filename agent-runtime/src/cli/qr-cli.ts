@@ -1,6 +1,6 @@
 import type { Command } from "commander";
-import qrcode from "qrcode-terminal";
 import { loadConfig } from "../config/config.js";
+import { renderQrAscii } from "../pairing/qr-ascii.js";
 import { resolvePairingSetupFromConfig, encodePairingSetupCode } from "../pairing/setup-code.js";
 import { runCommandWithTimeout } from "../process/exec.js";
 import { defaultRuntime } from "../runtime.js";
@@ -16,14 +16,6 @@ type QrCliOptions = {
   token?: string;
   password?: string;
 };
-
-function renderQrAscii(data: string): Promise<string> {
-  return new Promise((resolve) => {
-    qrcode.generate(data, { small: true }, (output: string) => {
-      resolve(output);
-    });
-  });
-}
 
 function readDevicePairPublicUrlFromConfig(cfg: ReturnType<typeof loadConfig>): string | undefined {
   const value = cfg.plugins?.entries?.["device-pair"]?.config?.["publicUrl"];

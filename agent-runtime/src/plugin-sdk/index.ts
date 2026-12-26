@@ -97,6 +97,8 @@ export {
   createDefaultChannelRuntimeState,
 } from "./status-helpers.js";
 export { buildOauthProviderAuthResult } from "./provider-auth-result.js";
+export { generatePkce } from "../agents/oauth/pkce.js";
+export { toFormUrlEncoded } from "../infra/form-url-encoded.js";
 export type { ChannelDock } from "../channels/dock.js";
 export { getChatChannelMeta } from "../channels/registry.js";
 export type {
@@ -145,14 +147,26 @@ export {
 export { ToolPolicySchema } from "../config/zod-schema.agent-runtime.js";
 export type { RuntimeEnv } from "../runtime.js";
 export type { WizardPrompter } from "../wizard/prompts.js";
-export { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "../routing/session-key.js";
-export { formatAllowFromLowercase, isAllowedParsedChatSender } from "./allow-from.js";
+export {
+  DEFAULT_ACCOUNT_ID,
+  normalizeAccountId,
+  resolveThreadSessionKeys,
+} from "../routing/session-key.js";
+export { formatInboundFromLabel } from "../auto-reply/envelope.js";
+export {
+  createChatSenderAllowCheck,
+  createSenderIdAllowCheck,
+  formatAllowFromLowercase,
+  isAllowedParsedChatSender,
+} from "./allow-from.js";
 export { resolveSenderCommandAuthorization } from "./command-auth.js";
 export { handleSlackMessageAction } from "./slack-message-actions.js";
 export { extractToolSend } from "./tool-send.js";
 export { resolveChannelAccountConfigBasePath } from "./config-paths.js";
 export { chunkTextForOutbound } from "./text-chunking.js";
 export { readJsonFileWithFallback, writeJsonFileAtomically } from "./json-store.js";
+export { withLockedJsonFile } from "./locked-json-file.js";
+export { parseTimestampMs } from "../shared/parse-timestamp.js";
 export type { ChatType } from "../channels/chat-type.js";
 /** @deprecated Use ChatType instead */
 export type { RoutePeerKind } from "../routing/resolve-route.js";
@@ -165,7 +179,13 @@ export {
   listDevicePairing,
   rejectDevicePairing,
 } from "../infra/device-pairing.js";
+export { renderQrAscii } from "../pairing/qr-ascii.js";
+export { encodePairingSetupCode, resolvePairingSetupFromConfig } from "../pairing/setup-code.js";
+export type { PairingSetupPayload } from "../pairing/setup-code.js";
+export { createSentMessageCache } from "../channels/sent-message-cache.js";
+export { readStringEntries } from "../shared/string-normalization.js";
 export { createDedupeCache } from "../infra/dedupe.js";
+export { safeEqualSecret } from "../security/secret-equal.js";
 export type { DedupeCache } from "../infra/dedupe.js";
 export { formatErrorMessage } from "../infra/errors.js";
 export {
@@ -266,6 +286,8 @@ export {
   formatAllowlistMatchMeta,
   resolveAllowlistMatchSimple,
 } from "../channels/plugins/allowlist-match.js";
+export { isAllowedByGroupPolicy } from "../channels/allowlist-match.js";
+export { createTargetIdMatcher } from "../channels/plugins/normalize/target-id-matcher.js";
 export { optionalStringEnum, stringEnum } from "../agents/schema/typebox.js";
 export type { PollInput } from "../polls.js";
 
@@ -289,12 +311,14 @@ export {
   addWildcardAllowFrom,
   mergeAllowFromEntries,
   promptAccountId,
+  resolveOnboardingAccountId,
 } from "../channels/plugins/onboarding/helpers.js";
 export { promptChannelAccessConfig } from "../channels/plugins/onboarding/channel-access.js";
 
 export {
   createActionGate,
   jsonResult,
+  readBooleanParam,
   readNumberParam,
   readReactionParams,
   readStringParam,

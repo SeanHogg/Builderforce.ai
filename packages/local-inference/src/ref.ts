@@ -23,9 +23,51 @@ export function isSafeArtifactId(id: unknown): id is string {
   return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id);
 }
 
+const TENANT_MODEL_ID_PREFIX = 'tenant-';
+/** The runtimes the `tenant-<id>` spelling names an artifact under (`tenantCatalog.ts`); elsewhere it is somebody's own tag. */
+const TENANT_MODEL_RUNTIMES: ReadonlySet<LocalRuntimeId> = new Set<LocalRuntimeId>(['bfi', 'bfi-serve', 'webllm']);
+/** The folder of `bfi serve`'s store that holds tenant artifacts, and so the first segment of their served names (`manifest.rs`). */
+const TENANT_STORE_DIR = 'tenant';
+/** A served name's first segment is the tenant folder by the server's own rule (`is_tenant_dir_name`): any case, trailing `.` and spaces ignored. */
+const TENANT_STORE_NAME = new RegExp(`^${TENANT_STORE_DIR}[. ]*[/\\\\]`, 'i');
+
 /** The bare model id a tenant artifact is known by on its engine. */
 export function tenantModelId(artifactId: string): string {
-  return `tenant-${artifactId}`;
+  return `${TENANT_MODEL_ID_PREFIX}${artifactId}`;
+}
+
+/** The name `bfi serve` serves a tenant artifact under (`manifest.rs` `tenant_model_name`): it knows no other. */
+export function tenantServedName(artifactId: string): string {
+  return `${TENANT_STORE_DIR}/${artifactId}`;
+}
+
+/**
+ * THE one reading of a tenant artifact's id out of a bare model id on a bfi or ONNX engine, in both spellings:
+ * {@link tenantModelId} and {@link tenantServedName}. Undefined when it is neither. What follows the prefix is
+ * returned as written (it may be empty, or no safe id): such a name is still a tenant's, and nobody's in particular.
+ */
+export function tenantArtifactIdOf(model: string): string | undefined {
+  if (model.startsWith(TENANT_MODEL_ID_PREFIX)) return model.slice(TENANT_MODEL_ID_PREFIX.length);
+  const served = TENANT_STORE_NAME.exec(model);
+  return served ? model.slice(served[0].length) : undefined;
+}
+
+/**
+ * The artifact id `ref` names, or undefined when it names no tenant artifact's model. The served spelling counts on
+ * EVERY on-device runtime, because `bfi serve` answers on Ollama's port too and its models are then listed there;
+ * the `tenant-` one only on the engines that use it (never an Ollama tag).
+ */
+export function tenantArtifactOfRef(ref: string | undefined): string | undefined {
+  const parsed = parseLocalModelRef(ref);
+  if (!parsed) return undefined;
+  const servedHere = TENANT_MODEL_RUNTIMES.has(parsed.provider)
+    || (localRuntime(parsed.provider).onDevice && TENANT_STORE_NAME.test(parsed.model));
+  return servedHere ? tenantArtifactIdOf(parsed.model) : undefined;
+}
+
+/** Whether `ref` names a tenant artifact's model ({@link tenantArtifactOfRef}). */
+export function isTenantModelRef(ref: string | undefined): boolean {
+  return tenantArtifactOfRef(ref) !== undefined;
 }
 
 /**
@@ -58,6 +100,15 @@ export function canonicalLocalModelRef(ref: string | undefined): string | undefi
   return parsed ? formatLocalModelRef(parsed.provider, parsed.model) : ref;
 }
 
+/** Split the gateway's `direct/<vendor>/<model>` apart (the model segment is whatever remains), or null for any other ref. */
+export function parseDirectModelRef(ref: string | undefined): { vendor: string; model: string } | null {
+  if (!ref || !ref.startsWith(GATEWAY_DIRECT_PREFIX)) return null;
+  const rest = ref.slice(GATEWAY_DIRECT_PREFIX.length);
+  const slash = rest.indexOf('/');
+  const model = rest.slice(slash + 1);
+  return slash > 0 && model ? { vendor: rest.slice(0, slash), model } : null;
+}
+
 /**
  * Where a ref runs when a client on the user's machine must make the call: a `local/…`
  * ref, or a gateway `direct/<vendor>/<model>` ref whose vendor a runtime serves
@@ -68,14 +119,10 @@ export function canonicalLocalModelRef(ref: string | undefined): string | undefi
  */
 export function clientPinOf(ref: string | undefined): { provider: LocalRuntimeId; model: string } | null {
   const local = parseLocalModelRef(ref);
-  if (local || !ref || !ref.startsWith(GATEWAY_DIRECT_PREFIX)) return local;
-  const rest = ref.slice(GATEWAY_DIRECT_PREFIX.length);
-  const slash = rest.indexOf('/');
-  if (slash <= 0) return null;
-  const vendor = rest.slice(0, slash);
-  const model = rest.slice(slash + 1);
-  const runtime = LOCAL_RUNTIMES.find((r) => r.gatewayVendor === vendor);
-  return runtime && model ? { provider: runtime.id, model } : null;
+  if (local) return local;
+  const direct = parseDirectModelRef(ref);
+  const runtime = direct && LOCAL_RUNTIMES.find((r) => r.gatewayVendor === direct.vendor);
+  return runtime ? { provider: runtime.id, model: direct.model } : null;
 }
 
 /** Whether a ref names a locally-served model (so it must bypass gateway entitlement). */

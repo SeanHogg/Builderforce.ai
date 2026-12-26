@@ -1,4 +1,5 @@
 import { formatErrorMessage } from "../infra/errors.js";
+import { uniqueStringEntries } from "../shared/unique-string-entries.js";
 import { collectProviderApiKeys, isApiKeyRateLimitError } from "./live-auth-keys.js";
 
 type ApiKeyRetryParams = {
@@ -15,32 +16,18 @@ type ExecuteWithApiKeyRotationOptions<T> = {
   onRetry?: (params: ApiKeyRetryParams & { message: string }) => void;
 };
 
-function dedupeApiKeys(raw: string[]): string[] {
-  const seen = new Set<string>();
-  const keys: string[] = [];
-  for (const value of raw) {
-    const apiKey = value.trim();
-    if (!apiKey || seen.has(apiKey)) {
-      continue;
-    }
-    seen.add(apiKey);
-    keys.push(apiKey);
-  }
-  return keys;
-}
-
 export function collectProviderApiKeysForExecution(params: {
   provider: string;
   primaryApiKey?: string;
 }): string[] {
   const { primaryApiKey, provider } = params;
-  return dedupeApiKeys([primaryApiKey?.trim() ?? "", ...collectProviderApiKeys(provider)]);
+  return uniqueStringEntries([primaryApiKey?.trim() ?? "", ...collectProviderApiKeys(provider)]);
 }
 
 export async function executeWithApiKeyRotation<T>(
   params: ExecuteWithApiKeyRotationOptions<T>,
 ): Promise<T> {
-  const keys = dedupeApiKeys(params.apiKeys);
+  const keys = uniqueStringEntries(params.apiKeys);
   if (keys.length === 0) {
     throw new Error(`No API keys configured for provider "${params.provider}".`);
   }

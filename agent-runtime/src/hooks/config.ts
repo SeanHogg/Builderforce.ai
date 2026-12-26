@@ -3,6 +3,7 @@ import {
   evaluateRuntimeRequires,
   hasBinary,
   isConfigPathTruthyWithDefaults,
+  resolveConfigEntry,
   resolveConfigPath,
   resolveRuntimePlatform,
 } from "../shared/config-eval.js";
@@ -25,15 +26,7 @@ export function resolveHookConfig(
   config: BuilderForceAgentsConfig | undefined,
   hookKey: string,
 ): HookConfig | undefined {
-  const hooks = config?.hooks?.internal?.entries;
-  if (!hooks || typeof hooks !== "object") {
-    return undefined;
-  }
-  const entry = (hooks as Record<string, HookConfig | undefined>)[hookKey];
-  if (!entry || typeof entry !== "object") {
-    return undefined;
-  }
-  return entry;
+  return resolveConfigEntry(config?.hooks?.internal?.entries, hookKey);
 }
 
 export function shouldIncludeHook(params: {

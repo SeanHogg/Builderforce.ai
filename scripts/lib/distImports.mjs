@@ -72,6 +72,16 @@ export function bareImports(source) {
 const STATIC_IMPORT = /^[ \t]*(?:import|export)\b[^'";]*?\bfrom[ \t]*(["'])([^"'\n]+)\1|^[ \t]*import[ \t]*(["'])([^"'\n]+)\3/gm;
 
 /**
+ * Every specifier an ESM file imports or re-exports statically, whatever its kind, each once and in source order.
+ *
+ * @param {string} source
+ * @returns {string[]}
+ */
+export function staticImports(source) {
+  return [...new Set([...withoutCommentLines(source).matchAll(STATIC_IMPORT)].map((match) => match[2] ?? match[4]))];
+}
+
+/**
  * The Node builtins a built ESM file imports statically (`fs`, `node:module`, …), sorted.
  * A browser bundler (Next's webpack, Vite) cannot resolve them, so a package that ships into
  * a browser must have none in its ESM output.
@@ -80,12 +90,7 @@ const STATIC_IMPORT = /^[ \t]*(?:import|export)\b[^'";]*?\bfrom[ \t]*(["'])([^"'
  * @returns {string[]}
  */
 export function staticBuiltinImports(source) {
-  const found = new Set();
-  for (const match of withoutCommentLines(source).matchAll(STATIC_IMPORT)) {
-    const specifier = match[2] ?? match[4];
-    if (BUILTINS.has(specifier) || BUILTINS.has(packageNameOf(specifier))) found.add(specifier);
-  }
-  return [...found].sort();
+  return staticImports(source).filter((specifier) => BUILTINS.has(specifier) || BUILTINS.has(packageNameOf(specifier))).sort();
 }
 
 /**

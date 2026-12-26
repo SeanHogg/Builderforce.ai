@@ -3,7 +3,8 @@ import { ruleReadsPath, SCAN_PROFILES, isInertAssetPath, type ScanProfileId } fr
 import { scanManifest } from './rules/manifestRules.js';
 import { TEST_OR_FIXTURE, type Rule } from './rules/rule.js';
 import { actionFor, riskScore, worstAction } from './scoring.js';
-import { BUILT_IN_SIGNATURES, sha256Hex, type SignatureSource } from './signatures.js';
+import { sha256Hex } from './sha256.js';
+import { BUILT_IN_SIGNATURES, type SignatureSource } from './signatures.js';
 import type { FileVerdict, IncompleteReason, ScanFinding, ScanReport, ScanSubject, ThreatCategory } from './types.js';
 
 /** Per-line caps keep the regexes cheap; a secret may sit in a minified bundle (one huge line), so its cap is far larger. */

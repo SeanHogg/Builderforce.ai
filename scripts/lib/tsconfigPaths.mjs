@@ -15,8 +15,9 @@
  */
 import { SKIP_DIRS } from './skipDirs.mjs';
 import { collectSourceFiles } from './collectSourceFiles.mjs';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 
 /**
@@ -76,43 +77,119 @@ function parseConfigFile(file) {
   return parsed;
 }
 
+const isFile = (path) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+
+/** The config a package path names: the `.json` file, or for a directory its manifest's `tsconfig` field, or its `tsconfig.json`. */
+function configAt(path) {
+  const manifest = join(path, 'package.json');
+  const field = isFile(manifest) ? parseConfigFile(manifest).tsconfig : undefined;
+  const named = typeof field === 'string' ? [join(path, field), `${join(path, field)}.json`, join(path, field, 'tsconfig.json')] : [];
+  return [path, `${path}.json`, ...named, join(path, 'tsconfig.json')].find((file) => file.endsWith('.json') && isFile(file));
+}
+
 /**
- * Parse a tsconfig, following `extends` so an inherited `paths` block counts.
+ * The config a package specifier names, looked up from `fromDir` as tsc does: the nearest `node_modules` that has it, through
+ * the package's `exports` when it declares them (Node's own resolver reads those, and like tsc adds no `.json` to an exported
+ * path), else by `configAt`. Undefined: not found. Throws, with `file` and `reason`, for a manifest that cannot be read.
+ */
+function packageConfig(spec, fromDir) {
+  const [, name, rest = ''] = /^((?:@[^/]+\/)?[^/]+)(?:\/(.*))?$/.exec(spec) ?? [];
+  if (!name) return undefined;
+  for (let dir = fromDir; ; dir = dirname(dir)) {
+    const root = join(dir, 'node_modules', name);
+    const manifest = join(root, 'package.json');
+    let found;
+    if (isFile(manifest) && parseConfigFile(manifest).exports) {
+      try {
+        found = createRequire(join(dir, 'tsconfig.json')).resolve(spec);
+      } catch (error) {
+        // The manifest was changed since it was parsed just above, to something Node cannot read.
+        if (error.code === 'ERR_INVALID_PACKAGE_CONFIG') throw Object.assign(error, { file: manifest, reason: error.message });
+        // Not exported, exported wrongly, or exported and not there: not found, which the caller is told.
+        if (!['ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_INVALID_PACKAGE_TARGET', 'MODULE_NOT_FOUND'].includes(error.code)) throw error;
+      }
+    } else {
+      found = configAt(join(root, rest));
+    }
+    if (found?.endsWith('.json')) return realpathSync(found); // what IT extends is looked up from where it really is
+    if (dirname(dir) === dir) return undefined;
+  }
+}
+
+/** Whether an install put `file` there, rather than the repo itself, whose packages `node_modules` links to. */
+const isInstalled = (file) => (existsSync(file) ? realpathSync(file) : file).split(/[\\/]/).includes('node_modules');
+
+/**
+ * The file one `extends` entry names. When there is none: the paths it could be at (`missing`), empty for a package, and
+ * for a package whose manifest is unusable the `reason`: an install may be writing it, which is no fault of the repo's.
+ */
+function resolveExtends(spec, fromDir) {
+  if (typeof spec !== 'string') return { missing: [] };
+  if (!spec.startsWith('.') && !isAbsolute(spec)) {
+    try {
+      return { found: packageConfig(spec, fromDir), missing: [] };
+    } catch (error) {
+      if (!error.file || !isInstalled(error.file)) throw error;
+      return { missing: [], reason: error.message };
+    }
+  }
+  const path = resolve(fromDir, spec);
+  // Without `.json` the name can be a directory's, beside the file that is meant.
+  const candidates = spec.endsWith('.json') ? [path] : [path, `${path}.json`];
+  const found = candidates.find((file) => (file.endsWith('.json') ? existsSync(file) : isFile(file)));
+  return { found, missing: found ? [] : candidates.filter((file) => !existsSync(file)) };
+}
+
+/** One of `unresolvedExtends`, for a message. */
+export function describeUnresolved({ file, spec, reason }) {
+  return `${file} extends ${JSON.stringify(spec)}, which cannot be found${reason ? ` (${reason})` : ''}`;
+}
+
+/**
+ * Parse a tsconfig, following `extends` (a path, a package, or an array of them) so an inherited `paths` block counts.
  *
  * @param {string} file Absolute path to a tsconfig.
- * @param {Set<string>} [seen] Cycle guard, supplied by the recursion.
- * @returns {{ compilerOptions: Record<string, any>, include: string[], exclude: string[] }} Throws what `parseConfigFile`
- *   throws, for this file or a parent.
+ * @returns {{ compilerOptions: Record<string, any>, include: string[], exclude: string[], configFiles: string[],
+ *   missingConfigs: string[], unresolvedExtends: { file: string, spec: unknown, reason?: string }[] }}
+ *   `configFiles`: every config read, `file` first. `missingConfigs`: where an extended path would be, were it there.
+ *   `unresolvedExtends`: each package that was not found, with the config that extends it; `reason`: what is wrong with
+ *   the installed package, when it is there. All absolute.
+ *   Throws what `parseConfigFile` throws, for this file or a parent.
  */
-export function readTsconfig(file, seen = new Set()) {
-  if (seen.has(file)) return { compilerOptions: {}, include: [], exclude: [] };
-  seen.add(file);
+export function readTsconfig(file) {
+  const config = readChain(file, []);
+  return { ...config, configFiles: [...new Set(config.configFiles)], missingConfigs: [...new Set(config.missingConfigs)] };
+}
+
+/** `children`: the configs on the way here, each extending the next. Only they make a cycle; two parents may share a base. */
+function readChain(file, children) {
+  const config = { compilerOptions: {}, include: [], exclude: [], configFiles: [file], missingConfigs: [], unresolvedExtends: [] };
+  if (children.includes(file)) return config;
+  // Later wins: each entry of `extends` over those before it, the config itself over all. `paths` in a child REPLACES the
+  // parent's — tsc merges compilerOptions key by key, not deeply.
+  const apply = ({ compilerOptions, include, exclude }) => {
+    Object.assign(config.compilerOptions, compilerOptions);
+    if (include.length) config.include = include;
+    if (exclude.length) config.exclude = exclude;
+  };
 
   const parsed = parseConfigFile(file);
-  const own = {
-    compilerOptions: parsed.compilerOptions ?? {},
-    include: parsed.include ?? [],
-    exclude: parsed.exclude ?? [],
-  };
-  if (!parsed.extends) return own;
-
-  const parentSpec = String(parsed.extends);
-  const parentPath = parentSpec.startsWith('.')
-    ? resolve(dirname(file), parentSpec.endsWith('.json') ? parentSpec : `${parentSpec}.json`)
-    : null;
-  if (!parentPath || !existsSync(parentPath)) return own;
-
-  // The parent is fully resolved (its own chain already rebased onto ITS dir), so
-  // everything it carries is relative to `dirname(parentPath)`. Rebase it onto the
-  // child's dir before merging: callers resolve against the child's dir only.
-  const parent = rebaseConfig(readTsconfig(parentPath, seen), dirname(parentPath), dirname(file));
-  return {
-    // `paths` in the child REPLACES the parent's — tsc merges compilerOptions
-    // key by key, not deeply. The child's own values are already relative to its dir.
-    compilerOptions: { ...parent.compilerOptions, ...own.compilerOptions },
-    include: own.include.length ? own.include : parent.include,
-    exclude: own.exclude.length ? own.exclude : parent.exclude,
-  };
+  for (const spec of [parsed.extends || []].flat()) {
+    const { found, missing, reason } = resolveExtends(spec, dirname(file));
+    if (!found) {
+      if (missing.length) config.missingConfigs.push(...missing);
+      else config.unresolvedExtends.push({ file, spec, reason });
+      continue;
+    }
+    const parent = readChain(found, [...children, file]);
+    for (const list of ['configFiles', 'missingConfigs', 'unresolvedExtends']) config[list].push(...parent[list]);
+    // The parent is fully resolved (its own chain already rebased onto ITS dir), so
+    // everything it carries is relative to `dirname(found)`. Rebase it onto the
+    // child's dir before merging: callers resolve against the child's dir only.
+    apply(rebaseConfig(parent, dirname(found), dirname(file)));
+  }
+  apply({ compilerOptions: parsed.compilerOptions ?? {}, include: parsed.include ?? [], exclude: parsed.exclude ?? [] });
+  return config;
 }
 
 /** `target` (relative to `fromDir`) re-expressed relative to `toDir`, POSIX-separated, `./`-led when local. */
@@ -285,6 +362,8 @@ export function findTsconfigProjects(repoRoot, { listDir, onUnreadable } = {}) {
       onUnreadable(full, error);
       continue;
     }
+    // Only a broken install is worth a word here: a project whose packages are not installed at all is usual (CI guards).
+    for (const unresolved of config.unresolvedExtends) if (unresolved.reason) console.error(`[tsconfig] ${describeUnresolved(unresolved)}`);
     projects.push({
       file: full,
       relative: relative(repoRoot, full).split('\\').join('/'),

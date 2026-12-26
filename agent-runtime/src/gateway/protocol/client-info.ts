@@ -52,14 +52,19 @@ export type GatewayClientCap = (typeof GATEWAY_CLIENT_CAPS)[keyof typeof GATEWAY
 const GATEWAY_CLIENT_ID_SET = new Set<GatewayClientId>(Object.values(GATEWAY_CLIENT_IDS));
 const GATEWAY_CLIENT_MODE_SET = new Set<GatewayClientMode>(Object.values(GATEWAY_CLIENT_MODES));
 
-export function normalizeGatewayClientId(raw?: string | null): GatewayClientId | undefined {
+function matchKnownValue<T extends string>(
+  raw: string | null | undefined,
+  known: ReadonlySet<T>,
+): T | undefined {
   const normalized = raw?.trim().toLowerCase();
   if (!normalized) {
     return undefined;
   }
-  return GATEWAY_CLIENT_ID_SET.has(normalized as GatewayClientId)
-    ? (normalized as GatewayClientId)
-    : undefined;
+  return known.has(normalized as T) ? (normalized as T) : undefined;
+}
+
+export function normalizeGatewayClientId(raw?: string | null): GatewayClientId | undefined {
+  return matchKnownValue(raw, GATEWAY_CLIENT_ID_SET);
 }
 
 export function normalizeGatewayClientName(raw?: string | null): GatewayClientName | undefined {
@@ -67,13 +72,7 @@ export function normalizeGatewayClientName(raw?: string | null): GatewayClientNa
 }
 
 export function normalizeGatewayClientMode(raw?: string | null): GatewayClientMode | undefined {
-  const normalized = raw?.trim().toLowerCase();
-  if (!normalized) {
-    return undefined;
-  }
-  return GATEWAY_CLIENT_MODE_SET.has(normalized as GatewayClientMode)
-    ? (normalized as GatewayClientMode)
-    : undefined;
+  return matchKnownValue(raw, GATEWAY_CLIENT_MODE_SET);
 }
 
 export function hasGatewayClientCap(
