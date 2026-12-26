@@ -137,7 +137,7 @@ export async function completeTurn(
   // The brief and the sections were made once for this step in `beforeTurn` (the spend hold was sized to them); a turn the kernel
   // hooks did not prepare makes them here.
   const { brief, sections, rendered } = made?.extras ?? await turnExtras(input, state, hooks, pctx, made?.tail);
-  const fields = hooks.model.turnFields?.(mctx);
+  const fields = hooks.model.turnFields?.(mctx, decision);
   const reasoning = hooks.guards.reasoning?.(pctx);
 
   // What the turn asks of the transport: the decision's role, strictness and exclusions, then the

@@ -110,7 +110,7 @@ export async function synthesizeFinal(
   // As in `completeTurn`: the policy's pick (absent on purpose after a pin was released),
   // else - only when no policy spoke - the pin.
   const model = decision ? decision.model : input.policy.pinnedModel;
-  const fields = hooks.model.turnFields?.(pctx);
+  const fields = hooks.model.turnFields?.(pctx, decision);
   const ask: RunMessage = { role: "user", content: closing };
   let completion: ModelCompletion;
   try {

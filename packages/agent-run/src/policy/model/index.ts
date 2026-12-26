@@ -369,13 +369,15 @@ export const modelHook: ModelHook = {
     // A final turn has no tools but keeps the run's role (`PolicyContext.finalTurn`, `turnModel.ts`).
     return turnDecision(ctx.policy, ctx.state.model, ctx.tools.length > 0 || ctx.finalTurn === true, () => replyAsk(ctx));
   },
-  turnFields(ctx) {
-    const ask = nextTurn(ctx.state.model, { hasTools: ctx.tools.length > 0 || ctx.finalTurn === true });
+  turnFields(ctx, decision) {
+    // A standalone caller can ask without a prepared turn. A prepared request must
+    // carry the routing that determined its sampling and spend reservation.
+    const ask = decision?.role ? decision : turnRouting(ctx.state.model, ctx.tools.length > 0 || ctx.finalTurn === true);
     return {
-      role: ask.role,
+      role: ask.role!,
       phase: ctx.state.model.phase,
       ...(ask.strict ? { strict: true } : {}),
-      ...(ask.excludeModels.length > 0 ? { excludeModels: ask.excludeModels } : {}),
+      ...(ask.excludeModels?.length ? { excludeModels: [...ask.excludeModels] } : {}),
       // A stall recovery's one-shot forced tool call, spent by the next request.
       ...(ctx.state.forceToolChoice ? { toolChoice: ctx.state.forceToolChoice } : {}),
       // Sampling is NOT here: it is decided once per turn, on the decision (`turnDecision`), and the request reads it there (N1).
