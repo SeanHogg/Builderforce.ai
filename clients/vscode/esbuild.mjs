@@ -105,7 +105,7 @@ const importMetaUrlShim = {
   define: { "import.meta.url": "__bfImportMetaUrl" },
 };
 
-/** out/THIRD_PARTY_NOTICES: what every bundle and copied file of the VSIX contains (the webview's bundles are not in it yet). */
+/** out/THIRD_PARTY_NOTICES: what these bundles and the copied files contain. The webview writes its own, `media/webview/THIRD_PARTY_NOTICES`. */
 const notices = shippedNotices({ repoRoot });
 
 /** @type {import('esbuild').BuildOptions} */
@@ -503,6 +503,7 @@ function copyTeachHelper() {
     fs.copyFileSync(from, path.join("out", t.out));
     copied++;
   }
+  if (copied) notices.addTeachHelper();
   if (!copied) console.warn("[esbuild] no Teach helper vendored: self-directed agents will report unsupported.");
 }
 

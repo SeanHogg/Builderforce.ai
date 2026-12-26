@@ -109,8 +109,8 @@ const diagramPeerAliases = {
   ...(fs.existsSync(nodeModule('mermaid')) ? { mermaid: nodeModule('mermaid') } : {}),
 };
 
-/** The notices of everything the five bundles contain (`package.mjs` refuses a zip without them). */
-const notices = bundleNotices({ product: 'Rovr', workingDir: process.cwd(), elsewhere: { '@seanhogg/bfi-web': 'bfi/THIRD_PARTY_NOTICES' } });
+/** The notices of what the five bundles contain (`package.mjs` refuses a zip without them). `rovr-virtual` is our own message catalogs. */
+const notices = bundleNotices({ product: 'Rovr', workingDir: process.cwd(), elsewhere: { '@seanhogg/bfi-web': 'bfi/THIRD_PARTY_NOTICES' }, ownNamespaces: ['rovr-virtual'] });
 
 const shared = {
   bundle: true,

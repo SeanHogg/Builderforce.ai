@@ -43,5 +43,10 @@ if (missing.length) {
   console.error(`[rovr] dist/extension lacks ${missing.join(', ')} — every copy must carry the licence notices; run \`node build.mjs --production\` again.`);
   process.exit(1);
 }
+// The panel bundles agent-loop's reasoning parser and brain-ui, which are ported from OpenClaw in part.
+if (!files[NOTICES_FILE].toString().includes('OpenClaw')) {
+  console.error(`[rovr] ${NOTICES_FILE} does not name OpenClaw, and the panel contains code ported from it.`);
+  process.exit(1);
+}
 fs.writeFileSync(target, zipSync(files, { level: 9 }));
 console.log(`[rovr] packaged ${path.relative(here, target)}`);

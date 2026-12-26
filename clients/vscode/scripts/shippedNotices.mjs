@@ -21,6 +21,8 @@ export function shippedNotices({ repoRoot }) {
     watched: (build) => ({ ...build, plugins: [...(build.plugins ?? []), notices.plugin] }),
     /** The grammar files copied from where they are installed. */
     addGrammars: (files, codePackage) => addGrammars(notices, files, codePackage),
+    /** A Rust binary of the inference repository: its crates are listed with the engine's (`(bf-teach-helper)`). */
+    addTeachHelper: () => notices.addElsewhere({ name: "bf-teach-helper", file: engine, source: path.join(repoRoot, "packages/bfi-node/THIRD_PARTY_NOTICES") }),
     /** Its packages ship whole, each with its own licence file; the ones without are named here. */
     addAnalyzers(nodeModules) {
       for (const { name, version } of installedWithoutLicence(nodeModules)) {

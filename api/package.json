@@ -11,6 +11,7 @@
     "db:copy-run-telemetry": "node scripts/copy-run-telemetry.mjs",
     "deploy": "npm run db:migrate && npm run deploy:worker",
     "build:session-plugin": "node session-container/buildPlugin.mjs",
+    "build:worker-inputs": "npm run gen:container && npm run build:session-plugin",
     "deploy:worker": "npm run gen:container && npm run build:session-plugin && wrangler deploy",
     "secrets:from-env": "node scripts/set-secrets-from-env.mjs",
     "db:generate": "drizzle-kit generate",

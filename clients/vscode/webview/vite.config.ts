@@ -10,6 +10,8 @@ import { PINNED_INSTALL_PACKAGES, frontendSourceAlias, pinnedInstallVitePlugin, 
 // The SAME hash the extension host stamps (see esbuild.mjs), so the two ids are
 // comparable rather than merely both present.
 import { computeBuildId } from '../buildId.mjs';
+import { bundleNotices, NOTICES_FILE } from '../../../scripts/lib/bundleNotices.mjs';
+import { collectInputs, writeNotices } from '../../../scripts/lib/rollupInputs.mjs';
 // Records what this build read, so an unchanged tree skips the next one (`buildInputs.mjs`).
 import { inlinedVersionFiles } from './buildInputs.mjs';
 import { buildInputsStamp, collectWorkerInputs } from './buildInputsStamp';
@@ -221,6 +223,14 @@ function entryKeepsShellNames(): Plugin {
   };
 }
 
+/** The notices of what the page and its workers contain, written beside them. The engine's own ship in `out/bfi/`. */
+const OUT_DIR = path.resolve(HERE, '../media/webview');
+const notices = bundleNotices({
+  product: "The BuilderForce extension's webview",
+  workingDir: HERE,
+  elsewhere: { '@seanhogg/bfi-web': 'out/bfi/THIRD_PARTY_NOTICES' },
+});
+
 /** Computed once: the id `define`d into the bundle is the id the build-inputs stamp vouches for. */
 const WEBVIEW_BUILD_ID = computeBuildId(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -245,7 +255,7 @@ export default defineConfig({
     'process.env.NEXT_PUBLIC_AUTH_API_URL': JSON.stringify(process.env.BF_API_URL || 'https://api.builderforce.ai'),
     'process.env.NEXT_PUBLIC_APP_URL': JSON.stringify('https://builderforce.ai'),
   },
-  plugins: [react(), pinnedInstallVitePlugin(INSTALL_DIR, WEBVIEW_PINNED_PACKAGES), knowledgeViewPeers(), canvasMessages(), dropWasmAssets(), entryKeepsShellNames(), buildInputsStamp(WEBVIEW_BUILD_ID)],
+  plugins: [react(), pinnedInstallVitePlugin(INSTALL_DIR, WEBVIEW_PINNED_PACKAGES), knowledgeViewPeers(), canvasMessages(), dropWasmAssets(), entryKeepsShellNames(), writeNotices(notices, path.join(OUT_DIR, NOTICES_FILE)), buildInputsStamp(WEBVIEW_BUILD_ID)],
   root: HERE,
   base: './',
   resolve: {
@@ -292,9 +302,9 @@ export default defineConfig({
   // (the Mamba worker) code-split through dynamic imports, which Vite's default IIFE
   // worker output cannot hold.
   // Top-level `plugins` reach worker bundles only in dev, so the memory pin is listed again.
-  worker: { format: 'es', plugins: () => [pinnedInstallVitePlugin(INSTALL_DIR, WEBVIEW_PINNED_PACKAGES), collectWorkerInputs()] },
+  worker: { format: 'es', plugins: () => [pinnedInstallVitePlugin(INSTALL_DIR, WEBVIEW_PINNED_PACKAGES), collectWorkerInputs(), collectInputs(notices.addMetafile)] },
   build: {
-    outDir: path.resolve(HERE, '../media/webview'),
+    outDir: OUT_DIR,
     // The webview runs in VS Code's own (current) Chromium, so nothing needs lowering to
     // Vite's default browser floor — and esbuild ≥0.28 refuses to lower some destructuring
     // (the Mamba worker's `const [a, b] = await …`) to it, failing the worker build.

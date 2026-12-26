@@ -44,13 +44,15 @@ test('a vite build writes its notices once the bundle is written', () => {
 test('regression: the runtime\'s builds reach the notice step, and none recorded is an error', () => {
   const cache = join(dir, 'cache');
   assert.throws(() => recordedInputs(cache), /run tsdown first/);
-  const run = (names) => {
-    const plugin = recordInputs(cache);
+  const run = (names, expected = names.length) => {
+    const plugin = recordInputs(expected, cache);
     for (const name of names) plugin.generateBundle.call({}, {}, { [name]: chunk({ [at(name)]: 1 }) });
     return recordedInputs(cache).flatMap(({ outputs }) => Object.keys(outputs)).sort();
   };
   assert.deepEqual(run(['a.js', 'b.js', 'c.js']), ['a.js', 'b.js', 'c.js']);
   assert.deepEqual(run(['a.js']), ['a.js']);
+  // regression: one recorded bundle of nine was enough.
+  assert.throws(() => run(['a.js'], 2), /1 bundles are recorded in .*, and tsdown\.config\.ts has 2 configs/);
 });
 
 const repo = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -65,7 +67,7 @@ test('regression: the runtime and its control UI write their notices, and the pa
     const at = steps.findIndex((step) => step.endsWith(copy));
     assert.ok(at >= 0 && at < notices, copy);
   }
-  assert.match(repo('agent-runtime/tsdown.config.ts'), /plugins: \[[^\]]*recordInputs\(\)\]/);
+  assert.match(repo('agent-runtime/tsdown.config.ts'), /recordInputs\(configs\.length\);[\s\S]*defineConfig\(configs\.map\(.*plugins: \[base\.plugins, record\]/);
   assert.match(repo('agent-runtime/ui/vite.config.ts'), /plugins: \[writeNotices\(/);
   for (const file of ['dist/THIRD_PARTY_NOTICES', 'dist/control-ui/THIRD_PARTY_NOTICES']) {
     assert.ok(repo('agent-runtime/scripts/release-check.ts').includes(`"${file}"`), file);

@@ -27,8 +27,7 @@ const base = {
   // from a declaration file. jsonc-parser's UMD `main` leaves unbundled relative requires (see its plugin).
   // The same tsconfig-paths-first rule parsed web-tree-sitter.d.ts as code once its path named a real
   // `.d.ts` ("Getters and setters must have an implementation"): `declarationPathRuntime` covers every such path.
-  // `recordInputs`: what each bundle contains, for dist/THIRD_PARTY_NOTICES (scripts/write-third-party-notices.ts).
-  plugins: [memoryBundleResolve(), jsoncParserEsmResolve, declarationPathRuntime, recordInputs()],
+  plugins: [memoryBundleResolve(), jsoncParserEsmResolve, declarationPathRuntime],
   // Compress syntax and strip whitespace for a smaller dist footprint, but never
   // mangle, so identifier names survive for stack traces, plugin discovery, and
   // dynamic property access at runtime. (Rolldown's shape — the esbuild-style
@@ -43,7 +42,7 @@ const base = {
   inlineOnly: false,
 } satisfies UserConfig;
 
-export default defineConfig([
+const configs: UserConfig[] = [
   { ...base, entry: "src/index.ts" },
   { ...base, entry: "src/entry.ts" },
   { ...base, entry: "src/agents/builderforcellm-local-worker.ts" },
@@ -54,4 +53,9 @@ export default defineConfig([
   { ...base, entry: "src/plugin-sdk/account-id.ts", outDir: "dist/plugin-sdk" },
   { ...base, entry: "src/extensionAPI.ts" },
   { ...base, entry: ["src/hooks/bundled/*/handler.ts", "src/hooks/llm-slug-generator.ts"] },
-]);
+];
+
+// What each bundle contains, for dist/THIRD_PARTY_NOTICES (scripts/write-third-party-notices.ts).
+const record = recordInputs(configs.length);
+
+export default defineConfig(configs.map((config) => ({ ...config, plugins: [base.plugins, record] })));
