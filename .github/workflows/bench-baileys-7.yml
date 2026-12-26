@@ -1,0 +1,130 @@
+# NOT FOR MAIN: checks the branch bench/baileys-7 only. Drop this commit before landing the branch.
+# No secrets, no publish, no deploy: the runtime's own verify and package jobs, called with publish off, and a test build
+# of the CLI as a zip on the run page, which the last job installs and starts on Windows.
+name: Bench baileys 7
+
+on:
+  push:
+    branches: [bench/baileys-7]
+
+concurrency:
+  group: bench-baileys-7
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    name: Repo guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test .github/scripts/release-workflow.test.mjs .github/scripts/affected-builds.test.mjs scripts/lib/copyleftDependencies.test.mjs scripts/lib/installableTarball.test.mjs scripts/lib/pnpmLockfile.test.mjs scripts/lib/licenseFiles.test.mjs
+      - run: node scripts/check-single-workspace.mjs
+      - run: node scripts/check-license-files.mjs
+
+  runtime:
+    name: Agent runtime
+    uses: ./.github/workflows/agent-release.yml
+    # The called workflow asks for id-token at its top level; only its publish steps use it, and they are off.
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      publish: false
+
+  test-build:
+    name: WhatsApp test build
+    needs: [guards, runtime]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: ./.github/actions/pnpm-install
+        with:
+          cache-scope: package-agents
+          filters: agent-runtime/**
+      - run: pnpm build && pnpm ui:build
+        working-directory: agent-runtime
+        env:
+          BUILDERFORCE_AGENTS_A2UI_SKIP_MISSING: "1"
+      - name: Put the packed CLI into the kit
+        working-directory: agent-runtime
+        run: |
+          kit="$GITHUB_WORKSPACE/.github/bench-whatsapp-test"
+          pnpm --config.ignore-scripts=true pack --pack-destination "$RUNNER_TEMP" >/dev/null
+          mv "$RUNNER_TEMP"/*.tgz "$kit/builderforce-agents.tgz"
+          ls -l "$kit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bf-whatsapp-test
+          path: .github/bench-whatsapp-test/
+          include-hidden-files: false
+          retention-days: 14
+          if-no-files-found: error
+
+  test-build-windows:
+    name: Test build starts on Windows
+    needs: test-build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: bf-whatsapp-test
+          path: C:\bf wa test
+      - uses: actions/download-artifact@v4
+        with:
+          name: bf-whatsapp-test
+          path: C:\bf-second
+      - name: It refuses to start before a number is entered, and makes its own token
+        run: |
+          foreach ($dir in 'C:\bf wa test', 'C:\bf-second') {
+            if (Test-Path "$dir\data") { throw "$dir ships a data folder" }
+            $said = & "$dir\bf-test.cmd" gateway 2>&1 | Out-String
+            if ($LASTEXITCODE -eq 0 -or $said -notmatch 'Nobody may write') { throw "not refused: $said" }
+          }
+          $tokens = 'C:\bf wa test', 'C:\bf-second' | ForEach-Object { (Get-Content "$_\data\builderforce.json" | ConvertFrom-Json).gateway.auth.token }
+          if ($tokens[0].Length -ne 48 -or $tokens[0] -eq $tokens[1]) { throw 'the token is not made per folder' }
+          exit 0
+      - name: Install and start
+        run: |
+          Set-Location 'C:\bf wa test'
+          .\bf-test.cmd --version
+          if ($LASTEXITCODE -ne 0) { throw 'the CLI does not start' }
+          .\bf-test.cmd number +15550001111
+          $gateway = Start-Process -PassThru -FilePath "$env:ComSpec" -ArgumentList '/c', 'bf-test.cmd gateway > gateway.log 2>&1'
+          $up = $false
+          foreach ($i in 1..90) {
+            Start-Sleep 2
+            if (Get-NetTCPConnection -LocalPort 19789 -State Listen -ErrorAction SilentlyContinue) { $up = $true; break }
+            if ($gateway.HasExited) { break }
+          }
+          Start-Sleep 5
+          Get-Content gateway.log
+          if (-not $up) { throw 'the gateway does not listen on 19789' }
+          $status = .\bf-test.cmd channels status 2>&1 | Out-String
+          $status
+          if ($status -notmatch 'WhatsApp') { throw 'the WhatsApp channel is not loaded' }
+          taskkill /PID $gateway.Id /T /F | Out-Null
+          Get-ChildItem data -Recurse -Depth 2 | Select-Object FullName
+          $outside = Get-ChildItem $HOME -Force -Filter '.builderforce*'
+          if ($outside) { throw "it wrote outside its folder: $outside" }
+          exit 0
