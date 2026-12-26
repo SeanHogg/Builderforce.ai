@@ -37,7 +37,6 @@ async function openingStatements(prompt: BenchPrompt): Promise<Record<string, st
   }) as typeof pg.query);
   const run = await cloudBenchDriver(benchDatabase).start(prompt, scriptedBenchModel(), new AbortController().signal);
   expect(run.error).toBeUndefined();
-  (await import('node:fs')).appendFileSync('C:/tmp/bf-verify-080/baseline.txt', JSON.stringify(sent, (key, value) => Array.isArray(value) ? value.map(sql => sql.split(' from ')[1]?.split(' ')[0] ?? 'other') : value) + '\n');
   return sent;
 }
 
