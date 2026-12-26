@@ -3,16 +3,19 @@
  * package folders in, text out, in one order whatever order they come in. It only reports what it cannot settle (a licence
  * nobody accepted, a package without a licence file, a text whose version moved); `noticeChoices.mjs` holds the decisions.
  */
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { ACCEPTED, CHOICES, CONTAINED, SUPPLIED, VENDORED } from './noticeChoices.mjs';
 import { foldLineEndings, textSha256 } from './textHash.mjs';
 
 const LICENSE_FILE = /^(licen[cs]e|copying|copyright|unlicense|notice|third.?party)/i;
 const THIRD_PARTY_FILE = /^(notice|third.?party)/i;
+const LICENSE_DIR = /^licen[cs]es?$/i;
 const CODE_FILE = /\.([cm]?[jt]sx?|json|map|css|html)$/i;
+const GPL_TEXT = /GNU (AFFERO |LESSER )?GENERAL PUBLIC LICENSE/i;
 /** Our own packages: their LICENSE is ours, so only the notices of what they contain count. */
 const OWN = /^@(seanhogg|builderforce)\//;
+export const isOwnPackage = (name) => OWN.test(name);
 const RULE = '-'.repeat(78);
 
 const TEXTS_DIR = new URL('./noticeTexts/', import.meta.url);
@@ -20,7 +23,18 @@ const readSupplied = (file) => readFileSync(new URL(file, TEXTS_DIR), 'utf8');
 
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /** Only line endings and blank lines around a text are touched. */
-const tidy = (text) => foldLineEndings(text).replace(/^(?:[ \t]*\n)+|\s+$/g, '');
+export const tidy = (text) => foldLineEndings(text).replace(/^(?:[ \t]*\n)+|\s+$/g, '');
+
+/** The files of a package folder that carry a licence or a notice, also those in a LICENSES folder. */
+function legalFiles(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    if (LICENSE_DIR.test(name) && statSync(join(dir, name)).isDirectory()) return readdirSync(join(dir, name)).map((file) => `${name}/${file}`).filter((file) => statSync(join(dir, file)).isFile());
+    return LICENSE_FILE.test(name) && statSync(join(dir, name)).isFile() ? [name] : [];
+  }).filter((name) => !CODE_FILE.test(name)).sort(byText);
+}
+
+/** Those of them that are the package's licence: a NOTICE, a list of others' licences or an empty file is none. */
+const licenceFiles = (dir, names) => names.filter((name) => !THIRD_PARTY_FILE.test(basename(name)) && tidy(readFileSync(join(dir, name), 'utf8')) !== '');
 
 /** The licence a manifest declares, as one expression; `null` for none. The old forms are an object and a list. */
 export function declaredLicence({ license, licenses }) {
@@ -65,11 +79,11 @@ export function packageNotice(dir, { choices = CHOICES, supplied = SUPPLIED, acc
   const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   const { name, version } = manifest;
   const label = `${name} ${version}`;
-  const own = OWN.test(name);
+  const own = isOwnPackage(name);
   const choice = choices.find((entry) => entry.name === name);
-  const names = readdirSync(dir).filter((file) => (own ? THIRD_PARTY_FILE : LICENSE_FILE).test(file) && !CODE_FILE.test(file) && !choice?.omit?.includes(file)).sort(byText);
-  const notice = { name, version, url: repositoryUrl(manifest), remarks: [], texts: names.map((file) => tidy(readFileSync(join(dir, file), 'utf8'))) };
-  if (own) return { notice: names.length > 0 ? notice : null, problems: [] };
+  const names = legalFiles(dir).filter((file) => (!own || THIRD_PARTY_FILE.test(file)) && !choice?.omit?.includes(file));
+  const notice = { name, version, url: repositoryUrl(manifest), remarks: [], texts: names.map((file) => tidy(readFileSync(join(dir, file), 'utf8'))).filter(Boolean) };
+  if (own) return { notice: notice.texts.length > 0 ? notice : null, problems: [] };
 
   const problems = [];
   const expression = declaredLicence(manifest);
@@ -80,14 +94,19 @@ export function packageNotice(dir, { choices = CHOICES, supplied = SUPPLIED, acc
   } else if (expression === null || !isAccepted(expression, accepted)) {
     problems.push(`${label} declares ${expression ?? 'no licence'}, which nobody accepted: ask, then add it to scripts/lib/noticeChoices.mjs`);
   }
-  if (names.length === 0) {
+  const licences = licenceFiles(dir, names);
+  // What a manifest says and what the licence file is can differ: libsignal 6 would pass as MIT with a GPL text.
+  if (!choice && expression !== null && !/GPL/.test(expression) && licences.some((file) => GPL_TEXT.test(readFileSync(join(dir, file), 'utf8')))) {
+    problems.push(`${label} declares ${expression}, and its licence file is or contains a GNU licence: ask, then add it to CHOICES in scripts/lib/noticeChoices.mjs`);
+  }
+  if (licences.length === 0) {
     const versions = supplied.filter((candidate) => candidate.name === name);
     const entry = versions.find((candidate) => candidate.version === version);
     if (versions.length === 0) problems.push(`${label} carries no licence file: add its upstream text to SUPPLIED in scripts/lib/noticeChoices.mjs`);
     else if (!entry) problems.push(`${label} carries no licence file, and SUPPLIED in scripts/lib/noticeChoices.mjs has the text of ${versions.map((known) => known.version).join(' and ')}: compare it again`);
     else {
       const loaded = suppliedTexts(entry, read);
-      notice.texts = loaded.texts;
+      notice.texts = [...loaded.texts, ...notice.texts];
       problems.push(...loaded.problems);
       if (entry.declared && entry.declared.expression !== expression) problems.push(`${label} declares ${expression ?? 'no licence'}; SUPPLIED in scripts/lib/noticeChoices.mjs was decided for ${entry.declared.expression}`);
       notice.remarks.push(suppliedRemark(entry));
@@ -141,7 +160,7 @@ export function installedWithoutLicence(nodeModules) {
     if (entry.name.startsWith('@')) { lacking.push(...installedWithoutLicence(dir)); continue; }
     const files = readdirSync(dir);
     if (files.includes('node_modules')) lacking.push(...installedWithoutLicence(join(dir, 'node_modules')));
-    if (!files.includes('package.json') || files.some((file) => LICENSE_FILE.test(file) && !CODE_FILE.test(file))) continue;
+    if (!files.includes('package.json') || licenceFiles(dir, legalFiles(dir)).length > 0) continue;
     const { name, version } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     lacking.push({ name, version });
   }

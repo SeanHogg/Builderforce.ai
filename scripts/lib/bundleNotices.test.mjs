@@ -87,6 +87,39 @@ test('regression: the build fails naming every package it cannot settle', () => 
   assert.throws(() => run(['packages/lost/dist/index.js']), /gone[\\/]index\.js, which is not installed/);
 });
 
+test('regression: a module the package\'s browser field switches off is nothing, and any other unknown input stops by name', () => {
+  // regression: esbuild's `(disabled):` inputs ended in a bare ENOENT.
+  const inputs = ['node_modules/dep/index.js', '(disabled):node_modules/dep/node.js', '<define:process.env>', 'ours:catalog'];
+  assert.deepEqual([...noticedPackages(run(inputs, undefined, { ownNamespaces: ['ours'] }))], ['dep']);
+  assert.throws(() => run(inputs), /ours:catalog is bundled and is no file/);
+  assert.throws(() => run(['node_modules/dep/absent.js']), /node_modules\/dep\/absent\.js is bundled and is no file/);
+});
+
+test('regression: what the build cannot look into is printed, and an unread source stops it', () => {
+  const lines = [];
+  const log = console.log;
+  console.log = (line) => lines.push(line);
+  try { run(['node_modules/dep/index.js']); } finally { console.log = log; }
+  assert.match(lines.join('\n'), /without a usable source map:\n {2}dep$/m);
+  library('node_modules/odd', 'odd', '1.0.0', { 'index.js.map': { sources: ['../../../elsewhere/x.ts'] } });
+  assert.throws(() => run(['node_modules/odd/index.js']), /odd: \.\.\/\.\.\/\.\.\/elsewhere\/x\.ts names no package/);
+});
+
+test('regression: a prebuilt file of ours without a source map or notices stops the build', () => {
+  put('packages/opaque/package.json', { name: '@seanhogg/opaque', version: '1.0.0' });
+  put('packages/opaque/dist/index.js', '');
+  assert.throws(() => run(['packages/opaque/dist/index.js']), /@seanhogg\/opaque 1\.0\.0 carries no THIRD_PARTY_NOTICES/);
+  library('node_modules/@seanhogg/installed', '@seanhogg/installed', '1.0.0');
+  assert.throws(() => run(['node_modules/@seanhogg/installed/index.js']), /@seanhogg\/installed 1\.0\.0 carries no THIRD_PARTY_NOTICES/);
+});
+
+test('regression: a part whose notices are another file is named only when that file covers it', () => {
+  const source = join(root, 'engine-notices');
+  put('engine-notices', 'cocoa 0.25.0 MIT (helper)');
+  assert.match(run([], (collector) => collector.addElsewhere({ name: 'helper', file: 'out/NOTICES', source })), /^helper: its notices are in out\/NOTICES\.$/m);
+  assert.throws(() => run([], (collector) => collector.addElsewhere({ name: 'gone', file: 'out/NOTICES', source })), /engine-notices does not name gone/);
+});
+
 const repo = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));

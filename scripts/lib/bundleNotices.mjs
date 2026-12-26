@@ -2,13 +2,17 @@
  * Writes THIRD_PARTY_NOTICES beside a set of esbuild bundles: ONE collector per shipped artefact, whose `plugin` goes into
  * every build of it. What was bundled comes from the metafiles, never from a list; `packageNotices.mjs` makes the text.
  *
- * Not seen: code a package copied into its own sources, and what a package pre-bundled without a source map.
+ * Not seen: code a package copied into its own sources, and what a package pre-bundled without a source map. The build
+ * prints the packages without one.
  */
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleContents } from './bundledPackages.mjs';
-import { containedNotices, packageNotice, renderNotices } from './packageNotices.mjs';
+import { fileInputs } from './bundleInputs.mjs';
+import { UNREAD_SOURCES } from './noticeChoices.mjs';
+import { ownContents } from './ownPackages.mjs';
+import { containedNotices, isOwnPackage, packageNotice, renderNotices } from './packageNotices.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const NOTICES_FILE = 'THIRD_PARTY_NOTICES';
@@ -16,22 +20,27 @@ export const NOTICES_FILE = 'THIRD_PARTY_NOTICES';
 /** The files in packages/ that the root notice lists as ported (`- agent-loop/src/reasoning.ts (in part)`), from the repo root. */
 export const portedFiles = (notice) => [...notice.matchAll(/^- (\S+)/gm)].map(([, file]) => `packages/${file}`);
 
+/** A built file of a linked package: without a source map only the package can say what is inside. */
+const PREBUILT = /[\\/]dist[\\/].*\.[cm]?js$/;
+
 /** The bundled files that belong to this repository, as real paths: also the sources its own built packages were made of. */
 function workspaceFiles(metafiles, workingDir, repoRoot) {
   const files = new Set();
   const outputs = {};
   const lost = new Set();
+  const opaque = new Set();
   const inDependency = (path) => path.replaceAll('\\', '/').includes('/node_modules/');
   for (const metafile of metafiles) {
     for (const { inputs } of Object.values(metafile.outputs)) {
-      for (const [input, { bytesInOutput }] of Object.entries(inputs)) {
-        const path = resolve(workingDir, input);
-        if (bytesInOutput === 0 || !existsSync(path)) continue;
-        const file = realpathSync(path);
+      for (const input of Object.keys(inputs)) {
+        const file = realpathSync(resolve(workingDir, input));
         if (inDependency(file) || files.has(file)) continue;
         files.add(file);
         // A linked package's dist (packages/brain-ui) is a bundle itself: its map names what went into it.
-        if (!existsSync(`${file}.map`)) continue;
+        if (!existsSync(`${file}.map`)) {
+          if (PREBUILT.test(file)) opaque.add(packageRoot(file));
+          continue;
+        }
         const sources = (JSON.parse(readFileSync(`${file}.map`, 'utf8')).sources ?? []).map((source) => resolve(dirname(file), source));
         for (const source of sources) if (inDependency(source) && !existsSync(source)) lost.add(`${relative(repoRoot, file)} contains ${source}, which is not installed, so its licence was not found`);
         outputs[file] = { inputs: Object.fromEntries(sources.filter((source) => existsSync(source)).map((source) => [source, { bytesInOutput: 1 }])) };
@@ -40,7 +49,7 @@ function workspaceFiles(metafiles, workingDir, repoRoot) {
   }
   const inner = Object.values(outputs).flatMap(({ inputs }) => Object.keys(inputs));
   for (const source of inner) if (!inDependency(source)) files.add(source);
-  return { files: [...files], built: { outputs }, lost: [...lost] };
+  return { files: [...files], built: { outputs }, lost: [...lost], opaque: [...opaque].map((dir) => dir.replaceAll('\\', '/')) };
 }
 
 /** The nearest directory above `file` with a package.json. */
@@ -54,36 +63,47 @@ function packageRoot(file) {
  * @param {string} options.product     What the notices are of, for their first line.
  * @param {string} [options.workingDir]  What the metafiles' paths are relative to.
  * @param {Record<string, string>} [options.elsewhere]  Our packages whose notices the artefact ships as another file → that file.
+ * @param {string[]} [options.ownNamespaces]  The namespaces of our own esbuild plugins that make modules (`fileInputs`).
  * @param {string} [options.repoRoot]
  */
-export function bundleNotices({ product, workingDir = process.cwd(), elsewhere = {}, repoRoot = REPO_ROOT }) {
+export function bundleNotices({ product, workingDir = process.cwd(), elsewhere = {}, ownNamespaces = [], repoRoot = REPO_ROOT }) {
   const metafiles = [];
   const folders = new Set();
-  const extra = { notices: [], problems: [] };
+  const extra = { notices: [], problems: [], separate: [] };
 
   function text() {
-    const outputs = metafiles.flatMap((metafile) => Object.values(metafile.outputs));
-    const { files, built, lost } = workspaceFiles(metafiles, workingDir, repoRoot);
-    const { installs, absent, unrecognised } = bundleContents({ outputs: { ...outputs, ...built.outputs } }, workingDir);
+    const inputs = metafiles.map((metafile) => fileInputs(metafile, workingDir, ownNamespaces));
+    const outputs = inputs.flatMap(({ metafile }) => Object.values(metafile.outputs));
+    const { files, built, lost, opaque } = workspaceFiles(inputs.map(({ metafile }) => metafile), workingDir, repoRoot);
+    const { installs, absent, unmapped, unrecognised } = bundleContents({ outputs: { ...outputs, ...built.outputs } }, workingDir);
     const roots = new Set(files.map(packageRoot).filter((dir) => dir !== null && existsSync(join(dir, NOTICES_FILE))).map((dir) => dir.replaceAll('\\', '/')));
-    const results = [...new Set([...installs.keys(), ...roots, ...folders])].map((dir) => packageNotice(dir));
+    const results = [...new Set([...installs.keys(), ...roots, ...opaque, ...folders])].map((dir) => {
+      const { name } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+      const result = packageNotice(dir);
+      if (result.notice !== null || !isOwnPackage(name) || Object.hasOwn(elsewhere, name)) return result;
+      return { notice: null, inner: ownContents(dir, { unmapped: opaque.includes(dir) ? [...unmapped, name] : unmapped, unrecognised }) };
+    });
+    const inner = results.flatMap((result) => result.inner ?? []);
+    const unread = unrecognised.filter((source) => !UNREAD_SOURCES.some(({ name, prefix }) => source.startsWith(`${name}: ${prefix}`)));
     const named = results.flatMap(({ notice }) => notice ?? []);
     const contained = containedNotices(named);
     const problems = [
-      ...extra.problems, ...contained.problems, ...lost, ...results.flatMap((result) => result.problems),
+      ...inputs.flatMap((read) => read.problems), ...extra.problems, ...contained.problems, ...lost,
+      ...results.flatMap((result) => result.problems ?? []), ...inner.flatMap((part) => part.problems),
+      ...unread.map((source) => `${source} names no package: read what it is, then add it to UNREAD_SOURCES in scripts/lib/noticeChoices.mjs`),
       ...[...absent].map(([name, parent]) => `${name} is inside ${parent} but not installed, so its licence was not found`),
     ];
     if (problems.length > 0) throw new Error(`Third-party notices of ${product}:\n  ${[...new Set(problems)].sort().join('\n  ')}`);
 
     const separate = named.filter(({ name }) => Object.hasOwn(elsewhere, name)).map(({ name }) => `\n${name}: its notices are in ${elsewhere[name]}.`);
-    const notices = [...extra.notices, ...contained.notices, ...named.filter(({ name }) => !Object.hasOwn(elsewhere, name))];
+    const notices = [...extra.notices, ...inner.flatMap((part) => part.notices), ...contained.notices, ...named.filter(({ name }) => !Object.hasOwn(elsewhere, name))];
     const rootNotice = readFileSync(join(repoRoot, NOTICES_FILE), 'utf8').replaceAll('\r\n', '\n').trim();
     const ported = new Set(portedFiles(rootNotice));
     if (files.some((file) => ported.has(relative(repoRoot, file).replaceAll('\\', '/')))) {
       notices.push({ name: 'Code ported from OpenClaw', version: null, url: 'https://github.com/openclaw/openclaw', remarks: [], texts: [rootNotice] });
     }
-    const intro = `Third-party notices\n===================\n\n${product} contains the software below. Each part keeps its own copyright notice and licence, reproduced here in\nfull. Our own licence is in LICENSE.${[...new Set(separate)].sort().join('')}`;
-    return { text: renderNotices(intro, notices), count: notices.length, unrecognised };
+    const intro = `Third-party notices\n===================\n\n${product} contains the software below. Each part keeps its own copyright notice and licence, reproduced here in\nfull. Our own licence is in LICENSE.${[...new Set([...separate, ...extra.separate])].sort().join('')}`;
+    return { text: renderNotices(intro, notices), count: notices.length, unmapped: unmapped.filter((name) => !isOwnPackage(name)) };
   }
 
   return {
@@ -101,14 +121,18 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
     addCopied: (file) => { folders.add(packageRoot(realpathSync(file)).replaceAll('\\', '/')); },
     /** Notices of what is no package (`grammarNotices`). */
     add: ({ notices, problems = [] }) => { extra.notices.push(...notices); extra.problems.push(...problems); },
+    /** A part that is no package, whose notices the artefact ships as `file`, copied from `source`: that text must name it. */
+    addElsewhere({ name, file, source }) {
+      if (!readFileSync(source, 'utf8').includes(name)) extra.problems.push(`${relative(repoRoot, source)} does not name ${name}`);
+      extra.separate.push(`\n${name}: its notices are in ${file}.`);
+    },
     /** After the last build. Throws, naming every package, when a licence is missing or undecided. */
     write(file) {
       const start = performance.now();
       const result = text();
       writeFileSync(file, result.text);
       console.log(`[notices] ${product}: ${result.count} notices, ${(Buffer.byteLength(result.text) / 1024).toFixed(0)} KiB, ${(performance.now() - start).toFixed(0)} ms → ${file}`);
-      // Nothing to look a licence up by: a person has to read these.
-      if (result.unrecognised.length > 0) console.warn(`[notices] ${product}: sources that name no package:\n  ${result.unrecognised.join('\n  ')}`);
+      if (result.unmapped.length > 0) console.log(`[notices] ${product}: nothing inside these was looked for, they have files without a usable source map:\n  ${result.unmapped.join(', ')}`);
     },
   };
 }

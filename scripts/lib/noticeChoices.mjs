@@ -198,6 +198,16 @@ export const SUPPLIED = [
 ];
 
 /**
+ * Source map entries outside their package that name no package, read by a person: the package's own sources, which lie
+ * outside its published folder in its repository. Any other one stops the build.
+ *
+ * @type {Array<{ name: string, prefix: string }>}
+ */
+export const UNREAD_SOURCES = [
+  { name: 'drizzle-orm', prefix: '../../../src/' },
+];
+
+/**
  * What a package carries inside its own files without a source map or a word about it → the version of the package this
  * was read in. A new version of `inside` fails the build: look at what it was built from (its devDependencies) again.
  *
