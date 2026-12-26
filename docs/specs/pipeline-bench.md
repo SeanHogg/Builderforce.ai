@@ -2,27 +2,27 @@
 
 **First baseline vs. latest replay · 26 December 2026**
 
-| End-to-end latency | First baseline `4d7ef0031` | Latest `ad42acb65` | Change | Change (%) |
+| End-to-end latency | First baseline `4d7ef0031` | Latest `e258cad33` | Change | Change (%) |
 |---|---:|---:|---:|---:|
-| Median (p50) | 11.5 ms | 11 ms | −0.5 ms | −4.3% |
-| 95th percentile (p95) | 42 ms | 38 ms | −4 ms | −9.5% |
+| Median (p50) | 11.5 ms | 9 ms | −2.5 ms | −21.7% |
+| 95th percentile (p95) | 42 ms | 32 ms | −10 ms | −23.8% |
 
-Compared with the preceding replay, p50 stayed at 11 ms and p95 fell from 38.5 to 38 ms. This difference is within observed runner variation. All 34 cells met timing budgets in the latest replay. **22 of 34 passed acceptance (64.7%)**. Seven planning, three single-edit and two child-task cells exceeded turn limits.
+The preceding hosted replay measured 11 / 38 ms. Other hosts also ran faster, so use the paired cloud measurements in §3 to estimate the effect of the admission change. All 34 cells met timing budgets in the latest replay. **22 of 34 passed acceptance (64.7%)**. Seven planning, three single-edit and two child-task cells exceeded turn limits.
 
 ## 1. Overall performance
 
 The original baseline and the three most recent completed main-branch replays appear below, oldest first. Times are **p50 / p95 in milliseconds**. Each replay covers 34 prompt and host combinations, called cells, with five executions each. Replay excludes live inference. A dash means unmeasured.
 
-| Metric | Original `4d7ef0031` | [545c82e29](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51989747161) | [3a2dffe0c](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51990361437) | [ad42acb65](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51993068629) |
+| Metric | Original `4d7ef0031` | [3a2dffe0c](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51990361437) | [ad42acb65](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51993068629) | [e258cad33](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51996309896) |
 |---|---:|---:|---:|---:|
-| End-to-end time | 11.5 / 42 | 13.5 / 47.5 | 11 / 38.5 | 11 / 38 |
-| End-to-end change vs. original (p50 / p95) | Baseline | +17.4% / +13.1% | −4.3% / −8.3% | −4.3% / −9.5% |
-| Pipeline overhead | — | 9.5 / 41.5 | 7.5 / 34 | 7 / 33 |
-| Cloud model setup | — | 14 / 24 | 11 / 20 | 11 / 20 |
+| End-to-end time | 11.5 / 42 | 11 / 38.5 | 11 / 38 | 9 / 32 |
+| End-to-end change vs. original (p50 / p95) | Baseline | −4.3% / −8.3% | −4.3% / −9.5% | −21.7% / −23.8% |
+| Pipeline overhead | — | 7.5 / 34 | 7 / 33 | 6.5 / 29.5 |
+| Cloud model setup | — | 11 / 20 | 11 / 20 | 9 / 15 |
 | Accepted cells | 22/34 | 22/34 | 22/34 | 22/34 |
 | Budget breaches / new findings | — | 0 / 0 | 0 / 0 | 0 / 0 |
-| Dispatch total (ms) | — | 1,139 | 1,014 | 1,150 |
-| Of which `run_command` (ms) | — | 370 | 341 | 332 |
+| Dispatch total (ms) | — | 1,014 | 1,150 | 875 |
+| Of which `run_command` (ms) | — | 341 | 332 | 283 |
 | Requests differing from first repeat | — | 44/88 | 44/88 | 44/88 |
 | Exact answers matching first repeat | — | 136/136 | 136/136 | 136/136 |
 | Verifier results matching first repeat | — | 20/20 | 20/20 | 20/20 |
@@ -33,39 +33,39 @@ End-to-end and overhead figures are medians of cell percentiles. Cloud setup poo
 
 The seven hosts share one kernel. **Six phases** group the original 16 trace steps and substeps 9a–c. The reduction comes from doing less repeated work while retaining the timing detail and Stop support.
 
-| Phase | Steps and measured work | Executions per run | 545c82e29 | 3a2dffe0c | ad42acb65 |
+| Phase | Steps and measured work | Executions per run | 3a2dffe0c | ad42acb65 | e258cad33 |
 |---|---|---:|---:|---:|---:|
-| Admit | 1, 2, 5–7 and opening rows | 170 | 1 / 6 | 1 / 5 | 1 / 5 |
-| Context | 3, 4, 8 · context pack | 135 | 0 / 4 | 0 / 3 | 0 / 4 |
-| Turn | 9, 9a–c · selection, compaction, decision, requests and synthesis | 110 | 7 / 33 | 5 / 27 | 6 / 26 |
-| Dispatch | 10, 11 · dispatch including spawn | 110 | 3 / 47 | 3 / 43 | 3 / 40 |
+| Admit | 1, 2, 5–7 and opening rows | 170 | 1 / 5 | 1 / 5 | 1 / 6 |
+| Context | 3, 4, 8 · context pack | 135 | 0 / 3 | 0 / 4 | 0 / 3 |
+| Turn | 9, 9a–c · selection, compaction, decision, requests and synthesis | 110 | 5 / 27 | 6 / 26 | 4 / 21 |
+| Dispatch | 10, 11 · dispatch including spawn | 110 | 3 / 43 | 3 / 40 | 3 / 35 |
 | Finish check | 12, 13 · ledger, gate, live children and sign-off | 75 | 0 / 1 | 0 / 1 | 0 / 1 |
-| Settle | 14–16 · settle including save and grading | 170 | 1 / 3 | 0 / 3 | 0 / 3 |
+| Settle | 14–16 · settle including save and grading | 170 | 0 / 3 | 0 / 3 | 0 / 2 |
 
 Phase times are p50 / p95 ms. Sum component samples by repeat within each cell, then pool observed executions and take nearest-rank percentiles. Context measures packing alone because the direct-answer timers include settlement. Do not add the rows. Host operations overlap, and these measurements do not capture exclusive wall time.
 
 <details>
 <summary>Original execution timings and the last three runs by step (p50 / p95 ms)</summary>
 
-| Step | Original | 545c82e29 | 3a2dffe0c | ad42acb65 | Latest − first (ms) |
+| Step | Original | 3a2dffe0c | ad42acb65 | e258cad33 | Latest − first (ms) |
 |---|---:|---:|---:|---:| ---: |
 | 1 · Host setup | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 3 | 0 / 0 |
-| 2 · Route | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 0 |
-| 3 · Prefetch answer | 0 / 2 | 1 / 4 | 1 / 3 | 0 / 3 | 0 / +1 |
+| 2 · Route | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 0 |
+| 3 · Prefetch answer | 0 / 2 | 1 / 3 | 0 / 3 | 0 / 2 | 0 / 0 |
 | 4 · Memory answer | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
-| 5 · Restore | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / +1 |
+| 5 · Restore | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
 | 6 · Compose | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 7 · Plan work | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / +1 |
-| 8 · Context pack | 0 / 9 | 0 / 4 | 0 / 3 | 0 / 4 | 0 / −5 |
-| 9 · Model request | 4 / 28 | 5 / 29 | 4 / 23 | 4 / 23 | 0 / −5 |
-| 10 · Dispatch | 4 / 47 | 3 / 47 | 3 / 43 | 3 / 40 | −1 / −7 |
-| 11 · Spawn | 5 / 11 | 6 / 12 | 4 / 10 | 4 / 9 | −1 / −2 |
+| 7 · Plan work | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 8 · Context pack | 0 / 9 | 0 / 3 | 0 / 4 | 0 / 3 | 0 / −6 |
+| 9 · Model request | 4 / 28 | 4 / 23 | 4 / 23 | 3 / 17 | −1 / −11 |
+| 10 · Dispatch | 4 / 47 | 3 / 43 | 3 / 40 | 3 / 35 | −1 / −12 |
+| 11 · Spawn | 5 / 11 | 4 / 10 | 4 / 9 | 3 / 9 | −2 / −2 |
 | 12 · Ledger | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
 | 13 · Close-out | 0 / 3 | — | — | — | — |
 | 14 · Store save | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / −1 |
 | 15 · Grade | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
-| 16 · Outcome | 0 / 8 | 0 / 7 | 0 / 6 | 0 / 5 | 0 / −3 |
-| ✕ · Stop | 0 / 2 | 1 / 3 | 0 / 2 | 1 / 2 | +1 / 0 |
+| 16 · Outcome | 0 / 8 | 0 / 6 | 0 / 5 | 0 / 5 | 0 / −3 |
+| ✕ · Stop | 0 / 2 | 0 / 2 | 1 / 2 | 0 / 2 | 0 / 0 |
 
 Negative changes mean less time. Zero is a measured millisecond value. Close-out was absent from the three recent traces. The original build did not separately time selection, compaction and decision.
 
@@ -73,11 +73,11 @@ Negative changes mean less time. Zero is a measured millisecond value. Close-out
 
 ## 3. Measured improvements
 
-### Cloud end-to-end replay
+### Cloud end-to-end replay (`e258cad33`)
 
 Cloud admission now reads the principal, grants and limits with the execution and ticket on every tick. Reopening an unchanged binding takes one statement including admission, down from six. New grants and missing limits are still persisted. The host checks the tenant and execution before using the snapshot.
 
-Local Windows comparison against `4b856fa80` with the full cloud driver, PGlite and recorded responses. Each prompt ran in 30 alternating pairs grouped by prompt and 30 more interleaved across prompts, after two warm-up pairs per schedule. The table pools individual end-to-end durations using nearest-rank p50 / p95 in ms. Section 1 uses medians across hosted cells.
+Local Windows comparison against `4b856fa80` with the full cloud driver, PGlite and recorded responses. Each prompt ran in 30 alternating pairs grouped by prompt and 30 more interleaved across prompts, after two warm-up pairs per prompt in each schedule. The table pools individual end-to-end durations using nearest-rank p50 / p95 in ms. Section 1 uses medians across hosted cells.
 
 | Prompt | Before | After | Faster pairs |
 |---|---:|---:|---:|
@@ -128,7 +128,7 @@ Snapshot time improved in all nine alternating pairs. The live run kept two path
 
 ## 4. Where the time goes now
 
-Dispatch and model turns have the longest tails. In the latest run, `run_command` took 332 of 1,150 dispatch milliseconds (29%). Cloud setup took 11 / 20 ms. Historical request comparisons found 115 changed hashes and 275 requests without a recorded reference in each run. These counts measure drift from the recording separately from repeat consistency.
+Dispatch and model turns have the longest tails. In the latest run, `run_command` took 283 of 875 dispatch milliseconds (32%). Cloud setup took 9 / 15 ms. Historical request comparisons found 115 changed hashes and 275 requests without a recorded reference in each run. These counts measure drift from the recording separately from repeat consistency.
 
 ## 5. Acceptance criteria for every pipeline change
 
