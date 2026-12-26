@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.10.32
+
+- Local search keeps the previous database when rebuilding a Bonsai or custom model index. Keyword search remains available while the engine loads.
+
 ## 2026.10.31
 
 - Reindexing reports progress even if another sync was already running. A full reindex request waits for that sync to finish.

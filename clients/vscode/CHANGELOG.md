@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.336]
+
+- Local code search rebuilds Bonsai vectors in a separate index and keeps the previous index available for rollback.
+
 ## [2026.11.334]
 
 - Removed 100 unused messages from each of the five editor translation catalogs.
