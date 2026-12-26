@@ -518,8 +518,11 @@ jobs:
                   licensed = any(entry.startswith(f'{modules}{binding}/LICENSE') for entry in names)
                   if not licensed and binding not in notices:
                       raise ValueError(f'{binding} has no licence file, and out/THIRD_PARTY_NOTICES does not name it')
-              if any(entry.startswith('extension/out/bf-teach-helper') for entry in names) and 'bf-teach-helper' not in archive.read('extension/out/bfi/THIRD_PARTY_NOTICES').decode():
-                  raise ValueError('out/bfi/THIRD_PARTY_NOTICES does not list the crates of the Teach helper')
+              native = [entry for entry in names if entry.startswith('extension/out/bfi-node/THIRD_PARTY_NOTICES')]
+              if not native and any(entry.startswith('extension/out/bfi_node.') for entry in names):
+                  raise ValueError('the native engine ships without its notices')
+              if any(entry.startswith('extension/out/bf-teach-helper') for entry in names) and not (native and all('bf-teach-helper' in archive.read(entry).decode() for entry in native)):
+                  raise ValueError('the notices in out/bfi-node do not list the crates of the Teach helper')
               webview = archive.read('extension/media/webview/THIRD_PARTY_NOTICES').decode()
               for part in ('OpenClaw', 'react', 'mermaid', 'three'):
                   if part not in webview:
