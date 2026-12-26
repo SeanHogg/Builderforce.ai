@@ -166,8 +166,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     const sessions = settings.sources.includes("sessions");
     const isolatedNotes =
       !providerResult.provider &&
-      settings.query.hybrid.enabled &&
-      (sessions || !verifySharedStore);
+      (sessions || (settings.query.hybrid.enabled && !verifySharedStore));
     const configuredPath = settings.store.path;
     const storePath = isolatedNotes
       ? lexicalNotesPath(configuredPath, workspaceDir, settings.extraPaths, sessions ? agentId : undefined)
@@ -244,7 +243,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     this.ensureIntervalSync();
     const statusOnly = params.purpose === "status";
     this.dirty = this.sources.has("memory") && (!statusOnly || meta?.scopeKey !== this.scopeKey);
-    this.sessionsDirty = !this.provider && this.sources.has("sessions") && !statusOnly;
+    this.sessionsDirty = !this.provider && this.sources.has("sessions");
     this.batch = this.resolveBatchConfig();
   }
 
@@ -578,6 +577,11 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       }
     };
     if (this.syncing) {
+      if (params?.reason === "session-delta") {
+        await this.syncing;
+        if (!this.closed && this.sessionsDirty) return this.sync(params);
+        return;
+      }
       if (params?.force && !this.syncProgress?.forced) {
         await this.syncing;
         return this.sync(params);
