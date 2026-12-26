@@ -5,7 +5,7 @@
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { ACCEPTED, CHOICES, CONTAINED, SUPPLIED, VENDORED } from './noticeChoices.mjs';
+import { ACCEPTED, CHOICES, CONTAINED, REFUSED, SUPPLIED, VENDORED } from './noticeChoices.mjs';
 import { foldLineEndings, textSha256 } from './textHash.mjs';
 
 const LICENSE_FILE = /^(licen[cs]e|copying|copyright|unlicense|notice|third.?party)/i;
@@ -69,13 +69,19 @@ function suppliedTexts({ name, texts }, read) {
   return { texts: loaded.map(({ text }) => tidy(text)), problems: wrong.map(({ file }) => `${name}: noticeTexts/${file} is not the pinned text`) };
 }
 
+/** Why a version must not be used (REFUSED), or `null`. */
+export function refusedReason(name, version, refused = REFUSED) {
+  const inOrder = (...versions) => versions.every((next, at) => at === 0 || versions[at - 1].localeCompare(next, 'en', { numeric: true }) <= 0);
+  return refused.find((entry) => entry.name === name && inOrder(entry.from, version, entry.to))?.reason ?? null;
+}
+
 /**
  * @typedef {{ name: string, version: string | null, url: string, remarks: string[], texts: string[] }} Notice
  *
  * One package's notice (`null` when it needs none), and what stops it.
  * @returns {{ notice: Notice | null, problems: string[] }}
  */
-export function packageNotice(dir, { choices = CHOICES, supplied = SUPPLIED, accepted = ACCEPTED, read = readSupplied } = {}) {
+export function packageNotice(dir, { choices = CHOICES, supplied = SUPPLIED, accepted = ACCEPTED, refused = REFUSED, read = readSupplied } = {}) {
   const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   const { name, version } = manifest;
   const label = `${name} ${version}`;
@@ -95,10 +101,12 @@ export function packageNotice(dir, { choices = CHOICES, supplied = SUPPLIED, acc
     problems.push(`${label} declares ${expression ?? 'no licence'}, which nobody accepted: ask, then add it to scripts/lib/noticeChoices.mjs`);
   }
   const licences = licenceFiles(dir, names);
+  const reason = refusedReason(name, version, refused);
   // What a manifest says and what the licence file is can differ: libsignal 6 would pass as MIT with a GPL text.
   if (!choice && expression !== null && !/GPL/.test(expression) && licences.some((file) => GPL_TEXT.test(readFileSync(join(dir, file), 'utf8')))) {
     problems.push(`${label} declares ${expression}, and its licence file is or contains a GNU licence: ask, then add it to CHOICES in scripts/lib/noticeChoices.mjs`);
   }
+  if (reason) problems.push(`${label} is refused: ${reason} (REFUSED in scripts/lib/noticeChoices.mjs)`);
   if (licences.length === 0) {
     const versions = supplied.filter((candidate) => candidate.name === name);
     const entry = versions.find((candidate) => candidate.version === version);

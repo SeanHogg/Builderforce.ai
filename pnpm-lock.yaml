@@ -1261,8 +1261,8 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1
       isomorphic-git:
-        specifier: ^1.38.6
-        version: 1.44.14
+        specifier: ^1.44.16
+        version: 1.44.16
       katex:
         specifier: ^0.18.2
         version: 0.18.11
@@ -11029,8 +11029,8 @@ packages:
     resolution: {integrity: sha512-6B3tLtFqtQS4ekarvLVMZ+X+VlvQekbe4taUkf/rhVO3d/h0M2rfARm/pXLcPEsjjMsFgrFgSrhQIxcSVrBz8w==}
     engines: {node: '>=18'}
 
-  isomorphic-git@1.44.14:
-    resolution: {integrity: sha512-ZSVmLOUvzjnUrPBEpVcVOZ6w4N6NSFte2CEZ4ruTYpEIb19iwykPs7lgmh+y9+3qwmDgQePcOQzsMShcSrW5jA==}
+  isomorphic-git@1.44.16:
+    resolution: {integrity: sha512-ejYi++i9TdYwJoypfdNWEWQgltDqlDgvX9yX/QKa9ZSvny9iFwFXw0KgAqYxWHRqFsCacmJPiNtErfgaoq6W+Q==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -24269,7 +24269,7 @@ snapshots:
   isexe@3.1.5:
     optional: true
 
-  isomorphic-git@1.44.14:
+  isomorphic-git@1.44.16:
     dependencies:
       async-lock: 1.5.0
       clean-git-ref: 2.0.1

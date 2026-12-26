@@ -7,10 +7,10 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { noticedVersions } from './bundledPackages.mjs';
 import { grammarNotices, WASMS_VERSION } from './grammarNotices.mjs';
-import { ACCEPTED, CHOICES, CONTAINED, SUPPLIED, VENDORED } from './noticeChoices.mjs';
+import { ACCEPTED, CHOICES, CONTAINED, REFUSED, SUPPLIED, VENDORED } from './noticeChoices.mjs';
 import { OWN_CONTENTS } from './ownPackageContents.mjs';
 import { ownContents } from './ownPackages.mjs';
-import { containedNotices, declaredLicence, installedWithoutLicence, isAccepted, packageNotice, renderNotices, vendoredNotices } from './packageNotices.mjs';
+import { containedNotices, declaredLicence, installedWithoutLicence, isAccepted, packageNotice, refusedReason, renderNotices, vendoredNotices } from './packageNotices.mjs';
 import { textSha256 } from './textHash.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'package-notices-'));
@@ -198,4 +198,16 @@ test('the decisions are complete: a reason each, no licence family, every suppli
   for (const { name, declared, texts: own } of SUPPLIED) assert.ok(own.length > 0 || (declared?.expression && declared.by), name);
   const used = new Set(texts.map(({ file }) => file));
   assert.deepEqual(readdirSync(dir).filter((file) => !used.has(file) && !file.startsWith('tree-sitter-')), []);
+});
+
+test('regression: a refused version stops the build with its reason, and the lockfile holds none', () => {
+  // regression: isomorphic-git 1.35.0 to 1.44.15 declare MIT and carried a function under another licence, and the web app bundled 1.44.14.
+  const [entry] = REFUSED;
+  const problems = (version) => packageNotice(folder({ name: entry.name, version }, { LICENSE: 'MIT' }, `refused-${version}`)).problems;
+  for (const version of [entry.from, '1.38.6', '1.44.14', entry.to]) assert.match(problems(version).join(), /is refused: .*LGPL-3\.0-or-later/, version);
+  for (const version of ['1.34.2', '1.44.16', '1.45.16']) assert.deepEqual(problems(version), [], version);
+  const lock = readFileSync(fileURLToPath(new URL('../../pnpm-lock.yaml', import.meta.url)), 'utf8');
+  const locked = [...lock.matchAll(/^ {2}'?((?:@[\w.-]+\/)?[\w.-]+)@(\d[\w.-]*)[^\n]*:/gm)];
+  assert.ok(locked.length > 1000 && locked.some(([, name]) => name === entry.name));
+  assert.deepEqual(locked.filter(([, name, version]) => refusedReason(name, version) !== null).map(([, name, version]) => `${name} ${version}`), []);
 });
