@@ -162,9 +162,28 @@ it.runIf(hasNodeSqliteSupport).each([true, false])(
     await manager.sync?.({ force: true });
     const primary = manager.status().dbPath!;
     const before = await fs.readFile(primary);
+    const internals = manager as unknown as {
+      provider: { embedQuery(text: string): Promise<number[]> };
+      searchVector(vector: number[], limit: number): Promise<unknown[]>;
+    };
+    const compare = vi.spyOn(internals, "searchVector");
+    let started!: () => void;
+    let release!: () => void;
+    const querying = new Promise<void>((resolve) => { started = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.spyOn(internals.provider, "embedQuery").mockImplementationOnce(async () => {
+      started();
+      await gate;
+      return [1, 0, 0];
+    });
+    const delayed = manager.search("turquoise");
+    await querying;
     await fs.writeFile(file, row("turquoise"));
     Object.assign(fixture, { failPrimary: true, fallbackAvailable: available });
     await manager.sync?.({ force: true });
+    release();
+    expect((await delayed).length).toBeGreaterThan(0);
+    expect(compare).not.toHaveBeenCalled();
     expect(manager.status().dbPath).not.toBe(primary);
     expect(await fs.readFile(primary)).toEqual(before);
     expect((await manager.search("turquoise")).length).toBeGreaterThan(0);

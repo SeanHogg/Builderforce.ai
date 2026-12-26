@@ -309,20 +309,25 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
 
     const scopeAtSearch = this.readMeta()?.scopeKey;
     // Vectors of another embedding revision wait for the sync that replaces them; until then the text matches answer.
-    const comparable = await queryComparable(
+    // A sync can replace either side while a query is awaiting its vector.
+    const { provider, db } = this;
+    const unchanged = () => this.provider === provider && this.db === db;
+    let comparable = await queryComparable(
       this.provider.engine,
       (revision) => this.computeProviderKey(revision),
       this.readMeta()?.providerKey,
     );
-    const keywordResults = hybrid.enabled && comparable
+    const keywordResults = hybrid.enabled && comparable && unchanged()
       ? await this.searchKeyword(cleaned, candidates).catch(() => [])
       : [];
-    const queryVec = comparable ? await this.embedQueryWithTimeout(cleaned) : [];
-    const hasVector = queryVec.some((v) => v !== 0);
+    const queryVec = comparable && unchanged() ? await this.embedQueryWithTimeout(cleaned) : [];
+    comparable = comparable && unchanged();
+    const hasVector = comparable && queryVec.some((v) => v !== 0);
     const vectorResults = hasVector
       ? await this.searchVector(queryVec, candidates).catch(() => [])
       : [];
 
+    comparable = comparable && unchanged();
     if (!hybrid.enabled || !comparable) {
       // Texts alone are ranked as they are without a provider: the hybrid weights would push them under the minimum score.
       const found = comparable ? vectorResults : await this.searchText(cleaned, candidates);
