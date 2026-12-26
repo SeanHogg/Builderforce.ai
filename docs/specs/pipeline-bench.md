@@ -1,6 +1,13 @@
 # Shared agent pipeline and benchmark
 
-**26 December 2026** · The latest replay measured **11 ms p50 / 38.5 ms p95**. All 34 cells met timing budgets. **22 of 34 passed acceptance (64.7%)**. Twelve still exceeded turn limits across seven planning, three single-edit and two child-task cells. The latest run was 0.5 ms faster at p50 and 3.5 ms faster at p95 than the original. The three runs span both sides of the original timing, so a sustained speedup remains unproven.
+**First baseline vs. latest replay · 26 December 2026**
+
+| End-to-end latency | First baseline `4d7ef0031` | Latest `3a2dffe0c` | Time saved | Reduction |
+|---|---:|---:|---:|---:|
+| Median (p50) | 11.5 ms | 11 ms | 0.5 ms | 4.3% |
+| 95th percentile (p95) | 42 ms | 38.5 ms | 3.5 ms | 8.3% |
+
+The two preceding replays were slower than baseline, so the speedup may reflect runner variation. All 34 cells met timing budgets in the latest replay. **22 of 34 passed acceptance (64.7%)**. Seven planning, three single-edit and two child-task cells exceeded turn limits.
 
 ## 1. Overall performance
 
@@ -40,27 +47,27 @@ Phase times are p50 / p95 ms. Sum component samples by repeat within each cell, 
 <details>
 <summary>Original execution timings and the last three runs by step (p50 / p95 ms)</summary>
 
-| Step | Original | c6cc939a5 | 545c82e29 | 3a2dffe0c |
-|---|---:|---:|---:|---:|
-| 1 · Host setup | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 3 |
-| 2 · Route | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 |
-| 3 · Prefetch answer | 0 / 2 | 1 / 3 | 1 / 4 | 1 / 3 |
-| 4 · Memory answer | 0 / 1 | 1 / 1 | 0 / 1 | 0 / 1 |
-| 5 · Restore | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 6 · Compose | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 7 · Plan work | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 |
-| 8 · Context pack | 0 / 9 | 0 / 4 | 0 / 4 | 0 / 3 |
-| 9 · Model request | 4 / 28 | 5 / 28 | 5 / 29 | 4 / 23 |
-| 10 · Dispatch | 4 / 47 | 3 / 40 | 3 / 47 | 3 / 43 |
-| 11 · Spawn | 5 / 11 | 5 / 12 | 6 / 12 | 4 / 10 |
-| 12 · Ledger | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 13 · Close-out | 0 / 3 | — | — | — |
-| 14 · Store save | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 15 · Grade | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 16 · Outcome | 0 / 8 | 0 / 7 | 0 / 7 | 0 / 6 |
-| ✕ · Stop | 0 / 2 | 0 / 2 | 1 / 3 | 0 / 2 |
+| Step | Original | c6cc939a5 | 545c82e29 | 3a2dffe0c | Latest − first (ms) |
+|---|---:|---:|---:|---:| ---: |
+| 1 · Host setup | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 3 | 0 / 0 |
+| 2 · Route | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / +1 |
+| 3 · Prefetch answer | 0 / 2 | 1 / 3 | 1 / 4 | 1 / 3 | +1 / +1 |
+| 4 · Memory answer | 0 / 1 | 1 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
+| 5 · Restore | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / +1 |
+| 6 · Compose | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 7 · Plan work | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 8 · Context pack | 0 / 9 | 0 / 4 | 0 / 4 | 0 / 3 | 0 / −6 |
+| 9 · Model request | 4 / 28 | 5 / 28 | 5 / 29 | 4 / 23 | 0 / −5 |
+| 10 · Dispatch | 4 / 47 | 3 / 40 | 3 / 47 | 3 / 43 | −1 / −4 |
+| 11 · Spawn | 5 / 11 | 5 / 12 | 6 / 12 | 4 / 10 | −1 / −1 |
+| 12 · Ledger | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
+| 13 · Close-out | 0 / 3 | — | — | — | — |
+| 14 · Store save | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / −1 |
+| 15 · Grade | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
+| 16 · Outcome | 0 / 8 | 0 / 7 | 0 / 7 | 0 / 6 | 0 / −2 |
+| ✕ · Stop | 0 / 2 | 0 / 2 | 1 / 3 | 0 / 2 | 0 / 0 |
 
-Zero is a measured millisecond value. Close-out was absent from the three recent traces. The original build did not separately time selection, compaction and decision.
+Negative changes mean less time. Zero is a measured millisecond value. Close-out was absent from the three recent traces. The original build did not separately time selection, compaction and decision.
 
 </details>
 
