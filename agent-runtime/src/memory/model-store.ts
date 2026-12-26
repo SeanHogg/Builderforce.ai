@@ -36,11 +36,11 @@ function modelStorePaths(storePath: string): string[] {
 // original in place for it and seed a sibling for local general-recipe models.
 const GENERAL_SUFFIX = ".r4";
 
-function generalStore(file: string): string {
+function generalStore(file: string, ext: string): string {
   const general = EMBEDDER_CHAIN.find((link) => link.id === "bonsai");
   if (!general || !acceptedRevisions(general).includes("r4")) return file;
-  const { dir, name, ext } = path.parse(file);
-  return path.join(dir, name + GENERAL_SUFFIX + ext);
+  // Parse the configured extension once. A model hash can look like an extension.
+  return file.slice(0, file.length - ext.length) + GENERAL_SUFFIX + ext;
 }
 
 /** Keep the original default file and give every other provider/model pair a stable sibling. */
@@ -55,14 +55,14 @@ export function modelStorePath(
     const index = declared.findIndex((link) => link.model === provider.model);
     if (index >= 0) {
       const file = modelStorePaths(storePath)[index]!;
-      return declared[index]!.id === "bonsai" ? generalStore(file) : file;
+      return declared[index]!.id === "bonsai" ? generalStore(file, ext) : file;
     }
     if (provider.model === QWEN3_EMBEDDING.model) return path.join(dir, `${name}.${QWEN3_EMBEDDING.model}${ext}`);
   }
   // Custom model names may contain path separators or differ only by case.
   const key = createHash("sha256").update(JSON.stringify([provider.id, provider.model])).digest("hex");
   const file = path.join(dir, `${name}.${key}${ext}`);
-  return provider.id === "local" ? generalStore(file) : file;
+  return provider.id === "local" ? generalStore(file, ext) : file;
 }
 
 /**
@@ -80,7 +80,7 @@ export function startFromEarlierStore(storePath: string, own: string): void {
   const earlier = own.endsWith(suffix)
     ? own.slice(0, -suffix.length) + ext
     : paths.slice(0, Math.max(0, target))
-        .flatMap((file, i) => i === 0 ? [file, generalStore(file)] : [file])
+        .flatMap((file, i) => i === 0 ? [file, generalStore(file, ext)] : [file])
         .findLast((file) => fs.existsSync(file));
   if (!earlier || !fs.existsSync(earlier)) {
     return;
