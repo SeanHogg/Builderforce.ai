@@ -28,6 +28,14 @@ import type { VendorEnv, VendorModule } from './types';
 // `parseModelShorthand` moved beside the spec shape; re-exported so importers are unchanged.
 export { parseModelShorthand } from './openaiCompatibleVendorSpec';
 
+/** A vendor with no quirks: `<apiRoot>/chat/completions` and a model list. */
+function standardChat(
+  id: VendorSpec['id'], brand: string, apiKeyEnv: VendorApiKeyEnv,
+  apiRoot: string, models: VendorSpec['models'],
+): VendorSpec {
+  return { id, brand, apiKeyEnv, baseUrl: `${apiRoot}/chat/completions`, models };
+}
+
 const SPECS: ReadonlyArray<VendorSpec> = [
   {
     id: 'openai', brand: 'OpenAI', apiKeyEnv: 'OPENAI_API_KEY',
@@ -37,36 +45,18 @@ const SPECS: ReadonlyArray<VendorSpec> = [
     // `prompt_cache_key` is OpenAI's own Chat Completions field — the origin of the hint.
     acceptsPromptCacheKey: true,
   },
-  {
-    id: 'groq', brand: 'Groq', apiKeyEnv: 'GROQ_API_KEY',
-    baseUrl: 'https://api.groq.com/openai/v1/chat/completions',
-    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'moonshotai/kimi-k2-instruct', 'qwen/qwen3-32b'],
-  },
-  {
-    id: 'deepseek', brand: 'DeepSeek', apiKeyEnv: 'DEEPSEEK_API_KEY',
-    baseUrl: 'https://api.deepseek.com/v1/chat/completions',
-    models: ['deepseek-chat', 'deepseek-reasoner'],
-  },
-  {
-    id: 'mistral', brand: 'Mistral', apiKeyEnv: 'MISTRAL_API_KEY',
-    baseUrl: 'https://api.mistral.ai/v1/chat/completions',
-    models: ['mistral-large-latest', 'mistral-small-latest', 'codestral-latest', 'open-mistral-nemo'],
-  },
-  {
-    id: 'together', brand: 'Together', apiKeyEnv: 'TOGETHER_API_KEY',
-    baseUrl: 'https://api.together.xyz/v1/chat/completions',
-    models: ['meta-llama/Llama-3.3-70B-Instruct-Turbo', 'Qwen/Qwen2.5-72B-Instruct-Turbo', 'deepseek-ai/DeepSeek-V3'],
-  },
-  {
-    id: 'fireworks', brand: 'Fireworks', apiKeyEnv: 'FIREWORKS_API_KEY',
-    baseUrl: 'https://api.fireworks.ai/inference/v1/chat/completions',
-    models: ['accounts/fireworks/models/llama-v3p3-70b-instruct', 'accounts/fireworks/models/deepseek-v3', 'accounts/fireworks/models/qwen2p5-72b-instruct'],
-  },
-  {
-    id: 'deepinfra', brand: 'DeepInfra', apiKeyEnv: 'DEEPINFRA_API_KEY',
-    baseUrl: 'https://api.deepinfra.com/v1/openai/chat/completions',
-    models: ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct', 'deepseek-ai/DeepSeek-V3'],
-  },
+  standardChat('groq', 'Groq', 'GROQ_API_KEY', 'https://api.groq.com/openai/v1',
+    ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'moonshotai/kimi-k2-instruct', 'qwen/qwen3-32b']),
+  standardChat('deepseek', 'DeepSeek', 'DEEPSEEK_API_KEY', 'https://api.deepseek.com/v1',
+    ['deepseek-chat', 'deepseek-reasoner']),
+  standardChat('mistral', 'Mistral', 'MISTRAL_API_KEY', 'https://api.mistral.ai/v1',
+    ['mistral-large-latest', 'mistral-small-latest', 'codestral-latest', 'open-mistral-nemo']),
+  standardChat('together', 'Together', 'TOGETHER_API_KEY', 'https://api.together.xyz/v1',
+    ['meta-llama/Llama-3.3-70B-Instruct-Turbo', 'Qwen/Qwen2.5-72B-Instruct-Turbo', 'deepseek-ai/DeepSeek-V3']),
+  standardChat('fireworks', 'Fireworks', 'FIREWORKS_API_KEY', 'https://api.fireworks.ai/inference/v1',
+    ['accounts/fireworks/models/llama-v3p3-70b-instruct', 'accounts/fireworks/models/deepseek-v3', 'accounts/fireworks/models/qwen2p5-72b-instruct']),
+  standardChat('deepinfra', 'DeepInfra', 'DEEPINFRA_API_KEY', 'https://api.deepinfra.com/v1/openai',
+    ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct', 'deepseek-ai/DeepSeek-V3']),
   {
     id: 'xai', brand: 'xAI', apiKeyEnv: 'XAI_API_KEY',
     baseUrl: 'https://api.x.ai/v1/chat/completions',
@@ -75,11 +65,8 @@ const SPECS: ReadonlyArray<VendorSpec> = [
     models: ['ULTRA:grok-4.7', 'ULTRA:grok-4.6', 'ULTRA:grok-4.5', 'grok-4.3', 'grok-3', 'grok-3-mini'],
     flagships: { agentic: 'grok-4.7', chat: 'grok-4.7' },
   },
-  {
-    id: 'perplexity', brand: 'Perplexity', apiKeyEnv: 'PERPLEXITY_API_KEY',
-    baseUrl: 'https://api.perplexity.ai/chat/completions',
-    models: ['sonar', 'sonar-pro', 'sonar-reasoning'],
-  },
+  standardChat('perplexity', 'Perplexity', 'PERPLEXITY_API_KEY', 'https://api.perplexity.ai',
+    ['sonar', 'sonar-pro', 'sonar-reasoning']),
   {
     // Moonshot runs TWO independent Open Platforms whose keys are not
     // interchangeable: platform.moonshot.ai (international) and
@@ -155,101 +142,44 @@ const SPECS: ReadonlyArray<VendorSpec> = [
     models: ['PREMIUM:qwen3.7-plus', 'PREMIUM:qwen3.8-max', 'qwen3.8-flash', 'PREMIUM:qwen3.7-max', 'qwen3.6-flash'],
     flagships: { agentic: 'qwen3.8-max', chat: 'qwen3.7-plus' },
   },
-  {
-    id: 'hyperbolic', brand: 'Hyperbolic', apiKeyEnv: 'HYPERBOLIC_API_KEY',
-    baseUrl: 'https://api.hyperbolic.xyz/v1/chat/completions',
-    models: ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct', 'deepseek-ai/DeepSeek-V3'],
-  },
-  {
-    id: 'novita', brand: 'Novita', apiKeyEnv: 'NOVITA_API_KEY',
-    baseUrl: 'https://api.novita.ai/v3/openai/chat/completions',
-    models: ['meta-llama/llama-3.3-70b-instruct', 'qwen/qwen-2.5-72b-instruct', 'deepseek/deepseek-v3'],
-  },
-  {
-    id: 'sambanova', brand: 'SambaNova', apiKeyEnv: 'SAMBANOVA_API_KEY',
-    baseUrl: 'https://api.sambanova.ai/v1/chat/completions',
-    models: ['Meta-Llama-3.3-70B-Instruct', 'Qwen2.5-72B-Instruct', 'DeepSeek-V3-0324'],
-  },
-  {
-    id: 'lepton', brand: 'Lepton', apiKeyEnv: 'LEPTON_API_KEY',
-    baseUrl: 'https://api.lepton.ai/v1/chat/completions',
-    models: ['llama3-3-70b', 'qwen2-5-72b', 'mixtral-8x7b'],
-  },
-  {
-    id: 'anyscale', brand: 'Anyscale', apiKeyEnv: 'ANYSCALE_API_KEY',
-    baseUrl: 'https://api.endpoints.anyscale.com/v1/chat/completions',
-    models: ['meta-llama/Meta-Llama-3.1-70B-Instruct', 'mistralai/Mixtral-8x22B-Instruct-v0.1'],
-  },
-  {
-    id: 'octoai', brand: 'OctoAI', apiKeyEnv: 'OCTOAI_API_KEY',
-    baseUrl: 'https://text.octoai.run/v1/chat/completions',
-    models: ['meta-llama-3.1-70b-instruct', 'mixtral-8x22b-instruct'],
-  },
-  {
-    id: 'featherless', brand: 'Featherless', apiKeyEnv: 'FEATHERLESS_API_KEY',
-    baseUrl: 'https://api.featherless.ai/v1/chat/completions',
-    models: ['meta-llama/Meta-Llama-3.1-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct'],
-  },
-  {
-    id: 'inferencenet', brand: 'Inference.net', apiKeyEnv: 'INFERENCENET_API_KEY',
-    baseUrl: 'https://api.inference.net/v1/chat/completions',
-    models: ['meta-llama/llama-3.3-70b-instruct/fp-8', 'meta-llama/llama-3.1-8b-instruct/fp-8'],
-  },
-  {
-    id: 'targon', brand: 'Targon', apiKeyEnv: 'TARGON_API_KEY',
-    baseUrl: 'https://api.targon.com/v1/chat/completions',
-    models: ['deepseek-ai/DeepSeek-V3', 'deepseek-ai/DeepSeek-R1'],
-  },
-  {
-    id: 'avian', brand: 'Avian', apiKeyEnv: 'AVIAN_API_KEY',
-    baseUrl: 'https://api.avian.io/v1/chat/completions',
-    models: ['Meta-Llama-3.3-70B-Instruct', 'DeepSeek-R1'],
-  },
-  {
-    id: 'nebius', brand: 'Nebius', apiKeyEnv: 'NEBIUS_API_KEY',
-    baseUrl: 'https://api.studio.nebius.com/v1/chat/completions',
-    models: ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct', 'deepseek-ai/DeepSeek-V3'],
-  },
-  {
-    id: 'baseten', brand: 'Baseten', apiKeyEnv: 'BASETEN_API_KEY',
-    baseUrl: 'https://inference.baseten.co/v1/chat/completions',
-    models: ['deepseek-ai/DeepSeek-V3-0324', 'meta-llama/Llama-4-Maverick-17B-128E-Instruct'],
-  },
-  {
-    id: 'lambda', brand: 'Lambda', apiKeyEnv: 'LAMBDA_API_KEY',
-    baseUrl: 'https://api.lambda.ai/v1/chat/completions',
-    models: ['llama-4-maverick-17b-128e-instruct-fp8', 'deepseek-v3-0324', 'qwen25-coder-32b-instruct'],
-  },
-  {
-    id: 'klusterai', brand: 'Kluster.ai', apiKeyEnv: 'KLUSTERAI_API_KEY',
-    baseUrl: 'https://api.kluster.ai/v1/chat/completions',
-    models: ['deepseek-ai/DeepSeek-V3-0324', 'klusterai/Meta-Llama-3.3-70B-Instruct-Turbo'],
-  },
-  {
-    id: 'parasail', brand: 'Parasail', apiKeyEnv: 'PARASAIL_API_KEY',
-    baseUrl: 'https://api.parasail.io/v1/chat/completions',
-    models: ['parasail-deepseek-v3', 'parasail-llama-33-70b-instruct'],
-  },
-  {
-    id: 'nscale', brand: 'nScale', apiKeyEnv: 'NSCALE_API_KEY',
-    baseUrl: 'https://inference.api.nscale.com/v1/chat/completions',
-    models: ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-Coder-32B-Instruct'],
-  },
-  {
-    id: 'chutes', brand: 'Chutes', apiKeyEnv: 'CHUTES_API_KEY',
-    baseUrl: 'https://llm.chutes.ai/v1/chat/completions',
-    models: ['deepseek-ai/DeepSeek-V3-0324', 'deepseek-ai/DeepSeek-R1'],
-  },
-  {
-    id: 'ai21', brand: 'AI21', apiKeyEnv: 'AI21_API_KEY',
-    baseUrl: 'https://api.ai21.com/studio/v1/chat/completions',
-    models: ['jamba-large-1.7', 'jamba-mini-1.7'],
-  },
-  {
-    id: 'siliconflow', brand: 'SiliconFlow', apiKeyEnv: 'SILICONFLOW_API_KEY',
-    baseUrl: 'https://api.siliconflow.com/v1/chat/completions',
-    models: ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-72B-Instruct'],
-  },
+  standardChat('hyperbolic', 'Hyperbolic', 'HYPERBOLIC_API_KEY', 'https://api.hyperbolic.xyz/v1',
+    ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct', 'deepseek-ai/DeepSeek-V3']),
+  standardChat('novita', 'Novita', 'NOVITA_API_KEY', 'https://api.novita.ai/v3/openai',
+    ['meta-llama/llama-3.3-70b-instruct', 'qwen/qwen-2.5-72b-instruct', 'deepseek/deepseek-v3']),
+  standardChat('sambanova', 'SambaNova', 'SAMBANOVA_API_KEY', 'https://api.sambanova.ai/v1',
+    ['Meta-Llama-3.3-70B-Instruct', 'Qwen2.5-72B-Instruct', 'DeepSeek-V3-0324']),
+  standardChat('lepton', 'Lepton', 'LEPTON_API_KEY', 'https://api.lepton.ai/v1',
+    ['llama3-3-70b', 'qwen2-5-72b', 'mixtral-8x7b']),
+  standardChat('anyscale', 'Anyscale', 'ANYSCALE_API_KEY', 'https://api.endpoints.anyscale.com/v1',
+    ['meta-llama/Meta-Llama-3.1-70B-Instruct', 'mistralai/Mixtral-8x22B-Instruct-v0.1']),
+  standardChat('octoai', 'OctoAI', 'OCTOAI_API_KEY', 'https://text.octoai.run/v1',
+    ['meta-llama-3.1-70b-instruct', 'mixtral-8x22b-instruct']),
+  standardChat('featherless', 'Featherless', 'FEATHERLESS_API_KEY', 'https://api.featherless.ai/v1',
+    ['meta-llama/Meta-Llama-3.1-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct']),
+  standardChat('inferencenet', 'Inference.net', 'INFERENCENET_API_KEY', 'https://api.inference.net/v1',
+    ['meta-llama/llama-3.3-70b-instruct/fp-8', 'meta-llama/llama-3.1-8b-instruct/fp-8']),
+  standardChat('targon', 'Targon', 'TARGON_API_KEY', 'https://api.targon.com/v1',
+    ['deepseek-ai/DeepSeek-V3', 'deepseek-ai/DeepSeek-R1']),
+  standardChat('avian', 'Avian', 'AVIAN_API_KEY', 'https://api.avian.io/v1',
+    ['Meta-Llama-3.3-70B-Instruct', 'DeepSeek-R1']),
+  standardChat('nebius', 'Nebius', 'NEBIUS_API_KEY', 'https://api.studio.nebius.com/v1',
+    ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct', 'deepseek-ai/DeepSeek-V3']),
+  standardChat('baseten', 'Baseten', 'BASETEN_API_KEY', 'https://inference.baseten.co/v1',
+    ['deepseek-ai/DeepSeek-V3-0324', 'meta-llama/Llama-4-Maverick-17B-128E-Instruct']),
+  standardChat('lambda', 'Lambda', 'LAMBDA_API_KEY', 'https://api.lambda.ai/v1',
+    ['llama-4-maverick-17b-128e-instruct-fp8', 'deepseek-v3-0324', 'qwen25-coder-32b-instruct']),
+  standardChat('klusterai', 'Kluster.ai', 'KLUSTERAI_API_KEY', 'https://api.kluster.ai/v1',
+    ['deepseek-ai/DeepSeek-V3-0324', 'klusterai/Meta-Llama-3.3-70B-Instruct-Turbo']),
+  standardChat('parasail', 'Parasail', 'PARASAIL_API_KEY', 'https://api.parasail.io/v1',
+    ['parasail-deepseek-v3', 'parasail-llama-33-70b-instruct']),
+  standardChat('nscale', 'nScale', 'NSCALE_API_KEY', 'https://inference.api.nscale.com/v1',
+    ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-Coder-32B-Instruct']),
+  standardChat('chutes', 'Chutes', 'CHUTES_API_KEY', 'https://llm.chutes.ai/v1',
+    ['deepseek-ai/DeepSeek-V3-0324', 'deepseek-ai/DeepSeek-R1']),
+  standardChat('ai21', 'AI21', 'AI21_API_KEY', 'https://api.ai21.com/studio/v1',
+    ['jamba-large-1.7', 'jamba-mini-1.7']),
+  standardChat('siliconflow', 'SiliconFlow', 'SILICONFLOW_API_KEY', 'https://api.siliconflow.com/v1',
+    ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-72B-Instruct']),
   {
     id: 'minimax', brand: 'MiniMax', apiKeyEnv: 'MINIMAX_API_KEY',
     baseUrl: 'https://api.minimax.io/v1/chat/completions',
@@ -272,16 +202,13 @@ const SPECS: ReadonlyArray<VendorSpec> = [
     },
     flagships: { agentic: 'MiniMax-M3.1-Flash-Preview', chat: 'MiniMax-M3' },
   },
-  {
-    // Cohere ships an OpenAI-compatible endpoint (`/compatibility/v1`) alongside
-    // its native Chat API — this rides that, so no bespoke request/response
-    // mapping is needed. Added 2026-08-16: the workflow builder's "Cohere" LLM
-    // Platform preset previously pinned no model at all (see DONE.md), and this
-    // was the missing vendor.
-    id: 'cohere', brand: 'Cohere', apiKeyEnv: 'COHERE_API_KEY',
-    baseUrl: 'https://api.cohere.com/compatibility/v1/chat/completions',
-    models: ['command-a-03-2025', 'command-r-plus-08-2024', 'command-r-08-2024'],
-  },
+  // Cohere ships an OpenAI-compatible endpoint (`/compatibility/v1`) alongside
+  // its native Chat API — this rides that, so no bespoke request/response
+  // mapping is needed. Added 2026-08-16: the workflow builder's "Cohere" LLM
+  // Platform preset previously pinned no model at all (see DONE.md), and this
+  // was the missing vendor.
+  standardChat('cohere', 'Cohere', 'COHERE_API_KEY', 'https://api.cohere.com/compatibility/v1',
+    ['command-a-03-2025', 'command-r-plus-08-2024', 'command-r-08-2024']),
   {
     // Meta MUSE — OpenAI-compatible endpoint at api.meta.ai/v1.
     // Tenant BYO key stored as LlmProvider 'meta'; maps to this vendor so that
