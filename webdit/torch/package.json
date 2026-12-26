@@ -33,6 +33,6 @@
   },
   "dependencies": {
     "@builderforce/code": "workspace:*",
-    "@seanhogg/builderforce-memory-engine": "^2026.10.67"
+    "@seanhogg/builderforce-memory-engine": "^2026.10.68"
   }
 }

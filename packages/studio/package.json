@@ -87,7 +87,7 @@
   },
   "dependencies": {
     "@seanhogg/builderforce-memory": "^2026.10.114",
-    "@seanhogg/builderforce-memory-engine": "^2026.10.67",
+    "@seanhogg/builderforce-memory-engine": "^2026.10.68",
     "mp4-muxer": "^5.2.2",
     "webm-muxer": "^5.1.4"
   },
