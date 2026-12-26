@@ -9,8 +9,8 @@
  * - create: the client's board uuid IS the server row id (never re-keyed). The workspace's
  *   plan cap (`creationSessionQuota`, the one `/claim` reads) refuses a board over the
  *   limit with its plan code, a HOLD — an upgrade lets the same event through. An id that
- *   is already the caller's own board is adopted, not duplicated; one that is not theirs
- *   is refused without saying whose it is.
+ *   is already a board the caller may edit is adopted, not duplicated; one they only view is
+ *   refused, and one that is not theirs is refused without saying whose it is.
  * - update (`title`, `mode`): editor or above. delete: owner only, a soft delete exactly
  *   like `DELETE /:id` (status `deleted`, recoverable).
  *
@@ -34,12 +34,14 @@ import {
 import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
 import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
 import { newCreationSessionStatements } from '../creationGraphWriter';
-import { grantReadFor, resolveSessionAccess } from '../sessionAccess';
-import { resolveBoardForSync } from './canvasSyncAccess';
+import { grantReadFor, resolveSessionAccess, type SessionRole } from '../sessionAccess';
+import { assertTenantStorageAvailable } from '../../storage/tenantStorageCap';
+import { roleReaches, type RecordPlace } from './canvasSyncAccess';
 import { canvasWriteFailure } from './canvasSyncOutcome';
 import type { CanvasSyncPorts } from './canvasSyncPorts';
 import { boundedText, canvasRowId, payloadRecord, type Parsed } from './canvasSyncPayload';
-import { commitBoardEntityEdit, gateMappedRow, replayExistingCreate } from './syncedImportShared';
+import { DELETE_GUARD, commitBoardEntityEdit, gateBoardRecord, gateReplayedCreate } from './syncedImportShared';
+import { tombstonePayload } from '../../sync/tombstone';
 
 const SOURCE = 'importSyncedCanvasBoard.ts';
 
@@ -75,6 +77,10 @@ function canonical(fields: Pick<BoardFields, 'title' | 'mode'>): { title: string
   return { title: fields.title, mode: fields.mode };
 }
 
+/** A board record is its own board: the mapped id IS the board, and the payload names none. */
+const placeOf = (mapping: SyncEntityMappingRow | null, minimum: SessionRole = 'editor'): RecordPlace =>
+  ({ boardId: canvasRowId(mapping?.serverId), named: null, minimum });
+
 async function createBoard(
   event: SyncEventInput,
   ctx: SyncImportContext,
@@ -88,12 +94,12 @@ async function createBoard(
   if (!parsed.ok) return rejected(parsed.detail);
   const fields = parsed.value;
   const stored = canonical(fields);
-  const replay = replayExistingCreate(ctx, mapping, stored);
+  const replay = await gateReplayedCreate(tx, ctx, mapping, placeOf(mapping), stored);
   if (replay) return replay;
   const db = tx as unknown as Db;
   const { tenantId, userId, segmentId } = ctx.auth;
-  const adopted = await adoptOwnBoard(db, ctx, id);
-  if (adopted) return appliedNew(id, 1, ctx.destinationKey, adopted);
+  const adopted = await adoptExistingBoard(db, ctx, id);
+  if (adopted) return adopted;
   if (!segmentId) return rejected('canvas_segment_unavailable');
   const quota = await ports.sessionQuota(db, tenantId, userId);
   if (!quota.allowed) return rejected(creationSessionQuotaError(quota).code);
@@ -114,12 +120,13 @@ async function createBoard(
         columns: { mode: fields.mode },
       });
       for (const write of writes) await (write.statement as PromiseLike<unknown>);
+      // The storage cap `POST /creation-sessions` meets. Last, inside the savepoint, as in `applyBoardEdit`: a refusal rolls the board back.
+      await assertTenantStorageAvailable(savepoint as unknown as Db, tenantId);
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
-      // Lost a race to the same id: if it is the caller's own board, it is theirs; otherwise it is not.
-      const raced = await adoptOwnBoard(db, ctx, id);
-      return raced ? appliedNew(id, 1, ctx.destinationKey, raced) : rejected('canvas_board_id_conflict');
+      // Lost a race to the same id: a board the caller is on is answered as one; otherwise it is not theirs.
+      return await adoptExistingBoard(db, ctx, id) ?? rejected('canvas_board_id_conflict');
     }
     return canvasWriteFailure(error, SOURCE, 'createBoard');
   }
@@ -127,13 +134,15 @@ async function createBoard(
 }
 
 /**
- * The caller's own board under this id (created through the HTTP routes before the device
- * synced it), as the canonical payload to adopt it with; null when there is none. A board
- * of another tenant, or one the caller is not on, is invisible here and stays a conflict.
+ * A board that already exists under this id (created through the HTTP routes before the device
+ * synced it), adopted into the push's destination; null when the caller sees none. Adopting needs an
+ * editor. A board of another tenant, or one the caller is not on, is invisible here and stays a conflict.
  */
-async function adoptOwnBoard(db: Db, ctx: SyncImportContext, id: string): Promise<{ title: string; mode: string } | null> {
+async function adoptExistingBoard(db: Db, ctx: SyncImportContext, id: string): Promise<BoundedImportOutcome | null> {
   const access = await resolveSessionAccess(db, id, ctx.auth.tenantId, ctx.auth.userId, undefined, grantReadFor('editor'));
-  return access ? canonical({ title: access.session.title, mode: access.session.mode as ChatMode }) : null;
+  if (!access) return null;
+  if (!roleReaches(access.role, 'editor')) return rejected('canvas_board_forbidden');
+  return appliedNew(id, 1, ctx.destinationKey, canonical({ title: access.session.title, mode: access.session.mode as ChatMode }));
 }
 
 async function updateBoard(
@@ -142,20 +151,19 @@ async function updateBoard(
   tx: Tx,
   mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
-  const target = gateMappedRow(event, ctx, mapping);
+  const target = await gateBoardRecord(event, ctx, tx, mapping, placeOf(mapping));
   if (target.kind === 'outcome') return target.outcome;
-  const { current, id } = target;
+  const { current, id, session } = target;
   const parsed = readBoard(event.payload);
   if (!parsed.ok) return rejected(parsed.detail);
   const stored = canonical(parsed.value);
   if (sameCanonical(current, stored)) return appliedExisting(current, stored);
-  const board = await resolveBoardForSync(tx, ctx, id, { minimum: 'editor' });
-  if (board.kind === 'outcome') return board.outcome;
+  if (session.status === 'deleted') return rejected('canvas_board_deleted');
   return commitBoardEntityEdit(
     tx,
     ctx,
     event,
-    { id, tenantId: board.access.session.tenantId },
+    { id, tenantId: session.tenantId },
     {
       eventType: 'session.updated',
       eventPayload: { fields: ['title', 'mode'] },
@@ -174,24 +182,23 @@ async function deleteBoard(
   tx: Tx,
   mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
-  const tombstone = { status: 'deleted' as const };
-  const target = gateMappedRow(event, ctx, mapping, tombstone);
+  const tombstone = tombstonePayload(event.entityType, mapping?.payload);
+  const target = await gateBoardRecord(event, ctx, tx, mapping, placeOf(mapping, 'owner'), tombstone);
   if (target.kind === 'outcome') return target.outcome;
-  const { current, id } = target;
-  const board = await resolveBoardForSync(tx, ctx, id, { minimum: 'owner', allowDeleted: true });
-  if (board.kind === 'outcome') return board.outcome;
-  if (board.access.session.status === 'deleted') return appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, tombstone);
+  const { current, id, session } = target;
+  if (session.status === 'deleted') return appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, tombstone);
   const now = ctx.now;
   return commitBoardEntityEdit(
     tx,
     ctx,
     event,
-    { id, tenantId: board.access.session.tenantId },
+    { id, tenantId: session.tenantId },
     {
       eventType: 'session.deleted',
       eventPayload: { retention: true },
       sessionSet: { status: 'deleted', archivedAt: now },
       content: () => [],
+      guard: DELETE_GUARD,
     },
     { serverId: id, stored: tombstone, mapping: current },
     { source: SOURCE, operation: 'deleteBoard' },

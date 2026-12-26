@@ -69,9 +69,9 @@ describe('importSyncedCanvasMedia', () => {
     expect(await run(op('create', manifest({ bytes: 5 })), mapped(normalised()))).toMatchObject({ status: 'conflict' });
   });
 
-  it('deletes a manifest only when it names a board the caller may write', async () => {
+  it('deletes a manifest only when the caller may write the board it is stored on', async () => {
     expect(await run(op('delete', { boardId: BOARD }), mapped(normalised()))).toMatchObject({ status: 'applied', serverVersion: 2 });
-    expect(await run(op('delete', null), mapped(normalised()))).toEqual({ status: 'rejected', detail: 'canvas_media_invalid' });
+    expect(await run(op('delete', null), mapped(normalised()))).toMatchObject({ status: 'applied', serverVersion: 2 });
     seams.resolve.mockResolvedValue(session('viewer'));
     expect(await run(op('delete', { boardId: BOARD }), mapped(normalised()))).toEqual({ status: 'rejected', detail: 'canvas_board_forbidden' });
   });

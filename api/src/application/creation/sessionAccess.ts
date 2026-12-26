@@ -175,15 +175,16 @@ export async function resolveSessionAccess(
   tenantId: number,
   userId: string,
   env?: Env,
-  read: GrantRead = {},
+  read: GrantRead & { lockBoard?: boolean } = {},
 ): Promise<SessionAccess | null> {
   const grant = await resolveSessionGrant(db, sessionId, tenantId, userId, env, read);
   if (!grant) return null;
-  const [session] = await db
+  const query = db
     .select()
     .from(creationSessions)
     .where(grantedSessionWhere(grant, sessionId, tenantId))
     .limit(1);
+  const [session] = await (read.lockBoard ? query.for('update') : query);
   return session ? { session, role: grant.role } : null;
 }
 

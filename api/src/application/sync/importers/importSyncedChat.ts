@@ -42,6 +42,7 @@ import {
 } from './index';
 import { defineSyncImporter } from './defineSyncImporter';
 import { mappedServerKey } from '../syncIds';
+import { tombstonePayload } from '../tombstone';
 
 /** The fields of the client's chat the server keeps. */
 interface ChatFields {
@@ -182,7 +183,7 @@ async function deleteChat(
   tx: Tx,
   mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
-  const tombstone = null;
+  const tombstone = tombstonePayload(event.entityType, mapping?.payload);
   const gate = mutateGate(event, ctx, mapping, tombstone);
   if (gate) return gate;
   const current = mapping as SyncEntityMappingRow;

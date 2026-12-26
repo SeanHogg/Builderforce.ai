@@ -167,6 +167,7 @@ function storeSet(target: MemorySyncState, now: () => Date, txid: string): SyncS
         payloadHash: row.payloadHash,
         destinationKey: row.destinationKey,
         deletedAt: record?.deletedAt ?? null,
+        payload: record?.payload,
       };
     },
     async upsertMapping(row) {

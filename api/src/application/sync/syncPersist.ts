@@ -3,8 +3,8 @@
  * served back as `LocalRecord`s (G16/G18/G25).
  *
  * An accepted event writes, inside the push's unit of work: the mapping bump,
- * the projection row, the change-log row, and the journal receipt. A conflict
- * writes only its receipt. The journal keeps the payload and hash the CLIENT
+ * the projection row, the change-log row, and the journal receipt. A conflict,
+ * or an event that changes nothing, writes only its receipt. The journal keeps the payload and hash the CLIENT
  * sent — that is what a replay is compared against — while the mapping and the
  * projection keep the importer's canonical payload.
  *
@@ -12,7 +12,8 @@
  * evidence label is always client-reported.
  */
 
-import { shallowCopy } from '@builderforce/local-first';
+import { tombstonePayload } from './tombstone';
+import { CANVAS_ENTITY_TYPES, shallowCopy } from '@builderforce/local-first';
 import { CLIENT_REPORTED_EVIDENCE } from '../../domain/sync/occurredAtGate';
 import { parseSyncId, type EntityDestination, type LocalEntityType, type LocalRecord, type SyncReceipt } from '../../domain/sync/syncProtocol';
 import { receipt, type ParsedEvent } from './syncEnvelope';
@@ -96,6 +97,22 @@ export async function persistAccepted(
   tx: SyncStoreSet,
   event: ParsedEvent,
   scope: ApplyScope,
+  outcome: SyncImportMapping & { payload: unknown; unchanged?: true },
+): Promise<void> {
+  if (!outcome.unchanged) await persistChange(tx, event, scope, outcome);
+  await tx.insertEvent(journalRow(event, scope, {
+    status: 'accepted',
+    serverId: outcome.serverId,
+    serverVersion: outcome.serverVersion,
+    detail: null,
+  }));
+}
+
+/** The mapping bump, the projection row and the change other devices pull. */
+async function persistChange(
+  tx: SyncStoreSet,
+  event: ParsedEvent,
+  scope: ApplyScope,
   outcome: SyncImportMapping & { payload: unknown },
 ): Promise<void> {
   const tenantId = scope.auth.tenantId;
@@ -142,12 +159,6 @@ export async function persistAccepted(
     deviceId: scope.deviceId,
     eventId: event.eventId,
   });
-  await tx.insertEvent(journalRow(event, scope, {
-    status: 'accepted',
-    serverId: outcome.serverId,
-    serverVersion: outcome.serverVersion,
-    detail: null,
-  }));
 }
 
 /** A conflict stores its receipt only — the mapping, projection and log are untouched. */
@@ -194,15 +205,22 @@ function withServerIds(record: LocalRecord, serverId: string | null | undefined)
   return { ...record, serverId: serverId as string, syncId: syncIdOf(record.entityType, serverId) };
 }
 
+/** Apply the current deletion format to older snapshots and changes as they are read. */
+function pulledPayload(row: LocalRecord | SyncRecordRow) {
+  return row.deletedAt && (CANVAS_ENTITY_TYPES as readonly string[]).includes(row.entityType)
+    ? tombstonePayload(row.entityType, row.payload)
+    : shallowCopy(row.payload);
+}
+
 /**
- * A change-log record served as-is (a copy, so callers cannot mutate the store's row). It carries
+ * A copy of a change-log record so callers cannot mutate the stored row. It carries
  * the `syncId` / `serverId` `changeRecord` stamped on it; a row written before 1339 has none.
  */
 export function copyRecord(record: LocalRecord): PulledRecord {
   return {
     ...record,
     destination: { ...record.destination },
-    payload: shallowCopy(record.payload),
+    payload: pulledPayload(record),
     ...(record.provenance ? { provenance: { ...record.provenance } } : {}),
   };
 }
@@ -217,7 +235,7 @@ export function rowToRecord(row: SyncRecordRow, destination: EntityDestination):
     destination: { ...destination },
     occurredAt: row.occurredAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    payload: shallowCopy(row.payload),
+    payload: pulledPayload(row),
   };
   if (row.deletedAt) record.deletedAt = row.deletedAt.toISOString();
   if (row.provenance && typeof row.provenance === 'object') {

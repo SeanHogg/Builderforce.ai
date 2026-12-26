@@ -5,14 +5,21 @@
  * `timeline[]` entry of the board. The transcript is append-only: a message is created
  * once and never edited or deleted through sync (`canvas_timeline_immutable`). The row is
  * keyed by `(board, clientMessageId)`, so a replay, or a message the HTTP route already
- * wrote, is adopted rather than duplicated. Appending needs editor or above on the board
- * — the same bar as `POST /:id/timeline` — and goes through the same writer
- * (`appendTimelineMessage`) and metadata whitelist (`sanitizeTimelineMetadata`).
+ * wrote, is acknowledged rather than duplicated: it keeps the one record it has (or that the
+ * projection gives it). The same id with another role or body is refused. Appending needs
+ * editor or above on the board — the same bar as `POST /:id/timeline` — and goes through the
+ * same writer (`appendTimelineMessage`) and metadata whitelist (`sanitizeTimelineMetadata`).
+ *
+ * WHEN IT WAS WRITTEN is the device's claim: a message written offline is really older than its
+ * push. The claim is kept, but never later than now, and always after the last message the board
+ * already holds (`appendTimelineMessage`), so the transcript stays in order. The time that was
+ * accepted is what the record carries to other devices.
  *
  * A message is not a graph edit: it does not move the board's revision, and the realtime
  * room is not nudged (collaborators read the transcript by its cursor).
  */
 
+import { canvasTimelineRecordId } from '@builderforce/local-first';
 import type { Db, Tx } from '../../../infrastructure/database/connection';
 import {
   appliedNew,
@@ -24,11 +31,12 @@ import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
 import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
 import { sanitizeTimelineMetadata, timelineRole } from '../timelineMetadata';
 import { appendTimelineMessage } from '../timelineWriter';
+import { assertTenantStorageAvailable } from '../../storage/tenantStorageCap';
 import { resolveBoardForSync } from './canvasSyncAccess';
 import { displayNameOf } from './canvasGraphReads';
 import { canvasWriteFailure } from './canvasSyncOutcome';
 import { boundedText, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';
-import { replayExistingCreate } from './syncedImportShared';
+import { gateReplayedCreate, placeOfRecord } from './syncedImportShared';
 
 const SOURCE = 'importSyncedCanvasTimeline.ts';
 const INVALID = 'canvas_timeline_invalid';
@@ -78,8 +86,9 @@ async function createMessage(
   const parsed = readMessage(event.payload);
   if (!parsed.ok) return rejected(parsed.detail);
   const fields = parsed.value;
+  if (event.clientEntityId !== canvasTimelineRecordId(fields.boardId, fields.clientMessageId)) return rejected(INVALID);
   const stored = canonical(fields);
-  const replay = replayExistingCreate(ctx, mapping, stored);
+  const replay = await gateReplayedCreate(tx, ctx, mapping, placeOfRecord(event, mapping), stored);
   if (replay) return replay;
   const board = await resolveBoardForSync(tx, ctx, fields.boardId, { minimum: 'editor' });
   if (board.kind === 'outcome') return board.outcome;
@@ -87,18 +96,27 @@ async function createMessage(
   const db = tx as unknown as Db;
   try {
     const human = fields.role === 'user' ? await displayNameOf(db, ctx.auth.userId) : null;
-    const written = await tx.transaction((savepoint) => appendTimelineMessage(savepoint as unknown as Db, {
-      sessionId: session.id,
-      tenantId: session.tenantId,
-      clientMessageId: fields.clientMessageId,
-      role: fields.role,
-      body: fields.body,
-      metadata: sanitizeTimelineMetadata(fields.metadata, fields.role, { userId: ctx.auth.userId, name: human }),
-      createdBy: ctx.auth.userId,
-      createdAt: clampedClientTime(fields.createdAt, ctx.now),
-    }));
+    const claimedAt = clampedClientTime(fields.createdAt, ctx.now);
+    const written = await tx.transaction(async (savepoint) => {
+      const appended = await appendTimelineMessage(savepoint as unknown as Db, {
+        sessionId: session.id,
+        tenantId: session.tenantId,
+        clientMessageId: fields.clientMessageId,
+        role: fields.role,
+        body: fields.body,
+        metadata: sanitizeTimelineMetadata(fields.metadata, fields.role, { userId: ctx.auth.userId, name: human }),
+        createdBy: ctx.auth.userId,
+        createdAt: claimedAt,
+      });
+      // The storage cap `POST /:id/timeline` meets; a message already held stores nothing. A refusal rolls the append back.
+      if (appended.inserted) await assertTenantStorageAvailable(savepoint as unknown as Db, session.tenantId);
+      return appended;
+    });
     if (!written.message) return rejected('canvas_write_failed');
-    return appliedNew(String(written.message.id), 1, ctx.destinationKey, stored);
+    if (written.differs) return rejected('canvas_timeline_immutable');
+    const createdAt = (written.message.createdAt ?? claimedAt).toISOString();
+    const applied = appliedNew(String(written.message.id), 1, ctx.destinationKey, { ...stored, createdAt });
+    return written.inserted || applied.status !== 'applied' ? applied : { ...applied, unchanged: true };
   } catch (error) {
     return canvasWriteFailure(error, SOURCE, 'createMessage');
   }

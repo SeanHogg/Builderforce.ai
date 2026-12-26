@@ -11,6 +11,7 @@
 
 import { CONFLICT_POLICY_REQUIRE_USER, resolveConflict } from '../../../domain/sync/conflictPolicy';
 import {
+  CANVAS_ENTITY_TYPES,
   MAX_SUPPORTED_SCHEMA_VERSION,
   destinationKey,
   hashSyncPayload,
@@ -93,11 +94,11 @@ export function pending(detail: string): BoundedImportOutcome {
   return { status: 'pending', detail };
 }
 
-/** Client time is client-reported: a clock ahead of ours is clamped to now. */
+/** Client time is client-reported: bound it to the interval from the Unix epoch through now. */
 export function clampedClientTime(raw: unknown, now: Date): Date {
   const at = typeof raw === 'string' ? new Date(raw) : null;
   if (!at || Number.isNaN(at.getTime())) return now;
-  return at.getTime() > now.getTime() ? now : at;
+  return at.getTime() < 0 ? new Date(0) : at.getTime() > now.getTime() ? now : at;
 }
 
 /**
@@ -150,8 +151,10 @@ export function appliedNew(
   };
 }
 
+/** The server already holds this. Where it holds the record too, there is nothing to write but the receipt. */
 export function appliedExisting(row: SyncEntityMappingRow, payload: unknown): BoundedImportOutcome {
   return {
+    ...(row.payload != null ? { unchanged: true as const } : {}),
     status: 'applied',
     serverId: row.serverId,
     serverVersion: row.serverVersion,
@@ -171,8 +174,9 @@ export function preludeRejection(event: SyncEventInput, ctx: SyncImportContext):
   return null;
 }
 
+/** Whether the live record already holds this payload. A deleted one holds no value: its payload is a tombstone. */
 export function sameCanonical(row: SyncEntityMappingRow, payload: unknown): boolean {
-  return row.payloadHash === hashSyncPayload(payload);
+  return !row.deletedAt && row.payloadHash === hashSyncPayload(payload);
 }
 
 /**
@@ -194,6 +198,12 @@ export function sameCanonical(row: SyncEntityMappingRow, payload: unknown): bool
  * refused `entity_deleted`. Data, not a branch: a new relation type is a new entry.
  */
 export const REVIVABLE_ENTITY_TYPES: ReadonlySet<string> = new Set(['chat-ticket-link']);
+
+/**
+ * Entity types whose edit over a tombstone is answered as a CONFLICT, not a refusal: the canvas shows a
+ * conflict to the person, who can keep the edit as a copy (an undo of a delete arrives this way).
+ */
+const CONFLICT_OVER_TOMBSTONE: ReadonlySet<string> = new Set(CANVAS_ENTITY_TYPES);
 
 export function mutateGate(
   event: SyncEventInput,
@@ -221,7 +231,7 @@ export function mutateGate(
   if (verdict.status === 'resolved') {
     if (verdict.reason === 'local_tombstone') return null;
     if (verdict.reason === 'both_tombstones') return appliedExisting(mapping, tombstonePayload);
-    return rejected('entity_deleted');
+    return CONFLICT_OVER_TOMBSTONE.has(event.entityType) ? conflict(mapping, 'entity_deleted') : rejected('entity_deleted');
   }
   if (verdict.status === 'duplicate') return null;
   return conflict(mapping, 'base_version_conflict');

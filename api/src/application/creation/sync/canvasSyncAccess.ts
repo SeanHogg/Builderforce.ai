@@ -30,6 +30,33 @@ export interface BoardRequirement {
   allowDeleted?: boolean;
 }
 
+/** Whether a board role is at least `minimum`. A stored role the gate does not know reaches nothing. */
+export function roleReaches(role: string, minimum: SessionRole): boolean {
+  return SESSION_ROLE_RANK[role as SessionRole] >= SESSION_ROLE_RANK[minimum];
+}
+
+/** Where a record the server already holds is, against where the event says it is. */
+export interface RecordPlace {
+  /** The board the server holds the record on; null when it cannot be told. */
+  boardId: string | null;
+  /** The board the event's payload names, when it names one. */
+  named: string | null;
+  /** The lowest board role the change needs; an editor unless said otherwise. */
+  minimum?: SessionRole;
+}
+
+/**
+ * May this caller change a record the server already holds? The event's board must match the record's.
+ * A deleted board is resolved too; what that means is the caller's to decide.
+ */
+export async function resolveRecordBoard(tx: Tx, ctx: Pick<SyncImportContext, 'auth'>, place: RecordPlace): Promise<BoardForSync> {
+  const { boardId, named, minimum = 'editor' } = place;
+  if (!boardId || (named !== null && named !== boardId)) {
+    return { kind: 'outcome', outcome: rejected('canvas_board_forbidden') };
+  }
+  return resolveBoardForSync(tx, ctx, boardId, { minimum, allowDeleted: true });
+}
+
 export async function resolveBoardForSync(
   tx: Tx,
   ctx: Pick<SyncImportContext, 'auth'>,
@@ -39,7 +66,7 @@ export async function resolveBoardForSync(
   const db = tx as unknown as Db;
   const { tenantId, userId } = ctx.auth;
   // No `env`: a write never reads a cached grant, and a cache bump is not this push's to make.
-  const access = await resolveSessionAccess(db, boardId, tenantId, userId, undefined, grantReadFor(requirement.minimum));
+  const access = await resolveSessionAccess(db, boardId, tenantId, userId, undefined, { ...grantReadFor(requirement.minimum), lockBoard: true });
   if (!access) {
     // Nothing the caller may see. A board that is not in THEIR tenant at all (not created yet,
     // or somebody else's) answers the same hold, so an id cannot be probed across tenants.
@@ -50,7 +77,7 @@ export async function resolveBoardForSync(
       .limit(1);
     return { kind: 'outcome', outcome: row ? rejected('canvas_board_forbidden') : pending('canvas_board_pending') };
   }
-  if (SESSION_ROLE_RANK[access.role as SessionRole] < SESSION_ROLE_RANK[requirement.minimum]) {
+  if (!roleReaches(access.role, requirement.minimum)) {
     return { kind: 'outcome', outcome: rejected('canvas_board_forbidden') };
   }
   if (access.session.status === 'deleted' && !requirement.allowDeleted) {

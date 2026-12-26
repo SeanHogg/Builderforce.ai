@@ -16,6 +16,7 @@ import type {
 } from '../../../infrastructure/database/schema';
 import { CLIENT_REPORTED_EVIDENCE } from '../../../domain/sync/occurredAtGate';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
+import { tombstonePayload } from '../../sync/tombstone';
 
 /** The device id a server-originated Canvas record is attributed to (no client pushed it). */
 export const SERVER_CANVAS_DEVICE_ID = 'server-canvas';
@@ -199,16 +200,21 @@ export function planCanvasProjection(
       changes.push({ ...record, operation: 'update', version: current.version, revisionOnly: true });
       continue;
     }
-    changes.push({ ...record, operation: record.deleted ? 'delete' : 'update', version: current.version + 1 });
+    changes.push({
+      ...record,
+      ...(record.deleted ? { payload: tombstonePayload(record.entityType, record.payload) } : {}),
+      operation: record.deleted ? 'delete' : 'update',
+      version: current.version + 1,
+    });
   }
   for (const current of existing) {
     const key = recordKey(current.entityType, current.clientEntityId);
     if (wanted.has(key) || current.deletedAt !== null || current.destinationKey !== scopeKey || current.entityType === APPEND_ONLY_TYPE) continue;
-    // A row the board no longer has: tombstone it, keeping its last payload (pull's boardId gate reads it).
+    // A row the board no longer has: tombstone it (`tombstonePayload` keeps the boardId pull finds it by).
     changes.push({
       entityType: current.entityType as ProjectedCanvasType,
       clientEntityId: current.clientEntityId,
-      payload: (current.payload ?? {}) as Record<string, unknown>,
+      payload: tombstonePayload(current.entityType, current.payload),
       occurredAt: now,
       deleted: true,
       operation: 'delete',

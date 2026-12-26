@@ -99,7 +99,6 @@ describe('commitBoardEntityEdit', () => {
 describe('deleteBoardChild', () => {
   const boardOf = vi.fn();
   const spec = {
-    invalidCode: 'canvas_x_invalid',
     failure: { source: 's.ts', operation: 'deleteX' },
     boardOf,
     eventType: 'x.deleted',
@@ -112,9 +111,9 @@ describe('deleteBoardChild', () => {
   );
   beforeEach(() => boardOf.mockReset().mockResolvedValue(BOARD));
 
-  it('uses the board the tombstone names, applies the delete and schedules the snapshot', async () => {
+  it('uses the board the row is on, applies the delete and schedules the snapshot', async () => {
     expect(await del({ boardId: BOARD })).toMatchObject({ status: 'applied', serverId: ROW, serverVersion: 3 });
-    expect(boardOf).not.toHaveBeenCalled();
+    expect(boardOf).toHaveBeenCalledWith(expect.anything(), expect.anything(), ROW);
     expect(seams.edit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ eventType: 'x.deleted', eventPayload: { xId: ROW } }));
     expect(scheduled).toHaveBeenCalledTimes(1);
   });
