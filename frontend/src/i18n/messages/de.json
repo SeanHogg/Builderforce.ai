@@ -2933,7 +2933,8 @@
       "subprocessors": "Unterauftragsverarbeiter",
       "dpa": "Datenverarbeitung",
       "aiTransparency": "KI-Transparenz",
-      "accessibility": "Barrierefreiheit"
+      "accessibility": "Barrierefreiheit",
+      "thirdParty": "Open-Source-Hinweise"
     },
     "titles": {
       "compliance": "Trust- und Compliance-Center",
@@ -2942,7 +2943,8 @@
       "subprocessors": "Unterauftragsverarbeiter",
       "dpa": "Vereinbarung zur Auftragsverarbeitung",
       "aiTransparency": "KI-Transparenz",
-      "accessibility": "Erklärung zur Barrierefreiheit"
+      "accessibility": "Erklärung zur Barrierefreiheit",
+      "thirdParty": "Open-Source-Hinweise"
     },
     "center": {
       "eyebrow": "BuilderForce Trust-Center",
@@ -2957,11 +2959,25 @@
         "subprocessors": "Dienstleister, Datennutzung und Übermittlungsgarantien",
         "dpa": "Weisungen des Kunden, Sicherheit und Auditbedingungen",
         "aiTransparency": "Agentenverhalten, Nutzerkontrolle und wesentliche Entscheidungen",
-        "accessibility": "Unser WCAG-Bekenntnis, Feedback und Vorkehrungen"
+        "accessibility": "Unser WCAG-Bekenntnis, Feedback und Vorkehrungen",
+        "thirdParty": "Die Open-Source-Software in unserer Web-App mit ihren Lizenzen"
       }
     },
     "unavailable": "Dieses Dokument konnte derzeit nicht geladen werden. Bitte aktualisieren Sie die Seite oder schreiben Sie an privacy@builderforce.ai — wir senden Ihnen eine Kopie.",
-    "metaDescription": "Lesen Sie die aktuell veröffentlichte Fassung des Dokuments {document} von Builderforce.ai."
+    "metaDescription": "Lesen Sie die aktuell veröffentlichte Fassung des Dokuments {document} von Builderforce.ai.",
+    "thirdParty": {
+      "intro": "BuilderForce ist mit Open-Source-Software gebaut. Diese Dateien enthalten die Urheberrechtshinweise und Lizenztexte der Teile, die unsere Web-App enthält.",
+      "packages": {
+        "title": "Pakete in der Web-App",
+        "body": "Jedes npm-Paket im Code, den Ihr Browser herunterlädt, mit Version und Lizenztext.",
+        "link": "Hinweise zu den Paketen lesen"
+      },
+      "ported": {
+        "title": "Aus anderen Projekten übernommener Code",
+        "body": "Dateien in unserem eigenen Quellcode, die aus dem Projekt OpenClaw übernommen wurden, mit dessen MIT-Lizenz.",
+        "link": "Hinweis zum übernommenen Code lesen"
+      }
+    }
   },
   "llmUsage": {
     "providerStatus": "Status des LLM-Anbieters",
@@ -23210,7 +23226,8 @@
     "colLearn": "Lernen",
     "cookies": "Cookies",
     "subprocessors": "Unterauftragsverarbeiter",
-    "accessibility": "Barrierefreiheit"
+    "accessibility": "Barrierefreiheit",
+    "thirdParty": "Open-Source-Hinweise"
   },
   "beta": {
     "crumb": "Produkt-Update",

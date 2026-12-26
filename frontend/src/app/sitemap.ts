@@ -92,6 +92,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/legal/dpa`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${BASE}/legal/ai-transparency`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${BASE}/legal/accessibility`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
+    { url: `${BASE}/legal/third-party`, lastModified: now, changeFrequency: 'monthly', priority: 0.3 },
     // Demand-capture surfaces.
     { url: `${BASE}/book-demo`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE}/demo`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },

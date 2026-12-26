@@ -2919,7 +2919,8 @@
       "subprocessors": "次级处理方",
       "dpa": "数据处理",
       "aiTransparency": "AI 透明度",
-      "accessibility": "无障碍访问"
+      "accessibility": "无障碍访问",
+      "thirdParty": "开源声明"
     },
     "titles": {
       "compliance": "信任与合规中心",
@@ -2928,7 +2929,8 @@
       "subprocessors": "次级处理方",
       "dpa": "客户数据处理附录",
       "aiTransparency": "AI 透明度",
-      "accessibility": "无障碍访问声明"
+      "accessibility": "无障碍访问声明",
+      "thirdParty": "开源声明"
     },
     "center": {
       "eyebrow": "BuilderForce 信任中心",
@@ -2943,11 +2945,25 @@
         "subprocessors": "服务提供商、数据用途与传输保障",
         "dpa": "客户指令、安全与审计条款",
         "aiTransparency": "智能体行为、用户控制与重大决策",
-        "accessibility": "我们的 WCAG 承诺、反馈与便利措施"
+        "accessibility": "我们的 WCAG 承诺、反馈与便利措施",
+        "thirdParty": "我们网页应用中的开源软件及其许可证"
       }
     },
     "unavailable": "此文件目前无法加载。请刷新页面，或发邮件至 privacy@builderforce.ai，我们会向您发送副本。",
-    "metaDescription": "阅读 Builderforce.ai {document} 当前发布的版本。"
+    "metaDescription": "阅读 Builderforce.ai {document} 当前发布的版本。",
+    "thirdParty": {
+      "intro": "BuilderForce 使用开源软件构建。以下文件包含我们网页应用所含各部分的版权声明和许可证文本。",
+      "packages": {
+        "title": "网页应用中的软件包",
+        "body": "您的浏览器所下载代码中的每个 npm 软件包，附版本和许可证文本。",
+        "link": "阅读软件包声明"
+      },
+      "ported": {
+        "title": "移植自其他项目的代码",
+        "body": "我们自有源代码中移植自 OpenClaw 项目的文件，附其 MIT 许可证。",
+        "link": "阅读移植代码声明"
+      }
+    }
   },
   "llmUsage": {
     "providerStatus": "LLM 提供商状态",
@@ -23210,7 +23226,8 @@
     "colLearn": "学习",
     "cookies": "Cookie 设置",
     "subprocessors": "子处理方",
-    "accessibility": "无障碍访问"
+    "accessibility": "无障碍访问",
+    "thirdParty": "开源声明"
   },
   "beta": {
     "crumb": "产品更新",

@@ -2919,7 +2919,8 @@
       "subprocessors": "Subprocessors",
       "dpa": "Data processing",
       "aiTransparency": "AI transparency",
-      "accessibility": "Accessibility"
+      "accessibility": "Accessibility",
+      "thirdParty": "Open source notices"
     },
     "titles": {
       "compliance": "Trust & compliance center",
@@ -2928,7 +2929,8 @@
       "subprocessors": "Subprocessors",
       "dpa": "Customer data processing addendum",
       "aiTransparency": "AI transparency",
-      "accessibility": "Accessibility statement"
+      "accessibility": "Accessibility statement",
+      "thirdParty": "Open source notices"
     },
     "center": {
       "eyebrow": "BuilderForce trust center",
@@ -2943,11 +2945,25 @@
         "subprocessors": "Service providers, data use, and transfer safeguards",
         "dpa": "Customer instructions, security, and audit terms",
         "aiTransparency": "Agent behavior, user control, and consequential decisions",
-        "accessibility": "Our WCAG commitment, feedback, and accommodations"
+        "accessibility": "Our WCAG commitment, feedback, and accommodations",
+        "thirdParty": "The open source software in our web app, with its licences"
       }
     },
     "unavailable": "This document could not be loaded right now. Please refresh, or email privacy@builderforce.ai and we will send you a copy.",
-    "metaDescription": "Read the current published version of the Builderforce.ai {document}."
+    "metaDescription": "Read the current published version of the Builderforce.ai {document}.",
+    "thirdParty": {
+      "intro": "BuilderForce is built with open source software. These files carry the copyright notices and licence texts of the parts our web app contains.",
+      "packages": {
+        "title": "Packages in the web app",
+        "body": "Every npm package in the code your browser downloads, with its version and its licence text.",
+        "link": "Read the package notices"
+      },
+      "ported": {
+        "title": "Code ported from other projects",
+        "body": "Files in our own source code that were ported from the OpenClaw project, with its MIT licence.",
+        "link": "Read the notice for ported code"
+      }
+    }
   },
   "llmUsage": {
     "providerStatus": "LLM provider status",
@@ -23185,7 +23201,8 @@
     "colLearn": "Learn",
     "cookies": "Cookies",
     "subprocessors": "Subprocessors",
-    "accessibility": "Accessibility"
+    "accessibility": "Accessibility",
+    "thirdParty": "Open source notices"
   },
   "beta": {
     "crumb": "Product update",

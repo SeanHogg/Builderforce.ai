@@ -25,6 +25,7 @@ const resources = [
   { href: '/legal/dpa', icon: '✓', key: 'nav.dpa', detail: 'dpa' },
   { href: '/legal/ai-transparency', icon: '✦', key: 'nav.aiTransparency', detail: 'aiTransparency' },
   { href: '/legal/accessibility', icon: '◎', key: 'nav.accessibility', detail: 'accessibility' },
+  { href: '/legal/third-party', icon: '📄', key: 'nav.thirdParty', detail: 'thirdParty' },
 ] as const;
 
 export default async function ComplianceCenter() {

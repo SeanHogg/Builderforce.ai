@@ -2933,7 +2933,8 @@
       "subprocessors": "Subencargados",
       "dpa": "Tratamiento de datos",
       "aiTransparency": "Transparencia de la IA",
-      "accessibility": "Accesibilidad"
+      "accessibility": "Accesibilidad",
+      "thirdParty": "Avisos de código abierto"
     },
     "titles": {
       "compliance": "Centro de confianza y cumplimiento",
@@ -2942,7 +2943,8 @@
       "subprocessors": "Subencargados del tratamiento",
       "dpa": "Anexo de tratamiento de datos del cliente",
       "aiTransparency": "Transparencia de la IA",
-      "accessibility": "Declaración de accesibilidad"
+      "accessibility": "Declaración de accesibilidad",
+      "thirdParty": "Avisos de código abierto"
     },
     "center": {
       "eyebrow": "Centro de confianza de BuilderForce",
@@ -2957,11 +2959,25 @@
         "subprocessors": "Proveedores de servicios, uso de datos y garantías de transferencia",
         "dpa": "Instrucciones del cliente, seguridad y condiciones de auditoría",
         "aiTransparency": "Comportamiento de los agentes, control del usuario y decisiones relevantes",
-        "accessibility": "Nuestro compromiso con WCAG, comentarios y adaptaciones"
+        "accessibility": "Nuestro compromiso con WCAG, comentarios y adaptaciones",
+        "thirdParty": "El software de código abierto de nuestra aplicación web, con sus licencias"
       }
     },
     "unavailable": "No se ha podido cargar este documento en este momento. Actualiza la página o escribe a privacy@builderforce.ai y te enviaremos una copia.",
-    "metaDescription": "Consulta la versión publicada actual del documento {document} de Builderforce.ai."
+    "metaDescription": "Consulta la versión publicada actual del documento {document} de Builderforce.ai.",
+    "thirdParty": {
+      "intro": "BuilderForce está hecho con software de código abierto. Estos archivos recogen los avisos de copyright y los textos de licencia de las partes que contiene nuestra aplicación web.",
+      "packages": {
+        "title": "Paquetes de la aplicación web",
+        "body": "Cada paquete npm del código que descarga tu navegador, con su versión y el texto de su licencia.",
+        "link": "Leer los avisos de los paquetes"
+      },
+      "ported": {
+        "title": "Código adaptado de otros proyectos",
+        "body": "Archivos de nuestro propio código fuente adaptados del proyecto OpenClaw, con su licencia MIT.",
+        "link": "Leer el aviso del código adaptado"
+      }
+    }
   },
   "llmUsage": {
     "providerStatus": "Estado del proveedor de LLM",
@@ -23210,7 +23226,8 @@
     "colLearn": "Aprender",
     "cookies": "Cookies",
     "subprocessors": "Subencargados",
-    "accessibility": "Accesibilidad"
+    "accessibility": "Accesibilidad",
+    "thirdParty": "Avisos de código abierto"
   },
   "beta": {
     "crumb": "Actualización de producto",

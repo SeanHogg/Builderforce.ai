@@ -53,6 +53,7 @@ export default function AppFooter({ variant = 'legal' }: { variant?: 'legal' | '
         <button type="button" onClick={() => window.dispatchEvent(new Event('builderforce:cookie-preferences'))} className="global-footer-link">{t('cookies')}</button>
         <Link href="/legal/subprocessors" className="global-footer-link">{t('subprocessors')}</Link>
         <Link href="/legal/accessibility" className="global-footer-link">{t('accessibility')}</Link>
+        <Link href="/legal/third-party" className="global-footer-link">{t('thirdParty')}</Link>
         <LegalDocLink
           type="terms"
           docVersion={termsVersion}

@@ -83,6 +83,7 @@ export default [
   ['check:bundled-packages', '../../scripts/lib/bundledPackages.test.mjs'],
   ['check:package-notices', '../../scripts/lib/packageNotices.test.mjs'],
   ['check:bundle-notices', '../../scripts/lib/bundleNotices.test.mjs'],
+  ['check:web-notices', '../../scripts/lib/webpackInputs.test.mjs'],
   ['check:left-out-parts', '../../scripts/lib/leftOutParts.test.mjs'],
   ['check:rollup-inputs', '../../scripts/lib/rollupInputs.test.mjs'],
   ['check:native-addon-format','../../scripts/lib/nativeAddonFormat.test.mjs'],

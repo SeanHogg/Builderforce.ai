@@ -395,7 +395,7 @@ const nextConfig = {
       ...linkedSource.turbopack,
     },
   },
-  webpack(config, { isServer, webpack }) {
+  webpack(config, { dev, isServer, webpack }) {
     // pnpm + linked workspace packages: when webpack follows the symlinked
     // package into its real .pnpm/<hash>/ location, peer-dep resolution
     // from that deep path fails to find sibling packages. symlinks:false
@@ -563,6 +563,8 @@ const nextConfig = {
     // EVERY compilation — client included. See the class comment for why it may never
     // be server-only again.
     config.plugins.push(new CanonicalPackagePathsPlugin(__dirname));
+    // The licences of the packages a visitor downloads, from the browser's compilation alone.
+    if (!isServer && !dev) config.plugins.push({ apply: (compiler) => compiler.hooks.afterEmit.tapPromise('third-party-notices', async (compilation) => (await import('./scripts/webNotices.mjs')).writeWebNotices(compilation)) });
     // Silence unactionable "Critical dependency" warnings emitted from inside
     // third-party deps we don't control: @huggingface/transformers uses a
     // dynamic `require(expr)` and reads `import.meta` directly, and
