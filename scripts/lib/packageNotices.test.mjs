@@ -1,4 +1,7 @@
 /** The notice text of a set of packages, and what must stop it. Run with plain `node --test`. */
+// The API notice guard runs this suite as its entry point.
+import './noticeContained.test.mjs';
+import './noticeSources.test.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
