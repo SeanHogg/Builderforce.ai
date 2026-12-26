@@ -545,6 +545,6 @@ Use **Copy diagnostics** in Web or VSIX after the owner and its children settle.
 - [ ] Reach 34/34 accepted cells. Planning, single-edit and child tasks use 4, 6 and 8 turns against limits of 2, 4 and 6 (12 known findings). Keep the budgets and all cells.
 - [ ] Cut tool-execution cost: ship the git-spawn fix, add per-tool `dispatch` timing, then fix the next largest proven cause.
 - [ ] The nested-scan audit of the kernel's hot paths finds zero unnecessary nested scans or recomputation of unchanged state, and each fix is measured.
-- [ ] The `bench performance` growth check runs in CI against §5, and every benchmarked operation stays within its class.
+- [ ] Confirm hosted growth results for §5. CI now checks constant registry lookup, linear capability filtering and linear fitting-fold reads and allocations. At 100, 1,000 and 10,000 rows, all three local trials passed with one indexed read per row.
 - [ ] Local model requests carry compute use (§5 item 7), and the bench and diagnostics report it. Replay cells read `unmeasured`.
 - [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request.

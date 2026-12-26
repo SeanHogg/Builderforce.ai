@@ -17,6 +17,15 @@ function stepContaining(marker) {
   return workflow.slice(start, next === -1 ? undefined : next);
 }
 
+test('regression: replay budget failures still allow both growth checks to report', () => {
+  const step = stepContaining('name: Check registry and fitting transcript growth');
+  assert.ok(step.includes('!cancelled()'));
+  assert.ok(step.includes('pnpm --dir packages/pipeline-bench bench performance\n'));
+  assert.ok(step.includes('node packages/pipeline-bench/bin/fold-growth.mjs "$RUNNER_TEMP/fold-growth.json"'));
+  assert.ok(step.includes('bench performance --input "$RUNNER_TEMP/fold-growth.json"'));
+  assert.doesNotMatch(step, /continue-on-error|\|\| true/);
+});
+
 test('regression: update_baseline is a boolean workflow_dispatch input, default off', () => {
   assert.match(workflow, /\n      update_baseline:\n        description: '[^']+'\n        required: false\n        default: false\n        type: boolean\n/);
 });
