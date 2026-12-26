@@ -1913,5 +1913,9 @@
   "translationGetTranslator": {
     "message": "下载",
     "description": "Chat: action beside the hint that opens the model picker's Download"
+  },
+  "modelStudioIncompleteSplit": {
+    "message": "所有行都分到了同一组。请添加来自更多独立组的示例，然后重新构建数据集，以便同时获得训练和评估数据。",
+    "description": "Model Studio dataset split warning"
   }
 }

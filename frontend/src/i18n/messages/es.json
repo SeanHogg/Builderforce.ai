@@ -105,6 +105,7 @@
       "building": "Creando...",
       "run": "Crear conjunto de datos",
       "done": "{name} creado",
+      "incompleteSplit": "Todas las filas quedaron en una sola partición. Añade ejemplos de más grupos independientes y vuelve a crear el conjunto para obtener datos de entrenamiento y evaluación.",
       "datasetId": "Conjunto de datos {id}",
       "traceId": "Traza {id}",
       "viewPipeline": "Ver pipeline"

@@ -2041,5 +2041,9 @@
   "translationGetTranslator": {
     "message": "Download",
     "description": "Chat: action beside the hint that opens the model picker's Download"
+  },
+  "modelStudioIncompleteSplit": {
+    "message": "All rows landed in one split. Add examples from more independent groups and rebuild to get both training and evaluation data.",
+    "description": "Model Studio dataset split warning"
   }
 }

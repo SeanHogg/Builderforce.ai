@@ -2305,5 +2305,6 @@
   "Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.": "A tu cuenta de {provider} solo se puede acceder a través de un host de agentes, y ningún host en línea ahora fue registrado por un gerente del espacio de trabajo ni por ti, así que esta ejecución usó el grupo de modelos compartido en lugar de tu propio modelo. Pide a un gerente que registre el host o conecta uno propio.",
   "Requires Manager role": "Requiere el rol de Gerente",
   "Requires Owner role": "Requiere el rol de Propietario",
-  "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged.": "El modelo de embeddings solo ha usado los primeros 1024 tokens de un texto largo. El texto original no ha cambiado."
+  "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged.": "El modelo de embeddings solo ha usado los primeros 1024 tokens de un texto largo. El texto original no ha cambiado.",
+  "All rows landed in one split. Add examples from more independent groups and rebuild to get both training and evaluation data.": "Todas las filas quedaron en una sola partición. Añade ejemplos de más grupos independientes y vuelve a crear el conjunto para obtener datos de entrenamiento y evaluación."
 }

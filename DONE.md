@@ -1,3 +1,10 @@
+## Resolved 2026-12-26 — Index rebuilds and dataset splits
+
+- OWN-G033. Exact and lexical search stay available during embedding rebuilds. Saved batches survive a restart. The runtime shares progress with callers joining a sync and honors follow-up requests for a full reindex.
+- OWN-G043. The host checks the stored index under a write lock before saving. It preserves newer vectors and reloads changed files.
+- User-supplied GGUF files have separate knowledge fingerprints. After replacing a loaded file, reload the host to use the new weights.
+- Model Studio warns when a requested split leaves either training or evaluation empty. Add independent groups and rebuild the dataset.
+
 ## Resolved 2026-12-26 — Standalone run-policy tests resolve workspace packages
 
 The Release job uses the shared Vitest aliases to load agent-stall. A regression checks the default model failover budget against the workspace export.

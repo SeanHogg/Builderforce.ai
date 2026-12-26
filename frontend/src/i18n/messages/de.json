@@ -105,6 +105,7 @@
       "building": "Wird erstellt...",
       "run": "Datensatz erstellen",
       "done": "{name} erstellt",
+      "incompleteSplit": "Alle Zeilen sind in derselben Teilmenge. Fügen Sie Beispiele aus weiteren unabhängigen Gruppen hinzu und erstellen Sie den Datensatz erneut, um Trainings- und Auswertungsdaten zu erhalten.",
       "datasetId": "Datensatz {id}",
       "traceId": "Trace {id}",
       "viewPipeline": "Pipeline anzeigen"

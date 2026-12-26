@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.333]
+
+- Model Studio warns when a dataset split leaves no training or evaluation rows. Add examples from independent groups and rebuild.
+
 ## [2026.11.332]
 
 - Knowledge search keeps each embedding model’s index separate. Indexing yields to the editor during long operations.

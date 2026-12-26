@@ -105,6 +105,7 @@
       "building": "构建中...",
       "run": "构建数据集",
       "done": "已构建 {name}",
+      "incompleteSplit": "所有行都分到了同一组。请添加来自更多独立组的示例，然后重新构建数据集，以便同时获得训练和评估数据。",
       "datasetId": "数据集 {id}",
       "traceId": "追踪 {id}",
       "viewPipeline": "查看流水线"

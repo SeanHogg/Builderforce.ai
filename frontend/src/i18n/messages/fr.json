@@ -105,6 +105,7 @@
       "building": "Création...",
       "run": "Créer le jeu de données",
       "done": "{name} créé",
+      "incompleteSplit": "Toutes les lignes sont dans le même sous-ensemble. Ajoutez des exemples provenant d’autres groupes indépendants et recréez le jeu de données pour obtenir des données d’entraînement et d’évaluation.",
       "datasetId": "Jeu de données {id}",
       "traceId": "Trace {id}",
       "viewPipeline": "Voir le pipeline"
