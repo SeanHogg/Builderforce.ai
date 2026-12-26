@@ -32,10 +32,15 @@ test('regression: the docs site and the native apps ship the notice', () => {
   assert.match(read('apps/shared/BuilderforceKit/Package.swift'), /path: "Sources\/BuilderforceKit",\s+resources: \[\s+\.process\("Resources"\)/);
 });
 
+test('regression: the web app serves the notice', () => {
+  // regression: its browser code contains the reasoning-tag parser ported from OpenClaw, and the site carried no notice.
+  assert.ok(Object.hasOwn(PINNED_TEXTS, 'frontend/public/THIRD_PARTY_NOTICES.txt'));
+});
+
 test('regression: the notice names every ported file outside the three trees, and those files exist', () => {
   // regression: twelve files in packages/ came from OpenClaw, wholly or in part, and the notice named five.
   const listed = [...read('THIRD_PARTY_NOTICES').matchAll(/^- (\S+)/gm)].map(([, file]) => `packages/${file}`);
-  assert.equal(listed.length, 12);
+  assert.equal(listed.length, 14);
   for (const file of listed) assert.ok(read(file).length > 0, file);
   assert.match(read('README.md'), /\]\(\.\/THIRD_PARTY_NOTICES\)/);
 });

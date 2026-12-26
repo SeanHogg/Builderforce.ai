@@ -5,7 +5,7 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { ACCEPTED, CHOICES, CONTAINED, SUPPLIED } from './noticeChoices.mjs';
+import { ACCEPTED, CHOICES, CONTAINED, SUPPLIED, VENDORED } from './noticeChoices.mjs';
 import { foldLineEndings, textSha256 } from './textHash.mjs';
 
 const LICENSE_FILE = /^(licen[cs]e|copying|copyright|unlicense|notice|third.?party)/i;
@@ -74,9 +74,10 @@ export function packageNotice(dir, { choices = CHOICES, supplied = SUPPLIED, acc
     problems.push(`${label} declares ${expression ?? 'no licence'}, which nobody accepted: ask, then add it to scripts/lib/noticeChoices.mjs`);
   }
   if (names.length === 0) {
-    const entry = supplied.find((candidate) => candidate.name === name);
-    if (!entry) problems.push(`${label} carries no licence file: add its upstream text to SUPPLIED in scripts/lib/noticeChoices.mjs`);
-    else if (entry.version !== version) problems.push(`${label} carries no licence file, and SUPPLIED in scripts/lib/noticeChoices.mjs has the text of ${entry.version}: compare it again`);
+    const versions = supplied.filter((candidate) => candidate.name === name);
+    const entry = versions.find((candidate) => candidate.version === version);
+    if (versions.length === 0) problems.push(`${label} carries no licence file: add its upstream text to SUPPLIED in scripts/lib/noticeChoices.mjs`);
+    else if (!entry) problems.push(`${label} carries no licence file, and SUPPLIED in scripts/lib/noticeChoices.mjs has the text of ${versions.map((known) => known.version).join(' and ')}: compare it again`);
     else {
       const loaded = suppliedTexts(entry, read);
       notice.texts = loaded.texts;
@@ -103,6 +104,22 @@ export function containedNotices(notices, { contained = CONTAINED, read = readSu
       found.problems.push(...problems);
       if (entry.inside.version !== version) found.problems.push(`${name} is ${version}; CONTAINED in scripts/lib/noticeChoices.mjs says what ${entry.inside.version} carries inside: look again`);
     }
+  }
+  return found;
+}
+
+/** The notices of the scripts copied into `dir`, by the VENDORED table. Every file there must be in it, unchanged. */
+export function vendoredNotices(dir, { vendored = VENDORED, read = readSupplied } = {}) {
+  const found = { notices: [], problems: [] };
+  for (const file of readdirSync(dir).sort(byText)) {
+    const entry = vendored.find(({ script }) => script === file);
+    if (!entry || textSha256(readFileSync(join(dir, file), 'utf8')) !== entry.scriptSha256) {
+      found.problems.push(`${join(dir, file)} is not the script VENDORED in scripts/lib/noticeChoices.mjs describes: read its version and licence`);
+      continue;
+    }
+    const { notice, problems } = suppliedNotice(entry, { read });
+    found.notices.push(notice);
+    found.problems.push(...problems);
   }
   return found;
 }

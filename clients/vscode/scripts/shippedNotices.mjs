@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { bundleNotices } from "../../../scripts/lib/bundleNotices.mjs";
-import { grammarNotices, WASMS_PACKAGE } from "../../../scripts/lib/grammarNotices.mjs";
+import { addGrammars } from "../../../scripts/lib/grammarNotices.mjs";
 import { installedWithoutLicence } from "../../../scripts/lib/packageNotices.mjs";
 
 /** The analyzers' native bindings: built from the repository of the package beside them, and published without its licence. */
@@ -20,12 +20,7 @@ export function shippedNotices({ repoRoot }) {
     /** `build` with the collector added to its plugins. */
     watched: (build) => ({ ...build, plugins: [...(build.plugins ?? []), notices.plugin] }),
     /** The grammar files copied from where they are installed. */
-    addGrammars(files, codePackage) {
-      const packaged = files.find((file) => file.replaceAll("\\", "/").includes(`/${WASMS_PACKAGE}/`));
-      const manifest = packaged ? JSON.parse(readFileSync(path.join(path.dirname(packaged), "..", "package.json"), "utf8")) : null;
-      if (packaged) notices.addCopied(packaged);
-      notices.add(grammarNotices(files.map((file) => path.basename(file)), { codePackage, wasmsVersion: manifest?.version }));
-    },
+    addGrammars: (files, codePackage) => addGrammars(notices, files, codePackage),
     /** Its packages ship whole, each with its own licence file; the ones without are named here. */
     addAnalyzers(nodeModules) {
       for (const { name, version } of installedWithoutLicence(nodeModules)) {

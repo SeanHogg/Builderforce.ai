@@ -45,6 +45,11 @@ export const CHOICES = [
     statement: 'Licensed under MIT, by its licence file.',
     reason: 'package.json declares no licence, but the package ships the MIT text.',
   },
+  {
+    name: '@react-three/rapier', expression: null,
+    statement: 'Licensed under MIT, by the licence file of its repository.',
+    reason: 'package.json declares no licence, but its repository carries the MIT text at the commit the package was published from (SUPPLIED).',
+  },
 ];
 
 const raw = (repository, ref, path) => `https://github.com/${repository}/blob/${ref}/${path}`;
@@ -52,7 +57,7 @@ const raw = (repository, ref, path) => `https://github.com/${repository}/blob/${
 /** @typedef {{ name: string, version: string, remark?: string, texts: Array<{ file: string, url: string, sha256: string }> }} Supplied */
 
 /**
- * The upstream texts (`noticeTexts/`) of packages published without a licence file, each for one version. For another
+ * The upstream texts (`noticeTexts/`) of packages published without a licence file, one entry for each version. For another
  * version: read the file at the commit that version was built from, then change `version`, `url` and `sha256` together.
  *
  * @type {Supplied[]}
@@ -85,6 +90,99 @@ export const SUPPLIED = [
     name: 'isarray', version: '1.0.0', remark: 'Its licence stands in the README.',
     texts: [{ file: 'isarray-README.txt', url: raw('juliangruber/isarray', '2a23a281f369e9ae06394c0fb4d2381355a6ba33', 'README.md'), sha256: 'ff138e683771b187f3629c383db72ee7d632009010a36d08e18e8d2a34222ec7' }],
   },
+  {
+    name: 'yoga-layout', version: '3.2.1',
+    texts: [{ file: 'yoga.txt', url: raw('facebook/yoga', 'v3.2.1', 'LICENSE'), sha256: '52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85' }],
+  },
+  {
+    name: '@lit-labs/ssr-dom-shim', version: '1.6.0',
+    texts: [{ file: 'lit-ssr-dom-shim.txt', url: raw('lit/lit', '@lit-labs/ssr-dom-shim@1.6.0', 'LICENSE'), sha256: '45d31799d0db956cc3eb5469346abbd9b7025babc5ff29fab10d7095da992ef1' }],
+  },
+  {
+    name: 'drizzle-orm', version: '0.45.4',
+    texts: [{ file: 'drizzle-orm.txt', url: raw('drizzle-team/drizzle-orm', '0.45.4', 'LICENSE'), sha256: 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4' }],
+  },
+  {
+    name: 'fastdom', version: '1.0.12', remark: 'Its licence stands in the README.',
+    texts: [{ file: 'fastdom-README.txt', url: 'https://unpkg.com/fastdom@1.0.12/README.md', sha256: 'cc5669ab6f7741bb061c8a7244addc8e3af1f84ec7d2445744b59d0169a87d11' }],
+  },
+  {
+    name: 'strictdom', version: '1.0.1', remark: 'Its licence stands in the README.',
+    texts: [{ file: 'strictdom-README.txt', url: raw('wilsonpage/strictdom', 'a3bbf19013ecc9c9d165dd4ed89e94757161443e', 'README.md'), sha256: '9280accadb9c4d0aa2de2b304da7f477eacb0823504964b71370eb7ab99c202d' }],
+  },
+  {
+    name: '@schummar/icu-type-parser', version: '1.21.5',
+    texts: [{ file: 'icu-type-parser.txt', url: raw('schummar/schummar-translate', 'de1cde15a76f4f60874dbe9b7c5395ae2d38b610', 'LICENSE'), sha256: '872f31f366abf7225ef12fc28320977c6287ed01f6569f40070a48ac890186dd' }],
+  },
+  {
+    name: '@react-three/rapier', version: '2.2.0',
+    texts: [{ file: 'react-three-rapier.txt', url: raw('pmndrs/react-three-rapier', 'ae5c3fede5ca489fd7eaa8271e9d9c5eabc88e98', 'LICENSE'), sha256: 'cd14add33d47bcecae9fed5559224ae135c5ec41e1d3a126601f5fbd82291834' }],
+  },
+  {
+    name: '@dimforge/rapier3d-compat', version: '0.19.2',
+    texts: [{ file: 'rapier.txt', url: raw('dimforge/rapier.js', 'f072e6efa75f4f61a290bd0b58b61c443685ec01', 'LICENSE'), sha256: '4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519' }],
+  },
+  {
+    name: 'onnxruntime-web', version: '1.22.0-dev.20250409-89f8206ba4',
+    texts: [
+      { file: 'onnxruntime.txt', url: raw('microsoft/onnxruntime', '89f8206ba4', 'LICENSE'), sha256: '2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c' },
+      { file: 'onnxruntime-1.22.0-dev-ThirdPartyNotices.txt', url: raw('microsoft/onnxruntime', '89f8206ba4', 'ThirdPartyNotices.txt'), sha256: 'e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc' },
+    ],
+  },
+  {
+    name: 'onnxruntime-common', version: '1.22.0-dev.20250409-89f8206ba4',
+    texts: [{ file: 'onnxruntime.txt', url: raw('microsoft/onnxruntime', '89f8206ba4', 'LICENSE'), sha256: '2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c' }],
+  },
+  {
+    name: 'onnxruntime-web', version: '1.27.0',
+    texts: [
+      { file: 'onnxruntime.txt', url: raw('microsoft/onnxruntime', 'v1.27.0', 'LICENSE'), sha256: '2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c' },
+      { file: 'onnxruntime-1.27.0-ThirdPartyNotices.txt', url: raw('microsoft/onnxruntime', 'v1.27.0', 'ThirdPartyNotices.txt'), sha256: '0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2' },
+    ],
+  },
+  {
+    name: 'onnxruntime-common', version: '1.27.0',
+    texts: [{ file: 'onnxruntime.txt', url: raw('microsoft/onnxruntime', 'v1.27.0', 'LICENSE'), sha256: '2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c' }],
+  },
+  {
+    name: 'onnxruntime-web', version: '1.31.1',
+    texts: [
+      { file: 'onnxruntime.txt', url: raw('microsoft/onnxruntime', 'v1.31.1', 'LICENSE'), sha256: '2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c' },
+      { file: 'onnxruntime-1.31.1-ThirdPartyNotices.txt', url: raw('microsoft/onnxruntime', 'v1.31.1', 'ThirdPartyNotices.txt'), sha256: '143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3' },
+    ],
+  },
+  {
+    name: 'onnxruntime-common', version: '1.31.1',
+    texts: [{ file: 'onnxruntime.txt', url: raw('microsoft/onnxruntime', 'v1.31.1', 'LICENSE'), sha256: '2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c' }],
+  },
+  {
+    name: 'rrweb', version: '2.1.7',
+    texts: [{ file: 'rrweb.txt', url: raw('rrweb-io/rrweb', 'a9cb69272522e677522f9a2f2eb8ac43fbf9efcb', 'LICENSE'), sha256: 'e49e62397b603438476e0d6b5ca3b6e6d4f23a80594e596aff29ac04fa3e1b1c' }],
+  },
+  {
+    name: '@rrweb/types', version: '2.2.2',
+    texts: [{ file: 'rrweb.txt', url: raw('rrweb-io/rrweb', '801c984d205bfab0f162d775b38033bd09c86b7a', 'LICENSE'), sha256: 'e49e62397b603438476e0d6b5ca3b6e6d4f23a80594e596aff29ac04fa3e1b1c' }],
+  },
+  {
+    name: '@rrweb/utils', version: '2.2.2',
+    texts: [{ file: 'rrweb.txt', url: raw('rrweb-io/rrweb', '801c984d205bfab0f162d775b38033bd09c86b7a', 'LICENSE'), sha256: 'e49e62397b603438476e0d6b5ca3b6e6d4f23a80594e596aff29ac04fa3e1b1c' }],
+  },
+  {
+    name: 'rrdom', version: '2.2.2',
+    texts: [{ file: 'rrweb.txt', url: raw('rrweb-io/rrweb', '801c984d205bfab0f162d775b38033bd09c86b7a', 'LICENSE'), sha256: 'e49e62397b603438476e0d6b5ca3b6e6d4f23a80594e596aff29ac04fa3e1b1c' }],
+  },
+  {
+    name: 'rrweb-snapshot', version: '2.2.2',
+    texts: [{ file: 'rrweb.txt', url: raw('rrweb-io/rrweb', '801c984d205bfab0f162d775b38033bd09c86b7a', 'LICENSE'), sha256: 'e49e62397b603438476e0d6b5ca3b6e6d4f23a80594e596aff29ac04fa3e1b1c' }],
+  },
+  {
+    name: 'remark-math', version: '6.0.0',
+    texts: [{ file: 'remark-math.txt', url: raw('remarkjs/remark-math', 'd5d0660b150810a535bbb07eac6cc96a4510aa24', 'license'), sha256: 'cb992262f361a5359e6771c28740d33c7041e15332ae8537fae40538992591a9' }],
+  },
+  {
+    name: 'rehype-katex', version: '7.0.1',
+    texts: [{ file: 'remark-math.txt', url: raw('remarkjs/remark-math', '88a9497e1ede93b958237c85edbf5651faeca7af', 'license'), sha256: 'cb992262f361a5359e6771c28740d33c7041e15332ae8537fae40538992591a9' }],
+  },
 ];
 
 /**
@@ -97,5 +195,22 @@ export const CONTAINED = [
   {
     name: 'pdfjs-dist', version: '6.4.299', inside: { name: 'unpdf', version: '1.9.1' }, remark: 'Built into unpdf 1.9.1, which names it as ~6.4.299.',
     texts: [{ file: 'pdfjs.txt', url: raw('mozilla/pdf.js', 'v6.4.299', 'LICENSE'), sha256: '0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594' }],
+  },
+];
+
+/**
+ * Scripts copied into our sources, by the sha256 of the file (line endings folded): another file under the same name fails
+ * the build until its version and licence are read again.
+ *
+ * @type {Array<Supplied & { script: string, scriptSha256: string }>}
+ */
+export const VENDORED = [
+  {
+    script: 'highlight.min.js', scriptSha256: '837a6fa5b0c736b52bbde2b2b6190f305da3fc9ed41681db5321507057b5c846', name: 'highlight.js', version: '11.9.0',
+    texts: [{ file: 'highlightjs.txt', url: raw('highlightjs/highlight.js', '11.9.0', 'LICENSE'), sha256: '6c081431591d9df696c82dc598fe1423765b8a299b200ed00b281afd0f64c490' }],
+  },
+  {
+    script: 'marked.min.js', scriptSha256: '74c9f2e02c180c3e6caa09881a0b24032c86473af90acb1c87b6dc7255d491dd', name: 'marked', version: '15.0.4',
+    texts: [{ file: 'marked.txt', url: raw('markedjs/marked', 'v15.0.4', 'LICENSE.md'), sha256: '8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c' }],
   },
 ];

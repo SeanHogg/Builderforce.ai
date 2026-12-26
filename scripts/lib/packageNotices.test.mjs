@@ -4,10 +4,11 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { noticedVersions } from './bundledPackages.mjs';
 import { grammarNotices, WASMS_VERSION } from './grammarNotices.mjs';
-import { ACCEPTED, CHOICES, CONTAINED, SUPPLIED } from './noticeChoices.mjs';
-import { containedNotices, declaredLicence, installedWithoutLicence, isAccepted, packageNotice, renderNotices } from './packageNotices.mjs';
+import { ACCEPTED, CHOICES, CONTAINED, SUPPLIED, VENDORED } from './noticeChoices.mjs';
+import { containedNotices, declaredLicence, installedWithoutLicence, isAccepted, packageNotice, renderNotices, vendoredNotices } from './packageNotices.mjs';
 import { textSha256 } from './textHash.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'package-notices-'));
@@ -49,6 +50,22 @@ test('regression: a supplied text counts for one version and one hash only', () 
   assert.match(run(entry).notice.remarks.join(), /https:\/\/up\/LICENSE/);
   assert.match(run({ ...entry, version: '0.9.0' }).problems.join(), /has the text of 0\.9\.0/);
   assert.match(run(entry, 'MIT\n').problems.join(), /is not the pinned text/);
+});
+
+test('regression: a package bundled in two versions has a supplied text for each', () => {
+  const entry = (version) => ({ name: 'twice', version, texts: [{ file: version, url: `https://up/${version}`, sha256: textSha256(version) }] });
+  const options = { supplied: [entry('1.0.0'), entry('2.0.0')], read: (file) => file };
+  assert.deepEqual(packageNotice(folder({ name: 'twice', version: '2.0.0' }), options).notice.texts, ['2.0.0']);
+  assert.match(packageNotice(folder({ name: 'twice', version: '3.0.0' }), options).problems.join(), /has the text of 1\.0\.0 and 2\.0\.0/);
+});
+
+test('regression: a script copied into our sources is known by its bytes, and any other file there stops the build', () => {
+  // regression: the agent runtime published highlight.js and marked without their licences.
+  const known = vendoredNotices(fileURLToPath(new URL('../../agent-runtime/src/auto-reply/reply/export-html/vendor', import.meta.url)));
+  assert.deepEqual(known.problems, []);
+  assert.deepEqual(known.notices.map(({ name }) => name), ['highlight.js', 'marked']);
+  const dir = folder({ name: 'scripts' }, { 'marked.min.js': 'newer' });
+  assert.equal(vendoredNotices(dir).problems.length, 2);
 });
 
 test('regression: a licence nobody accepted stops the build, and a choice covers one package under one expression', () => {
@@ -110,11 +127,11 @@ test('regression: every grammar the extractor uses has its own licence, for the 
 test('the decisions are complete: a reason each, no licence family, every supplied text pinned and used', () => {
   for (const choice of CHOICES) {
     assert.ok(choice.reason && choice.statement && choice.expression !== undefined, choice.name);
-    assert.ok(choice.expression !== null || choice.sha256, choice.name);
+    assert.ok(choice.expression !== null || choice.sha256 || SUPPLIED.some(({ name }) => name === choice.name), choice.name);
   }
   assert.ok(!ACCEPTED.some((name) => /GPL|MPL|EPL|CDDL|Unlicense/.test(name)));
   const dir = new URL('./noticeTexts/', import.meta.url);
-  const texts = [...SUPPLIED, ...CONTAINED].flatMap((entry) => entry.texts);
+  const texts = [...SUPPLIED, ...CONTAINED, ...VENDORED].flatMap((entry) => entry.texts);
   for (const { file, sha256 } of texts) assert.equal(textSha256(readFileSync(new URL(file, dir), 'utf8')), sha256, file);
   const used = new Set(texts.map(({ file }) => file));
   assert.deepEqual(readdirSync(dir).filter((file) => !used.has(file) && !file.startsWith('tree-sitter-')), []);

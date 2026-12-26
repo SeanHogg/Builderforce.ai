@@ -9,7 +9,7 @@ import { textSha256 } from './textHash.mjs';
  * The notice of what is ported from OpenClaw and of the canvas bundle: `agent-runtime/THIRD_PARTY_NOTICES`. The agent
  * runtime's extensions carry it too; `licenseFiles.mjs` compares those.
  */
-export const RUNTIME_NOTICES_SHA256 = 'a1527a3fabe40e08db85f30fc354b20842199a4cf49cd708b8fbb45340451b1c';
+export const RUNTIME_NOTICES_SHA256 = '423f082d0e2c81ecd2bb57db52e800e8a1f6a3c809389237c5dc0a5e7adf51db';
 
 /** Repo-relative path → sha256 of the text with LF line endings. */
 export const PINNED_TEXTS = {
@@ -25,6 +25,8 @@ export const PINNED_TEXTS = {
   'docs-site/THIRD_PARTY_NOTICES': RUNTIME_NOTICES_SHA256,
   // Served as /docs/THIRD_PARTY_NOTICES.txt.
   'docs-site/public/THIRD_PARTY_NOTICES.txt': RUNTIME_NOTICES_SHA256,
+  // Served as /THIRD_PARTY_NOTICES.txt: the web app's browser code contains agent-loop's reasoning-tag parser.
+  'frontend/public/THIRD_PARTY_NOTICES.txt': RUNTIME_NOTICES_SHA256,
   'agent-runtime/vendor/a2ui/LICENSE': 'f9946796a8a5bd5981565142fa42e3b0cc36aef6f80e86beaf5905b3c0fef1b5',
   'agent-runtime/Swabble/LICENSE': '62316704df7426e5a79d2827ff8aca36e9abb3a73b8e68557030749ebefec667',
 };

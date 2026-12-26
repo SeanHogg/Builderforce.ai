@@ -3,7 +3,7 @@
  * the texts come from the grammars' repositories, at the versions its lockfile built (commit a72a17b, tag v0.1.19).
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { suppliedNotice } from './packageNotices.mjs';
 
 export const WASMS_PACKAGE = '@repomix/tree-sitter-wasms';
@@ -54,4 +54,18 @@ export function grammarNotices(wasms, { codePackage, wasmsVersion }) {
     } else problems.push(`${wasm} has no licence in scripts/lib/grammarNotices.mjs`);
   }
   return { notices, problems };
+}
+
+/**
+ * Adds the notices of the grammar files a build copied to its collector (`bundleNotices`).
+ *
+ * @param {ReturnType<typeof import('./bundleNotices.mjs').bundleNotices>} collector
+ * @param {string[]} files  Where each was installed.
+ * @param {string} codePackage
+ */
+export function addGrammars(collector, files, codePackage) {
+  const packaged = files.find((file) => file.replaceAll('\\', '/').includes(`/${WASMS_PACKAGE}/`));
+  if (packaged) collector.addCopied(packaged);
+  const wasmsVersion = packaged ? JSON.parse(readFileSync(join(dirname(packaged), '..', 'package.json'), 'utf8')).version : undefined;
+  collector.add(grammarNotices(files.map((file) => basename(file)), { codePackage, wasmsVersion }));
 }

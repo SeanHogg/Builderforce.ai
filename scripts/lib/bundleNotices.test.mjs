@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { noticedPackages } from './bundledPackages.mjs';
 import { bundleNotices, portedFiles } from './bundleNotices.mjs';
 
@@ -87,6 +88,22 @@ test('regression: the build fails naming every package it cannot settle', () => 
 });
 
 const repo = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+
+const REPO = fileURLToPath(new URL('../../', import.meta.url));
+
+test('regression: each ported file the VSIX and Rovr bundle brings the OpenClaw notice', () => {
+  // regression: both bundled the reasoning parser and the sqlite code index, and carried the engine's notices only.
+  const bundled = [
+    'packages/agent-loop/src/reasoning.ts', 'packages/agent-tools/src/node-local-sqlite.ts', 'packages/agent-tools/src/workspaceCommandPolicy.ts',
+    ...['schema', 'search', 'vector', 'write'].map((part) => `packages/agent-tools/src/node-code-index/sqlite-memory-${part}.ts`),
+    'packages/agent-run/src/policy/compaction/memoryFlush.ts', 'packages/agent-run/src/policy/compaction/reserve.ts',
+  ];
+  const options = { workingDir: REPO, repoRoot: REPO };
+  for (const file of bundled) assert.match(run([file], undefined, options), /Copyright \(c\) 2025 Peter Steinberger/, file);
+  // Rovr reads these two as built packages: they bring the notice they pack.
+  for (const name of ['brain-ui', 'brain-embedded']) assert.match(run([`packages/${name}/package.json`], undefined, options), /Peter Steinberger/, name);
+  assert.doesNotMatch(run(['packages/agent-loop/package.json'], undefined, options), /Peter Steinberger/);
+});
 
 test('the root notice names ported files that exist', () => {
   const files = portedFiles(repo('THIRD_PARTY_NOTICES'));
