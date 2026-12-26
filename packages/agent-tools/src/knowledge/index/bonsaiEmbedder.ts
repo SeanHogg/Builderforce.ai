@@ -102,6 +102,8 @@ export interface BonsaiEmbedderSourceOptions {
     idle: IdleScheduler;
     /** Told why the model could not load. */
     report?: (error: unknown) => void;
+    /** A supplied model has its own identity even when it uses the catalog recipe. */
+    localModelId?(stamp: string): string;
     onTruncated?: () => void;
     link?: EmbedderDeclaration;
     stated?: StatedRevision;
@@ -114,13 +116,29 @@ export interface BonsaiEmbedderSourceOptions {
 export function bonsaiEmbedderSource(options: BonsaiEmbedderSourceOptions): WarmEmbedderSource {
     const link = options.link ?? defaultEmbedderLink();
     let refusedStamp: string | undefined;
+    let resident: string | undefined;
     const source = idleLoadedEmbedder({
         id: link.id,
         stamp: options.stamp,
-        load: (stamp) => bonsaiPort(options.engine, link, options.stated, (refusal) => {
-            refusedStamp = stamp;
-            options.report?.(refusal);
-        }, options.onTruncated),
+        load: (stamp) => {
+            const model = options.localModelId?.(stamp);
+            const identity = model ? { ...link, vendor: 'local', model } : link;
+            const engine: BfiTextEmbedder = model ? {
+                async embed(texts, signal) {
+                    // A cached native engine may still hold the old weights. Only a fresh host can bind a replacement.
+                    resident ??= stamp;
+                    const changed = () => new Error('Local embedding file changed. Reload the host to use the new model.');
+                    if (resident !== stamp || options.stamp() !== stamp) throw changed();
+                    const result = await options.engine.embed(texts, signal);
+                    if (options.stamp() !== stamp) throw changed();
+                    return result;
+                },
+            } : options.engine;
+            return bonsaiPort(engine, identity, options.stated, (refusal) => {
+                refusedStamp = stamp;
+                options.report?.(refusal);
+            }, options.onTruncated);
+        },
         idle: options.idle,
         ...(options.report ? { report: options.report } : {}),
     });

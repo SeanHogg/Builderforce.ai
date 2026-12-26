@@ -18,6 +18,7 @@
  */
 
 import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -180,6 +181,7 @@ export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
 
   configureHostEmbedder({
     engine: () => host.embedder(),
+    ...(deps.modelFile ? { localModelId: (stamp: string) => "gguf-" + createHash("sha256").update(stamp).digest("hex") } : {}),
     stamp: () => {
       const stamp = host.stamp();
       if (!stamp && host.embedder()) startDownload();
