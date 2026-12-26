@@ -1,3 +1,7 @@
+## Resolved 2026-12-26 — Standalone run-policy tests resolve workspace packages
+
+The Release job uses the shared Vitest aliases to load agent-stall. A regression checks the default model failover budget against the workspace export.
+
 ## Resolved 2026-12-26 — Account knowledge
 
 - Active account owners can replace documents for an agent without a project. Knowledge belongs to the account and follows owner transfers. Project agents keep their existing permissions.
