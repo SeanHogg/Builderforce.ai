@@ -52,6 +52,19 @@ export const CHOICES = [
   },
 ];
 
+/**
+ * Versions that must not be installed or bundled, both ends included, because of code inside them under a licence nobody
+ * accepted. The package's own manifest does not show it, so the reason stands here.
+ *
+ * @type {Array<{ name: string, from: string, to: string, reason: string }>}
+ */
+export const REFUSED = [
+  {
+    name: 'isomorphic-git', from: '1.35.0', to: '1.44.15',
+    reason: 'its path.join is a copied function marked LGPL-3.0-or-later (ZenFS), which nobody accepted; 1.44.16 has one from path-browserify (MIT) instead',
+  },
+];
+
 /** A package whose texts were taken from what it published: `[noticeTexts file, sha256, path in the package]` each. */
 export function published(name, version, texts, remark) {
   return { name, version, remark, texts: texts.map(([file, sha256, path]) => ({ file, url: `https://unpkg.com/${name}@${version}/${path}`, sha256 })) };

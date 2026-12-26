@@ -86,7 +86,7 @@
     "fflate": "^0.8.3",
     "hast-util-to-jsx-runtime": "^2.3.6",
     "html-url-attributes": "^3.0.1",
-    "isomorphic-git": "^1.38.6",
+    "isomorphic-git": "^1.44.16",
     "katex": "^0.18.2",
     "lib0": "^0.2.94",
     "mermaid": "^11.17.2",
