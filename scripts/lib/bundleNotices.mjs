@@ -66,6 +66,14 @@ function workspaceFiles(metafiles, workingDir, repoRoot) {
   return { files: [...files], built: { outputs }, lost: [...lost], opaque: [...opaque].map((dir) => dir.replaceAll('\\', '/')) };
 }
 
+/** Whether `<package>: <source>` is known to be the package's own: webpack put its name first, or a person read it (UNREAD_SOURCES). */
+function isPackagesOwn(entry) {
+  const at = entry.indexOf(': ');
+  const [owner, source] = [entry.slice(0, at), entry.slice(at + 2)];
+  if (source.startsWith(`webpack://${owner}/`)) return true;
+  return UNREAD_SOURCES.some(({ name, prefix }) => name === owner && source.startsWith(prefix) && !source.slice(prefix.length).includes('../'));
+}
+
 /** The nearest directory above `file` with a package.json. */
 function packageRoot(file) {
   for (let dir = dirname(file); dirname(dir) !== dir; dir = dirname(dir)) if (existsSync(join(dir, 'package.json'))) return dir;
@@ -98,7 +106,7 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
       return { notice: null, inner: ownContents(dir, { unmapped: opaque.includes(dir) ? [...unmapped, name] : unmapped, unrecognised }) };
     });
     const inner = results.flatMap((result) => result.inner ?? []);
-    const unread = unrecognised.filter((source) => !UNREAD_SOURCES.some(({ name, prefix }) => source.startsWith(`${name}: ${prefix}`)));
+    const unread = unrecognised.filter((source) => !isPackagesOwn(source));
     const named = results.flatMap(({ notice }) => notice ?? []);
     const contained = containedNotices(named);
     const containedNames = new Set(contained.notices.map(({ name }) => name));

@@ -103,6 +103,11 @@ test('regression: what the build cannot look into is printed, and an unread sour
   assert.match(lines.join('\n'), /without a usable source map:\n {2}dep$/m);
   library('node_modules/odd', 'odd', '1.0.0', { 'index.js.map': { sources: ['../../../elsewhere/x.ts'] } });
   assert.throws(() => run(['node_modules/odd/index.js']), /odd: \.\.\/\.\.\/\.\.\/elsewhere\/x\.ts names no package/);
+  // webpack names the package itself; an accepted folder is accepted only as far as the source stays in it.
+  library('node_modules/packed', 'packed', '1.0.0', { 'index.js.map': { sources: ['webpack://packed/./src/a.ts', 'webpack://packed/webpack/bootstrap'] } });
+  assert.ok(noticedPackages(run(['node_modules/packed/index.js'])).has('packed'));
+  library('node_modules/three-stdlib', 'three-stdlib', '1.0.0', { 'index.js.map': { sources: ['../../src/a.js', '../../src/../other/b.js'] } });
+  assert.throws(() => run(['node_modules/three-stdlib/index.js']), (error) => /src\/\.\.\/other\/b\.js names no package/.test(error.message) && !/src\/a\.js/.test(error.message));
 });
 
 test('regression: a prebuilt file of ours without a source map or notices stops the build', () => {
