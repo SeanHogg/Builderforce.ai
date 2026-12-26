@@ -4,7 +4,8 @@
  * declaration. Semicolon-free code is handled: a newline ends a statement where ASI would.
  */
 
-import type { TextView } from './files.js';
+import { levelClosesOf, type BracketPairs } from './brackets.js';
+import { firstAtOrAfter, type TextView } from './files.js';
 
 const IDENT_CHAR = /[\w$.]/;
 
@@ -34,13 +35,18 @@ export function startsStatement(bare: string, i: number): boolean {
 
 /**
  * End (exclusive) of the expression starting at `from`: a `;` or `,` at depth 0, an unmatched closer, or a
- * newline at depth 0 not followed by a chain continuation (`.` / `?.`).
+ * newline at depth 0 not followed by a chain continuation (`.` / `?.`). For a whole file pass its `levelClosesOf`: a
+ * bracket is then stepped over, not read through, and one nothing closes ends the scan.
  */
-export function chainEnd(bare: string, from: number): number {
+export function chainEnd(bare: string, from: number, closes?: BracketPairs): number {
     let depth = 0;
     for (let i = from; i < bare.length; i++) {
         const ch = bare[i]!;
-        if (ch === '(' || ch === '[' || ch === '{') depth++;
+        if (ch === '(' || ch === '[' || ch === '{') {
+            if (!closes) { depth++; continue; }
+            if (closes[i]! < 0) return bare.length;
+            i = closes[i]!;
+        }
         else if (ch === ')' || ch === ']' || ch === '}') { if (depth === 0) return i; depth--; }
         else if (depth === 0 && (ch === ';' || ch === ',')) return i;
         else if (depth === 0 && ch === '\n' && !/^\s*\??\./.test(bare.slice(i + 1, i + 200))) return i;
@@ -49,21 +55,32 @@ export function chainEnd(bare: string, from: number): number {
 }
 
 /**
- * The rest of the statement after `from`, climbing out of up to {@link MAX_CLIMB} enclosing calls — for an
+ * End (exclusive) of the rest of the statement after `from`, climbing out of up to {@link MAX_CLIMB} enclosing calls — for an
  * argument (`d.prepare('SELECT …')`) whose chain continues after its call closes (`.first()`).
  */
-export function statementTail(bare: string, from: number): string {
+export function statementTailEnd(view: TextView, from: number): number {
+    const { bare } = view, closes = levelClosesOf(view);
     let depth = 0;
     for (let i = from; i < bare.length; i++) {
         const ch = bare[i]!;
-        if (ch === '(' || ch === '[' || ch === '{') depth++;
-        else if (ch === ')' || ch === ']' || ch === '}') { if (--depth < -MAX_CLIMB) return bare.slice(from, i); }
-        else if (depth <= 0 && ch === ';') return bare.slice(from, i);
-        else if (depth <= 0 && ch === '\n' && !/^\s*\??\./.test(bare.slice(i + 1, i + 200))) return bare.slice(from, i);
+        if (ch === '(' || ch === '[' || ch === '{') {
+            if (depth < 0) { depth++; continue; }
+            if (closes[i]! < 0) return bare.length;
+            i = closes[i]!;
+        } else if (ch === ')' || ch === ']' || ch === '}') { if (--depth < -MAX_CLIMB) return i; }
+        else if (ch === ';') return i;
+        else if (ch === '\n' && !/^\s*\??\./.test(bare.slice(i + 1, i + 200))) return i;
     }
-    return bare.slice(from);
+    return bare.length;
 }
 const MAX_CLIMB = 4;
+
+/** Whether `re` matches `bare` inside `[from, to)`. The file is read once per pattern, however many spans are asked about. */
+export function occursIn(view: TextView, re: RegExp, from: number, to: number): boolean {
+    const found = view.memo(`occursIn:${re}`, () => [...view.bare.matchAll(re)].map((m) => ({ offset: m.index, end: m.index + m[0].length })));
+    const first = found[firstAtOrAfter(found, from)];
+    return first !== undefined && first.end <= to;
+}
 
 /**
  * Start (inclusive) of the statement holding `at`: just past the previous `;`, `{` or `}` at depth 0, an
@@ -120,7 +137,7 @@ export function declarationsOf(view: TextView): ReadonlyMap<string, readonly [nu
         const out = new Map<string, readonly [number, number]>();
         for (const m of view.bare.matchAll(DECL)) {
             if (glued(view.bare, m.index) || out.has(m[1]!)) continue;
-            out.set(m[1]!, [m.index, chainEnd(view.bare, m.index + m[0].length)]);
+            out.set(m[1]!, [m.index, chainEnd(view.bare, m.index + m[0].length, levelClosesOf(view))]);
         }
         return out;
     });

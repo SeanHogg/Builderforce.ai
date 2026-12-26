@@ -43,6 +43,10 @@ export interface BfiEmbedding {
   pooling: string;
   normalised: boolean;
   revision: string;
+  /** How many tokens of each text the engine left out (0: it read the whole text). Absent on an engine that does not say. */
+  cutTokens?: number[];
+  /** The wasm engine made these vectors: they are not the native engine's, though both report one revision. */
+  wasm?: true;
 }
 
 export interface BfiEmbedEngine {
@@ -79,7 +83,8 @@ export interface BfiEmbedder {
 }
 
 interface ParsedEmbeddings {
-  data: Array<{ index: number; embedding: number[] }>;
+  /** `cut_tokens` is there only for a text that was cut. */
+  data: Array<{ index: number; embedding: number[]; cut_tokens?: number }>;
   bfi: { dimensions: number; pooling: string; normalised: boolean; revision: string };
 }
 
@@ -104,10 +109,34 @@ export function parseEmbeddings(json: string, expected: number): ParsedEmbedding
   return parsed as ParsedEmbeddings;
 }
 
+const RECIPE = ['dimensions', 'pooling', 'normalised', 'revision'] as const;
+
+/** An open engine, and what its module says of it. */
+interface LiveEmbedEngine {
+  engine: BfiEmbedEngine;
+  wasm: boolean;
+  /** Its answers say what was cut: the engines that do also state their per-model recipes. */
+  statesCuts: boolean;
+}
+
+/** Whether the module's answers say what was cut. A support record that cannot be read leaves it unknown, and is reported. */
+async function statesCuts(module: BfiModule): Promise<boolean> {
+  try {
+    const support: object | undefined = await module.BfiEngine.support();
+    return support !== undefined && 'embeddingModels' in support;
+  } catch (e) {
+    reportPageEngineFailure('bfi', 'probe', e);
+    return false;
+  }
+}
+
+/** Errors after which this engine is of no use: its device is gone, or it does not embed with the loaded file (a replaced file needs a new load). */
+const DROPPED_ON = ['webgpu_unavailable', 'embedding_refused:'];
+
 export function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder {
   const batch = Math.max(1, options.batch ?? BFI_EMBED_BATCH);
   const queue = createEngineQueue();
-  let engine: Promise<BfiEmbedEngine> | undefined;
+  let engine: Promise<LiveEmbedEngine> | undefined;
 
   const row = (): LocalCatalogModel => {
     const found = localCatalogModel(formatLocalModelRef('bfi', options.model));
@@ -118,7 +147,7 @@ export function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder {
   const drop = (): void => {
     const dying = engine;
     engine = undefined;
-    void dying?.then((e) => {
+    void dying?.then(({ engine: e }) => {
       try {
         e.dispose?.();
       } catch (err) {
@@ -128,27 +157,30 @@ export function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder {
     }, () => undefined);
   };
 
-  const ensure = (): Promise<BfiEmbedEngine> => {
+  const ensure = (): Promise<LiveEmbedEngine> => {
     engine ??= (async () => {
       const model = row();
       if ((await options.store.status(model.ref)) !== 'ready') throw new Error('bfi embed: the embedding model is not downloaded');
-      const made = (await createWithinLimit(await options.loadBfi(), 'cpu', options.createTimeoutMs)) as unknown as BfiEmbedEngine;
+      const module = await options.loadBfi();
+      const made = (await createWithinLimit(module, 'cpu', options.createTimeoutMs)) as unknown as BfiEmbedEngine;
       if (typeof made.embed !== 'function') {
         made.dispose?.();
         throw new Error('bfi_embed_unsupported: this bfi build predates the embed call; rebuild and re-vendor the addon');
       }
-      const { stream, bytes } = await options.store.open(model.ref);
-      const source = cancellable(stream);
+      let source: ReturnType<typeof cancellable> | undefined;
       try {
+        // The store may refuse the file (it is not the model's own): the engine is freed then too.
+        const { stream, bytes } = await options.store.open(model.ref);
+        source = cancellable(stream);
         const kvBudgetBytes = embedKvBudgetBytes(model);
         await made.load(source.stream, bytes, undefined, { prefixCacheBudgetBytes: 0, ...(kvBudgetBytes ? { kvBudgetBytes } : {}) });
       } catch (e) {
         made.dispose?.();
         throw e;
       } finally {
-        source.cancel();
+        source?.cancel();
       }
-      return made;
+      return { engine: made, wasm: module.wasm === true, statesCuts: await statesCuts(module) };
     })();
     // A failed start is not kept: the next call tries again.
     const started = engine;
@@ -168,18 +200,27 @@ export function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder {
       try {
         const live = await ensure();
         const vectors: Float32Array[] = [];
+        const cutTokens: number[] = [];
         let recipe: ParsedEmbeddings['bfi'] | undefined;
         for (let start = 0; start < texts.length; start += batch) {
           const slice = texts.slice(start, start + batch);
-          const parsed = parseEmbeddings(await live.embed!(JSON.stringify({ input: slice }), signal), slice.length);
-          if (recipe && recipe.dimensions !== parsed.bfi.dimensions) throw new Error('bfi embed: the width changed between batches');
+          const parsed = parseEmbeddings(await live.engine.embed!(JSON.stringify({ input: slice }), signal), slice.length);
+          // Every batch names its recipe: one answer never holds vectors of two.
+          for (const field of RECIPE) if (recipe && recipe[field] !== parsed.bfi[field]) throw new Error(`bfi embed: the ${field === 'dimensions' ? 'width' : field} changed between batches`);
           recipe = parsed.bfi;
-          for (const item of [...parsed.data].sort((a, b) => a.index - b.index)) vectors.push(Float32Array.from(item.embedding));
+          for (const item of [...parsed.data].sort((a, b) => a.index - b.index)) {
+            vectors.push(Float32Array.from(item.embedding));
+            cutTokens.push(item.cut_tokens ?? 0);
+          }
         }
         if (!recipe) throw new Error('bfi embed: nothing to embed');
-        return { vectors, dimensions: recipe.dimensions, pooling: recipe.pooling, normalised: recipe.normalised, revision: recipe.revision };
+        return {
+          vectors, dimensions: recipe.dimensions, pooling: recipe.pooling, normalised: recipe.normalised, revision: recipe.revision,
+          ...(live.statesCuts ? { cutTokens } : {}),
+          ...(live.wasm ? { wasm: true as const } : {}),
+        };
       } catch (e) {
-        if (isWasmTrap(e) || errorMessage(e).startsWith('webgpu_unavailable')) drop();
+        if (isWasmTrap(e) || DROPPED_ON.some((code) => errorMessage(e).startsWith(code))) drop();
         throw e;
       } finally {
         release();

@@ -9,18 +9,25 @@
  * by another model, another recipe revision or another width is another fingerprint and is
  * re-embedded, not mixed. A recipe the declaration does not accept is refused
  * (`embeddingRevisions.ts`), and so is any answer whose revision is not the one the engine
- * stated in its support record and gave at first.
+ * stated in its support record and gave at first. So are the vectors of the wasm engine: they are
+ * close to the native ones but not the same, and for Bonsai both state one revision, so nothing else
+ * would keep them out of an index the native engine made.
  */
 
 import { EMBEDDER_CHAIN, type EmbedderDeclaration, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
-import type { IdleScheduler, WarmEmbedderSource } from './contract.js';
+import type { CountedVectors, HostEmbedderPort, IdleScheduler, WarmEmbedderSource } from './contract.js';
 import { idleLoadedEmbedder } from './embedderChain.js';
-import { checkRecipe, engineVectorFingerprint, type EmbedRecipe } from './embeddingRevisions.js';
+import { isFileRefusal, toldRefusal } from './embeddingRefused.js';
+import { checkRecipe, declaredRanking, engineVectorFingerprint, type EmbedRecipe } from './embeddingRevisions.js';
 
 /** What `createBfiEmbedder(...).embed` returns, structurally. */
 export interface BfiEmbedResult extends EmbedRecipe {
     vectors: Float32Array[];
     dimensions: number;
+    /** {@link CountedVectors.cutTokens}. */
+    cutTokens?: readonly number[];
+    /** The wasm engine made them. */
+    wasm?: boolean;
 }
 
 /** The revision the engine states (`engineEmbeddingRevision`); undefined where it cannot be asked. Rejects a refused recipe. */
@@ -41,25 +48,49 @@ export function defaultEmbedderLink(): EmbedderDeclaration {
 
 /**
  * The port over `engine`, its width and revision learned by one probe embed. Throws when the
- * engine's recipe is not one the declaration accepts, or not the one it `stated`.
+ * engine's recipe is not one the declaration accepts, or not the one it `stated`. Once the engine
+ * refuses its model file (`embeddingRefused.ts`) it is not asked again: every later call rejects
+ * the same way, and `onRefused` hears it once.
  */
-export async function bonsaiPort(engine: BfiTextEmbedder, link: EmbedderDeclaration = defaultEmbedderLink(), stated?: StatedRevision): Promise<EmbedderPort> {
+export async function bonsaiPort(
+    engine: BfiTextEmbedder, link: EmbedderDeclaration = defaultEmbedderLink(), stated?: StatedRevision, onRefused?: (refusal: Error) => void,
+    onTruncated?: () => void,
+): Promise<HostEmbedderPort> {
     const expected = await stated?.();
-    const probe = await engine.embed([DIMS_PROBE]);
+    const ask = async (texts: readonly string[]): Promise<BfiEmbedResult> => {
+        const out = await engine.embed(texts).catch((e: unknown) => { throw toldRefusal(e); });
+        if (out.wasm) throw new Error(`embedder ${link.id}: the wasm engine's vectors are not the native engine's, so they are not used in an index`);
+        return out;
+    };
+    const probe = await ask([DIMS_PROBE]);
     checkRecipe(link, probe, expected);
     const dims = probe.dimensions;
     const revision = probe.revision;
     const fingerprint = engineVectorFingerprint(link, dims, revision);
+    const ranking = declaredRanking(link);
+    let refused: Error | undefined;
+    let told = false;
+    const embedCounted = async (texts: string[]): Promise<CountedVectors> => {
+        if (refused) throw refused;
+        const out = await ask(texts).catch((e: unknown) => {
+            if (isFileRefusal(e) && !refused) onRefused?.(refused = e);
+            throw e;
+        });
+        checkRecipe(link, out, revision);
+        if (out.dimensions !== dims) throw new Error(`embedder ${link.id}: ${out.dimensions} dims, expected ${dims}`);
+        if (out.vectors.length !== texts.length) throw new Error(`embedder ${link.id}: ${out.vectors.length} vectors for ${texts.length} texts`);
+        if (!told && out.cutTokens?.some((count) => count > 0)) {
+            told = true;
+            try { onTruncated?.(); } catch (error) { console.warn('[knowledge-index] truncation notice failed', error); }
+        }
+        return { vectors: out.vectors, ...(out.cutTokens ? { cutTokens: out.cutTokens } : {}) };
+    };
     return {
         fingerprint,
         dims,
-        async embed(texts) {
-            const out = await engine.embed(texts);
-            checkRecipe(link, out, revision);
-            if (out.dimensions !== dims) throw new Error(`embedder ${link.id}: ${out.dimensions} dims, expected ${dims}`);
-            if (out.vectors.length !== texts.length) throw new Error(`embedder ${link.id}: ${out.vectors.length} vectors for ${texts.length} texts`);
-            return out.vectors;
-        },
+        ...(ranking ? { ranking } : {}),
+        embedCounted,
+        embed: async (texts) => (await embedCounted(texts)).vectors,
     };
 }
 
@@ -71,21 +102,32 @@ export interface BonsaiEmbedderSourceOptions {
     idle: IdleScheduler;
     /** Told why the model could not load. */
     report?: (error: unknown) => void;
+    onTruncated?: () => void;
     link?: EmbedderDeclaration;
     stated?: StatedRevision;
 }
 
 /**
  * The source: cold until an idle pass has loaded the model, then warm. A new stamp (the file
- * was replaced) reloads it.
+ * was replaced) reloads it. A file the engine refuses leaves it cold for that stamp.
  */
 export function bonsaiEmbedderSource(options: BonsaiEmbedderSourceOptions): WarmEmbedderSource {
     const link = options.link ?? defaultEmbedderLink();
-    return idleLoadedEmbedder({
+    let refusedStamp: string | undefined;
+    const source = idleLoadedEmbedder({
         id: link.id,
         stamp: options.stamp,
-        load: () => bonsaiPort(options.engine, link, options.stated),
+        load: (stamp) => bonsaiPort(options.engine, link, options.stated, (refusal) => {
+            refusedStamp = stamp;
+            options.report?.(refusal);
+        }, options.onTruncated),
         idle: options.idle,
         ...(options.report ? { report: options.report } : {}),
     });
+    const refused = (): boolean => refusedStamp !== undefined && options.stamp() === refusedStamp;
+    return {
+        id: source.id,
+        warm: () => !refused() && source.warm(),
+        port: () => (refused() ? undefined : source.port()),
+    };
 }

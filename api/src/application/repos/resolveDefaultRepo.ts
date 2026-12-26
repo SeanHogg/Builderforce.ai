@@ -20,6 +20,12 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
 import { resolveRepoForTask } from './resolveRepo';
 
+export const ticketRepoColumns = {
+  id: tasks.id, tenantId: tasks.tenantId, projectId: tasks.projectId, title: tasks.title,
+  description: tasks.description, explicitRepoId: tasks.explicitRepoId, gitBranch: tasks.gitBranch,
+};
+export type TicketRepoRow = Pick<typeof tasks.$inferSelect, keyof typeof ticketRepoColumns>;
+
 export interface DefaultRepoRef {
   repoId: string;
   provider: string;
@@ -117,16 +123,18 @@ export async function resolveDefaultRepoForTask(
   db: Db,
   tenantId: number,
   taskId: number | null,
+  held?: TicketRepoRow,
 ): Promise<DefaultRepoRef | null> {
   if (taskId == null) return null;
   // Scoped on tasks.tenant_id (0944). The repo lookup below was already tenant-
   // filtered, so a foreign taskId could never resolve a REPO — but it did read the
   // foreign task's title and description, which then fed the hint matcher.
-  const [task] = await db
-    .select({ projectId: tasks.projectId, title: tasks.title, description: tasks.description, explicitRepoId: tasks.explicitRepoId })
+  if (held && (held.tenantId !== tenantId || held.id !== taskId)) return null;
+  const task = held ?? (await db
+    .select(ticketRepoColumns)
     .from(tasks)
     .where(scopedToTenant(tasks, tenantId, eq(tasks.id, taskId)))
-    .limit(1);
+    .limit(1))[0];
   if (!task) return null;
 
   const repos = await loadProjectRepos(db, tenantId, task.projectId);

@@ -13,7 +13,7 @@ import { eq, isNull, or } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { resolveDefaultRepoForTask } from './resolveDefaultRepo';
+import { resolveDefaultRepoForTask, type TicketRepoRow } from './resolveDefaultRepo';
 import { resolveRepoCredential, isResolveError } from './resolveRepoCredential';
 import { githubRequest, repoPath } from './githubClient';
 import { resolveRepoRefSha, commitFileToRepo, deleteFileFromRepo, type CommitFileResult, type DeleteFileResult } from './commitFileToRepo';
@@ -96,8 +96,9 @@ export async function resolveTicketRepoContext(
   secret: string,
   tenantId: number,
   taskId: number,
+  held?: TicketRepoRow,
 ): Promise<ResolveTicketRepoResult> {
-  const repoRef = await resolveDefaultRepoForTask(db, tenantId, taskId);
+  const repoRef = await resolveDefaultRepoForTask(db, tenantId, taskId, held);
   if (!repoRef) return { ok: false, reason: 'no repo bound to this task' };
 
   const resolved = await resolveRepoCredential(db, secret, tenantId, repoRef.repoId);
@@ -108,11 +109,11 @@ export async function resolveTicketRepoContext(
   // default, so the diff read-back, the commit path, and finalize all reference ONE
   // branch. A fresh run has no gitBranch yet → falls back to the canonical default
   // (which the first commit then writes back, keeping subsequent calls stable).
-  const [taskRow] = await db
+  const taskRow = held ?? (await db
     .select({ gitBranch: tasks.gitBranch })
     .from(tasks)
     .where(scopedToTenant(tasks, tenantId, eq(tasks.id, taskId)))
-    .limit(1);
+    .limit(1))[0];
   const branch = taskRow?.gitBranch?.trim() || ticketBranchName(taskId);
 
   return {

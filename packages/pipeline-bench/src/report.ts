@@ -38,6 +38,8 @@ export interface CellReport {
   surface: string;
   repeats: number;
   stages: StageSample[];
+  /** Milliseconds per observed call across repeats. Unlabelled spans only contribute to stage totals. */
+  dispatchByTool?: Array<Distribution & { tool: string; calls: number; totalMs: number }>;
   endToEndMs: Distribution;
   overheadMs: Distribution;
   /** First-token p50/p95, only when every repeat that stamped one did so on the same clock (never pooled across clocks). */
@@ -125,6 +127,20 @@ export function stageSamples(runs: readonly BenchRun[]): StageSample[] {
     .sort((a, b) => order(a) - order(b) || (a.operation ?? "").localeCompare(b.operation ?? ""));
 }
 
+export function dispatchByTool(runs: readonly BenchRun[]) {
+  const samples = new Map<string, number[]>();
+  for (const run of runs) for (const m of run.workflow) {
+    if (m.stage !== "dispatch" || m.operation || m.status === "running" || !m.tool
+      || m.durationMs === undefined || !Number.isFinite(m.durationMs) || m.durationMs < 0) continue;
+    const values = samples.get(m.tool);
+    if (values) values.push(m.durationMs);
+    else samples.set(m.tool, [m.durationMs]);
+  }
+  return Array.from(samples, ([tool, values]) => ({
+    tool, calls: values.length, totalMs: values.reduce((a, b) => a + b, 0), ...dist(values),
+  })).sort((a, b) => b.totalMs - a.totalMs || a.tool.localeCompare(b.tool));
+}
+
 export function wasteOf(run: BenchRun): WasteCounters {
   const row = run.outcomeRow;
   return {
@@ -199,6 +215,7 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
     surface: first.surface,
     repeats: runs.length,
     stages: stageSamples(runs),
+    dispatchByTool: dispatchByTool(runs),
     ...catalogCache(runs),
     endToEndMs: dist(runs.map((r) => r.endToEndMs)),
     overheadMs: dist(runs.map((r) => Math.max(0, r.endToEndMs - (r.modelMs ?? 0)))),

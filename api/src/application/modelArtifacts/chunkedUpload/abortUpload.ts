@@ -27,6 +27,7 @@ const SOURCE = 'modelArtifacts.chunkedUpload';
 export async function abortMultipartFiles(multipart: Pick<ArtifactMultipartStore, 'abort'>, files: readonly UploadSessionFile[]): Promise<void> {
   await fanOutFiles(files, async (file) => {
     try {
+      if (!file.multipartUploadId) return;
       await multipart.abort(file.key, file.multipartUploadId);
     } catch (err) {
       // An upload already completed (or expired by R2) cannot be aborted; nothing is left to free.

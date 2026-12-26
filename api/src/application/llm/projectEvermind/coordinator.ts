@@ -26,6 +26,8 @@ export interface LearnDispatchResult {
   body: Record<string, unknown>;
 }
 
+export const NO_COORDINATOR: LearnDispatchResult = { ok: false, status: 503, body: { error: 'concurrent learning not configured (no coordinator binding)' } };
+
 /**
  * The UNIFIED producer entry point: push RAW RUN TEXT to a project's coordinator.
  * The coordinator (single writer) adapts the base on the text and merges the delta
@@ -86,7 +88,7 @@ export async function dispatchCoordinator(
   onUnreadable: (error: unknown) => Record<string, unknown> = () => ({}),
 ): Promise<LearnDispatchResult> {
   const stub = coordinatorStub(env, tenantId, projectId);
-  if (!stub) return { ok: false, status: 503, body: { error: 'concurrent learning not configured (no coordinator binding)' } };
+  if (!stub) return NO_COORDINATOR;
   const res = await stub.fetch(`https://coordinator${path}`, {
     method: 'POST',
     ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),

@@ -7,6 +7,8 @@
  */
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
+import { UploadSessionDbRepository } from '../../infrastructure/modelArtifacts/uploadSessionDbRepository';
+import { R2ArtifactMultipartStore } from '../../infrastructure/modelArtifacts/r2ArtifactMultipartStore';
 import { ArtifactDbRepository } from '../../infrastructure/modelArtifacts/artifactDbRepository';
 import { ModelEvalDbRepository } from '../../infrastructure/modelArtifacts/modelEvalDbRepository';
 import { R2ArtifactBlobStore } from '../../infrastructure/modelArtifacts/r2ArtifactBlobStore';
@@ -41,7 +43,7 @@ export function modelArtifactServices(env: Env, db: Db): ModelArtifactServices |
   const spans = new OwnModelSpanDbSink(db);
   const register: RegisterArtifactDeps = { artifacts: repo, models: tenantModelWriter(env, db), spans };
   return {
-    store: { repo, blobs, cache: env, spans },
+    store: { repo, blobs, cache: env, spans, uploads: { sessions: new UploadSessionDbRepository(db), multipart: new R2ArtifactMultipartStore(env.UPLOADS) } },
     register,
     evaluate: { artifacts: repo, datasets, evals, engines: { 'evermind-cloud': evermindCloudEvalEngine(env.UPLOADS) }, spans },
     recordClientEval: { artifacts: repo, datasets, evals, spans },

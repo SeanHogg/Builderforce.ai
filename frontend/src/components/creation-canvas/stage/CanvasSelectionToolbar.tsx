@@ -3,6 +3,7 @@ import { useCanvasGraph, useCanvasLiveSlice } from '../canvasBoardSlices';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useWorldOnStage } from './useWorldOnStage';
 import styles from '../styles/stage.module.css';
 
 /**
@@ -10,8 +11,11 @@ import styles from '../styles/stage.module.css';
  * objects are on screen at all, not on which surface is drawn: the 3D space shows them
  * and keeps it, the conversation shows none and would otherwise float a toolbar for
  * things the reader cannot see.
+ *
+ * In the World the objects are the Board's, laid over the side panel: the toolbar is drawn in that frame (`inBoardPanel`), under
+ * the panel's own title and buttons, and goes with it when a card or a dock takes the panel. Over a flat board it is the stage's.
  */
-export function CanvasSelectionToolbar() {
+export function CanvasSelectionToolbar({ inBoardPanel = false }: { inBoardPanel?: boolean }) {
   const t = useTranslations('creationCanvas');
   const { canEdit } = useCanvasSessionFacts();
   const { nodes } = useCanvasGraph();
@@ -19,7 +23,8 @@ export function CanvasSelectionToolbar() {
   const { effectiveSelectedIds: selectedIds } = useCanvasLensScope();
   const { objectsOnScreen } = useCanvasActionGroup('view');
   const { focusSelection: onFocus, duplicateSelection: onDuplicate, alignSelection: onAlign, frameSelection: onFrame, togglePlacementLock: onTogglePlacementLock, toggleHidden: onToggleHidden, deleteSelection: onDelete } = useCanvasActionGroup('editing');
-  if (presentMode || !objectsOnScreen || selectedIds.length === 0) return null;
+  const worldOnStage = useWorldOnStage();
+  if (worldOnStage !== inBoardPanel || presentMode || !objectsOnScreen || selectedIds.length === 0) return null;
   return <div className={styles.selectionToolbar} aria-label={t('selectionActions')}>
           <span>{t('selectedCount', { count: selectedIds.length })}</span>
           <button onClick={onFocus}>{t('focus')}</button>

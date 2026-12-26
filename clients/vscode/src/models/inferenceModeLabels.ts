@@ -62,6 +62,12 @@ export function inferenceModeLabels(): Record<string, string> {
     "app.gpuLost": t("The GPU stopped working, and this model can't run without it. Restart the editor to use the GPU again, or pick another model."),
     "app.modelFormatUnsupported": t("This model file uses a number format that can't run on this device. Pick another model."),
     "app.promptRefused": t("This model can't accept this conversation. Start a new chat, or pick another model."),
+    "app.gpuMemoryShort": t("The GPU doesn't have enough free memory for this model right now. Close other apps that use the GPU and try again in a few minutes, or pick another model."),
+    "app.conversationTooLong": t("This conversation is too long for this model. Start a new chat, or pick a model with a larger context."),
+    "app.modelLoadFailed": t("This model couldn't be loaded on this device. Remove it and download it again, or pick another model."),
+    "app.engineFailed": t("This model couldn't answer on this device. Send again, or pick another model."),
+    // One of the model list's `app.localReason*` sentences, and what to do next.
+    "app.modelCannotRunHere": t("{reason} Pick another model."),
     "app.manageLocalModels": t("Manage on-device models"),
     // A missing adapter base / undownloaded model (`adapter_base_missing`, `model_not_downloaded`): `{0}` is handed back as brain-ui's `{model}` token.
     "app.adapterBaseMissing": t("The base model {0} this adapter was trained on is not on this device yet. Download it to continue.", "{model}"),

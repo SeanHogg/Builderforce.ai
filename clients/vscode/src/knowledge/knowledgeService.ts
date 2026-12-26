@@ -313,7 +313,7 @@ export async function graphInputs(
     timer.phase("partitions", () => readPartitions({ caps: buildLocalCapabilityProvider(root.folderPath) })),
     timer.phase("index", () => getHostKnowledgeIndex(rootId).catch(() => undefined)),
   ]);
-  const nearDuplicates = index ? await timer.phase("nearDuplicates", () => index.nearDuplicates()) : undefined;
+  const nearDuplicates = index ? await timer.phase("nearDuplicates", () => index.nearDuplicatesCooperative?.() ?? index.nearDuplicates()) : undefined;
   if (nearDuplicates) onNearDuplicates?.(nearDuplicates.length);
   // The worker reads the folder's file itself: a legacy import must have landed first.
   await timer.phase("migrate", () => open.migrated);

@@ -127,7 +127,7 @@ function freezeRegistration(db: Db, tenantId: number, row: typeof agentRegistrat
 /** Idempotently binds a frozen definition, principal, grants, and limits to a run. */
 export async function ensureAgentRunIdentity(
   db: Db,
-  args: { tenantId: number; executionId: number; agentRef?: string; issuedBy: string; capabilities: readonly string[]; limits?: RunLimitInput },
+  args: { tenantId: number; executionId: number; agentRef?: string; issuedBy: string; capabilities: readonly string[]; limits?: RunLimitInput; run?: { payload: string | null } },
 ): Promise<{ principalId: string; definitionVersionId: string | null; definition: Record<string, unknown> | null }> {
   const frozen = args.agentRef ? await resolveReleasedIdeAgentDefinition(db, args.tenantId, args.agentRef, args.executionId) : null;
   if (frozen) await db.update(executions).set({ agentDefinitionVersionId: frozen.id }).where(and(eq(executions.id, args.executionId), eq(executions.tenantId, args.tenantId)));
@@ -147,7 +147,7 @@ export async function ensureAgentRunIdentity(
       tenantId: args.tenantId, principalId: principal.id, capability,
     }))).onConflictDoNothing();
   }
-  const [execution] = await db.select({ payload: executions.payload }).from(executions).where(and(eq(executions.tenantId, args.tenantId), eq(executions.id, args.executionId))).limit(1);
+  const execution = args.run ?? (await db.select({ payload: executions.payload }).from(executions).where(and(eq(executions.tenantId, args.tenantId), eq(executions.id, args.executionId))).limit(1))[0];
   const limits = { ...DEFAULT_LIMITS, ...parseRunLimits(execution?.payload), ...args.limits };
   await db.insert(executionLimits).values({ tenantId: args.tenantId, executionId: args.executionId, ...limits }).onConflictDoNothing();
   return { principalId: principal.id, definitionVersionId: frozen?.id ?? null, definition: frozen?.definition ?? null };

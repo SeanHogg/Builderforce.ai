@@ -12,7 +12,7 @@
  */
 
 import type { DeltaRule, RuleInput } from '../../contract.js';
-import { closeOf } from '../support/brackets.js';
+import { closeOf, levelClosesOf } from '../support/brackets.js';
 import { escapeRegex, isJsPath, isTestPath, perInput, type TextView } from '../support/files.js';
 import { chainEnd, glued } from '../support/statements.js';
 import { stateSides, type Hit } from '../support/stateRule.js';
@@ -74,7 +74,7 @@ function bodyEnd(view: TextView, at: number): number {
     let i = at + 1;
     while (i < bare.length && /\s/.test(bare[i]!)) i++;
     if (bare[i] === '{') { const close = closeOf(view, i); return close < 0 ? bare.length : close + 1; }
-    return chainEnd(bare, i) + 1;
+    return chainEnd(bare, i, levelClosesOf(view)) + 1;
 }
 
 function switchHits(view: TextView, member: RegExp, min: number): Hit[] {

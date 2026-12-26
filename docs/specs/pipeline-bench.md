@@ -1,13 +1,54 @@
 # Shared agent pipeline and benchmark
 
-**Status, 26 December 2026.**
-- **Unification:** done. Every client and execution host runs one entry (`openRun` → `runAgent` → `runAgentLoop`), one policy and one tool registry.
-- **Replay benchmark:** all 34 cells match paths and timing budgets. 22 of the 34 cells meet every acceptance check; the other 12 are known turn-limit misses.
-- **Efficiency rules:** 0 findings on all seven hosts.
-- Full traces retain the kernel span and missing orchestration time stays unmeasured (`1791386d6`).
-- Cloud startup reuses the admission rows. In [eight hosted replay pairs](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51966514280) (`1791386d6` → `9a1be7e5a`), median summed `host_model_setup` time fell from 642.5 to 561.5 ms over 140 samples per arm. All eight improved (median paired change −12.7%). Summed cell p50 fell 1.7%, median cell p50 stayed 8.5 ms. All 16 reports had 34 cells, no budget breaches and the same 12 known findings. The job failed during the output listing after the pairs finished.
-- **Six phases (§2):** five fixes are on main (b0bc8942a) and replayed one phase at a time. The reductions are proven by counts. Paired on one runner, they leave total replay time unchanged (−1.4%, faster in 5 of 8 pairs). A1 is on main (79a3536c1): settle time fell 12% on the surfaces it changes, and total time did not change measurably. A4 is not built.
-- **Open:** A4, the 12 known turn-limit misses, the GPU compute measures, the complexity checks in CI, and the live benchmark (paused until paid runs resume).
+## Results at a glance · 26 December 2026
+
+**The original 16 numbered steps, plus substeps 9a–c, group into six execution phases.** All seven hosts share one kernel. The [latest successful replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51983543851) measured **8.5 ms p50 / 29.5 ms p95** (median across 34 cells), with **22/34 accepted**, no new findings and no timing breaches. The trace still exposes every step, and Stop remains available throughout. On the 20-step fixture, setup and policy composition fell from **21 passes to 1**. The run still made all 21 model requests and checked all 20 tool calls.
+
+| Phase | Original steps | Reduction measured |
+|---|---|---|
+| Admit | 1, 2, 5–7, opening | VS Code checks policy first, overlaps four setup tasks and builds the catalog after directives resolve. Cloud identity binding fell from 6 statements to 5, and the separate task read from 1 to 0. |
+| Context | 3, 4, 8 | A greeting avoids 3 kernel context calls and 1 Brain recall. |
+| Turn | 9, 9a–c | Tail renders fell from 2 to 1. A fitting transcript with short results went from 4 packed-array reads per row to 3, then 1 (10, 100 and 1,000 rows). |
+| Dispatch | 10, 11 | For 2,000 calls with whole results, full tool selections fell from 2,400 to 206. |
+| Finish check | 12, 13 | A verified reply records one decision and one close-out. The two used to share a label. |
+| Settle | 14–16 | A 20-step non-durable run took 1 snapshot instead of 20. Durable runs keep their checkpoints. |
+
+### Execution time before and after
+
+Each row compares the same workload. Times are in milliseconds. The first two rows are local paired tests. The hosted rows use eight alternating pairs on one runner per experiment. Stage totals sum the samples within a run.
+
+| Workload | Before | After | Result |
+|---|---:|---:|---|
+| 20-step run, p50 / p95 | 2.44 / 3.77 | 2.18 / 3.24 | Faster in all 7 pairs |
+| 20-write checkpoint run, p50 / p95 | 7.88 / 13.21 | 6.34 / 10.85 | p50 fell 19.5% |
+| [First five fixes](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51869027264), sum of 34 cell p50s | 598 | 598 | No overall gain. Median cell p95 rose from 33.5 to 36.5. |
+| Same experiment, context pack total | 190 | 159 | Faster in all 8 pairs |
+| [Continuous kernel](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51896616805), settle total across 23 non-durable cells | 91.5 | 80.0 | Faster in all 8 pairs |
+| [Cloud admission](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51966514280), model setup total across 140 samples | 642.5 | 561.5 | Faster in all 8 pairs, median paired reduction 12.7% |
+| Same cloud experiment, median cell p50 / p95 | 8.5 / 33.5 | 8.5 / 33.5 | Sum of cell p50s fell from 552 to 543.5. |
+
+**End-to-end replay.** The original build measured **11.5 / 42 ms** and the latest measured **8.5 / 29.5 ms**. These are separate hosted runs. Runner variation and intervening changes prevent attributing the difference to consolidation alone. Replay excludes live inference. See §3 for build history.
+
+### Phase timings and coverage
+
+Both runs used 34 prompt and host combinations × five repeats. The table compares [d856b0961](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51976684422) with [a97c9e5a7](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51983543851). Values are **p50 / p95 milliseconds of the measured work** per execution reaching that phase.
+
+| Phase | Earlier | Latest | Executions in each run | Included spans |
+|---|---:|---:|---:|---|
+| Admit | 1 / 6 | **1 / 4** | 170 | surface, route, start, compose, work, opening rows |
+| Context | 0 / 4 | **0 / 3** | 135 | context_pack. The 35 greetings bypass packing. |
+| Turn | 6 / 32 | **4 / 20** | 110 | tool_selection, turn_compaction, turn_decision, model_request, model_synthesis |
+| Dispatch | 4 / 45 | **3 / 35** | 110 | dispatch, including nested spawn |
+| Finish check | 0 / 1 | **0 / 1** | 75 | ledger, finish gate, live_children, signoff_check |
+| Settle | 0 / 3 | **0 / 2** | 170 | settle, including save and grading |
+
+To reproduce, use each artifact’s `bench-report.json`. Within each cell, sum the listed `stages[].samples` by repeat index, then pool the observed executions and take nearest-rank percentiles. Every present series had five samples. A zero is a measured millisecond value. Missing phases have no sample. The headline instead takes the median of cell percentiles.
+
+These are component timings. The report lacks the span boundaries needed for exclusive wall time. Do not add the rows. The kernel includes dispatch and finish checks. The verified-reply wrapper includes finish checks. The two direct-answer timers wrap settlement. Delivery (`outcome`, **0 / 5 ms**) can overlap settlement. Host operations can run concurrently or outside `surface`. Cloud model setup alone measured **9 / 15 ms** over 30 executions, down from 13 / 24. Track it separately from shared admission.
+
+**Write tracking.** One local trial of `rememberWrite` wrote each path twice without intervening reads. At 100, 1,000 and 10,000 paths, times fell from 2.85, 32.33 and 864.92 ms to 2.55, 9.51 and 82.60 ms. Consecutive writes now update an ordered set. A host read or checkpoint materializes the array, so these times exclude checkpoint costs.
+
+**Acceptance** stayed at 22/34. All 12 misses exceed turn limits across seven planning, three single-edit and two child-task cells. Recorded model replies keep the replay repeatable. They cannot establish that a live model would produce the same answer on every host. See §4 for the consistency review.
 
 History for each change is in `git log` and in [DONE.md](../../DONE.md#shared-agent-pipeline-and-web-workspace). This document holds only the current design, the results and the open work.
 
@@ -27,13 +68,9 @@ flowchart LR
 
 ## 2. The 16 steps: before and after
 
-The 16 step labels are the pipeline's measurement points, and all 16 remain. Removing a label would hide its cost, not remove it.
+The 16 step labels remain available for diagnosis.
 
-The reduction is in how often the work behind each label runs, and whether it runs at all:
-- **Once per invocation, not every step:** the per-step setup (steps 5 to 7).
-- **Concurrent, not sequential:** the six host setup reads (step 1).
-- **Skipped when not needed:** answers that need no model skip steps 5 to 13. Without a review port, changed paths are not collected for review.
-- **Removed:** per-span database writes, plus cache and context rebuilds that repeated unchanged work.
+The kernel prepares once per invocation. A durable resume remains a new invocation. VS Code checks policy before starting directives, grounding, identity and model setup. The catalog depends on directives (`clients/vscode/src/brain/hostSetup.ts`). A greeting still restores state and prepares the opening, then bypasses context packing and the model loop. A memory answer can use the pack. Both paths settle.
 
 ```mermaid
 flowchart TB
@@ -45,40 +82,44 @@ flowchart TB
     b14 -->|next step| b5
     b14 --> b16["15–16 · Grade and deliver"]
   end
-  subgraph After["After (5dd9d6d1a): the same run"]
-    a1["1 · Policy gates first, then the other five setup reads at once"] --> a2["2 · Route"]
-    a2 --> a34{"3–4 · Local answer?"}
-    a34 -->|yes: 0 model turns| a16
-    a34 -->|no| a5["5–7 · Prepare once per invocation"]
-    a5 --> a9["9 · Kernel turn<br/>one live state, caches kept"]
-    a9 --> a10["10 · Dispatch"] --> a14["14 · Save checkpoint<br/>no span rows"]
-    a14 -->|next step| a9
-    a14 --> a16["15–16 · Grade; trace and efficiency computed once; deliver"]
+  subgraph After["Current · continuous non-durable run"]
+    a1["1 · Host policy and setup"] --> a2["2 · Route"]
+    a2 --> a5["5–7 · Prepare once per invocation"]
+    a5 --> a34{"Greeting?"}
+    a34 -->|yes| a14
+    a34 -->|no| pack["8 · Pack context"]
+    pack --> local{"Direct answer?"}
+    local -->|yes| a14
+    local -->|no| a9["9 · Kernel turn"]
+    a9 --> a10["10 · Dispatch"] -->|next turn| a9
+    a9 --> finish["12–13 · Finish check"] --> a14["14–16 · Settle, grade and deliver once"]
   end
 ```
 
-**What runs where.** Run count is per 20-step run. Timings are p50 / p95 in ms, as replay per-execution totals pooled across all 34 cells. "Original" is 4d7ef0031; "Now" is 55869e0ce. A 0 is a measured value; "Not observed" means the span was absent from the trace.
+**What runs where.** Counts use the 20-step fixture unless specified. Timings are pooled p50 / p95 milliseconds for the indicated span. Original is `4d7ef0031`, current is `a97c9e5a7`. An absent span is unmeasured.
 
 | # | Step | What it does | Runs before → after | Original | Now |
 |---|---|---|---|---:|---:|
-| 1 | surface (host setup) | Policy gates, directives, grounding, identity, tool catalog, model setup | 6 sequential reads → gates first, then 5 concurrent; setup spans across the bench 465 → 235 (−49.5%); the catalog is cached by version token | 1 / 3 | 1 / 3 |
+| 1 | surface (host setup) | Policy gates, directives, grounding, identity, tool catalog, model setup | 6 sequential reads → gates first, then overlapping work; setup spans across the bench 465 → 235 (−49.5%); the catalog is cached by version token | 1 / 3 | 0 / 2 |
 | 2 | route | Quick or full pipeline | once → once | 0 / 2 | 0 / 2 |
-| 3 | answered_prefetch | Deterministic answer, no model | not on every host → on all hosts through agent-run; `greeting` takes 0 model turns everywhere | 0 / 2 | 1 / 3 |
-| 4 | answered_memory | Answer from memory | not on every host → on all hosts; `memory-recall` takes 0 model turns everywhere | 0 / 1 | 0 / 1 |
-| 5 | start | Run id, journal, change set, state restore | 21 → 1 (−95%) | 0 / 0 | 0 / 1 |
+| 3 | answered_prefetch | Settlement after a deterministic answer | not on every host → on all hosts through agent-run; `greeting` takes 0 model turns everywhere | 0 / 2 | 0 / 2 |
+| 4 | answered_memory | Settlement after a memory answer | not on every host → on all hosts; `memory-recall` takes 0 model turns everywhere | 0 / 1 | 0 / 1 |
+| 5 | start | Run id, journal, change set, state restore | 21 → 1 (−95%) | 0 / 0 | 0 / 0 |
 | 6 | compose | Compose the policy modules | 21 → 1 (−95%) | 0 / 0 | 0 / 0 |
 | 7 | work | Load the work ledger, plan validation | re-planned after each yield (5) → once | 0 / 0 | 0 / 1 |
-| 8 | opening · context_pack | Opening rows and the context pack | once → once; a greeting is answered first and skips the pack, PreFetch and recall (kernel 3 → 0 calls, Brain preamble recall 1 → 0) | 0 / 9 | 0 / 4 |
-| 9 | kernel · model_request | One model turn | 21 → 21 requests; the 6 per-run caches are no longer rebuilt each step; a retry or coder hand-off no longer re-renders the context | 4 / 28 | 4 / 24 |
+| 8 | opening · context_pack | Opening rows and the context pack | once → once; a greeting is answered first and skips the pack, PreFetch and recall (kernel 3 → 0 calls, Brain preamble recall 1 → 0) | 0 / 9 | 0 / 3 |
+| 9 | kernel · model_request | One model turn | 21 → 21 requests; the 6 per-run caches are no longer rebuilt each step; a retry or coder hand-off no longer re-renders the context | 4 / 28 | 3 / 17 |
 | 9a–c | tool_selection · turn_compaction · turn_decision | The turn's tool menu, compaction, and model decision | newly timed | — | 1 / 4 · 0 / 2 · 0 / 1 |
-| 10 | dispatch | Gate each tool call, then run it | 20 → 20 calls; the gates are unchanged | 4 / 47 | 4 / 48 |
-| 11 | spawn | Start sub-agents | unchanged | 5 / 11 | 5 / 12 |
+| 10 | dispatch | Gate each tool call, then run it | 20 → 20 calls; the gates are unchanged | 4 / 47 | 3 / 35 |
+| 11 | spawn | Start sub-agents | unchanged | 5 / 11 | 3 / 9 |
 | 12 | ledger | Open-work check before finishing | unchanged | 0 / 1 | 0 / 1 |
-| 13 | finish · close_out | Deterministic finish, with no model turn where possible | on all hosts through agent-run; a verified reply records `verified_reply` plus one `close_out` (was 2 `close_out`) | 0 / 3 | 1 / 3 |
-| 14 | settle · store_save | Persist state, consolidate memory | non-durable stores (Brain, agent reply, every on-prem store) snapshot only at the terminal settle: 20 / 200 / 1,418 → 1 / 1 / 1; durable stores and cloud unchanged; span rows: one per closed span → 0 | 0 / 2 | 1 / 3 |
-| 15 | grade | Build the outcome row | trace and efficiency report computed once, at settle | 0 / 1 | 0 / 1 |
-| 16 | outcome | Deliver the answer | delivers the trace once in the final payload | 0 / 8 | 0 / 6 |
-| ✕ | user_stop | Stop from any step; the whole tree settles | unchanged | 0 / 2 | 1 / 2 |
+| 13 | finish · close_out | Close-out only | Decision and close-out now have distinct labels. The finish gate and verified_reply each measured 0 / 2 ms. | 0 / 3 | Not observed |
+| 14 | settle · store_save | Checkpoint write inside settlement | non-durable stores (Brain, agent reply, every on-prem store) snapshot only at the terminal settle: 20 / 200 / 1,418 → 1 / 1 / 1; durable stores and cloud unchanged; span rows: one per closed span → 0 | 0 / 2 | 0 / 1 |
+| 15 | grade | Build the outcome row | trace and efficiency report computed once, at settle | 0 / 1 | 0 / 0 |
+| 16 | outcome | Deliver the answer | delivers the trace once in the final payload | 0 / 8 | 0 / 5 |
+| ✕ | user_stop | Stop from any step; the whole tree settles | unchanged | 0 / 2 | 0 / 1 |
+
+Run-delta, 500 → 2,000 statements. Counted work grew 15.87× → 3.98× for unclosed fetch calls, 15.93× → 4.01× for selects and 15.94× → 3.98× for raw SQL tails. Nested rejection handlers grew 3.99× → 4.07×. All 74 rules agreed on 24,000 generated inputs.
 
 **Removed internal work** (no separate timer, so its effect shows in the paired run totals):
 
@@ -91,58 +132,18 @@ flowchart TB
 | Write one telemetry row per closed span (cloud `timelineSink`, on-prem `persistSpan`) | 1 per span | 0 |
 | Parse the trace separately for the path and the summary | 2 passes | 1 pass |
 
-### Do we need 16 steps? No: six phases
+### How the 16 trace steps map to six phases
 
-The 16 labels are spans in `packages/agent-run/src/telemetry/workflowRegistry.ts`. They do not count passes the run makes. Eight of them wrap trivial synchronous calls, or record work that already ran:
-- `route`
-- `start`
-- `compose`
-- `work`
-- `opening`
-- `grade`
-- the two `answered_*` labels
+The trace preserves diagnostic detail within the six phases above. The runtime registry in `packages/agent-run/src/telemetry/workflowRegistry.ts` defines the stage and operation names. Combining labels into a single `prepare` span would hide the source of regressions without removing work. Keep the phase grouping in reports while individual timings remain useful.
 
-Underneath, the code does six real phases, plus Stop. Other coding agents have about the same set of concerns. Goose has more steps than we do, so the number of steps is not the cost. The cost is work repeated inside each phase.
-
-| Agent | What one turn does | Count |
-|---|---|---|
-| Codex CLI (`codex-rs/core/src/session/turn.rs`) | Admission, pre-sampling compact, input hooks, skills, a sampling loop with approval inside tool execution, follow-up or auto-compact, stop hooks, rollout persistence | ~9 |
-| OpenHands (`conversation/impl/local_conversation.py`, `agent/agent.py`) | Status, stop hooks, stuck detector, confirmation, condenser, model call, security check, execute, per-event persistence | ~9 |
-| Aider (`aider/coders/base_coder.py`) | Format messages with the repo map, token check, send, apply edits, auto-commit, lint, test, reflection | ~8 |
-| Cline (`sdk/packages/agents/src/agent-runtime.ts`) | Init once, beforeRun hooks, prepare the turn with compaction, stream with retry, record, completion guard, tool approval, execute | ~9 |
-| Goose (`state_machine_builder.rs`) | About 25 ordered operations, then inference | ~26 |
-| Claude Agent SDK (`agent-sdk/agent-loop`) | Receive, evaluate, execute tools (permissions and hooks; read-only tools in parallel), repeat, result | 5 + hooks |
-
-**What every agent has:**
-- context building or compaction before the model call;
-- a model call with retry;
-- tool approval inline before each tool;
-- read-only tools run in parallel;
-- a completion check;
-- a turn or budget limit;
-- per-event or per-step persistence.
-
-**What only we have:** the `route` step and the deterministic and memory answers. Grade has a near counterpart only in Aider's lint-and-test reflection.
-
-**The six phases, and the repeated work each one still contains:**
-
-| Phase | Steps it absorbs | Repeated work found (file:line) | Fix |
-|---|---|---|---|
-| Admit | 1, 2, 5, 6, 7, opening | 4 synchronous spans around trivial calls | One `prepare` span. This is labels only and saves almost nothing, so it comes last. |
-| Context | 8, 3, 4 | A greeting waits for the context pack and host reads 2–6 (`openingAnswer.ts:42` runs after `runAgent.ts:137`) | A8: run the task-only greeting check first, after the policy gates |
-| Turn | 9, 9a–c | The tail block was rendered twice per turn (`turnExtras.ts:39`, `runTurn.ts:154`) — A3. The tools policy could be asked 3 times per turn (`kernelSelection.ts:30`) — A6. In-process hosts re-enter the kernel every step (`openRun.ts:194`) — A1 | A3: render once. A6: memoize. A1: in-process hosts loop continuously |
-| Dispatch | 10, 11 | The full tool selection is recomputed on every tool call (`policy/tools/index.ts:127`) | A5: read the turn's own selection |
-| Finish check | 12, 13 | Checked: no kernel path runs the close-out twice per attempt; a verified-reply step recorded two `close_out` spans | A7: the decision span is now `verified_reply` |
-| Settle | 14, 15, 16 | A deep-copied checkpoint is saved every step to stores that discard it (`runSettle.ts:119`; Brain/VSIX, agent reply and every on-prem store). Cloud stays durable: each DO tick runs one step and the restore pair needs its save | A2: `RunStore.durable: false` skips non-terminal saves |
-
-**What must stay separate:**
+**Required safeguards**
 - Policy gates first, failing closed.
 - Governance before every tool call.
 - A durable checkpoint before the outcome on hosts that persist.
 - Cancellation at every boundary.
 - The cross-surface parity check.
 
-**Status, 25 December 2026.** A2, A3, A5/A6, A7 and A8 are on main and reviewed. 16 of the tests that came with them failed in CI. All 16 were errors in the tests or in the oracle list, not in the pipeline; the repair is on main (65a14b843). Measured with harnesses on the real kernel, before = the code each fix replaced:
+**Earlier verification, 25 December 2026.** A2, A3, A5/A6, A7 and A8 are on main and reviewed. 16 of the tests that came with them failed in CI. All 16 were errors in the tests or in the oracle list, not in the pipeline; the repair is on main (65a14b843). Measured with harnesses on the real kernel, before = the code each fix replaced:
 
 | Fix | Operation | Before | After | Output |
 |---|---|---|---|---|
@@ -219,7 +220,7 @@ The same declaration says how a surface crosses its steps: a durable one settles
 - **Result:** A1 removes settle work, too little to show in a replay's total time. The replay's runs have at most 8 turns, and the saving grows with the number of steps.
 - **One budget sits on its limit:** `cloud/plan-only` `host_model_setup` p50 measured 16–17 ms against 15 in 3 of 8 runs before and 6 of 8 after. A1 does not change that step or that surface. Its time follows the speed of the hosted machine: over 12 runs it was 8–10 ms on the fastest (replay total 493 ms) and 15–17 ms on the slowest (817 ms), about 2% of the total each time. The budget stays; the work inside the step is being reduced.
 
-**Order of the remaining work:** A4 (small: the kernel already has one token estimator and counts an unchanged row once; two array copies and the masking scan remain on a turn that fits), incremental checkpoints for durable stores, and last the `prepare` span merge.
+Measure durable checkpoints before changing persistence. Revisit the proposed `prepare` span merge last, retaining the individual measurements.
 
 **Kernel review with the deterministic tools.** `bench performance` analysed 37 kernel files:
 - 0 failed;
@@ -240,6 +241,8 @@ The flagged nesting in `runAgentLoop` is linear in the total number of tool call
 | 3704818cf (span trace in the outcome) | 9.5 / 36.5 | 6 / 31 | 0 | 0 | 22/34 |
 | 5dd9d6d1a (per-span writes removed) | 9.5 / 35.5 | 7 / 31 | 0 | 0 | 22/34 |
 | 55869e0ce (kernel spans added) | 12.5 / 39.5 | 9.5 / 37.5 | 0 | 0 | 22/34 |
+| d856b0961 (hosted growth checks) | 12.5 / 45 | 9.5 / 40 | 0 | 0 | 22/34 |
+| a97c9e5a7 (per-tool report available) | 8.5 / 29.5 | 6 / 25 | 0 | 0 | 22/34 |
 
 The 55869e0ce row is slower in `dispatch` too, which that change did not touch, so the likely cause is runner variation. No speed-up or slowdown is claimed from it.
 
@@ -262,25 +265,21 @@ The 55869e0ce row is slower in `dispatch` too, which that change did not touch, 
 
 ## 4. Where the time goes now
 
-Kernel totals across 110 turns at 55869e0ce:
+**Dispatch is the largest measured part of the loop.** Across 110 executions with a kernel, the loop recorded 1,970 ms (12 / 46 ms p50 / p95). Dispatch accounted for 814 ms, model requests 551 ms, tool selection 118 ms, compaction 36 ms and turn decisions 25 ms. Dispatch totals were 481 ms in VS Code and 215 ms on-prem. The five other hosts together took 118 ms.
 
-| Part | p50 ms | p95 ms | Total ms |
-|---|---:|---:|---:|
-| `kernel`: the whole loop, including dispatch and spawn | 19 | 76 | 3,108 |
-| `dispatch`: tool calls | 4 | 48 | 1,541 |
-| of which gates (`platform_preflight`, `governance_check`) | — | — | 97 |
-| `model_request` | 4 | 24 | 793 |
-| `tool_selection` | 1 | 4 | 142 |
-| `turn_compaction` | 0 | 2 | 57 |
-| `turn_decision` | 0 | 1 | 33 |
+### Priorities for speed and consistency
 
-**Tool execution** is the largest cost, about 1,440 ms of `dispatch`. Most of it is on the VS Code host (831 ms) and on-prem (402 ms). The same five recorded calls cost single-digit milliseconds on the in-memory hosts.
+1. **Measure command startup and verification separately.** `run_command` accounted for 280 ms across 25 calls. Just ten `multi-edit-test` calls to `node verify.mjs` cost 277 ms, 34% of all dispatch time. VS Code measured 31 / 36 ms per call and on-prem 23 / 26 ms. Compare process launch, verifier execution and result handling on the same runner. Preserve isolation, cancellation and every verification. The data do not yet identify which part dominates.
+2. **Measure the complete admission path.** A shared elapsed timer from policy entry to kernel readiness would capture the dependencies and parallel reads that the surface timer misses. Compare cloud setup by prompt before changing the read order. Keep the policy check first.
+3. **Check request parity before claiming output parity.** Across five repeats, 115 VS Code requests differed from recorded hashes and 275 requests lacked a host-specific reference. These counts were identical in the two runs. Compare masked instructions, tool schemas, context order and sampling settings by prompt, lane and turn. Separate intentional host capabilities from accidental differences. Preserve the original recordings for comparison.
+4. **Validate observable results across hosts.** The gate found no new path, tool-order or turn-count divergence. Five editing cells still flagged `tests-added` in the standards ledger. Compare final file contents, verifier outcomes and required answer facts across repeats. Review the cloud recording source too. `recordingFindings` in `consistency.ts` currently accepts a missing source stamp, leaving the declared audit-row path unverified.
+5. **Keep the remaining cost visible.** Measure checkpoint copying separately from storage. `runSettle.ts` takes the snapshot before the `store_save` timer starts. Cloud’s adapter hands state to the durable cursor through the outcome, so timing its empty save callback cannot establish persistence cost. Test any incremental checkpoint against resume, interruption and full-snapshot equivalence.
 
-The first proven cause: `gitIgnoredMatcher` started a `git ls-files` process on every `search_code` call and every code-index refresh, even outside a repository. A fix is in review. It checks for a repository on the filesystem before starting git, and leaves behaviour inside a repository unchanged.
+`gitIgnoredMatcher` used to start `git ls-files` on every search and code-index refresh outside a repository. The filesystem check shipped in `922ea1d8f`. All 14 Git ignore tests passed, including zero spawns outside a repository and a real Git lookup inside one.
 
-**Compaction** costs 57 ms over 110 turns, so it is not a target.
+Compaction accounted for 36 ms, under 2% of the kernel total. Further compaction changes have lower priority on this workload.
 
-**Next measurement:** per-tool timing on `dispatch` spans, so the VS Code and on-prem costs can be attributed to individual tools.
+**Per-tool timing.** Each JSON cell's `dispatchByTool` lists observed calls, total milliseconds and per-call p50 and p95 across repeats, highest total first. It excludes nested guard operations and missing durations. Older unlabelled dispatches still count toward stage totals.
 
 ## 5. Acceptance criteria for every pipeline change
 
@@ -511,14 +510,14 @@ Use **Copy diagnostics** in Web or VSIX after the owner and its children settle.
 ## 7. Done when
 
 - [x] One entry, policy and tool registry on all seven hosts. The single-execution gate passes with empty allowlists.
-- [x] All 34 replay cells match paths and tool sequences, and stay within the timing budgets.
-- [x] The repeated per-step work is removed. Steps 5 to 7 run once per invocation. Step 1's setup reads run concurrently. There is no per-span database write. The trace is delivered once in the outcome.
+- [x] All 34 replay cells passed the consistency and timing gates in run 51983543851. The 12 known acceptance misses remain tracked separately.
+- [x] The repeated per-step work is removed. Steps 5 to 7 run once per invocation. Independent VS Code setup reads overlap after policy checks. There is no per-span database write. The trace is delivered once in the outcome.
 - [x] The efficiency rules run in every settle, in the agent tool and in every bench cell, with 0 findings on all seven hosts.
 - [x] The duplicate audit took 102 groups to 0 in the eight measured directories.
-- [ ] The six phases (§2) are built and each is measured: A4 is open. The first five are measured one at a time by counts and together by paired run time; A1 is measured by both on its own.
-- [ ] Reach 34/34 accepted cells. Planning, single-edit and child tasks use 4, 6 and 8 turns against limits of 2, 4 and 6 (12 known findings). Keep the budgets and all cells.
-- [ ] Cut tool-execution cost: ship the git-spawn fix, add per-tool `dispatch` timing, then fix the next largest proven cause.
+- [x] Each phase has measured components (§2). Exclusive wall time remains unmeasured. A4 is measured by indexed reads. The first five are measured one at a time by counts and together by paired run time; A1 is measured by both on its own.
+- [ ] Reach 34/34 accepted cells. Planning, single-edit and child tasks use 4, 6 and 8 turns against limits of 2, 4 and 6 (12 known findings). The canonical recordings include separate list and read turns, a repeated edit and two child conversations respectively. Verify reductions with fresh recordings once authorized.
+- [ ] Fix the next largest measured tool cost. Git discovery and per-tool `dispatch` timing are implemented.
 - [ ] The nested-scan audit of the kernel's hot paths finds zero unnecessary nested scans or recomputation of unchanged state, and each fix is measured.
-- [ ] The `bench performance` growth check runs in CI against §5, and every benchmarked operation stays within its class.
+- [x] Hosted growth checks passed in runs 51976684422 and 51983543851. CI checks constant registry lookup, linear capability filtering and linear fitting-fold reads and allocations. At 100, 1,000 and 10,000 rows, all three local trials passed with one indexed read per row.
 - [ ] Local model requests carry compute use (§5 item 7), and the bench and diagnostics report it. Replay cells read `unmeasured`.
 - [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request.

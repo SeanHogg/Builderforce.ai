@@ -1033,6 +1033,11 @@
   "Local models run slower in this window because the built-in engine did not load.": "Lokale Modelle laufen in diesem Fenster langsamer, weil die integrierte Engine nicht geladen wurde.",
   "Local models run slower in this window because the built-in engine did not load. Reinstall the extension to fix it.": "Lokale Modelle laufen in diesem Fenster langsamer, weil die integrierte Engine nicht geladen wurde. Installieren Sie die Erweiterung neu, um das Problem zu beheben.",
   "This model can't accept this conversation. Start a new chat, or pick another model.": "Dieses Modell kann diese Unterhaltung nicht annehmen. Starten Sie einen neuen Chat oder wählen Sie ein anderes Modell.",
+  "The GPU doesn't have enough free memory for this model right now. Close other apps that use the GPU and try again in a few minutes, or pick another model.": "Die GPU hat gerade nicht genug freien Speicher für dieses Modell. Schließen Sie andere Apps, die die GPU verwenden, und versuchen Sie es in ein paar Minuten erneut, oder wählen Sie ein anderes Modell.",
+  "This conversation is too long for this model. Start a new chat, or pick a model with a larger context.": "Diese Unterhaltung ist zu lang für dieses Modell. Starten Sie einen neuen Chat oder wählen Sie ein Modell mit größerem Kontext.",
+  "This model couldn't be loaded on this device. Remove it and download it again, or pick another model.": "Dieses Modell konnte auf diesem Gerät nicht geladen werden. Entfernen Sie es und laden Sie es erneut herunter, oder wählen Sie ein anderes Modell.",
+  "This model couldn't answer on this device. Send again, or pick another model.": "Dieses Modell konnte auf diesem Gerät nicht antworten. Senden Sie die Nachricht erneut oder wählen Sie ein anderes Modell.",
+  "{reason} Pick another model.": "{reason} Wählen Sie ein anderes Modell.",
   "This model file uses a number format that can't run on this device. Pick another model.": "Diese Modelldatei verwendet ein Zahlenformat, das auf diesem Gerät nicht läuft. Wählen Sie ein anderes Modell.",
   "This model keeps crashing on this device. Remove it, or try another model.": "Dieses Modell stürzt auf diesem Gerät immer wieder ab. Entfernen Sie es oder probieren Sie ein anderes Modell.",
   "{0} isn't responding. Choose another model to continue.": "{0} antwortet nicht. Wähle ein anderes Modell, um fortzufahren.",
@@ -1082,6 +1087,9 @@
   "{0} is ready. Hybrid now runs turns on this machine first.": "{0} ist bereit. Hybrid führt Anfragen jetzt zuerst auf diesem Rechner aus.",
   "{0} is downloaded and runs on this machine.": "{0} ist heruntergeladen und läuft auf diesem Rechner.",
   "Could not download {0} for on-device turns: {1}": "{0} konnte für Anfragen auf dem Gerät nicht heruntergeladen werden: {1}",
+  "Download {0} ({1}) so that knowledge search on this machine also finds matches by meaning?": "Möchten Sie {0} ({1}) herunterladen, damit die Wissenssuche auf diesem Rechner auch Treffer nach Bedeutung findet?",
+  "Downloading {0} for knowledge search…": "{0} wird für die Wissenssuche heruntergeladen…",
+  "Could not download {0} for knowledge search: {1}": "{0} konnte für die Wissenssuche nicht heruntergeladen werden: {1}",
   "Open the visualization beside the chat": "Visualisierung neben dem Chat öffnen",
   "BuilderForce extension version {version}": "BuilderForce-Erweiterung, Version {version}",
   "On this machine": "Auf diesem Gerät",
@@ -2296,5 +2304,6 @@
   "This connection was tested a moment ago. Try again in a few seconds.": "Diese Verbindung wurde gerade erst getestet. Versuchen Sie es in einigen Sekunden erneut.",
   "Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.": "Ihr {provider}-Konto ist nur über einen Agenten-Host erreichbar, und kein derzeit verbundener Host wurde von einem Manager des Workspace oder von Ihnen registriert. Dieser Lauf hat daher den gemeinsamen Modellpool statt Ihres eigenen Modells verwendet. Bitten Sie einen Manager, den Host zu registrieren, oder verbinden Sie einen eigenen.",
   "Requires Manager role": "Erfordert die Rolle „Manager“",
-  "Requires Owner role": "Erfordert die Rolle „Eigentümer“"
+  "Requires Owner role": "Erfordert die Rolle „Eigentümer“",
+  "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged.": "Das Einbettungsmodell hat nur die ersten 1.024 Token eines langen Textes verwendet. Der Originaltext bleibt unverändert."
 }

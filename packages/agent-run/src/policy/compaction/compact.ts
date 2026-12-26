@@ -31,7 +31,7 @@ import { priceTierBoundary } from '@builderforce/model-catalog';
 import { isCostLeverOn } from '@builderforce/cost-levers';
 import type { CostLeverId } from '../../contract.js';
 import { defaultEstimateTokens, packHandoff, type PackMessage } from './pack.js';
-import { packRowsTokens, toolListTokens } from './tokenMemo.js';
+import { packRowTokens, packRowsTokens, toolListTokens } from './tokenMemo.js';
 
 /** Cost lever C9 - cap the budget at the model's long-context price-tier boundary. */
 export const C9_TIER_LEVER: CostLeverId = 'c9_price_tier_budget';
@@ -185,29 +185,47 @@ const MIN_MASK_CHARS = 400;
  * cached prefix stable in between. Idempotent; returns the input array when nothing changed.
  */
 export function maskOldObservations(messages: readonly Msg[], turns = OBSERVATION_MASK_TURNS): { messages: Msg[]; masked: number } {
-  const assistants = messages.reduce((n, m) => n + (m.role === 'assistant' ? 1 : 0), 0);
-  const boundary = Math.floor(assistants / turns) * turns - turns;
-  if (turns <= 0 || boundary <= 0) return { messages: messages as Msg[], masked: 0 };
-  const calls = new Map<string, { name: string; args: string }>();
-  let ordinal = 0;
-  let masked = 0;
-  const out = messages.map((m) => {
-    if (m.role === 'assistant') {
-      ordinal += 1;
-      for (const tc of (Array.isArray(m.tool_calls) ? m.tool_calls : []) as Array<{ id?: string; function?: { name?: string; arguments?: string } }>) {
-        if (tc.id) calls.set(tc.id, { name: tc.function?.name ?? 'tool', args: tc.function?.arguments ?? '' });
+  const scan = new ObservationScan();
+  messages.forEach((row, index) => scan.visit(row, index));
+  return scan.finish(messages, turns);
+}
+
+type Call = { name?: string; arguments?: string };
+type Candidate = { index: number; ordinal: number; call: Call | undefined; length: number };
+
+/** Keep only potential replacements while counting tokens. Bind the call at the result,
+ * since a later turn can reuse its id. The final assistant count decides the boundary. */
+class ObservationScan {
+  private ordinal = 0;
+  private readonly calls = new Map<string, Call | undefined>();
+  private readonly candidates: Candidate[] = [];
+
+  visit(row: Msg, index: number): void {
+    if (row.role === 'assistant') {
+      this.ordinal++;
+      if (Array.isArray(row.tool_calls)) {
+        for (const tc of row.tool_calls) if (tc.id) this.calls.set(tc.id, tc.function);
       }
-      return m;
+    } else if (row.role === 'tool' && typeof row.content === 'string' &&
+               row.content.length >= MIN_MASK_CHARS && !row.content.startsWith(MASK_PREFIX)) {
+      const call = this.calls.get(typeof row.tool_call_id === 'string' ? row.tool_call_id : '');
+      this.candidates.push({ index, ordinal: this.ordinal, call, length: row.content.length });
     }
-    if (m.role !== 'tool' || ordinal > boundary || typeof m.content !== 'string') return m;
-    const content = m.content;
-    if (content.length < MIN_MASK_CHARS || content.startsWith(MASK_PREFIX)) return m;
-    const call = calls.get(typeof m.tool_call_id === 'string' ? m.tool_call_id : '');
-    const args = (call?.args ?? '').replace(/\s+/g, ' ').slice(0, 120);
-    masked += 1;
-    return { ...m, content: `${MASK_PREFIX}: ${call?.name ?? 'tool'}(${args}) — ${content.length} chars; re-run the tool to see it again]` };
-  });
-  return masked > 0 ? { messages: out, masked } : { messages: messages as Msg[], masked: 0 };
+  }
+
+  finish(messages: readonly Msg[], turns: number): { messages: Msg[]; masked: number } {
+    const boundary = Math.floor(this.ordinal / turns) * turns - turns;
+    let masked = 0;
+    let out: Msg[] | undefined;
+    for (const { index, ordinal, call, length } of this.candidates) {
+      if (turns <= 0 || boundary <= 0 || ordinal > boundary) break;
+      const args = (call?.arguments ?? '').replace(/\s+/g, ' ').slice(0, 120);
+      out ??= messages.slice();
+      out[index] = { ...messages[index], content: `${MASK_PREFIX}: ${call?.name ?? 'tool'}(${args}) — ${length} chars; re-run the tool to see it again]` };
+      masked++;
+    }
+    return { messages: out ?? messages as Msg[], masked };
+  }
 }
 
 /** Render a slice of the conversation as role-tagged text for the summarizer, with
@@ -257,24 +275,37 @@ export async function compactMessages(
   opts: CompactOptions = CLOUD_COMPACT_DEFAULTS,
   summarize?: CompactionSummarizer,
 ): Promise<CompactResult> {
+  return compactOwnedMessages([...messages], opts, summarize);
+}
+
+/** The caller transfers its fresh array to the result. Rows are still shared and never edited in place. */
+export async function compactOwnedMessages(
+  messages: Msg[],
+  opts: CompactOptions,
+  summarize?: CompactionSummarizer,
+): Promise<CompactResult> {
   const toolsTokens = toolsTokensOf(opts.tools);
-  const beforeTokens = messagesTokens(messages) + toolsTokens;
+  const observations = opts.maskObservationsAfterTurns ? new ObservationScan() : undefined;
+  let beforeTokens = toolsTokens;
+  for (let i = 0; i < messages.length; i++) {
+    const row = messages[i]!;
+    beforeTokens += packRowTokens(row);
+    observations?.visit(row, i);
+  }
   const budget = compactionBudget(opts);
   const overflow = (estimatedTokens: number) => estimatedTokens > budget
     ? { budgetExceeded: { limitTokens: budget, estimatedTokens } }
     : {};
   const untouched = (): CompactResult =>
-    ({ messages: [...messages], compacted: false, summarized: false, beforeTokens, afterTokens: beforeTokens, droppedMessages: 0, ...overflow(beforeTokens) });
+    ({ messages, compacted: false, summarized: false, beforeTokens, afterTokens: beforeTokens, droppedMessages: 0, ...overflow(beforeTokens) });
   // C2: mask stale observations first; packing (and its LLM summary) is the fallback
   // only when masking alone does not fit the budget.
-  const mask = opts.maskObservationsAfterTurns
-    ? maskOldObservations(messages, opts.maskObservationsAfterTurns)
-    : { messages: messages as Msg[], masked: 0 };
+  const mask = observations?.finish(messages, opts.maskObservationsAfterTurns!) ?? { messages, masked: 0 };
   const source = mask.messages;
   const maskedTokens = mask.masked > 0 ? messagesTokens(source) + toolsTokens : beforeTokens;
   if (source.length === 0 || maskedTokens <= budget) {
     return mask.masked > 0
-      ? { messages: [...source], compacted: true, summarized: false, beforeTokens, afterTokens: maskedTokens, droppedMessages: 0, maskedObservations: mask.masked }
+      ? { messages: source, compacted: true, summarized: false, beforeTokens, afterTokens: maskedTokens, droppedMessages: 0, maskedObservations: mask.masked }
       : untouched();
   }
   // The task brief is the row the surface marked as the task (`RunMessage.task` — a

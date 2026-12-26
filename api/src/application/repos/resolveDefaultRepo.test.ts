@@ -87,3 +87,13 @@ describe('resolveDefaultRepoForProject — a project with no task to narrow it',
     expect(await resolveDefaultRepoForProject(none, 7, 1)).toBeNull();
   });
 });
+
+it('regression: a held ticket resolves its pin only for the same task and tenant', async () => {
+  const db = makeFakeDb(new Map<TableRef, unknown[]>([
+    [projectRepositories, [REPO('api', { isDefault: true }), REPO('site')]],
+  ]));
+  const held = { ...TASK(), id: 23, tenantId: 7, explicitRepoId: 'site', gitBranch: 'custom' };
+  expect((await resolveDefaultRepoForTask(db, 7, 23, held))?.repoId).toBe('site');
+  expect(await resolveDefaultRepoForTask(db, 8, 23, held)).toBeNull();
+  expect(await resolveDefaultRepoForTask(db, 7, 24, held)).toBeNull();
+});

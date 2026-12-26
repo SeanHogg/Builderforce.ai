@@ -7,7 +7,7 @@
  * both write through here.
  */
 
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { creationSessionTimeline, creationSessions } from '../../infrastructure/database/schema';
 
@@ -19,11 +19,37 @@ export interface TimelineAppend {
   body: string;
   metadata: Record<string, unknown>;
   createdBy: string;
-  /** When the message was written, if the writer knows (a device's own clock, clamped); default now. */
+  /**
+   * When the message was written, if the writer knows (a device's own clock, clamped); default now.
+   * A claim: the message is stored after the last one the board already holds.
+   */
   createdAt?: Date;
 }
 
+/**
+ * `claimed`, or one millisecond after the board's last message when that is later, so every message has
+ * its own time and a transcript sorted by time keeps its order. A millisecond, because the column holds
+ * microseconds while clients read and sort by ISO milliseconds: a smaller step would be cut off.
+ * "Last" is by id, which the (session, id) index answers in one read; the latest TIME has no index and
+ * would read the whole transcript for every message.
+ */
+function afterLastMessage(db: Db, sessionId: string, claimed: Date) {
+  const last = db.select({ createdAt: creationSessionTimeline.createdAt }).from(creationSessionTimeline)
+    .where(eq(creationSessionTimeline.sessionId, sessionId)).orderBy(desc(creationSessionTimeline.id)).limit(1);
+  // GREATEST skips a null, so the first message of a board keeps its claimed time.
+  return sql`GREATEST(${sql.param(claimed, creationSessionTimeline.createdAt)}::timestamp, (${last}) + interval '1 millisecond')`;
+}
+
+/**
+ * Append one message, or answer the one already held under its `clientMessageId`. `differs` says the held
+ * message is not this one (another role or body): nothing was written, and the caller decides what to answer.
+ */
 export async function appendTimelineMessage(db: Db, input: TimelineAppend) {
+  if (input.createdAt) {
+    await db.select({ id: creationSessions.id }).from(creationSessions)
+      .where(and(eq(creationSessions.id, input.sessionId), eq(creationSessions.tenantId, input.tenantId)))
+      .for('update');
+  }
   const [inserted] = await db.insert(creationSessionTimeline).values({
     sessionId: input.sessionId,
     clientMessageId: input.clientMessageId,
@@ -31,15 +57,18 @@ export async function appendTimelineMessage(db: Db, input: TimelineAppend) {
     body: input.body,
     metadata: input.metadata,
     createdBy: input.createdBy,
-    ...(input.createdAt ? { createdAt: input.createdAt } : {}),
+    ...(input.createdAt ? { createdAt: afterLastMessage(db, input.sessionId, input.createdAt) } : {}),
   }).onConflictDoNothing({ target: [creationSessionTimeline.sessionId, creationSessionTimeline.clientMessageId] }).returning();
-  const message = inserted ?? (await db.select().from(creationSessionTimeline).where(and(
-    eq(creationSessionTimeline.sessionId, input.sessionId), eq(creationSessionTimeline.clientMessageId, input.clientMessageId),
-  )).limit(1))[0];
+  if (!inserted) {
+    const [held] = await db.select().from(creationSessionTimeline).where(and(
+      eq(creationSessionTimeline.sessionId, input.sessionId), eq(creationSessionTimeline.clientMessageId, input.clientMessageId),
+    )).limit(1);
+    return { message: held, inserted: false, differs: Boolean(held && (held.messageRole !== input.role || held.body !== input.body)) };
+  }
   await db.update(creationSessions).set({ lastActivityAt: new Date(), updatedAt: new Date(), updatedBy: input.createdBy }).where(and(
     eq(creationSessions.id, input.sessionId), eq(creationSessions.tenantId, input.tenantId),
   ));
-  return { message, inserted: Boolean(inserted) };
+  return { message: inserted, inserted: true, differs: false };
 }
 
 /** The most messages one batch appends — a chatty workforce's flush, not a transcript import. */

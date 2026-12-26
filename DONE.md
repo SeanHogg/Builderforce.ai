@@ -1,3 +1,43 @@
+## Resolved 2026-12-26 — Standalone run-policy tests resolve workspace packages
+
+The Release job uses the shared Vitest aliases to load agent-stall. A regression checks the default model failover budget against the workspace export.
+
+## Resolved 2026-12-26 — Account knowledge
+
+- Active account owners can replace documents for an agent without a project. Knowledge belongs to the account and follows owner transfers. Project agents keep their existing permissions.
+
+## Resolved 2026-12-26 — Model uploads and embedded chat
+
+- OWN-G027. Small model uploads use the same registration claim and cleanup process as chunked uploads. A delayed registration cannot delete a saved model’s files.
+- Embedded chat reports when the engine folds a conversation, once per completion. Malformed responses produce a warning without chat text.
+
+## Resolved 2026-12-26 — Chat usage, provider settings and local checks
+
+- IDE and agent chat count usage for paid and free BuilderForce routes. Free routes use no credits. Connected accounts and local models are excluded from this meter.
+- Provider settings keep the same manager and owner controls in separate connection panels.
+- Python and Rust finish checks use the host parser. Worker checks follow workspace imports. Code search reports a fallback without printing private source text.
+- OWN-G045 and OWN-G046. Offline Canvas edits and deletes now follow the board’s normal editing rules.
+
+## Resolved 2026-12-26 — Local knowledge and model recovery
+
+- OWN-G035. Memory vectors carry the engine revision. Separate database files keep model changes from replacing a previous index.
+- OWN-G042. Loading, searching, saving and rebuilding the index yield to the host. A rebuilt index can reuse lexical terms, and hosts read the revision from the header.
+- OWN-G036. A GPU tensor type refusal can fall back to CPU. The client remembers that choice for the model.
+- OWN-G041. The editor logs a native load failure and warns once. Only a build mismatch prompts a reinstall.
+
+## Resolved 2026-12-26 — Local model messages and Canvas focus
+
+- OWN-G048. Local engine errors use translated messages in web, VS Code and Chrome. The embedded engine keeps the original cause for retry decisions. Runtime packaging checks for missing native addons.
+- OWN-G049. Focus reveals the selected card and keeps keyboard focus on the board when the outline closes. The World toolbar clears the header. The earlier phone navigation fix keeps labels readable at 200% zoom.
+
+## Resolved 2026-12-26 — Access, uploads, models and datasets
+
+- OWN-G019. Role refusals identify the required role across clients.
+- OWN-G020. Multipart upload cleanup handles a completion that succeeded before reporting an error.
+- OWN-G025. The tokenizer handles long runs of letters and whitespace.
+- OWN-G030. Compatibility checks identify unsupported tenant models before download.
+- OWN-G044. Dataset splits keep each document in one partition. Rebuild affected older datasets to apply the split.
+
 ## Resolved 2026-12-26 — Gateway provider definitions fit the existing code budget
 
 Providers with standard chat endpoints now share one URL builder. A Perplexity regression covers its unversioned endpoint, key, requested model and catalog order.

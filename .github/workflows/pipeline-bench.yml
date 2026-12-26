@@ -185,6 +185,19 @@ jobs:
           fi
           "${runner[@]}" pnpm run bench "${args[@]}"
 
+      # Replay stays on Node 24. Use V8's cumulative allocation counter for the growth probe.
+      - uses: actions/setup-node@v6
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 26
+
+      - name: Check registry and fitting transcript growth
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm --dir packages/pipeline-bench bench performance
+          node packages/pipeline-bench/bin/fold-growth.mjs "$RUNNER_TEMP/fold-growth.json"
+          pnpm --dir packages/pipeline-bench bench performance --input "$RUNNER_TEMP/fold-growth.json"
+
       - name: Publish the report to the job summary
         if: always()
         run: cat packages/pipeline-bench/.bench-out/bench-report.md >> "$GITHUB_STEP_SUMMARY" || true

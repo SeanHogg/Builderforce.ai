@@ -552,7 +552,8 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
   }
 
   private isRetryableEmbeddingError(message: string): boolean {
-    return /(rate[_ ]limit|too many requests|429|resource has been exhausted|5\d\d|cloudflare)/i.test(
+    // A status is a number of its own: a longer one (a token id in a refused model file) is not a server error.
+    return /(rate[_ ]limit|too many requests|(?<!\d)(?:429|5\d\d)(?!\d)|resource has been exhausted|cloudflare)/i.test(
       message,
     );
   }

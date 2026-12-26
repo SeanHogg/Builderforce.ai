@@ -47,14 +47,16 @@ describe('chunkDocuments', () => {
 function chunkDb(initial: KnowledgeChunk[]) {
   const state = { rows: initial.map((c) => ({ id: c.id, chunkText: c.text })), chunkReads: 0 };
   const db = {
+    transaction: async (run: (tx: unknown) => Promise<unknown>) => run(db),
     select: () => ({
       from: () => ({
         where: () => ({
           orderBy: async () => {
             state.chunkReads++;
-            return state.rows;
+            return state.rows.map((row) => ({ key: row.id, content: row.chunkText }));
           },
-          limit: async () => [{ tenantId: 1 }],
+          limit: async () => [{ tenantId: 1, projectId: null }],
+          for: async () => [{ id: 'agent-b', userId: 'owner' }],
         }),
       }),
     }),
@@ -87,7 +89,7 @@ describe('recallAgentKnowledge — memoised per (agent, query, version)', () => 
     const { db } = chunkDb(chunks);
     const before = await recallAgentKnowledge(env, db, 1, 'agent-b', 'refund');
     // Recall scores whole words (no stemming), so the new text says "refund", as the query does.
-    await ingestAgentKnowledge(env, db, 1, 'agent-b', [{ text: 'A refund now takes 90 days.' }]);
+    await ingestAgentKnowledge(env, db, 1, 'agent-b', [{ text: 'A refund now takes 90 days.' }], { projectId: null, userId: 'owner' });
     const after = await recallAgentKnowledge(env, db, 1, 'agent-b', 'refund');
     expect(after).not.toBe(before);
     expect(after).toContain('90 days');

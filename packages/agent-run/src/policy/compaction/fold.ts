@@ -2,7 +2,7 @@
  * policy/compaction/fold - ONE fold of a transcript, and what it stands for.
  *
  * The compaction hook (a run's own transcript) and a surface that folds a transcript outside a run (a manual `/compact` of a stored
- * session; a provider's overflow answered on the request in hand) both fold through {@link foldRows}: `compactMessages` over the
+ * session; a provider's overflow answered on the request in hand) both fold through {@link foldRows}: `compactOwnedMessages` over the
  * packer's rows, the folded rows back in the run's shape, and the fold's memory note with how many rows it covers, so a surface
  * making the fold durable keeps from the right place.
  *
@@ -10,7 +10,7 @@
  */
 
 import type { RunMessage } from "../../contract.js";
-import { compactMessages, type CompactOptions, type CompactResult, type CompactionSummarizer } from "./compact.js";
+import { compactOwnedMessages, type CompactOptions, type CompactResult, type CompactionSummarizer } from "./compact.js";
 import type { PackMessage } from "./pack.js";
 import { toPackRow, toRunRow } from "./rows.js";
 import { rowMemo } from "../../rowMemo.js";
@@ -74,7 +74,7 @@ export async function foldRows(
   // A caller may hand rows in the pack's own OpenAI shape (`tool_calls`, `tool_call_id`, `content: unknown`): they are converted to the
   // run's rows first (`toRunRow`), so a tool pair survives the fold instead of being read as a bare row.
   const packed = rows.map((row) => (isRunRow(row) ? packRowOf(row) : toPackRow(toRunRow(row))));
-  const result = await compactMessages(packed as unknown as Array<Record<string, unknown>>, options, summarize);
+  const result = await compactOwnedMessages(packed as unknown as Array<Record<string, unknown>>, options, summarize);
   const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages as unknown as PackMessage[]) : undefined;
   // The rows back in the run's shape are built on the first read of `messages`, never here: the compaction hook reads them only
   // after its `budgetExceeded` and `!compacted` returns, so a turn whose transcript already fits converts none of them.

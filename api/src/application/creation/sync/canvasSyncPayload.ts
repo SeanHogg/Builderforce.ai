@@ -24,6 +24,11 @@ export function readBoardId(raw: Record<string, unknown>, invalidDetail: string)
   return id ? { ok: true, value: id } : { ok: false, detail: invalidDetail };
 }
 
+/** The board a payload names, or null when it names none (or there is no payload). */
+export function boardIdIn(payload: unknown): string | null {
+  return canvasRowId(payloadRecord(payload)?.boardId);
+}
+
 /** A string trimmed and bounded, or null when it is not a non-empty string within `max`. */
 export function boundedText(raw: unknown, max: number): string | null {
   if (typeof raw !== 'string') return null;

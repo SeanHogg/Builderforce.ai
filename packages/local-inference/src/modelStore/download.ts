@@ -30,7 +30,7 @@ import {
   type ExpectedArtifactDigest,
 } from '@builderforce/model-artifact';
 import { Sha256 } from '@seanhogg/builderforce-memory/retrieval';
-import { downloadDigestSourceOf, type HubLfsLookup } from './hubLfsDigests.js';
+import { downloadDigestSourceOf, type HubFile, type HubLfsLookup } from './hubLfsDigests.js';
 import type { ModelStore, ModelStoreFailureSink } from './port.js';
 
 export type ModelFetch = (input: string, init: RequestInit) => Promise<Response>;
@@ -42,11 +42,11 @@ export interface ModelDownloadSource {
   /** The artifact manifest entry the bytes must match; when given, the download is verified or refused. */
   artifactFile?: Pick<ArtifactFile, 'path' | 'bytes'> & Partial<Pick<ArtifactFile, 'sha256' | 'digestAlg'>>;
   /**
-   * A Hugging Face (`hf-file`) catalog file: verified against the hub API's LFS sha256
+   * A Hugging Face (`hf-file`) catalog file: verified against its pinned sha256, else the hub API's LFS sha256
    * (`options.hubDigests`), else the resolve response's `X-Linked-Etag`, else by size
    * (`digestAlg: 'none'`) — `expectedHubFileDigest`.
    */
-  hubFile?: { repo: string; path: string };
+  hubFile?: HubFile;
 }
 
 /** Where a download's `own_model.download` span goes, and the journey it joins. */

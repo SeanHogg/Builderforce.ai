@@ -12,7 +12,7 @@
  */
 
 import { chainText, pgErrorOf } from '../../infrastructure/database/uniqueViolation';
-import type { SyncBatchUnit, SyncStores } from './syncPorts';
+import { SyncRecordChanged, type SyncBatchUnit, type SyncStores } from './syncPorts';
 
 /** Events per transaction. Bounds lock/xmin hold time and redo cost; chunks keep the dependency order. */
 export const PUSH_CHUNK_EVENTS = 25;
@@ -82,6 +82,7 @@ export function lazyChunk(stores: SyncStores): LazyChunk {
 /** A deadlock (40P01) or serialization failure (40001): the transaction was a victim, not wrong. */
 export function isTransactionConflict(error: unknown): boolean {
   // The SQLSTATE may sit on a `.cause` (drizzle wraps driver errors), so the shared walker finds it.
+  if (error instanceof SyncRecordChanged) return true;
   const pg = pgErrorOf(error);
   if (pg?.code === '40P01' || pg?.code === '40001') return true;
   return /deadlock detected|could not serialize access/i.test(chainText(error));

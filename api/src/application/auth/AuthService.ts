@@ -82,7 +82,7 @@ export class AuthService {
     return { user: { id: user.id, email: user.email }, apiKey };
   }
 
-  async login(rawApiKey: string, tenantId: number): Promise<LoginResult> {
+  async login(rawApiKey: string, tenantId: number): Promise<LoginResult & { userId: string }> {
     const hash = await hashSecret(rawApiKey);
     const user = await this.users.findByApiKeyHash(hash);
     if (!user) throw new UnauthorizedError('Invalid API key');
@@ -109,7 +109,7 @@ export class AuthService {
       metadata:     null,
     }));
 
-    return { token, expiresIn };
+    return { token, expiresIn, userId: user.id };
   }
 
   // -- Web / marketplace path ------------------------------------------------

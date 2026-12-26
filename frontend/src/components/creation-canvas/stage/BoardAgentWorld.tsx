@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import styles from '../styles/surfaces.module.css';
 import { CanvasWorldSurface } from '../canvasLazyPanels';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
@@ -45,7 +45,8 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const { title } = useCanvasViewSlice();
   const { nodes } = useCanvasGraph();
   const { setSurface } = useCanvasSurfaceSlice();
-  const { dockPanel, setDockPanel } = useSessionDockSlice();
+  // What is open in the side panel over the surface has ONE owner, the session (`useCanvasDockPanel`): a card or a dock, never both.
+  const { dockPanel, setDockPanel, openCardId, setOpenCardId } = useSessionDockSlice();
   const { connectedAccountGate, canRun } = useCanvasSessionControls();
   const handlers = useCanvasHandlers();
   const { sessionApp, showApp } = useCanvasLensScope();
@@ -60,9 +61,11 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const tApp = useTranslations('creationCanvas.surface.app');
   // A board card the card IS the object of (no authoring surface) lies flat on the ground; opening it draws its own face in
   // the World's ONE object panel, over the still-visible world. Opening any other place closes it.
-  const [openCardId, setOpenCardId] = useState<string | null>(null);
   const openCard = nodes.find(node => node.id === openCardId) ?? null;
-  const closeCard = useCallback(() => setOpenCardId(null), []);
+  const closeCard = useCallback(() => setOpenCardId(null), [setOpenCardId]);
+  // A deleted card closes for good: undoing the delete brings the card back, not its panel.
+  const openCardGone = openCardId !== null && openCard === null;
+  useEffect(() => { if (openCardGone) closeCard(); }, [closeCard, openCardGone]);
   const renameFor = useObjectRename();
   const renameCard = useMemo(() => renameFor(openCardId), [renameFor, openCardId]);
   const cardView = useBoardCardPanelView(openCard, closeCard, renameCard);
@@ -141,7 +144,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     }
     if (handlers.present) destinations.push({ id: 'tour', title: t('presentSequence'), landmark: TOUR_LANDMARK, open: handlers.present.run });
     return destinations;
-  }, [appWorkspaceId, connectedAccountGate, dockTitle, handlers.present, nodes, apps, props.reading, selectApp, setDockPanel, setSurface, showApp, startNewApp, t, tApp]);
+  }, [appWorkspaceId, connectedAccountGate, dockTitle, handlers.present, nodes, apps, props.reading, selectApp, setDockPanel, setOpenCardId, setSurface, showApp, startNewApp, t, tApp]);
   // THE ONE open of a place, whoever asks: a click in the world, its plate, its Open chip, or the presentation's step. Opening a
   // place closes the card or dock the panel showed unless it is that same kind of place (which replaces it).
   const openPlace = (id: string) => {

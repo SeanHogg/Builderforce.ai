@@ -46,6 +46,8 @@ describe('regression: opening a cloud run reads the execution and its ticket onc
   it('model setup of a model-bound run reads neither row again', async () => {
     const sent = await openingStatements(BENCH_READ_ONLY_PROMPT);
     expect(readsOf('executions', sent.host_policy_gates!)).toHaveLength(1);
+    expect(readsOf('tasks', sent.host_policy_gates!)).toHaveLength(0);
+    expect(readsOf('executions', sent.host_identity_bind!)).toHaveLength(0);
     expect(sent.host_model_setup!.length).toBeGreaterThan(0);
     expect(readsOf('executions', sent.host_model_setup!)).toHaveLength(0);
     expect(readsOf('tasks', sent.host_model_setup!)).toHaveLength(0);
@@ -54,6 +56,8 @@ describe('regression: opening a cloud run reads the execution and its ticket onc
   it('nor does a greeting\'s', async () => {
     const sent = await openingStatements({ ...BENCH_READ_ONLY_PROMPT, id: 'greeting', prompt: 'Hello!' });
     expect(readsOf('executions', sent.host_policy_gates!)).toHaveLength(1);
+    expect(readsOf('tasks', sent.host_policy_gates!)).toHaveLength(0);
+    expect(readsOf('executions', sent.host_identity_bind!)).toHaveLength(0);
     expect(sent.host_model_setup!.length).toBeGreaterThan(0);
     expect(readsOf('executions', sent.host_model_setup!)).toHaveLength(0);
   }, 180_000);

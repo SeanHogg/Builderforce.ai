@@ -6,32 +6,71 @@
  */
 
 import {
-    EMBEDDER_CHAIN, declaredEmbedderFingerprint, formatEmbeddingFingerprint, loadKnowledgeIndex, parseEmbeddingFingerprint,
+    EMBEDDER_CHAIN, declaredEmbedderFingerprint, formatEmbeddingFingerprint, knowledgeIndexHeader, parseEmbeddingFingerprint,
     type EmbedderDeclaration, type EmbedderPort,
 } from '@seanhogg/builderforce-memory/knowledge';
+import type { DenseRanking } from './contract.js';
+
+/** What a declaration may say that the type of an earlier memory package does not have. */
+type LaterDeclaration = EmbedderDeclaration & { acceptedRevisions?: readonly string[]; engineKey?: string; ranking?: DenseRanking };
 
 /** The revisions `link`'s engine may report, oldest first. A memory package from before the list declares only `revision`. */
 export function acceptedRevisions(link: EmbedderDeclaration): readonly string[] {
-    return (link as EmbedderDeclaration & { acceptedRevisions?: readonly string[] }).acceptedRevisions ?? [link.revision];
+    return (link as LaterDeclaration).acceptedRevisions ?? [link.revision];
+}
+
+/** The fusion values `link` declares for its vectors; none ⇒ the index's own. */
+export function declaredRanking(link: EmbedderDeclaration): DenseRanking | undefined {
+    return (link as LaterDeclaration).ranking;
+}
+
+/** The chain's `bfi` links, oldest first: the defaults before this one, then the default. */
+const defaultsOldestFirst = (chain: readonly EmbedderDeclaration[]): EmbedderDeclaration[] => chain.filter((link) => link.engine === 'bfi').reverse();
+
+/**
+ * What each default model adds to the name of a file its vectors are kept in, oldest first: nothing for the oldest one, whose
+ * files were named before there was another; `.<model>` for a later one.
+ */
+export function defaultModelInfixes(chain: readonly EmbedderDeclaration[] = EMBEDDER_CHAIN): readonly string[] {
+    return defaultsOldestFirst(chain).map((link, i) => (i === 0 ? '' : `.${link.model}`));
 }
 
 /**
- * The recipe revision a `bfi` engine states in its support record (`support().embedding`): the ONE place it is read, for the
- * vector labels and for a host's cache keys alike.
+ * This build's embedding generations, oldest first: what its index files are named by (`persistence.ts`). The oldest
+ * default's revisions stand for themselves, as they did when it was
+ * the only one; a later link's carry its model, so no two models ever share a file.
+ */
+export function embeddingGenerations(chain: readonly EmbedderDeclaration[] = EMBEDDER_CHAIN): readonly string[] {
+    const infixes = defaultModelInfixes(chain);
+    return defaultsOldestFirst(chain).flatMap((link, i) => acceptedRevisions(link).map((revision) => `${infixes[i]}.${revision}`.slice(1)));
+}
+
+/** The revision every engine ran before engines stated one. */
+const UNSTATED_REVISION = 'r1';
+
+/**
+ * The recipe revision a `bfi` engine states for `link` in its support record: the ONE place it is read, for the vector labels
+ * and for a host's cache keys alike. A link with an `engineKey` is stated in `embeddingModels` under that key and nowhere
+ * else, any other in `embedding`. Both are looked for by presence: the record's `contractVersion` did not move with them.
  *
  *   - no record (the addon could not load) ⇒ undefined: the revision is UNKNOWN, and nothing may be labelled by a guess;
- *   - a record without the field ⇒ an engine from before it, which runs the first revision;
+ *   - a record with neither field ⇒ an engine from before them, which runs `r1`: refused by a link that does not accept it;
+ *   - a link's own entry missing ⇒ throws: that engine does not know the model;
  *   - a field that is malformed, or names a recipe `link` does not accept ⇒ throws: that engine is refused.
  *
- * The field names the recipe only. It is there even where the engine cannot embed, so it never says an embedder is available.
+ * The field names the recipe only, and the recipe in every answer has the last word (`bonsaiEmbedder.ts`). It is there even where the engine cannot embed, so it never says an embedder is available.
  */
 export function engineEmbeddingRevision(support: object | null | undefined, link: EmbedderDeclaration): string | undefined {
     if (!support) return undefined;
-    const accepted = acceptedRevisions(link);
-    const stated = (support as { embedding?: unknown }).embedding;
-    if (stated === undefined) return accepted[0];
+    const { embedding, embeddingModels } = support as { embedding?: unknown; embeddingModels?: Record<string, unknown> | null };
+    const { engineKey } = link as LaterDeclaration;
+    if (engineKey === undefined && embedding === undefined && embeddingModels === undefined && acceptedRevisions(link).includes(UNSTATED_REVISION)) return UNSTATED_REVISION;
+    if (engineKey !== undefined && !(embeddingModels && Object.hasOwn(embeddingModels, engineKey))) {
+        throw new Error(`embedder ${link.id}: this engine does not state how it embeds ${engineKey}, so it is not used for it. Update the engine`);
+    }
+    const stated = engineKey === undefined ? embedding : embeddingModels![engineKey];
     const recipe = (typeof stated === 'object' && stated !== null ? stated : {}) as Partial<EmbedRecipe>;
-    if (typeof recipe.revision !== 'string') throw new Error(`embedder ${link.id}: the engine's support record states no readable embedding recipe (${JSON.stringify(stated)})`);
+    if (typeof recipe.revision !== 'string') throw new Error(`embedder ${link.id}: the engine's support record states no readable embedding recipe (${JSON.stringify(stated) ?? 'none'})`);
     checkRecipe(link, recipe as EmbedRecipe);
     return recipe.revision;
 }
@@ -82,11 +121,10 @@ export function newerFingerprints(fingerprint: string, chain: readonly EmbedderD
     return newerRevisions(link, own.revision).map((revision) => formatEmbeddingFingerprint({ ...own, revision }));
 }
 
-/**
- * Whether the serialized index `bytes` holds vectors of a newer revision than `embedder`'s. Asked of the engine itself (its
- * dense tier is there only for an embedder of the stored fingerprint), one load per newer revision: none for the newest engine.
- */
+/** Whether the serialized index `bytes` holds vectors of a newer revision than `embedder`'s. */
 export function holdsNewerVectors(bytes: Uint8Array, embedder: EmbedderPort, chain?: readonly EmbedderDeclaration[]): boolean {
-    return newerFingerprints(embedder.fingerprint, chain).some((fingerprint) =>
-        loadKnowledgeIndex(bytes, { ...embedder, fingerprint }).tiers().includes('dense'));
+    const newer = newerFingerprints(embedder.fingerprint, chain);
+    if (newer.length === 0) return false;
+    const stored = knowledgeIndexHeader(bytes);
+    return stored.dims === embedder.dims && newer.includes(stored.fingerprint);
 }

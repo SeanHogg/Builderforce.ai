@@ -17,8 +17,8 @@
  */
 
 import type { PlatformCapability, PlatformPolicySnapshot } from '@builderforce/local-first';
-import { MODEL_ARCHITECTURE_UNSUPPORTED } from '@builderforce/model-artifact';
 import { LOCAL_MODEL_CATALOG, localRefOfBfiModel } from '@seanhogg/builderforce-local-inference';
+import { localEngineCode, type LocalEngineFailureCode } from './localEngineFailure';
 
 /** What the user can do about a failed turn. `null` ⇒ nothing but dismiss. */
 export type ChatErrorActionKind =
@@ -148,31 +148,10 @@ export const NO_SPECIFIC_MODEL = 'no_specific_model';
  *  (catalog `tools: false`). {@link chatErrorAction} turns it into the `model_lacks_tools` verdict. */
 export const TOOLS_UNSUPPORTED = 'tools_unsupported';
 
-/**
- * The page-engine failure codes the banner names (brain-embedded `pageEngines/`): the
- * engine crashed (a wasm trap — it restarts on the next send), the engine serving the
- * model went away or went silent mid-answer, and the circuit breaker refusing a model
- * that trapped twice within ten minutes on this device; a model that needs the GPU after
- * the GPU went away; a model file with a weight type no backend here runs; and a model of a
- * family no local engine loads (the API's 422 and the editor's refusal carry that code too);
- * the turn whose own GPU went away or never opened (the next one runs without it, or says
- * `gpu_lost`); a model that needs more memory, or a larger buffer, than the GPU gives; and a
- * model whose own chat template refuses the conversation.
- */
-export const LOCAL_ENGINE_FAILURE_CODES = [
-  'bfi_engine_crashed', 'page_engine_detached', 'model_keeps_crashing', 'gpu_lost', 'bfi_unsupported_type', MODEL_ARCHITECTURE_UNSUPPORTED,
-  'webgpu_unavailable', 'gpu_out_of_memory', 'gpu_buffer_limit', 'prompt_refused',
-] as const;
-export type LocalEngineFailureCode = (typeof LOCAL_ENGINE_FAILURE_CODES)[number];
-
-/** A bare `webgpu_unavailable` is a fit's reason (this device has no GPU), not an engine that stopped: only `<code>: <detail>` is. */
-const LOCAL_ENGINE_CODE_RE = new RegExp(`\\b(${LOCAL_ENGINE_FAILURE_CODES.join('|').replace('webgpu_unavailable', '$&(?=:)')})\\b`);
-
-/** The page-engine failure `code` names, or the one a message carries as a word. */
-function localEngineCode(code: string | undefined, message: string): LocalEngineFailureCode | undefined {
-  if (code && (LOCAL_ENGINE_FAILURE_CODES as readonly string[]).includes(code)) return code as LocalEngineFailureCode;
-  return LOCAL_ENGINE_CODE_RE.exec(message)?.[1] as LocalEngineFailureCode | undefined;
-}
+export {
+  LOCAL_ENGINE_FAILURE_CODES, LOCAL_UNSUPPORTED_LABEL, localEngineFailureText,
+  type LocalEngineFailureCode, type LocalEngineFailureField, type LocalReasonField,
+} from './localEngineFailure';
 
 /** `adapter_base_missing: <base ref>` — the one place the tenant adapter's missing-base message is read. */
 const ADAPTER_BASE_MISSING_RE = /\badapter_base_missing:\s*([^\s"'`,;)]+)/;

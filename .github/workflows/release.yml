@@ -1256,7 +1256,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [agent-run, agent-loop, agent-tools, code, run-guards, run-delta]
+        package: [agent-run, agent-loop, agent-tools, code, run-guards, run-delta, run-policy, agent-env]
     defaults:
       run:
         working-directory: packages/${{ matrix.package }}

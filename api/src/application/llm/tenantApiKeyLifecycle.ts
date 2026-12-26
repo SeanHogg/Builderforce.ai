@@ -9,6 +9,7 @@ import type { Env } from '../../env';
 import { tenantApiKeys } from '../../infrastructure/database/schema';
 import { hashSecret } from '../../infrastructure/auth/HashService';
 import { invalidateKeyCache } from '../../infrastructure/auth/keyResolutionCache';
+import { invalidateCachedStrictAfterRevoke } from '../../infrastructure/cache/invalidateAfterDelete';
 import { tenantApiKeyHashIs } from './tenantApiKeyLookup';
 import {
   KEY_ROW_COLUMNS,
@@ -94,9 +95,12 @@ export async function updateTenantApiKey(
   return toKeyRow(row);
 }
 
-/** Drop the cached resolution of the key a revoke just flagged; false when it flagged none. */
-async function dropRevokedKey(row: { keyHash: string } | undefined, env?: Env): Promise<boolean> {
-  if (row && env) await invalidateKeyCache(env, 'bfk', row.keyHash);
+/** Where the gateway keeps its answer about the key behind an editor session (`gatewaySession`). */
+export const editorKeyCacheKey = (keyId: string): string => `auth:editor-key:v2:${keyId}`;
+
+/** Drop what is cached about the key a revoke just flagged, and about sessions made from it; false when it flagged none. */
+async function dropRevokedKey(row: { id: string; keyHash: string } | undefined, env?: Env): Promise<boolean> {
+  if (row && env) await Promise.all([invalidateKeyCache(env, 'bfk', row.keyHash), invalidateCachedStrictAfterRevoke(env, editorKeyCacheKey(row.id))]);
   return row !== undefined;
 }
 

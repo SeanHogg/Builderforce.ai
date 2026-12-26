@@ -15,7 +15,8 @@
  * Every statement is tenant-scoped. The pull reads live in `SyncPullRepository`.
  */
 
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { SyncRecordChanged } from '../../application/sync/syncPorts';
 import type {
   StoredSyncEvent,
   SyncEntityMappingRow,
@@ -32,6 +33,9 @@ import { createSyncPullStore } from './SyncPullRepository';
 
 /** Binds the named importers to a transaction (`application/sync/importers/namedSyncImporters`). */
 export type SyncImportersFor = (tx: Tx) => SyncNamedImporters;
+
+/** An absent payload (a delete carries none) as JSON `null`: the payload columns are NOT NULL, and drizzle binds a JS null as SQL NULL. */
+const storedPayload = (payload: unknown) => payload ?? sql`'null'::jsonb`;
 
 /** The sync stores bound to one transaction. Writes exist only here. */
 export function storeSetFor(tx: Tx): SyncStoreSet {
@@ -56,7 +60,7 @@ export function storeSetFor(tx: Tx): SyncStoreSet {
         baseVersion: row.baseVersion,
         dependsOn: row.dependsOn,
         destination: row.destination,
-        payload: row.payload ?? null,
+        payload: storedPayload(row.payload),
         payloadHash: row.payloadHash,
         status: row.status,
         serverId: row.serverId,
@@ -102,11 +106,12 @@ export function storeSetFor(tx: Tx): SyncStoreSet {
         receivedAt: row.receivedAt,
         updatedAt: row.updatedAt,
         deletedAt: row.deletedAt,
-        payload: row.payload ?? null,
+        payload: storedPayload(row.payload),
         provenance: row.provenance,
         payloadHash: row.payloadHash,
       };
-      await tx.insert(syncRecords).values({
+      const canvas = (CANVAS_ENTITY_TYPES as readonly LocalEntityType[]).includes(row.entityType);
+      const write = tx.insert(syncRecords).values({
         tenantId: row.tenantId,
         entityType: row.entityType,
         clientEntityId: row.clientEntityId,
@@ -114,7 +119,13 @@ export function storeSetFor(tx: Tx): SyncStoreSet {
       }).onConflictDoUpdate({
         target: [syncRecords.tenantId, syncRecords.entityType, syncRecords.clientEntityId],
         set: values,
+        ...(canvas ? { setWhere: eq(syncRecords.version, row.version - 1) } : {}),
       });
+      if (!canvas) {
+        await write;
+      } else if (!(await write.returning({ version: syncRecords.version })).length) {
+        throw new SyncRecordChanged();
+      }
     },
 
     async appendChange(row) {
@@ -186,7 +197,8 @@ async function findMapping(
       eq(syncRecords.entityType, entityType), eq(syncRecords.clientEntityId, clientEntityId),
     )).limit(1);
     if (record) {
-      const { payload, ...mapping } = record;
+      const mapping: SyncEntityMappingRow = record;
+      const { payload } = record;
       if (mapping.deletedAt || !payload || typeof payload !== 'object') return mapping;
       const fields = payload as Record<string, unknown>;
       if (entityType === 'canvas-board') {
@@ -206,6 +218,7 @@ async function findMapping(
       payloadHash: syncEntityMappings.payloadHash,
       destinationKey: syncEntityMappings.destinationKey,
       deletedAt: syncRecords.deletedAt,
+      payload: syncRecords.payload,
     })
     .from(syncEntityMappings)
     .leftJoin(syncRecords, and(

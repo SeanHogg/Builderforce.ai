@@ -2,7 +2,7 @@
  * The importer for a row that lives ON a board and is its own entity (a canvas object, a
  * canvas edge), written once. An entity is data: how its payload is read, what its mapping
  * hash is taken over, which checks run before a write, which statements an upsert runs and
- * how a delete is done. Everything else — the create replay, the update gate, the board
+ * how a delete is done. Everything else — the board gate, the create replay, the update
  * gate, the one-edit commit and the snapshot that is scheduled only when the edit applied —
  * is here, so a fix lands in every board-child entity.
  */
@@ -15,7 +15,7 @@ import {
   type BoundedImportOutcome,
 } from '../../sync/importers';
 import { defineSyncImporter, type SyncCall, type SyncImporter } from '../../sync/importers/defineSyncImporter';
-import type { SyncEntityMappingRow } from '../../sync/syncPorts';
+import type { SyncEntityMappingRow, SyncImportContext } from '../../sync/syncPorts';
 import type { SessionAccess } from '../sessionAccess';
 import { resolveBoardForSync } from './canvasSyncAccess';
 import type { CanvasSyncPorts } from './canvasSyncPorts';
@@ -23,8 +23,9 @@ import { canvasRowId, type Parsed } from './canvasSyncPayload';
 import {
   commitBoardEntityEdit,
   deleteBoardChild,
-  gateMappedRow,
-  replayExistingCreate,
+  gateBoardRecord,
+  gateReplayedCreate,
+  placeOfRecord,
   type BoardChildDelete,
 } from './syncedImportShared';
 
@@ -34,6 +35,7 @@ type BoardSession = SessionAccess['session'];
 export interface BoardChildWrite {
   session: BoardSession;
   userId: string;
+  ctx: SyncImportContext;
   /** The entity's mapping; null for a create. */
   mapping: SyncEntityMappingRow | null;
 }
@@ -61,22 +63,20 @@ export interface BoardChildSpec<Fields extends { boardId: string }> {
     eventObjectId?(fields: Fields): string;
     statements(db: Db, write: BoardChildWrite, fields: Fields): unknown[];
   };
-  remove: Pick<BoardChildDelete, 'boardOf' | 'eventType' | 'eventPayload' | 'content'>;
+  remove: Pick<BoardChildDelete, 'boardOf' | 'refuse' | 'eventType' | 'eventPayload' | 'content'>;
 }
 
 async function upsertRow<Fields extends { boardId: string }>(
   spec: BoardChildSpec<Fields>,
   call: SyncCall,
+  session: BoardSession,
   mapping: SyncEntityMappingRow | null,
   ports: CanvasSyncPorts,
   fields: Fields,
   operation: string,
 ): Promise<BoundedImportOutcome> {
   const { event, ctx, tx } = call;
-  const board = await resolveBoardForSync(tx, ctx, fields.boardId, { minimum: 'editor' });
-  if (board.kind === 'outcome') return board.outcome;
-  const { session } = board.access;
-  const write: BoardChildWrite = { session, userId: ctx.auth.userId, mapping };
+  const write: BoardChildWrite = { session, userId: ctx.auth.userId, ctx, mapping };
   const refused = await spec.read(tx as unknown as Db, write, fields);
   if (refused) return refused;
   const { upsert } = spec;
@@ -109,9 +109,12 @@ async function createRow<Fields extends { boardId: string }>(
   if (!id) return rejected(spec.invalidCode);
   const parsed = spec.parse(call.event.payload, id);
   if (!parsed.ok) return rejected(parsed.detail);
-  const replay = replayExistingCreate(call.ctx, mapping, spec.canonical(parsed.value));
+  const { ctx, tx } = call;
+  const replay = await gateReplayedCreate(tx, ctx, mapping, placeOfRecord(call.event, mapping), spec.canonical(parsed.value));
   if (replay) return replay;
-  return upsertRow(spec, call, null, ports, parsed.value, spec.operations.create);
+  const board = await resolveBoardForSync(tx, ctx, parsed.value.boardId, { minimum: 'editor' });
+  if (board.kind === 'outcome') return board.outcome;
+  return upsertRow(spec, call, board.access.session, null, ports, parsed.value, spec.operations.create);
 }
 
 async function updateRow<Fields extends { boardId: string }>(
@@ -120,14 +123,15 @@ async function updateRow<Fields extends { boardId: string }>(
   mapping: SyncEntityMappingRow | null,
   ports: CanvasSyncPorts,
 ): Promise<BoundedImportOutcome> {
-  const target = gateMappedRow(call.event, call.ctx, mapping);
+  const target = await gateBoardRecord(call.event, call.ctx, call.tx, mapping, placeOfRecord(call.event, mapping));
   if (target.kind === 'outcome') return target.outcome;
-  const { current, id } = target;
+  const { current, id, session } = target;
   const parsed = spec.parse(call.event.payload, id);
   if (!parsed.ok) return rejected(parsed.detail);
   const stored = spec.canonical(parsed.value);
   if (sameCanonical(current, stored)) return appliedExisting(current, stored);
-  return upsertRow(spec, call, current, ports, parsed.value, spec.operations.update);
+  if (session.status === 'deleted') return rejected('canvas_board_deleted');
+  return upsertRow(spec, call, session, current, ports, parsed.value, spec.operations.update);
 }
 
 function removeRow<Fields extends { boardId: string }>(
@@ -138,7 +142,6 @@ function removeRow<Fields extends { boardId: string }>(
 ): Promise<BoundedImportOutcome> {
   return deleteBoardChild(event, ctx, tx, mapping, ports, {
     ...spec.remove,
-    invalidCode: spec.invalidCode,
     failure: { source: spec.source, operation: spec.operations.remove },
   });
 }

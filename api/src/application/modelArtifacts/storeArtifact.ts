@@ -14,6 +14,7 @@
  * {@link discardArtifact} exists only to compensate a publish whose later step (a quality gate)
  * refused it.
  */
+import { storeWithClaim } from './smallUpload';
 import { sha256HexBytes } from '../../domain/shared/hash';
 import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import type { ArtifactBlobStore, ArtifactRecord } from './artifactRepository';
@@ -21,7 +22,6 @@ import { artifactContentType, artifactFileKey } from './artifactLayout';
 import { artifactsVersionKey } from './artifactReads';
 import { fanOutFiles } from './fileFanOut';
 import {
-  intakeArtifact,
   removeArtifactFiles,
   type ArtifactDescription,
   type ArtifactWriter,
@@ -62,7 +62,7 @@ function inMemoryWriter(blobs: ArtifactBlobStore): ArtifactWriter<InMemoryFile> 
 
 export async function storeArtifact(deps: StoreArtifactDeps, input: StoreArtifactInput): Promise<StoreArtifactResult> {
   const files: InMemoryFile[] = input.files.map((f) => ({ path: f.path, header: f.bytes, size: f.bytes.byteLength, contentType: f.contentType ?? null, data: f.bytes }));
-  return intakeArtifact(
+  return storeWithClaim(
     deps,
     { ...input, files, maxFileBytes: SINGLE_REQUEST_FILE_MAX_BYTES, readHeader: async (f) => f.header },
     inMemoryWriter(deps.blobs),

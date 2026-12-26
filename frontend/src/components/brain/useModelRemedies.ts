@@ -74,9 +74,20 @@ export function useModelRemedies(onDismiss: () => void, composerId: string, retr
       gpuLost: t('gpuLost'),
       modelFormatUnsupported: t('modelFormatUnsupported'),
       promptRefused: t('promptRefused'),
-      // A model of a family no local engine loads, or too big for the GPU: the model list's own sentences.
-      localReasonArchitecture: tList('localReasonArchitecture'),
+      gpuMemoryShort: t('gpuMemoryShort'),
+      conversationTooLong: t('conversationTooLong'),
+      modelLoadFailed: t('modelLoadFailed'),
+      engineFailed: t('engineFailed'),
+      // A model this device cannot run: the model list's own sentence for why, inside one that says what to do next.
+      modelCannotRunHere: t('modelCannotRunHere', { reason: '{reason}' }),
+      localReasonWebgpu: tList('localReasonWebgpu'),
+      localReasonGpuRefused: tList('localReasonGpuRefused'),
+      localReasonF16: tList('localReasonF16'),
+      localReasonBuffer: tList('localReasonBuffer'),
       localReasonVram: tList('localReasonVram'),
+      localReasonMemory: tList('localReasonMemory'),
+      localReasonEngine: tList('localReasonEngine'),
+      localReasonArchitecture: tList('localReasonArchitecture'),
       continuationTimedOut: t('continuationTimedOut'),
       manageLocalModels: t('manageLocalModels'),
       // The selected model stopped answering (`model_unresponsive`): the message names it, the button opens the Model tab.

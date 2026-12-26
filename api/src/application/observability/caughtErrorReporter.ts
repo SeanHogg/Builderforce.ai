@@ -141,12 +141,12 @@ export function reportCaughtError(
 
 /**
  * A `.catch` handler for a BEST-EFFORT step: the failure is reported through the durable
- * sink at warning level, and the step's stated fallback stands in for its result. The
+ * sink, at warning level unless `details` names another, and the step's stated fallback stands in for its result. The
  * alternative to `.catch(() => null)`, which drops the failure without a trace.
  */
-export function reportedFallback<T>(fallback: T, details: Omit<CaughtErrorDetails, 'level'>): (error: unknown) => T {
+export function reportedFallback<T>(fallback: T, details: CaughtErrorDetails): (error: unknown) => T {
   return (error) => {
-    reportCaughtError(error, { ...details, level: 'warning' });
+    reportCaughtError(error, { level: 'warning', ...details });
     return fallback;
   };
 }

@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@repomix/tree-sitter-wasms": "^0.1.19",
-    "@seanhogg/builderforce-memory": "^2026.10.111",
+    "@seanhogg/builderforce-memory": "^2026.10.113",
     "oxc-parser": "0.161.0",
     "oxc-resolver": "11.24.2",
     "web-tree-sitter": "^0.27.3"

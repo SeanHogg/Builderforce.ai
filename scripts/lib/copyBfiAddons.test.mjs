@@ -2,7 +2,7 @@
  * The shared addon copy step (editor `out/`, agent runtime `dist/bfi-node/`), pinned. Run with plain `node --test`.
  */
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -118,4 +118,9 @@ test('regression: a mislabelled binary fails the copy, it is never shipped', () 
   } finally {
     done();
   }
+});
+
+test('regression: the runtime requests missing-addon validation when it packages the loader', () => {
+  const runtime = readFileSync(new URL('../../agent-runtime/scripts/copy-bfi-node-addons.ts', import.meta.url), 'utf8');
+  assert.match(runtime, /copyBfiAddons\(\{[^}]*packaging:\s*true\b/);
 });

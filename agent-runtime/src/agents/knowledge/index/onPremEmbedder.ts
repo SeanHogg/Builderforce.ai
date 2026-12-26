@@ -141,7 +141,7 @@ export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
     !deps.modelDir && !deps.store && !process.env.BUILDERFORCE_BFI_MODEL_DIR?.trim()
       ? migrateModelStore(legacyModelDir(), modelDir, report)
       : undefined;
-  const store = deps.modelFile ? withModelFileOverride(baseStore, deps.modelFile) : baseStore;
+  const store = deps.modelFile ? withModelFileOverride(baseStore, deps.modelFile, modelDir) : baseStore;
   const importBfi = deps.importBfi ?? (() => import("@seanhogg/builderforce-brain-embedded/bfi"));
 
   let native: NativeBfi | null | undefined;
@@ -187,6 +187,7 @@ export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
     },
     revision: () => host.revision(),
     report,
+    onTruncated: () => log.info("embedder: only the first 1024 tokens of a long input were embedded"),
     idle: deps.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS, (e) => log.debug(`embedder idle pass failed: ${String(e)}`)),
   });
 }

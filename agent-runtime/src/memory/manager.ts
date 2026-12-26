@@ -28,6 +28,7 @@ import { bm25RankToScore, buildFtsQuery, mergeHybridResults } from "./hybrid.js"
 import { hashText, normalizeExtraMemoryPaths, readWorkspaceMemoryFile } from "./internal.js";
 import { MemoryManagerEmbeddingOps } from "./manager-embedding-ops.js";
 import { searchKeyword, searchVector } from "./manager-search.js";
+import { modelStorePath, startFromEarlierStore } from "./model-store.js";
 import { extractKeywords } from "./query-expansion.js";
 import {
   buildSessionEntry,
@@ -159,15 +160,12 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       settings.query.hybrid.enabled &&
       !settings.sources.includes("sessions") &&
       !verifySharedStore;
-    const effectiveSettings = isolatedNotes
-      ? {
-          ...settings,
-          store: {
-            ...settings.store,
-            path: lexicalNotesPath(settings.store.path, workspaceDir, settings.extraPaths),
-          },
-        }
-      : settings;
+    const configuredPath = settings.store.path;
+    const storePath = isolatedNotes
+      ? lexicalNotesPath(configuredPath, workspaceDir, settings.extraPaths)
+      : modelStorePath(configuredPath, providerResult.provider);
+    if (!isolatedNotes) startFromEarlierStore(configuredPath, storePath);
+    const effectiveSettings = { ...settings, store: { ...settings.store, path: storePath } };
     const manager = new MemoryIndexManager({
       cacheKey: key,
       cfg,
@@ -308,7 +306,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       (revision) => this.computeProviderKey(revision),
       this.readMeta()?.providerKey,
     );
-    const keywordResults = hybrid.enabled
+    const keywordResults = hybrid.enabled && comparable
       ? await this.searchKeyword(cleaned, candidates).catch(() => [])
       : [];
     const queryVec = comparable ? await this.embedQueryWithTimeout(cleaned) : [];
@@ -317,8 +315,8 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       ? await this.searchVector(queryVec, candidates).catch(() => [])
       : [];
 
-    if (!hybrid.enabled) {
-      // With hybrid search off there is no keyword index either: the stored texts are searched.
+    if (!hybrid.enabled || !comparable) {
+      // Texts alone are ranked as they are without a provider: the hybrid weights would push them under the minimum score.
       const found = comparable ? vectorResults : await this.searchText(cleaned, candidates);
       const scoped = await this.scopedMatches(found, scopeAtSearch);
       return scoped
@@ -506,8 +504,9 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       return [];
     }
     const sourceFilter = this.buildSourceFilter();
-    // In FTS-only mode (no provider), search all models; otherwise filter by current provider's model
-    const providerModel = this.provider?.model;
+    // FTS-only mode (no provider) searches all models. Otherwise the texts are the stored index's, which may be another
+    // model's until this one's vectors are made.
+    const providerModel = this.provider ? (this.readMeta()?.model ?? this.provider.model) : undefined;
     const results = await searchKeyword({
       db: this.db,
       ftsTable: FTS_TABLE,

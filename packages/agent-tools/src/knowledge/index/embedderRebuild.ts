@@ -83,6 +83,12 @@ interface Snapshot {
     digest: string;
 }
 
+/** What the notice says of texts longer than the model reads. */
+function cutNote({ cut, unknown }: { cut: number; unknown: number }): string {
+    const known = cut > 0 ? `; ${cut} card(s) are longer than the model reads, so their end is found by its words only` : '';
+    return unknown > 0 ? `${known}; for ${unknown} card(s) it is not known whether their text was cut` : known;
+}
+
 /** The embedder changed again (or went away) during the rebuild: the pass that saw it decides what comes next. */
 class RebuildSuperseded extends Error {}
 
@@ -218,6 +224,7 @@ export class EmbedderRebuild {
         const searchesWithout = lacksVectors(snap.live);
         this.leftovers = !!(files && path);
         const made = await PartialVectors.open(embedder, files, path, this.report, !!lock);
+        let read = made.cutCards;
         const check = (): void => {
             // Undefined for a moment while a dropped engine reloads: only another embedder supersedes.
             const bound = host.bound();
@@ -229,6 +236,7 @@ export class EmbedderRebuild {
             await compactInSlices(next, budget);
             // Before the swap: from there on a search's query goes through `next`'s embedder and is no card to keep.
             const known = made.fileCount;
+            read = made.cutCards;
             made.release();
             await host.swap(next);
             try {
@@ -262,8 +270,8 @@ export class EmbedderRebuild {
         } finally {
             made.release();
         }
-        if (searchesWithout && !await host.exclusive(async () => this.needed(embedder))) {
-            this.notice(new Error(`${HOST_EMBEDDER_REBUILT}: the knowledge cards of ${rootId} are embedded; knowledge search uses their vectors again`));
+        if ((searchesWithout || read.cut > 0) && !await host.exclusive(async () => this.needed(embedder))) {
+            this.notice(new Error(`${HOST_EMBEDDER_REBUILT}: the knowledge cards of ${rootId} are embedded; knowledge search uses their vectors again${cutNote(read)}`));
         }
     }
 }

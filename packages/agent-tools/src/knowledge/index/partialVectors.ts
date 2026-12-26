@@ -15,8 +15,8 @@
  * A failed write is reported and stops the saving, not the rebuild: the vectors made in this session stay in memory.
  */
 
-import { hashDocText, Sha256, type CooperativeBudget, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
-import type { KnowledgeIndexFiles } from './contract.js';
+import { hashDocText, Sha256, type CooperativeBudget } from '@seanhogg/builderforce-memory/knowledge';
+import type { CountedVectors, HostEmbedderPort, KnowledgeIndexFiles } from './contract.js';
 import { compactInSlices, loadInSlices } from './engineSlices.js';
 import { baseOf, deleteIndexFile, dirOf, writeIndexAtomic } from './persistence.js';
 import { createTimeBudget } from '../timeBudgetedYield.js';
@@ -121,9 +121,11 @@ export class PartialVectors {
     /** The number of the next file to write; undefined: nothing is saved (no files, or a write failed). */
     private next: number | undefined;
     private released = false;
+    /** Cards embedded in this session: how many the model did not read whole, and how many the engine told of at all. */
+    private readonly read = { cut: 0, told: 0 };
 
     private constructor(
-        private readonly embedder: EmbedderPort,
+        private readonly embedder: HostEmbedderPort,
         private readonly files: KnowledgeIndexFiles | undefined,
         private readonly indexPath: string | undefined,
         private readonly report: (e: unknown) => void,
@@ -132,7 +134,7 @@ export class PartialVectors {
     ) {}
 
     /** What an earlier rebuild for this same embedder left, if anything. Never rejects: what cannot be read is reported and embedded again. */
-    static async open(embedder: EmbedderPort, files: KnowledgeIndexFiles | undefined, indexPath: string | undefined, report: (e: unknown) => void, alone = false): Promise<PartialVectors> {
+    static async open(embedder: HostEmbedderPort, files: KnowledgeIndexFiles | undefined, indexPath: string | undefined, report: (e: unknown) => void, alone = false): Promise<PartialVectors> {
         const store = new PartialVectors(embedder, files, indexPath, report, alone);
         if (files && indexPath) await store.resume(files, indexPath);
         return store;
@@ -166,6 +168,11 @@ export class PartialVectors {
         }
     }
 
+    /** Of the vectors held now: cards too long for the model, whose end it did not read, and cards of which that is not known. */
+    get cutCards(): { cut: number; unknown: number } {
+        return { cut: this.read.cut, unknown: this.vectors.size - this.read.told };
+    }
+
     /** Vectors held now. */
     get size(): number {
         return this.vectors.size;
@@ -175,11 +182,12 @@ export class PartialVectors {
      * The embedder over this store. `check` runs before every call to the real embedder and may throw to stop the rebuild.
      * After {@link release} it only passes calls through: the finished index keeps it as its embedder.
      */
-    port(check: () => void): EmbedderPort {
-        const { fingerprint, dims } = this.embedder;
+    port(check: () => void): HostEmbedderPort {
+        const { fingerprint, dims, ranking } = this.embedder;
         return {
             fingerprint,
             dims,
+            ...(ranking ? { ranking } : {}),
             embed: async (texts) => {
                 if (this.released) return this.embedder.embed(texts);
                 const hashes = texts.map(hashDocText);
@@ -220,11 +228,15 @@ export class PartialVectors {
     }
 
     private async embed(hashes: string[], texts: string[]): Promise<void> {
-        const made = await this.embedder.embed(texts);
+        const { vectors: made, cutTokens }: CountedVectors = await this.embedder.embedCounted?.(texts) ?? { vectors: await this.embedder.embed(texts) };
         if (made.length !== texts.length || made.some((v) => v.length !== this.embedder.dims)) {
             throw new Error(`knowledge index: the embedder returned ${made.length} vectors for ${texts.length} cards, or vectors that are not ${this.embedder.dims} wide`);
         }
         hashes.forEach((hash, i) => this.vectors.set(hash, made[i]!));
+        if (cutTokens) {
+            this.read.told += cutTokens.length;
+            this.read.cut += cutTokens.filter((tokens) => tokens > 0).length;
+        }
         if (this.next === undefined || !this.files || !this.indexPath) return;
         try {
             const bytes = await encode(this.embedder.fingerprint, this.embedder.dims, hashes, made);

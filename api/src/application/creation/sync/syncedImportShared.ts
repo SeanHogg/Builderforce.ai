@@ -1,11 +1,11 @@
 /**
  * The steps every synced-canvas importer (board, object, edge, media, timeline) shares,
- * written once: answering a replayed create, gating an
- * update or delete against its mapping, committing one board edit, and deleting a row that
- * lives on a board.
+ * written once: deciding a change on the board its record is on, answering a replayed
+ * create, committing one board edit, and deleting a row that lives on a board.
  *
- * What differs per entity — the table lookup, the event type, the edit's statements — is a
- * narrow typed parameter; everything else is here, so a fix lands in every importer.
+ * Access is resolved before the event is answered. What differs per entity — the table lookup,
+ * the event type, the edit's statements — is a narrow typed parameter; everything else is here,
+ * so a fix lands in every importer.
  */
 
 import type { Db, Tx } from '../../../infrastructure/database/connection';
@@ -19,11 +19,17 @@ import {
   type BoundedImportOutcome,
 } from '../../sync/importers';
 import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
+import { tombstonePayload } from '../../sync/tombstone';
+import type { StorageGuardOptions } from '../../storage/tenantStorageCap';
 import { applyBoardEdit, type BoardEdit } from '../boardEditWriter';
-import { resolveBoardForSync } from './canvasSyncAccess';
+import type { SessionAccess } from '../sessionAccess';
+import { resolveRecordBoard, type RecordPlace } from './canvasSyncAccess';
 import { canvasWriteFailure, editOutcome } from './canvasSyncOutcome';
 import type { CanvasSyncPorts } from './canvasSyncPorts';
-import { canvasRowId, payloadRecord, readBoardId } from './canvasSyncPayload';
+import { boardIdIn, canvasRowId } from './canvasSyncPayload';
+
+/** A delete's bookkeeping lands at the storage cap too: a capped workspace must be able to make room. */
+export const DELETE_GUARD: StorageGuardOptions = { exempt: 'cleanup' };
 
 /**
  * A create for an entity that is already mapped: the same payload is a replay
@@ -39,6 +45,30 @@ export function replayExistingCreate(
   if (mapping.destinationKey !== ctx.destinationKey) return rejected('destination_mismatch');
   if (sameCanonical(mapping, stored)) return appliedExisting(mapping, stored);
   return conflict(mapping, 'entity_already_imported');
+}
+
+/** {@link replayExistingCreate} for a caller who may write the board the mapped record is on; the refusal for one who may not. */
+export async function gateReplayedCreate(
+  tx: Tx,
+  ctx: SyncImportContext,
+  mapping: SyncEntityMappingRow | null,
+  place: RecordPlace,
+  stored: unknown,
+): Promise<BoundedImportOutcome | null> {
+  if (mapping?.destinationKey === ctx.destinationKey) {
+    const board = await resolveRecordBoard(tx, ctx, place);
+    if (board.kind === 'outcome') return board.outcome;
+  }
+  return replayExistingCreate(ctx, mapping, stored);
+}
+
+/**
+ * Where a record the server holds is, ONE rule for a repeated create, an update and a delete: the board
+ * its stored record names. No table is read for it: a row is looked up only once access to that board is
+ * resolved, in the workspace the board is in.
+ */
+export function placeOfRecord(event: SyncEventInput, mapping: SyncEntityMappingRow | null): RecordPlace {
+  return { boardId: boardIdIn(mapping?.payload), named: boardIdIn(event.payload) };
 }
 
 export type MutationTarget =
@@ -73,6 +103,31 @@ export function gateMappedRow(
   const id = canvasRowId(gated.current.serverId);
   if (!id) return { kind: 'outcome', outcome: rejected('server_id_invalid') };
   return { kind: 'target', current: gated.current, id };
+}
+
+export type BoardRecordTarget =
+  | { kind: 'outcome'; outcome: BoundedImportOutcome }
+  | { kind: 'target'; current: SyncEntityMappingRow; id: string; session: SessionAccess['session'] };
+
+/**
+ * `gateMappedRow` for a caller who may write the board the record is on. Only "nothing is mapped
+ * here" and "it belongs to another destination" are answered without asking: they say nothing about
+ * a board. The board may be a deleted one; what that means is the caller's to decide.
+ */
+export async function gateBoardRecord(
+  event: SyncEventInput,
+  ctx: SyncImportContext,
+  tx: Tx,
+  mapping: SyncEntityMappingRow | null,
+  place: RecordPlace,
+  tombstone?: unknown,
+): Promise<BoardRecordTarget> {
+  const gated = gateMappedRow(event, ctx, mapping, tombstone);
+  if (gated.kind === 'outcome' && mapping?.destinationKey !== ctx.destinationKey) return gated;
+  const board = await resolveRecordBoard(tx, ctx, place);
+  if (board.kind === 'outcome') return board;
+  if (gated.kind === 'outcome') return gated;
+  return { ...gated, session: board.access.session };
 }
 
 /** The part of a board edit that is the entity's own; the author, board and idempotency key are filled in here. */
@@ -112,20 +167,20 @@ export async function commitBoardEntityEdit(
 
 /** What differs between deleting an object and deleting an edge. */
 export interface BoardChildDelete {
-  /** The importer's own invalid-payload code, for a payload whose board id is malformed. */
-  invalidCode: string;
   failure: { source: string; operation: string };
-  /** The board the row is on now, for a tombstone that names none; null when the row is gone. */
+  /** The board of this workspace the row is on now; null when the row is gone. */
   boardOf(db: Db, tenantId: number, id: string): Promise<string | null>;
+  /** A reason not to delete the row just now (another person holds it); null lets it proceed. */
+  refuse?(db: Db, ctx: SyncImportContext, boardId: string, id: string): Promise<BoundedImportOutcome | null>;
   eventType: string;
   eventPayload(id: string): Record<string, unknown>;
   content(db: Db, session: { id: string; tenantId: number }, id: string, now: Date): unknown[];
 }
 
 /**
- * Delete a row that lives on a board (an object, an edge). A tombstone may carry no
- * payload: the board is then wherever the row still is. A row already gone, or on a
- * deleted board, is acknowledged.
+ * Delete a row that lives on a board (an object, an edge). The client sends the row's last payload,
+ * `boardId` included; an event without one is accepted too. A row already gone, or on a deleted
+ * board, is acknowledged; one that is on another board than its record says is left alone.
  */
 export async function deleteBoardChild(
   event: SyncEventInput,
@@ -135,20 +190,18 @@ export async function deleteBoardChild(
   ports: CanvasSyncPorts,
   spec: BoardChildDelete,
 ): Promise<BoundedImportOutcome> {
-  const tombstone = null;
-  const target = gateMappedRow(event, ctx, mapping, tombstone);
-  if (target.kind === 'outcome') return target.outcome;
-  const { current, id } = target;
   const db = tx as unknown as Db;
-  const raw = payloadRecord(event.payload);
-  const named = raw ? readBoardId(raw, spec.invalidCode) : null;
-  const boardId = named?.ok ? named.value : await spec.boardOf(db, ctx.auth.tenantId, id);
-  const gone = appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, tombstone);
-  if (!boardId) return gone;
-  const board = await resolveBoardForSync(tx, ctx, boardId, { minimum: 'editor', allowDeleted: true });
-  if (board.kind === 'outcome') return board.outcome;
-  const { session } = board.access;
-  if (session.status === 'deleted') return gone;
+  const tombstone = tombstonePayload(event.entityType, mapping?.payload);
+  const target = await gateBoardRecord(event, ctx, tx, mapping, placeOfRecord(event, mapping), tombstone);
+  if (target.kind === 'outcome') return target.outcome;
+  const { current, id, session } = target;
+  const rowBoard = await spec.boardOf(db, session.tenantId, id);
+  if (rowBoard && rowBoard !== session.id) return rejected('canvas_board_forbidden');
+  if (!rowBoard || session.status === 'deleted') {
+    return appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, tombstone);
+  }
+  const refused = await spec.refuse?.(db, ctx, session.id, id);
+  if (refused) return refused;
   return commitBoardEntityEdit(
     tx,
     ctx,
@@ -158,6 +211,7 @@ export async function deleteBoardChild(
       eventType: spec.eventType,
       eventPayload: spec.eventPayload(id),
       content: (editDb, now) => spec.content(editDb, session, id, now),
+      guard: DELETE_GUARD,
     },
     { serverId: id, stored: tombstone, mapping: current },
     spec.failure,

@@ -134,19 +134,43 @@ export function asMessages(raw: readonly unknown[]): RunMessage[] {
   return out;
 }
 
+/** Accumulate consecutive updates in insertion order. Reading exposes a mutable array to
+ * hosts, so retire the index on the first read or replacement, including at a checkpoint. */
+function pathAccumulator(key: "writtenPaths" | "changedPaths") {
+  const pending = new WeakMap<RunState, Set<string>>();
+  return (state: RunState): Set<string> => {
+    const current = pending.get(state);
+    if (current) return current;
+    const paths = new Set(state[key]);
+    function publish(value: string[]) {
+      pending.delete(state);
+      Object.defineProperty(state, key, { configurable: true, enumerable: true, writable: true, value });
+      return value;
+    }
+    Object.defineProperty(state, key, {
+      configurable: true, enumerable: true,
+      get: () => publish([...paths]),
+      set: publish,
+    });
+    pending.set(state, paths);
+    return paths;
+  };
+}
+
+const delivered = pathAccumulator("writtenPaths");
+const changed = pathAccumulator("changedPaths");
+
 /** Record a write the run made, so the finish gates can see what was delivered. */
 export function rememberWrite(state: RunState, call: ParsedToolCall, ok: boolean): void {
   if (!ok) return;
   // A path the run deleted is no longer part of what it delivers.
   if (call.name === "delete_file") {
-    const gone = namedWritePathsOf(call.args);
-    if (gone.length > 0) state.writtenPaths = state.writtenPaths.filter((p) => !gone.includes(p));
+    for (const path of namedWritePathsOf(call.args)) delivered(state).delete(path);
     return;
   }
   if (call.name !== "write_file" && call.name !== "edit_file") return;
   // A batched `edit_file({ edits: [...] })` names its files per entry, not at the top level.
-  const fresh = namedWritePathsOf(call.args).filter((p) => !state.writtenPaths.includes(p));
-  if (fresh.length > 0) state.writtenPaths = [...state.writtenPaths, ...fresh];
+  for (const path of namedWritePathsOf(call.args)) delivered(state).add(path);
 }
 
 /** An approval id for a pause that named none, stable for the rest of the run. */
@@ -164,8 +188,7 @@ export function rememberChange(state: RunState, call: ParsedToolCall, ok: boolea
   rememberWrite(state, call, ok);
   // A failed direct write changes nothing, but a failed delegation or command may already have written what it reports.
   const added = changedFilesOfCall(call.name, call.args, data, ok ? isDirectWriteTool : () => false);
-  if (added.length === 0) return;
-  state.changedPaths = [...new Set([...(state.changedPaths ?? []), ...added])];
+  for (const path of added) changed(state).add(path);
 }
 
 /** What the code-health gate measures: every changed path, plus the written ones (a child's absorbed writes arrive there). */

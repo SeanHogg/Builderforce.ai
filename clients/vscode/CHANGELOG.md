@@ -2,6 +2,17 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.332]
+
+- Knowledge search keeps each embedding model’s index separate. Indexing yields to the editor during long operations.
+- When the engine reports a cut input, a notice explains the 1,024-token limit. The original text stays intact.
+- Downloaded embedding models with a required file digest are checked before use. Bonsai remains the default.
+
+## [2026.11.331]
+
+- Local model errors explain what happened in your language and offer the relevant recovery action.
+- In Canvas, Focus brings the selected card into view and keeps keyboard focus on the board when the outline closes.
+
 ## [2026.11.309]
 
 - **Notebook cells run on the canvas inside VS Code.** Cells used to do nothing in the extension. They now run in an isolated QuickJS engine on a separate thread, with no access to your files, network or environment, a time limit, a memory limit, and at most two cells at once.

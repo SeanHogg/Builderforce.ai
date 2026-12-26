@@ -12,7 +12,7 @@
  * must tell that apart from an engine that went silent.
  */
 import { reportPageEngineFailure } from '../engineFailure';
-import { PageEngineError, type PageEngine } from '../types';
+import { chatFailure, type PageEngine } from '../types';
 import { PAGE_ENGINE_HEARTBEAT_MS, type PageEngineReply, type PageEngineRequest } from './protocol';
 
 type ReplyPayload<T extends PageEngineReply['type']> = Omit<Extract<PageEngineReply, { type: T }>, 'type'>;
@@ -23,8 +23,6 @@ export interface PageEngineServerIo {
   /** Subscribe to the caller's requests; returns the unsubscribe. */
   listen(onRequest: (request: PageEngineRequest) => void): () => void;
 }
-
-const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** Serve `engines()` over `io`. The engines are read lazily, on the first request — a
  *  surface that never routes a turn to a page model never builds them. */
@@ -52,9 +50,8 @@ export function servePageEngines(engines: () => readonly PageEngine[], io: PageE
     } catch (e) {
       // The caller asked for the stop; it already settled its side.
       if (controller.signal.aborted) return;
-      const status = e instanceof PageEngineError ? e.status : 500;
-      const code = e instanceof PageEngineError ? e.code : `${runtime}_engine_failed`;
-      io.reply('pageEngine.error', { id, status, code, message: message(e) });
+      const { status, code, message } = chatFailure(runtime, e);
+      io.reply('pageEngine.error', { id, status, code, message });
     } finally {
       clearInterval(heartbeat);
       running.delete(id);

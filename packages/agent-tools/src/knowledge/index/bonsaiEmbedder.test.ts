@@ -110,3 +110,38 @@ describe('bonsaiEmbedderSource', () => {
         expect(sched.pending()).toBe(false);
     });
 });
+
+it('regression: the host reports a cut query or card once and keeps the vectors usable', async () => {
+    const sched = manualIdle();
+    const onTruncated = vi.fn();
+    const result = { cutTokens: [0] };
+    const service = engine(result);
+    const source = bonsaiEmbedderSource({ engine: service, stamp: () => 'model@1', idle: sched, onTruncated });
+    source.warm();
+    await sched.run();
+    const port = await resolveWarmEmbedder([source]);
+    await port!.embed(['short']);
+    expect(onTruncated).not.toHaveBeenCalled();
+    result.cutTokens[0] = 48;
+    expect(await port!.embed(['long'])).toHaveLength(1);
+    await port!.embed(['again']);
+    expect(onTruncated).toHaveBeenCalledTimes(1);
+});
+
+it('regression: a failed truncation notice does not discard a valid vector', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+        const sched = manualIdle();
+        const source = bonsaiEmbedderSource({
+            engine: engine({ cutTokens: [2] }), stamp: () => 'model@1', idle: sched,
+            onTruncated: () => { throw new Error('no window'); },
+        });
+        source.warm();
+        await sched.run();
+        const port = await resolveWarmEmbedder([source]);
+        expect(await port!.embed(['long'])).toHaveLength(1);
+        expect(warn).toHaveBeenCalledOnce();
+    } finally {
+        warn.mockRestore();
+    }
+});

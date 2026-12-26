@@ -2,7 +2,7 @@
 // already a client component, so the boundary is inherited and a second declaration here
 // would only add another file to the architecture ratchet's client-component tally — the
 // same reason `CanvasSessionActions` and `CanvasCommandBar` omit it.
-import { forwardRef, useCallback, useImperativeHandle, useMemo } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { SectionTour, type SectionTourStep } from '@/components/onboarding/SectionTour';
 import { useSectionTour } from '@/components/onboarding/useSectionTour';
@@ -76,6 +76,8 @@ export interface CanvasWalkthroughProps {
   busy?: boolean;
   /** Bring an object into view and select it. The board owns its viewport. */
   onReveal: (objectId: string) => void;
+  /** The walk is over, finished or left: the board stops keeping the last stop in view. */
+  onEnd?: () => void;
 }
 
 /**
@@ -85,7 +87,7 @@ export interface CanvasWalkthroughProps {
 const WALKTHROUGH_VERSION = 1;
 
 export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkthroughProps>(
-  function CanvasWalkthrough({ boardId, audienceId, stops, onReveal, busy = false }, ref) {
+  function CanvasWalkthrough({ boardId, audienceId, stops, onReveal, onEnd, busy = false }, ref) {
     const t = useTranslations('creationCanvas.walkthrough');
     const tCanvas = useTranslations('creationCanvas');
     const objectT = useTranslations('creationCanvas.object');
@@ -135,6 +137,9 @@ export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkt
       const stop = stops[step];
       if (stop) onReveal(stop.focusObjectId);
     }, [onReveal, stops]);
+
+    const walking = tour.phase === 'active';
+    useEffect(() => (walking ? onEnd : undefined), [onEnd, walking]);
 
     if (!steps.length) return null;
 
