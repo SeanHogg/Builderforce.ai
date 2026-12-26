@@ -2,7 +2,7 @@ import process from "node:process";
 import { promiseTimeout } from "@whiskeysockets/baileys";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { installUnhandledRejectionHandler } from "../infra/unhandled-rejections.js";
-import { isLostBaileysRequest, tolerateLostBaileysRequests } from "./baileys-rejections.js";
+import { isFailedBaileysRequest, tolerateFailedBaileysRequests } from "./baileys-rejections.js";
 
 const { logWarnMock } = vi.hoisted(() => ({ logWarnMock: vi.fn() }));
 vi.mock("../logger.js", async (importOriginal) => ({
@@ -27,10 +27,10 @@ const realTimeout = () =>
     (err: unknown) => err,
   );
 
-describe("lost Baileys requests", () => {
+describe("failed Baileys requests", () => {
   beforeAll(() => {
     installUnhandledRejectionHandler();
-    tolerateLostBaileysRequests();
+    tolerateFailedBaileysRequests();
   });
 
   beforeEach(() => {
@@ -67,7 +67,7 @@ describe("lost Baileys requests", () => {
       () => undefined,
       (err: unknown) => err,
     );
-    expect(isLostBaileysRequest(ours)).toBe(false);
+    expect(isFailedBaileysRequest(ours)).toBe(false);
   });
 
   it.each([
@@ -87,16 +87,27 @@ describe("lost Baileys requests", () => {
       `sendRawMessage (${location})`,
       "ours (file:///app/dist/index.js:1:1)",
     );
-    expect(isLostBaileysRequest(boom(428, stack))).toBe(true);
+    expect(isFailedBaileysRequest(boom(428, stack))).toBe(true);
+  });
+
+  it("regression: an error answer to a request nobody awaits is tolerated, from Baileys only", () => {
+    // The group list after a "dirty" notice: the server may refuse it, and Baileys rejects with a 500.
+    const refused = (file: string) => boom(500, stackFrom(`assertNodeErrorFree (${file}:1:1)`));
+    expect(
+      isFailedBaileysRequest(
+        refused("file:///app/node_modules/@whiskeysockets/baileys/lib/WABinary/generic-utils.js"),
+      ),
+    ).toBe(true);
+    expect(isFailedBaileysRequest(refused("file:///app/dist/index.js"))).toBe(false);
   });
 
   it("leaves other Baileys failures and non-Boom errors alone", () => {
     const stack = stackFrom(
       "query (file:///app/node_modules/@whiskeysockets/baileys/lib/Socket/socket.js:1:1)",
     );
-    expect(isLostBaileysRequest(boom(500, stack))).toBe(false);
-    expect(isLostBaileysRequest(boom(401, stack))).toBe(false);
-    expect(isLostBaileysRequest(Object.assign(new Error("x"), { status: 408, stack }))).toBe(false);
-    expect(isLostBaileysRequest(undefined)).toBe(false);
+    expect(isFailedBaileysRequest(boom(400, stack))).toBe(false);
+    expect(isFailedBaileysRequest(boom(401, stack))).toBe(false);
+    expect(isFailedBaileysRequest(Object.assign(new Error("x"), { status: 408, stack }))).toBe(false);
+    expect(isFailedBaileysRequest(undefined)).toBe(false);
   });
 });

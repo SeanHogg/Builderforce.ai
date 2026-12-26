@@ -20,8 +20,9 @@ import {
   resolveWebCredsBackupPath,
   resolveWebCredsPath,
 } from "./auth-store.js";
-import { tolerateLostBaileysRequests } from "./baileys-rejections.js";
+import { tolerateFailedBaileysRequests } from "./baileys-rejections.js";
 import { getStatusCode } from "./disconnect-status.js";
+import { withoutMessageSecrets } from "./message-secrets.js";
 
 export { getStatusCode } from "./disconnect-status.js";
 export {
@@ -105,7 +106,7 @@ export async function createWaSocket(
   const logger = toPinoLikeLogger(baseLogger, verbose ? "info" : "silent");
   const authDir = resolveUserPath(opts.authDir ?? resolveDefaultWebAuthDir());
   await ensureDir(authDir);
-  tolerateLostBaileysRequests();
+  tolerateFailedBaileysRequests();
   const sessionLogger = getChildLogger({ module: "web-session" });
   maybeRestoreCredsFromBackup(authDir);
   const { state, saveCreds } = await useMultiFileAuthState(authDir);
@@ -113,7 +114,7 @@ export async function createWaSocket(
   const sock = makeWASocket({
     auth: {
       creds: state.creds,
-      keys: makeCacheableSignalKeyStore(state.keys, logger),
+      keys: withoutMessageSecrets(makeCacheableSignalKeyStore(state.keys, logger)),
     },
     version,
     logger,
