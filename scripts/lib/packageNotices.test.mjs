@@ -52,6 +52,19 @@ test('regression: a supplied text counts for one version and one hash only', () 
   assert.match(run(entry, 'MIT\n').problems.join(), /is not the pinned text/);
 });
 
+test('regression: a package that publishes no licence text is listed with its declaration, author and link, for one version', () => {
+  const manifest = { name: 'textless', repository: 'x/textless' };
+  const entry = { name: 'textless', version: '1.0.0', declared: { expression: 'MIT', by: 'A. Author' }, texts: [] };
+  const run = (changes = {}) => packageNotice(folder({ ...manifest, ...changes }), { supplied: [entry], choices: [] });
+  const { notice, problems } = run();
+  assert.deepEqual(problems, []);
+  const text = renderNotices('Intro', [notice]);
+  assert.deepEqual([...noticedVersions(text)], [['textless', '1.0.0']]);
+  assert.match(text, /^textless 1\.0\.0: https:\/\/github\.com\/x\/textless\n {2}Licensed under MIT, by its package\.json\. By A\. Author\. It publishes no licence text\.$/m);
+  assert.match(run({ version: '1.0.1' }).problems.join(), /has the text of 1\.0\.0: compare it again/);
+  assert.match(run({ license: 'ISC' }).problems.join(), /declares ISC; SUPPLIED .* was decided for MIT/);
+});
+
 test('regression: a package bundled in two versions has a supplied text for each', () => {
   const entry = (version) => ({ name: 'twice', version, texts: [{ file: version, url: `https://up/${version}`, sha256: textSha256(version) }] });
   const options = { supplied: [entry('1.0.0'), entry('2.0.0')], read: (file) => file };
@@ -133,6 +146,7 @@ test('the decisions are complete: a reason each, no licence family, every suppli
   const dir = new URL('./noticeTexts/', import.meta.url);
   const texts = [...SUPPLIED, ...CONTAINED, ...VENDORED].flatMap((entry) => entry.texts);
   for (const { file, sha256 } of texts) assert.equal(textSha256(readFileSync(new URL(file, dir), 'utf8')), sha256, file);
+  for (const { name, declared, texts: own } of SUPPLIED) assert.ok(own.length > 0 || (declared?.expression && declared.by), name);
   const used = new Set(texts.map(({ file }) => file));
   assert.deepEqual(readdirSync(dir).filter((file) => !used.has(file) && !file.startsWith('tree-sitter-')), []);
 });

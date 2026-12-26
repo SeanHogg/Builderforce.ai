@@ -41,6 +41,13 @@ function repositoryUrl({ repository, homepage, name }) {
   return url.replace(/^git\+/, '').replace(/^(git|ssh):\/\/(git@)?/, 'https://').replace(/^git@([^:]+):/, 'https://$1/').replace(/\.git$/, '');
 }
 
+/** Where a supplied text comes from, in words for the notice. */
+function suppliedRemark({ declared, texts, remark }) {
+  const urls = texts.map(({ url }) => url).join(' and ');
+  if (!declared) return `The package has no licence file. This is ${urls}${remark ? `. ${remark}` : ''}`;
+  return `Licensed under ${declared.expression}, by its package.json. By ${declared.by}. It publishes no licence text${urls ? `; this is the standard one, ${urls}` : ''}.`;
+}
+
 /** The texts of a SUPPLIED entry, or what is wrong with it. */
 function suppliedTexts({ name, texts }, read) {
   const loaded = texts.map(({ file, sha256 }) => ({ file, text: read(file), sha256 }));
@@ -82,7 +89,8 @@ export function packageNotice(dir, { choices = CHOICES, supplied = SUPPLIED, acc
       const loaded = suppliedTexts(entry, read);
       notice.texts = loaded.texts;
       problems.push(...loaded.problems);
-      notice.remarks.push(`The package has no licence file. This is ${entry.texts.map(({ url }) => url).join(' and ')}${entry.remark ? `. ${entry.remark}` : ''}`);
+      if (entry.declared && entry.declared.expression !== expression) problems.push(`${label} declares ${expression ?? 'no licence'}; SUPPLIED in scripts/lib/noticeChoices.mjs was decided for ${entry.declared.expression}`);
+      notice.remarks.push(suppliedRemark(entry));
     }
   }
   return { notice, problems };
@@ -142,7 +150,7 @@ export function installedWithoutLicence(nodeModules) {
 
 /**
  * The notices as one text. A text several packages carry stands once, under the list of those packages; two texts that
- * differ in one character, such as a copyright line, are two texts. `noticedVersions` (`bundledPackages.mjs`) reads the titles.
+ * differ in one character, such as a copyright line, are two texts. Packages that publish no text stand together. `noticedVersions` (`bundledPackages.mjs`) reads the titles.
  *
  * @param {string} intro
  * @param {Notice[]} notices
@@ -151,7 +159,7 @@ export function renderNotices(intro, notices) {
   const label = ({ name, version }) => (version ? `${name} ${version}` : name);
   const groups = new Map();
   for (const notice of notices) {
-    for (const text of notice.texts) {
+    for (const text of notice.texts.length > 0 ? notice.texts : ['']) {
       const users = groups.get(text) ?? groups.set(text, new Map()).get(text);
       users.set(`${label(notice)}\n${notice.url}`, notice);
     }
@@ -159,7 +167,7 @@ export function renderNotices(intro, notices) {
   const sections = [...groups].map(([text, users]) => {
     const sorted = [...users].sort(([a], [b]) => byText(a, b)).map(([, notice]) => notice);
     const lines = sorted.flatMap((notice) => [`${label(notice)}: ${notice.url}`, ...notice.remarks.map((remark) => `  ${remark}`)]);
-    return { key: `${label(sorted[0])}\n${text}`, text: `${RULE}\n${[...new Set(sorted.map(label))].join(', ')}\n${RULE}\n\n${lines.join('\n')}\n\n${text}` };
+    return { key: `${label(sorted[0])}\n${text}`, text: `${RULE}\n${[...new Set(sorted.map(label))].join(', ')}\n${RULE}\n\n${lines.join('\n')}${text && `\n\n${text}`}` };
   });
   return `${[intro, ...sections.sort((a, b) => byText(a.key, b.key)).map(({ text }) => text)].join('\n\n\n')}\n`;
 }

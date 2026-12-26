@@ -48,17 +48,22 @@ export const CHOICES = [
   {
     name: '@react-three/rapier', expression: null,
     statement: 'Licensed under MIT, by the licence file of its repository.',
-    reason: 'package.json declares no licence, but its repository carries the MIT text at the commit the package was published from (SUPPLIED).',
+    reason: 'package.json declares no licence, but its repository carries the MIT text at the commit the package was published from: https://github.com/pmndrs/react-three-rapier/blob/ae5c3fede5ca489fd7eaa8271e9d9c5eabc88e98/LICENSE',
   },
 ];
 
 const raw = (repository, ref, path) => `https://github.com/${repository}/blob/${ref}/${path}`;
 
-/** @typedef {{ name: string, version: string, remark?: string, texts: Array<{ file: string, url: string, sha256: string }> }} Supplied */
+/**
+ * `declared`: for a package whose repository publishes no licence text either, what its manifest says and who made it.
+ * `texts` is then empty, or the standard text of a licence that needs no copyright line in it.
+ *
+ * @typedef {{ name: string, version: string, remark?: string, declared?: { expression: string, by: string }, texts: Array<{ file: string, url: string, sha256: string }> }} Supplied
+ */
 
 /**
  * The upstream texts (`noticeTexts/`) of packages published without a licence file, one entry for each version. For another
- * version: read the file at the commit that version was built from, then change `version`, `url` and `sha256` together.
+ * version: read the file at the commit that version was built from, then change `version`, `url` and `sha256` together; one with `declared` may have a text by then.
  *
  * @type {Supplied[]}
  */
@@ -182,6 +187,13 @@ export const SUPPLIED = [
   {
     name: 'rehype-katex', version: '7.0.1',
     texts: [{ file: 'remark-math.txt', url: raw('remarkjs/remark-math', '88a9497e1ede93b958237c85edbf5651faeca7af', 'license'), sha256: 'cb992262f361a5359e6771c28740d33c7041e15332ae8537fae40538992591a9' }],
+  },
+  { name: 'diff3', version: '0.0.3', declared: { expression: 'MIT', by: 'Tyler Wanek' }, texts: [] },
+  { name: 'minimisted', version: '2.0.1', declared: { expression: 'MIT', by: 'Yoshiya Hinosawa' }, texts: [] },
+  { name: 'gearhash-jit', version: '1.0.2', declared: { expression: 'MIT', by: 'coyotte508 (its publisher on npm; the package names no author)' }, texts: [] },
+  {
+    name: 'clean-git-ref', version: '2.0.1', declared: { expression: 'Apache-2.0', by: 'Eli White' },
+    texts: [{ file: 'apache-2.0.txt', url: 'https://www.apache.org/licenses/LICENSE-2.0.txt', sha256: 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30' }],
   },
 ];
 
