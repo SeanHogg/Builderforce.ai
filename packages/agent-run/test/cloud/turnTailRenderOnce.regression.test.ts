@@ -24,7 +24,7 @@ import { freshTally } from "../../src/telemetry/runTally.js";
 import { renderTurnTail, turnContextBlock, withVolatileTail } from "../../src/turnContext.js";
 import { closingSections, tailTokens } from "../../src/turnExtras.js";
 import { measureTurnTail, preparedTail } from "../../src/turnTail.js";
-import { TEST_POLICY, TEST_TASK } from "../support/policyContext.js";
+import { schemas, TEST_POLICY, TEST_TASK } from "../support/policyContext.js";
 
 const SIZES = [1_024, 10_240, 102_400];
 
@@ -127,8 +127,9 @@ describe("tailTokens", () => {
 
   it("renders the tail itself when nothing prepared it (a host's admission, the closing turn)", () => {
     const pack = countingPack(1_024);
-    expect(tailTokens(pack, { brief: null, sections: [] })).toBe(originalTail(pack, null, []).blockTokens);
+    const tokens = tailTokens(pack, { brief: null, sections: [] });
     expect(pack.counter.reads).toBe(2);
+    expect(tokens).toBe(originalTail(pack, null, []).blockTokens);
   });
 });
 
@@ -266,7 +267,8 @@ describe("the coder re-ask", () => {
     const rendered = prepared ? renderTurnTail(pack, null, []) : undefined;
     const readsBefore = pack.counter.reads;
     const made: TurnSelection = {
-      tools: [],
+      // A turn that offers no tools takes the chat role (`turnFields`), and only an analysis turn is re-asked.
+      tools: schemas(["write_file"]),
       extras: { brief: null, sections: [], ...(rendered ? { rendered } : {}) },
       decision: { value: { model: "planner", role: "plan" } as never },
     };

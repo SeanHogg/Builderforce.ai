@@ -10,7 +10,6 @@ import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { getDefaultMemoryDirs } from "./internal.js";
 import type { MemoryIndexManager } from "./index.js";
 import { getRequiredMemoryIndexManager } from "./test-manager-helpers.js";
-import { hasNodeSqliteSupport } from "./test-sqlite-support.js";
 
 /** The engine on this machine: what it states, whether its model is loaded, and what it embedded. */
 const engine = vi.hoisted(() => ({
@@ -55,9 +54,7 @@ type Internals = {
   vector: { available: boolean | null };
 };
 
-const describeIfSqlite = hasNodeSqliteSupport ? describe : describe.skip;
-
-describeIfSqlite("memory index under an engine whose embedding revision changes", () => {
+describe("memory index under an engine whose embedding revision changes", () => {
   let workspaceDir = "";
   let manager: MemoryIndexManager | undefined;
 

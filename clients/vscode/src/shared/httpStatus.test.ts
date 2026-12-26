@@ -47,10 +47,10 @@ describe("isForbidden", () => {
 });
 
 describe("the surfaces that word a 403 themselves", () => {
-  it("regression: a non-manager refused the provider list reads the manager sentence", async () => {
-    stubs.listByo.mockRejectedValueOnce(refusal("manager"));
+  it("regression: a non-owner refused the provider list reads the owner sentence", async () => {
+    stubs.listByo.mockRejectedValueOnce(refusal("owner"));
     await manageByoConnections({} as never);
-    expect(stubs.showError).toHaveBeenCalledWith("BuilderForce: only a workspace manager or owner can manage connections.");
+    expect(stubs.showError).toHaveBeenCalledWith("BuilderForce: only a workspace owner can manage connections.");
   });
 
   it("regression: a non-manager refused a diagnostic reads the manager sentence", async () => {

@@ -68,7 +68,8 @@ async function ownerRun(maxSteps?: number) {
   return { out, record, turns: model.calls() };
 }
 
-beforeEach(() => snapshots.mockClear());
+// Braces: a function returned from `beforeEach` is run as its cleanup, and `mockClear` returns the mock itself.
+beforeEach(() => { snapshots.mockClear(); });
 
 describe("runOnPremAgent — one checkpoint per owner run", () => {
   it("regression: a multi-step owner run takes 1 snapshot, and onRunRecord gets the memory that snapshot holds", async () => {
