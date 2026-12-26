@@ -19,6 +19,14 @@ describe("bfiEmbedderResolve: the embedder ships inside the CLI", () => {
     expect(handler("@seanhogg/builderforce-brain-embedded")).toBeNull();
   });
 
+  it("regression: tsdown.config.ts registers the plugin in the base config every build gets", () => {
+    const source = read("../tsdown.config.ts");
+    expect(source).toMatch(/import \{ bfiEmbedderResolve \} from "\.\/scripts\/bfiEmbedderSource\.ts";/);
+    const base = source.slice(source.indexOf("const base = {"), source.indexOf("} satisfies UserConfig;"));
+    expect(base).toMatch(/^\s*plugins: \[[^\]]*\bbfiEmbedderResolve\(\)/m);
+    expect(source).toContain("configs.map((config) => ({ ...config, plugins: [base.plugins, record] }))");
+  });
+
   it("the runtime imports it by a literal name, which a bundler can follow", () => {
     expect(read("./agents/knowledge/index/onPremEmbedder.ts")).toContain(`import("${BFI_EMBEDDER_MODULE}")`);
   });

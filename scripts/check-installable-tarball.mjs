@@ -6,7 +6,7 @@
  *
  * 1. Every dependency range of the packed manifest has a version on the registry.
  * 2. `npm install <tarball>` works in an empty folder, transitive dependencies included.
- * 3. What it installed (`dist/` and `extensions/`) imports nothing undeclared (`lib/installableTarball.mjs`).
+ * 3. What it installed (`builderforce.mjs`, `dist/`, `extensions/`) imports nothing undeclared (`lib/installableTarball.mjs`).
  *
  * It runs nothing it installed: starting the package belongs in a job that cannot publish.
  *
