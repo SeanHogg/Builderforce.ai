@@ -29,7 +29,7 @@ import { hfResolveUrl, hubFileOf, type HfModelStore, type HfOpenedModel, type Hu
 import { withTenantAdapters } from './adapterOpen.js';
 import { READ_CHUNK_BYTES } from './fileDigest.js';
 import { transferPart, type FilePart } from './filePartTransfer.js';
-import { createFileDigests, openAsPinned } from './pinnedFile.js';
+import { createFileDigests, openAsPinned, pinOf } from './pinnedFile.js';
 import { partsOf, reportStoreProblem, type ListedPartFolders } from './partFile.js';
 import { createSharedTransfers } from './sharedTransfer.js';
 import { createSidecarReads } from './sidecarReads.js';
@@ -283,6 +283,12 @@ export function createFileModelStore(
     const transferAndRecord = async (ref: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<void> => {
         const { row, parts } = planOf(ref);
         if (row.source.kind !== 'tenant') {
+            const pin = pinOf(row);
+            if (pin && await digests.matches(parts[0]!.target, pin)) {
+                signal.throwIfAborted();
+                onProgress(1);
+                return;
+            }
             await transfer(row, parts, onProgress, signal);
             return;
         }
