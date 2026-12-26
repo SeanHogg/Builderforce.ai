@@ -1,8 +1,7 @@
 import type { Command } from "commander";
-import { callGateway, randomIdempotencyKey } from "../../gateway/call.js";
+import { randomIdempotencyKey } from "../../gateway/call.js";
 import { resolveNodeIdFromCandidates } from "../../shared/node-match.js";
-import { GATEWAY_CLIENT_MODES, GATEWAY_CLIENT_NAMES } from "../../utils/message-channel.js";
-import { withProgress } from "../progress.js";
+import { createGatewayCaller } from "../gateway-caller.js";
 import { parseNodeList, parsePairingList } from "./format.js";
 import type { NodeListNode, NodesRpcOpts } from "./types.js";
 
@@ -13,29 +12,7 @@ export const nodesCallOpts = (cmd: Command, defaults?: { timeoutMs?: number }) =
     .option("--timeout <ms>", "Timeout in ms", String(defaults?.timeoutMs ?? 10_000))
     .option("--json", "Output JSON", false);
 
-export const callGatewayCli = async (
-  method: string,
-  opts: NodesRpcOpts,
-  params?: unknown,
-  callOpts?: { transportTimeoutMs?: number },
-) =>
-  withProgress(
-    {
-      label: `Nodes ${method}`,
-      indeterminate: true,
-      enabled: opts.json !== true,
-    },
-    async () =>
-      await callGateway({
-        url: opts.url,
-        token: opts.token,
-        method,
-        params,
-        timeoutMs: callOpts?.transportTimeoutMs ?? Number(opts.timeout ?? 10_000),
-        clientName: GATEWAY_CLIENT_NAMES.CLI,
-        mode: GATEWAY_CLIENT_MODES.CLI,
-      }),
-  );
+export const callGatewayCli = createGatewayCaller("Nodes");
 
 export function buildNodeInvokeParams(params: {
   nodeId: string;

@@ -3,6 +3,7 @@
  * never on another station's mark or on another end. Pure.
  */
 
+import { overlaps } from '../../graph2d/captionPlacement';
 import type { Point } from './geometry';
 import type { Box } from './labelPlacement';
 
@@ -14,8 +15,6 @@ const SIDE_OFFSET = 42;
 const VERTICAL_OFFSET = 56;
 
 export const terminusBox = (at: Point): Box => ({ x: at.x - TERMINUS_W / 2, y: at.y - 14, w: TERMINUS_W, h: TERMINUS_H });
-
-const meets = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**
  * `marks` are the boxes of the stations' marks (the terminus's own included: it is skipped by position);
@@ -31,7 +30,7 @@ export function placeTerminus(from: Point, size: number, marks: readonly Box[], 
     const ownMark = (m: Box): boolean => from.x >= m.x && from.x <= m.x + m.w && from.y >= m.y && from.y <= m.y + m.h;
     const free = (p: Point): boolean => {
         const box = terminusBox(p);
-        return !marks.some((m) => !ownMark(m) && meets(box, m)) && !taken.some((t) => meets(box, t));
+        return !marks.some((m) => !ownMark(m) && overlaps(box, m)) && !taken.some((t) => overlaps(box, t));
     };
     return candidates.find(free) ?? candidates[0]!;
 }

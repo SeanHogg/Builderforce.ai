@@ -7,8 +7,9 @@
 import type { KnowledgeGraphLabels } from '../../labels';
 import { cssVar, type ThemeTone } from '../../scene/themeColors';
 import { button, muted } from '../../styles';
+import { timeAgo } from '../timeAgo';
 import { TYPE } from '../ui/type';
-import { fileNameOf, relativeTime, STATUS_LETTER } from './changeModel';
+import { fileNameOf, STATUS_LETTER } from './changeModel';
 import { statusWord, whoLine } from './changeText';
 import { ChangeHunks, useHunks } from './ChangeHunks';
 import type { WorkingChange, WorkingChangesPort } from './types';
@@ -32,7 +33,7 @@ export function ChangeRow({ file, labels, port, open, inPicture, cloud, now, onT
     const t = labels.surface.changes;
     const word = statusWord(labels, file.status);
     const counted = file.added !== undefined || file.removed !== undefined;
-    const when = counted ? undefined : relativeTime(file.at, now);
+    const when = counted ? undefined : timeAgo(file.at, now, { justNowSeconds: 45 });
     const who = whoLine(labels, file);
     const read = useHunks(port, file, open);
     return (

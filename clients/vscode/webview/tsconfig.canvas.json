@@ -168,6 +168,7 @@
       "@builderforce/model-studio/worker-factory": ["../../../packages/model-studio/src/engine/workerFactory.ts"],
       "@builderforce/run-delta": ["../../../packages/run-delta/src/index.ts"],
       "@builderforce/code-shield": ["../../../packages/code-shield/src/index.ts"],
+      "@builderforce/code-shield/sha256": ["../../../packages/code-shield/src/sha256.ts"],
       "@builderforce/sarif": ["../../../packages/sarif/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../../../packages/document-contract/src/mediaTypes.ts"],
       "@builderforce/run-delta/contract": ["../../../packages/run-delta/src/contract.ts"],

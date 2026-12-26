@@ -1,3 +1,5 @@
+import { createTargetIdMatcher } from "@seanhogg/builderforce-agents/plugin-sdk";
+
 export function normalizeMattermostMessagingTarget(raw: string): string | undefined {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -31,16 +33,8 @@ export function normalizeMattermostMessagingTarget(raw: string): string | undefi
   return `channel:${trimmed}`;
 }
 
-export function looksLikeMattermostTargetId(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return false;
-  }
-  if (/^(user|channel|group|mattermost):/i.test(trimmed)) {
-    return true;
-  }
-  if (/^[@#]/.test(trimmed)) {
-    return true;
-  }
-  return /^[a-z0-9]{8,}$/i.test(trimmed);
-}
+export const looksLikeMattermostTargetId = createTargetIdMatcher([
+  /^(user|channel|group|mattermost):/i,
+  /^[@#]/,
+  /^[a-z0-9]{8,}$/i,
+]);

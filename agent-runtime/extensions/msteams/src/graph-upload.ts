@@ -15,31 +15,39 @@ const GRAPH_ROOT = "https://graph.microsoft.com/v1.0";
 const GRAPH_BETA = "https://graph.microsoft.com/beta";
 const GRAPH_SCOPE = "https://graph.microsoft.com";
 
-export interface OneDriveUploadResult {
+export interface DriveUploadResult {
   id: string;
   webUrl: string;
   name: string;
 }
 
 /**
- * Upload a file to the user's OneDrive root folder.
+ * Upload a file to a SharePoint site's drive, or to the user's OneDrive when no site is given.
+ * Group chats and channels need a site: /me/drive doesn't work for bots there.
  * For larger files, this uses the simple upload endpoint (up to 4MB).
  * TODO: For files >4MB, implement resumable upload session.
+ *
+ * @param params.siteId - SharePoint site ID (e.g., "contoso.sharepoint.com,guid1,guid2")
  */
-export async function uploadToOneDrive(params: {
+export async function uploadToDrive(params: {
   buffer: Buffer;
   filename: string;
   contentType?: string;
   tokenProvider: MSTeamsAccessTokenProvider;
+  siteId?: string;
   fetchFn?: typeof fetch;
-}): Promise<OneDriveUploadResult> {
+}): Promise<DriveUploadResult> {
   const fetchFn = params.fetchFn ?? fetch;
   const token = await params.tokenProvider.getAccessToken(GRAPH_SCOPE);
+  const { owner, label } =
+    params.siteId === undefined
+      ? { owner: "me", label: "OneDrive" }
+      : { owner: `sites/${params.siteId}`, label: "SharePoint" };
 
   // Use "BuilderForceAgentsShared" folder to organize bot-uploaded files
   const uploadPath = `/BuilderForceAgentsShared/${encodeURIComponent(params.filename)}`;
 
-  const res = await fetchFn(`${GRAPH_ROOT}/me/drive/root:${uploadPath}:/content`, {
+  const res = await fetchFn(`${GRAPH_ROOT}/${owner}/drive/root:${uploadPath}:/content`, {
     method: "PUT",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -50,7 +58,7 @@ export async function uploadToOneDrive(params: {
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`OneDrive upload failed: ${res.status} ${res.statusText} - ${body}`);
+    throw new Error(`${label} upload failed: ${res.status} ${res.statusText} - ${body}`);
   }
 
   const data = (await res.json()) as {
@@ -60,7 +68,7 @@ export async function uploadToOneDrive(params: {
   };
 
   if (!data.id || !data.webUrl || !data.name) {
-    throw new Error("OneDrive upload response missing required fields");
+    throw new Error(`${label} upload response missing required fields`);
   }
 
   return {
@@ -74,35 +82,55 @@ export interface OneDriveSharingLink {
   webUrl: string;
 }
 
+/** Who a link may be shared with: "anonymous" is OneDrive only, "users" is SharePoint only. */
+type SharingTarget =
+  | { siteId?: undefined; scope?: "organization" | "anonymous"; recipientObjectIds?: undefined }
+  | {
+      siteId: string;
+      scope?: "organization" | "users";
+      /** Required when scope is "users": AAD object IDs of recipients */
+      recipientObjectIds?: string[];
+    };
+
 /**
- * Create a sharing link for a OneDrive file.
- * The link allows organization members to view the file.
+ * Create a view link for a file in a SharePoint site's drive, or in the user's OneDrive when no
+ * site is given. The scope defaults to "organization".
  */
-export async function createSharingLink(params: {
-  itemId: string;
-  tokenProvider: MSTeamsAccessTokenProvider;
-  /** Sharing scope: "organization" (default) or "anonymous" */
-  scope?: "organization" | "anonymous";
-  fetchFn?: typeof fetch;
-}): Promise<OneDriveSharingLink> {
+export async function createSharingLink(
+  params: {
+    itemId: string;
+    tokenProvider: MSTeamsAccessTokenProvider;
+    fetchFn?: typeof fetch;
+  } & SharingTarget,
+): Promise<OneDriveSharingLink> {
   const fetchFn = params.fetchFn ?? fetch;
   const token = await params.tokenProvider.getAccessToken(GRAPH_SCOPE);
+  const { owner, label } =
+    params.siteId === undefined
+      ? { owner: "me", label: "Create sharing link" }
+      : { owner: `sites/${params.siteId}`, label: "Create SharePoint sharing link" };
+  const scope = params.scope ?? "organization";
+  const perUser = scope === "users";
 
-  const res = await fetchFn(`${GRAPH_ROOT}/me/drive/items/${params.itemId}/createLink`, {
+  const body: Record<string, unknown> = { type: "view", scope };
+  if (perUser && params.recipientObjectIds?.length) {
+    body.recipients = params.recipientObjectIds.map((id) => ({ objectId: id }));
+  }
+
+  // Per-user sharing requires beta API
+  const apiRoot = perUser ? GRAPH_BETA : GRAPH_ROOT;
+  const res = await fetchFn(`${apiRoot}/${owner}/drive/items/${params.itemId}/createLink`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      type: "view",
-      scope: params.scope ?? "organization",
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`Create sharing link failed: ${res.status} ${res.statusText} - ${body}`);
+    const respBody = await res.text().catch(() => "");
+    throw new Error(`${label} failed: ${res.status} ${res.statusText} - ${respBody}`);
   }
 
   const data = (await res.json()) as {
@@ -110,7 +138,7 @@ export async function createSharingLink(params: {
   };
 
   if (!data.link?.webUrl) {
-    throw new Error("Create sharing link response missing webUrl");
+    throw new Error(`${label} response missing webUrl`);
   }
 
   return {
@@ -135,7 +163,7 @@ export async function uploadAndShareOneDrive(params: {
   shareUrl: string;
   name: string;
 }> {
-  const uploaded = await uploadToOneDrive({
+  const uploaded = await uploadToDrive({
     buffer: params.buffer,
     filename: params.filename,
     contentType: params.contentType,
@@ -161,60 +189,6 @@ export async function uploadAndShareOneDrive(params: {
 // ============================================================================
 // SharePoint upload functions for group chats and channels
 // ============================================================================
-
-/**
- * Upload a file to a SharePoint site.
- * This is used for group chats and channels where /me/drive doesn't work for bots.
- *
- * @param params.siteId - SharePoint site ID (e.g., "contoso.sharepoint.com,guid1,guid2")
- */
-export async function uploadToSharePoint(params: {
-  buffer: Buffer;
-  filename: string;
-  contentType?: string;
-  tokenProvider: MSTeamsAccessTokenProvider;
-  siteId: string;
-  fetchFn?: typeof fetch;
-}): Promise<OneDriveUploadResult> {
-  const fetchFn = params.fetchFn ?? fetch;
-  const token = await params.tokenProvider.getAccessToken(GRAPH_SCOPE);
-
-  // Use "BuilderForceAgentsShared" folder to organize bot-uploaded files
-  const uploadPath = `/BuilderForceAgentsShared/${encodeURIComponent(params.filename)}`;
-
-  const res = await fetchFn(
-    `${GRAPH_ROOT}/sites/${params.siteId}/drive/root:${uploadPath}:/content`,
-    {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": params.contentType ?? "application/octet-stream",
-      },
-      body: new Uint8Array(params.buffer),
-    },
-  );
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`SharePoint upload failed: ${res.status} ${res.statusText} - ${body}`);
-  }
-
-  const data = (await res.json()) as {
-    id?: string;
-    webUrl?: string;
-    name?: string;
-  };
-
-  if (!data.id || !data.webUrl || !data.name) {
-    throw new Error("SharePoint upload response missing required fields");
-  }
-
-  return {
-    id: data.id,
-    webUrl: data.webUrl,
-    name: data.name,
-  };
-}
 
 export interface ChatMember {
   aadObjectId: string;
@@ -314,70 +288,6 @@ export async function getChatMembers(params: {
 }
 
 /**
- * Create a sharing link for a SharePoint drive item.
- * For organization scope (default), uses v1.0 API.
- * For per-user scope, uses beta API with recipients.
- */
-export async function createSharePointSharingLink(params: {
-  siteId: string;
-  itemId: string;
-  tokenProvider: MSTeamsAccessTokenProvider;
-  /** Sharing scope: "organization" (default) or "users" (per-user with recipients) */
-  scope?: "organization" | "users";
-  /** Required when scope is "users": AAD object IDs of recipients */
-  recipientObjectIds?: string[];
-  fetchFn?: typeof fetch;
-}): Promise<OneDriveSharingLink> {
-  const fetchFn = params.fetchFn ?? fetch;
-  const token = await params.tokenProvider.getAccessToken(GRAPH_SCOPE);
-  const scope = params.scope ?? "organization";
-
-  // Per-user sharing requires beta API
-  const apiRoot = scope === "users" ? GRAPH_BETA : GRAPH_ROOT;
-
-  const body: Record<string, unknown> = {
-    type: "view",
-    scope: scope === "users" ? "users" : "organization",
-  };
-
-  // Add recipients for per-user sharing
-  if (scope === "users" && params.recipientObjectIds?.length) {
-    body.recipients = params.recipientObjectIds.map((id) => ({ objectId: id }));
-  }
-
-  const res = await fetchFn(
-    `${apiRoot}/sites/${params.siteId}/drive/items/${params.itemId}/createLink`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    },
-  );
-
-  if (!res.ok) {
-    const respBody = await res.text().catch(() => "");
-    throw new Error(
-      `Create SharePoint sharing link failed: ${res.status} ${res.statusText} - ${respBody}`,
-    );
-  }
-
-  const data = (await res.json()) as {
-    link?: { webUrl?: string };
-  };
-
-  if (!data.link?.webUrl) {
-    throw new Error("Create SharePoint sharing link response missing webUrl");
-  }
-
-  return {
-    webUrl: data.link.webUrl,
-  };
-}
-
-/**
  * Upload a file to SharePoint and create a sharing link.
  *
  * For group chats, this creates a per-user sharing link scoped to chat members.
@@ -403,7 +313,7 @@ export async function uploadAndShareSharePoint(params: {
   name: string;
 }> {
   // 1. Upload file to SharePoint
-  const uploaded = await uploadToSharePoint({
+  const uploaded = await uploadToDrive({
     buffer: params.buffer,
     filename: params.filename,
     contentType: params.contentType,
@@ -435,7 +345,7 @@ export async function uploadAndShareSharePoint(params: {
   }
 
   // 3. Create sharing link
-  const shareLink = await createSharePointSharingLink({
+  const shareLink = await createSharingLink({
     siteId: params.siteId,
     itemId: uploaded.id,
     tokenProvider: params.tokenProvider,

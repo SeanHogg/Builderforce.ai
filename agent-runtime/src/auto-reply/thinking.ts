@@ -123,54 +123,70 @@ export function formatXHighModelHint(): string {
   return `${refs.slice(0, -1).join(", ")} or ${refs[refs.length - 1]}`;
 }
 
-type OnOffFullLevel = "off" | "on" | "full";
+/** The words a user may type for each level. A word belongs to one level only. */
+type LevelWords<TLevel extends string> = Readonly<Record<TLevel, readonly string[]>>;
 
-function normalizeOnOffFullLevel(raw?: string | null): OnOffFullLevel | undefined {
+function matchLevelWord<TLevel extends string>(
+  raw: string | null | undefined,
+  words: LevelWords<TLevel>,
+): TLevel | undefined {
   if (!raw) {
     return undefined;
   }
   const key = raw.toLowerCase();
-  if (["off", "false", "no", "0"].includes(key)) {
-    return "off";
-  }
-  if (["full", "all", "everything"].includes(key)) {
-    return "full";
-  }
-  if (["on", "minimal", "true", "yes", "1"].includes(key)) {
-    return "on";
-  }
-  return undefined;
+  return (Object.keys(words) as TLevel[]).find((level) => words[level].includes(key));
 }
+
+const ON_OFF_FULL_WORDS: LevelWords<"off" | "on" | "full"> = {
+  off: ["off", "false", "no", "0"],
+  full: ["full", "all", "everything"],
+  on: ["on", "minimal", "true", "yes", "1"],
+};
+
+const USAGE_DISPLAY_WORDS: LevelWords<UsageDisplayLevel> = {
+  off: ["off", "false", "no", "0", "disable", "disabled"],
+  tokens: [
+    "on",
+    "true",
+    "yes",
+    "1",
+    "enable",
+    "enabled",
+    "tokens",
+    "token",
+    "tok",
+    "minimal",
+    "min",
+  ],
+  full: ["full", "session"],
+};
+
+const ELEVATED_WORDS: LevelWords<ElevatedLevel> = {
+  off: ["off", "false", "no", "0"],
+  full: ["full", "auto", "auto-approve", "autoapprove"],
+  ask: ["ask", "prompt", "approval", "approve"],
+  on: ["on", "true", "yes", "1"],
+};
+
+const REASONING_WORDS: LevelWords<ReasoningLevel> = {
+  off: ["off", "false", "no", "0", "hide", "hidden", "disable", "disabled"],
+  on: ["on", "true", "yes", "1", "show", "visible", "enable", "enabled"],
+  stream: ["stream", "streaming", "draft", "live"],
+};
 
 // Normalize verbose flags used to toggle agent verbosity.
 export function normalizeVerboseLevel(raw?: string | null): VerboseLevel | undefined {
-  return normalizeOnOffFullLevel(raw);
+  return matchLevelWord(raw, ON_OFF_FULL_WORDS);
 }
 
 // Normalize system notice flags used to toggle system notifications.
 export function normalizeNoticeLevel(raw?: string | null): NoticeLevel | undefined {
-  return normalizeOnOffFullLevel(raw);
+  return matchLevelWord(raw, ON_OFF_FULL_WORDS);
 }
 
 // Normalize response-usage display modes used to toggle per-response usage footers.
 export function normalizeUsageDisplay(raw?: string | null): UsageDisplayLevel | undefined {
-  if (!raw) {
-    return undefined;
-  }
-  const key = raw.toLowerCase();
-  if (["off", "false", "no", "0", "disable", "disabled"].includes(key)) {
-    return "off";
-  }
-  if (["on", "true", "yes", "1", "enable", "enabled"].includes(key)) {
-    return "tokens";
-  }
-  if (["tokens", "token", "tok", "minimal", "min"].includes(key)) {
-    return "tokens";
-  }
-  if (["full", "session"].includes(key)) {
-    return "full";
-  }
-  return undefined;
+  return matchLevelWord(raw, USAGE_DISPLAY_WORDS);
 }
 
 export function resolveResponseUsageMode(raw?: string | null): UsageDisplayLevel {
@@ -179,23 +195,7 @@ export function resolveResponseUsageMode(raw?: string | null): UsageDisplayLevel
 
 // Normalize elevated flags used to toggle elevated bash permissions.
 export function normalizeElevatedLevel(raw?: string | null): ElevatedLevel | undefined {
-  if (!raw) {
-    return undefined;
-  }
-  const key = raw.toLowerCase();
-  if (["off", "false", "no", "0"].includes(key)) {
-    return "off";
-  }
-  if (["full", "auto", "auto-approve", "autoapprove"].includes(key)) {
-    return "full";
-  }
-  if (["ask", "prompt", "approval", "approve"].includes(key)) {
-    return "ask";
-  }
-  if (["on", "true", "yes", "1"].includes(key)) {
-    return "on";
-  }
-  return undefined;
+  return matchLevelWord(raw, ELEVATED_WORDS);
 }
 
 export function resolveElevatedMode(level?: ElevatedLevel | null): ElevatedMode {
@@ -210,18 +210,5 @@ export function resolveElevatedMode(level?: ElevatedLevel | null): ElevatedMode 
 
 // Normalize reasoning visibility flags used to toggle reasoning exposure.
 export function normalizeReasoningLevel(raw?: string | null): ReasoningLevel | undefined {
-  if (!raw) {
-    return undefined;
-  }
-  const key = raw.toLowerCase();
-  if (["off", "false", "no", "0", "hide", "hidden", "disable", "disabled"].includes(key)) {
-    return "off";
-  }
-  if (["on", "true", "yes", "1", "show", "visible", "enable", "enabled"].includes(key)) {
-    return "on";
-  }
-  if (["stream", "streaming", "draft", "live"].includes(key)) {
-    return "stream";
-  }
-  return undefined;
+  return matchLevelWord(raw, REASONING_WORDS);
 }

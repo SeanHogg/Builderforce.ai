@@ -19,6 +19,9 @@ const EXTRA_SKIPPED_DIRS: ReadonlySet<string> = new Set(['.builderforce', 'media
  */
 const GENERATED_FILE = /\.(?:d\.[cm]?ts|min\.[cm]?js|bundle\.[cm]?js|pb\.(?:go|cc|h|swift)|pb\.gw\.go|g\.cs|g\.i\.cs|designer\.cs)$|_pb2(?:_grpc)?\.py$|(?:^|\/)zz_generated\.[^/]+$/i;
 
+/** wasm-bindgen's copied JS snippets: `snippets/<crate>-<16 lowercase hex>/…`. Any other `snippets/` folder is ordinary code. */
+const WASM_BINDGEN_SNIPPET = /(?:^|\/)snippets\/[^/]+-[0-9a-f]{16}\//;
+
 const skippedDir = (name: string): boolean => isSkippedDirName(name) || EXTRA_SKIPPED_DIRS.has(name);
 
 /**
@@ -29,7 +32,7 @@ export function isDuplicateCandidatePath(path: string, languages: readonly strin
     const p = sessionPath(path);
     const language = duplicateLanguageOf(p);
     if (language === undefined || !languages.includes(language)) return false;
-    return !GENERATED_FILE.test(p) && (language !== JS_LANGUAGE || isMeasuredCodePath(p)) && !isInSkippedDir(p, skippedDir);
+    return !GENERATED_FILE.test(p) && !WASM_BINDGEN_SNIPPET.test(p) && (language !== JS_LANGUAGE || isMeasuredCodePath(p)) && !isInSkippedDir(p, skippedDir);
 }
 
 /**

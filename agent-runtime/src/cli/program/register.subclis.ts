@@ -3,6 +3,7 @@ import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { isTruthyEnvValue } from "../../infra/env.js";
 import { getPrimaryCommand, hasHelpOrVersion } from "../argv.js";
 import { reparseProgramFromActionArgs } from "./action-reparse.js";
+import { removeCommand } from "./remove-command.js";
 
 type SubCliRegistrar = (program: Command) => Promise<void> | void;
 
@@ -312,14 +313,6 @@ export function getSubCliEntries(): SubCliEntry[] {
 
 export function getSubCliCommandsWithSubcommands(): string[] {
   return entries.filter((entry) => entry.hasSubcommands).map((entry) => entry.name);
-}
-
-function removeCommand(program: Command, command: Command) {
-  const commands = program.commands as Command[];
-  const index = commands.indexOf(command);
-  if (index >= 0) {
-    commands.splice(index, 1);
-  }
 }
 
 export async function registerSubCliByName(program: Command, name: string): Promise<boolean> {

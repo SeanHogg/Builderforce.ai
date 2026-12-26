@@ -1,6 +1,6 @@
 import type { Command } from "commander";
-import { danger } from "../../globals.js";
 import { defaultRuntime } from "../../runtime.js";
+import { runBrowserCommand } from "../browser-cli-run.js";
 import type { BrowserParentOpts } from "../browser-cli-shared.js";
 import { callBrowserAct, requireRef, resolveBrowserActionContext } from "./shared.js";
 
@@ -28,7 +28,7 @@ export function registerBrowserElementCommands(
             .map((v: string) => v.trim())
             .filter(Boolean)
         : undefined;
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserAct<{ url?: string }>({
           parent,
           profile,
@@ -47,10 +47,7 @@ export function registerBrowserElementCommands(
         }
         const suffix = result.url ? ` on ${result.url}` : "";
         defaultRuntime.log(`clicked ref ${refValue}${suffix}`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -67,7 +64,7 @@ export function registerBrowserElementCommands(
       if (!refValue) {
         return;
       }
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserAct({
           parent,
           profile,
@@ -85,10 +82,7 @@ export function registerBrowserElementCommands(
           return;
         }
         defaultRuntime.log(`typed into ref ${refValue}`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -98,7 +92,7 @@ export function registerBrowserElementCommands(
     .option("--target-id <id>", "CDP target id (or unique prefix)")
     .action(async (key: string, opts, cmd) => {
       const { parent, profile } = resolveBrowserActionContext(cmd, parentOpts);
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserAct({
           parent,
           profile,
@@ -109,10 +103,7 @@ export function registerBrowserElementCommands(
           return;
         }
         defaultRuntime.log(`pressed ${key}`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -122,7 +113,7 @@ export function registerBrowserElementCommands(
     .option("--target-id <id>", "CDP target id (or unique prefix)")
     .action(async (ref: string, opts, cmd) => {
       const { parent, profile } = resolveBrowserActionContext(cmd, parentOpts);
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserAct({
           parent,
           profile,
@@ -133,10 +124,7 @@ export function registerBrowserElementCommands(
           return;
         }
         defaultRuntime.log(`hovered ref ${ref}`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -153,7 +141,7 @@ export function registerBrowserElementCommands(
       if (!refValue) {
         return;
       }
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserAct({
           parent,
           profile,
@@ -170,10 +158,7 @@ export function registerBrowserElementCommands(
           return;
         }
         defaultRuntime.log(`scrolled into view: ${refValue}`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -184,7 +169,7 @@ export function registerBrowserElementCommands(
     .option("--target-id <id>", "CDP target id (or unique prefix)")
     .action(async (startRef: string, endRef: string, opts, cmd) => {
       const { parent, profile } = resolveBrowserActionContext(cmd, parentOpts);
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserAct({
           parent,
           profile,
@@ -200,10 +185,7 @@ export function registerBrowserElementCommands(
           return;
         }
         defaultRuntime.log(`dragged ${startRef} → ${endRef}`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -214,7 +196,7 @@ export function registerBrowserElementCommands(
     .option("--target-id <id>", "CDP target id (or unique prefix)")
     .action(async (ref: string, values: string[], opts, cmd) => {
       const { parent, profile } = resolveBrowserActionContext(cmd, parentOpts);
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserAct({
           parent,
           profile,
@@ -230,9 +212,6 @@ export function registerBrowserElementCommands(
           return;
         }
         defaultRuntime.log(`selected ${values.join(", ")}`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 }

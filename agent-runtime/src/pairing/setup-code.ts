@@ -1,5 +1,6 @@
 import os from "node:os";
 import type { BuilderForceAgentsConfig } from "../config/types.js";
+import { isTailnetIPv4 } from "../infra/tailnet.js";
 
 const DEFAULT_GATEWAY_PORT = 18789;
 
@@ -62,28 +63,42 @@ function normalizeUrl(raw: string, schemeFallback: "ws" | "wss"): string | null 
   try {
     const parsed = new URL(trimmed);
     const scheme = parsed.protocol.replace(":", "");
-    if (!scheme) {
-      return null;
-    }
     const resolvedScheme = scheme === "http" ? "ws" : scheme === "https" ? "wss" : scheme;
-    if (resolvedScheme !== "ws" && resolvedScheme !== "wss") {
-      return null;
-    }
     const host = parsed.hostname;
-    if (!host) {
-      return null;
+    if (host && (resolvedScheme === "ws" || resolvedScheme === "wss")) {
+      const port = parsed.port ? `:${parsed.port}` : "";
+      return `${resolvedScheme}://${host}${port}`;
     }
-    const port = parsed.port ? `:${parsed.port}` : "";
-    return `${resolvedScheme}://${host}${port}`;
   } catch {
     // error-logging: URL parse failure falls through to host:port parsing
   }
 
-  const withoutPath = trimmed.split("/")[0] ?? "";
-  if (!withoutPath) {
+  // `myhost:18789` also parses, as an unknown `myhost:` scheme; only a leading `scheme://` is
+  // rejected, so a bare host may still carry a URL in its path or query.
+  if (/^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)) {
     return null;
   }
-  return `${schemeFallback}://${withoutPath}`;
+  return normalizeBareHostPort(trimmed.split("/")[0]?.trim() ?? "", schemeFallback);
+}
+
+/** Accepts only `host`, `host:port` or `[ipv6]:port`; the result goes into a QR code, so never credentials. */
+function normalizeBareHostPort(value: string, scheme: "ws" | "wss"): string | null {
+  const match = /^(?:\[[^\]]+\]|[^:]+)(?::(\d+))?$/.exec(value);
+  if (!match) {
+    return null;
+  }
+  try {
+    const parsed = new URL(`${scheme}://${value}`);
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    // `parsed.port` is empty for the scheme's default port; keep a port that was written out.
+    const port = match[1] ? `:${Number(match[1])}` : "";
+    return `${scheme}://${parsed.hostname}${port}`;
+  } catch {
+    // error-logging: an unparseable host or port is reported by the caller as an invalid URL
+    return null;
+  }
 }
 
 function resolveGatewayPort(cfg: BuilderForceAgentsConfig, env: NodeJS.ProcessEnv): number {
@@ -143,15 +158,6 @@ function isPrivateIPv4(address: string): boolean {
   return false;
 }
 
-function isTailnetIPv4(address: string): boolean {
-  const octets = parseIPv4Octets(address);
-  if (!octets) {
-    return false;
-  }
-  const [a, b] = octets;
-  return a === 100 && b >= 64 && b <= 127;
-}
-
 function pickIPv4Matching(
   networkInterfaces: () => ReturnType<typeof os.networkInterfaces>,
   matches: (address: string) => boolean,
@@ -163,7 +169,8 @@ function pickIPv4Matching(
     }
     for (const entry of entries) {
       const family = entry?.family;
-      const isIpv4 = family === "IPv4";
+      // Some Node 18 releases report the family as the number 4.
+      const isIpv4 = family === "IPv4" || String(family) === "4";
       if (!entry || entry.internal || !isIpv4) {
         continue;
       }

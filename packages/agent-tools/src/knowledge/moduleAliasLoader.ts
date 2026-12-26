@@ -4,6 +4,7 @@
  * `moduleAliases.ts`'; no `fs` here — a host passes its guarded read (and, for the cache, its stat).
  */
 
+import { forEachLimited } from '@builderforce/code/schedule';
 import {
     ALIAS_CONFIG_FILES, MAX_CONFIG_HOPS, aliasesOf, extendsCandidates, parseConfigText, referenceCandidates,
     type ModuleAliases, type ParsedAliasConfig,
@@ -28,12 +29,6 @@ export function ancestorDirs(filePaths: Iterable<string>): string[] {
         }
     }
     return [...dirs].sort();
-}
-
-async function inBatches<T>(items: readonly T[], width: number, run: (item: T) => Promise<void>): Promise<void> {
-    let next = 0;
-    const lane = async (): Promise<void> => { while (next < items.length) await run(items[next++]!); };
-    await Promise.all(Array.from({ length: Math.min(width, items.length) }, lane));
 }
 
 export interface LoadAliasOptions {
@@ -77,7 +72,7 @@ export async function loadModuleAliases(filePaths: Iterable<string>, read: ReadC
         }
     };
     const found: string[] = [];
-    await inBatches(ancestorDirs(filePaths), opts.concurrency ?? ALIAS_PROBE_CONCURRENCY, async (d) => {
+    await forEachLimited(ancestorDirs(filePaths), opts.concurrency ?? ALIAS_PROBE_CONCURRENCY, async (d) => {
         for (const name of ALIAS_CONFIG_FILES) {
             const path = d ? `${d}/${name}` : name;
             if (opts.listed && !opts.listed.has(path)) continue;

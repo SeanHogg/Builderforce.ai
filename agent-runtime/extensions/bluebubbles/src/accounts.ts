@@ -1,5 +1,9 @@
 import type { BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
-import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "@seanhogg/builderforce-agents/plugin-sdk/account-id";
+import {
+  createAccountConfigHelpers,
+  createAccountListHelpers,
+  normalizeAccountId,
+} from "@seanhogg/builderforce-agents/plugin-sdk/account-id";
 import { normalizeBlueBubblesServerUrl, type BlueBubblesAccountConfig } from "./types.js";
 
 export type ResolvedBlueBubblesAccount = {
@@ -11,52 +15,21 @@ export type ResolvedBlueBubblesAccount = {
   baseUrl?: string;
 };
 
-function listConfiguredAccountIds(cfg: BuilderForceAgentsConfig): string[] {
-  const accounts = cfg.channels?.bluebubbles?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return [];
-  }
-  return Object.keys(accounts).filter(Boolean);
-}
+const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers("bluebubbles");
+export const listBlueBubblesAccountIds = listAccountIds;
+export const resolveDefaultBlueBubblesAccountId = resolveDefaultAccountId;
 
-export function listBlueBubblesAccountIds(cfg: BuilderForceAgentsConfig): string[] {
-  const ids = listConfiguredAccountIds(cfg);
-  if (ids.length === 0) {
-    return [DEFAULT_ACCOUNT_ID];
-  }
-  return ids.toSorted((a, b) => a.localeCompare(b));
-}
-
-export function resolveDefaultBlueBubblesAccountId(cfg: BuilderForceAgentsConfig): string {
-  const ids = listBlueBubblesAccountIds(cfg);
-  if (ids.includes(DEFAULT_ACCOUNT_ID)) {
-    return DEFAULT_ACCOUNT_ID;
-  }
-  return ids[0] ?? DEFAULT_ACCOUNT_ID;
-}
-
-function resolveAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): BlueBubblesAccountConfig | undefined {
-  const accounts = cfg.channels?.bluebubbles?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  return accounts[accountId] as BlueBubblesAccountConfig | undefined;
-}
+const { resolveAccountConfig, mergeAccountConfig } =
+  createAccountConfigHelpers<BlueBubblesAccountConfig>("bluebubbles");
 
 function mergeBlueBubblesAccountConfig(
   cfg: BuilderForceAgentsConfig,
   accountId: string,
 ): BlueBubblesAccountConfig {
-  const base = (cfg.channels?.bluebubbles ?? {}) as BlueBubblesAccountConfig & {
-    accounts?: unknown;
-  };
-  const { accounts: _ignored, ...rest } = base;
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-  const chunkMode = account.chunkMode ?? rest.chunkMode ?? "length";
-  return { ...rest, ...account, chunkMode };
+  const base = cfg.channels?.bluebubbles as BlueBubblesAccountConfig | undefined;
+  const chunkMode =
+    resolveAccountConfig(cfg, accountId)?.chunkMode ?? base?.chunkMode ?? "length";
+  return { ...mergeAccountConfig(cfg, accountId), chunkMode };
 }
 
 export function resolveBlueBubblesAccount(params: {

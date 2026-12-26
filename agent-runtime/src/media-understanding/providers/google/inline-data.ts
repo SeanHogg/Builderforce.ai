@@ -1,31 +1,37 @@
 import { normalizeGoogleModelId } from "../../../agents/models-config.providers.js";
 import { parseGeminiAuth } from "../../../infra/gemini-auth.js";
+import type { VideoDescriptionRequest } from "../../types.js";
 import { assertOkOrThrowHttpError, fetchWithTimeoutGuarded, normalizeBaseUrl } from "../shared.js";
 
-export async function generateGeminiInlineDataText(params: {
-  buffer: Buffer;
-  mime?: string;
-  apiKey: string;
-  baseUrl?: string;
-  headers?: Record<string, string>;
-  model?: string;
-  prompt?: string;
-  timeoutMs: number;
-  fetchFn?: typeof fetch;
-  defaultBaseUrl: string;
-  defaultModel: string;
+const DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+const DEFAULT_GEMINI_MEDIA_MODEL = "gemini-3-flash-preview";
+
+/** The video request is the part that audio and video requests share. */
+type GeminiMediaRequest = VideoDescriptionRequest;
+
+type GeminiMediaKind = {
   defaultPrompt: string;
   defaultMime: string;
   httpErrorLabel: string;
   missingTextError: string;
-}): Promise<{ text: string; model: string }> {
+};
+
+/** Builds the function that turns one kind of media (audio, video) into text with Gemini. */
+export function createGeminiMediaReader(kind: GeminiMediaKind) {
+  return async (request: GeminiMediaRequest) =>
+    await generateGeminiInlineDataText({ ...request, ...kind });
+}
+
+async function generateGeminiInlineDataText(
+  params: GeminiMediaRequest & GeminiMediaKind,
+): Promise<{ text: string; model: string }> {
   const fetchFn = params.fetchFn ?? fetch;
-  const baseUrl = normalizeBaseUrl(params.baseUrl, params.defaultBaseUrl);
+  const baseUrl = normalizeBaseUrl(params.baseUrl, DEFAULT_GEMINI_BASE_URL);
   const allowPrivate = Boolean(params.baseUrl?.trim());
   const model = (() => {
     const trimmed = params.model?.trim();
     if (!trimmed) {
-      return params.defaultModel;
+      return DEFAULT_GEMINI_MEDIA_MODEL;
     }
     return normalizeGoogleModelId(trimmed);
   })();

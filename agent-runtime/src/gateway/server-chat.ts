@@ -3,19 +3,10 @@ import { isSilentReplyText, SILENT_REPLY_TOKEN } from "../auto-reply/tokens.js";
 import { loadConfig } from "../config/config.js";
 import { type AgentEventPayload, getAgentRunContext } from "../infra/agent-events.js";
 import { resolveHeartbeatVisibility } from "../infra/heartbeat-visibility.js";
+import { primitiveText } from "../shared/string-normalization.js";
 import { type ErrorFinalDetails, errorFinalPayload } from "./chat-final-payload.js";
 import { loadSessionEntry } from "./session-utils.js";
 import { formatForLog } from "./ws-log.js";
-
-function asString(value: unknown, fallback = ""): string {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
-  return fallback;
-}
 
 /**
  * Check if webchat broadcasts should be suppressed for heartbeat runs.
@@ -408,9 +399,9 @@ export function createAgentEventHandler({
       evt.stream === "lifecycle"
         ? (() => {
             const value =
-              asString(evt.data?.stopReason, "") ||
-              asString(evt.data?.reason, "") ||
-              asString(evt.data?.finishReason, "") ||
+              primitiveText(evt.data?.stopReason, "") ||
+              primitiveText(evt.data?.reason, "") ||
+              primitiveText(evt.data?.finishReason, "") ||
               (lifecyclePhase === "error" ? "error" : "");
             return value || undefined;
           })()
@@ -419,10 +410,10 @@ export function createAgentEventHandler({
       evt.stream === "lifecycle"
         ? (() => {
             const value =
-              asString(evt.data?.error, "") ||
-              asString(evt.data?.errorMessage, "") ||
-              asString(evt.data?.message, "") ||
-              asString(evt.data?.detail, "");
+              primitiveText(evt.data?.error, "") ||
+              primitiveText(evt.data?.errorMessage, "") ||
+              primitiveText(evt.data?.message, "") ||
+              primitiveText(evt.data?.detail, "");
             return value || undefined;
           })()
         : undefined;

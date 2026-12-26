@@ -1,7 +1,7 @@
 import { extractBatchErrorMessage, formatUnavailableBatchError } from "./batch-error-utils.js";
 import { postJsonWithRetry } from "./batch-http.js";
 import { waitForBatch } from "./batch-poll.js";
-import { applyEmbeddingBatchOutputLine } from "./batch-output.js";
+import { applyEmbeddingBatchOutputLine, parseBatchOutputLines } from "./batch-output.js";
 import { runEmbeddingBatchGroups } from "./batch-runner.js";
 import { uploadBatchJsonlFile } from "./batch-upload.js";
 import { buildBatchHeaders, normalizeBatchBaseUrl } from "./batch-utils.js";
@@ -83,17 +83,6 @@ async function fetchOpenAiFileContent(params: {
   return await res.text();
 }
 
-function parseOpenAiBatchOutput(text: string): OpenAiBatchOutputLine[] {
-  if (!text.trim()) {
-    return [];
-  }
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as OpenAiBatchOutputLine);
-}
-
 async function readOpenAiBatchError(params: {
   openAi: BearerEmbeddingClient;
   errorFileId: string;
@@ -103,7 +92,7 @@ async function readOpenAiBatchError(params: {
       openAi: params.openAi,
       fileId: params.errorFileId,
     });
-    const lines = parseOpenAiBatchOutput(content);
+    const lines = parseBatchOutputLines<OpenAiBatchOutputLine>(content);
     return extractBatchErrorMessage(lines);
   } catch (err) {
     return formatUnavailableBatchError(err);
@@ -179,7 +168,7 @@ export async function runOpenAiEmbeddingBatches(params: {
         openAi: params.openAi,
         fileId: completed.outputFileId,
       });
-      const outputLines = parseOpenAiBatchOutput(content);
+      const outputLines = parseBatchOutputLines<OpenAiBatchOutputLine>(content);
       const errors: string[] = [];
       const remaining = new Set(group.map((request) => request.custom_id));
 

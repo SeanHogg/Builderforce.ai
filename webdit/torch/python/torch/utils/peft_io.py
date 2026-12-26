@@ -59,27 +59,28 @@ def _metadata(config):
     return {"format": "pt", "peft_type": "LORA", "producer": "@webdit/torch", "rank": str(config.r), "alpha": str(config.lora_alpha)}
 
 
-def _write_config(save_directory, config):
+def _adapter_to_save(model, save_directory):
+    """The active adapter's (config, weights, metadata), with the directory it goes to made."""
+    config = _config_of(model)
+    os.makedirs(save_directory, exist_ok=True)
+    return config, get_peft_model_state_dict(model, adapter_name=model.active_adapter), _metadata(config)
+
+
+def _write_adapter(save_directory, config, data):
+    with open(os.path.join(save_directory, WEIGHTS_NAME), "wb") as fh:
+        fh.write(data)
     with open(os.path.join(save_directory, CONFIG_NAME), "w") as fh:
         json.dump(config.to_dict(), fh, indent=2)
 
 
 def save_pretrained(model, save_directory, **kwargs):
-    config = _config_of(model)
-    os.makedirs(save_directory, exist_ok=True)
-    data = save_bytes(get_peft_model_state_dict(model, adapter_name=model.active_adapter), _metadata(config))
-    with open(os.path.join(save_directory, WEIGHTS_NAME), "wb") as fh:
-        fh.write(data)
-    _write_config(save_directory, config)
+    config, weights, metadata = _adapter_to_save(model, save_directory)
+    _write_adapter(save_directory, config, save_bytes(weights, metadata))
 
 
 async def save_pretrained_async(model, save_directory, **kwargs):
-    config = _config_of(model)
-    os.makedirs(save_directory, exist_ok=True)
-    data = await save_bytes_async(get_peft_model_state_dict(model, adapter_name=model.active_adapter), _metadata(config))
-    with open(os.path.join(save_directory, WEIGHTS_NAME), "wb") as fh:
-        fh.write(data)
-    _write_config(save_directory, config)
+    config, weights, metadata = _adapter_to_save(model, save_directory)
+    _write_adapter(save_directory, config, await save_bytes_async(weights, metadata))
 
 
 def _read_adapter(model_id):

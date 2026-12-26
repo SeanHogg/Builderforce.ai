@@ -10,7 +10,8 @@ import { updateSessionStore, type SessionEntry } from "../../config/sessions.js"
 import { logCaughtError } from "../../logger.js";
 import { parseAgentSessionKey, toAgentStoreSessionKey } from "../../routing/session-key.js";
 import { ErrorCodes, errorShape } from "../protocol/index.js";
-import { loadSessionEntry, resolveSessionTranscriptCandidates } from "../session-utils.js";
+import { loadSessionEntry } from "../session-utils.js";
+import { resolveExistingTranscript } from "./session-existing-transcript.js";
 
 export type SessionsForkResult = {
   ok: true;
@@ -100,26 +101,6 @@ function allocateForkStoreKey(agentId: string, store: Record<string, SessionEntr
   throw new Error("unable to allocate a unique fork session key");
 }
 
-function resolveParentTranscript(params: {
-  entry: SessionEntry;
-  storePath: string;
-  agentId: string;
-}): string | undefined {
-  if (params.entry.sessionId) {
-    return resolveSessionTranscriptCandidates(
-      params.entry.sessionId,
-      params.storePath,
-      params.entry.sessionFile,
-      params.agentId,
-    ).find((candidate) => fs.existsSync(candidate));
-  }
-  const sessionFile = params.entry.sessionFile?.trim();
-  if (sessionFile && fs.existsSync(sessionFile)) {
-    return sessionFile;
-  }
-  return undefined;
-}
-
 export async function forkGatewaySession(key: string): Promise<SessionsForkResult | ForkError> {
   const loaded = loadSessionEntry(key);
   const parentEntry = loaded.entry;
@@ -132,7 +113,7 @@ export async function forkGatewaySession(key: string): Promise<SessionsForkResul
 
   const parsed = parseAgentSessionKey(loaded.canonicalKey);
   const agentId = parsed?.agentId ?? resolveDefaultAgentId(loaded.cfg);
-  const parentFile = resolveParentTranscript({
+  const parentFile = resolveExistingTranscript({
     entry: parentEntry,
     storePath: loaded.storePath,
     agentId,

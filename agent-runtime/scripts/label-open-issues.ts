@@ -17,34 +17,26 @@ const STATE_FILE_NAME = "issue-labeler-state.json";
 const CONFIG_BASE_DIR = process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
 const STATE_FILE_PATH = join(CONFIG_BASE_DIR, "builderforce", STATE_FILE_NAME);
 
-const ISSUE_QUERY = `
-  query($owner: String!, $name: String!, $after: String, $pageSize: Int!) {
-    repository(owner: $owner, name: $name) {
-      issues(states: OPEN, first: $pageSize, after: $after, orderBy: { field: CREATED_AT, direction: DESC }) {
-        nodes {
-          number
-          title
-          body
-          labels(first: 100) {
-            nodes {
-              name
-            }
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-        totalCount
-      }
-    }
-  }
-`;
+/** The two open-item connections of a repository: the GraphQL field and its names in messages. */
+type OpenItemSource = {
+  field: "issues" | "pullRequests";
+  /** "issues" / "pull requests", as logged. */
+  plural: string;
+  /** As named in the missing-data error. */
+  dataLabel: string;
+};
 
-const PULL_REQUEST_QUERY = `
+const ISSUES: OpenItemSource = { field: "issues", plural: "issues", dataLabel: "issues" };
+const PULL_REQUESTS: OpenItemSource = {
+  field: "pullRequests",
+  plural: "pull requests",
+  dataLabel: "pull request",
+};
+
+const openItemsQuery = (field: OpenItemSource["field"]) => `
   query($owner: String!, $name: String!, $after: String, $pageSize: Int!) {
     repository(owner: $owner, name: $name) {
-      pullRequests(states: OPEN, first: $pageSize, after: $after, orderBy: { field: CREATED_AT, direction: DESC }) {
+      ${field}(states: OPEN, first: $pageSize, after: $after, orderBy: { field: CREATED_AT, direction: DESC }) {
         nodes {
           number
           title
@@ -73,10 +65,6 @@ type LabelItem = {
   body?: string | null;
   labels: IssueLabel[];
 };
-
-type Issue = LabelItem;
-
-type PullRequest = LabelItem;
 
 type Classification = {
   category: "bug" | "enhancement";
@@ -110,61 +98,30 @@ type RepoInfo = {
   name: string;
 };
 
-type IssuePageInfo = {
-  hasNextPage: boolean;
-  endCursor?: string | null;
-};
-
-type IssuePage = {
+type OpenItemPage = {
   nodes: Array<{
     number: number;
     title: string;
     body?: string | null;
     labels?: { nodes?: IssueLabel[] | null } | null;
   }>;
-  pageInfo: IssuePageInfo;
+  pageInfo: {
+    hasNextPage: boolean;
+    endCursor?: string | null;
+  };
   totalCount: number;
 };
 
-type IssueQueryResponse = {
+type OpenItemQueryResponse = {
   data?: {
-    repository?: {
-      issues?: IssuePage | null;
-    } | null;
+    repository?: Partial<Record<OpenItemSource["field"], OpenItemPage | null>> | null;
   };
   errors?: Array<{ message?: string }>;
 };
 
-type PullRequestPage = {
-  nodes: Array<{
-    number: number;
-    title: string;
-    body?: string | null;
-    labels?: { nodes?: IssueLabel[] | null } | null;
-  }>;
-  pageInfo: IssuePageInfo;
-  totalCount: number;
-};
-
-type PullRequestQueryResponse = {
-  data?: {
-    repository?: {
-      pullRequests?: PullRequestPage | null;
-    } | null;
-  };
-  errors?: Array<{ message?: string }>;
-};
-
-type IssueBatch = {
+type OpenItemBatch = {
   batchIndex: number;
-  issues: Issue[];
-  totalCount: number;
-  fetchedCount: number;
-};
-
-type PullRequestBatch = {
-  batchIndex: number;
-  pullRequests: PullRequest[];
+  items: LabelItem[];
   totalCount: number;
   fetchedCount: number;
 };
@@ -340,12 +297,16 @@ function resolveRepo(): RepoInfo {
   throw new Error(`Unsupported GitHub remote: ${remote}`);
 }
 
-function fetchIssuePage(repo: RepoInfo, after: string | null): IssuePage {
+function fetchOpenItemPage(
+  source: OpenItemSource,
+  repo: RepoInfo,
+  after: string | null,
+): OpenItemPage {
   const args = [
     "api",
     "graphql",
     "-f",
-    `query=${ISSUE_QUERY}`,
+    `query=${openItemsQuery(source.field)}`,
     "-f",
     `owner=${repo.owner}`,
     "-f",
@@ -359,58 +320,24 @@ function fetchIssuePage(repo: RepoInfo, after: string | null): IssuePage {
   args.push("-F", `pageSize=${PAGE_SIZE}`);
 
   const stdout = runGh(args);
-  const payload = JSON.parse(stdout) as IssueQueryResponse;
+  const payload = JSON.parse(stdout) as OpenItemQueryResponse;
 
   if (payload.errors?.length) {
     const message = payload.errors.map((error) => error.message ?? "Unknown error").join("; ");
     throw new Error(`GitHub API error: ${message}`);
   }
 
-  const issues = payload.data?.repository?.issues;
-  if (!issues) {
-    throw new Error("GitHub API response missing issues data.");
+  const page = payload.data?.repository?.[source.field];
+  if (!page) {
+    throw new Error(`GitHub API response missing ${source.dataLabel} data.`);
   }
 
-  return issues;
+  return page;
 }
 
-function fetchPullRequestPage(repo: RepoInfo, after: string | null): PullRequestPage {
-  const args = [
-    "api",
-    "graphql",
-    "-f",
-    `query=${PULL_REQUEST_QUERY}`,
-    "-f",
-    `owner=${repo.owner}`,
-    "-f",
-    `name=${repo.name}`,
-  ];
-
-  if (after) {
-    args.push("-f", `after=${after}`);
-  }
-
-  args.push("-F", `pageSize=${PAGE_SIZE}`);
-
-  const stdout = runGh(args);
-  const payload = JSON.parse(stdout) as PullRequestQueryResponse;
-
-  if (payload.errors?.length) {
-    const message = payload.errors.map((error) => error.message ?? "Unknown error").join("; ");
-    throw new Error(`GitHub API error: ${message}`);
-  }
-
-  const pullRequests = payload.data?.repository?.pullRequests;
-  if (!pullRequests) {
-    throw new Error("GitHub API response missing pull request data.");
-  }
-
-  return pullRequests;
-}
-
-function* fetchOpenIssueBatches(limit: number): Generator<IssueBatch> {
+function* fetchOpenItemBatches(source: OpenItemSource, limit: number): Generator<OpenItemBatch> {
   const repo = resolveRepo();
-  const results: Issue[] = [];
+  const results: LabelItem[] = [];
   let page = 1;
   let after: string | null = null;
   let totalCount = 0;
@@ -420,15 +347,15 @@ function* fetchOpenIssueBatches(limit: number): Generator<IssueBatch> {
   logStep(`Repository: ${repo.owner}/${repo.name}`);
 
   while (fetchedCount < limit) {
-    const pageData = fetchIssuePage(repo, after);
+    const pageData = fetchOpenItemPage(source, repo, after);
     const nodes = pageData.nodes ?? [];
     totalCount = pageData.totalCount ?? totalCount;
 
     if (page === 1) {
-      logSuccess(`Found ${totalCount} open issues.`);
+      logSuccess(`Found ${totalCount} open ${source.plural}.`);
     }
 
-    logInfo(`Fetched page ${page} (${nodes.length} issues).`);
+    logInfo(`Fetched page ${page} (${nodes.length} ${source.plural}).`);
 
     for (const node of nodes) {
       if (fetchedCount >= limit) {
@@ -445,7 +372,7 @@ function* fetchOpenIssueBatches(limit: number): Generator<IssueBatch> {
       if (results.length >= WORK_BATCH_SIZE) {
         yield {
           batchIndex,
-          issues: results.splice(0, results.length),
+          items: results.splice(0, results.length),
           totalCount,
           fetchedCount,
         };
@@ -464,70 +391,7 @@ function* fetchOpenIssueBatches(limit: number): Generator<IssueBatch> {
   if (results.length) {
     yield {
       batchIndex,
-      issues: results,
-      totalCount,
-      fetchedCount,
-    };
-  }
-}
-
-function* fetchOpenPullRequestBatches(limit: number): Generator<PullRequestBatch> {
-  const repo = resolveRepo();
-  const results: PullRequest[] = [];
-  let page = 1;
-  let after: string | null = null;
-  let totalCount = 0;
-  let fetchedCount = 0;
-  let batchIndex = 1;
-
-  logStep(`Repository: ${repo.owner}/${repo.name}`);
-
-  while (fetchedCount < limit) {
-    const pageData = fetchPullRequestPage(repo, after);
-    const nodes = pageData.nodes ?? [];
-    totalCount = pageData.totalCount ?? totalCount;
-
-    if (page === 1) {
-      logSuccess(`Found ${totalCount} open pull requests.`);
-    }
-
-    logInfo(`Fetched page ${page} (${nodes.length} pull requests).`);
-
-    for (const node of nodes) {
-      if (fetchedCount >= limit) {
-        break;
-      }
-      results.push({
-        number: node.number,
-        title: node.title,
-        body: node.body ?? "",
-        labels: node.labels?.nodes ?? [],
-      });
-      fetchedCount += 1;
-
-      if (results.length >= WORK_BATCH_SIZE) {
-        yield {
-          batchIndex,
-          pullRequests: results.splice(0, results.length),
-          totalCount,
-          fetchedCount,
-        };
-        batchIndex += 1;
-      }
-    }
-
-    if (!pageData.pageInfo.hasNextPage) {
-      break;
-    }
-
-    after = pageData.pageInfo.endCursor ?? null;
-    page += 1;
-  }
-
-  if (results.length) {
-    yield {
-      batchIndex,
-      pullRequests: results,
+      items: results,
       totalCount,
       fetchedCount,
     };
@@ -753,17 +617,17 @@ async function main() {
   let totalCount = 0;
   let batches = 0;
 
-  for (const batch of fetchOpenIssueBatches(limit)) {
+  for (const batch of fetchOpenItemBatches(ISSUES, limit)) {
     batches += 1;
-    scannedCount += batch.issues.length;
+    scannedCount += batch.items.length;
     totalCount = batch.totalCount ?? totalCount;
 
-    const pendingIssues = batch.issues.filter((issue) => !issueState.has(issue.number));
-    const skippedInBatch = batch.issues.length - pendingIssues.length;
+    const pendingIssues = batch.items.filter((issue) => !issueState.has(issue.number));
+    const skippedInBatch = batch.items.length - pendingIssues.length;
     skippedCount += skippedInBatch;
 
     logHeader(`Issue Batch ${batch.batchIndex}`);
-    logInfo(`Fetched ${batch.issues.length} issues (${skippedInBatch} already processed).`);
+    logInfo(`Fetched ${batch.items.length} issues (${skippedInBatch} already processed).`);
     logInfo(`Processing ${pendingIssues.length} issues (scanned so far: ${scannedCount}).`);
 
     for (const issue of pendingIssues) {
@@ -823,20 +687,20 @@ async function main() {
   let prTotalCount = 0;
   let prBatches = 0;
 
-  for (const batch of fetchOpenPullRequestBatches(limit)) {
+  for (const batch of fetchOpenItemBatches(PULL_REQUESTS, limit)) {
     prBatches += 1;
-    prScannedCount += batch.pullRequests.length;
+    prScannedCount += batch.items.length;
     prTotalCount = batch.totalCount ?? prTotalCount;
 
-    const pendingPullRequests = batch.pullRequests.filter(
+    const pendingPullRequests = batch.items.filter(
       (pullRequest) => !pullRequestState.has(pullRequest.number),
     );
-    const skippedInBatch = batch.pullRequests.length - pendingPullRequests.length;
+    const skippedInBatch = batch.items.length - pendingPullRequests.length;
     prSkippedCount += skippedInBatch;
 
     logHeader(`PR Batch ${batch.batchIndex}`);
     logInfo(
-      `Fetched ${batch.pullRequests.length} pull requests (${skippedInBatch} already processed).`,
+      `Fetched ${batch.items.length} pull requests (${skippedInBatch} already processed).`,
     );
     logInfo(
       `Processing ${pendingPullRequests.length} pull requests (scanned so far: ${prScannedCount}).`,

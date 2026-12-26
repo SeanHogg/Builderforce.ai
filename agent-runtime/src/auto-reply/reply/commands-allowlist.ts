@@ -291,31 +291,49 @@ function mapResolvedAllowlistNames(entries: ResolvedAllowlistName[]): Map<string
   return map;
 }
 
-async function resolveSlackNames(params: {
-  cfg: BuilderForceAgentsConfig;
-  accountId?: string | null;
-  entries: string[];
-}) {
-  const account = resolveSlackAccount({ cfg: params.cfg, accountId: params.accountId });
-  const token = account.config.userToken?.trim() || account.botToken?.trim();
-  if (!token) {
-    return new Map<string, string>();
+type AllowlistNameSource = {
+  token?: string;
+  lookup: (params: { token: string; entries: string[] }) => Promise<ResolvedAllowlistName[]>;
+};
+
+/** The user directory that can name a channel's allowlist entries; undefined for channels without one. */
+function resolveAllowlistNameSource(
+  channelId: ChannelId,
+  account: { cfg: BuilderForceAgentsConfig; accountId?: string | null },
+): AllowlistNameSource | undefined {
+  if (channelId === "slack") {
+    const slack = resolveSlackAccount(account);
+    return {
+      token: slack.config.userToken?.trim() || slack.botToken?.trim(),
+      lookup: resolveSlackUserAllowlist,
+    };
   }
-  const resolved = await resolveSlackUserAllowlist({ token, entries: params.entries });
-  return mapResolvedAllowlistNames(resolved);
+  if (channelId === "discord") {
+    return {
+      token: resolveDiscordAccount(account).token?.trim(),
+      lookup: resolveDiscordUserAllowlist,
+    };
+  }
+  return undefined;
 }
 
-async function resolveDiscordNames(params: {
+async function resolveAllowlistNames(params: {
   cfg: BuilderForceAgentsConfig;
+  channelId: ChannelId;
   accountId?: string | null;
   entries: string[];
-}) {
-  const account = resolveDiscordAccount({ cfg: params.cfg, accountId: params.accountId });
-  const token = account.token?.trim();
-  if (!token) {
-    return new Map<string, string>();
+}): Promise<Map<string, string> | undefined> {
+  if (params.entries.length === 0) {
+    return undefined;
   }
-  const resolved = await resolveDiscordUserAllowlist({ token, entries: params.entries });
+  const source = resolveAllowlistNameSource(params.channelId, {
+    cfg: params.cfg,
+    accountId: params.accountId,
+  });
+  if (!source?.token) {
+    return undefined;
+  }
+  const resolved = await source.lookup({ token: source.token, entries: params.entries });
   return mapResolvedAllowlistNames(resolved);
 }
 
@@ -454,26 +472,12 @@ export const handleAllowlistCommand: CommandHandler = async (params, allowTextCo
       accountId,
       values: groupOverrideEntries,
     });
-    const resolvedDm =
-      parsed.resolve && dmDisplay.length > 0 && channelId === "slack"
-        ? await resolveSlackNames({ cfg: params.cfg, accountId, entries: dmDisplay })
-        : parsed.resolve && dmDisplay.length > 0 && channelId === "discord"
-          ? await resolveDiscordNames({ cfg: params.cfg, accountId, entries: dmDisplay })
-          : undefined;
-    const resolvedGroup =
-      parsed.resolve && groupOverrideDisplay.length > 0 && channelId === "slack"
-        ? await resolveSlackNames({
-            cfg: params.cfg,
-            accountId,
-            entries: groupOverrideDisplay,
-          })
-        : parsed.resolve && groupOverrideDisplay.length > 0 && channelId === "discord"
-          ? await resolveDiscordNames({
-              cfg: params.cfg,
-              accountId,
-              entries: groupOverrideDisplay,
-            })
-          : undefined;
+    const resolveNames = async (entries: string[]) =>
+      parsed.resolve
+        ? await resolveAllowlistNames({ cfg: params.cfg, channelId, accountId, entries })
+        : undefined;
+    const resolvedDm = await resolveNames(dmDisplay);
+    const resolvedGroup = await resolveNames(groupOverrideDisplay);
 
     const lines: string[] = ["🧾 Allowlist"];
     lines.push(`Channel: ${channelId}${accountId ? ` (account ${accountId})` : ""}`);

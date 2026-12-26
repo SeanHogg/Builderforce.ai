@@ -71,16 +71,3 @@ export function changePaint(rootId: string, files: readonly WorkingChange[]): Ma
     for (const key of ancestors) if (!out.has(key)) out.set(key, 'changed');
     return out;
 }
-
-/** "2 minutes ago" in the host's language; `undefined` for a missing or unreadable time. */
-export function relativeTime(iso: string | undefined, now: number, locale?: string): string | undefined {
-    const at = iso ? Date.parse(iso) : NaN;
-    if (!Number.isFinite(at)) return undefined;
-    const seconds = Math.round((at - now) / 1000);
-    const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-    const abs = Math.abs(seconds);
-    if (abs < 45) return format.format(0, 'second');
-    if (abs < 3600) return format.format(Math.round(seconds / 60), 'minute');
-    if (abs < 86400) return format.format(Math.round(seconds / 3600), 'hour');
-    return format.format(Math.round(seconds / 86400), 'day');
-}

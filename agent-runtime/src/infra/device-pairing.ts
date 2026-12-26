@@ -1,12 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { normalizeDeviceAuthScopes } from "../shared/device-auth.js";
-import {
-  createAsyncLock,
-  pruneExpiredPending,
-  readJsonFile,
-  resolvePairingPaths,
-  writeJsonAtomic,
-} from "./pairing-files.js";
+import { createPairingStateStore, type PairingState } from "./pairing-state.js";
 import { generatePairingToken, verifyPairingToken } from "./pairing-token.js";
 
 export type DevicePairingPendingRequest = {
@@ -66,36 +60,15 @@ export type DevicePairingList = {
   paired: PairedDevice[];
 };
 
-type DevicePairingStateFile = {
-  pendingById: Record<string, DevicePairingPendingRequest>;
-  pairedByDeviceId: Record<string, PairedDevice>;
-};
+type DevicePairingState = PairingState<DevicePairingPendingRequest, PairedDevice>;
 
-const PENDING_TTL_MS = 5 * 60 * 1000;
+const { withLock, loadState, persistState, listPairing } = createPairingStateStore<
+  DevicePairingPendingRequest,
+  PairedDevice
+>("devices");
 
-const withLock = createAsyncLock();
-
-async function loadState(baseDir?: string): Promise<DevicePairingStateFile> {
-  const { pendingPath, pairedPath } = resolvePairingPaths(baseDir, "devices");
-  const [pending, paired] = await Promise.all([
-    readJsonFile<Record<string, DevicePairingPendingRequest>>(pendingPath),
-    readJsonFile<Record<string, PairedDevice>>(pairedPath),
-  ]);
-  const state: DevicePairingStateFile = {
-    pendingById: pending ?? {},
-    pairedByDeviceId: paired ?? {},
-  };
-  pruneExpiredPending(state.pendingById, Date.now(), PENDING_TTL_MS);
-  return state;
-}
-
-async function persistState(state: DevicePairingStateFile, baseDir?: string) {
-  const { pendingPath, pairedPath } = resolvePairingPaths(baseDir, "devices");
-  await Promise.all([
-    writeJsonAtomic(pendingPath, state.pendingById),
-    writeJsonAtomic(pairedPath, state.pairedByDeviceId),
-  ]);
-}
+/** Pending requests and paired devices, newest first. */
+export const listDevicePairing: (baseDir?: string) => Promise<DevicePairingList> = listPairing;
 
 function normalizeDeviceId(deviceId: string) {
   return deviceId.trim();
@@ -106,49 +79,22 @@ function normalizeRole(role: string | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
-function mergeRoles(...items: Array<string | string[] | undefined>): string[] | undefined {
-  const roles = new Set<string>();
-  for (const item of items) {
-    if (!item) {
-      continue;
-    }
-    if (Array.isArray(item)) {
-      for (const role of item) {
-        const trimmed = role.trim();
-        if (trimmed) {
-          roles.add(trimmed);
-        }
-      }
-    } else {
-      const trimmed = item.trim();
+/** Union of the lists, trimmed, in first-seen order; undefined when nothing is left. */
+function mergeScopes(...lists: Array<string[] | undefined>): string[] | undefined {
+  const merged = new Set<string>();
+  for (const list of lists) {
+    for (const value of list ?? []) {
+      const trimmed = value.trim();
       if (trimmed) {
-        roles.add(trimmed);
+        merged.add(trimmed);
       }
     }
   }
-  if (roles.size === 0) {
-    return undefined;
-  }
-  return [...roles];
+  return merged.size > 0 ? [...merged] : undefined;
 }
 
-function mergeScopes(...items: Array<string[] | undefined>): string[] | undefined {
-  const scopes = new Set<string>();
-  for (const item of items) {
-    if (!item) {
-      continue;
-    }
-    for (const scope of item) {
-      const trimmed = scope.trim();
-      if (trimmed) {
-        scopes.add(trimmed);
-      }
-    }
-  }
-  if (scopes.size === 0) {
-    return undefined;
-  }
-  return [...scopes];
+function mergeRoles(...items: Array<string | string[] | undefined>): string[] | undefined {
+  return mergeScopes(...items.map((item) => (typeof item === "string" ? [item] : item)));
 }
 
 function scopesAllow(requested: string[], allowed: string[]): boolean {
@@ -167,10 +113,10 @@ function newToken() {
 }
 
 function getPairedDeviceFromState(
-  state: DevicePairingStateFile,
+  state: DevicePairingState,
   deviceId: string,
 ): PairedDevice | null {
-  return state.pairedByDeviceId[normalizeDeviceId(deviceId)] ?? null;
+  return state.pairedById[normalizeDeviceId(deviceId)] ?? null;
 }
 
 function cloneDeviceTokens(device: PairedDevice): Record<string, DeviceAuthToken> {
@@ -195,21 +141,12 @@ function buildDeviceAuthToken(params: {
   };
 }
 
-export async function listDevicePairing(baseDir?: string): Promise<DevicePairingList> {
-  const state = await loadState(baseDir);
-  const pending = Object.values(state.pendingById).toSorted((a, b) => b.ts - a.ts);
-  const paired = Object.values(state.pairedByDeviceId).toSorted(
-    (a, b) => b.approvedAtMs - a.approvedAtMs,
-  );
-  return { pending, paired };
-}
-
 export async function getPairedDevice(
   deviceId: string,
   baseDir?: string,
 ): Promise<PairedDevice | null> {
   const state = await loadState(baseDir);
-  return state.pairedByDeviceId[normalizeDeviceId(deviceId)] ?? null;
+  return state.pairedById[normalizeDeviceId(deviceId)] ?? null;
 }
 
 export async function requestDevicePairing(
@@ -230,7 +167,7 @@ export async function requestDevicePairing(
     if (existing) {
       return { status: "pending", request: existing, created: false };
     }
-    const isRepair = Boolean(state.pairedByDeviceId[deviceId]);
+    const isRepair = Boolean(state.pairedById[deviceId]);
     const request: DevicePairingPendingRequest = {
       requestId: randomUUID(),
       deviceId,
@@ -264,7 +201,7 @@ export async function approveDevicePairing(
       return null;
     }
     const now = Date.now();
-    const existing = state.pairedByDeviceId[pending.deviceId];
+    const existing = state.pairedById[pending.deviceId];
     const roles = mergeRoles(existing?.roles, existing?.role, pending.roles, pending.role);
     const scopes = mergeScopes(existing?.scopes, pending.scopes);
     const tokens = existing?.tokens ? { ...existing.tokens } : {};
@@ -299,7 +236,7 @@ export async function approveDevicePairing(
       approvedAtMs: now,
     };
     delete state.pendingById[requestId];
-    state.pairedByDeviceId[device.deviceId] = device;
+    state.pairedById[device.deviceId] = device;
     await persistState(state, baseDir);
     return { requestId, device };
   });
@@ -328,10 +265,10 @@ export async function removePairedDevice(
   return await withLock(async () => {
     const state = await loadState(baseDir);
     const normalized = normalizeDeviceId(deviceId);
-    if (!normalized || !state.pairedByDeviceId[normalized]) {
+    if (!normalized || !state.pairedById[normalized]) {
       return null;
     }
-    delete state.pairedByDeviceId[normalized];
+    delete state.pairedById[normalized];
     await persistState(state, baseDir);
     return { deviceId: normalized };
   });
@@ -344,13 +281,14 @@ export async function updatePairedDeviceMetadata(
 ): Promise<void> {
   return await withLock(async () => {
     const state = await loadState(baseDir);
-    const existing = state.pairedByDeviceId[normalizeDeviceId(deviceId)];
+    const normalized = normalizeDeviceId(deviceId);
+    const existing = state.pairedById[normalized];
     if (!existing) {
       return;
     }
     const roles = mergeRoles(existing.roles, existing.role, patch.role);
     const scopes = mergeScopes(existing.scopes, patch.scopes);
-    state.pairedByDeviceId[deviceId] = {
+    state.pairedById[normalized] = {
       ...existing,
       ...patch,
       deviceId: existing.deviceId,
@@ -417,7 +355,7 @@ export async function verifyDeviceToken(params: {
     entry.lastUsedAtMs = Date.now();
     device.tokens ??= {};
     device.tokens[role] = entry;
-    state.pairedByDeviceId[device.deviceId] = device;
+    state.pairedById[device.deviceId] = device;
     await persistState(state, params.baseDir);
     return { ok: true };
   });
@@ -456,14 +394,14 @@ export async function ensureDeviceToken(params: {
     });
     tokens[role] = next;
     device.tokens = tokens;
-    state.pairedByDeviceId[device.deviceId] = device;
+    state.pairedById[device.deviceId] = device;
     await persistState(state, params.baseDir);
     return next;
   });
 }
 
 function resolveDeviceTokenUpdateContext(params: {
-  state: DevicePairingStateFile;
+  state: DevicePairingState;
   deviceId: string;
   role: string;
 }): {
@@ -518,7 +456,7 @@ export async function rotateDeviceToken(params: {
     if (params.scopes !== undefined) {
       device.scopes = requestedScopes;
     }
-    state.pairedByDeviceId[device.deviceId] = device;
+    state.pairedById[device.deviceId] = device;
     await persistState(state, params.baseDir);
     return next;
   });
@@ -531,7 +469,7 @@ export async function revokeDeviceToken(params: {
 }): Promise<DeviceAuthToken | null> {
   return await withLock(async () => {
     const state = await loadState(params.baseDir);
-    const device = state.pairedByDeviceId[normalizeDeviceId(params.deviceId)];
+    const device = state.pairedById[normalizeDeviceId(params.deviceId)];
     if (!device) {
       return null;
     }
@@ -546,7 +484,7 @@ export async function revokeDeviceToken(params: {
     const entry = { ...tokens[role], revokedAtMs: Date.now() };
     tokens[role] = entry;
     device.tokens = tokens;
-    state.pairedByDeviceId[device.deviceId] = device;
+    state.pairedById[device.deviceId] = device;
     await persistState(state, params.baseDir);
     return entry;
   });

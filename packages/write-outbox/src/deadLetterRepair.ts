@@ -9,22 +9,10 @@
  */
 
 import { classifyQueue } from "./classifyQueue.js";
+import { bodyOf, occurredAtOf, queueNameOf, reasonOf, retentionOf, type DeadLetterRecord } from "./deadLetterRecord.js";
 import type { OutboxRetention } from "./types.js";
 
-/** A dead letter, or the overlapping fields of an outbox entry. */
-export interface DeadLetterRepairSource {
-  id: string;
-  /** Queue name. A string `key` is used when this is absent. */
-  queue?: string;
-  key?: unknown;
-  item?: unknown;
-  /** Explicit body. When the property is present, including null, it wins over `item`. */
-  payload?: unknown;
-  reason?: string;
-  occurredAt?: string;
-  retention?: OutboxRetention;
-  deadLetter?: { reason?: string; at?: string };
-}
+export type { DeadLetterRecord as DeadLetterRepairSource } from "./deadLetterRecord.js";
 
 export type DeadLetterStayReason = "best-effort" | "missing-payload" | "unclassified";
 
@@ -68,58 +56,19 @@ export interface RequeueDeadLetterOptions {
   queue?: string;
 }
 
-function queueNameOf(record: DeadLetterRepairSource): string {
-  if (typeof record.queue === "string" && record.queue.trim() !== "") return record.queue.trim();
-  if (typeof record.key === "string" && record.key.trim() !== "") return record.key.trim();
-  return "";
-}
-
-function reasonOf(record: DeadLetterRepairSource): string {
-  const fromLetter = record.deadLetter?.reason;
-  if (typeof fromLetter === "string" && fromLetter.trim() !== "") return fromLetter;
-  if (typeof record.reason === "string") return record.reason;
-  return "";
-}
-
-function occurredAtOf(record: DeadLetterRepairSource): string {
-  const fromLetter = record.deadLetter?.at;
-  if (typeof fromLetter === "string" && fromLetter.trim() !== "") return fromLetter;
-  if (typeof record.occurredAt === "string") return record.occurredAt;
-  return "";
-}
-
-/** An explicit `payload` property, even null, wins over `item`. */
-function storedBody(record: DeadLetterRepairSource): { present: boolean; value: unknown } {
-  if ("payload" in record) {
-    const value = record.payload;
-    return { present: value !== undefined && value !== null, value };
-  }
-  if ("item" in record && record.item !== undefined && record.item !== null) {
-    return { present: true, value: record.item };
-  }
-  return { present: false, value: undefined };
-}
-
-function retentionOf(record: DeadLetterRepairSource, queue: string): OutboxRetention | "unclassified" {
-  const classified = classifyQueue(queue);
-  if (classified) return classified.retention;
-  if (record.retention === "durable" || record.retention === "best-effort") return record.retention;
-  return "unclassified";
-}
-
 function stampQueue(
-  records: readonly DeadLetterRepairSource[],
+  records: readonly DeadLetterRecord[],
   queue: string | undefined,
-): DeadLetterRepairSource[] {
+): DeadLetterRecord[] {
   const named = typeof queue === "string" ? queue.trim() : "";
   if (named === "") return records.slice();
   return records.map((record) => (queueNameOf(record) ? record : { ...record, queue: named }));
 }
 
-function exportOne(record: DeadLetterRepairSource): ExportedDeadLetter {
+function exportOne(record: DeadLetterRecord): ExportedDeadLetter {
   const queue = queueNameOf(record);
-  const retention = retentionOf(record, queue);
-  const body = storedBody(record);
+  const retention = retentionOf(record, classifyQueue(queue));
+  const body = bodyOf(record);
   const id = typeof record.id === "string" ? record.id : "";
   const base: ExportedDeadLetter = {
     id,
@@ -142,7 +91,7 @@ function exportOne(record: DeadLetterRepairSource): ExportedDeadLetter {
  * remove a letter, or send anything.
  */
 export function exportDeadLettersForRepair(
-  records: readonly DeadLetterRepairSource[],
+  records: readonly DeadLetterRecord[],
   queue?: string,
 ): ExportedDeadLetter[] {
   return stampQueue(records, queue).map(exportOne);
@@ -160,7 +109,7 @@ function hasOwnPayload(options: RequeueDeadLetterOptions | undefined): boolean {
  * A best-effort, missing, or unclassified letter stays dead even then.
  */
 export function requeueDeadLetter(
-  records: readonly DeadLetterRepairSource[],
+  records: readonly DeadLetterRecord[],
   id: string,
   options?: RequeueDeadLetterOptions,
 ): RequeuedDeadLetter | null {
@@ -189,7 +138,7 @@ export function requeueDeadLetter(
  * or unclassified id is exported and left dead. Does not mutate `records`.
  */
 export function exportAndRequeueDeadLetter(
-  records: readonly DeadLetterRepairSource[],
+  records: readonly DeadLetterRecord[],
   id: string,
   options?: RequeueDeadLetterOptions,
 ): DeadLetterExportRepairResult {

@@ -3,6 +3,7 @@ import { DEFAULT_UPLOAD_DIR, resolvePathsWithinRoot } from "../../browser/paths.
 import { danger } from "../../globals.js";
 import { defaultRuntime } from "../../runtime.js";
 import { shortenHomePath } from "../../utils.js";
+import { runBrowserCommand } from "../browser-cli-run.js";
 import { callBrowserRequest, type BrowserParentOpts } from "../browser-cli-shared.js";
 import { resolveBrowserActionContext } from "./shared.js";
 
@@ -35,7 +36,7 @@ export function registerBrowserFilesAndDownloadsCommands(
     request: { path: string; body: Record<string, unknown> },
   ) => {
     const { parent, profile } = resolveBrowserActionContext(cmd, parentOpts);
-    try {
+    await runBrowserCommand(async () => {
       const { timeoutMs, targetId } = resolveTimeoutAndTarget(opts);
       const result = await callBrowserRequest<{ download: { path: string } }>(
         parent,
@@ -56,10 +57,7 @@ export function registerBrowserFilesAndDownloadsCommands(
         return;
       }
       defaultRuntime.log(`downloaded: ${shortenHomePath(result.download.path)}`);
-    } catch (err) {
-      defaultRuntime.error(danger(String(err)));
-      defaultRuntime.exit(1);
-    }
+    });
   };
 
   browser
@@ -80,7 +78,7 @@ export function registerBrowserFilesAndDownloadsCommands(
     )
     .action(async (paths: string[], opts, cmd) => {
       const { parent, profile } = resolveBrowserActionContext(cmd, parentOpts);
-      try {
+      await runBrowserCommand(async () => {
         const normalizedPaths = normalizeUploadPaths(paths);
         const { timeoutMs, targetId } = resolveTimeoutAndTarget(opts);
         const result = await callBrowserRequest<{ download: { path: string } }>(
@@ -105,10 +103,7 @@ export function registerBrowserFilesAndDownloadsCommands(
           return;
         }
         defaultRuntime.log(`upload armed for ${paths.length} file(s)`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -177,7 +172,7 @@ export function registerBrowserFilesAndDownloadsCommands(
         defaultRuntime.exit(1);
         return;
       }
-      try {
+      await runBrowserCommand(async () => {
         const { timeoutMs, targetId } = resolveTimeoutAndTarget(opts);
         const result = await callBrowserRequest(
           parent,
@@ -199,9 +194,6 @@ export function registerBrowserFilesAndDownloadsCommands(
           return;
         }
         defaultRuntime.log("dialog armed");
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 }

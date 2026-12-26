@@ -97,7 +97,7 @@ export { applyVerifyPhase, describeVerifyOutcome, runVerifyPhase, type RunVerify
 // The ONE run-end sequence (verify -> record the verdict -> remember) both the cloud tail and the @-reply run through.
 export { runEndTail, type RunEndTailPorts } from "./policy/verify/runEndTail.js";
 export { inRunVerifyOutcome, planInRunVerify, type InRunVerifyOutcome, type InRunVerifySurface } from "./policy/verify/inRunVerify.js";
-export { runSandboxVerify, type SandboxVerifyResult, type VerifySandbox, type VerifyShell } from "./policy/verify/sandboxVerify.js";
+export { detectRunner, readPackageScripts, runSandboxVerify, type SandboxVerifyResult, type VerifySandbox, type VerifyShell } from "./policy/verify/sandboxVerify.js";
 // The finish gates and the model hand-off, for the surfaces whose own modules compose them with their dependencies.
 export {
   evaluateFinishGates,

@@ -1,5 +1,6 @@
 import { html } from "lit";
 import { buildUsageAggregateTail } from "../../../../src/shared/usage-aggregates.js";
+import { emptyUsageTotals, mergeUsageTotals } from "../../../../src/shared/usage-totals.js";
 import { CHARS_PER_TOKEN } from "@builderforce/tool-output-policy";
 import { UsageSessionEntry, UsageTotals, UsageAggregates } from "./usageTypes.ts";
 
@@ -286,34 +287,6 @@ function formatFullDate(dateStr: string): string {
   }
   return date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 }
-
-const emptyUsageTotals = (): UsageTotals => ({
-  input: 0,
-  output: 0,
-  cacheRead: 0,
-  cacheWrite: 0,
-  totalTokens: 0,
-  totalCost: 0,
-  inputCost: 0,
-  outputCost: 0,
-  cacheReadCost: 0,
-  cacheWriteCost: 0,
-  missingCostEntries: 0,
-});
-
-const mergeUsageTotals = (target: UsageTotals, source: Partial<UsageTotals>) => {
-  target.input += source.input ?? 0;
-  target.output += source.output ?? 0;
-  target.cacheRead += source.cacheRead ?? 0;
-  target.cacheWrite += source.cacheWrite ?? 0;
-  target.totalTokens += source.totalTokens ?? 0;
-  target.totalCost += source.totalCost ?? 0;
-  target.inputCost += source.inputCost ?? 0;
-  target.outputCost += source.outputCost ?? 0;
-  target.cacheReadCost += source.cacheReadCost ?? 0;
-  target.cacheWriteCost += source.cacheWriteCost ?? 0;
-  target.missingCostEntries += source.missingCostEntries ?? 0;
-};
 
 const buildAggregatesFromSessions = (
   sessions: UsageSessionEntry[],

@@ -25,7 +25,7 @@
  * what's built here.
  */
 
-import { mulberry32 } from './audio-frames';
+import { mulberry32 } from '@builderforce/code/hash';
 import { TEXT_VOCAB_SIZE, type TokenizedText } from './text-tokenizer';
 import type { AcousticModelOptions, CodecTokens, SpeakerEmbedding, WordTimestamp } from './types';
 

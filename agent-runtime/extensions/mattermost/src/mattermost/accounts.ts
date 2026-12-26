@@ -1,5 +1,10 @@
 import type { BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
-import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "@seanhogg/builderforce-agents/plugin-sdk/account-id";
+import {
+  createAccountConfigHelpers,
+  createAccountListHelpers,
+  DEFAULT_ACCOUNT_ID,
+  normalizeAccountId,
+} from "@seanhogg/builderforce-agents/plugin-sdk/account-id";
 import type { MattermostAccountConfig, MattermostChatMode } from "../types.js";
 import { normalizeMattermostBaseUrl } from "./client.js";
 
@@ -23,50 +28,11 @@ export type ResolvedMattermostAccount = {
   blockStreamingCoalesce?: MattermostAccountConfig["blockStreamingCoalesce"];
 };
 
-function listConfiguredAccountIds(cfg: BuilderForceAgentsConfig): string[] {
-  const accounts = cfg.channels?.mattermost?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return [];
-  }
-  return Object.keys(accounts).filter(Boolean);
-}
+const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers("mattermost");
+export const listMattermostAccountIds = listAccountIds;
+export const resolveDefaultMattermostAccountId = resolveDefaultAccountId;
 
-export function listMattermostAccountIds(cfg: BuilderForceAgentsConfig): string[] {
-  const ids = listConfiguredAccountIds(cfg);
-  if (ids.length === 0) {
-    return [DEFAULT_ACCOUNT_ID];
-  }
-  return ids.toSorted((a, b) => a.localeCompare(b));
-}
-
-export function resolveDefaultMattermostAccountId(cfg: BuilderForceAgentsConfig): string {
-  const ids = listMattermostAccountIds(cfg);
-  if (ids.includes(DEFAULT_ACCOUNT_ID)) {
-    return DEFAULT_ACCOUNT_ID;
-  }
-  return ids[0] ?? DEFAULT_ACCOUNT_ID;
-}
-
-function resolveAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): MattermostAccountConfig | undefined {
-  const accounts = cfg.channels?.mattermost?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  return accounts[accountId] as MattermostAccountConfig | undefined;
-}
-
-function mergeMattermostAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): MattermostAccountConfig {
-  const { accounts: _ignored, ...base } = (cfg.channels?.mattermost ??
-    {}) as MattermostAccountConfig & { accounts?: unknown };
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-  return { ...base, ...account };
-}
+const { mergeAccountConfig } = createAccountConfigHelpers<MattermostAccountConfig>("mattermost");
 
 function resolveMattermostRequireMention(config: MattermostAccountConfig): boolean | undefined {
   if (config.chatmode === "oncall") {
@@ -87,7 +53,7 @@ export function resolveMattermostAccount(params: {
 }): ResolvedMattermostAccount {
   const accountId = normalizeAccountId(params.accountId);
   const baseEnabled = params.cfg.channels?.mattermost?.enabled !== false;
-  const merged = mergeMattermostAccountConfig(params.cfg, accountId);
+  const merged = mergeAccountConfig(params.cfg, accountId);
   const accountEnabled = merged.enabled !== false;
   const enabled = baseEnabled && accountEnabled;
 

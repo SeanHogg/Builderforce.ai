@@ -1,10 +1,9 @@
+import { postBrowserJson } from "./client-actions-request.js";
 import type {
   BrowserActionOk,
   BrowserActionPathResult,
   BrowserActionTabResult,
 } from "./client-actions-types.js";
-import { buildProfileQuery, withBaseUrl } from "./client-actions-url.js";
-import { fetchBrowserJson } from "./client-fetch.js";
 
 export type BrowserFormField = {
   ref: string;
@@ -90,21 +89,6 @@ export type BrowserDownloadPayload = {
 
 type BrowserDownloadResult = { ok: true; targetId: string; download: BrowserDownloadPayload };
 
-async function postDownloadRequest(
-  baseUrl: string | undefined,
-  route: "/wait/download" | "/download",
-  body: Record<string, unknown>,
-  profile?: string,
-): Promise<BrowserDownloadResult> {
-  const q = buildProfileQuery(profile);
-  return await fetchBrowserJson<BrowserDownloadResult>(withBaseUrl(baseUrl, `${route}${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    timeoutMs: 20000,
-  });
-}
-
 export async function browserNavigate(
   baseUrl: string | undefined,
   opts: {
@@ -113,13 +97,8 @@ export async function browserNavigate(
     profile?: string;
   },
 ): Promise<BrowserActionTabResult> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionTabResult>(withBaseUrl(baseUrl, `/navigate${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url: opts.url, targetId: opts.targetId }),
-    timeoutMs: 20000,
-  });
+  const { url, targetId, profile } = opts;
+  return await postBrowserJson(baseUrl, "/navigate", { url, targetId }, { profile });
 }
 
 export async function browserArmDialog(
@@ -132,18 +111,13 @@ export async function browserArmDialog(
     profile?: string;
   },
 ): Promise<BrowserActionOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionOk>(withBaseUrl(baseUrl, `/hooks/dialog${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      accept: opts.accept,
-      promptText: opts.promptText,
-      targetId: opts.targetId,
-      timeoutMs: opts.timeoutMs,
-    }),
-    timeoutMs: 20000,
-  });
+  const { accept, promptText, targetId, timeoutMs, profile } = opts;
+  return await postBrowserJson(
+    baseUrl,
+    "/hooks/dialog",
+    { accept, promptText, targetId, timeoutMs },
+    { profile },
+  );
 }
 
 export async function browserArmFileChooser(
@@ -158,20 +132,13 @@ export async function browserArmFileChooser(
     profile?: string;
   },
 ): Promise<BrowserActionOk> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionOk>(withBaseUrl(baseUrl, `/hooks/file-chooser${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      paths: opts.paths,
-      ref: opts.ref,
-      inputRef: opts.inputRef,
-      element: opts.element,
-      targetId: opts.targetId,
-      timeoutMs: opts.timeoutMs,
-    }),
-    timeoutMs: 20000,
-  });
+  const { paths, ref, inputRef, element, targetId, timeoutMs, profile } = opts;
+  return await postBrowserJson(
+    baseUrl,
+    "/hooks/file-chooser",
+    { paths, ref, inputRef, element, targetId, timeoutMs },
+    { profile },
+  );
 }
 
 export async function browserWaitForDownload(
@@ -183,15 +150,12 @@ export async function browserWaitForDownload(
     profile?: string;
   },
 ): Promise<BrowserDownloadResult> {
-  return await postDownloadRequest(
+  const { targetId, path, timeoutMs, profile } = opts;
+  return await postBrowserJson(
     baseUrl,
     "/wait/download",
-    {
-      targetId: opts.targetId,
-      path: opts.path,
-      timeoutMs: opts.timeoutMs,
-    },
-    opts.profile,
+    { targetId, path, timeoutMs },
+    { profile },
   );
 }
 
@@ -205,16 +169,12 @@ export async function browserDownload(
     profile?: string;
   },
 ): Promise<BrowserDownloadResult> {
-  return await postDownloadRequest(
+  const { targetId, ref, path, timeoutMs, profile } = opts;
+  return await postBrowserJson(
     baseUrl,
     "/download",
-    {
-      targetId: opts.targetId,
-      ref: opts.ref,
-      path: opts.path,
-      timeoutMs: opts.timeoutMs,
-    },
-    opts.profile,
+    { targetId, ref, path, timeoutMs },
+    { profile },
   );
 }
 
@@ -223,13 +183,7 @@ export async function browserAct(
   req: BrowserActRequest,
   opts?: { profile?: string },
 ): Promise<BrowserActResponse> {
-  const q = buildProfileQuery(opts?.profile);
-  return await fetchBrowserJson<BrowserActResponse>(withBaseUrl(baseUrl, `/act${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(req),
-    timeoutMs: 20000,
-  });
+  return await postBrowserJson(baseUrl, "/act", req, { profile: opts?.profile });
 }
 
 export async function browserScreenshotAction(
@@ -243,17 +197,11 @@ export async function browserScreenshotAction(
     profile?: string;
   },
 ): Promise<BrowserActionPathResult> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson<BrowserActionPathResult>(withBaseUrl(baseUrl, `/screenshot${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      targetId: opts.targetId,
-      fullPage: opts.fullPage,
-      ref: opts.ref,
-      element: opts.element,
-      type: opts.type,
-    }),
-    timeoutMs: 20000,
-  });
+  const { targetId, fullPage, ref, element, type, profile } = opts;
+  return await postBrowserJson(
+    baseUrl,
+    "/screenshot",
+    { targetId, fullPage, ref, element, type },
+    { profile },
+  );
 }

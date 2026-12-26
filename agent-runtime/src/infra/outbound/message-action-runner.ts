@@ -1,6 +1,7 @@
 import type { AgentToolResult } from "../../builderforce/model/agent-types.js";
 import { resolveSessionAgentId } from "../../agents/agent-scope.js";
 import {
+  readBooleanParam,
   readNumberParam,
   readStringArrayParam,
   readStringParam,
@@ -35,7 +36,6 @@ import {
   parseButtonsParam,
   parseCardParam,
   parseComponentsParam,
-  readBooleanParam,
   resolveSlackAutoThreadId,
   resolveTelegramAutoThreadId,
 } from "./message-action-params.js";

@@ -1,6 +1,7 @@
 import type { Command } from "commander";
 import { danger } from "../../globals.js";
 import { defaultRuntime } from "../../runtime.js";
+import { runBrowserCommand } from "../browser-cli-run.js";
 import type { BrowserParentOpts } from "../browser-cli-shared.js";
 import { callBrowserAct, readFields, resolveBrowserActionContext } from "./shared.js";
 
@@ -16,7 +17,7 @@ export function registerBrowserFormWaitEvalCommands(
     .option("--target-id <id>", "CDP target id (or unique prefix)")
     .action(async (opts, cmd) => {
       const { parent, profile } = resolveBrowserActionContext(cmd, parentOpts);
-      try {
+      await runBrowserCommand(async () => {
         const fields = await readFields({
           fields: opts.fields,
           fieldsFile: opts.fieldsFile,
@@ -35,10 +36,7 @@ export function registerBrowserFormWaitEvalCommands(
           return;
         }
         defaultRuntime.log(`filled ${fields.length} field(s)`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -59,7 +57,7 @@ export function registerBrowserFormWaitEvalCommands(
     .option("--target-id <id>", "CDP target id (or unique prefix)")
     .action(async (selector: string | undefined, opts, cmd) => {
       const { parent, profile } = resolveBrowserActionContext(cmd, parentOpts);
-      try {
+      await runBrowserCommand(async () => {
         const sel = selector?.trim() || undefined;
         const load =
           opts.load === "load" || opts.load === "domcontentloaded" || opts.load === "networkidle"
@@ -88,10 +86,7 @@ export function registerBrowserFormWaitEvalCommands(
           return;
         }
         defaultRuntime.log("wait complete");
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -107,7 +102,7 @@ export function registerBrowserFormWaitEvalCommands(
         defaultRuntime.exit(1);
         return;
       }
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserAct<{ result?: unknown }>({
           parent,
           profile,
@@ -123,9 +118,6 @@ export function registerBrowserFormWaitEvalCommands(
           return;
         }
         defaultRuntime.log(JSON.stringify(result.result ?? null, null, 2));
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 }

@@ -1,19 +1,13 @@
-import crypto from "node:crypto";
-import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import {
+  readJsonFileWithFallback,
+  writeJsonFileAtomically,
+} from "@seanhogg/builderforce-agents/plugin-sdk";
 import { getNostrRuntime } from "./runtime.js";
 
 const STORE_VERSION = 2;
 const PROFILE_STATE_VERSION = 1;
-
-type NostrBusStateV1 = {
-  version: 1;
-  /** Unix timestamp (seconds) of the last processed event */
-  lastProcessedAt: number | null;
-  /** Gateway startup timestamp (seconds) - events before this are old */
-  gatewayStartedAt: number | null;
-};
 
 type NostrBusState = {
   version: 2;
@@ -44,93 +38,57 @@ function normalizeAccountId(accountId?: string): string {
   return trimmed.replace(/[^a-z0-9._-]+/gi, "_");
 }
 
-function resolveNostrStatePath(accountId?: string, env: NodeJS.ProcessEnv = process.env): string {
-  const stateDir = getNostrRuntime().state.resolveStateDir(env, os.homedir);
-  const normalized = normalizeAccountId(accountId);
-  return path.join(stateDir, "nostr", `bus-state-${normalized}.json`);
+type StateScope = { accountId?: string; env?: NodeJS.ProcessEnv };
+
+function resolveStatePath(kind: "bus" | "profile", scope: StateScope): string {
+  const stateDir = getNostrRuntime().state.resolveStateDir(scope.env ?? process.env, os.homedir);
+  return path.join(stateDir, "nostr", `${kind}-state-${normalizeAccountId(scope.accountId)}.json`);
 }
 
-function resolveNostrProfileStatePath(
-  accountId?: string,
-  env: NodeJS.ProcessEnv = process.env,
-): string {
-  const stateDir = getNostrRuntime().state.resolveStateDir(env, os.homedir);
-  const normalized = normalizeAccountId(accountId);
-  return path.join(stateDir, "nostr", `profile-state-${normalized}.json`);
+/** The JSON object of a state file; null when it is missing, unreadable or not an object. */
+async function readStateFile(
+  kind: "bus" | "profile",
+  scope: StateScope,
+): Promise<Record<string, unknown> | null> {
+  const { value } = await readJsonFileWithFallback<unknown>(resolveStatePath(kind, scope), null);
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
 }
 
-function safeParseState(raw: string): NostrBusState | null {
-  try {
-    const parsed = JSON.parse(raw) as Partial<NostrBusState> & Partial<NostrBusStateV1>;
+function numberOrNull(value: unknown): number | null {
+  return typeof value === "number" ? value : null;
+}
 
-    if (parsed?.version === 2) {
-      return {
-        version: 2,
-        lastProcessedAt: typeof parsed.lastProcessedAt === "number" ? parsed.lastProcessedAt : null,
-        gatewayStartedAt:
-          typeof parsed.gatewayStartedAt === "number" ? parsed.gatewayStartedAt : null,
-        recentEventIds: Array.isArray(parsed.recentEventIds)
-          ? parsed.recentEventIds.filter((x): x is string => typeof x === "string")
-          : [],
-      };
-    }
-
-    // Back-compat: v1 state files
-    if (parsed?.version === 1) {
-      return {
-        version: 2,
-        lastProcessedAt: typeof parsed.lastProcessedAt === "number" ? parsed.lastProcessedAt : null,
-        gatewayStartedAt:
-          typeof parsed.gatewayStartedAt === "number" ? parsed.gatewayStartedAt : null,
-        recentEventIds: [],
-      };
-    }
-
-    return null;
-  } catch {
+export async function readNostrBusState(params: StateScope): Promise<NostrBusState | null> {
+  const stored = await readStateFile("bus", params);
+  // Version 1 files have no recentEventIds.
+  if (stored?.version !== 1 && stored?.version !== 2) {
     return null;
   }
+  const recentEventIds = stored.version === 2 ? stored.recentEventIds : [];
+  return {
+    version: 2,
+    lastProcessedAt: numberOrNull(stored.lastProcessedAt),
+    gatewayStartedAt: numberOrNull(stored.gatewayStartedAt),
+    recentEventIds: Array.isArray(recentEventIds)
+      ? recentEventIds.filter((x): x is string => typeof x === "string")
+      : [],
+  };
 }
 
-export async function readNostrBusState(params: {
-  accountId?: string;
-  env?: NodeJS.ProcessEnv;
-}): Promise<NostrBusState | null> {
-  const filePath = resolveNostrStatePath(params.accountId, params.env);
-  try {
-    const raw = await fs.readFile(filePath, "utf-8");
-    return safeParseState(raw);
-  } catch (err) {
-    const code = (err as { code?: string }).code;
-    if (code === "ENOENT") {
-      return null;
-    }
-    return null;
-  }
-}
-
-export async function writeNostrBusState(params: {
-  accountId?: string;
-  lastProcessedAt: number;
-  gatewayStartedAt: number;
-  recentEventIds?: string[];
-  env?: NodeJS.ProcessEnv;
-}): Promise<void> {
-  const filePath = resolveNostrStatePath(params.accountId, params.env);
-  const dir = path.dirname(filePath);
-  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-  const tmp = path.join(dir, `${path.basename(filePath)}.${crypto.randomUUID()}.tmp`);
+export async function writeNostrBusState(
+  params: StateScope & {
+    lastProcessedAt: number;
+    gatewayStartedAt: number;
+    recentEventIds?: string[];
+  },
+): Promise<void> {
   const payload: NostrBusState = {
     version: STORE_VERSION,
     lastProcessedAt: params.lastProcessedAt,
     gatewayStartedAt: params.gatewayStartedAt,
     recentEventIds: (params.recentEventIds ?? []).filter((x): x is string => typeof x === "string"),
   };
-  await fs.writeFile(tmp, `${JSON.stringify(payload, null, 2)}\n`, {
-    encoding: "utf-8",
-  });
-  await fs.chmod(tmp, 0o600);
-  await fs.rename(tmp, filePath);
+  await writeJsonFileAtomically(resolveStatePath("bus", params), payload);
 }
 
 /**
@@ -161,66 +119,35 @@ export function computeSinceTimestamp(
 // Profile State Management
 // ============================================================================
 
-function safeParseProfileState(raw: string): NostrProfileState | null {
-  try {
-    const parsed = JSON.parse(raw) as Partial<NostrProfileState>;
-
-    if (parsed?.version === 1) {
-      return {
-        version: 1,
-        lastPublishedAt: typeof parsed.lastPublishedAt === "number" ? parsed.lastPublishedAt : null,
-        lastPublishedEventId:
-          typeof parsed.lastPublishedEventId === "string" ? parsed.lastPublishedEventId : null,
-        lastPublishResults:
-          parsed.lastPublishResults && typeof parsed.lastPublishResults === "object"
-            ? parsed.lastPublishResults
-            : null,
-      };
-    }
-
-    return null;
-  } catch {
+export async function readNostrProfileState(params: StateScope): Promise<NostrProfileState | null> {
+  const stored = await readStateFile("profile", params);
+  if (stored?.version !== 1) {
     return null;
   }
+  const { lastPublishedEventId, lastPublishResults } = stored;
+  return {
+    version: 1,
+    lastPublishedAt: numberOrNull(stored.lastPublishedAt),
+    lastPublishedEventId: typeof lastPublishedEventId === "string" ? lastPublishedEventId : null,
+    lastPublishResults:
+      lastPublishResults && typeof lastPublishResults === "object"
+        ? (lastPublishResults as NostrProfileState["lastPublishResults"])
+        : null,
+  };
 }
 
-export async function readNostrProfileState(params: {
-  accountId?: string;
-  env?: NodeJS.ProcessEnv;
-}): Promise<NostrProfileState | null> {
-  const filePath = resolveNostrProfileStatePath(params.accountId, params.env);
-  try {
-    const raw = await fs.readFile(filePath, "utf-8");
-    return safeParseProfileState(raw);
-  } catch (err) {
-    const code = (err as { code?: string }).code;
-    if (code === "ENOENT") {
-      return null;
-    }
-    return null;
-  }
-}
-
-export async function writeNostrProfileState(params: {
-  accountId?: string;
-  lastPublishedAt: number;
-  lastPublishedEventId: string;
-  lastPublishResults: Record<string, "ok" | "failed" | "timeout">;
-  env?: NodeJS.ProcessEnv;
-}): Promise<void> {
-  const filePath = resolveNostrProfileStatePath(params.accountId, params.env);
-  const dir = path.dirname(filePath);
-  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-  const tmp = path.join(dir, `${path.basename(filePath)}.${crypto.randomUUID()}.tmp`);
+export async function writeNostrProfileState(
+  params: StateScope & {
+    lastPublishedAt: number;
+    lastPublishedEventId: string;
+    lastPublishResults: Record<string, "ok" | "failed" | "timeout">;
+  },
+): Promise<void> {
   const payload: NostrProfileState = {
     version: PROFILE_STATE_VERSION,
     lastPublishedAt: params.lastPublishedAt,
     lastPublishedEventId: params.lastPublishedEventId,
     lastPublishResults: params.lastPublishResults,
   };
-  await fs.writeFile(tmp, `${JSON.stringify(payload, null, 2)}\n`, {
-    encoding: "utf-8",
-  });
-  await fs.chmod(tmp, 0o600);
-  await fs.rename(tmp, filePath);
+  await writeJsonFileAtomically(resolveStatePath("profile", params), payload);
 }

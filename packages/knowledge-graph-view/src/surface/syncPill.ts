@@ -12,6 +12,7 @@ import { replicaPartsText } from './drawers/replicaPack';
 import { counted } from './plural';
 import { extractProgress } from './run/runPace';
 import type { ReviewsTab } from './run/useReviewsTab';
+import { timeAgo } from './timeAgo';
 import type { StatusState } from './ui';
 
 /** The situation the review action describes: the chip's words and the button's action both follow it. */
@@ -49,14 +50,7 @@ export interface SyncPillInput {
 
 /** "2 minutes ago", in the reader's locale; an unreadable time is "". */
 export function relativeTime(iso: string, now: number = Date.now()): string {
-    const at = Date.parse(iso);
-    if (Number.isNaN(at)) return '';
-    const seconds = Math.round((at - now) / 1000);
-    const fmt = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-    const abs = Math.abs(seconds);
-    if (abs < 3600) return fmt.format(Math.round(seconds / 60), 'minute');
-    if (abs < 86400) return fmt.format(Math.round(seconds / 3600), 'hour');
-    return fmt.format(Math.round(seconds / 86400), 'day');
+    return timeAgo(iso, now) ?? '';
 }
 
 /** A review date in the reader's locale ("Nov 7, 2026"); an unreadable one is "". */

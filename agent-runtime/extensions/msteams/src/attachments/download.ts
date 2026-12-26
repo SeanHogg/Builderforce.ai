@@ -1,12 +1,13 @@
 import { getMSTeamsRuntime } from "../runtime.js";
 import {
+  DEFAULT_MEDIA_AUTH_HOST_ALLOWLIST,
+  DEFAULT_MEDIA_HOST_ALLOWLIST,
   extractInlineImageCandidates,
   inferPlaceholder,
   isDownloadableAttachment,
   isRecord,
   isUrlAllowed,
   normalizeContentType,
-  resolveAuthAllowedHosts,
   resolveAllowedHosts,
 } from "./shared.js";
 import type {
@@ -175,8 +176,11 @@ export async function downloadMSTeamsAttachments(params: {
   if (list.length === 0) {
     return [];
   }
-  const allowHosts = resolveAllowedHosts(params.allowHosts);
-  const authAllowHosts = resolveAuthAllowedHosts(params.authAllowHosts);
+  const allowHosts = resolveAllowedHosts(params.allowHosts, DEFAULT_MEDIA_HOST_ALLOWLIST);
+  const authAllowHosts = resolveAllowedHosts(
+    params.authAllowHosts,
+    DEFAULT_MEDIA_AUTH_HOST_ALLOWLIST,
+  );
 
   // Download ANY downloadable attachment (not just images)
   const downloadable = list.filter(isDownloadableAttachment);

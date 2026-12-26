@@ -8,6 +8,7 @@
  */
 import { registerLogTransport, type LogTransportRecord } from "../logging/file.js";
 import { redactSensitiveText } from "../logging/redact.js";
+import { isRecord } from "../utils.js";
 import {
   isPlatformErrorReportingEnabled,
   sendRuntimeErrorReport,
@@ -52,17 +53,13 @@ function readSubsystemFromName(meta: Record<string, unknown> | undefined): strin
   }
   try {
     const bindings: unknown = JSON.parse(meta.name);
-    return isPlainObject(bindings) && typeof bindings.subsystem === "string"
+    return isRecord(bindings) && typeof bindings.subsystem === "string"
       ? bindings.subsystem
       : undefined;
   } catch {
     // error-logging: a plain (non-JSON) logger name has no subsystem; fall back to the default.
     return undefined;
   }
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -85,7 +82,7 @@ export function installPlatformErrorTransport(workspaceDir?: string): () => void
     }
     const args = readPositionalArgs(record);
     const message = args.findLast((a): a is string => typeof a === "string") ?? "";
-    const logMeta = args.find(isPlainObject);
+    const logMeta = args.find(isRecord);
     const operation =
       typeof logMeta?.subsystem === "string"
         ? logMeta.subsystem

@@ -13,9 +13,11 @@ import {
   shouldEnableShellEnvFallback,
 } from "../infra/shell-env.js";
 import { logCaughtError } from "../logger.js";
+import { isRecord } from "../utils.js";
 import { VERSION } from "../version.js";
 import { DuplicateAgentDirError, findDuplicateAgentDirs } from "./agent-dirs.js";
 import { rotateConfigBackups } from "./backup-rotation.js";
+import { resolveEnvCacheMs } from "./cache-utils.js";
 import {
   applyCompactionDefaults,
   applyContextPruningDefaults,
@@ -152,24 +154,20 @@ function coerceConfig(value: unknown): BuilderForceAgentsConfig {
   return value as BuilderForceAgentsConfig;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function hasConfigMeta(value: unknown): boolean {
-  if (!isPlainObject(value)) {
+  if (!isRecord(value)) {
     return false;
   }
   const meta = value.meta;
-  return isPlainObject(meta);
+  return isRecord(meta);
 }
 
 function resolveGatewayMode(value: unknown): string | null {
-  if (!isPlainObject(value)) {
+  if (!isRecord(value)) {
     return null;
   }
   const gateway = value.gateway;
-  if (!isPlainObject(gateway) || typeof gateway.mode !== "string") {
+  if (!isRecord(gateway) || typeof gateway.mode !== "string") {
     return null;
   }
   const trimmed = gateway.mode.trim();
@@ -181,7 +179,7 @@ function cloneUnknown<T>(value: T): T {
 }
 
 function createMergePatch(base: unknown, target: unknown): unknown {
-  if (!isPlainObject(base) || !isPlainObject(target)) {
+  if (!isRecord(base) || !isRecord(target)) {
     return cloneUnknown(target);
   }
 
@@ -200,9 +198,9 @@ function createMergePatch(base: unknown, target: unknown): unknown {
       continue;
     }
     const baseValue = base[key];
-    if (isPlainObject(baseValue) && isPlainObject(targetValue)) {
+    if (isRecord(baseValue) && isRecord(targetValue)) {
       const childPatch = createMergePatch(baseValue, targetValue);
-      if (isPlainObject(childPatch) && Object.keys(childPatch).length === 0) {
+      if (isRecord(childPatch) && Object.keys(childPatch).length === 0) {
         continue;
       }
       patch[key] = childPatch;
@@ -228,7 +226,7 @@ function collectEnvRefPaths(value: unknown, path: string, output: Map<string, st
     });
     return;
   }
-  if (isPlainObject(value)) {
+  if (isRecord(value)) {
     for (const [key, child] of Object.entries(value)) {
       const childPath = path ? `${path}.${key}` : key;
       collectEnvRefPaths(child, childPath, output);
@@ -254,7 +252,7 @@ function collectChangedPaths(
     }
     return;
   }
-  if (isPlainObject(base) && isPlainObject(target)) {
+  if (isRecord(base) && isRecord(target)) {
     const keys = new Set([...Object.keys(base), ...Object.keys(target)]);
     for (const key of keys) {
       const childPath = path ? `${path}.${key}` : key;
@@ -325,7 +323,7 @@ function restoreEnvRefsFromMap(
     });
     return changed ? next : value;
   }
-  if (isPlainObject(value)) {
+  if (isRecord(value)) {
     let changed = false;
     const next: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(value)) {
@@ -1074,26 +1072,12 @@ let configCache: {
   config: BuilderForceAgentsConfig;
 } | null = null;
 
+/** 0 when the config cache is off. */
 function resolveConfigCacheMs(env: NodeJS.ProcessEnv): number {
-  const raw = env.BUILDERFORCE_AGENTS_CONFIG_CACHE_MS?.trim();
-  if (raw === "" || raw === "0") {
+  if (env.BUILDERFORCE_AGENTS_DISABLE_CONFIG_CACHE?.trim()) {
     return 0;
   }
-  if (!raw) {
-    return DEFAULT_CONFIG_CACHE_MS;
-  }
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed)) {
-    return DEFAULT_CONFIG_CACHE_MS;
-  }
-  return Math.max(0, parsed);
-}
-
-function shouldUseConfigCache(env: NodeJS.ProcessEnv): boolean {
-  if (env.BUILDERFORCE_AGENTS_DISABLE_CONFIG_CACHE?.trim()) {
-    return false;
-  }
-  return resolveConfigCacheMs(env) > 0;
+  return resolveEnvCacheMs(env.BUILDERFORCE_AGENTS_CONFIG_CACHE_MS, DEFAULT_CONFIG_CACHE_MS);
 }
 
 export function clearConfigCache(): void {
@@ -1104,22 +1088,21 @@ export function loadConfig(): BuilderForceAgentsConfig {
   const io = createConfigIO();
   const configPath = io.configPath;
   const now = Date.now();
-  if (shouldUseConfigCache(process.env)) {
+  if (resolveConfigCacheMs(process.env) > 0) {
     const cached = configCache;
     if (cached && cached.configPath === configPath && cached.expiresAt > now) {
       return cached.config;
     }
   }
   const config = io.loadConfig();
-  if (shouldUseConfigCache(process.env)) {
-    const cacheMs = resolveConfigCacheMs(process.env);
-    if (cacheMs > 0) {
-      configCache = {
-        configPath,
-        expiresAt: now + cacheMs,
-        config,
-      };
-    }
+  // Read again: loading the config can apply its own env vars.
+  const cacheMs = resolveConfigCacheMs(process.env);
+  if (cacheMs > 0) {
+    configCache = {
+      configPath,
+      expiresAt: now + cacheMs,
+      config,
+    };
   }
   return config;
 }

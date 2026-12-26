@@ -186,15 +186,12 @@ async function listRecords(
   };
 }
 
-async function getRecord(
-  client: ReturnType<typeof createFeishuClient>,
-  appToken: string,
-  tableId: string,
-  recordId: string,
-) {
-  const res = await client.bitable.appTableRecord.get({
-    path: { app_token: appToken, table_id: tableId, record_id: recordId },
-  });
+/** The record of a successful single-record response; throws the API's message otherwise. */
+function toRecordResult<TRecord>(res: {
+  code?: number;
+  msg?: string;
+  data?: { record?: TRecord };
+}): { record: TRecord | undefined } {
   if (res.code !== 0) {
     throw new Error(res.msg);
   }
@@ -204,24 +201,48 @@ async function getRecord(
   };
 }
 
+async function getRecord(
+  client: ReturnType<typeof createFeishuClient>,
+  appToken: string,
+  tableId: string,
+  recordId: string,
+) {
+  return toRecordResult(
+    await client.bitable.appTableRecord.get({
+      path: { app_token: appToken, table_id: tableId, record_id: recordId },
+    }),
+  );
+}
+
 async function createRecord(
   client: ReturnType<typeof createFeishuClient>,
   appToken: string,
   tableId: string,
   fields: Record<string, unknown>,
 ) {
-  const res = await client.bitable.appTableRecord.create({
-    path: { app_token: appToken, table_id: tableId },
-    // oxlint-disable-next-line typescript/no-explicit-any
-    data: { fields: fields as any },
-  });
-  if (res.code !== 0) {
-    throw new Error(res.msg);
-  }
+  return toRecordResult(
+    await client.bitable.appTableRecord.create({
+      path: { app_token: appToken, table_id: tableId },
+      // oxlint-disable-next-line typescript/no-explicit-any
+      data: { fields: fields as any },
+    }),
+  );
+}
 
-  return {
-    record: res.data?.record,
-  };
+async function updateRecord(
+  client: ReturnType<typeof createFeishuClient>,
+  appToken: string,
+  tableId: string,
+  recordId: string,
+  fields: Record<string, unknown>,
+) {
+  return toRecordResult(
+    await client.bitable.appTableRecord.update({
+      path: { app_token: appToken, table_id: tableId, record_id: recordId },
+      // oxlint-disable-next-line typescript/no-explicit-any
+      data: { fields: fields as any },
+    }),
+  );
 }
 
 /** Logger interface for cleanup operations */
@@ -417,27 +438,6 @@ async function createField(
     field_name: res.data?.field?.field_name,
     type: res.data?.field?.type,
     type_name: FIELD_TYPE_NAMES[res.data?.field?.type ?? 0] || `type_${res.data?.field?.type}`,
-  };
-}
-
-async function updateRecord(
-  client: ReturnType<typeof createFeishuClient>,
-  appToken: string,
-  tableId: string,
-  recordId: string,
-  fields: Record<string, unknown>,
-) {
-  const res = await client.bitable.appTableRecord.update({
-    path: { app_token: appToken, table_id: tableId, record_id: recordId },
-    // oxlint-disable-next-line typescript/no-explicit-any
-    data: { fields: fields as any },
-  });
-  if (res.code !== 0) {
-    throw new Error(res.msg);
-  }
-
-  return {
-    record: res.data?.record,
   };
 }
 

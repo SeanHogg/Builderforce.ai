@@ -15,7 +15,7 @@ export { OBFUSCATION_RULES } from './rules/obfuscationRules.js';
 export { scanManifest, withinOneEdit } from './rules/manifestRules.js';
 export { POPULAR_PACKAGES } from './rules/popularPackages.js';
 export {
-  BUILT_IN_SIGNATURES, EICAR_RULE, KNOWN_BAD_SHA256, SIGNATURE_RULES, sha256Hex, type SignatureSource,
+  BUILT_IN_SIGNATURES, EICAR_RULE, KNOWN_BAD_SHA256, SIGNATURE_RULES, type SignatureSource,
 } from './signatures.js';
 export {
   SCAN_PROFILES, isBinaryAssetPath, isExcludedExecutablePath, isInertAssetPath, isLockfilePath, isScannablePath,

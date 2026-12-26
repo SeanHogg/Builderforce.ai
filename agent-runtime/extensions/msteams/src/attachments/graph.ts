@@ -1,6 +1,7 @@
 import { getMSTeamsRuntime } from "../runtime.js";
 import { downloadMSTeamsAttachments } from "./download.js";
 import {
+  DEFAULT_MEDIA_HOST_ALLOWLIST,
   GRAPH_ROOT,
   inferPlaceholder,
   isRecord,
@@ -223,7 +224,7 @@ export async function downloadMSTeamsGraphMedia(params: {
   if (!params.messageUrl || !params.tokenProvider) {
     return { media: [] };
   }
-  const allowHosts = resolveAllowedHosts(params.allowHosts);
+  const allowHosts = resolveAllowedHosts(params.allowHosts, DEFAULT_MEDIA_HOST_ALLOWLIST);
   const messageUrl = params.messageUrl;
   let accessToken: string;
   try {

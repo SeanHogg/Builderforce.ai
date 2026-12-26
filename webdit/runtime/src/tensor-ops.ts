@@ -1,3 +1,4 @@
+import { seededGaussian } from "@webdit/torch";
 import type { MutableTensor, VaeCompression, WebDiTManifest } from "./types";
 
 /**
@@ -103,24 +104,4 @@ export function assertSameLength(
 
 function unitToByte(v: number): number {
   return Math.round((v + 1) * 127.5);
-}
-
-function seededGaussian(seed?: number): () => number {
-  const uniform = seed === undefined ? Math.random : mulberry32(seed);
-  return () => {
-    let u = uniform();
-    while (u <= 0) u = uniform();
-    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * uniform());
-  };
-}
-
-function mulberry32(seed: number): () => number {
-  let state = (seed >>> 0) || 0x12345678;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }

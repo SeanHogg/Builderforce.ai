@@ -216,3 +216,11 @@ export {
 } from './ingestServerRecords.js';
 
 export { consumeSteps, consumeStepsAsync } from './consumeSteps.js';
+export { shallowCopy } from './shallowCopy.js';
+export {
+  checkNetworkDenial,
+  type NetworkDenialAccount,
+  type NetworkDenialOutcome,
+  type NetworkDenialSelfCheckHost,
+  type NetworkDenialSelfCheckReport,
+} from './networkDenialSelfCheck.js';

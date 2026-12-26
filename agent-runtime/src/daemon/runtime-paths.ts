@@ -1,9 +1,8 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
-import path from "node:path";
 import { promisify } from "node:util";
-import { toPosixPath } from "@builderforce/code/walk";
 import { isSupportedNodeVersion } from "../infra/runtime-guard.js";
+import { getPathModule, normalizePathForCompare } from "./platform-path.js";
 
 const VERSION_MANAGER_MARKERS = [
   "/.nvm/",
@@ -16,23 +15,10 @@ const VERSION_MANAGER_MARKERS = [
   "/nvs/",
 ];
 
-function getPathModule(platform: NodeJS.Platform) {
-  return platform === "win32" ? path.win32 : path.posix;
-}
-
 function isNodeExecPath(execPath: string, platform: NodeJS.Platform): boolean {
   const pathModule = getPathModule(platform);
   const base = pathModule.basename(execPath).toLowerCase();
   return base === "node" || base === "node.exe";
-}
-
-function normalizeForCompare(input: string, platform: NodeJS.Platform): string {
-  const pathModule = getPathModule(platform);
-  const normalized = toPosixPath(pathModule.normalize(input));
-  if (platform === "win32") {
-    return normalized.toLowerCase();
-  }
-  return normalized;
 }
 
 function buildSystemNodeCandidates(
@@ -90,7 +76,7 @@ export function isVersionManagedNodePath(
   nodePath: string,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const normalized = normalizeForCompare(nodePath, platform);
+  const normalized = normalizePathForCompare(nodePath, platform);
   return VERSION_MANAGER_MARKERS.some((marker) => normalized.includes(marker));
 }
 
@@ -99,9 +85,9 @@ export function isSystemNodePath(
   env: Record<string, string | undefined> = process.env,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const normalized = normalizeForCompare(nodePath, platform);
+  const normalized = normalizePathForCompare(nodePath, platform);
   return buildSystemNodeCandidates(env, platform).some((candidate) => {
-    const normalizedCandidate = normalizeForCompare(candidate, platform);
+    const normalizedCandidate = normalizePathForCompare(candidate, platform);
     return normalized === normalizedCandidate;
   });
 }

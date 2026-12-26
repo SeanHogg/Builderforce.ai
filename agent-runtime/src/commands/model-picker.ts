@@ -10,6 +10,7 @@ import {
   resolveConfiguredModelRef,
 } from "../agents/model-selection.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { uniqueStringEntries } from "../shared/unique-string-entries.js";
 import type { WizardPrompter, WizardSelectOption } from "../wizard/prompts.js";
 import { formatTokenK } from "./models/shared.js";
 import { OPENAI_CODEX_DEFAULT_MODEL } from "./openai-codex-model-default.js";
@@ -89,20 +90,6 @@ function resolveConfiguredModelKeys(cfg: BuilderForceAgentsConfig): string[] {
   return Object.keys(models)
     .map((key) => String(key ?? "").trim())
     .filter((key) => key.length > 0);
-}
-
-function normalizeModelKeys(values: string[]): string[] {
-  const seen = new Set<string>();
-  const next: string[] = [];
-  for (const raw of values) {
-    const value = String(raw ?? "").trim();
-    if (!value || seen.has(value)) {
-      continue;
-    }
-    seen.add(value);
-    next.push(value);
-  }
-  return next;
 }
 
 function addModelSelectOption(params: {
@@ -361,7 +348,7 @@ export async function promptModelAllowlist(params: {
 }): Promise<PromptModelAllowlistResult> {
   const cfg = params.config;
   const existingKeys = resolveConfiguredModelKeys(cfg);
-  const allowedKeys = normalizeModelKeys(params.allowedKeys ?? []);
+  const allowedKeys = uniqueStringEntries(params.allowedKeys ?? []);
   const allowedKeySet = allowedKeys.length > 0 ? new Set(allowedKeys) : null;
   const resolved = resolveConfiguredModelRef({
     cfg,
@@ -369,7 +356,7 @@ export async function promptModelAllowlist(params: {
     defaultModel: DEFAULT_MODEL,
   });
   const resolvedKey = modelKey(resolved.provider, resolved.model);
-  const initialSeeds = normalizeModelKeys([
+  const initialSeeds = uniqueStringEntries([
     ...existingKeys,
     resolvedKey,
     ...(params.initialSelections ?? []),
@@ -394,7 +381,7 @@ export async function promptModelAllowlist(params: {
     if (parsed.length === 0) {
       return {};
     }
-    return { models: normalizeModelKeys(parsed) };
+    return { models: uniqueStringEntries(parsed) };
   }
 
   const aliasIndex = buildModelAliasIndex({
@@ -437,7 +424,7 @@ export async function promptModelAllowlist(params: {
     initialValues: initialKeys.length > 0 ? initialKeys : undefined,
     searchable: true,
   });
-  const selected = normalizeModelKeys(selection.map((value) => String(value)));
+  const selected = uniqueStringEntries(selection.map((value) => String(value)));
   if (selected.length > 0) {
     return { models: selected };
   }
@@ -483,7 +470,7 @@ export function applyPrimaryModel(cfg: BuilderForceAgentsConfig, model: string):
 
 export function applyModelAllowlist(cfg: BuilderForceAgentsConfig, models: string[]): BuilderForceAgentsConfig {
   const defaults = cfg.agents?.defaults;
-  const normalized = normalizeModelKeys(models);
+  const normalized = uniqueStringEntries(models);
   if (normalized.length === 0) {
     if (!defaults?.models) {
       return cfg;
@@ -520,7 +507,7 @@ export function applyModelFallbacksFromSelection(
   cfg: BuilderForceAgentsConfig,
   selection: string[],
 ): BuilderForceAgentsConfig {
-  const normalized = normalizeModelKeys(selection);
+  const normalized = uniqueStringEntries(selection);
   if (normalized.length <= 1) {
     return cfg;
   }

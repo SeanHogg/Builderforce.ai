@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { BuilderForceAgentsConfig, MarkdownTableMode } from "@seanhogg/builderforce-agents/plugin-sdk";
 import {
   createReplyPrefixOptions,
+  createSenderIdAllowCheck,
   readJsonBodyWithLimit,
   registerWebhookTarget,
   rejectNonPostWebhookRequest,
@@ -59,16 +60,7 @@ function logVerbose(core: ZaloCoreRuntime, runtime: ZaloRuntimeEnv, message: str
   }
 }
 
-function isSenderAllowed(senderId: string, allowFrom: string[]): boolean {
-  if (allowFrom.includes("*")) {
-    return true;
-  }
-  const normalizedSenderId = senderId.toLowerCase();
-  return allowFrom.some((entry) => {
-    const normalized = entry.toLowerCase().replace(/^(zalo|zl):/i, "");
-    return normalized === normalizedSenderId;
-  });
-}
+const isSenderAllowed = createSenderIdAllowCheck(/^(zalo|zl):/i);
 
 type WebhookTarget = {
   token: string;

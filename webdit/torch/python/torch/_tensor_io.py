@@ -96,21 +96,24 @@ class TensorIO:
         if not self.is_leaf and self.requires_grad and is_grad_enabled():
             raise unsupported("Tensor.to(device) on a non-leaf that requires grad", "the device copy is not differentiable; move the leaves")
 
-    def to(self, *args, **kwargs):
+    def _move_plan(self, args, kwargs):
+        """(self in the requested dtype, the device it must still move to or None)."""
         target, kind = self._target(args, kwargs)
         out = self if kind is None else self._cast(kind)
         if target is None or target == out.device:
-            return out
+            return out, None
         out._check_movable()
+        return out, target
+
+    def to(self, *args, **kwargs):
+        out, target = self._move_plan(args, kwargs)
+        if target is None:
+            return out
         return self._plain(wait(lambda: js.to_device(out._id, target.type), "Tensor.to(device)"))
 
     async def to_async(self, *args, **kwargs):
-        target, kind = self._target(args, kwargs)
-        out = self if kind is None else self._cast(kind)
-        if target is None or target == out.device:
-            return out
-        out._check_movable()
-        return self._plain(await js.to_device(out._id, target.type))
+        out, target = self._move_plan(args, kwargs)
+        return out if target is None else self._plain(await js.to_device(out._id, target.type))
 
     def cpu(self):
         return self.to("cpu")

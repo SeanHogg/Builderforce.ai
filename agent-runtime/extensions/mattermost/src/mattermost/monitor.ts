@@ -7,8 +7,10 @@ import type {
 } from "@seanhogg/builderforce-agents/plugin-sdk";
 import {
   buildAgentMediaPayload,
+  createDedupeCache,
   createReplyPrefixOptions,
   createTypingCallbacks,
+  formatInboundFromLabel,
   logInboundDrop,
   logTypingFailure,
   buildPendingHistoryContextFromMap,
@@ -17,6 +19,7 @@ import {
   recordPendingHistoryEntryIfEnabled,
   resolveControlCommandGate,
   resolveChannelMediaMaxBytes,
+  resolveThreadSessionKeys,
   type HistoryEntry,
 } from "@seanhogg/builderforce-agents/plugin-sdk";
 import { getMattermostRuntime } from "../runtime.js";
@@ -32,11 +35,6 @@ import {
   type MattermostPost,
   type MattermostUser,
 } from "./client.js";
-import {
-  createDedupeCache,
-  formatInboundFromLabel,
-  resolveThreadSessionKeys,
-} from "./monitor-helpers.js";
 import { resolveOncharPrefixes, stripOncharPrefix } from "./monitor-onchar.js";
 import {
   createMattermostConnectOnce,
@@ -507,6 +505,7 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
       baseSessionKey,
       threadId: threadRootId,
       parentSessionKey: threadRootId ? baseSessionKey : undefined,
+      preserveThreadIdCase: true,
     });
     const sessionKey = threadKeys.sessionKey;
     const historyKey = kind === "direct" ? null : sessionKey;

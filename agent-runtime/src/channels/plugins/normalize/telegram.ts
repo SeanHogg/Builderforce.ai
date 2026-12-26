@@ -1,3 +1,5 @@
+import { createTargetIdMatcher } from "./target-id-matcher.js";
+
 export function normalizeTelegramMessagingTarget(raw: string): string | undefined {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -24,16 +26,8 @@ export function normalizeTelegramMessagingTarget(raw: string): string | undefine
   return `telegram:${normalized}`.toLowerCase();
 }
 
-export function looksLikeTelegramTargetId(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return false;
-  }
-  if (/^(telegram|tg):/i.test(trimmed)) {
-    return true;
-  }
-  if (trimmed.startsWith("@")) {
-    return true;
-  }
-  return /^-?\d{6,}$/.test(trimmed);
-}
+export const looksLikeTelegramTargetId = createTargetIdMatcher([
+  /^(telegram|tg):/i,
+  /^@/,
+  /^-?\d{6,}$/,
+]);

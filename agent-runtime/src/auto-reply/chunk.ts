@@ -6,6 +6,7 @@ import type { ChannelId } from "../channels/plugins/types.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { findFenceSpanAt, isSafeFenceBreak, parseFenceSpans } from "../markdown/fences.js";
 import { normalizeAccountId } from "../routing/session-key.js";
+import { stripLeadingNewlines } from "../shared/strip-leading-newlines.js";
 import { INTERNAL_MESSAGE_CHANNEL } from "../utils/message-channel.js";
 
 export type TextChunkProvider = ChannelId | typeof INTERNAL_MESSAGE_CHANNEL;
@@ -444,14 +445,6 @@ export function chunkMarkdownText(text: string, limit: number): string[] {
     chunks.push(remaining);
   }
   return chunks;
-}
-
-function stripLeadingNewlines(value: string): string {
-  let i = 0;
-  while (i < value.length && value[i] === "\n") {
-    i++;
-  }
-  return i > 0 ? value.slice(i) : value;
 }
 
 function pickSafeBreakIndex(window: string, spans: ReturnType<typeof parseFenceSpans>): number {

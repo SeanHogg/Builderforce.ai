@@ -646,27 +646,23 @@ export function parseDiscordModalCustomId(id: string): string | null {
   return modalId;
 }
 
-export function parseDiscordComponentCustomIdForCarbon(id: string): ComponentParserResult {
-  if (id === "*") {
-    return { key: "*", data: {} };
-  }
-  const parsed = parseCustomId(id);
-  if (parsed.key !== DISCORD_COMPONENT_CUSTOM_ID_KEY) {
-    return parsed;
-  }
-  return { key: "*", data: parsed.data };
+/** Maps ids with our key to Carbon's wildcard key, so one registered handler receives all of them. */
+function createWildcardCustomIdParser(ownKey: string) {
+  return (id: string): ComponentParserResult => {
+    if (id === "*") {
+      return { key: "*", data: {} };
+    }
+    const parsed = parseCustomId(id);
+    return parsed.key === ownKey ? { key: "*", data: parsed.data } : parsed;
+  };
 }
 
-export function parseDiscordModalCustomIdForCarbon(id: string): ComponentParserResult {
-  if (id === "*") {
-    return { key: "*", data: {} };
-  }
-  const parsed = parseCustomId(id);
-  if (parsed.key !== DISCORD_MODAL_CUSTOM_ID_KEY) {
-    return parsed;
-  }
-  return { key: "*", data: parsed.data };
-}
+export const parseDiscordComponentCustomIdForCarbon = createWildcardCustomIdParser(
+  DISCORD_COMPONENT_CUSTOM_ID_KEY,
+);
+export const parseDiscordModalCustomIdForCarbon = createWildcardCustomIdParser(
+  DISCORD_MODAL_CUSTOM_ID_KEY,
+);
 
 function buildTextDisplays(text?: string, texts?: string[]): TextDisplay[] {
   if (texts && texts.length > 0) {

@@ -5,19 +5,19 @@ import {
   recordPendingHistoryEntryIfEnabled,
   clearHistoryEntriesIfEnabled,
   DEFAULT_GROUP_HISTORY_LIMIT,
+  isAllowedByGroupPolicy,
   type HistoryEntry,
 } from "@seanhogg/builderforce-agents/plugin-sdk";
 import { resolveFeishuAccount } from "./accounts.js";
 import { createFeishuClient } from "./client.js";
 import { tryRecordMessage } from "./dedup.js";
 import { maybeCreateDynamicAgent } from "./dynamic-agent.js";
-import { downloadImageFeishu, downloadMessageResourceFeishu } from "./media.js";
+import { downloadMessageResourceFeishu } from "./media.js";
 import { extractMentionTargets, extractMessageBody, isMentionForwardRequest } from "./mention.js";
 import {
   resolveFeishuGroupConfig,
   resolveFeishuReplyPolicy,
   resolveFeishuAllowlistMatch,
-  isFeishuGroupAllowed,
 } from "./policy.js";
 import { createFeishuReplyDispatcher } from "./reply-dispatcher.js";
 import { getFeishuRuntime } from "./runtime.js";
@@ -557,7 +557,7 @@ export async function handleFeishuMessage(params: {
     // DEBUG: log(`feishu[${account.accountId}]: groupPolicy=${groupPolicy}`);
 
     // Check if this GROUP is allowed (groupAllowFrom contains group IDs like oc_xxx, not user IDs)
-    const groupAllowed = isFeishuGroupAllowed({
+    const groupAllowed = isAllowedByGroupPolicy({
       groupPolicy,
       allowFrom: groupAllowFrom,
       senderId: ctx.chatId, // Check group ID, not sender ID
@@ -572,7 +572,7 @@ export async function handleFeishuMessage(params: {
     // Additional sender-level allowlist check if group has specific allowFrom config
     const senderAllowFrom = groupConfig?.allowFrom ?? [];
     if (senderAllowFrom.length > 0) {
-      const senderAllowed = isFeishuGroupAllowed({
+      const senderAllowed = isAllowedByGroupPolicy({
         groupPolicy: "allowlist",
         allowFrom: senderAllowFrom,
         senderId: ctx.senderOpenId,

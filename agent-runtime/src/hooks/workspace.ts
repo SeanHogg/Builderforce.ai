@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { MANIFEST_KEY } from "../compat/legacy-names.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { readPackageJsonSync } from "../infra/package-json.js";
 import { logCaughtError } from "../logger.js";
+import { trimmedStringArray } from "../shared/string-normalization.js";
 import { CONFIG_DIR, resolveUserPath } from "../utils.js";
 import { resolveBundledHooksDir } from "./bundled-dir.js";
 import { shouldIncludeHook } from "./config.js";
@@ -30,27 +32,6 @@ function filterHookEntries(
   eligibility?: HookEligibilityContext,
 ): HookEntry[] {
   return entries.filter((entry) => shouldIncludeHook({ entry, config, eligibility }));
-}
-
-function readHookPackageManifest(dir: string): HookPackageManifest | null {
-  const manifestPath = path.join(dir, "package.json");
-  if (!fs.existsSync(manifestPath)) {
-    return null;
-  }
-  try {
-    const raw = fs.readFileSync(manifestPath, "utf-8");
-    return JSON.parse(raw) as HookPackageManifest;
-  } catch {
-    return null;
-  }
-}
-
-function resolvePackageHooks(manifest: HookPackageManifest): string[] {
-  const raw = manifest[MANIFEST_KEY]?.hooks;
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-  return raw.map((entry) => (typeof entry === "string" ? entry.trim() : "")).filter(Boolean);
 }
 
 function resolveContainedDir(baseDir: string, targetDir: string): string | null {
@@ -135,8 +116,8 @@ function loadHooksFromDir(params: { dir: string; source: HookSource; pluginId?: 
     }
 
     const hookDir = path.join(dir, entry.name);
-    const manifest = readHookPackageManifest(hookDir);
-    const packageHooks = manifest ? resolvePackageHooks(manifest) : [];
+    const manifest = readPackageJsonSync<HookPackageManifest>(hookDir);
+    const packageHooks = trimmedStringArray(manifest?.[MANIFEST_KEY]?.hooks);
 
     if (packageHooks.length > 0) {
       for (const hookPath of packageHooks) {

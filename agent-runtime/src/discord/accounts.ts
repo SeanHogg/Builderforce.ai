@@ -1,5 +1,8 @@
 import { createAccountActionGate } from "../channels/plugins/account-action-gate.js";
-import { createAccountListHelpers } from "../channels/plugins/account-helpers.js";
+import {
+  createAccountConfigHelpers,
+  createAccountListHelpers,
+} from "../channels/plugins/account-helpers.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { DiscordAccountConfig, DiscordActionConfig } from "../config/types.js";
 import { normalizeAccountId } from "../routing/session-key.js";
@@ -18,24 +21,8 @@ const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers("di
 export const listDiscordAccountIds = listAccountIds;
 export const resolveDefaultDiscordAccountId = resolveDefaultAccountId;
 
-function resolveAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): DiscordAccountConfig | undefined {
-  const accounts = cfg.channels?.discord?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  return accounts[accountId] as DiscordAccountConfig | undefined;
-}
-
-function mergeDiscordAccountConfig(cfg: BuilderForceAgentsConfig, accountId: string): DiscordAccountConfig {
-  const { accounts: _ignored, ...base } = (cfg.channels?.discord ?? {}) as DiscordAccountConfig & {
-    accounts?: unknown;
-  };
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-  return { ...base, ...account };
-}
+const { resolveAccountConfig, mergeAccountConfig } =
+  createAccountConfigHelpers<DiscordAccountConfig>("discord");
 
 export function createDiscordActionGate(params: {
   cfg: BuilderForceAgentsConfig;
@@ -54,7 +41,7 @@ export function resolveDiscordAccount(params: {
 }): ResolvedDiscordAccount {
   const accountId = normalizeAccountId(params.accountId);
   const baseEnabled = params.cfg.channels?.discord?.enabled !== false;
-  const merged = mergeDiscordAccountConfig(params.cfg, accountId);
+  const merged = mergeAccountConfig(params.cfg, accountId);
   const accountEnabled = merged.enabled !== false;
   const enabled = baseEnabled && accountEnabled;
   const tokenResolution = resolveDiscordToken(params.cfg, { accountId });

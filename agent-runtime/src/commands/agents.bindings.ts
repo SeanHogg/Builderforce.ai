@@ -89,7 +89,11 @@ export function applyAgentBindings(
   };
 }
 
-function resolveDefaultAccountId(cfg: BuilderForceAgentsConfig, provider: ChannelId): string {
+/** The account a binding without an account id refers to on this channel. */
+export function resolveBindingDefaultAccountId(
+  cfg: BuilderForceAgentsConfig,
+  provider: ChannelId,
+): string {
   const plugin = getChannelPlugin(provider);
   if (!plugin) {
     return DEFAULT_ACCOUNT_ID;
@@ -113,7 +117,7 @@ export function buildChannelBindings(params: {
     } else {
       const plugin = getChannelPlugin(channel);
       if (plugin?.meta.forceAccountBinding) {
-        match.accountId = resolveDefaultAccountId(params.config, channel);
+        match.accountId = resolveBindingDefaultAccountId(params.config, channel);
       }
     }
     bindings.push({ agentId, match });
@@ -149,7 +153,7 @@ export function parseBindingSpecs(params: {
     if (!accountId) {
       const plugin = getChannelPlugin(channel);
       if (plugin?.meta.forceAccountBinding) {
-        accountId = resolveDefaultAccountId(params.config, channel);
+        accountId = resolveBindingDefaultAccountId(params.config, channel);
       }
     }
     const match: AgentBinding["match"] = { channel };

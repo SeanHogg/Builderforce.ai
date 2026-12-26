@@ -1,11 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  createAsyncLock,
-  pruneExpiredPending,
-  readJsonFile,
-  resolvePairingPaths,
-  writeJsonAtomic,
-} from "./pairing-files.js";
+import { createPairingStateStore } from "./pairing-state.js";
 import { generatePairingToken, verifyPairingToken } from "./pairing-token.js";
 
 export type NodePairingPendingRequest = {
@@ -52,36 +46,13 @@ export type NodePairingList = {
   paired: NodePairingPairedNode[];
 };
 
-type NodePairingStateFile = {
-  pendingById: Record<string, NodePairingPendingRequest>;
-  pairedByNodeId: Record<string, NodePairingPairedNode>;
-};
+const { withLock, loadState, persistState, listPairing } = createPairingStateStore<
+  NodePairingPendingRequest,
+  NodePairingPairedNode
+>("nodes");
 
-const PENDING_TTL_MS = 5 * 60 * 1000;
-
-const withLock = createAsyncLock();
-
-async function loadState(baseDir?: string): Promise<NodePairingStateFile> {
-  const { pendingPath, pairedPath } = resolvePairingPaths(baseDir, "nodes");
-  const [pending, paired] = await Promise.all([
-    readJsonFile<Record<string, NodePairingPendingRequest>>(pendingPath),
-    readJsonFile<Record<string, NodePairingPairedNode>>(pairedPath),
-  ]);
-  const state: NodePairingStateFile = {
-    pendingById: pending ?? {},
-    pairedByNodeId: paired ?? {},
-  };
-  pruneExpiredPending(state.pendingById, Date.now(), PENDING_TTL_MS);
-  return state;
-}
-
-async function persistState(state: NodePairingStateFile, baseDir?: string) {
-  const { pendingPath, pairedPath } = resolvePairingPaths(baseDir, "nodes");
-  await Promise.all([
-    writeJsonAtomic(pendingPath, state.pendingById),
-    writeJsonAtomic(pairedPath, state.pairedByNodeId),
-  ]);
-}
+/** Pending requests and paired nodes, newest first. */
+export const listNodePairing: (baseDir?: string) => Promise<NodePairingList> = listPairing;
 
 function normalizeNodeId(nodeId: string) {
   return nodeId.trim();
@@ -91,21 +62,12 @@ function newToken() {
   return generatePairingToken();
 }
 
-export async function listNodePairing(baseDir?: string): Promise<NodePairingList> {
-  const state = await loadState(baseDir);
-  const pending = Object.values(state.pendingById).toSorted((a, b) => b.ts - a.ts);
-  const paired = Object.values(state.pairedByNodeId).toSorted(
-    (a, b) => b.approvedAtMs - a.approvedAtMs,
-  );
-  return { pending, paired };
-}
-
 export async function getPairedNode(
   nodeId: string,
   baseDir?: string,
 ): Promise<NodePairingPairedNode | null> {
   const state = await loadState(baseDir);
-  return state.pairedByNodeId[normalizeNodeId(nodeId)] ?? null;
+  return state.pairedById[normalizeNodeId(nodeId)] ?? null;
 }
 
 export async function requestNodePairing(
@@ -128,7 +90,7 @@ export async function requestNodePairing(
       return { status: "pending", request: existing, created: false };
     }
 
-    const isRepair = Boolean(state.pairedByNodeId[nodeId]);
+    const isRepair = Boolean(state.pairedById[nodeId]);
     const request: NodePairingPendingRequest = {
       requestId: randomUUID(),
       nodeId,
@@ -165,7 +127,7 @@ export async function approveNodePairing(
     }
 
     const now = Date.now();
-    const existing = state.pairedByNodeId[pending.nodeId];
+    const existing = state.pairedById[pending.nodeId];
     const node: NodePairingPairedNode = {
       nodeId: pending.nodeId,
       token: newToken(),
@@ -185,7 +147,7 @@ export async function approveNodePairing(
     };
 
     delete state.pendingById[requestId];
-    state.pairedByNodeId[pending.nodeId] = node;
+    state.pairedById[pending.nodeId] = node;
     await persistState(state, baseDir);
     return { requestId, node };
   });
@@ -214,7 +176,7 @@ export async function verifyNodeToken(
 ): Promise<{ ok: boolean; node?: NodePairingPairedNode }> {
   const state = await loadState(baseDir);
   const normalized = normalizeNodeId(nodeId);
-  const node = state.pairedByNodeId[normalized];
+  const node = state.pairedById[normalized];
   if (!node) {
     return { ok: false };
   }
@@ -229,7 +191,7 @@ export async function updatePairedNodeMetadata(
   await withLock(async () => {
     const state = await loadState(baseDir);
     const normalized = normalizeNodeId(nodeId);
-    const existing = state.pairedByNodeId[normalized];
+    const existing = state.pairedById[normalized];
     if (!existing) {
       return;
     }
@@ -251,7 +213,7 @@ export async function updatePairedNodeMetadata(
       lastConnectedAtMs: patch.lastConnectedAtMs ?? existing.lastConnectedAtMs,
     };
 
-    state.pairedByNodeId[normalized] = next;
+    state.pairedById[normalized] = next;
     await persistState(state, baseDir);
   });
 }
@@ -264,7 +226,7 @@ export async function renamePairedNode(
   return await withLock(async () => {
     const state = await loadState(baseDir);
     const normalized = normalizeNodeId(nodeId);
-    const existing = state.pairedByNodeId[normalized];
+    const existing = state.pairedById[normalized];
     if (!existing) {
       return null;
     }
@@ -273,7 +235,7 @@ export async function renamePairedNode(
       throw new Error("displayName required");
     }
     const next: NodePairingPairedNode = { ...existing, displayName: trimmed };
-    state.pairedByNodeId[normalized] = next;
+    state.pairedById[normalized] = next;
     await persistState(state, baseDir);
     return next;
   });

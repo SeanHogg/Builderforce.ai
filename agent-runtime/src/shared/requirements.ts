@@ -36,6 +36,15 @@ type RequirementsEvaluationRemoteContext = {
   remotePlatforms?: string[];
 };
 
+/** One-line summary of unmet requirements, such as `bins: git, gh; env: TOKEN`; empty when all are met. */
+export function formatMissingRequirements(missing: Requirements): string {
+  const kinds = ["bins", "anyBins", "env", "config", "os"] as const;
+  return kinds
+    .filter((kind) => missing[kind].length > 0)
+    .map((kind) => `${kind}: ${missing[kind].join(", ")}`)
+    .join("; ");
+}
+
 export function resolveMissingBins(params: {
   required: string[];
   hasLocalBin: (bin: string) => boolean;

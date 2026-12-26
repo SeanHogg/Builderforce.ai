@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { shortenToOneLine } from "../../shared/truncate-text.js";
 
 export async function readFileTailLines(filePath: string, maxLines: number): Promise<string[]> {
   const raw = await fs.readFile(filePath, "utf8").catch(() => "");
@@ -15,14 +16,6 @@ function countMatches(haystack: string, needle: string): number {
     return 0;
   }
   return haystack.split(needle).length - 1;
-}
-
-function shorten(message: string, maxLen: number): string {
-  const cleaned = message.replace(/\s+/g, " ").trim();
-  if (cleaned.length <= maxLen) {
-    return cleaned;
-  }
-  return `${cleaned.slice(0, Math.max(0, maxLen - 1))}…`;
 }
 
 function normalizeGwsLine(line: string): string {
@@ -119,7 +112,7 @@ export function summarizeLogTail(rawLines: string[], opts?: { maxLines?: number 
         const msgShort = msg
           ? msg.toLowerCase().includes("signing in again")
             ? "re-auth required"
-            : shorten(msg, 52)
+            : shortenToOneLine(msg, 52)
           : null;
         const base = `[${tag}] token refresh ${status}${code ? ` ${code}` : ""}${msgShort ? ` · ${msgShort}` : ""}`;
         addGroup(`token:${tag}:${status}:${code ?? ""}:${msgShort ?? ""}`, base);

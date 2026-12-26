@@ -263,21 +263,36 @@ function resolveVerificationEndpoint(params: {
   return endpointUrl.href;
 }
 
-async function requestVerification(params: {
-  endpoint: string;
-  headers: Record<string, string>;
-  body: Record<string, unknown>;
-}): Promise<VerificationResult> {
+const VERIFICATION_PROBES = {
+  openai: { endpointPath: "chat/completions", buildHeaders: buildOpenAiHeaders, maxTokens: 5 },
+  anthropic: { endpointPath: "messages", buildHeaders: buildAnthropicHeaders, maxTokens: 16 },
+} as const;
+
+async function requestVerification(
+  compatibility: CustomApiCompatibility,
+  params: { baseUrl: string; apiKey: string; modelId: string },
+): Promise<VerificationResult> {
+  const probe = VERIFICATION_PROBES[compatibility];
+  const endpoint = resolveVerificationEndpoint({
+    baseUrl: params.baseUrl,
+    modelId: params.modelId,
+    endpointPath: probe.endpointPath,
+  });
+  const headers = probe.buildHeaders(params.apiKey);
   try {
     const res = await fetchWithTimeout(
-      params.endpoint,
+      endpoint,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...params.headers,
+          ...headers,
         },
-        body: JSON.stringify(params.body),
+        body: JSON.stringify({
+          model: params.modelId,
+          max_tokens: probe.maxTokens,
+          messages: [{ role: "user", content: "Hi" }],
+        }),
       },
       VERIFY_TIMEOUT_MS,
     );
@@ -285,48 +300,6 @@ async function requestVerification(params: {
   } catch (error) {
     return { ok: false, error };
   }
-}
-
-async function requestOpenAiVerification(params: {
-  baseUrl: string;
-  apiKey: string;
-  modelId: string;
-}): Promise<VerificationResult> {
-  const endpoint = resolveVerificationEndpoint({
-    baseUrl: params.baseUrl,
-    modelId: params.modelId,
-    endpointPath: "chat/completions",
-  });
-  return await requestVerification({
-    endpoint,
-    headers: buildOpenAiHeaders(params.apiKey),
-    body: {
-      model: params.modelId,
-      messages: [{ role: "user", content: "Hi" }],
-      max_tokens: 5,
-    },
-  });
-}
-
-async function requestAnthropicVerification(params: {
-  baseUrl: string;
-  apiKey: string;
-  modelId: string;
-}): Promise<VerificationResult> {
-  const endpoint = resolveVerificationEndpoint({
-    baseUrl: params.baseUrl,
-    modelId: params.modelId,
-    endpointPath: "messages",
-  });
-  return await requestVerification({
-    endpoint,
-    headers: buildAnthropicHeaders(params.apiKey),
-    body: {
-      model: params.modelId,
-      max_tokens: 16,
-      messages: [{ role: "user", content: "Hi" }],
-    },
-  });
 }
 
 async function promptBaseUrlAndKey(params: {
@@ -594,13 +567,17 @@ export async function promptCustomApiConfig(params: {
     let verifiedFromProbe = false;
     if (!compatibility) {
       const probeSpinner = prompter.progress("Detecting endpoint type...");
-      const openaiProbe = await requestOpenAiVerification({ baseUrl, apiKey, modelId });
+      const openaiProbe = await requestVerification("openai", { baseUrl, apiKey, modelId });
       if (openaiProbe.ok) {
         probeSpinner.stop("Detected OpenAI-compatible endpoint.");
         compatibility = "openai";
         verifiedFromProbe = true;
       } else {
-        const anthropicProbe = await requestAnthropicVerification({ baseUrl, apiKey, modelId });
+        const anthropicProbe = await requestVerification("anthropic", {
+          baseUrl,
+          apiKey,
+          modelId,
+        });
         if (anthropicProbe.ok) {
           probeSpinner.stop("Detected Anthropic-compatible endpoint.");
           compatibility = "anthropic";
@@ -633,10 +610,7 @@ export async function promptCustomApiConfig(params: {
     }
 
     const verifySpinner = prompter.progress("Verifying...");
-    const result =
-      compatibility === "anthropic"
-        ? await requestAnthropicVerification({ baseUrl, apiKey, modelId })
-        : await requestOpenAiVerification({ baseUrl, apiKey, modelId });
+    const result = await requestVerification(compatibility, { baseUrl, apiKey, modelId });
     if (result.ok) {
       verifySpinner.stop("Verification successful.");
       break;

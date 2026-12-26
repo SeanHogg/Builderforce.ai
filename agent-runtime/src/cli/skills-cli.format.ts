@@ -1,5 +1,6 @@
 import type { SkillStatusEntry, SkillStatusReport } from "../agents/skills-status.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { formatMissingRequirements } from "../shared/requirements.js";
 import { renderTable } from "../terminal/table.js";
 import { theme } from "../terminal/theme.js";
 import { shortenHomePath } from "../utils.js";
@@ -57,26 +58,6 @@ function formatSkillName(skill: SkillStatusEntry): string {
   return `${emoji} ${theme.command(skill.name)}`;
 }
 
-function formatSkillMissingSummary(skill: SkillStatusEntry): string {
-  const missing: string[] = [];
-  if (skill.missing.bins.length > 0) {
-    missing.push(`bins: ${skill.missing.bins.join(", ")}`);
-  }
-  if (skill.missing.anyBins.length > 0) {
-    missing.push(`anyBins: ${skill.missing.anyBins.join(", ")}`);
-  }
-  if (skill.missing.env.length > 0) {
-    missing.push(`env: ${skill.missing.env.join(", ")}`);
-  }
-  if (skill.missing.config.length > 0) {
-    missing.push(`config: ${skill.missing.config.join(", ")}`);
-  }
-  if (skill.missing.os.length > 0) {
-    missing.push(`os: ${skill.missing.os.join(", ")}`);
-  }
-  return missing.join("; ");
-}
-
 export function formatSkillsList(report: SkillStatusReport, opts: SkillsListOptions): string {
   const skills = opts.eligible ? report.skills.filter((s) => s.eligible) : report.skills;
 
@@ -111,7 +92,7 @@ export function formatSkillsList(report: SkillStatusReport, opts: SkillsListOpti
   const eligible = skills.filter((s) => s.eligible);
   const tableWidth = Math.max(60, (process.stdout.columns ?? 120) - 1);
   const rows = skills.map((skill) => {
-    const missing = formatSkillMissingSummary(skill);
+    const missing = formatMissingRequirements(skill.missing);
     return {
       Status: formatSkillStatus(skill),
       Skill: formatSkillName(skill),
@@ -307,7 +288,7 @@ export function formatSkillsCheck(report: SkillStatusReport, opts: SkillsCheckOp
     lines.push(theme.heading("Missing requirements:"));
     for (const skill of missingReqs) {
       const emoji = skill.emoji ?? "📦";
-      const missing = formatSkillMissingSummary(skill);
+      const missing = formatMissingRequirements(skill.missing);
       lines.push(`  ${emoji} ${skill.name} ${theme.muted(`(${missing})`)}`);
     }
   }

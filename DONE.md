@@ -1,3 +1,23 @@
+## ✅ RESOLVED 2026-12-25 — Duplicate implementations outside the native apps: 173 → 0
+
+The "154" in earlier entries was one session's slice. A whole-repo scan at `0db1bc6d5` found 348 duplicate groups: 170 in the Apple apps, 5 in the Android app, 142 in `agent-runtime`, 31 elsewhere. The Apple and Android apps are left as they are (operator decision), so 173 were in scope. The rescan of the finished working tree finds 0 of them; 175 remain, all under `apps/`.
+
+- **How.** Each group now has one implementation, in the package or folder that already owned the concept, and every caller uses it.
+- **Detector.** Snippets that wasm-bindgen generates count as generated code (detector version 21).
+
+Defects the copies were hiding, fixed in the same pass:
+
+- **Pairing.** Concurrent device and node pairing requests no longer lose each other's updates (one write queue per file). A padded device id no longer creates a second record. `qr` accepts a bare `host:port` and refuses malformed addresses or ones that carry credentials.
+- **Voice-call webhooks.** A Plivo field named `constructor`, and non-ASCII Twilio signatures or stream tokens, are rejected instead of returning a 500. Secrets are compared by one function, `safeEqualSecret`.
+- **Chat commands.** `/models` ignores senders who are not authorized, and `/modelsxyz` no longer matches it.
+- **LINE.** A failed push is logged with the server's error text.
+- **Usage and status.** Daily totals include `missingCostEntries`. `status --all` no longer counts shared sessions as an agent's activity.
+- **Channel accounts.** The Feishu peer list no longer shows `*`, a list under `accounts` is ignored, and Matrix ignores an account with an empty key.
+- **VS Code verify.** A file it cannot read is logged instead of treated as absent.
+- **Dead code removed.** voice-call `tts-openai.ts`; Feishu `downloadImageFeishu`, `formatFeishuTarget` and `detectIdType`.
+
+**Checks.** Fresh reviews of every part, with all findings fixed and re-reviewed. Old and new slug, Plivo signing and seeded-random code compared over generated inputs: no differences, except Plivo inputs that used to throw. Duplicate check against `0db1bc6d5`: 172 → 0, touched files 172 → 0, clones 0, unused exports and files 0 (the 173rd group was generated code, which the new detector version skips). Tests were written but not run locally. CI does not run some of these suites (`REL-G029`).
+
 ## ✅ RESOLVED 2026-12-25 — The Agent World on a phone matches the mockup's layout
 
 Live at 360x780 the World was 354px tall, under a three-row toolbar, with the site card and the Brain pill over it. Web canvas only; desktop and VS Code keep their layout.

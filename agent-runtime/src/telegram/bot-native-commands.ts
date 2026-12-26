@@ -14,6 +14,7 @@ import { dispatchReplyWithBufferedBlockDispatcher } from "../auto-reply/reply/pr
 import { listSkillCommandsForAgents } from "../auto-reply/skill-commands.js";
 import { resolveCommandAuthorizedFromAuthorizers } from "../channels/command-gating.js";
 import { createReplyPrefixOptions } from "../channels/reply-prefix.js";
+import { isSenderIdAllowed } from "../channels/sender-id-allowed.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { ChannelGroupPolicy } from "../config/group-policy.js";
 import { resolveMarkdownTableMode } from "../config/markdown-tables.js";
@@ -40,8 +41,9 @@ import {
 import { resolveAgentRoute } from "../routing/resolve-route.js";
 import { resolveThreadSessionKeys } from "../routing/session-key.js";
 import type { RuntimeEnv } from "../runtime.js";
+import { firstDefined } from "../shared/first-defined.js";
 import { withTelegramApiErrorLogging } from "./api-logging.js";
-import { firstDefined, isSenderAllowed, normalizeAllowFromWithStore } from "./bot-access.js";
+import { normalizeAllowFromWithStore } from "./bot-access.js";
 import {
   buildCappedTelegramMenuCommands,
   buildPluginTelegramMenuCommands,
@@ -202,7 +204,6 @@ async function resolveTelegramCommandAuth(params: {
     hasGroupAllowOverride,
     effectiveGroupAllow,
     senderId,
-    senderUsername,
     enforceAllowOverride: requireAuth,
     requireSenderForAllowOverride: true,
   });
@@ -225,7 +226,6 @@ async function resolveTelegramCommandAuth(params: {
     groupConfig,
     effectiveGroupAllow,
     senderId,
-    senderUsername,
     resolveGroupPolicy,
     enforcePolicy: useAccessGroups,
     useTopicAndGroupOverrides: false,
@@ -253,10 +253,10 @@ async function resolveTelegramCommandAuth(params: {
     allowFrom: allowFrom,
     storeAllowFrom,
   });
-  const senderAllowed = isSenderAllowed({
+  const senderAllowed = isSenderIdAllowed({
     allow: dmAllow,
     senderId,
-    senderUsername,
+    allowWhenEmpty: true,
   });
   const commandAuthorized = resolveCommandAuthorizedFromAuthorizers({
     useAccessGroups,

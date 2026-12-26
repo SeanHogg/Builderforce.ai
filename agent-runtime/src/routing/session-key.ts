@@ -80,10 +80,10 @@ export function isValidAgentId(value: string): boolean {
   return VALID_ID_RE.test(value);
 }
 
-export function normalizeAgentId(value: string | undefined | null): string {
+function normalizeIdOr(value: string | undefined | null, fallback: string): string {
   const trimmed = (value ?? "").trim();
   if (!trimmed) {
-    return DEFAULT_AGENT_ID;
+    return fallback;
   }
   // Keep it path-safe + shell-friendly.
   if (VALID_ID_RE.test(trimmed)) {
@@ -96,44 +96,16 @@ export function normalizeAgentId(value: string | undefined | null): string {
       .replace(INVALID_CHARS_RE, "-")
       .replace(LEADING_DASH_RE, "")
       .replace(TRAILING_DASH_RE, "")
-      .slice(0, 64) || DEFAULT_AGENT_ID
+      .slice(0, 64) || fallback
   );
 }
 
-export function sanitizeAgentId(value: string | undefined | null): string {
-  const trimmed = (value ?? "").trim();
-  if (!trimmed) {
-    return DEFAULT_AGENT_ID;
-  }
-  if (VALID_ID_RE.test(trimmed)) {
-    return trimmed.toLowerCase();
-  }
-  return (
-    trimmed
-      .toLowerCase()
-      .replace(INVALID_CHARS_RE, "-")
-      .replace(LEADING_DASH_RE, "")
-      .replace(TRAILING_DASH_RE, "")
-      .slice(0, 64) || DEFAULT_AGENT_ID
-  );
+export function normalizeAgentId(value: string | undefined | null): string {
+  return normalizeIdOr(value, DEFAULT_AGENT_ID);
 }
 
 export function normalizeAccountId(value: string | undefined | null): string {
-  const trimmed = (value ?? "").trim();
-  if (!trimmed) {
-    return DEFAULT_ACCOUNT_ID;
-  }
-  if (VALID_ID_RE.test(trimmed)) {
-    return trimmed.toLowerCase();
-  }
-  return (
-    trimmed
-      .toLowerCase()
-      .replace(INVALID_CHARS_RE, "-")
-      .replace(LEADING_DASH_RE, "")
-      .replace(TRAILING_DASH_RE, "")
-      .slice(0, 64) || DEFAULT_ACCOUNT_ID
-  );
+  return normalizeIdOr(value, DEFAULT_ACCOUNT_ID);
 }
 
 export function buildAgentMainSessionKey(params: {
@@ -257,12 +229,14 @@ export function resolveThreadSessionKeys(params: {
   threadId?: string | null;
   parentSessionKey?: string;
   useSuffix?: boolean;
+  /** Set for channels whose thread ids are case-sensitive; ids are lowercased by default. */
+  preserveThreadIdCase?: boolean;
 }): { sessionKey: string; parentSessionKey?: string } {
   const threadId = (params.threadId ?? "").trim();
   if (!threadId) {
     return { sessionKey: params.baseSessionKey, parentSessionKey: undefined };
   }
-  const normalizedThreadId = threadId.toLowerCase();
+  const normalizedThreadId = params.preserveThreadIdCase ? threadId : threadId.toLowerCase();
   const useSuffix = params.useSuffix ?? true;
   const sessionKey = useSuffix
     ? `${params.baseSessionKey}:thread:${normalizedThreadId}`

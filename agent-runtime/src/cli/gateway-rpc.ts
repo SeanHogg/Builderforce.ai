@@ -1,15 +1,8 @@
 import type { Command } from "commander";
-import { callGateway } from "../gateway/call.js";
-import { GATEWAY_CLIENT_MODES, GATEWAY_CLIENT_NAMES } from "../utils/message-channel.js";
-import { withProgress } from "./progress.js";
+import { createGatewayCaller, type GatewayCallerOpts } from "./gateway-caller.js";
 
-export type GatewayRpcOpts = {
-  url?: string;
-  token?: string;
-  timeout?: string;
-  expectFinal?: boolean;
-  json?: boolean;
-};
+/** What the commands using `addGatewayClientOptions` parse; they have no `--password` option. */
+export type GatewayRpcOpts = Omit<GatewayCallerOpts, "password">;
 
 export function addGatewayClientOptions(cmd: Command) {
   return cmd
@@ -19,29 +12,4 @@ export function addGatewayClientOptions(cmd: Command) {
     .option("--expect-final", "Wait for final response (agent)", false);
 }
 
-export async function callGatewayFromCli(
-  method: string,
-  opts: GatewayRpcOpts,
-  params?: unknown,
-  extra?: { expectFinal?: boolean; progress?: boolean },
-) {
-  const showProgress = extra?.progress ?? opts.json !== true;
-  return await withProgress(
-    {
-      label: `Gateway ${method}`,
-      indeterminate: true,
-      enabled: showProgress,
-    },
-    async () =>
-      await callGateway({
-        url: opts.url,
-        token: opts.token,
-        method,
-        params,
-        expectFinal: extra?.expectFinal ?? Boolean(opts.expectFinal),
-        timeoutMs: Number(opts.timeout ?? 10_000),
-        clientName: GATEWAY_CLIENT_NAMES.CLI,
-        mode: GATEWAY_CLIENT_MODES.CLI,
-      }),
-  );
-}
+export const callGatewayFromCli = createGatewayCaller("Gateway");

@@ -181,3 +181,4 @@ export * from './adTargetingDimensions.js';
 export * from './startupListing.js';
 export * from './deviceClients.js';
 export * from './workflowNodeKinds.js';
+export * from './brandColour.js';

@@ -1,4 +1,8 @@
 import type { BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
+import {
+  DEFAULT_ACCOUNT_ID,
+  pickDefaultAccountId,
+} from "@seanhogg/builderforce-agents/plugin-sdk/account-id";
 import type { NostrProfile } from "./config-schema.js";
 import { getPublicKeyFromPrivate } from "./nostr-bus.js";
 import { DEFAULT_RELAYS } from "./nostr-bus.js";
@@ -25,8 +29,6 @@ export interface ResolvedNostrAccount {
   config: NostrAccountConfig;
 }
 
-const DEFAULT_ACCOUNT_ID = "default";
-
 /**
  * List all configured Nostr account IDs
  */
@@ -47,11 +49,7 @@ export function listNostrAccountIds(cfg: BuilderForceAgentsConfig): string[] {
  * Get the default account ID
  */
 export function resolveDefaultNostrAccountId(cfg: BuilderForceAgentsConfig): string {
-  const ids = listNostrAccountIds(cfg);
-  if (ids.includes(DEFAULT_ACCOUNT_ID)) {
-    return DEFAULT_ACCOUNT_ID;
-  }
-  return ids[0] ?? DEFAULT_ACCOUNT_ID;
+  return pickDefaultAccountId(listNostrAccountIds(cfg));
 }
 
 /**

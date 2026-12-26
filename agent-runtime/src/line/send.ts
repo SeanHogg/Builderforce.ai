@@ -11,7 +11,6 @@ type Message = messagingApi.Message;
 type TextMessage = messagingApi.TextMessage;
 type ImageMessage = messagingApi.ImageMessage;
 type LocationMessage = messagingApi.LocationMessage;
-type FlexMessage = messagingApi.FlexMessage;
 type FlexContainer = messagingApi.FlexContainer;
 type TemplateMessage = messagingApi.TemplateMessage;
 type QuickReply = messagingApi.QuickReply;
@@ -31,6 +30,8 @@ interface LineSendOpts {
   mediaUrl?: string;
   replyToken?: string;
 }
+
+type LinePushOpts = Pick<LineSendOpts, "channelAccessToken" | "accountId" | "verbose">;
 
 function normalizeTarget(to: string): string {
   const trimmed = to.trim();
@@ -131,18 +132,7 @@ export async function sendMessageLine(
   text: string,
   opts: LineSendOpts = {},
 ): Promise<LineSendResult> {
-  const cfg = loadConfig();
-  const account = resolveLineAccount({
-    cfg,
-    accountId: opts.accountId,
-  });
-  const token = resolveLineChannelAccessToken(opts.channelAccessToken, account);
-  const chatId = normalizeTarget(to);
-
-  const client = new messagingApi.MessagingApiClient({
-    channelAccessToken: token,
-  });
-
+  const context = createLinePushContext(to, opts);
   const messages: Message[] = [];
 
   // Add media if provided
@@ -161,47 +151,13 @@ export async function sendMessageLine(
 
   // Use reply if we have a reply token, otherwise push
   if (opts.replyToken) {
-    await client.replyMessage({
-      replyToken: opts.replyToken,
-      messages,
-    });
-
-    recordChannelActivity({
-      channel: "line",
-      accountId: account.accountId,
-      direction: "outbound",
-    });
-
-    if (opts.verbose) {
-      logVerbose(`line: replied to ${chatId}`);
-    }
-
-    return {
-      messageId: "reply",
-      chatId,
-    };
+    const { chatId } = context;
+    await replyAndRecord(context, opts.replyToken, messages, opts, `replied to ${chatId}`);
+    return { messageId: "reply", chatId };
   }
 
   // Push message (for proactive messaging)
-  await client.pushMessage({
-    to: chatId,
-    messages,
-  });
-
-  recordChannelActivity({
-    channel: "line",
-    accountId: account.accountId,
-    direction: "outbound",
-  });
-
-  if (opts.verbose) {
-    logVerbose(`line: pushed message to ${chatId}`);
-  }
-
-  return {
-    messageId: "push",
-    chatId,
-  };
+  return await pushAndRecord(context, messages, opts, "message");
 }
 
 export async function pushMessageLine(
@@ -216,61 +172,72 @@ export async function pushMessageLine(
 export async function replyMessageLine(
   replyToken: string,
   messages: Message[],
-  opts: { channelAccessToken?: string; accountId?: string; verbose?: boolean } = {},
+  opts: LinePushOpts = {},
 ): Promise<void> {
-  const { account, client } = createLineMessagingClient(opts);
-
-  await client.replyMessage({
+  await replyAndRecord(
+    createLineMessagingClient(opts),
     replyToken,
     messages,
-  });
+    opts,
+    `replied with ${messages.length} messages`,
+  );
+}
 
+function recordSent(accountId: string, opts: LinePushOpts, summary: string): void {
   recordChannelActivity({
     channel: "line",
-    accountId: account.accountId,
+    accountId,
     direction: "outbound",
   });
 
   if (opts.verbose) {
-    logVerbose(`line: replied with ${messages.length} messages`);
+    logVerbose(`line: ${summary}`);
   }
 }
 
-export async function pushMessagesLine(
-  to: string,
+async function replyAndRecord(
+  { account, client }: ReturnType<typeof createLineMessagingClient>,
+  replyToken: string,
   messages: Message[],
-  opts: { channelAccessToken?: string; accountId?: string; verbose?: boolean } = {},
+  opts: LinePushOpts,
+  summary: string,
+): Promise<void> {
+  await client.replyMessage({ replyToken, messages });
+  recordSent(account.accountId, opts, summary);
+}
+
+/** Pushes messages and records the outbound activity; `kind` names them in the success and error logs. */
+async function pushAndRecord(
+  { account, client, chatId }: ReturnType<typeof createLinePushContext>,
+  messages: Message[],
+  opts: LinePushOpts,
+  kind: string,
+  sentLabel = kind,
 ): Promise<LineSendResult> {
-  if (messages.length === 0) {
-    throw new Error("Message must be non-empty for LINE sends");
+  try {
+    await client.pushMessage({ to: chatId, messages });
+  } catch (err) {
+    logLineHttpError(err, `push ${kind}`);
+    throw err;
   }
-
-  const { account, client, chatId } = createLinePushContext(to, opts);
-
-  await client
-    .pushMessage({
-      to: chatId,
-      messages,
-    })
-    .catch((err) => {
-      logLineHttpError(err, "push message");
-      throw err;
-    });
-
-  recordChannelActivity({
-    channel: "line",
-    accountId: account.accountId,
-    direction: "outbound",
-  });
-
-  if (opts.verbose) {
-    logVerbose(`line: pushed ${messages.length} messages to ${chatId}`);
-  }
+  recordSent(account.accountId, opts, `pushed ${sentLabel} to ${chatId}`);
 
   return {
     messageId: "push",
     chatId,
   };
+}
+
+export async function pushMessagesLine(
+  to: string,
+  messages: Message[],
+  opts: LinePushOpts = {},
+): Promise<LineSendResult> {
+  if (messages.length === 0) {
+    throw new Error("Message must be non-empty for LINE sends");
+  }
+  const context = createLinePushContext(to, opts);
+  return await pushAndRecord(context, messages, opts, "message", `${messages.length} messages`);
 }
 
 export function createFlexMessage(
@@ -291,31 +258,10 @@ export async function pushImageMessage(
   to: string,
   originalContentUrl: string,
   previewImageUrl?: string,
-  opts: { channelAccessToken?: string; accountId?: string; verbose?: boolean } = {},
+  opts: LinePushOpts = {},
 ): Promise<LineSendResult> {
-  const { account, client, chatId } = createLinePushContext(to, opts);
-
-  const imageMessage = createImageMessage(originalContentUrl, previewImageUrl);
-
-  await client.pushMessage({
-    to: chatId,
-    messages: [imageMessage],
-  });
-
-  recordChannelActivity({
-    channel: "line",
-    accountId: account.accountId,
-    direction: "outbound",
-  });
-
-  if (opts.verbose) {
-    logVerbose(`line: pushed image to ${chatId}`);
-  }
-
-  return {
-    messageId: "push",
-    chatId,
-  };
+  const message = createImageMessage(originalContentUrl, previewImageUrl);
+  return await pushAndRecord(createLinePushContext(to, opts), [message], opts, "image");
 }
 
 /**
@@ -329,31 +275,10 @@ export async function pushLocationMessage(
     latitude: number;
     longitude: number;
   },
-  opts: { channelAccessToken?: string; accountId?: string; verbose?: boolean } = {},
+  opts: LinePushOpts = {},
 ): Promise<LineSendResult> {
-  const { account, client, chatId } = createLinePushContext(to, opts);
-
-  const locationMessage = createLocationMessage(location);
-
-  await client.pushMessage({
-    to: chatId,
-    messages: [locationMessage],
-  });
-
-  recordChannelActivity({
-    channel: "line",
-    accountId: account.accountId,
-    direction: "outbound",
-  });
-
-  if (opts.verbose) {
-    logVerbose(`line: pushed location to ${chatId}`);
-  }
-
-  return {
-    messageId: "push",
-    chatId,
-  };
+  const message = createLocationMessage(location);
+  return await pushAndRecord(createLinePushContext(to, opts), [message], opts, "location");
 }
 
 /**
@@ -363,40 +288,10 @@ export async function pushFlexMessage(
   to: string,
   altText: string,
   contents: FlexContainer,
-  opts: { channelAccessToken?: string; accountId?: string; verbose?: boolean } = {},
+  opts: LinePushOpts = {},
 ): Promise<LineSendResult> {
-  const { account, client, chatId } = createLinePushContext(to, opts);
-
-  const flexMessage: FlexMessage = {
-    type: "flex",
-    altText: altText.slice(0, 400), // LINE limit
-    contents,
-  };
-
-  await client
-    .pushMessage({
-      to: chatId,
-      messages: [flexMessage],
-    })
-    .catch((err) => {
-      logLineHttpError(err, "push flex message");
-      throw err;
-    });
-
-  recordChannelActivity({
-    channel: "line",
-    accountId: account.accountId,
-    direction: "outbound",
-  });
-
-  if (opts.verbose) {
-    logVerbose(`line: pushed flex message to ${chatId}`);
-  }
-
-  return {
-    messageId: "push",
-    chatId,
-  };
+  const message = createFlexMessage(altText.slice(0, 400), contents); // LINE limit
+  return await pushAndRecord(createLinePushContext(to, opts), [message], opts, "flex message");
 }
 
 /**
@@ -405,29 +300,9 @@ export async function pushFlexMessage(
 export async function pushTemplateMessage(
   to: string,
   template: TemplateMessage,
-  opts: { channelAccessToken?: string; accountId?: string; verbose?: boolean } = {},
+  opts: LinePushOpts = {},
 ): Promise<LineSendResult> {
-  const { account, client, chatId } = createLinePushContext(to, opts);
-
-  await client.pushMessage({
-    to: chatId,
-    messages: [template],
-  });
-
-  recordChannelActivity({
-    channel: "line",
-    accountId: account.accountId,
-    direction: "outbound",
-  });
-
-  if (opts.verbose) {
-    logVerbose(`line: pushed template message to ${chatId}`);
-  }
-
-  return {
-    messageId: "push",
-    chatId,
-  };
+  return await pushAndRecord(createLinePushContext(to, opts), [template], opts, "template message");
 }
 
 /**
@@ -437,31 +312,11 @@ export async function pushTextMessageWithQuickReplies(
   to: string,
   text: string,
   quickReplyLabels: string[],
-  opts: { channelAccessToken?: string; accountId?: string; verbose?: boolean } = {},
+  opts: LinePushOpts = {},
 ): Promise<LineSendResult> {
-  const { account, client, chatId } = createLinePushContext(to, opts);
-
   const message = createTextMessageWithQuickReplies(text, quickReplyLabels);
-
-  await client.pushMessage({
-    to: chatId,
-    messages: [message],
-  });
-
-  recordChannelActivity({
-    channel: "line",
-    accountId: account.accountId,
-    direction: "outbound",
-  });
-
-  if (opts.verbose) {
-    logVerbose(`line: pushed message with quick replies to ${chatId}`);
-  }
-
-  return {
-    messageId: "push",
-    chatId,
-  };
+  const context = createLinePushContext(to, opts);
+  return await pushAndRecord(context, [message], opts, "message with quick replies");
 }
 
 /**

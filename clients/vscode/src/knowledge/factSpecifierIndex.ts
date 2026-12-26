@@ -70,17 +70,19 @@ export class SpecifierIndex {
 
   /** Indexes the imports of `path`'s RESOLVED facts. */
   add(path: string, facts: FileFacts): void {
-    for (const i of facts.imports) {
-      if (i.resolved === undefined) addTo(this.unresolved, specifierGroupKey(path, i.specifier), path);
-      else addTo(this.byTargetStem, stemOf(i.resolved), path);
-    }
+    this.eachImport(path, facts, addTo);
   }
 
   /** Drops what {@link add} indexed for these same RESOLVED facts. */
   remove(path: string, facts: FileFacts): void {
+    this.eachImport(path, facts, deleteFrom);
+  }
+
+  /** Where each import of `path` is indexed: an unresolved one by its specifier group, a resolved one by its target's stem. */
+  private eachImport(path: string, facts: FileFacts, change: typeof addTo): void {
     for (const i of facts.imports) {
-      if (i.resolved === undefined) deleteFrom(this.unresolved, specifierGroupKey(path, i.specifier), path);
-      else deleteFrom(this.byTargetStem, stemOf(i.resolved), path);
+      if (i.resolved === undefined) change(this.unresolved, specifierGroupKey(path, i.specifier), path);
+      else change(this.byTargetStem, stemOf(i.resolved), path);
     }
   }
 

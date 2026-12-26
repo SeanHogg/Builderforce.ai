@@ -28,8 +28,16 @@ export class Lru<T> {
         return [...this.entries];
     }
 
+    get size(): number {
+        return this.entries.size;
+    }
+
     delete(key: string): boolean {
         return this.entries.delete(key);
+    }
+
+    clear(): void {
+        this.entries.clear();
     }
 
     dropPrefix(prefix: string): void {

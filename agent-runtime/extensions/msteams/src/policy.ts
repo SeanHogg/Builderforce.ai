@@ -1,7 +1,6 @@
 import type {
   AllowlistMatch,
   ChannelGroupContext,
-  GroupPolicy,
   GroupToolPolicyConfig,
   MSTeamsChannelConfig,
   MSTeamsConfig,
@@ -240,18 +239,4 @@ export function resolveMSTeamsReplyPolicy(params: {
   return { requireMention, replyStyle };
 }
 
-export function isMSTeamsGroupAllowed(params: {
-  groupPolicy: GroupPolicy;
-  allowFrom: Array<string | number>;
-  senderId: string;
-  senderName?: string | null;
-}): boolean {
-  const { groupPolicy } = params;
-  if (groupPolicy === "disabled") {
-    return false;
-  }
-  if (groupPolicy === "open") {
-    return true;
-  }
-  return resolveMSTeamsAllowlistMatch(params).allowed;
-}
+export { isAllowedByGroupPolicy as isMSTeamsGroupAllowed } from "@seanhogg/builderforce-agents/plugin-sdk";

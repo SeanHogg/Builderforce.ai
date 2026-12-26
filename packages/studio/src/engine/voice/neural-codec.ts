@@ -18,12 +18,12 @@
  * degradation — fewer quantizers = coarser audio, never broken.
  */
 
+import { mulberry32 } from '@builderforce/code/hash';
 import {
   cosineSimilarity,
   defaultMelConfig,
   melToWaveform,
   melSpectrogram,
-  mulberry32,
   type MelConfig,
   type MelSpectrogram,
 } from './audio-frames';

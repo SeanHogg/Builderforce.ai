@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { safeEqualSecret } from "@seanhogg/builderforce-agents/plugin-sdk";
 import type { WebhookContext } from "./types.js";
 
 /**
@@ -38,23 +39,7 @@ export function validateTwilioSignature(
     .digest("base64");
 
   // Use timing-safe comparison to prevent timing attacks
-  return timingSafeEqual(signature, expectedSignature);
-}
-
-/**
- * Timing-safe string comparison to prevent timing attacks.
- */
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    // Still do comparison to maintain constant time
-    const dummy = Buffer.from(a);
-    crypto.timingSafeEqual(dummy, dummy);
-    return false;
-  }
-
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  return crypto.timingSafeEqual(bufA, bufB);
+  return safeEqualSecret(signature, expectedSignature);
 }
 
 /**
@@ -545,15 +530,6 @@ function getBaseUrlNoQuery(url: string): string {
   return `${u.protocol}//${u.host}${u.pathname}`;
 }
 
-function timingSafeEqualString(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    const dummy = Buffer.from(a);
-    crypto.timingSafeEqual(dummy, dummy);
-    return false;
-  }
-  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-}
-
 function validatePlivoV2Signature(params: {
   authToken: string;
   signature: string;
@@ -567,42 +543,37 @@ function validatePlivoV2Signature(params: {
     .digest("base64");
   const expected = normalizeSignatureBase64(digest);
   const provided = normalizeSignatureBase64(params.signature);
-  return timingSafeEqualString(expected, provided);
+  return safeEqualSecret(provided, expected);
 }
 
-type PlivoParamMap = Record<string, string[]>;
+/** A Map, not an object: keys come from the request, and `constructor` or `__proto__` must be plain keys. */
+type PlivoParamMap = Map<string, string[]>;
 
 function toParamMapFromSearchParams(sp: URLSearchParams): PlivoParamMap {
-  const map: PlivoParamMap = {};
+  const map: PlivoParamMap = new Map();
   for (const [key, value] of sp.entries()) {
-    if (!map[key]) {
-      map[key] = [];
+    const values = map.get(key);
+    if (values) {
+      values.push(value);
+    } else {
+      map.set(key, [value]);
     }
-    map[key].push(value);
   }
   return map;
 }
 
-function sortedQueryString(params: PlivoParamMap): string {
+/** Every key/value pair, sorted by key then value: `k=v&k=v` for the query, `kvkv` for POST params. */
+function joinSortedParams(
+  params: PlivoParamMap,
+  separators: { keyValue: string; pair: string },
+): string {
   const parts: string[] = [];
-  for (const key of Object.keys(params).toSorted()) {
-    const values = [...params[key]].toSorted();
-    for (const value of values) {
-      parts.push(`${key}=${value}`);
+  for (const key of [...params.keys()].toSorted()) {
+    for (const value of (params.get(key) ?? []).toSorted()) {
+      parts.push(`${key}${separators.keyValue}${value}`);
     }
   }
-  return parts.join("&");
-}
-
-function sortedParamsString(params: PlivoParamMap): string {
-  const parts: string[] = [];
-  for (const key of Object.keys(params).toSorted()) {
-    const values = [...params[key]].toSorted();
-    for (const value of values) {
-      parts.push(`${key}${value}`);
-    }
-  }
-  return parts.join("");
+  return parts.join(separators.pair);
 }
 
 function constructPlivoV3BaseUrl(params: {
@@ -610,12 +581,12 @@ function constructPlivoV3BaseUrl(params: {
   url: string;
   postParams: PlivoParamMap;
 }): string {
-  const hasPostParams = Object.keys(params.postParams).length > 0;
+  const hasPostParams = params.postParams.size > 0;
   const u = new URL(params.url);
   const baseNoQuery = `${u.protocol}//${u.host}${u.pathname}`;
 
   const queryMap = toParamMapFromSearchParams(u.searchParams);
-  const queryString = sortedQueryString(queryMap);
+  const queryString = joinSortedParams(queryMap, { keyValue: "=", pair: "&" });
 
   // In the Plivo V3 algorithm, the query portion is always sorted, and if we
   // have POST params we add a '.' separator after the query string.
@@ -631,7 +602,7 @@ function constructPlivoV3BaseUrl(params: {
     return baseUrl;
   }
 
-  return baseUrl + sortedParamsString(params.postParams);
+  return baseUrl + joinSortedParams(params.postParams, { keyValue: "", pair: "" });
 }
 
 function validatePlivoV3Signature(params: {
@@ -660,7 +631,7 @@ function validatePlivoV3Signature(params: {
     .map((s) => normalizeSignatureBase64(s));
 
   for (const sig of provided) {
-    if (timingSafeEqualString(expected, sig)) {
+    if (safeEqualSecret(sig, expected)) {
       return true;
     }
   }

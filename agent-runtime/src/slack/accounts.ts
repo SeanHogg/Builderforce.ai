@@ -1,5 +1,8 @@
 import { normalizeChatType } from "../channels/chat-type.js";
-import { createAccountListHelpers } from "../channels/plugins/account-helpers.js";
+import {
+  createAccountConfigHelpers,
+  createAccountListHelpers,
+} from "../channels/plugins/account-helpers.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { SlackAccountConfig } from "../config/types.js";
 import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "../routing/session-key.js";
@@ -33,24 +36,7 @@ const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers("sl
 export const listSlackAccountIds = listAccountIds;
 export const resolveDefaultSlackAccountId = resolveDefaultAccountId;
 
-function resolveAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): SlackAccountConfig | undefined {
-  const accounts = cfg.channels?.slack?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  return accounts[accountId] as SlackAccountConfig | undefined;
-}
-
-function mergeSlackAccountConfig(cfg: BuilderForceAgentsConfig, accountId: string): SlackAccountConfig {
-  const { accounts: _ignored, ...base } = (cfg.channels?.slack ?? {}) as SlackAccountConfig & {
-    accounts?: unknown;
-  };
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-  return { ...base, ...account };
-}
+const { mergeAccountConfig } = createAccountConfigHelpers<SlackAccountConfig>("slack");
 
 export function resolveSlackAccount(params: {
   cfg: BuilderForceAgentsConfig;
@@ -58,7 +44,7 @@ export function resolveSlackAccount(params: {
 }): ResolvedSlackAccount {
   const accountId = normalizeAccountId(params.accountId);
   const baseEnabled = params.cfg.channels?.slack?.enabled !== false;
-  const merged = mergeSlackAccountConfig(params.cfg, accountId);
+  const merged = mergeAccountConfig(params.cfg, accountId);
   const accountEnabled = merged.enabled !== false;
   const enabled = baseEnabled && accountEnabled;
   const allowEnv = accountId === DEFAULT_ACCOUNT_ID;

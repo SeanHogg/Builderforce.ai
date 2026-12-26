@@ -53,6 +53,33 @@ function toDirectoryEntries(kind: "user" | "group", ids: string[]): ChannelDirec
   return ids.map((id) => ({ kind, id }) as const);
 }
 
+/** `user:<id>` / `channel:<id>` targets of configured Discord ids; entries that are not numeric ids are dropped. */
+function normalizeDiscordTargets(
+  ids: Iterable<string>,
+  syntax: { mention: RegExp; prefix: RegExp; target: "user" | "channel" },
+): string[] {
+  const targets: string[] = [];
+  for (const id of ids) {
+    const raw = id.trim();
+    const cleaned = (raw.match(syntax.mention)?.[1] ?? raw).replace(syntax.prefix, "").trim();
+    if (/^\d+$/.test(cleaned)) {
+      targets.push(`${syntax.target}:${cleaned}`);
+    }
+  }
+  return targets;
+}
+
+/** Directory entries of the groups configured by id, without the `*` default. */
+function listConfiguredGroups(
+  groups: Record<string, unknown> | undefined,
+  params: DirectoryConfigParams,
+): ChannelDirectoryEntry[] {
+  const ids = Object.keys(groups ?? {})
+    .map((id) => id.trim())
+    .filter((id) => Boolean(id) && id !== "*");
+  return toDirectoryEntries("group", applyDirectoryQueryAndLimit(ids, params));
+}
+
 export async function listSlackDirectoryPeersFromConfig(
   params: DirectoryConfigParams,
 ): Promise<ChannelDirectoryEntry[]> {
@@ -126,18 +153,11 @@ export async function listDiscordDirectoryPeersFromConfig(
     }
   }
 
-  const normalizedIds = Array.from(ids)
-    .map((raw) => raw.trim())
-    .filter(Boolean)
-    .map((raw) => {
-      const mention = raw.match(/^<@!?(\d+)>$/);
-      const cleaned = (mention?.[1] ?? raw).replace(/^(discord|user):/i, "").trim();
-      if (!/^\d+$/.test(cleaned)) {
-        return null;
-      }
-      return `user:${cleaned}`;
-    })
-    .filter((id): id is string => Boolean(id));
+  const normalizedIds = normalizeDiscordTargets(ids, {
+    mention: /^<@!?(\d+)>$/,
+    prefix: /^(discord|user):/i,
+    target: "user",
+  });
   return toDirectoryEntries("user", applyDirectoryQueryAndLimit(normalizedIds, params));
 }
 
@@ -155,18 +175,11 @@ export async function listDiscordDirectoryGroupsFromConfig(
     }
   }
 
-  const normalizedIds = Array.from(ids)
-    .map((raw) => raw.trim())
-    .filter(Boolean)
-    .map((raw) => {
-      const mention = raw.match(/^<#(\d+)>$/);
-      const cleaned = (mention?.[1] ?? raw).replace(/^(discord|channel|group):/i, "").trim();
-      if (!/^\d+$/.test(cleaned)) {
-        return null;
-      }
-      return `channel:${cleaned}`;
-    })
-    .filter((id): id is string => Boolean(id));
+  const normalizedIds = normalizeDiscordTargets(ids, {
+    mention: /^<#(\d+)>$/,
+    prefix: /^(discord|channel|group):/i,
+    target: "channel",
+  });
   return toDirectoryEntries("group", applyDirectoryQueryAndLimit(normalizedIds, params));
 }
 
@@ -205,10 +218,7 @@ export async function listTelegramDirectoryGroupsFromConfig(
   params: DirectoryConfigParams,
 ): Promise<ChannelDirectoryEntry[]> {
   const account = resolveTelegramAccount({ cfg: params.cfg, accountId: params.accountId });
-  const ids = Object.keys(account.config.groups ?? {})
-    .map((id) => id.trim())
-    .filter((id) => Boolean(id) && id !== "*");
-  return toDirectoryEntries("group", applyDirectoryQueryAndLimit(ids, params));
+  return listConfiguredGroups(account.config.groups, params);
 }
 
 export async function listWhatsAppDirectoryPeersFromConfig(
@@ -228,8 +238,5 @@ export async function listWhatsAppDirectoryGroupsFromConfig(
   params: DirectoryConfigParams,
 ): Promise<ChannelDirectoryEntry[]> {
   const account = resolveWhatsAppAccount({ cfg: params.cfg, accountId: params.accountId });
-  const ids = Object.keys(account.groups ?? {})
-    .map((id) => id.trim())
-    .filter((id) => Boolean(id) && id !== "*");
-  return toDirectoryEntries("group", applyDirectoryQueryAndLimit(ids, params));
+  return listConfiguredGroups(account.groups, params);
 }

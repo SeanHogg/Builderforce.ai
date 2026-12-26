@@ -28,16 +28,7 @@ import {
   readStringArrayParam,
   readStringParam,
 } from "./common.js";
-
-function readParentIdParam(params: Record<string, unknown>): string | null | undefined {
-  if (params.clearParent === true) {
-    return null;
-  }
-  if (params.parentId === null) {
-    return null;
-  }
-  return readStringParam(params, "parentId");
-}
+import { readParentIdParam } from "./discord-parent-id-param.js";
 
 type DiscordRoleMutation = (params: {
   guildId: string;

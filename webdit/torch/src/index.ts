@@ -12,6 +12,8 @@ export {
   rand,
   eye,
   tensorOf,
+  seededUniform,
+  seededGaussian,
 } from "./creation";
 export {
   contiguousStrides,

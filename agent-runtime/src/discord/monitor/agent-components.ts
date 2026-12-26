@@ -1,4 +1,5 @@
 import {
+  type AnySelectMenu,
   Button,
   ChannelSelectMenu,
   MentionableSelectMenu,
@@ -1166,6 +1167,96 @@ async function handleDiscordModalTrigger(params: {
   }
 }
 
+/** Authorizes an agent button / select interaction, then enqueues it as a system event for the routed session. */
+async function handleAgentComponentEvent(params: {
+  ctx: AgentComponentContext;
+  interaction: ButtonInteraction | StringSelectMenuInteraction;
+  data: ComponentData;
+  /** Log prefix. */
+  label: string;
+  /** What user-facing replies call the component. */
+  noun: string;
+  /** What the guild member check logs call the component. */
+  memberCheckLabel: string;
+  contextKeyPrefix: string;
+  describeEvent: (event: { componentId: string; username: string; userId: string }) => string;
+}): Promise<void> {
+  const { ctx, interaction, label, noun } = params;
+  const parsed = parseAgentComponentData(params.data);
+  if (!parsed) {
+    logError(`${label}: failed to parse component data`);
+    try {
+      await interaction.reply({
+        content: `This ${noun} is no longer valid.`,
+        ephemeral: true,
+      });
+    } catch (err) {
+      logBestEffortReplyFailure(err);
+    }
+    return;
+  }
+
+  const { componentId } = parsed;
+
+  const interactionCtx = await resolveInteractionContextWithDmAuth({
+    ctx,
+    interaction,
+    label,
+    componentLabel: noun,
+  });
+  if (!interactionCtx) {
+    return;
+  }
+  const {
+    channelId,
+    user,
+    username,
+    userId,
+    replyOpts,
+    rawGuildId,
+    isDirectMessage,
+    memberRoleIds,
+  } = interactionCtx;
+
+  // Check user allowlist before processing component interaction
+  // This prevents unauthorized users from injecting system events.
+  const allowed = await ensureAgentComponentInteractionAllowed({
+    ctx,
+    interaction,
+    channelId,
+    rawGuildId,
+    memberRoleIds,
+    user,
+    replyOpts,
+    componentLabel: params.memberCheckLabel,
+    unauthorizedReply: `You are not authorized to use this ${noun}.`,
+  });
+  if (!allowed) {
+    return;
+  }
+
+  const route = resolveAgentComponentRoute({
+    ctx,
+    rawGuildId,
+    memberRoleIds,
+    isDirectMessage,
+    userId,
+    channelId,
+    parentId: allowed.parentId,
+  });
+
+  const eventText = params.describeEvent({ componentId, username, userId });
+
+  logDebug(`${label}: enqueuing event for channel ${channelId}: ${eventText}`);
+
+  enqueueSystemEvent(eventText, {
+    sessionKey: route.sessionKey,
+    contextKey: `${params.contextKeyPrefix}:${channelId}:${componentId}:${userId}`,
+  });
+
+  await ackComponentInteraction({ interaction, replyOpts, label });
+}
+
 export class AgentComponentButton extends Button {
   label = AGENT_BUTTON_KEY;
   customId = `${AGENT_BUTTON_KEY}:seed=1`;
@@ -1178,81 +1269,17 @@ export class AgentComponentButton extends Button {
   }
 
   async run(interaction: ButtonInteraction, data: ComponentData): Promise<void> {
-    // Parse componentId from Carbon's parsed ComponentData
-    const parsed = parseAgentComponentData(data);
-    if (!parsed) {
-      logError("agent button: failed to parse component data");
-      try {
-        await interaction.reply({
-          content: "This button is no longer valid.",
-          ephemeral: true,
-        });
-      } catch (err) {
-        logBestEffortReplyFailure(err);
-      }
-      return;
-    }
-
-    const { componentId } = parsed;
-
-    const interactionCtx = await resolveInteractionContextWithDmAuth({
+    await handleAgentComponentEvent({
       ctx: this.ctx,
       interaction,
+      data,
       label: "agent button",
-      componentLabel: "button",
+      noun: "button",
+      memberCheckLabel: "button",
+      contextKeyPrefix: "discord:agent-button",
+      describeEvent: ({ componentId, username, userId }) =>
+        `[Discord component: ${componentId} clicked by ${username} (${userId})]`,
     });
-    if (!interactionCtx) {
-      return;
-    }
-    const {
-      channelId,
-      user,
-      username,
-      userId,
-      replyOpts,
-      rawGuildId,
-      isDirectMessage,
-      memberRoleIds,
-    } = interactionCtx;
-
-    // Check user allowlist before processing component interaction
-    // This prevents unauthorized users from injecting system events.
-    const allowed = await ensureAgentComponentInteractionAllowed({
-      ctx: this.ctx,
-      interaction,
-      channelId,
-      rawGuildId,
-      memberRoleIds,
-      user,
-      replyOpts,
-      componentLabel: "button",
-      unauthorizedReply: "You are not authorized to use this button.",
-    });
-    if (!allowed) {
-      return;
-    }
-    const { parentId } = allowed;
-
-    const route = resolveAgentComponentRoute({
-      ctx: this.ctx,
-      rawGuildId,
-      memberRoleIds,
-      isDirectMessage,
-      userId,
-      channelId,
-      parentId,
-    });
-
-    const eventText = `[Discord component: ${componentId} clicked by ${username} (${userId})]`;
-
-    logDebug(`agent button: enqueuing event for channel ${channelId}: ${eventText}`);
-
-    enqueueSystemEvent(eventText, {
-      sessionKey: route.sessionKey,
-      contextKey: `discord:agent-button:${channelId}:${componentId}:${userId}`,
-    });
-
-    await ackComponentInteraction({ interaction, replyOpts, label: "agent button" });
   }
 }
 
@@ -1267,84 +1294,20 @@ export class AgentSelectMenu extends StringSelectMenu {
   }
 
   async run(interaction: StringSelectMenuInteraction, data: ComponentData): Promise<void> {
-    // Parse componentId from Carbon's parsed ComponentData
-    const parsed = parseAgentComponentData(data);
-    if (!parsed) {
-      logError("agent select: failed to parse component data");
-      try {
-        await interaction.reply({
-          content: "This select menu is no longer valid.",
-          ephemeral: true,
-        });
-      } catch (err) {
-        logBestEffortReplyFailure(err);
-      }
-      return;
-    }
-
-    const { componentId } = parsed;
-
-    const interactionCtx = await resolveInteractionContextWithDmAuth({
+    await handleAgentComponentEvent({
       ctx: this.ctx,
       interaction,
+      data,
       label: "agent select",
-      componentLabel: "select menu",
+      noun: "select menu",
+      memberCheckLabel: "select",
+      contextKeyPrefix: "discord:agent-select",
+      describeEvent: ({ componentId, username, userId }) => {
+        const values = interaction.values ?? [];
+        const valuesText = values.length > 0 ? ` (selected: ${values.join(", ")})` : "";
+        return `[Discord select menu: ${componentId} interacted by ${username} (${userId})${valuesText}]`;
+      },
     });
-    if (!interactionCtx) {
-      return;
-    }
-    const {
-      channelId,
-      user,
-      username,
-      userId,
-      replyOpts,
-      rawGuildId,
-      isDirectMessage,
-      memberRoleIds,
-    } = interactionCtx;
-
-    // Check user allowlist before processing component interaction.
-    const allowed = await ensureAgentComponentInteractionAllowed({
-      ctx: this.ctx,
-      interaction,
-      channelId,
-      rawGuildId,
-      memberRoleIds,
-      user,
-      replyOpts,
-      componentLabel: "select",
-      unauthorizedReply: "You are not authorized to use this select menu.",
-    });
-    if (!allowed) {
-      return;
-    }
-    const { parentId } = allowed;
-
-    // Extract selected values
-    const values = interaction.values ?? [];
-    const valuesText = values.length > 0 ? ` (selected: ${values.join(", ")})` : "";
-
-    const route = resolveAgentComponentRoute({
-      ctx: this.ctx,
-      rawGuildId,
-      memberRoleIds,
-      isDirectMessage,
-      userId,
-      channelId,
-      parentId,
-    });
-
-    const eventText = `[Discord select menu: ${componentId} interacted by ${username} (${userId})${valuesText}]`;
-
-    logDebug(`agent select: enqueuing event for channel ${channelId}: ${eventText}`);
-
-    enqueueSystemEvent(eventText, {
-      sessionKey: route.sessionKey,
-      contextKey: `discord:agent-select:${channelId}:${componentId}:${userId}`,
-    });
-
-    await ackComponentInteraction({ interaction, replyOpts, label: "agent select" });
   }
 }
 
@@ -1384,112 +1347,42 @@ class DiscordComponentButton extends Button {
 class DiscordComponentStringSelect extends StringSelectMenu {
   customId = "*";
   options: APIStringSelectComponent["options"] = [];
-  customIdParser = parseDiscordComponentCustomIdForCarbon;
-  private ctx: AgentComponentContext;
-
-  constructor(ctx: AgentComponentContext) {
-    super();
-    this.ctx = ctx;
-  }
-
-  async run(interaction: StringSelectMenuInteraction, data: ComponentData): Promise<void> {
-    await handleDiscordComponentEvent({
-      ctx: this.ctx,
-      interaction,
-      data,
-      componentLabel: "select menu",
-      label: "discord component select",
-      values: interaction.values ?? [],
-    });
-  }
 }
 
 class DiscordComponentUserSelect extends UserSelectMenu {
   customId = "*";
-  customIdParser = parseDiscordComponentCustomIdForCarbon;
-  private ctx: AgentComponentContext;
-
-  constructor(ctx: AgentComponentContext) {
-    super();
-    this.ctx = ctx;
-  }
-
-  async run(interaction: UserSelectMenuInteraction, data: ComponentData): Promise<void> {
-    await handleDiscordComponentEvent({
-      ctx: this.ctx,
-      interaction,
-      data,
-      componentLabel: "user select",
-      label: "discord component user select",
-      values: interaction.values ?? [],
-    });
-  }
 }
 
 class DiscordComponentRoleSelect extends RoleSelectMenu {
   customId = "*";
-  customIdParser = parseDiscordComponentCustomIdForCarbon;
-  private ctx: AgentComponentContext;
-
-  constructor(ctx: AgentComponentContext) {
-    super();
-    this.ctx = ctx;
-  }
-
-  async run(interaction: RoleSelectMenuInteraction, data: ComponentData): Promise<void> {
-    await handleDiscordComponentEvent({
-      ctx: this.ctx,
-      interaction,
-      data,
-      componentLabel: "role select",
-      label: "discord component role select",
-      values: interaction.values ?? [],
-    });
-  }
 }
 
 class DiscordComponentMentionableSelect extends MentionableSelectMenu {
   customId = "*";
-  customIdParser = parseDiscordComponentCustomIdForCarbon;
-  private ctx: AgentComponentContext;
-
-  constructor(ctx: AgentComponentContext) {
-    super();
-    this.ctx = ctx;
-  }
-
-  async run(interaction: MentionableSelectMenuInteraction, data: ComponentData): Promise<void> {
-    await handleDiscordComponentEvent({
-      ctx: this.ctx,
-      interaction,
-      data,
-      componentLabel: "mentionable select",
-      label: "discord component mentionable select",
-      values: interaction.values ?? [],
-    });
-  }
 }
 
 class DiscordComponentChannelSelect extends ChannelSelectMenu {
   customId = "*";
-  customIdParser = parseDiscordComponentCustomIdForCarbon;
-  private ctx: AgentComponentContext;
+}
 
-  constructor(ctx: AgentComponentContext) {
-    super();
-    this.ctx = ctx;
-  }
-
-  async run(interaction: ChannelSelectMenuInteraction, data: ComponentData): Promise<void> {
+/** Routes a wildcard select menu's interactions to the component event handler. */
+function bindDiscordComponentSelect<T extends AnySelectMenu>(
+  select: T,
+  ctx: AgentComponentContext,
+  labels: { componentLabel: string; label: string },
+): T {
+  const menu: AnySelectMenu = select;
+  menu.customIdParser = parseDiscordComponentCustomIdForCarbon;
+  menu.run = async (interaction, data) => {
     await handleDiscordComponentEvent({
-      ctx: this.ctx,
+      ctx,
       interaction,
       data,
-      componentLabel: "channel select",
-      label: "discord component channel select",
+      ...labels,
       values: interaction.values ?? [],
     });
-  }
+  };
+  return select;
 }
 
 class DiscordComponentModal extends Modal {
@@ -1617,25 +1510,40 @@ export function createDiscordComponentButton(ctx: AgentComponentContext): Button
 }
 
 export function createDiscordComponentStringSelect(ctx: AgentComponentContext): StringSelectMenu {
-  return new DiscordComponentStringSelect(ctx);
+  return bindDiscordComponentSelect(new DiscordComponentStringSelect(), ctx, {
+    componentLabel: "select menu",
+    label: "discord component select",
+  });
 }
 
 export function createDiscordComponentUserSelect(ctx: AgentComponentContext): UserSelectMenu {
-  return new DiscordComponentUserSelect(ctx);
+  return bindDiscordComponentSelect(new DiscordComponentUserSelect(), ctx, {
+    componentLabel: "user select",
+    label: "discord component user select",
+  });
 }
 
 export function createDiscordComponentRoleSelect(ctx: AgentComponentContext): RoleSelectMenu {
-  return new DiscordComponentRoleSelect(ctx);
+  return bindDiscordComponentSelect(new DiscordComponentRoleSelect(), ctx, {
+    componentLabel: "role select",
+    label: "discord component role select",
+  });
 }
 
 export function createDiscordComponentMentionableSelect(
   ctx: AgentComponentContext,
 ): MentionableSelectMenu {
-  return new DiscordComponentMentionableSelect(ctx);
+  return bindDiscordComponentSelect(new DiscordComponentMentionableSelect(), ctx, {
+    componentLabel: "mentionable select",
+    label: "discord component mentionable select",
+  });
 }
 
 export function createDiscordComponentChannelSelect(ctx: AgentComponentContext): ChannelSelectMenu {
-  return new DiscordComponentChannelSelect(ctx);
+  return bindDiscordComponentSelect(new DiscordComponentChannelSelect(), ctx, {
+    componentLabel: "channel select",
+    label: "discord component channel select",
+  });
 }
 
 export function createDiscordComponentModal(ctx: AgentComponentContext): Modal {

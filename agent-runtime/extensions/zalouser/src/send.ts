@@ -13,13 +13,13 @@ export type ZalouserSendResult = {
   error?: string;
 };
 
+type MediaCommand = "image" | "video" | "voice";
+
 export async function sendMessageZalouser(
   threadId: string,
   text: string,
   options: ZalouserSendOptions = {},
 ): Promise<ZalouserSendResult> {
-  const profile = options.profile || process.env.ZCA_PROFILE || "default";
-
   if (!threadId?.trim()) {
     return { ok: false, error: "No threadId provided" };
   }
@@ -32,70 +32,27 @@ export async function sendMessageZalouser(
     });
   }
 
-  // Send text message
-  const args = ["msg", "send", threadId.trim(), text.slice(0, 2000)];
-  if (options.isGroup) {
-    args.push("-g");
-  }
-
-  try {
-    const result = await runZca(args, { profile });
-
-    if (result.ok) {
-      return { ok: true, messageId: extractMessageId(result.stdout) };
-    }
-
-    return { ok: false, error: result.stderr || "Failed to send message" };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
+  return runSendCommand(["send", threadId.trim(), text.slice(0, 2000)], options, "message");
 }
 
 async function sendMediaZalouser(
   threadId: string,
   mediaUrl: string,
-  options: ZalouserSendOptions = {},
+  options: ZalouserSendOptions,
 ): Promise<ZalouserSendResult> {
-  const profile = options.profile || process.env.ZCA_PROFILE || "default";
-
-  if (!threadId?.trim()) {
-    return { ok: false, error: "No threadId provided" };
-  }
-
   if (!mediaUrl?.trim()) {
     return { ok: false, error: "No media URL provided" };
   }
 
   // Determine media type from URL
   const lowerUrl = mediaUrl.toLowerCase();
-  let command: string;
+  let command: MediaCommand = "image";
   if (lowerUrl.match(/\.(mp4|mov|avi|webm)$/)) {
     command = "video";
   } else if (lowerUrl.match(/\.(mp3|wav|ogg|m4a)$/)) {
     command = "voice";
-  } else {
-    command = "image";
   }
-
-  const args = ["msg", command, threadId.trim(), "-u", mediaUrl.trim()];
-  if (options.caption) {
-    args.push("-m", options.caption.slice(0, 2000));
-  }
-  if (options.isGroup) {
-    args.push("-g");
-  }
-
-  try {
-    const result = await runZca(args, { profile });
-
-    if (result.ok) {
-      return { ok: true, messageId: extractMessageId(result.stdout) };
-    }
-
-    return { ok: false, error: result.stderr || `Failed to send ${command}` };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
+  return runSendCommand(mediaArgs(command, threadId, mediaUrl, options.caption), options, command);
 }
 
 export async function sendImageZalouser(
@@ -103,24 +60,7 @@ export async function sendImageZalouser(
   imageUrl: string,
   options: ZalouserSendOptions = {},
 ): Promise<ZalouserSendResult> {
-  const profile = options.profile || process.env.ZCA_PROFILE || "default";
-  const args = ["msg", "image", threadId.trim(), "-u", imageUrl.trim()];
-  if (options.caption) {
-    args.push("-m", options.caption.slice(0, 2000));
-  }
-  if (options.isGroup) {
-    args.push("-g");
-  }
-
-  try {
-    const result = await runZca(args, { profile });
-    if (result.ok) {
-      return { ok: true, messageId: extractMessageId(result.stdout) };
-    }
-    return { ok: false, error: result.stderr || "Failed to send image" };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
+  return runSendCommand(mediaArgs("image", threadId, imageUrl, options.caption), options, "image");
 }
 
 export async function sendLinkZalouser(
@@ -128,18 +68,36 @@ export async function sendLinkZalouser(
   url: string,
   options: ZalouserSendOptions = {},
 ): Promise<ZalouserSendResult> {
-  const profile = options.profile || process.env.ZCA_PROFILE || "default";
-  const args = ["msg", "link", threadId.trim(), url.trim()];
-  if (options.isGroup) {
-    args.push("-g");
-  }
+  return runSendCommand(["link", threadId.trim(), url.trim()], options, "link");
+}
 
+function mediaArgs(
+  command: MediaCommand,
+  threadId: string,
+  mediaUrl: string,
+  caption?: string,
+): string[] {
+  const args = [command, threadId.trim(), "-u", mediaUrl.trim()];
+  if (caption) {
+    args.push("-m", caption.slice(0, 2000));
+  }
+  return args;
+}
+
+/** Runs one `zca msg …` command; `kind` names what was sent in the fallback error. */
+async function runSendCommand(
+  msgArgs: string[],
+  options: ZalouserSendOptions,
+  kind: string,
+): Promise<ZalouserSendResult> {
+  const profile = options.profile || process.env.ZCA_PROFILE || "default";
+  const args = ["msg", ...msgArgs, ...(options.isGroup ? ["-g"] : [])];
   try {
     const result = await runZca(args, { profile });
     if (result.ok) {
       return { ok: true, messageId: extractMessageId(result.stdout) };
     }
-    return { ok: false, error: result.stderr || "Failed to send link" };
+    return { ok: false, error: result.stderr || `Failed to send ${kind}` };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }

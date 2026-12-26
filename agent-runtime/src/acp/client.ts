@@ -15,6 +15,7 @@ import {
 import { ensureBuilderForceAgentsCliOnPath } from "../infra/path-env.js";
 import { DANGEROUS_ACP_TOOLS } from "../security/dangerous-tools.js";
 import { assertAcpMcpCapabilities, loadAcpMcpServers } from "./mcp-config.js";
+import { readString } from "./meta.js";
 
 const SAFE_AUTO_APPROVE_KINDS = new Set(["read", "search"]);
 
@@ -29,22 +30,6 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
-}
-
-function readFirstStringValue(
-  source: Record<string, unknown> | undefined,
-  keys: string[],
-): string | undefined {
-  if (!source) {
-    return undefined;
-  }
-  for (const key of keys) {
-    const value = source[key];
-    if (typeof value === "string" && value.trim()) {
-      return value.trim();
-    }
-  }
-  return undefined;
 }
 
 function normalizeToolName(value: string): string | undefined {
@@ -119,8 +104,8 @@ function resolveToolNameForPermission(params: RequestPermissionRequest): string 
   const toolMeta = asRecord(toolCall?._meta);
   const rawInput = asRecord(toolCall?.rawInput);
 
-  const fromMeta = readFirstStringValue(toolMeta, ["toolName", "tool_name", "name"]);
-  const fromRawInput = readFirstStringValue(rawInput, ["tool", "toolName", "tool_name", "name"]);
+  const fromMeta = readString(toolMeta, ["toolName", "tool_name", "name"]);
+  const fromRawInput = readString(rawInput, ["tool", "toolName", "tool_name", "name"]);
   const fromTitle = parseToolNameFromTitle(toolCall?.title);
   return normalizeToolName(fromMeta ?? fromRawInput ?? fromTitle ?? "");
 }

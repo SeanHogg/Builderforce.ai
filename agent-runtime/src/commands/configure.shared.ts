@@ -2,10 +2,9 @@ import {
   confirm as clackConfirm,
   intro as clackIntro,
   outro as clackOutro,
-  select as clackSelect,
   text as clackText,
 } from "@clack/prompts";
-import { stylePromptHint, stylePromptMessage, stylePromptTitle } from "../terminal/prompt-style.js";
+import { stylePromptMessage, stylePromptTitle } from "../terminal/prompt-style.js";
 
 export const CONFIGURE_WIZARD_SECTIONS = [
   "workspace",
@@ -84,11 +83,4 @@ export const confirm = (params: Parameters<typeof clackConfirm>[0]) =>
     ...params,
     message: stylePromptMessage(params.message),
   });
-export const select = <T>(params: Parameters<typeof clackSelect<T>>[0]) =>
-  clackSelect({
-    ...params,
-    message: stylePromptMessage(params.message),
-    options: params.options.map((opt) =>
-      opt.hint === undefined ? opt : { ...opt, hint: stylePromptHint(opt.hint) },
-    ),
-  });
+export { selectStyled as select } from "../terminal/prompt-select-styled.js";

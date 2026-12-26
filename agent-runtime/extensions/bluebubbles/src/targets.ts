@@ -1,5 +1,5 @@
 import {
-  isAllowedParsedChatSender,
+  createChatSenderAllowCheck,
   parseChatAllowTargetPrefixes,
   parseChatTargetPrefixesOrThrow,
   resolveServicePrefixedAllowTarget,
@@ -323,23 +323,10 @@ export function parseBlueBubblesAllowTarget(raw: string): BlueBubblesAllowTarget
   return { kind: "handle", handle: normalizeBlueBubblesHandle(trimmed) };
 }
 
-export function isAllowedBlueBubblesSender(params: {
-  allowFrom: Array<string | number>;
-  sender: string;
-  chatId?: number | null;
-  chatGuid?: string | null;
-  chatIdentifier?: string | null;
-}): boolean {
-  return isAllowedParsedChatSender({
-    allowFrom: params.allowFrom,
-    sender: params.sender,
-    chatId: params.chatId,
-    chatGuid: params.chatGuid,
-    chatIdentifier: params.chatIdentifier,
-    normalizeSender: normalizeBlueBubblesHandle,
-    parseAllowTarget: parseBlueBubblesAllowTarget,
-  });
-}
+export const isAllowedBlueBubblesSender = createChatSenderAllowCheck({
+  normalizeSender: normalizeBlueBubblesHandle,
+  parseAllowTarget: parseBlueBubblesAllowTarget,
+});
 
 export function formatBlueBubblesChatTarget(params: {
   chatId?: number | null;

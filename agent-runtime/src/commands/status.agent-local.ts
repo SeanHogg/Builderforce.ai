@@ -1,9 +1,9 @@
-import fs from "node:fs/promises";
 import { resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import { resolveWorkspaceFilePath } from "../agents/workspace.js";
-import { loadConfig } from "../config/config.js";
+import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { loadSessionStore, resolveStorePath } from "../config/sessions.js";
 import { listAgentsForGateway } from "../gateway/session-utils.js";
+import { pathExists } from "../utils.js";
 
 export type AgentLocalStatus = {
   id: string;
@@ -16,74 +16,71 @@ export type AgentLocalStatus = {
   lastActiveAgeMs: number | null;
 };
 
-async function fileExists(p: string): Promise<boolean> {
-  try {
-    await fs.access(p);
-    return true;
-  } catch {
-    return false;
-  }
+const isSharedSessionKey = (key: string) => key === "global" || key === "unknown";
+
+async function readAgentLocalStatus(params: {
+  cfg: BuilderForceAgentsConfig;
+  agent: { id: string; name?: string };
+  now: number;
+}): Promise<AgentLocalStatus> {
+  const { cfg, agent, now } = params;
+  const workspaceDir = (() => {
+    try {
+      return resolveAgentWorkspaceDir(cfg, agent.id);
+    } catch {
+      return null;
+    }
+  })();
+  const bootstrapPending =
+    workspaceDir != null
+      ? await pathExists(resolveWorkspaceFilePath(workspaceDir, "BOOTSTRAP.md"))
+      : null;
+
+  const sessionsPath = resolveStorePath(cfg.session?.store, { agentId: agent.id });
+  const store = (() => {
+    try {
+      return loadSessionStore(sessionsPath);
+    } catch {
+      return {};
+    }
+  })();
+  const agentSessions = Object.entries(store).filter(([key]) => !isSharedSessionKey(key));
+  const updatedAt = agentSessions.reduce(
+    (max, [, entry]) => Math.max(max, entry?.updatedAt ?? 0),
+    0,
+  );
+  const lastUpdatedAt = updatedAt > 0 ? updatedAt : null;
+
+  return {
+    id: agent.id,
+    name: agent.name,
+    workspaceDir,
+    bootstrapPending,
+    sessionsPath,
+    sessionsCount: agentSessions.length,
+    lastUpdatedAt,
+    lastActiveAgeMs: lastUpdatedAt ? now - lastUpdatedAt : null,
+  };
 }
 
-export async function getAgentLocalStatuses(): Promise<{
+/** The shared "global" and "unknown" sessions count neither as agent sessions nor as agent activity. */
+export async function getAgentLocalStatuses(cfg: BuilderForceAgentsConfig): Promise<{
   defaultId: string;
   agents: AgentLocalStatus[];
   totalSessions: number;
   bootstrapPendingCount: number;
 }> {
-  const cfg = loadConfig();
   const agentList = listAgentsForGateway(cfg);
   const now = Date.now();
 
-  const statuses: AgentLocalStatus[] = [];
-  for (const agent of agentList.agents) {
-    const agentId = agent.id;
-    const workspaceDir = (() => {
-      try {
-        return resolveAgentWorkspaceDir(cfg, agentId);
-      } catch {
-        return null;
-      }
-    })();
+  const agents = await Promise.all(
+    agentList.agents.map((agent) => readAgentLocalStatus({ cfg, agent, now })),
+  );
 
-    const bootstrapPath =
-      workspaceDir != null ? resolveWorkspaceFilePath(workspaceDir, "BOOTSTRAP.md") : null;
-    const bootstrapPending = bootstrapPath != null ? await fileExists(bootstrapPath) : null;
-
-    const sessionsPath = resolveStorePath(cfg.session?.store, { agentId });
-    const store = (() => {
-      try {
-        return loadSessionStore(sessionsPath);
-      } catch {
-        return {};
-      }
-    })();
-    const sessions = Object.entries(store)
-      .filter(([key]) => key !== "global" && key !== "unknown")
-      .map(([, entry]) => entry);
-    const sessionsCount = sessions.length;
-    const lastUpdatedAt = sessions.reduce((max, e) => Math.max(max, e?.updatedAt ?? 0), 0);
-    const resolvedLastUpdatedAt = lastUpdatedAt > 0 ? lastUpdatedAt : null;
-    const lastActiveAgeMs = resolvedLastUpdatedAt ? now - resolvedLastUpdatedAt : null;
-
-    statuses.push({
-      id: agentId,
-      name: agent.name,
-      workspaceDir,
-      bootstrapPending,
-      sessionsPath,
-      sessionsCount,
-      lastUpdatedAt: resolvedLastUpdatedAt,
-      lastActiveAgeMs,
-    });
-  }
-
-  const totalSessions = statuses.reduce((sum, s) => sum + s.sessionsCount, 0);
-  const bootstrapPendingCount = statuses.reduce((sum, s) => sum + (s.bootstrapPending ? 1 : 0), 0);
   return {
     defaultId: agentList.defaultId,
-    agents: statuses,
-    totalSessions,
-    bootstrapPendingCount,
+    agents,
+    totalSessions: agents.reduce((sum, a) => sum + a.sessionsCount, 0),
+    bootstrapPendingCount: agents.filter((a) => a.bootstrapPending).length,
   };
 }

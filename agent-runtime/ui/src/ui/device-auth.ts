@@ -1,9 +1,5 @@
-import {
-  type DeviceAuthEntry,
-  type DeviceAuthStore,
-  normalizeDeviceAuthRole,
-  normalizeDeviceAuthScopes,
-} from "../../../src/shared/device-auth.js";
+import type { DeviceAuthStore } from "../../../src/shared/device-auth.js";
+import { createDeviceAuthTokens } from "../../../src/shared/device-auth-tokens.js";
 
 const STORAGE_KEY = "builderforce.device.auth.v1";
 
@@ -37,59 +33,8 @@ function writeStore(store: DeviceAuthStore) {
   }
 }
 
-export function loadDeviceAuthToken(params: {
-  deviceId: string;
-  role: string;
-}): DeviceAuthEntry | null {
-  const store = readStore();
-  if (!store || store.deviceId !== params.deviceId) {
-    return null;
-  }
-  const role = normalizeDeviceAuthRole(params.role);
-  const entry = store.tokens[role];
-  if (!entry || typeof entry.token !== "string") {
-    return null;
-  }
-  return entry;
-}
-
-export function storeDeviceAuthToken(params: {
-  deviceId: string;
-  role: string;
-  token: string;
-  scopes?: string[];
-}): DeviceAuthEntry {
-  const role = normalizeDeviceAuthRole(params.role);
-  const next: DeviceAuthStore = {
-    version: 1,
-    deviceId: params.deviceId,
-    tokens: {},
-  };
-  const existing = readStore();
-  if (existing && existing.deviceId === params.deviceId) {
-    next.tokens = { ...existing.tokens };
-  }
-  const entry: DeviceAuthEntry = {
-    token: params.token,
-    role,
-    scopes: normalizeDeviceAuthScopes(params.scopes),
-    updatedAtMs: Date.now(),
-  };
-  next.tokens[role] = entry;
-  writeStore(next);
-  return entry;
-}
-
-export function clearDeviceAuthToken(params: { deviceId: string; role: string }) {
-  const store = readStore();
-  if (!store || store.deviceId !== params.deviceId) {
-    return;
-  }
-  const role = normalizeDeviceAuthRole(params.role);
-  if (!store.tokens[role]) {
-    return;
-  }
-  const next = { ...store, tokens: { ...store.tokens } };
-  delete next.tokens[role];
-  writeStore(next);
-}
+export const {
+  load: loadDeviceAuthToken,
+  save: storeDeviceAuthToken,
+  clear: clearDeviceAuthToken,
+} = createDeviceAuthTokens({ read: readStore, write: writeStore });

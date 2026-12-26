@@ -538,26 +538,26 @@ export async function readCodexCliCredentialsCached(options?: {
   );
 }
 
-export async function readQwenCliCredentialsCached(options?: {
-  ttlMs?: number;
-  homeDir?: string;
-}): Promise<QwenCliCredential | null> {
-  return cachedByKey(
-    qwenCliCache,
-    resolveQwenCliCredentialsPath(options?.homeDir),
-    options?.ttlMs ?? 0,
-    () => readQwenCliCredentials({ homeDir: options?.homeDir }),
-  );
+/** A credentials-file reader cached by the file's path under the home directory. */
+function cachedCredentialsFileReader<T>(
+  store: CacheStore<T>,
+  resolvePath: (homeDir?: string) => string,
+  read: (options?: { homeDir?: string }) => Promise<T | null>,
+): (options?: { ttlMs?: number; homeDir?: string }) => Promise<T | null> {
+  return async (options) =>
+    cachedByKey(store, resolvePath(options?.homeDir), options?.ttlMs ?? 0, () =>
+      read({ homeDir: options?.homeDir }),
+    );
 }
 
-export async function readMiniMaxCliCredentialsCached(options?: {
-  ttlMs?: number;
-  homeDir?: string;
-}): Promise<MiniMaxCliCredential | null> {
-  return cachedByKey(
-    minimaxCliCache,
-    resolveMiniMaxCliCredentialsPath(options?.homeDir),
-    options?.ttlMs ?? 0,
-    () => readMiniMaxCliCredentials({ homeDir: options?.homeDir }),
-  );
-}
+export const readQwenCliCredentialsCached = cachedCredentialsFileReader(
+  qwenCliCache,
+  resolveQwenCliCredentialsPath,
+  readQwenCliCredentials,
+);
+
+export const readMiniMaxCliCredentialsCached = cachedCredentialsFileReader(
+  minimaxCliCache,
+  resolveMiniMaxCliCredentialsPath,
+  readMiniMaxCliCredentials,
+);

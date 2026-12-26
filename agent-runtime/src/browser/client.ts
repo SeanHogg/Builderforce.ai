@@ -1,3 +1,5 @@
+import { postBrowserJson } from "./client-actions-request.js";
+import { buildProfileQuery, withBaseUrl } from "./client-actions-url.js";
 import { fetchBrowserJson } from "./client-fetch.js";
 
 export type BrowserStatus = {
@@ -86,18 +88,6 @@ export type SnapshotResult =
       imageType?: "png" | "jpeg";
     };
 
-function buildProfileQuery(profile?: string): string {
-  return profile ? `?profile=${encodeURIComponent(profile)}` : "";
-}
-
-function withBaseUrl(baseUrl: string | undefined, path: string): string {
-  const trimmed = baseUrl?.trim();
-  if (!trimmed) {
-    return path;
-  }
-  return `${trimmed.replace(/\/$/, "")}${path}`;
-}
-
 export async function browserStatus(
   baseUrl?: string,
   opts?: { profile?: string },
@@ -166,19 +156,12 @@ export async function browserCreateProfile(
     driver?: "builderforce" | "extension";
   },
 ): Promise<BrowserCreateProfileResult> {
-  return await fetchBrowserJson<BrowserCreateProfileResult>(
-    withBaseUrl(baseUrl, `/profiles/create`),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: opts.name,
-        color: opts.color,
-        cdpUrl: opts.cdpUrl,
-        driver: opts.driver,
-      }),
-      timeoutMs: 10000,
-    },
+  const { name, color, cdpUrl, driver } = opts;
+  return await postBrowserJson(
+    baseUrl,
+    "/profiles/create",
+    { name, color, cdpUrl, driver },
+    { timeoutMs: 10000 },
   );
 }
 
@@ -218,13 +201,12 @@ export async function browserOpenTab(
   url: string,
   opts?: { profile?: string },
 ): Promise<BrowserTab> {
-  const q = buildProfileQuery(opts?.profile);
-  return await fetchBrowserJson<BrowserTab>(withBaseUrl(baseUrl, `/tabs/open${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url }),
-    timeoutMs: 15000,
-  });
+  return await postBrowserJson(
+    baseUrl,
+    "/tabs/open",
+    { url },
+    { profile: opts?.profile, timeoutMs: 15000 },
+  );
 }
 
 export async function browserFocusTab(
@@ -232,13 +214,12 @@ export async function browserFocusTab(
   targetId: string,
   opts?: { profile?: string },
 ): Promise<void> {
-  const q = buildProfileQuery(opts?.profile);
-  await fetchBrowserJson(withBaseUrl(baseUrl, `/tabs/focus${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetId }),
-    timeoutMs: 5000,
-  });
+  await postBrowserJson(
+    baseUrl,
+    "/tabs/focus",
+    { targetId },
+    { profile: opts?.profile, timeoutMs: 5000 },
+  );
 }
 
 export async function browserCloseTab(
@@ -261,16 +242,13 @@ export async function browserTabAction(
     profile?: string;
   },
 ): Promise<unknown> {
-  const q = buildProfileQuery(opts.profile);
-  return await fetchBrowserJson(withBaseUrl(baseUrl, `/tabs/action${q}`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      action: opts.action,
-      index: opts.index,
-    }),
-    timeoutMs: 10_000,
-  });
+  const { action, index, profile } = opts;
+  return await postBrowserJson(
+    baseUrl,
+    "/tabs/action",
+    { action, index },
+    { profile, timeoutMs: 10_000 },
+  );
 }
 
 export async function browserSnapshot(

@@ -4,6 +4,7 @@ import { shouldLogSubsystemToConsole } from "../logging/console.js";
 import { getDefaultRedactPatterns, redactSensitiveText } from "../logging/redact.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { parseAgentSessionKey } from "../routing/session-key.js";
+import { shortenToOneLine } from "../shared/truncate-text.js";
 import { DEFAULT_WS_SLOW_MS, getGatewayWsLogStyle } from "./ws-logging.js";
 
 const LOG_VALUE_LIMIT = 240;
@@ -155,14 +156,6 @@ export function formatForLog(value: unknown): string {
   }
 }
 
-function compactPreview(input: string, maxLen = 160): string {
-  const oneLine = input.replace(/\s+/g, " ").trim();
-  if (oneLine.length <= maxLen) {
-    return oneLine;
-  }
-  return `${oneLine.slice(0, Math.max(0, maxLen - 1))}…`;
-}
-
 export function summarizeAgentEventForWsLog(payload: unknown): Record<string, unknown> {
   if (!payload || typeof payload !== "object") {
     return {};
@@ -202,7 +195,7 @@ export function summarizeAgentEventForWsLog(payload: unknown): Record<string, un
   if (stream === "assistant") {
     const text = typeof data.text === "string" ? data.text : undefined;
     if (text?.trim()) {
-      extra.text = compactPreview(text);
+      extra.text = shortenToOneLine(text, 160);
     }
     const mediaUrls = Array.isArray(data.mediaUrls) ? data.mediaUrls : undefined;
     if (mediaUrls && mediaUrls.length > 0) {
@@ -241,7 +234,7 @@ export function summarizeAgentEventForWsLog(payload: unknown): Record<string, un
     }
     const error = typeof data.error === "string" ? data.error : undefined;
     if (error?.trim()) {
-      extra.error = compactPreview(error, 120);
+      extra.error = shortenToOneLine(error, 120);
     }
     return extra;
   }

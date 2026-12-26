@@ -17,7 +17,7 @@ import {
 import { applyPluginAutoEnable } from "../config/plugin-auto-enable.js";
 import { listTelegramAccountIds, resolveTelegramAccount } from "../telegram/accounts.js";
 import { note } from "../terminal/note.js";
-import { isRecord, resolveHomeDir } from "../utils.js";
+import { asObjectRecord, isRecord, resolveHomeDir } from "../utils.js";
 import { normalizeLegacyConfigValues } from "./doctor-legacy-config.js";
 import type { DoctorOptions } from "./doctor-prompter.js";
 import { autoMigrateLegacyStateDir } from "./doctor-state-migrations.js";
@@ -180,24 +180,19 @@ type TelegramAllowFromListRef = {
   key: "allowFrom" | "groupAllowFrom";
 };
 
-function asObjectRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return null;
-  }
-  return value as Record<string, unknown>;
-}
-
-function collectTelegramAccountScopes(
+/** The channel section itself, then each of its accounts, with their config paths. */
+function collectChannelAccountScopes(
   cfg: BuilderForceAgentsConfig,
+  channelKey: "telegram" | "discord",
 ): Array<{ prefix: string; account: Record<string, unknown> }> {
   const scopes: Array<{ prefix: string; account: Record<string, unknown> }> = [];
-  const telegram = asObjectRecord(cfg.channels?.telegram);
-  if (!telegram) {
+  const channel = asObjectRecord(cfg.channels?.[channelKey]);
+  if (!channel) {
     return scopes;
   }
 
-  scopes.push({ prefix: "channels.telegram", account: telegram });
-  const accounts = asObjectRecord(telegram.accounts);
+  scopes.push({ prefix: `channels.${channelKey}`, account: channel });
+  const accounts = asObjectRecord(channel.accounts);
   if (!accounts) {
     return scopes;
   }
@@ -206,7 +201,7 @@ function collectTelegramAccountScopes(
     if (!account) {
       continue;
     }
-    scopes.push({ prefix: `channels.telegram.accounts.${key}`, account });
+    scopes.push({ prefix: `channels.${channelKey}.accounts.${key}`, account });
   }
 
   return scopes;
@@ -275,7 +270,7 @@ function scanTelegramAllowFromUsernameEntries(
     }
   };
 
-  for (const scope of collectTelegramAccountScopes(cfg)) {
+  for (const scope of collectChannelAccountScopes(cfg, "telegram")) {
     for (const ref of collectTelegramAllowFromLists(scope.prefix, scope.account)) {
       scanList(ref.pathLabel, ref.holder[ref.key]);
     }
@@ -407,7 +402,7 @@ async function maybeRepairTelegramAllowFromUsernames(cfg: BuilderForceAgentsConf
     }
   };
 
-  for (const scope of collectTelegramAccountScopes(next)) {
+  for (const scope of collectChannelAccountScopes(next, "telegram")) {
     await repairAccount(scope.prefix, scope.account);
   }
 
@@ -424,31 +419,6 @@ type DiscordIdListRef = {
   holder: Record<string, unknown>;
   key: string;
 };
-
-function collectDiscordAccountScopes(
-  cfg: BuilderForceAgentsConfig,
-): Array<{ prefix: string; account: Record<string, unknown> }> {
-  const scopes: Array<{ prefix: string; account: Record<string, unknown> }> = [];
-  const discord = asObjectRecord(cfg.channels?.discord);
-  if (!discord) {
-    return scopes;
-  }
-
-  scopes.push({ prefix: "channels.discord", account: discord });
-  const accounts = asObjectRecord(discord.accounts);
-  if (!accounts) {
-    return scopes;
-  }
-  for (const key of Object.keys(accounts)) {
-    const account = asObjectRecord(accounts[key]);
-    if (!account) {
-      continue;
-    }
-    scopes.push({ prefix: `channels.discord.accounts.${key}`, account });
-  }
-
-  return scopes;
-}
 
 function collectDiscordIdLists(
   prefix: string,
@@ -520,7 +490,7 @@ function scanDiscordNumericIdEntries(cfg: BuilderForceAgentsConfig): DiscordNume
     }
   };
 
-  for (const scope of collectDiscordAccountScopes(cfg)) {
+  for (const scope of collectChannelAccountScopes(cfg, "discord")) {
     for (const ref of collectDiscordIdLists(scope.prefix, scope.account)) {
       scanList(ref.pathLabel, ref.holder[ref.key]);
     }
@@ -563,7 +533,7 @@ function maybeRepairDiscordNumericIds(cfg: BuilderForceAgentsConfig): {
     );
   };
 
-  for (const scope of collectDiscordAccountScopes(next)) {
+  for (const scope of collectChannelAccountScopes(next, "discord")) {
     for (const ref of collectDiscordIdLists(scope.prefix, scope.account)) {
       repairList(ref.pathLabel, ref.holder, ref.key);
     }

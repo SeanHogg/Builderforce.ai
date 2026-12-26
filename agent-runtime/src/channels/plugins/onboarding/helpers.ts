@@ -1,11 +1,20 @@
 import { logCaughtError } from "../../../logger.js";
 import { promptAccountId as promptAccountIdSdk } from "../../../plugin-sdk/onboarding.js";
+import { normalizeAccountId } from "../../../routing/session-key.js";
 import type { WizardPrompter } from "../../../wizard/prompts.js";
 import type { PromptAccountId, PromptAccountIdParams } from "../onboarding-types.js";
 
 export const promptAccountId: PromptAccountId = async (params: PromptAccountIdParams) => {
   return await promptAccountIdSdk(params);
 };
+
+/** The account an onboarding prompt edits: the requested one, else the channel's default. */
+export function resolveOnboardingAccountId(params: {
+  accountId?: string;
+  defaultAccountId: string;
+}): string {
+  return params.accountId ? normalizeAccountId(params.accountId) : params.defaultAccountId;
+}
 
 export function addWildcardAllowFrom(allowFrom?: Array<string | number> | null): string[] {
   const next = (allowFrom ?? []).map((v) => String(v).trim()).filter(Boolean);

@@ -13,6 +13,7 @@
  */
 
 import type { KnowledgeGraph } from "@seanhogg/builderforce-memory/knowledge";
+import { Lru } from "@builderforce/code/cache";
 import { contentFingerprint, type StoredGraphRequest } from "./graphBuildProtocol";
 
 /** Entries kept (an LRU of 3). */
@@ -33,28 +34,22 @@ export function viewKeyOf(request: StoredGraphRequest): string {
 }
 
 export class ViewGraphCache {
-  private readonly held = new Map<string, CachedView>();
+  private readonly held: Lru<CachedView>;
 
-  constructor(private readonly keep = VIEW_CACHE_KEPT) {}
+  constructor(keep = VIEW_CACHE_KEPT) {
+    this.held = new Lru(keep);
+  }
 
   /** The entry for `key` when it was built from the file as `signature` says it is now (and now the most recently used); a stale one is dropped. */
   get(key: string, signature: string): CachedView | undefined {
     const entry = this.held.get(key);
-    if (!entry) return undefined;
+    if (!entry || entry.signature === signature) return entry;
     this.held.delete(key);
-    if (entry.signature !== signature) return undefined;
-    this.held.set(key, entry);
-    return entry;
+    return undefined;
   }
 
   set(key: string, entry: CachedView): void {
-    this.held.delete(key);
     this.held.set(key, entry);
-    while (this.held.size > this.keep) {
-      const oldest = this.held.keys().next();
-      if (oldest.done) break;
-      this.held.delete(oldest.value);
-    }
   }
 
   get size(): number {

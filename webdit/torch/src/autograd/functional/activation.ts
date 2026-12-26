@@ -35,18 +35,21 @@ function lastAxis(op: string, x: DeviceTensor, dim: number): void {
   }
 }
 
-export function softmax(x: DeviceTensor, dim = -1): DeviceTensor {
-  lastAxis("softmax", x, dim);
-  const be = backendOf("softmax", x);
-  const out = be.softmax(x.handle);
+/** Each op's kernels: the forward pass, and the grad rule, which reads the op's own output. */
+const SOFTMAX_KERNELS = {
+  softmax: ["softmax", "softmaxBackward"],
+  log_softmax: ["logSoftmax", "logSoftmaxBackward"],
+} as const;
+
+function softmaxFamily(op: keyof typeof SOFTMAX_KERNELS, x: DeviceTensor, dim: number): DeviceTensor {
+  lastAxis(op, x, dim);
+  const be = backendOf(op, x);
+  const [forward, backward] = SOFTMAX_KERNELS[op];
+  const out = be[forward](x.handle);
   const y = be.reshape(out, x.shape);
-  return record("softmax", out, [x], (gy) => [be.softmaxBackward(y, gy)], [y], []);
+  return record(op, out, [x], (gy) => [be[backward](y, gy)], [y], []);
 }
 
-export function logSoftmax(x: DeviceTensor, dim = -1): DeviceTensor {
-  lastAxis("log_softmax", x, dim);
-  const be = backendOf("log_softmax", x);
-  const out = be.logSoftmax(x.handle);
-  const y = be.reshape(out, x.shape);
-  return record("log_softmax", out, [x], (gy) => [be.logSoftmaxBackward(y, gy)], [y], []);
-}
+export const softmax = (x: DeviceTensor, dim = -1): DeviceTensor => softmaxFamily("softmax", x, dim);
+
+export const logSoftmax = (x: DeviceTensor, dim = -1): DeviceTensor => softmaxFamily("log_softmax", x, dim);

@@ -1,9 +1,15 @@
 import { createAccountActionGate } from "../channels/plugins/account-action-gate.js";
+import {
+  createAccountConfigHelpers,
+  createAccountListHelpers,
+  pickDefaultAccountId,
+  sortAccountIdsOrDefault,
+} from "../channels/plugins/account-helpers.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { TelegramAccountConfig, TelegramActionConfig } from "../config/types.js";
 import { isTruthyEnvValue } from "../infra/env.js";
 import { listBoundAccountIds, resolveDefaultAgentBoundAccountId } from "../routing/bindings.js";
-import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "../routing/session-key.js";
+import { normalizeAccountId } from "../routing/session-key.js";
 import { resolveTelegramToken } from "./token.js";
 
 const debugAccounts = (...args: unknown[]) => {
@@ -21,30 +27,17 @@ export type ResolvedTelegramAccount = {
   config: TelegramAccountConfig;
 };
 
-function listConfiguredAccountIds(cfg: BuilderForceAgentsConfig): string[] {
-  const accounts = cfg.channels?.telegram?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return [];
-  }
-  const ids = new Set<string>();
-  for (const key of Object.keys(accounts)) {
-    if (!key) {
-      continue;
-    }
-    ids.add(normalizeAccountId(key));
-  }
-  return [...ids];
-}
+const { listConfiguredAccountIds } = createAccountListHelpers("telegram", { normalizeIds: true });
+
+const { resolveAccountConfig, mergeAccountConfig } =
+  createAccountConfigHelpers<TelegramAccountConfig>("telegram", { matchNormalizedKeys: true });
 
 export function listTelegramAccountIds(cfg: BuilderForceAgentsConfig): string[] {
   const ids = Array.from(
     new Set([...listConfiguredAccountIds(cfg), ...listBoundAccountIds(cfg, "telegram")]),
   );
   debugAccounts("listTelegramAccountIds", ids);
-  if (ids.length === 0) {
-    return [DEFAULT_ACCOUNT_ID];
-  }
-  return ids.toSorted((a, b) => a.localeCompare(b));
+  return sortAccountIdsOrDefault(ids);
 }
 
 export function resolveDefaultTelegramAccountId(cfg: BuilderForceAgentsConfig): string {
@@ -52,38 +45,7 @@ export function resolveDefaultTelegramAccountId(cfg: BuilderForceAgentsConfig): 
   if (boundDefault) {
     return boundDefault;
   }
-  const ids = listTelegramAccountIds(cfg);
-  if (ids.includes(DEFAULT_ACCOUNT_ID)) {
-    return DEFAULT_ACCOUNT_ID;
-  }
-  return ids[0] ?? DEFAULT_ACCOUNT_ID;
-}
-
-function resolveAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): TelegramAccountConfig | undefined {
-  const accounts = cfg.channels?.telegram?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  const direct = accounts[accountId] as TelegramAccountConfig | undefined;
-  if (direct) {
-    return direct;
-  }
-  const normalized = normalizeAccountId(accountId);
-  const matchKey = Object.keys(accounts).find((key) => normalizeAccountId(key) === normalized);
-  return matchKey ? (accounts[matchKey] as TelegramAccountConfig | undefined) : undefined;
-}
-
-function mergeTelegramAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): TelegramAccountConfig {
-  const { accounts: _ignored, ...base } = (cfg.channels?.telegram ??
-    {}) as TelegramAccountConfig & { accounts?: unknown };
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-  return { ...base, ...account };
+  return pickDefaultAccountId(listTelegramAccountIds(cfg));
 }
 
 export function createTelegramActionGate(params: {
@@ -105,7 +67,7 @@ export function resolveTelegramAccount(params: {
   const baseEnabled = params.cfg.channels?.telegram?.enabled !== false;
 
   const resolve = (accountId: string) => {
-    const merged = mergeTelegramAccountConfig(params.cfg, accountId);
+    const merged = mergeAccountConfig(params.cfg, accountId);
     const accountEnabled = merged.enabled !== false;
     const enabled = baseEnabled && accountEnabled;
     const tokenResolution = resolveTelegramToken(params.cfg, { accountId });

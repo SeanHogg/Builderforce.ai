@@ -548,6 +548,7 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 
   Open: the first green `opennextjs-cloudflare build` and offline smoke in CI (the first local build failed on the `[assets]` check, now fixed). Phase 2 (Next 16) must target `>=16.4.5`.
 
+- `REL-G029` **Open · 2–5d** **Several test suites run in no CI job (found 2026-12-25).** The agent-runtime jobs run only the typecheck and `test:fast`, so the gateway, `extensions/**` and `ui` tests never run. No workflow was found that runs the `webdit/runtime`, `webdit/converter` or `packages/voice-provenance` tests. Fix: add these suites to the release matrix and repair whatever they report. Unblocks: proof that the duplicate consolidation of 2026-12-25 (DONE.md) kept behaviour in those areas.
 - `REL-G020` **Open · ≤1d** The kernel matrix in `release.yml` still omits agent-workforce. *Earlier report* — **`packages/agent-workforce` is never typechecked in CI (found 2026-12-09).** No workflow names the package. Its `src/` tests run through the API suite's source-package roots, but nothing runs its `typecheck` script, and the package has no lockfile or local install. A type error in the workforce budget code would therefore reach `main` unseen. Fix: add it to `release.yml`'s `verify-kernel` matrix with a lockfile and a typecheck step, after the workforce budget change lands.
 
 ### LLM gateway and routing `[agents]`
@@ -750,7 +751,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
   - **Smaller items:**
     - stale and revision labels are wrong;
     - the `memory_recall` description does not mention knowledge entries;
-    - the `termFrequencies`/`tokenCounts` duplicate group;
     - `errorMessageOf` copies across `api/src`;
     - a lone 0x97 byte in `domain/shared/errors.ts`.
   - **Unblocks:** MEM-02 acceptance, and validating MEM-G121 and the MEM-G124 fix.
@@ -777,7 +777,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 - `MEM-G130` **Verify · 2–5d** Exercise the explorer fixture and review the rendered graph. *Earlier report* — **MEM-14 knowledge-graph explorer: coded, unreviewed, never run (uncommitted).**
   - In `packages/knowledge-graph-view/src/explorer/*`: one node query drives both the list and the graph, plus a roving-focus list, a source and revision inspector, and missing and withheld nodes that cannot be inspected. 20 `knowledgeGraph.explorer*` keys are added in five locales.
   - Needs its first test run and a review.
-  - The `explorerFixture.ts` / `surface/transit/testFixtures.ts` duplicate group must be merged.
   - Check that the frontend and VS Code hosts pass the translated labels; otherwise the view shows English defaults.
   - Unblocks MEM-14 acceptance.
 

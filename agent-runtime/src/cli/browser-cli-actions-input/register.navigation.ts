@@ -1,7 +1,7 @@
 import type { Command } from "commander";
-import { danger } from "../../globals.js";
 import { defaultRuntime } from "../../runtime.js";
 import { runBrowserResizeWithOutput } from "../browser-cli-resize.js";
+import { runBrowserCommand } from "../browser-cli-run.js";
 import { callBrowserRequest, type BrowserParentOpts } from "../browser-cli-shared.js";
 import { requireRef, resolveBrowserActionContext } from "./shared.js";
 
@@ -16,7 +16,7 @@ export function registerBrowserNavigationCommands(
     .option("--target-id <id>", "CDP target id (or unique prefix)")
     .action(async (url: string, opts, cmd) => {
       const { parent, profile } = resolveBrowserActionContext(cmd, parentOpts);
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest<{ url?: string }>(
           parent,
           {
@@ -35,10 +35,7 @@ export function registerBrowserNavigationCommands(
           return;
         }
         defaultRuntime.log(`navigated to ${result.url ?? url}`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -49,7 +46,7 @@ export function registerBrowserNavigationCommands(
     .option("--target-id <id>", "CDP target id (or unique prefix)")
     .action(async (width: number, height: number, opts, cmd) => {
       const { parent, profile } = resolveBrowserActionContext(cmd, parentOpts);
-      try {
+      await runBrowserCommand(async () => {
         await runBrowserResizeWithOutput({
           parent,
           profile,
@@ -59,10 +56,7 @@ export function registerBrowserNavigationCommands(
           timeoutMs: 20000,
           successMessage: `resized to ${width}x${height}`,
         });
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   // Keep `requireRef` reachable; shared utilities are intended for other modules too.

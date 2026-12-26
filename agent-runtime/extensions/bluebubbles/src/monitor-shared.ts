@@ -1,4 +1,7 @@
-import type { BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
+import {
+  normalizeWebhookPath,
+  type BuilderForceAgentsConfig,
+} from "@seanhogg/builderforce-agents/plugin-sdk";
 import type { ResolvedBlueBubblesAccount } from "./accounts.js";
 import { getBlueBubblesRuntime } from "./runtime.js";
 import type { BlueBubblesAccountConfig } from "./types.js";
@@ -29,18 +32,6 @@ export type WebhookTarget = {
 };
 
 export const DEFAULT_WEBHOOK_PATH = "/bluebubbles-webhook";
-
-export function normalizeWebhookPath(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return "/";
-  }
-  const withSlash = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
-  if (withSlash.length > 1 && withSlash.endsWith("/")) {
-    return withSlash.slice(0, -1);
-  }
-  return withSlash;
-}
 
 export function resolveWebhookPathFromConfig(config?: BlueBubblesAccountConfig): string {
   const raw = config?.webhookPath?.trim();

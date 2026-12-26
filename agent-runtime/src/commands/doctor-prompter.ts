@@ -1,6 +1,7 @@
-import { confirm, select } from "@clack/prompts";
+import { confirm, type select } from "@clack/prompts";
 import type { RuntimeEnv } from "../runtime.js";
-import { stylePromptHint, stylePromptMessage } from "../terminal/prompt-style.js";
+import { selectStyled } from "../terminal/prompt-select-styled.js";
+import { stylePromptMessage } from "../terminal/prompt-style.js";
 import { guardCancel } from "./onboard-helpers.js";
 
 export type DoctorOptions = {
@@ -96,16 +97,7 @@ export function createDoctorPrompter(params: {
       if (!canPrompt || shouldRepair) {
         return fallback;
       }
-      return guardCancel(
-        await select({
-          ...p,
-          message: stylePromptMessage(p.message),
-          options: p.options.map((opt) =>
-            opt.hint === undefined ? opt : { ...opt, hint: stylePromptHint(opt.hint) },
-          ),
-        }),
-        params.runtime,
-      ) as T;
+      return guardCancel(await selectStyled(p), params.runtime) as T;
     },
     shouldRepair,
     shouldForce,

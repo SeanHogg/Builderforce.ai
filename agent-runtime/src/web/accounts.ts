@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createAccountListHelpers } from "../channels/plugins/account-helpers.js";
+import {
+  createAccountConfigHelpers,
+  createAccountListHelpers,
+} from "../channels/plugins/account-helpers.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { resolveOAuthDir } from "../config/paths.js";
 import type { DmPolicy, GroupPolicy, WhatsAppAccountConfig } from "../config/types.js";
@@ -35,6 +38,8 @@ const { listConfiguredAccountIds, listAccountIds, resolveDefaultAccountId } =
 export const listWhatsAppAccountIds = listAccountIds;
 export const resolveDefaultWhatsAppAccountId = resolveDefaultAccountId;
 
+const { resolveAccountConfig } = createAccountConfigHelpers<WhatsAppAccountConfig>("whatsapp");
+
 export function listWhatsAppAuthDirs(cfg: BuilderForceAgentsConfig): string[] {
   const oauthDir = resolveOAuthDir();
   const whatsappDir = path.join(oauthDir, "whatsapp");
@@ -62,18 +67,6 @@ export function listWhatsAppAuthDirs(cfg: BuilderForceAgentsConfig): string[] {
 
 export function hasAnyWhatsAppAuth(cfg: BuilderForceAgentsConfig): boolean {
   return listWhatsAppAuthDirs(cfg).some((authDir) => hasWebCredsSync(authDir));
-}
-
-function resolveAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): WhatsAppAccountConfig | undefined {
-  const accounts = cfg.channels?.whatsapp?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  const entry = accounts[accountId] as WhatsAppAccountConfig | undefined;
-  return entry;
 }
 
 function resolveDefaultAuthDir(accountId: string): string {

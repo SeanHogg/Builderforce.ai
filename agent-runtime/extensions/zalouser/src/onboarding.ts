@@ -11,6 +11,7 @@ import {
   normalizeAccountId,
   promptAccountId,
   promptChannelAccessConfig,
+  resolveOnboardingAccountId,
 } from "@seanhogg/builderforce-agents/plugin-sdk";
 import {
   listZalouserAccountIds,
@@ -288,10 +289,8 @@ const dmPolicy: ChannelOnboardingDmPolicy = {
   getCurrent: (cfg) => (cfg.channels?.zalouser?.dmPolicy ?? "pairing") as "pairing",
   setPolicy: (cfg, policy) => setZalouserDmPolicy(cfg, policy),
   promptAllowFrom: async ({ cfg, prompter, accountId }) => {
-    const id =
-      accountId && normalizeAccountId(accountId)
-        ? (normalizeAccountId(accountId) ?? DEFAULT_ACCOUNT_ID)
-        : resolveDefaultZalouserAccountId(cfg);
+    const defaultAccountId = resolveDefaultZalouserAccountId(cfg);
+    const id = resolveOnboardingAccountId({ accountId, defaultAccountId });
     return promptZalouserAllowFrom({
       cfg: cfg,
       prompter,

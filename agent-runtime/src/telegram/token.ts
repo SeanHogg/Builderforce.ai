@@ -1,8 +1,15 @@
 import fs from "node:fs";
+import { createAccountConfigHelpers } from "../channels/plugins/account-helpers.js";
 import type { BaseTokenResolution } from "../channels/plugins/types.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { TelegramAccountConfig } from "../config/types.telegram.js";
 import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "../routing/session-key.js";
+
+// Account IDs are normalized for routing (e.g. lowercased). Config keys may not
+// be normalized, so resolve per-account config by matching normalized IDs.
+const { resolveAccountConfig } = createAccountConfigHelpers<TelegramAccountConfig>("telegram", {
+  matchNormalizedKeys: true,
+});
 
 export type TelegramTokenSource = "env" | "tokenFile" | "config" | "none";
 
@@ -23,26 +30,7 @@ export function resolveTelegramToken(
   const accountId = normalizeAccountId(opts.accountId);
   const telegramCfg = cfg?.channels?.telegram;
 
-  // Account IDs are normalized for routing (e.g. lowercased). Config keys may not
-  // be normalized, so resolve per-account config by matching normalized IDs.
-  const resolveAccountCfg = (id: string): TelegramAccountConfig | undefined => {
-    const accounts = telegramCfg?.accounts;
-    if (!accounts || typeof accounts !== "object" || Array.isArray(accounts)) {
-      return undefined;
-    }
-    // Direct hit (already normalized key)
-    const direct = accounts[id];
-    if (direct) {
-      return direct;
-    }
-    // Fallback: match by normalized key
-    const matchKey = Object.keys(accounts).find((key) => normalizeAccountId(key) === id);
-    return matchKey ? accounts[matchKey] : undefined;
-  };
-
-  const accountCfg = resolveAccountCfg(
-    accountId !== DEFAULT_ACCOUNT_ID ? accountId : DEFAULT_ACCOUNT_ID,
-  );
+  const accountCfg = resolveAccountConfig(cfg ?? {}, accountId);
   const accountTokenFile = accountCfg?.tokenFile?.trim();
   if (accountTokenFile) {
     if (!fs.existsSync(accountTokenFile)) {

@@ -1,29 +1,18 @@
-import { cancel, multiselect as clackMultiselect, isCancel } from "@clack/prompts";
+import { cancel, isCancel } from "@clack/prompts";
 import { resolveApiKeyForProvider } from "../../agents/model-auth.js";
 import { type ModelScanResult, scanOpenRouterModels } from "../../agents/model-scan.js";
 import { withProgressTotals } from "../../cli/progress.js";
 import { loadConfig } from "../../config/config.js";
 import { logConfigUpdated } from "../../config/logging.js";
 import type { RuntimeEnv } from "../../runtime.js";
-import {
-  stylePromptHint,
-  stylePromptMessage,
-  stylePromptTitle,
-} from "../../terminal/prompt-style.js";
-import { pad, truncate } from "./list.format.js";
+import { truncateWithDots } from "../../shared/truncate-text.js";
+import { multiselectStyled } from "../../terminal/prompt-select-styled.js";
+import { stylePromptTitle } from "../../terminal/prompt-style.js";
+import { pad } from "./list.format.js";
 import { formatMs, formatTokenK, updateConfig } from "./shared.js";
 
 const MODEL_PAD = 42;
 const CTX_PAD = 8;
-
-const multiselect = <T>(params: Parameters<typeof clackMultiselect<T>>[0]) =>
-  clackMultiselect({
-    ...params,
-    message: stylePromptMessage(params.message),
-    options: params.options.map((opt) =>
-      opt.hint === undefined ? opt : { ...opt, hint: stylePromptHint(opt.hint) },
-    ),
-  });
 
 function guardPromptCancel<T>(value: T | symbol, runtime: RuntimeEnv): Exclude<T, symbol> {
   if (isCancel(value)) {
@@ -114,7 +103,7 @@ function printScanTable(results: ModelScanResult[], runtime: RuntimeEnv) {
   runtime.log(header);
 
   for (const entry of results) {
-    const modelLabel = pad(truncate(entry.modelRef, MODEL_PAD), MODEL_PAD);
+    const modelLabel = pad(truncateWithDots(entry.modelRef, MODEL_PAD), MODEL_PAD);
     const toolLabel = pad(entry.tool.ok ? formatMs(entry.tool.latencyMs) : "fail", 10);
     const imageLabel = pad(
       entry.image.ok ? formatMs(entry.image.latencyMs) : entry.image.skipped ? "skip" : "fail",
@@ -250,7 +239,7 @@ export async function modelsScanCommand(
   let selectedImages: string[] = imagePreselected;
 
   if (canPrompt) {
-    const selection = await multiselect({
+    const selection = await multiselectStyled({
       message: "Select fallback models (ordered)",
       options: toolSorted.map((entry) => ({
         value: entry.modelRef,
@@ -262,7 +251,7 @@ export async function modelsScanCommand(
 
     selected = guardPromptCancel(selection, runtime);
     if (imageSorted.length > 0) {
-      const imageSelection = await multiselect({
+      const imageSelection = await multiselectStyled({
         message: "Select image fallback models (ordered)",
         options: imageSorted.map((entry) => ({
           value: entry.modelRef,

@@ -3,9 +3,11 @@ import {
   evaluateRuntimeRequires,
   hasBinary,
   isConfigPathTruthyWithDefaults,
+  resolveConfigEntry,
   resolveConfigPath,
   resolveRuntimePlatform,
 } from "../../shared/config-eval.js";
+import { readStringEntries } from "../../shared/string-normalization.js";
 import { resolveSkillKey } from "./frontmatter.js";
 import type { SkillEligibilityContext, SkillEntry } from "./types.js";
 
@@ -24,26 +26,7 @@ export function resolveSkillConfig(
   config: BuilderForceAgentsConfig | undefined,
   skillKey: string,
 ): SkillConfig | undefined {
-  const skills = config?.skills?.entries;
-  if (!skills || typeof skills !== "object") {
-    return undefined;
-  }
-  const entry = (skills as Record<string, SkillConfig | undefined>)[skillKey];
-  if (!entry || typeof entry !== "object") {
-    return undefined;
-  }
-  return entry;
-}
-
-function normalizeAllowlist(input: unknown): string[] | undefined {
-  if (!input) {
-    return undefined;
-  }
-  if (!Array.isArray(input)) {
-    return undefined;
-  }
-  const normalized = input.map((entry) => String(entry).trim()).filter(Boolean);
-  return normalized.length > 0 ? normalized : undefined;
+  return resolveConfigEntry(config?.skills?.entries, skillKey);
 }
 
 const BUNDLED_SOURCES = new Set(["builderforce-bundled"]);
@@ -53,7 +36,7 @@ function isBundledSkill(entry: SkillEntry): boolean {
 }
 
 export function resolveBundledAllowlist(config?: BuilderForceAgentsConfig): string[] | undefined {
-  return normalizeAllowlist(config?.skills?.allowBundled);
+  return readStringEntries(config?.skills?.allowBundled);
 }
 
 export function isBundledSkillAllowed(entry: SkillEntry, allowlist?: string[]): boolean {
@@ -75,7 +58,7 @@ export function shouldIncludeSkill(params: {
   const { entry, config, eligibility } = params;
   const skillKey = resolveSkillKey(entry.skill, entry);
   const skillConfig = resolveSkillConfig(config, skillKey);
-  const allowBundled = normalizeAllowlist(config?.skills?.allowBundled);
+  const allowBundled = resolveBundledAllowlist(config);
   const osList = entry.metadata?.os ?? [];
   const remotePlatforms = eligibility?.remote?.platforms ?? [];
 

@@ -57,17 +57,11 @@ function parseLsofFieldOutput(output: string): PortListener[] {
   return listeners;
 }
 
-async function resolveUnixCommandLine(pid: number): Promise<string | undefined> {
-  const res = await runCommandSafe(["ps", "-p", String(pid), "-o", "command="]);
-  if (res.code !== 0) {
-    return undefined;
-  }
-  const line = res.stdout.trim();
-  return line || undefined;
-}
-
-async function resolveUnixUser(pid: number): Promise<string | undefined> {
-  const res = await runCommandSafe(["ps", "-p", String(pid), "-o", "user="]);
+async function readUnixProcessField(
+  pid: number,
+  field: "command" | "user",
+): Promise<string | undefined> {
+  const res = await runCommandSafe(["ps", "-p", String(pid), "-o", `${field}=`]);
   if (res.code !== 0) {
     return undefined;
   }
@@ -89,8 +83,8 @@ async function readUnixListeners(
           return;
         }
         const [commandLine, user] = await Promise.all([
-          resolveUnixCommandLine(listener.pid),
-          resolveUnixUser(listener.pid),
+          readUnixProcessField(listener.pid, "command"),
+          readUnixProcessField(listener.pid, "user"),
         ]);
         if (commandLine) {
           listener.commandLine = commandLine;
@@ -149,45 +143,38 @@ function parseNetstatListeners(output: string, port: number): PortListener[] {
   return listeners;
 }
 
-async function resolveWindowsImageName(pid: number): Promise<string | undefined> {
-  const res = await runCommandSafe(["tasklist", "/FI", `PID eq ${pid}`, "/FO", "LIST"]);
+/** Runs `argv` and returns the value of its first output line starting with `prefix` (lower case, matched case-insensitively). */
+async function readCommandField(argv: string[], prefix: string): Promise<string | undefined> {
+  const res = await runCommandSafe(argv);
   if (res.code !== 0) {
     return undefined;
   }
   for (const rawLine of res.stdout.split(/\r?\n/)) {
     const line = rawLine.trim();
-    if (!line.toLowerCase().startsWith("image name:")) {
-      continue;
+    if (line.toLowerCase().startsWith(prefix)) {
+      return line.slice(prefix.length).trim() || undefined;
     }
-    const value = line.slice("image name:".length).trim();
-    return value || undefined;
   }
   return undefined;
 }
 
-async function resolveWindowsCommandLine(pid: number): Promise<string | undefined> {
-  const res = await runCommandSafe([
-    "wmic",
-    "process",
-    "where",
-    `ProcessId=${pid}`,
-    "get",
-    "CommandLine",
-    "/value",
-  ]);
-  if (res.code !== 0) {
-    return undefined;
-  }
-  for (const rawLine of res.stdout.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line.toLowerCase().startsWith("commandline=")) {
-      continue;
-    }
-    const value = line.slice("commandline=".length).trim();
-    return value || undefined;
-  }
-  return undefined;
-}
+const windowsImageNameCommand = (pid: number) => [
+  "tasklist",
+  "/FI",
+  `PID eq ${pid}`,
+  "/FO",
+  "LIST",
+];
+
+const windowsCommandLineCommand = (pid: number) => [
+  "wmic",
+  "process",
+  "where",
+  `ProcessId=${pid}`,
+  "get",
+  "CommandLine",
+  "/value",
+];
 
 async function readWindowsListeners(
   port: number,
@@ -211,8 +198,8 @@ async function readWindowsListeners(
         return;
       }
       const [imageName, commandLine] = await Promise.all([
-        resolveWindowsImageName(listener.pid),
-        resolveWindowsCommandLine(listener.pid),
+        readCommandField(windowsImageNameCommand(listener.pid), "image name:"),
+        readCommandField(windowsCommandLineCommand(listener.pid), "commandline="),
       ]);
       if (imageName) {
         listener.command = imageName;

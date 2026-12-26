@@ -5,9 +5,9 @@
  * public verify endpoint; the audio itself never leaves the device.
  */
 
+import { sha256Hex } from '@builderforce/code-shield/sha256';
 import { decodeWav, detectWatermark, wavPcm16DataBytes } from '@builderforce/voice-provenance';
 import { ApiRequestError, apiRequest } from './apiClient';
-import { sha256Hex } from './voiceClipProvenance';
 import type { VoiceTrust } from './voiceTrust';
 
 /** What the public endpoint says about a genuine clip (no owner, no workspace). */

@@ -10,6 +10,7 @@ import {
   mergeAllowFromEntries,
   normalizeAccountId,
   promptAccountId,
+  resolveOnboardingAccountId,
 } from "@seanhogg/builderforce-agents/plugin-sdk";
 import { listZaloAccountIds, resolveDefaultZaloAccountId, resolveZaloAccount } from "./accounts.js";
 
@@ -194,10 +195,8 @@ const dmPolicy: ChannelOnboardingDmPolicy = {
   getCurrent: (cfg) => (cfg.channels?.zalo?.dmPolicy ?? "pairing") as "pairing",
   setPolicy: (cfg, policy) => setZaloDmPolicy(cfg, policy),
   promptAllowFrom: async ({ cfg, prompter, accountId }) => {
-    const id =
-      accountId && normalizeAccountId(accountId)
-        ? (normalizeAccountId(accountId) ?? DEFAULT_ACCOUNT_ID)
-        : resolveDefaultZaloAccountId(cfg);
+    const defaultAccountId = resolveDefaultZaloAccountId(cfg);
+    const id = resolveOnboardingAccountId({ accountId, defaultAccountId });
     return promptZaloAllowFrom({
       cfg: cfg,
       prompter,

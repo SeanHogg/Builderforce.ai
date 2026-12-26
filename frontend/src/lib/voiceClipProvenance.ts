@@ -9,6 +9,7 @@
  * consent gates as server synthesis.
  */
 
+import { sha256Hex } from '@builderforce/code-shield/sha256';
 import {
   detectWatermark,
   floatToPcm16,
@@ -29,11 +30,6 @@ export interface VoiceClipProvenance {
  *  stays assignable to this: the field is optional. */
 export interface WithProvenance {
   provenance?: VoiceClipProvenance;
-}
-
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes as BufferSource);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**

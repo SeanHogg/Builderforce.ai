@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { LEGACY_MANIFEST_KEYS, MANIFEST_KEY } from "../compat/legacy-names.js";
+import type { MANIFEST_KEY } from "../compat/legacy-names.js";
 import {
   extractArchive,
   fileExists,
@@ -8,27 +8,30 @@ import {
   resolveArchiveKind,
   resolvePackedRootDir,
 } from "../infra/archive.js";
-import { installPackageDir } from "../infra/install-package-dir.js";
+import { readManifestEntryList } from "../infra/install-manifest-entries.js";
 import {
-  resolveSafeInstallDir,
-  safeDirName,
-  unscopedPackageName,
-} from "../infra/install-safe-path.js";
+  resolveInstallModeOptions,
+  resolveTimedInstallModeOptions,
+  type InstallLogger,
+} from "../infra/install-mode-options.js";
+import { installPackageDir } from "../infra/install-package-dir.js";
+import { safeDirName, unscopedPackageName } from "../infra/install-safe-path.js";
 import {
   packNpmSpecToArchive,
   resolveArchiveSourcePath,
   withTempDir,
 } from "../infra/install-source-utils.js";
+import {
+  prepareInstallTargetDir,
+  resolveInstallBaseDir,
+  resolveNamedInstallDir,
+  validateInstallName,
+} from "../infra/install-target.js";
 import { validateRegistryNpmSpec } from "../infra/npm-registry-spec.js";
 import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 import { extensionUsesSkippedScannerPath } from "../security/scan-paths.js";
 import * as skillScanner from "../security/skill-scanner.js";
-import { CONFIG_DIR, resolveUserPath } from "../utils.js";
-
-type PluginInstallLogger = {
-  info?: (message: string) => void;
-  warn?: (message: string) => void;
-};
+import { resolveUserPath } from "../utils.js";
 
 type AnyManifestKey = typeof MANIFEST_KEY;
 type PackageManifest = {
@@ -48,71 +51,6 @@ export type InstallPluginResult =
     }
   | { ok: false; error: string };
 
-const defaultLogger: PluginInstallLogger = {};
-function safeFileName(input: string): string {
-  return safeDirName(input);
-}
-
-function validatePluginId(pluginId: string): string | null {
-  if (!pluginId) {
-    return "invalid plugin name: missing";
-  }
-  if (pluginId === "." || pluginId === "..") {
-    return "invalid plugin name: reserved path segment";
-  }
-  if (pluginId.includes("/") || pluginId.includes("\\")) {
-    return "invalid plugin name: path separators not allowed";
-  }
-  return null;
-}
-
-async function ensureBuilderForceAgentsExtensions(manifest: PackageManifest) {
-  // Check current key first, then fall back to legacy keys for backward compatibility.
-  const meta =
-    manifest[MANIFEST_KEY] ??
-    LEGACY_MANIFEST_KEYS.map(
-      (k) => (manifest as Record<string, unknown>)[k] as (typeof manifest)[typeof MANIFEST_KEY],
-    ).find(Boolean);
-  const extensions = meta?.extensions;
-  if (!Array.isArray(extensions)) {
-    throw new Error("package.json missing builderforce.extensions");
-  }
-  const list = extensions.map((e) => (typeof e === "string" ? e.trim() : "")).filter(Boolean);
-  if (list.length === 0) {
-    throw new Error("package.json builderforce.extensions is empty");
-  }
-  return list;
-}
-
-function resolvePluginInstallModeOptions(params: {
-  logger?: PluginInstallLogger;
-  mode?: "install" | "update";
-  dryRun?: boolean;
-}): { logger: PluginInstallLogger; mode: "install" | "update"; dryRun: boolean } {
-  return {
-    logger: params.logger ?? defaultLogger,
-    mode: params.mode ?? "install",
-    dryRun: params.dryRun ?? false,
-  };
-}
-
-function resolveTimedPluginInstallModeOptions(params: {
-  logger?: PluginInstallLogger;
-  timeoutMs?: number;
-  mode?: "install" | "update";
-  dryRun?: boolean;
-}): {
-  logger: PluginInstallLogger;
-  timeoutMs: number;
-  mode: "install" | "update";
-  dryRun: boolean;
-} {
-  return {
-    ...resolvePluginInstallModeOptions(params),
-    timeoutMs: params.timeoutMs ?? 120_000,
-  };
-}
-
 function buildFileInstallResult(pluginId: string, targetFile: string): InstallPluginResult {
   return {
     ok: true,
@@ -125,34 +63,19 @@ function buildFileInstallResult(pluginId: string, targetFile: string): InstallPl
 }
 
 export function resolvePluginInstallDir(pluginId: string, extensionsDir?: string): string {
-  const extensionsBase = extensionsDir
-    ? resolveUserPath(extensionsDir)
-    : path.join(CONFIG_DIR, "extensions");
-  const pluginIdError = validatePluginId(pluginId);
-  if (pluginIdError) {
-    throw new Error(pluginIdError);
-  }
-  const targetDirResult = resolveSafeInstallDir({
-    baseDir: extensionsBase,
-    id: pluginId,
-    invalidNameMessage: "invalid plugin name: path traversal detected",
-  });
-  if (!targetDirResult.ok) {
-    throw new Error(targetDirResult.error);
-  }
-  return targetDirResult.path;
+  return resolveNamedInstallDir("plugin", pluginId, extensionsDir);
 }
 
 async function installPluginFromPackageDir(params: {
   packageDir: string;
   extensionsDir?: string;
   timeoutMs?: number;
-  logger?: PluginInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
   expectedPluginId?: string;
 }): Promise<InstallPluginResult> {
-  const { logger, timeoutMs, mode, dryRun } = resolveTimedPluginInstallModeOptions(params);
+  const { logger, timeoutMs, mode, dryRun } = resolveTimedInstallModeOptions(params);
 
   const manifestPath = path.join(params.packageDir, "package.json");
   if (!(await fileExists(manifestPath))) {
@@ -168,14 +91,14 @@ async function installPluginFromPackageDir(params: {
 
   let extensions: string[];
   try {
-    extensions = await ensureBuilderForceAgentsExtensions(manifest);
+    extensions = readManifestEntryList(manifest, "extensions");
   } catch (err) {
     return { ok: false, error: String(err) };
   }
 
   const pkgName = typeof manifest.name === "string" ? manifest.name : "";
   const pluginId = pkgName ? unscopedPackageName(pkgName) : "plugin";
-  const pluginIdError = validatePluginId(pluginId);
+  const pluginIdError = validateInstallName("plugin", pluginId);
   if (pluginIdError) {
     return { ok: false, error: pluginIdError };
   }
@@ -226,16 +149,7 @@ async function installPluginFromPackageDir(params: {
     );
   }
 
-  const extensionsDir = params.extensionsDir
-    ? resolveUserPath(params.extensionsDir)
-    : path.join(CONFIG_DIR, "extensions");
-  await fs.mkdir(extensionsDir, { recursive: true });
-
-  const targetDirResult = resolveSafeInstallDir({
-    baseDir: extensionsDir,
-    id: pluginId,
-    invalidNameMessage: "invalid plugin name: path traversal detected",
-  });
+  const targetDirResult = await prepareInstallTargetDir("plugin", pluginId, params.extensionsDir);
   if (!targetDirResult.ok) {
     return { ok: false, error: targetDirResult.error };
   }
@@ -301,14 +215,12 @@ export async function installPluginFromArchive(params: {
   archivePath: string;
   extensionsDir?: string;
   timeoutMs?: number;
-  logger?: PluginInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
   expectedPluginId?: string;
 }): Promise<InstallPluginResult> {
-  const logger = params.logger ?? defaultLogger;
-  const timeoutMs = params.timeoutMs ?? 120_000;
-  const mode = params.mode ?? "install";
+  const { logger, timeoutMs, mode } = resolveTimedInstallModeOptions(params);
   const archivePathResult = await resolveArchiveSourcePath(params.archivePath);
   if (!archivePathResult.ok) {
     return archivePathResult;
@@ -354,7 +266,7 @@ export async function installPluginFromDir(params: {
   dirPath: string;
   extensionsDir?: string;
   timeoutMs?: number;
-  logger?: PluginInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
   expectedPluginId?: string;
@@ -382,29 +294,27 @@ export async function installPluginFromDir(params: {
 export async function installPluginFromFile(params: {
   filePath: string;
   extensionsDir?: string;
-  logger?: PluginInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
 }): Promise<InstallPluginResult> {
-  const { logger, mode, dryRun } = resolvePluginInstallModeOptions(params);
+  const { logger, mode, dryRun } = resolveInstallModeOptions(params);
 
   const filePath = resolveUserPath(params.filePath);
   if (!(await fileExists(filePath))) {
     return { ok: false, error: `file not found: ${filePath}` };
   }
 
-  const extensionsDir = params.extensionsDir
-    ? resolveUserPath(params.extensionsDir)
-    : path.join(CONFIG_DIR, "extensions");
+  const extensionsDir = resolveInstallBaseDir("plugin", params.extensionsDir);
   await fs.mkdir(extensionsDir, { recursive: true });
 
   const base = path.basename(filePath, path.extname(filePath));
   const pluginId = base || "plugin";
-  const pluginIdError = validatePluginId(pluginId);
+  const pluginIdError = validateInstallName("plugin", pluginId);
   if (pluginIdError) {
     return { ok: false, error: pluginIdError };
   }
-  const targetFile = path.join(extensionsDir, `${safeFileName(pluginId)}${path.extname(filePath)}`);
+  const targetFile = path.join(extensionsDir, `${safeDirName(pluginId)}${path.extname(filePath)}`);
 
   if (mode === "install" && (await fileExists(targetFile))) {
     return { ok: false, error: `plugin already exists: ${targetFile} (delete it first)` };
@@ -424,12 +334,12 @@ export async function installPluginFromNpmSpec(params: {
   spec: string;
   extensionsDir?: string;
   timeoutMs?: number;
-  logger?: PluginInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
   expectedPluginId?: string;
 }): Promise<InstallPluginResult> {
-  const { logger, timeoutMs, mode, dryRun } = resolveTimedPluginInstallModeOptions(params);
+  const { logger, timeoutMs, mode, dryRun } = resolveTimedInstallModeOptions(params);
   const expectedPluginId = params.expectedPluginId;
   const spec = params.spec.trim();
   const specError = validateRegistryNpmSpec(spec);
@@ -464,7 +374,7 @@ export async function installPluginFromPath(params: {
   path: string;
   extensionsDir?: string;
   timeoutMs?: number;
-  logger?: PluginInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
   expectedPluginId?: string;

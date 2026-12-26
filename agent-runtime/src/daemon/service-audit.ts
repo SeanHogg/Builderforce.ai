@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { toPosixPath } from "@builderforce/code/walk";
 import { resolveLaunchAgentPlistPath } from "./launchd.js";
+import { getPathModule, normalizePathForCompare } from "./platform-path.js";
 import {
   isSystemNodePath,
   isVersionManagedNodePath,
@@ -235,19 +235,6 @@ function isBunRuntime(execPath: string): boolean {
   return base === "bun" || base === "bun.exe";
 }
 
-function getPathModule(platform: NodeJS.Platform) {
-  return platform === "win32" ? path.win32 : path.posix;
-}
-
-function normalizePathEntry(entry: string, platform: NodeJS.Platform): string {
-  const pathModule = getPathModule(platform);
-  const normalized = toPosixPath(pathModule.normalize(entry));
-  if (platform === "win32") {
-    return normalized.toLowerCase();
-  }
-  return normalized;
-}
-
 function auditGatewayServicePath(
   command: GatewayServiceCommand,
   issues: ServiceConfigIssue[],
@@ -272,10 +259,10 @@ function auditGatewayServicePath(
     .split(getPathModule(platform).delimiter)
     .map((entry) => entry.trim())
     .filter(Boolean);
-  const normalizedParts = new Set(parts.map((entry) => normalizePathEntry(entry, platform)));
-  const normalizedExpected = new Set(expected.map((entry) => normalizePathEntry(entry, platform)));
+  const normalizedParts = new Set(parts.map((entry) => normalizePathForCompare(entry, platform)));
+  const normalizedExpected = new Set(expected.map((entry) => normalizePathForCompare(entry, platform)));
   const missing = expected.filter((entry) => {
-    const normalized = normalizePathEntry(entry, platform);
+    const normalized = normalizePathForCompare(entry, platform);
     return !normalizedParts.has(normalized);
   });
   if (missing.length > 0) {
@@ -287,7 +274,7 @@ function auditGatewayServicePath(
   }
 
   const nonMinimal = parts.filter((entry) => {
-    const normalized = normalizePathEntry(entry, platform);
+    const normalized = normalizePathForCompare(entry, platform);
     if (normalizedExpected.has(normalized)) {
       return false;
     }

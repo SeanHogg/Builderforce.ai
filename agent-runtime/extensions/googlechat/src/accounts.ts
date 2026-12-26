@@ -1,5 +1,10 @@
 import type { BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
-import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "@seanhogg/builderforce-agents/plugin-sdk/account-id";
+import {
+  createAccountConfigHelpers,
+  createAccountListHelpers,
+  DEFAULT_ACCOUNT_ID,
+  normalizeAccountId,
+} from "@seanhogg/builderforce-agents/plugin-sdk/account-id";
 import type { GoogleChatAccountConfig } from "./types.config.js";
 
 export type GoogleChatCredentialSource = "file" | "inline" | "env" | "none";
@@ -17,54 +22,15 @@ export type ResolvedGoogleChatAccount = {
 const ENV_SERVICE_ACCOUNT = "GOOGLE_CHAT_SERVICE_ACCOUNT";
 const ENV_SERVICE_ACCOUNT_FILE = "GOOGLE_CHAT_SERVICE_ACCOUNT_FILE";
 
-function listConfiguredAccountIds(cfg: BuilderForceAgentsConfig): string[] {
-  const accounts = cfg.channels?.["googlechat"]?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return [];
-  }
-  return Object.keys(accounts).filter(Boolean);
-}
+const { listAccountIds, resolveDefaultAccountId } = createAccountListHelpers("googlechat", {
+  useDefaultAccountSetting: true,
+});
+export const listGoogleChatAccountIds = listAccountIds;
+export const resolveDefaultGoogleChatAccountId = resolveDefaultAccountId;
 
-export function listGoogleChatAccountIds(cfg: BuilderForceAgentsConfig): string[] {
-  const ids = listConfiguredAccountIds(cfg);
-  if (ids.length === 0) {
-    return [DEFAULT_ACCOUNT_ID];
-  }
-  return ids.toSorted((a, b) => a.localeCompare(b));
-}
-
-export function resolveDefaultGoogleChatAccountId(cfg: BuilderForceAgentsConfig): string {
-  const channel = cfg.channels?.["googlechat"];
-  if (channel?.defaultAccount?.trim()) {
-    return channel.defaultAccount.trim();
-  }
-  const ids = listGoogleChatAccountIds(cfg);
-  if (ids.includes(DEFAULT_ACCOUNT_ID)) {
-    return DEFAULT_ACCOUNT_ID;
-  }
-  return ids[0] ?? DEFAULT_ACCOUNT_ID;
-}
-
-function resolveAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): GoogleChatAccountConfig | undefined {
-  const accounts = cfg.channels?.["googlechat"]?.accounts;
-  if (!accounts || typeof accounts !== "object") {
-    return undefined;
-  }
-  return accounts[accountId];
-}
-
-function mergeGoogleChatAccountConfig(
-  cfg: BuilderForceAgentsConfig,
-  accountId: string,
-): GoogleChatAccountConfig {
-  const raw = cfg.channels?.["googlechat"] ?? {};
-  const { accounts: _ignored, defaultAccount: _ignored2, ...base } = raw;
-  const account = resolveAccountConfig(cfg, accountId) ?? {};
-  return { ...base, ...account } as GoogleChatAccountConfig;
-}
+const { mergeAccountConfig } = createAccountConfigHelpers<GoogleChatAccountConfig>("googlechat", {
+  omitBaseKeys: ["defaultAccount"],
+});
 
 function parseServiceAccount(value: unknown): Record<string, unknown> | null {
   if (value && typeof value === "object") {
@@ -124,7 +90,7 @@ export function resolveGoogleChatAccount(params: {
 }): ResolvedGoogleChatAccount {
   const accountId = normalizeAccountId(params.accountId);
   const baseEnabled = params.cfg.channels?.["googlechat"]?.enabled !== false;
-  const merged = mergeGoogleChatAccountConfig(params.cfg, accountId);
+  const merged = mergeAccountConfig(params.cfg, accountId);
   const accountEnabled = merged.enabled !== false;
   const enabled = baseEnabled && accountEnabled;
   const credentials = resolveCredentialsFromConfig({ accountId, account: merged });

@@ -17,6 +17,7 @@
  * Deterministic: the same file yields the same palette every time, because a
  * proposal that changes colour between two generations looks broken.
  */
+import { chromaScore, hslDistance, rgbToHex, rgbToHsl } from '@builderforce/creation-canvas-contract';
 
 /**
  * What a native `<input type="color">` shows for a value it cannot parse.
@@ -44,38 +45,8 @@ const SAMPLE_EDGE = 160;
 const LEVELS = 16;
 const STEP = 256 / LEVELS;
 
-interface Hsl { h: number; s: number; l: number }
-
-function toHsl(r: number, g: number, b: number): Hsl {
-  const rn = r / 255, gn = g / 255, bn = b / 255;
-  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
-  const l = (max + min) / 2;
-  if (max === min) return { h: 0, s: 0, l };
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  const h = max === rn ? ((gn - bn) / d + (gn < bn ? 6 : 0)) : max === gn ? (bn - rn) / d + 2 : (rn - gn) / d + 4;
-  return { h: h * 60, s, l };
-}
-
-function hex(r: number, g: number, b: number): string {
-  const c = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
-  return `#${c(r)}${c(g)}${c(b)}`;
-}
-
-/** How brand-like a colour is: saturated, and neither near-white nor near-black.
- *  The card it sits on and the text on it both score ~0, which is the point. */
-function chromaScore({ s, l }: Hsl): number {
-  if (l > 0.95 || l < 0.06) return 0;
-  const midness = 1 - Math.abs(l - 0.5) * 1.6;
-  return s * Math.max(midness, 0.05);
-}
-
-/** Perceptual distance, so the palette is three DIFFERENT colours rather than
- *  one colour and two of its anti-aliased neighbours. */
-function distance(a: Hsl, b: Hsl): number {
-  const dh = Math.min(Math.abs(a.h - b.h), 360 - Math.abs(a.h - b.h)) / 180;
-  return Math.sqrt(dh * dh + (a.s - b.s) ** 2 + (a.l - b.l) ** 2);
-}
+/** A pixel darker than this is the text on the logo, not its brand colour. */
+const DARKEST_BRAND_LIGHTNESS = 0.06;
 
 /** Decode to pixels through whichever surface this browser gives us. */
 async function readPixels(source: Blob | string): Promise<ImageData | null> {
@@ -141,8 +112,8 @@ export async function extractPaletteFromImage(source: Blob | string): Promise<Im
   const ranked = [...buckets.values()]
     .map((bucket) => {
       const r = bucket.r / bucket.count, g = bucket.g / bucket.count, b = bucket.b / bucket.count;
-      const hsl = toHsl(r, g, b);
-      return { hex: hex(r, g, b), hsl, score: Math.log2(bucket.count + 1) * chromaScore(hsl) };
+      const hsl = rgbToHsl(r, g, b);
+      return { hex: rgbToHex(r, g, b), hsl, score: Math.log2(bucket.count + 1) * chromaScore(hsl, DARKEST_BRAND_LIGHTNESS) };
     })
     .filter((c) => c.score > 0)
     .sort((a, b) => b.score - a.score);
@@ -151,7 +122,7 @@ export async function extractPaletteFromImage(source: Blob | string): Promise<Im
 
   const chosen: typeof ranked = [];
   for (const candidate of ranked) {
-    if (chosen.every((c) => distance(c.hsl, candidate.hsl) > 0.18)) chosen.push(candidate);
+    if (chosen.every((c) => hslDistance(c.hsl, candidate.hsl) > 0.18)) chosen.push(candidate);
     if (chosen.length === 3) break;
   }
 

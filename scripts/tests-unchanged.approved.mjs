@@ -151,9 +151,9 @@ export const APPROVED_PERMANENT = [
     reason: 'Review of e9a4b60e5 (LOW): the regression must fail on the old cubic scan and never flake on wall-clock noise; the look-ahead bound and a deep longest-match rejoin are pinned structurally.',
   },
   {
-    file: 'packages/code/src/duplicates/languages.test.ts', blob: '5e87a8088e5a5c8d3705914ae5ebd48cc8401f68', approvedBy: 'planning model',
-    changed: 'The pinned DETECTOR_VERSION moves 12 → 19; the JS/TS digest assertion it guards is unchanged. Then: The pin moves on to 20 (12 → 20 in all); the JS/TS digest assertion it guards is unchanged.',
-    reason: 'The multi-language review fixes bump the detector (v13 … v18, then v19: declared compound platform words and target-triple qualifiers, the source-set arch gated by isPlatformBound) so every cached grouping is invalidated; the line pins the cache version only. Then: v20 is the tree-sitter grammar upgrade (web-tree-sitter 0.27.3 with @repomix/tree-sitter-wasms 0.1.19 and the vendored Rust 0.24.2 / Swift 0.7.3 grammars): every cached fingerprint is invalidated; the line pins the cache version only.',
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'bff96681a3465d505d628afcb566d4761410ab22', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 19; the JS/TS digest assertion it guards is unchanged. Then: The pin moves on to 20, then 21 (12 → 21 in all); the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fixes bump the detector (v13 … v18, then v19: declared compound platform words and target-triple qualifiers, the source-set arch gated by isPlatformBound) so every cached grouping is invalidated; the line pins the cache version only. Then: v20 is the tree-sitter grammar upgrade (web-tree-sitter 0.27.3 with @repomix/tree-sitter-wasms 0.1.19 and the vendored Rust 0.24.2 / Swift 0.7.3 grammars): every cached fingerprint is invalidated; the line pins the cache version only. Then: v21 (2026-12-25) stops measuring wasm-bindgen snippets, so a grouping cached under the old rule is not compared with a new one; under the user\'s standing approval for the protected-test consequences of an approved change.',
   },
   {
     file: 'packages/code/src/duplicates/sourceSets.test.ts', blob: 'b7221a4b6bf0c07466f0f45b36ff8399d82ac97b', approvedBy: 'planning model',

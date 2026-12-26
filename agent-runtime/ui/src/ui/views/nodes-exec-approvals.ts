@@ -4,6 +4,7 @@ import type {
   ExecApprovalsFile,
 } from "../controllers/exec-approvals.ts";
 import { clampText, formatRelativeTimestamp } from "../format.ts";
+import { listNodesSupporting, type NodeOption } from "./nodes-by-command.ts";
 import type { NodesProps } from "./nodes.ts";
 
 type ExecSecurity = "deny" | "allowlist" | "full";
@@ -22,11 +23,6 @@ type ExecApprovalsAgentOption = {
   isDefault?: boolean;
 };
 
-type ExecApprovalsTargetNode = {
-  id: string;
-  label: string;
-};
-
 type ExecApprovalsState = {
   ready: boolean;
   disabled: boolean;
@@ -41,7 +37,7 @@ type ExecApprovalsState = {
   allowlist: ExecApprovalsAllowlistEntry[];
   target: "gateway" | "node";
   targetNodeId: string | null;
-  targetNodes: ExecApprovalsTargetNode[];
+  targetNodes: NodeOption[];
   onSelectScope: (agentId: string) => void;
   onSelectTarget: (kind: "gateway" | "node", nodeId: string | null) => void;
   onPatch: (path: Array<string | number>, value: unknown) => void;
@@ -160,7 +156,10 @@ export function resolveExecApprovalsState(props: NodesProps): ExecApprovalsState
   const ready = Boolean(form);
   const defaults = resolveExecApprovalsDefaults(form);
   const agents = resolveExecApprovalsAgents(props.configForm, form);
-  const targetNodes = resolveExecApprovalsNodes(props.nodes);
+  const targetNodes = listNodesSupporting(props.nodes, [
+    "system.execApprovals.get",
+    "system.execApprovals.set",
+  ]);
   const target = props.execApprovalsTarget;
   let targetNodeId =
     target === "node" && props.execApprovalsTargetNodeId ? props.execApprovalsTargetNodeId : null;
@@ -618,34 +617,4 @@ function renderAllowlistEntry(
       </div>
     </div>
   `;
-}
-
-function resolveExecApprovalsNodes(
-  nodes: Array<Record<string, unknown>>,
-): ExecApprovalsTargetNode[] {
-  const list: ExecApprovalsTargetNode[] = [];
-  for (const node of nodes) {
-    const commands = Array.isArray(node.commands) ? node.commands : [];
-    const supports = commands.some(
-      (cmd) =>
-        String(cmd) === "system.execApprovals.get" || String(cmd) === "system.execApprovals.set",
-    );
-    if (!supports) {
-      continue;
-    }
-    const nodeId = typeof node.nodeId === "string" ? node.nodeId.trim() : "";
-    if (!nodeId) {
-      continue;
-    }
-    const displayName =
-      typeof node.displayName === "string" && node.displayName.trim()
-        ? node.displayName.trim()
-        : nodeId;
-    list.push({
-      id: nodeId,
-      label: displayName === nodeId ? nodeId : `${displayName} · ${nodeId}`,
-    });
-  }
-  list.sort((a, b) => a.label.localeCompare(b.label));
-  return list;
 }

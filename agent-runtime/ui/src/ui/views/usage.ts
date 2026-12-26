@@ -30,6 +30,7 @@ import {
   renderSessionsCard,
   renderUsageInsights,
 } from "./usage-render-overview.ts";
+import { totalsOfDays, totalsOfSessions } from "./usage-selection-totals.ts";
 import { usageStylesString } from "./usageStyles.ts";
 import {
   SessionLogEntry,
@@ -203,74 +204,6 @@ export function renderUsage(props: UsageProps) {
         filteredSessions.find((s) => s.key === props.selectedSessions[0]))
       : null;
 
-  // Compute totals from sessions
-  const computeSessionTotals = (sessions: UsageSessionEntry[]): UsageTotals => {
-    return sessions.reduce(
-      (acc, s) => {
-        if (s.usage) {
-          acc.input += s.usage.input;
-          acc.output += s.usage.output;
-          acc.cacheRead += s.usage.cacheRead;
-          acc.cacheWrite += s.usage.cacheWrite;
-          acc.totalTokens += s.usage.totalTokens;
-          acc.totalCost += s.usage.totalCost;
-          acc.inputCost += s.usage.inputCost ?? 0;
-          acc.outputCost += s.usage.outputCost ?? 0;
-          acc.cacheReadCost += s.usage.cacheReadCost ?? 0;
-          acc.cacheWriteCost += s.usage.cacheWriteCost ?? 0;
-          acc.missingCostEntries += s.usage.missingCostEntries ?? 0;
-        }
-        return acc;
-      },
-      {
-        input: 0,
-        output: 0,
-        cacheRead: 0,
-        cacheWrite: 0,
-        totalTokens: 0,
-        totalCost: 0,
-        inputCost: 0,
-        outputCost: 0,
-        cacheReadCost: 0,
-        cacheWriteCost: 0,
-        missingCostEntries: 0,
-      },
-    );
-  };
-
-  // Compute totals from daily data for selected days (more accurate than session totals)
-  const computeDailyTotals = (days: string[]): UsageTotals => {
-    const matchingDays = props.costDaily.filter((d) => days.includes(d.date));
-    return matchingDays.reduce(
-      (acc, d) => {
-        acc.input += d.input;
-        acc.output += d.output;
-        acc.cacheRead += d.cacheRead;
-        acc.cacheWrite += d.cacheWrite;
-        acc.totalTokens += d.totalTokens;
-        acc.totalCost += d.totalCost;
-        acc.inputCost += d.inputCost ?? 0;
-        acc.outputCost += d.outputCost ?? 0;
-        acc.cacheReadCost += d.cacheReadCost ?? 0;
-        acc.cacheWriteCost += d.cacheWriteCost ?? 0;
-        return acc;
-      },
-      {
-        input: 0,
-        output: 0,
-        cacheRead: 0,
-        cacheWrite: 0,
-        totalTokens: 0,
-        totalCost: 0,
-        inputCost: 0,
-        outputCost: 0,
-        cacheReadCost: 0,
-        cacheWriteCost: 0,
-        missingCostEntries: 0,
-      },
-    );
-  };
-
   // Compute display totals and count based on filters
   let displayTotals: UsageTotals | null;
   let displaySessionCount: number;
@@ -281,17 +214,17 @@ export function renderUsage(props: UsageProps) {
     const selectedSessionEntries = filteredSessions.filter((s) =>
       props.selectedSessions.includes(s.key),
     );
-    displayTotals = computeSessionTotals(selectedSessionEntries);
+    displayTotals = totalsOfSessions(selectedSessionEntries);
     displaySessionCount = selectedSessionEntries.length;
   } else if (props.selectedDays.length > 0 && props.selectedHours.length === 0) {
     // Days selected - use daily aggregates for accurate per-day totals
-    displayTotals = computeDailyTotals(props.selectedDays);
+    displayTotals = totalsOfDays(props.costDaily, props.selectedDays);
     displaySessionCount = filteredSessions.length;
   } else if (props.selectedHours.length > 0) {
-    displayTotals = computeSessionTotals(filteredSessions);
+    displayTotals = totalsOfSessions(filteredSessions);
     displaySessionCount = filteredSessions.length;
   } else if (hasQuery) {
-    displayTotals = computeSessionTotals(filteredSessions);
+    displayTotals = totalsOfSessions(filteredSessions);
     displaySessionCount = filteredSessions.length;
   } else {
     // No filters - show all

@@ -1,4 +1,5 @@
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { trimmedStringArray } from "../shared/string-normalization.js";
 import type { PluginRecord } from "./registry.js";
 import { defaultSlotIdForKey } from "./slots.js";
 
@@ -18,13 +19,6 @@ export const BUNDLED_ENABLED_BY_DEFAULT = new Set<string>([
   "phone-control",
   "talk-voice",
 ]);
-
-const normalizeList = (value: unknown): string[] => {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.map((entry) => (typeof entry === "string" ? entry.trim() : "")).filter(Boolean);
-};
 
 const normalizeSlotValue = (value: unknown): string | null | undefined => {
   if (typeof value !== "string") {
@@ -68,9 +62,9 @@ export const normalizePluginsConfig = (
   const memorySlot = normalizeSlotValue(config?.slots?.memory);
   return {
     enabled: config?.enabled !== false,
-    allow: normalizeList(config?.allow),
-    deny: normalizeList(config?.deny),
-    loadPaths: normalizeList(config?.load?.paths),
+    allow: trimmedStringArray(config?.allow),
+    deny: trimmedStringArray(config?.deny),
+    loadPaths: trimmedStringArray(config?.load?.paths),
     slots: {
       memory: memorySlot === undefined ? defaultSlotIdForKey("memory") : memorySlot,
     },

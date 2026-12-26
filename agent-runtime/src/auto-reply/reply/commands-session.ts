@@ -9,6 +9,7 @@ import { formatTokenCount, formatUsd } from "../../utils/usage-format.js";
 import { parseActivationCommand } from "../group-activation.js";
 import { parseSendPolicyCommand } from "../send-policy.js";
 import { normalizeUsageDisplay, resolveResponseUsageMode } from "../thinking.js";
+import type { ReplyPayload } from "../types.js";
 import {
   formatAbortReplyText,
   isAbortTrigger,
@@ -16,8 +17,9 @@ import {
   setAbortMemory,
   stopSubagentsForRequester,
 } from "./abort.js";
-import type { CommandHandler } from "./commands-types.js";
+import type { CommandHandler, HandleCommandsParams } from "./commands-types.js";
 import { clearSessionQueues } from "./queue.js";
+import { defineTextCommand } from "./text-command.js";
 
 function resolveAbortTarget(params: {
   ctx: { CommandTargetSessionKey?: string | null };
@@ -157,21 +159,8 @@ export const handleSendPolicyCommand: CommandHandler = async (params, allowTextC
   };
 };
 
-export const handleUsageCommand: CommandHandler = async (params, allowTextCommands) => {
-  if (!allowTextCommands) {
-    return null;
-  }
+async function buildUsageReply(params: HandleCommandsParams): Promise<ReplyPayload> {
   const normalized = params.command.commandBodyNormalized;
-  if (normalized !== "/usage" && !normalized.startsWith("/usage ")) {
-    return null;
-  }
-  if (!params.command.isAuthorizedSender) {
-    logVerbose(
-      `Ignoring /usage from unauthorized sender: ${params.command.senderId || "<unknown>"}`,
-    );
-    return { shouldContinue: false };
-  }
-
   const rawArgs = normalized === "/usage" ? "" : normalized.slice("/usage".length).trim();
   const requested = rawArgs ? normalizeUsageDisplay(rawArgs) : undefined;
   if (rawArgs.toLowerCase().startsWith("cost")) {
@@ -207,17 +196,11 @@ export const handleUsageCommand: CommandHandler = async (params, allowTextComman
     const last30Suffix = last30Missing > 0 ? " (partial)" : "";
     const last30Line = `Last 30d ${last30Cost ?? "n/a"}${last30Suffix}`;
 
-    return {
-      shouldContinue: false,
-      reply: { text: `💸 Usage cost\n${sessionLine}\n${todayLine}\n${last30Line}` },
-    };
+    return { text: `💸 Usage cost\n${sessionLine}\n${todayLine}\n${last30Line}` };
   }
 
   if (rawArgs && !requested) {
-    return {
-      shouldContinue: false,
-      reply: { text: "⚙️ Usage: /usage off|tokens|full|cost" },
-    };
+    return { text: "⚙️ Usage: /usage off|tokens|full|cost" };
   }
 
   const currentRaw =
@@ -235,76 +218,42 @@ export const handleUsageCommand: CommandHandler = async (params, allowTextComman
     await persistSessionEntry(params);
   }
 
-  return {
-    shouldContinue: false,
-    reply: {
-      text: `⚙️ Usage footer: ${next}.`,
-    },
-  };
-};
+  return { text: `⚙️ Usage footer: ${next}.` };
+}
 
-export const handleRestartCommand: CommandHandler = async (params, allowTextCommands) => {
-  if (!allowTextCommands) {
-    return null;
-  }
-  if (params.command.commandBodyNormalized !== "/restart") {
-    return null;
-  }
-  if (!params.command.isAuthorizedSender) {
-    logVerbose(
-      `Ignoring /restart from unauthorized sender: ${params.command.senderId || "<unknown>"}`,
-    );
-    return { shouldContinue: false };
-  }
+export const handleUsageCommand = defineTextCommand({
+  name: "/usage",
+  acceptsArgs: true,
+  reply: buildUsageReply,
+});
+
+async function buildRestartReply(params: HandleCommandsParams): Promise<ReplyPayload> {
   if (params.cfg.commands?.restart !== true) {
-    return {
-      shouldContinue: false,
-      reply: {
-        text: "⚠️ /restart is disabled. Set commands.restart=true to enable.",
-      },
-    };
+    return { text: "⚠️ /restart is disabled. Set commands.restart=true to enable." };
   }
   const hasSigusr1Listener = process.listenerCount("SIGUSR1") > 0;
   if (hasSigusr1Listener) {
     scheduleGatewaySigusr1Restart({ reason: "/restart" });
     return {
-      shouldContinue: false,
-      reply: {
-        text: "⚙️ Restarting BuilderForceAgents in-process (SIGUSR1); back in a few seconds.",
-      },
+      text: "⚙️ Restarting BuilderForceAgents in-process (SIGUSR1); back in a few seconds.",
     };
   }
   const restartMethod = triggerBuilderForceAgentsRestart();
   if (!restartMethod.ok) {
     const detail = restartMethod.detail ? ` Details: ${restartMethod.detail}` : "";
-    return {
-      shouldContinue: false,
-      reply: {
-        text: `⚠️ Restart failed (${restartMethod.method}).${detail}`,
-      },
-    };
+    return { text: `⚠️ Restart failed (${restartMethod.method}).${detail}` };
   }
   return {
-    shouldContinue: false,
-    reply: {
-      text: `⚙️ Restarting BuilderForceAgents via ${restartMethod.method}; give me a few seconds to come back online.`,
-    },
+    text: `⚙️ Restarting BuilderForceAgents via ${restartMethod.method}; give me a few seconds to come back online.`,
   };
-};
+}
 
-export const handleStopCommand: CommandHandler = async (params, allowTextCommands) => {
-  if (!allowTextCommands) {
-    return null;
-  }
-  if (params.command.commandBodyNormalized !== "/stop") {
-    return null;
-  }
-  if (!params.command.isAuthorizedSender) {
-    logVerbose(
-      `Ignoring /stop from unauthorized sender: ${params.command.senderId || "<unknown>"}`,
-    );
-    return { shouldContinue: false };
-  }
+export const handleRestartCommand = defineTextCommand({
+  name: "/restart",
+  reply: buildRestartReply,
+});
+
+async function stopSession(params: HandleCommandsParams): Promise<ReplyPayload> {
   const abortTarget = resolveAbortTarget({
     ctx: params.ctx,
     sessionKey: params.sessionKey,
@@ -343,8 +292,10 @@ export const handleStopCommand: CommandHandler = async (params, allowTextCommand
     requesterSessionKey: abortTarget.key ?? params.sessionKey,
   });
 
-  return { shouldContinue: false, reply: { text: formatAbortReplyText(stopped) } };
-};
+  return { text: formatAbortReplyText(stopped) };
+}
+
+export const handleStopCommand = defineTextCommand({ name: "/stop", reply: stopSession });
 
 export const handleAbortTrigger: CommandHandler = async (params, allowTextCommands) => {
   if (!allowTextCommands) {

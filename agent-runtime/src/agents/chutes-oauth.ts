@@ -1,5 +1,6 @@
-import { createHash, randomBytes } from "node:crypto";
 import type { OAuthCredentials } from "../builderforce/model/types.js";
+
+export { generatePkce as generateChutesPkce } from "./oauth/pkce.js";
 
 export const CHUTES_OAUTH_ISSUER = "https://api.chutes.ai";
 export const CHUTES_AUTHORIZE_ENDPOINT = `${CHUTES_OAUTH_ISSUER}/idp/authorize`;
@@ -7,8 +8,6 @@ export const CHUTES_TOKEN_ENDPOINT = `${CHUTES_OAUTH_ISSUER}/idp/token`;
 export const CHUTES_USERINFO_ENDPOINT = `${CHUTES_OAUTH_ISSUER}/idp/userinfo`;
 
 const DEFAULT_EXPIRES_BUFFER_MS = 5 * 60 * 1000;
-
-export type ChutesPkce = { verifier: string; challenge: string };
 
 export type ChutesUserInfo = {
   sub?: string;
@@ -26,12 +25,6 @@ export type ChutesOAuthAppConfig = {
 export type ChutesStoredOAuth = OAuthCredentials & {
   clientId?: string;
 };
-
-export function generateChutesPkce(): ChutesPkce {
-  const verifier = randomBytes(32).toString("hex");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
-  return { verifier, challenge };
-}
 
 export function parseOAuthCallbackInput(
   input: string,

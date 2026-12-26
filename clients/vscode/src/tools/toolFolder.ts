@@ -6,11 +6,7 @@
  */
 import * as path from "node:path";
 import type { ComposerWorkspacePort, WorkspaceFolderRef } from "@builderforce/composer-commands";
-
-const samePath = (a: string, b: string): boolean => {
-  const norm = (p: string) => path.resolve(p).replace(/[\\/]+$/, "");
-  return process.platform === "win32" ? norm(a).toLowerCase() === norm(b).toLowerCase() : norm(a) === norm(b);
-};
+import { samePath } from "../shared/samePath";
 
 /** The folder the call works on: the named one, the only one, or the one the run is rooted in. */
 export function pickToolFolder(port: ComposerWorkspacePort, root: string, name: unknown): WorkspaceFolderRef | { error: string } {

@@ -18,6 +18,7 @@
  * decision (`mediaUploadQueue.ts`); this module only stores, reads, deletes and measures.
  */
 
+import { sha256Hex } from '@builderforce/code-shield/sha256';
 import { ASSET_MAX_BYTES, ASSET_MAX_VIDEO_BYTES } from '@seanhogg/builderforce-brain-embedded';
 
 export const BLOB_DB_NAME = 'builderforce-canvas-blobs';
@@ -144,11 +145,6 @@ const completed = (tx: IDBTransaction): Promise<void> =>
     tx.onerror = () => reject(tx.error ?? new Error('blob_store_transaction_failed'));
     tx.onabort = () => reject(tx.error ?? new Error('blob_store_transaction_aborted'));
   });
-
-export async function sha256Hex(data: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 async function browserOpfs(): Promise<OpfsDirectory | undefined> {
   const storage = (globalThis as { navigator?: { storage?: { getDirectory?: () => Promise<OpfsDirectory> } } }).navigator?.storage;

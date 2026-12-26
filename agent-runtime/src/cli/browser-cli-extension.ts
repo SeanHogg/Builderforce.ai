@@ -10,6 +10,7 @@ import { defaultRuntime } from "../runtime.js";
 import { formatDocsLink } from "../terminal/links.js";
 import { theme } from "../terminal/theme.js";
 import { shortenHomePath } from "../utils.js";
+import { runBrowserCommand } from "./browser-cli-run.js";
 import { formatCliCommand } from "./command-format.js";
 
 export function resolveBundledExtensionRootDir(
@@ -80,22 +81,21 @@ export function registerBrowserExtensionCommands(
     .description("Install the Chrome extension to a stable local path")
     .action(async (_opts, cmd) => {
       const parent = parentOpts(cmd);
-      let installed: { path: string };
-      try {
-        installed = await installChromeExtension();
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
+      let installedPath = "";
+      await runBrowserCommand(async () => {
+        installedPath = (await installChromeExtension()).path;
+      });
+      if (!installedPath) {
         return;
       }
 
       if (parent?.json) {
-        defaultRuntime.log(JSON.stringify({ ok: true, path: installed.path }, null, 2));
+        defaultRuntime.log(JSON.stringify({ ok: true, path: installedPath }, null, 2));
         return;
       }
-      const displayPath = shortenHomePath(installed.path);
+      const displayPath = shortenHomePath(installedPath);
       defaultRuntime.log(displayPath);
-      const copied = await copyToClipboard(installed.path).catch(() => false); // error-logging: probe failure means unavailable
+      const copied = await copyToClipboard(installedPath).catch(() => false); // error-logging: probe failure means unavailable
       defaultRuntime.error(
         info(
           [

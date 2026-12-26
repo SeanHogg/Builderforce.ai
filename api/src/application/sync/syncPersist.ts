@@ -12,6 +12,7 @@
  * evidence label is always client-reported.
  */
 
+import { shallowCopy } from '@builderforce/local-first';
 import { CLIENT_REPORTED_EVIDENCE } from '../../domain/sync/occurredAtGate';
 import { parseSyncId, type EntityDestination, type LocalEntityType, type LocalRecord, type SyncReceipt } from '../../domain/sync/syncProtocol';
 import { receipt, type ParsedEvent } from './syncEnvelope';
@@ -193,12 +194,6 @@ function withServerIds(record: LocalRecord, serverId: string | null | undefined)
   return { ...record, serverId: serverId as string, syncId: syncIdOf(record.entityType, serverId) };
 }
 
-function copyPayload<T>(value: T): T {
-  if (value === null || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.slice() as T;
-  return { ...(value as object) } as T;
-}
-
 /**
  * A change-log record served as-is (a copy, so callers cannot mutate the store's row). It carries
  * the `syncId` / `serverId` `changeRecord` stamped on it; a row written before 1339 has none.
@@ -207,7 +202,7 @@ export function copyRecord(record: LocalRecord): PulledRecord {
   return {
     ...record,
     destination: { ...record.destination },
-    payload: copyPayload(record.payload),
+    payload: shallowCopy(record.payload),
     ...(record.provenance ? { provenance: { ...record.provenance } } : {}),
   };
 }
@@ -222,7 +217,7 @@ export function rowToRecord(row: SyncRecordRow, destination: EntityDestination):
     destination: { ...destination },
     occurredAt: row.occurredAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    payload: copyPayload(row.payload),
+    payload: shallowCopy(row.payload),
   };
   if (row.deletedAt) record.deletedAt = row.deletedAt.toISOString();
   if (row.provenance && typeof row.provenance === 'object') {

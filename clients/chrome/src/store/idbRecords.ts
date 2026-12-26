@@ -21,6 +21,7 @@
  * Both are the shared rules from `packages/local-first`, reached through `records.ts` —
  * this file states what it does with them, it does not redefine them.
  */
+import { idbRequest } from '@builderforce/local-first/indexed-db';
 import { slotKeyedRows, type BrainMessage } from '@seanhogg/builderforce-brain-embedded';
 import {
   newLocalChat,
@@ -48,13 +49,6 @@ const BY_CHAT = 'byChat';
 const BY_CHAT_KEY = 'byChatKey';
 
 type StoredMessage = Omit<BrainMessage, 'id' | 'seq'> & { id?: number; chatId: number; eventKey?: string };
-
-function promised<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
 
 function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -93,7 +87,7 @@ export function createIdbRecords(factory: IDBFactory, dbName: string): RovrRecor
 
   const byChat = async <T>(store: string, chatId: number): Promise<T[]> => {
     const tx = (await open()).transaction(store, 'readonly');
-    return promised(tx.objectStore(store).index(BY_CHAT).getAll(IDBKeyRange.only(chatId)) as IDBRequest<T[]>);
+    return idbRequest(tx.objectStore(store).index(BY_CHAT).getAll(IDBKeyRange.only(chatId)) as IDBRequest<T[]>);
   };
   const put = async (store: string, value: unknown): Promise<void> => {
     const tx = (await open()).transaction(store, 'readwrite');
@@ -104,14 +98,14 @@ export function createIdbRecords(factory: IDBFactory, dbName: string): RovrRecor
   return {
     async listChats() {
       const tx = (await open()).transaction(CHATS, 'readonly');
-      const all = await promised(tx.objectStore(CHATS).getAll() as IDBRequest<LocalChat[]>);
+      const all = await idbRequest(tx.objectStore(CHATS).getAll() as IDBRequest<LocalChat[]>);
       // Validate before sorting: a malformed row must raise, never be sorted away.
       readStoredChats(all);
       return all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     },
     async getChat(id) {
       const tx = (await open()).transaction(CHATS, 'readonly');
-      const chat = await promised(tx.objectStore(CHATS).get(id) as IDBRequest<LocalChat | undefined>);
+      const chat = await idbRequest(tx.objectStore(CHATS).get(id) as IDBRequest<LocalChat | undefined>);
       // A row that is absent is the store's real answer; one that is present but
       // malformed is corruption, and must not read as "no such chat".
       if (chat !== undefined) readStoredChats([chat]);
@@ -127,7 +121,7 @@ export function createIdbRecords(factory: IDBFactory, dbName: string): RovrRecor
     async updateChat(id, patch) {
       const tx = (await open()).transaction(CHATS, 'readwrite');
       const store = tx.objectStore(CHATS);
-      const current = await promised(store.get(id) as IDBRequest<LocalChat | undefined>);
+      const current = await idbRequest(store.get(id) as IDBRequest<LocalChat | undefined>);
       if (current) store.put({ ...current, ...patch, id });
       await done(tx);
     },
@@ -146,19 +140,19 @@ export function createIdbRecords(factory: IDBFactory, dbName: string): RovrRecor
       // Looked up by key (`[chatId, eventKey]`), not by reading the chat: a long transcript costs the same as a short one.
       // A readwrite transaction on this store is serialised by IndexedDB itself, so two appends of one key cannot both miss it.
       const keys = [...new Set(rows.flatMap((row) => (row.eventKey ? [row.eventKey] : [])))];
-      const found = await Promise.all(keys.map((key) => promised(store.index(BY_CHAT_KEY).get([chatId, key]) as IDBRequest<(StoredMessage & { id: number }) | undefined>)));
+      const found = await Promise.all(keys.map((key) => idbRequest(store.index(BY_CHAT_KEY).get([chatId, key]) as IDBRequest<(StoredMessage & { id: number }) | undefined>)));
       const saved = new Map(found.flatMap((m, i) => (m ? [[keys[i]!, m] as const] : [])));
       const slots = slotKeyedRows(rows, (key) => saved.get(key));
       const inserts = slots.flatMap((slot) => (slot.kind === 'new' ? [slot] : []));
       const ids = await Promise.all(
         inserts.map(({ row, key }) => {
           const stored: StoredMessage = { chatId, role: row.role, content: row.content, metadata: row.metadata ?? null, createdAt, ...(key ? { eventKey: key } : {}) };
-          return promised(store.add(stored) as IDBRequest<IDBValidKey>);
+          return idbRequest(store.add(stored) as IDBRequest<IDBValidKey>);
         }),
       );
       if (inserts.length > 0) {
         const chats = tx.objectStore(CHATS);
-        const chat = await promised(chats.get(chatId) as IDBRequest<LocalChat | undefined>);
+        const chat = await idbRequest(chats.get(chatId) as IDBRequest<LocalChat | undefined>);
         if (chat) chats.put({ ...chat, updatedAt: createdAt });
       }
       await done(tx);
@@ -175,7 +169,7 @@ export function createIdbRecords(factory: IDBFactory, dbName: string): RovrRecor
     listTasks: (chatId) => byChat<LocalTask>(TASKS, chatId),
     async getTask(id) {
       const tx = (await open()).transaction(TASKS, 'readonly');
-      return promised(tx.objectStore(TASKS).get(id) as IDBRequest<LocalTask | undefined>);
+      return idbRequest(tx.objectStore(TASKS).get(id) as IDBRequest<LocalTask | undefined>);
     },
     putTask: (task) => put(TASKS, task),
     async listLedger(chatId) {

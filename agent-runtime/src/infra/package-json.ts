@@ -1,5 +1,16 @@
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+
+/** `dir/package.json` as `T` (unchecked), or null when it is missing or not valid JSON. */
+export function readPackageJsonSync<T>(dir: string): T | null {
+  try {
+    return JSON.parse(fsSync.readFileSync(path.join(dir, "package.json"), "utf-8")) as T;
+  } catch {
+    // error-logging: absent-on-failure; a directory without a readable manifest is not a package
+    return null;
+  }
+}
 
 export async function readPackageVersion(root: string): Promise<string | null> {
   try {

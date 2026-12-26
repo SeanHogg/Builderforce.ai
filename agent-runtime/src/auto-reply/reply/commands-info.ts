@@ -1,4 +1,3 @@
-import { logVerbose } from "../../globals.js";
 import { listSkillCommandsForAgents } from "../skill-commands.js";
 import {
   buildCommandsMessage,
@@ -8,83 +7,48 @@ import {
 import { buildContextReply } from "./commands-context-report.js";
 import { buildExportSessionReply } from "./commands-export-session.js";
 import { buildStatusReply } from "./commands-status.js";
-import type { CommandHandler } from "./commands-types.js";
+import { defineTextCommand } from "./text-command.js";
 
-export const handleHelpCommand: CommandHandler = async (params, allowTextCommands) => {
-  if (!allowTextCommands) {
-    return null;
-  }
-  if (params.command.commandBodyNormalized !== "/help") {
-    return null;
-  }
-  if (!params.command.isAuthorizedSender) {
-    logVerbose(
-      `Ignoring /help from unauthorized sender: ${params.command.senderId || "<unknown>"}`,
-    );
-    return { shouldContinue: false };
-  }
-  return {
-    shouldContinue: false,
-    reply: { text: buildHelpMessage(params.cfg) },
-  };
-};
+export const handleHelpCommand = defineTextCommand({
+  name: "/help",
+  reply: async (params) => ({ text: buildHelpMessage(params.cfg) }),
+});
 
-export const handleCommandsListCommand: CommandHandler = async (params, allowTextCommands) => {
-  if (!allowTextCommands) {
-    return null;
-  }
-  if (params.command.commandBodyNormalized !== "/commands") {
-    return null;
-  }
-  if (!params.command.isAuthorizedSender) {
-    logVerbose(
-      `Ignoring /commands from unauthorized sender: ${params.command.senderId || "<unknown>"}`,
-    );
-    return { shouldContinue: false };
-  }
-  const skillCommands =
-    params.skillCommands ??
-    listSkillCommandsForAgents({
-      cfg: params.cfg,
-      agentIds: params.agentId ? [params.agentId] : undefined,
-    });
-  const surface = params.ctx.Surface;
+export const handleCommandsListCommand = defineTextCommand({
+  name: "/commands",
+  reply: async (params) => {
+    const skillCommands =
+      params.skillCommands ??
+      listSkillCommandsForAgents({
+        cfg: params.cfg,
+        agentIds: params.agentId ? [params.agentId] : undefined,
+      });
+    const surface = params.ctx.Surface;
+    if (surface !== "telegram") {
+      return { text: buildCommandsMessage(params.cfg, skillCommands, { surface }) };
+    }
 
-  if (surface === "telegram") {
     const result = buildCommandsMessagePaginated(params.cfg, skillCommands, {
       page: 1,
       surface,
     });
-
-    if (result.totalPages > 1) {
-      return {
-        shouldContinue: false,
-        reply: {
-          text: result.text,
-          channelData: {
-            telegram: {
-              buttons: buildCommandsPaginationKeyboard(
-                result.currentPage,
-                result.totalPages,
-                params.agentId,
-              ),
-            },
-          },
-        },
-      };
+    if (result.totalPages <= 1) {
+      return { text: result.text };
     }
-
     return {
-      shouldContinue: false,
-      reply: { text: result.text },
+      text: result.text,
+      channelData: {
+        telegram: {
+          buttons: buildCommandsPaginationKeyboard(
+            result.currentPage,
+            result.totalPages,
+            params.agentId,
+          ),
+        },
+      },
     };
-  }
-
-  return {
-    shouldContinue: false,
-    reply: { text: buildCommandsMessage(params.cfg, skillCommands, { surface }) },
-  };
-};
+  },
+});
 
 export function buildCommandsPaginationKeyboard(
   currentPage: number,
@@ -116,112 +80,65 @@ export function buildCommandsPaginationKeyboard(
   return [buttons];
 }
 
-export const handleStatusCommand: CommandHandler = async (params, allowTextCommands) => {
-  if (!allowTextCommands) {
-    return null;
-  }
-  const statusRequested =
-    params.directives.hasStatusDirective || params.command.commandBodyNormalized === "/status";
-  if (!statusRequested) {
-    return null;
-  }
-  if (!params.command.isAuthorizedSender) {
-    logVerbose(
-      `Ignoring /status from unauthorized sender: ${params.command.senderId || "<unknown>"}`,
-    );
-    return { shouldContinue: false };
-  }
-  const reply = await buildStatusReply({
-    cfg: params.cfg,
-    command: params.command,
-    sessionEntry: params.sessionEntry,
-    sessionKey: params.sessionKey,
-    sessionScope: params.sessionScope,
-    provider: params.provider,
-    model: params.model,
-    contextTokens: params.contextTokens,
-    resolvedThinkLevel: params.resolvedThinkLevel,
-    resolvedVerboseLevel: params.resolvedVerboseLevel,
-    resolvedReasoningLevel: params.resolvedReasoningLevel,
-    resolvedElevatedLevel: params.resolvedElevatedLevel,
-    resolveDefaultThinkingLevel: params.resolveDefaultThinkingLevel,
-    isGroup: params.isGroup,
-    defaultGroupActivation: params.defaultGroupActivation,
-    mediaDecisions: params.ctx.MediaUnderstandingDecisions,
-  });
-  return { shouldContinue: false, reply };
-};
+export const handleStatusCommand = defineTextCommand({
+  name: "/status",
+  requested: (params) => params.directives.hasStatusDirective,
+  reply: (params) =>
+    buildStatusReply({
+      cfg: params.cfg,
+      command: params.command,
+      sessionEntry: params.sessionEntry,
+      sessionKey: params.sessionKey,
+      sessionScope: params.sessionScope,
+      provider: params.provider,
+      model: params.model,
+      contextTokens: params.contextTokens,
+      resolvedThinkLevel: params.resolvedThinkLevel,
+      resolvedVerboseLevel: params.resolvedVerboseLevel,
+      resolvedReasoningLevel: params.resolvedReasoningLevel,
+      resolvedElevatedLevel: params.resolvedElevatedLevel,
+      resolveDefaultThinkingLevel: params.resolveDefaultThinkingLevel,
+      isGroup: params.isGroup,
+      defaultGroupActivation: params.defaultGroupActivation,
+      mediaDecisions: params.ctx.MediaUnderstandingDecisions,
+    }),
+});
 
-export const handleContextCommand: CommandHandler = async (params, allowTextCommands) => {
-  if (!allowTextCommands) {
-    return null;
-  }
-  const normalized = params.command.commandBodyNormalized;
-  if (normalized !== "/context" && !normalized.startsWith("/context ")) {
-    return null;
-  }
-  if (!params.command.isAuthorizedSender) {
-    logVerbose(
-      `Ignoring /context from unauthorized sender: ${params.command.senderId || "<unknown>"}`,
-    );
-    return { shouldContinue: false };
-  }
-  return { shouldContinue: false, reply: await buildContextReply(params) };
-};
+export const handleContextCommand = defineTextCommand({
+  name: "/context",
+  acceptsArgs: true,
+  reply: (params) => buildContextReply(params),
+});
 
-export const handleExportSessionCommand: CommandHandler = async (params, allowTextCommands) => {
-  if (!allowTextCommands) {
-    return null;
-  }
-  const normalized = params.command.commandBodyNormalized;
-  if (
-    normalized !== "/export-session" &&
-    !normalized.startsWith("/export-session ") &&
-    normalized !== "/export" &&
-    !normalized.startsWith("/export ")
-  ) {
-    return null;
-  }
-  if (!params.command.isAuthorizedSender) {
-    logVerbose(
-      `Ignoring /export-session from unauthorized sender: ${params.command.senderId || "<unknown>"}`,
-    );
-    return { shouldContinue: false };
-  }
-  return { shouldContinue: false, reply: await buildExportSessionReply(params) };
-};
+export const handleExportSessionCommand = defineTextCommand({
+  name: "/export-session",
+  aliases: ["/export"],
+  acceptsArgs: true,
+  reply: (params) => buildExportSessionReply(params),
+});
 
-export const handleWhoamiCommand: CommandHandler = async (params, allowTextCommands) => {
-  if (!allowTextCommands) {
-    return null;
-  }
-  if (params.command.commandBodyNormalized !== "/whoami") {
-    return null;
-  }
-  if (!params.command.isAuthorizedSender) {
-    logVerbose(
-      `Ignoring /whoami from unauthorized sender: ${params.command.senderId || "<unknown>"}`,
-    );
-    return { shouldContinue: false };
-  }
-  const senderId = params.ctx.SenderId ?? "";
-  const senderUsername = params.ctx.SenderUsername ?? "";
-  const lines = ["🧭 Identity", `Channel: ${params.command.channel}`];
-  if (senderId) {
-    lines.push(`User id: ${senderId}`);
-  }
-  if (senderUsername) {
-    const handle = senderUsername.startsWith("@") ? senderUsername : `@${senderUsername}`;
-    lines.push(`Username: ${handle}`);
-  }
-  if (params.ctx.ChatType === "group" && params.ctx.From) {
-    lines.push(`Chat: ${params.ctx.From}`);
-  }
-  if (params.ctx.MessageThreadId != null) {
-    lines.push(`Thread: ${params.ctx.MessageThreadId}`);
-  }
-  if (senderId) {
-    lines.push(`AllowFrom: ${senderId}`);
-  }
-  return { shouldContinue: false, reply: { text: lines.join("\n") } };
-};
+export const handleWhoamiCommand = defineTextCommand({
+  name: "/whoami",
+  reply: async (params) => {
+    const senderId = params.ctx.SenderId ?? "";
+    const senderUsername = params.ctx.SenderUsername ?? "";
+    const lines = ["🧭 Identity", `Channel: ${params.command.channel}`];
+    if (senderId) {
+      lines.push(`User id: ${senderId}`);
+    }
+    if (senderUsername) {
+      const handle = senderUsername.startsWith("@") ? senderUsername : `@${senderUsername}`;
+      lines.push(`Username: ${handle}`);
+    }
+    if (params.ctx.ChatType === "group" && params.ctx.From) {
+      lines.push(`Chat: ${params.ctx.From}`);
+    }
+    if (params.ctx.MessageThreadId != null) {
+      lines.push(`Thread: ${params.ctx.MessageThreadId}`);
+    }
+    if (senderId) {
+      lines.push(`AllowFrom: ${senderId}`);
+    }
+    return { text: lines.join("\n") };
+  },
+});

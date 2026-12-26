@@ -19,7 +19,8 @@
  * (mel stats → unit vector) is what downstream code depends on, not the weights.
  */
 
-import { cosineSimilarity, l2Normalize, melSpectrogram, mulberry32 } from './audio-frames';
+import { mulberry32 } from '@builderforce/code/hash';
+import { cosineSimilarity, l2Normalize, melSpectrogram } from './audio-frames';
 import type { PcmAudio, SpeakerEmbedding, SpeakerEncoderOptions } from './types';
 
 const DEFAULT_EMBEDDING_DIM = 256;

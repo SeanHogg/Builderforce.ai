@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { LEGACY_MANIFEST_KEYS, MANIFEST_KEY } from "../compat/legacy-names.js";
+import type { MANIFEST_KEY } from "../compat/legacy-names.js";
 import {
   extractArchive,
   fileExists,
@@ -8,22 +8,28 @@ import {
   resolveArchiveKind,
   resolvePackedRootDir,
 } from "../infra/archive.js";
+import { readManifestEntryList } from "../infra/install-manifest-entries.js";
+import {
+  resolveInstallModeOptions,
+  resolveTimedInstallModeOptions,
+  type InstallLogger,
+} from "../infra/install-mode-options.js";
 import { installPackageDir } from "../infra/install-package-dir.js";
-import { resolveSafeInstallDir, unscopedPackageName } from "../infra/install-safe-path.js";
+import { unscopedPackageName } from "../infra/install-safe-path.js";
 import {
   packNpmSpecToArchive,
   resolveArchiveSourcePath,
   withTempDir,
 } from "../infra/install-source-utils.js";
+import {
+  prepareInstallTargetDir,
+  resolveNamedInstallDir,
+  validateInstallName,
+} from "../infra/install-target.js";
 import { validateRegistryNpmSpec } from "../infra/npm-registry-spec.js";
 import { logRejection } from "../logger.js";
-import { CONFIG_DIR, resolveUserPath } from "../utils.js";
+import { resolveUserPath } from "../utils.js";
 import { parseFrontmatter } from "./frontmatter.js";
-
-export type HookInstallLogger = {
-  info?: (message: string) => void;
-  warn?: (message: string) => void;
-};
 
 type AnyManifestKey = typeof MANIFEST_KEY;
 type HookPackageManifest = {
@@ -42,96 +48,8 @@ export type InstallHooksResult =
     }
   | { ok: false; error: string };
 
-const defaultLogger: HookInstallLogger = {};
-
-function validateHookId(hookId: string): string | null {
-  if (!hookId) {
-    return "invalid hook name: missing";
-  }
-  if (hookId === "." || hookId === "..") {
-    return "invalid hook name: reserved path segment";
-  }
-  if (hookId.includes("/") || hookId.includes("\\")) {
-    return "invalid hook name: path separators not allowed";
-  }
-  return null;
-}
-
 export function resolveHookInstallDir(hookId: string, hooksDir?: string): string {
-  const hooksBase = hooksDir ? resolveUserPath(hooksDir) : path.join(CONFIG_DIR, "hooks");
-  const hookIdError = validateHookId(hookId);
-  if (hookIdError) {
-    throw new Error(hookIdError);
-  }
-  const targetDirResult = resolveSafeInstallDir({
-    baseDir: hooksBase,
-    id: hookId,
-    invalidNameMessage: "invalid hook name: path traversal detected",
-  });
-  if (!targetDirResult.ok) {
-    throw new Error(targetDirResult.error);
-  }
-  return targetDirResult.path;
-}
-
-async function ensureBuilderForceAgentsHooks(manifest: HookPackageManifest) {
-  // Check current key first, then fall back to legacy keys for backward compatibility.
-  const meta =
-    manifest[MANIFEST_KEY] ??
-    LEGACY_MANIFEST_KEYS.map(
-      (k) => (manifest as Record<string, unknown>)[k] as (typeof manifest)[typeof MANIFEST_KEY],
-    ).find(Boolean);
-  const hooks = meta?.hooks;
-  if (!Array.isArray(hooks)) {
-    throw new Error("package.json missing builderforce.hooks");
-  }
-  const list = hooks.map((e) => (typeof e === "string" ? e.trim() : "")).filter(Boolean);
-  if (list.length === 0) {
-    throw new Error("package.json builderforce.hooks is empty");
-  }
-  return list;
-}
-
-function resolveHookInstallModeOptions(params: {
-  logger?: HookInstallLogger;
-  mode?: "install" | "update";
-  dryRun?: boolean;
-}): { logger: HookInstallLogger; mode: "install" | "update"; dryRun: boolean } {
-  return {
-    logger: params.logger ?? defaultLogger,
-    mode: params.mode ?? "install",
-    dryRun: params.dryRun ?? false,
-  };
-}
-
-function resolveTimedHookInstallModeOptions(params: {
-  logger?: HookInstallLogger;
-  timeoutMs?: number;
-  mode?: "install" | "update";
-  dryRun?: boolean;
-}): { logger: HookInstallLogger; timeoutMs: number; mode: "install" | "update"; dryRun: boolean } {
-  return {
-    ...resolveHookInstallModeOptions(params),
-    timeoutMs: params.timeoutMs ?? 120_000,
-  };
-}
-
-async function resolveInstallTargetDir(
-  id: string,
-  hooksDir?: string,
-): Promise<{ ok: true; targetDir: string } | { ok: false; error: string }> {
-  const baseHooksDir = hooksDir ? resolveUserPath(hooksDir) : path.join(CONFIG_DIR, "hooks");
-  await fs.mkdir(baseHooksDir, { recursive: true });
-
-  const targetDirResult = resolveSafeInstallDir({
-    baseDir: baseHooksDir,
-    id,
-    invalidNameMessage: "invalid hook name: path traversal detected",
-  });
-  if (!targetDirResult.ok) {
-    return { ok: false, error: targetDirResult.error };
-  }
-  return { ok: true, targetDir: targetDirResult.path };
+  return resolveNamedInstallDir("hook", hookId, hooksDir);
 }
 
 async function resolveHookNameFromDir(hookDir: string): Promise<string> {
@@ -164,12 +82,12 @@ async function installHookPackageFromDir(params: {
   packageDir: string;
   hooksDir?: string;
   timeoutMs?: number;
-  logger?: HookInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
   expectedHookPackId?: string;
 }): Promise<InstallHooksResult> {
-  const { logger, timeoutMs, mode, dryRun } = resolveTimedHookInstallModeOptions(params);
+  const { logger, timeoutMs, mode, dryRun } = resolveTimedInstallModeOptions(params);
 
   const manifestPath = path.join(params.packageDir, "package.json");
   if (!(await fileExists(manifestPath))) {
@@ -185,14 +103,14 @@ async function installHookPackageFromDir(params: {
 
   let hookEntries: string[];
   try {
-    hookEntries = await ensureBuilderForceAgentsHooks(manifest);
+    hookEntries = readManifestEntryList(manifest, "hooks");
   } catch (err) {
     return { ok: false, error: String(err) };
   }
 
   const pkgName = typeof manifest.name === "string" ? manifest.name : "";
   const hookPackId = pkgName ? unscopedPackageName(pkgName) : path.basename(params.packageDir);
-  const hookIdError = validateHookId(hookPackId);
+  const hookIdError = validateInstallName("hook", hookPackId);
   if (hookIdError) {
     return { ok: false, error: hookIdError };
   }
@@ -203,11 +121,11 @@ async function installHookPackageFromDir(params: {
     };
   }
 
-  const targetDirResult = await resolveInstallTargetDir(hookPackId, params.hooksDir);
+  const targetDirResult = await prepareInstallTargetDir("hook", hookPackId, params.hooksDir);
   if (!targetDirResult.ok) {
     return { ok: false, error: targetDirResult.error };
   }
-  const targetDir = targetDirResult.targetDir;
+  const targetDir = targetDirResult.path;
   if (mode === "install" && (await fileExists(targetDir))) {
     return { ok: false, error: `hook pack already exists: ${targetDir} (delete it first)` };
   }
@@ -258,16 +176,16 @@ async function installHookPackageFromDir(params: {
 async function installHookFromDir(params: {
   hookDir: string;
   hooksDir?: string;
-  logger?: HookInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
   expectedHookPackId?: string;
 }): Promise<InstallHooksResult> {
-  const { logger, mode, dryRun } = resolveHookInstallModeOptions(params);
+  const { logger, mode, dryRun } = resolveInstallModeOptions(params);
 
   await validateHookDir(params.hookDir);
   const hookName = await resolveHookNameFromDir(params.hookDir);
-  const hookIdError = validateHookId(hookName);
+  const hookIdError = validateInstallName("hook", hookName);
   if (hookIdError) {
     return { ok: false, error: hookIdError };
   }
@@ -279,11 +197,11 @@ async function installHookFromDir(params: {
     };
   }
 
-  const targetDirResult = await resolveInstallTargetDir(hookName, params.hooksDir);
+  const targetDirResult = await prepareInstallTargetDir("hook", hookName, params.hooksDir);
   if (!targetDirResult.ok) {
     return { ok: false, error: targetDirResult.error };
   }
-  const targetDir = targetDirResult.targetDir;
+  const targetDir = targetDirResult.path;
   if (mode === "install" && (await fileExists(targetDir))) {
     return { ok: false, error: `hook already exists: ${targetDir} (delete it first)` };
   }
@@ -326,13 +244,12 @@ export async function installHooksFromArchive(params: {
   archivePath: string;
   hooksDir?: string;
   timeoutMs?: number;
-  logger?: HookInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
   expectedHookPackId?: string;
 }): Promise<InstallHooksResult> {
-  const logger = params.logger ?? defaultLogger;
-  const timeoutMs = params.timeoutMs ?? 120_000;
+  const { logger, timeoutMs } = resolveTimedInstallModeOptions(params);
   const archivePathResult = await resolveArchiveSourcePath(params.archivePath);
   if (!archivePathResult.ok) {
     return archivePathResult;
@@ -385,12 +302,12 @@ export async function installHooksFromNpmSpec(params: {
   spec: string;
   hooksDir?: string;
   timeoutMs?: number;
-  logger?: HookInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
   expectedHookPackId?: string;
 }): Promise<InstallHooksResult> {
-  const { logger, timeoutMs, mode, dryRun } = resolveTimedHookInstallModeOptions(params);
+  const { logger, timeoutMs, mode, dryRun } = resolveTimedInstallModeOptions(params);
   const expectedHookPackId = params.expectedHookPackId;
   const spec = params.spec.trim();
   const specError = validateRegistryNpmSpec(spec);
@@ -425,7 +342,7 @@ export async function installHooksFromPath(params: {
   path: string;
   hooksDir?: string;
   timeoutMs?: number;
-  logger?: HookInstallLogger;
+  logger?: InstallLogger;
   mode?: "install" | "update";
   dryRun?: boolean;
   expectedHookPackId?: string;

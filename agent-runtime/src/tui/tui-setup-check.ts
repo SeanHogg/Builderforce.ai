@@ -1,18 +1,7 @@
+import { hasConfiguredModelOrAuth } from "../config/configured-model.js";
 import { loadConfig, readConfigFileSnapshot } from "../config/io.js";
-import type { BuilderForceAgentsConfig } from "../config/types.js";
 
 export type SetupCheckResult = { needed: false } | { needed: true; hint: string };
-
-// Local copy of the same logic in src/wizard/onboarding.ts:69 — kept here to
-// avoid pulling the entire wizard layer into the TUI startup path.
-function hasConfiguredModelOrAuth(config: BuilderForceAgentsConfig): boolean {
-  const defaultsModel = config.agents?.defaults?.model;
-  const hasDefaultModel =
-    typeof defaultsModel?.primary === "string" && defaultsModel.primary.trim().length > 0;
-  const hasModelCatalog =
-    Boolean(config.models) && Object.keys(config.models as Record<string, unknown>).length > 0;
-  return hasDefaultModel || hasModelCatalog;
-}
 
 /**
  * Checks whether first-time setup is needed before the TUI can be useful.

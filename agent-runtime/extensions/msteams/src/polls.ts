@@ -1,6 +1,11 @@
 import crypto from "node:crypto";
+import {
+  parseTimestampMs,
+  readJsonFileWithFallback,
+  withLockedJsonFile,
+  writeJsonFileAtomically,
+} from "@seanhogg/builderforce-agents/plugin-sdk";
 import { resolveMSTeamsStorePath } from "./storage.js";
-import { readJsonFile, withFileLock, writeJsonFile } from "./store-fs.js";
 
 export type MSTeamsPollVote = {
   pollId: string;
@@ -220,18 +225,10 @@ export type MSTeamsPollStoreFsOptions = {
   storePath?: string;
 };
 
-function parseTimestamp(value?: string): number | null {
-  if (!value) {
-    return null;
-  }
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 function pruneExpired(polls: Record<string, MSTeamsPoll>) {
   const cutoff = Date.now() - POLL_TTL_MS;
   const entries = Object.entries(polls).filter(([, poll]) => {
-    const ts = parseTimestamp(poll.updatedAt ?? poll.createdAt) ?? 0;
+    const ts = parseTimestampMs(poll.updatedAt ?? poll.createdAt) ?? 0;
     return ts >= cutoff;
   });
   return Object.fromEntries(entries);
@@ -243,8 +240,8 @@ function pruneToLimit(polls: Record<string, MSTeamsPoll>) {
     return polls;
   }
   entries.sort((a, b) => {
-    const aTs = parseTimestamp(a[1].updatedAt ?? a[1].createdAt) ?? 0;
-    const bTs = parseTimestamp(b[1].updatedAt ?? b[1].createdAt) ?? 0;
+    const aTs = parseTimestampMs(a[1].updatedAt ?? a[1].createdAt) ?? 0;
+    const bTs = parseTimestampMs(b[1].updatedAt ?? b[1].createdAt) ?? 0;
     return aTs - bTs;
   });
   const keep = entries.slice(entries.length - MAX_POLLS);
@@ -273,17 +270,17 @@ export function createMSTeamsPollStoreFs(params?: MSTeamsPollStoreFsOptions): MS
   const empty: PollStoreData = { version: 1, polls: {} };
 
   const readStore = async (): Promise<PollStoreData> => {
-    const { value } = await readJsonFile<PollStoreData>(filePath, empty);
+    const { value } = await readJsonFileWithFallback<PollStoreData>(filePath, empty);
     const pruned = pruneToLimit(pruneExpired(value.polls ?? {}));
     return { version: 1, polls: pruned };
   };
 
   const writeStore = async (data: PollStoreData) => {
-    await writeJsonFile(filePath, data);
+    await writeJsonFileAtomically(filePath, data);
   };
 
   const createPoll = async (poll: MSTeamsPoll) => {
-    await withFileLock(filePath, empty, async () => {
+    await withLockedJsonFile(filePath, empty, async () => {
       const data = await readStore();
       data.polls[poll.id] = poll;
       await writeStore({ version: 1, polls: pruneToLimit(data.polls) });
@@ -291,13 +288,13 @@ export function createMSTeamsPollStoreFs(params?: MSTeamsPollStoreFsOptions): MS
   };
 
   const getPoll = async (pollId: string) =>
-    await withFileLock(filePath, empty, async () => {
+    await withLockedJsonFile(filePath, empty, async () => {
       const data = await readStore();
       return data.polls[pollId] ?? null;
     });
 
   const recordVote = async (params: { pollId: string; voterId: string; selections: string[] }) =>
-    await withFileLock(filePath, empty, async () => {
+    await withLockedJsonFile(filePath, empty, async () => {
       const data = await readStore();
       const poll = data.polls[params.pollId];
       if (!poll) {

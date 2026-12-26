@@ -1,9 +1,9 @@
 import type { Command } from "commander";
 import type { SnapshotResult } from "../browser/client.js";
 import { loadConfig } from "../config/config.js";
-import { danger } from "../globals.js";
 import { defaultRuntime } from "../runtime.js";
 import { shortenHomePath } from "../utils.js";
+import { runBrowserCommand } from "./browser-cli-run.js";
 import { callBrowserRequest, type BrowserParentOpts } from "./browser-cli-shared.js";
 
 export function registerBrowserInspectCommands(
@@ -21,7 +21,7 @@ export function registerBrowserInspectCommands(
     .action(async (targetId: string | undefined, opts, cmd) => {
       const parent = parentOpts(cmd);
       const profile = parent?.browserProfile;
-      try {
+      await runBrowserCommand(async () => {
         const result = await callBrowserRequest<{ path: string }>(
           parent,
           {
@@ -43,10 +43,7 @@ export function registerBrowserInspectCommands(
           return;
         }
         defaultRuntime.log(`MEDIA:${shortenHomePath(result.path)}`);
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 
   browser
@@ -73,7 +70,7 @@ export function registerBrowserInspectCommands(
           ? "efficient"
           : undefined;
       const mode = opts.efficient === true || opts.mode === "efficient" ? "efficient" : configMode;
-      try {
+      await runBrowserCommand(async () => {
         const query: Record<string, string | number | boolean | undefined> = {
           format,
           targetId: opts.targetId?.trim() || undefined,
@@ -152,9 +149,6 @@ export function registerBrowserInspectCommands(
             })
             .join("\n"),
         );
-      } catch (err) {
-        defaultRuntime.error(danger(String(err)));
-        defaultRuntime.exit(1);
-      }
+      });
     });
 }

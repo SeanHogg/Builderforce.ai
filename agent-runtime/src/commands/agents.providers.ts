@@ -1,4 +1,3 @@
-import { resolveChannelDefaultAccountId } from "../channels/plugins/helpers.js";
 import {
   getChannelPlugin,
   listChannelPlugins,
@@ -8,6 +7,7 @@ import type { ChannelId } from "../channels/plugins/types.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { AgentBinding } from "../config/types.js";
 import { DEFAULT_ACCOUNT_ID } from "../routing/session-key.js";
+import { resolveBindingDefaultAccountId } from "./agents.bindings.js";
 
 type ProviderAccountStatus = {
   provider: ChannelId;
@@ -91,14 +91,6 @@ export async function buildProviderStatusIndex(
   return map;
 }
 
-function resolveDefaultAccountId(cfg: BuilderForceAgentsConfig, provider: ChannelId): string {
-  const plugin = getChannelPlugin(provider);
-  if (!plugin) {
-    return DEFAULT_ACCOUNT_ID;
-  }
-  return resolveChannelDefaultAccountId({ plugin, cfg });
-}
-
 function shouldShowProviderEntry(entry: ProviderAccountStatus, cfg: BuilderForceAgentsConfig): boolean {
   const plugin = getChannelPlugin(entry.provider);
   if (!plugin) {
@@ -130,7 +122,7 @@ export function summarizeBindings(cfg: BuilderForceAgentsConfig, bindings: Agent
     if (!channel) {
       continue;
     }
-    const accountId = binding.match.accountId ?? resolveDefaultAccountId(cfg, channel);
+    const accountId = binding.match.accountId ?? resolveBindingDefaultAccountId(cfg, channel);
     const key = providerAccountKey(channel, accountId);
     if (!seen.has(key)) {
       const label = formatChannelAccountLabel({
@@ -158,7 +150,8 @@ export function listProvidersForAgent(params: {
       if (!channel) {
         continue;
       }
-      const accountId = binding.match.accountId ?? resolveDefaultAccountId(params.cfg, channel);
+      const accountId =
+        binding.match.accountId ?? resolveBindingDefaultAccountId(params.cfg, channel);
       const key = providerAccountKey(channel, accountId);
       if (seen.has(key)) {
         continue;

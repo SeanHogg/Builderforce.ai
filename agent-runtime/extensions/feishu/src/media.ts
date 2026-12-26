@@ -5,14 +5,8 @@ import { Readable } from "stream";
 import type { BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
 import { resolveFeishuAccount } from "./accounts.js";
 import { createFeishuClient } from "./client.js";
+import { deliverFeishuMessage, resolveFeishuRecipient } from "./message-delivery.js";
 import { getFeishuRuntime } from "./runtime.js";
-import { assertFeishuMessageApiSuccess, toFeishuSendResult } from "./send-result.js";
-import { resolveReceiveIdType, normalizeFeishuTarget } from "./targets.js";
-
-export type DownloadImageResult = {
-  buffer: Buffer;
-  contentType?: string;
-};
 
 export type DownloadMessageResourceResult = {
   buffer: Buffer;
@@ -76,36 +70,6 @@ async function readFeishuResponseBuffer(params: {
   const keys = Object.keys(responseAny);
   const types = keys.map((k) => `${k}: ${typeof responseAny[k]}`).join(", ");
   throw new Error(`${params.errorPrefix}: unexpected response format. Keys: [${types}]`);
-}
-
-/**
- * Download an image from Feishu using image_key.
- * Used for downloading images sent in messages.
- */
-export async function downloadImageFeishu(params: {
-  cfg: BuilderForceAgentsConfig;
-  imageKey: string;
-  accountId?: string;
-}): Promise<DownloadImageResult> {
-  const { cfg, imageKey, accountId } = params;
-  const account = resolveFeishuAccount({ cfg, accountId });
-  if (!account.configured) {
-    throw new Error(`Feishu account "${account.accountId}" not configured`);
-  }
-
-  const client = createFeishuClient(account);
-
-  const response = await client.im.image.get({
-    path: { image_key: imageKey },
-  });
-
-  const tmpPath = path.join(os.tmpdir(), `feishu_img_${Date.now()}_${imageKey}`);
-  const buffer = await readFeishuResponseBuffer({
-    response,
-    tmpPath,
-    errorPrefix: "Feishu image download failed",
-  });
-  return { buffer };
 }
 
 /**
@@ -261,43 +225,12 @@ export async function sendImageFeishu(params: {
   replyToMessageId?: string;
   accountId?: string;
 }): Promise<SendMediaResult> {
-  const { cfg, to, imageKey, replyToMessageId, accountId } = params;
-  const account = resolveFeishuAccount({ cfg, accountId });
-  if (!account.configured) {
-    throw new Error(`Feishu account "${account.accountId}" not configured`);
-  }
-
-  const client = createFeishuClient(account);
-  const receiveId = normalizeFeishuTarget(to);
-  if (!receiveId) {
-    throw new Error(`Invalid Feishu target: ${to}`);
-  }
-
-  const receiveIdType = resolveReceiveIdType(receiveId);
-  const content = JSON.stringify({ image_key: imageKey });
-
-  if (replyToMessageId) {
-    const response = await client.im.message.reply({
-      path: { message_id: replyToMessageId },
-      data: {
-        content,
-        msg_type: "image",
-      },
-    });
-    assertFeishuMessageApiSuccess(response, "Feishu image reply failed");
-    return toFeishuSendResult(response, receiveId);
-  }
-
-  const response = await client.im.message.create({
-    params: { receive_id_type: receiveIdType },
-    data: {
-      receive_id: receiveId,
-      content,
-      msg_type: "image",
-    },
+  return deliverFeishuMessage(resolveFeishuRecipient(params), {
+    content: JSON.stringify({ image_key: params.imageKey }),
+    msgType: "image",
+    replyToMessageId: params.replyToMessageId,
+    label: "Feishu image",
   });
-  assertFeishuMessageApiSuccess(response, "Feishu image send failed");
-  return toFeishuSendResult(response, receiveId);
 }
 
 /**
@@ -312,44 +245,12 @@ export async function sendFileFeishu(params: {
   replyToMessageId?: string;
   accountId?: string;
 }): Promise<SendMediaResult> {
-  const { cfg, to, fileKey, replyToMessageId, accountId } = params;
-  const msgType = params.msgType ?? "file";
-  const account = resolveFeishuAccount({ cfg, accountId });
-  if (!account.configured) {
-    throw new Error(`Feishu account "${account.accountId}" not configured`);
-  }
-
-  const client = createFeishuClient(account);
-  const receiveId = normalizeFeishuTarget(to);
-  if (!receiveId) {
-    throw new Error(`Invalid Feishu target: ${to}`);
-  }
-
-  const receiveIdType = resolveReceiveIdType(receiveId);
-  const content = JSON.stringify({ file_key: fileKey });
-
-  if (replyToMessageId) {
-    const response = await client.im.message.reply({
-      path: { message_id: replyToMessageId },
-      data: {
-        content,
-        msg_type: msgType,
-      },
-    });
-    assertFeishuMessageApiSuccess(response, "Feishu file reply failed");
-    return toFeishuSendResult(response, receiveId);
-  }
-
-  const response = await client.im.message.create({
-    params: { receive_id_type: receiveIdType },
-    data: {
-      receive_id: receiveId,
-      content,
-      msg_type: msgType,
-    },
+  return deliverFeishuMessage(resolveFeishuRecipient(params), {
+    content: JSON.stringify({ file_key: params.fileKey }),
+    msgType: params.msgType ?? "file",
+    replyToMessageId: params.replyToMessageId,
+    label: "Feishu file",
   });
-  assertFeishuMessageApiSuccess(response, "Feishu file send failed");
-  return toFeishuSendResult(response, receiveId);
 }
 
 /**

@@ -1,15 +1,6 @@
-import type { BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
-import { resolveBlueBubblesServerAccount } from "./account-resolve.js";
-import { getCachedBlueBubblesPrivateApiStatus } from "./probe.js";
-import { blueBubblesFetchWithTimeout, buildBlueBubblesApiUrl } from "./types.js";
+import { jsonRequest, requestPrivateApi, type PrivateApiRequestOpts } from "./private-api-request.js";
 
-export type BlueBubblesReactionOpts = {
-  serverUrl?: string;
-  password?: string;
-  accountId?: string;
-  timeoutMs?: number;
-  cfg?: BuilderForceAgentsConfig;
-};
+export type BlueBubblesReactionOpts = PrivateApiRequestOpts;
 
 const REACTION_TYPES = new Set(["love", "like", "dislike", "laugh", "emphasize", "question"]);
 
@@ -111,10 +102,6 @@ const REACTION_EMOJIS = new Map<string, string>([
   ["?", "question"],
 ]);
 
-function resolveAccount(params: BlueBubblesReactionOpts) {
-  return resolveBlueBubblesServerAccount(params);
-}
-
 export function normalizeBlueBubblesReactionInput(emoji: string, remove?: boolean): string {
   const trimmed = emoji.trim();
   if (!trimmed) {
@@ -149,34 +136,16 @@ export async function sendBlueBubblesReaction(params: {
     throw new Error("BlueBubbles reaction requires messageGuid.");
   }
   const reaction = normalizeBlueBubblesReactionInput(params.emoji, params.remove);
-  const { baseUrl, password, accountId } = resolveAccount(params.opts ?? {});
-  if (getCachedBlueBubblesPrivateApiStatus(accountId) === false) {
-    throw new Error(
-      "BlueBubbles reaction requires Private API, but it is disabled on the BlueBubbles server.",
-    );
-  }
-  const url = buildBlueBubblesApiUrl({
-    baseUrl,
+  await requestPrivateApi({
+    opts: params.opts ?? {},
     path: "/api/v1/message/react",
-    password,
+    action: "reaction",
+    feature: "reaction",
+    request: jsonRequest("POST", {
+      chatGuid,
+      selectedMessageGuid: messageGuid,
+      reaction,
+      partIndex: typeof params.partIndex === "number" ? params.partIndex : 0,
+    }),
   });
-  const payload = {
-    chatGuid,
-    selectedMessageGuid: messageGuid,
-    reaction,
-    partIndex: typeof params.partIndex === "number" ? params.partIndex : 0,
-  };
-  const res = await blueBubblesFetchWithTimeout(
-    url,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    params.opts?.timeoutMs,
-  );
-  if (!res.ok) {
-    const errorText = await res.text();
-    throw new Error(`BlueBubbles reaction failed (${res.status}): ${errorText || "unknown"}`);
-  }
 }

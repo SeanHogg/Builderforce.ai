@@ -1,28 +1,19 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { getPairingAdapter } from "../channels/plugins/pairing.js";
 import type { ChannelId, ChannelPairingAdapter } from "../channels/plugins/types.js";
 import { resolveOAuthDir, resolveStateDir } from "../config/paths.js";
-import { withFileLock as withPathLock } from "../infra/file-lock.js";
 import { resolveRequiredHomeDir } from "../infra/home-dir.js";
 import { readJsonFileWithFallback, writeJsonFileAtomically } from "../plugin-sdk/json-store.js";
+import { withLockedJsonFile } from "../plugin-sdk/locked-json-file.js";
+import { parseTimestampMs } from "../shared/parse-timestamp.js";
+import { uniqueStringEntries } from "../shared/unique-string-entries.js";
 
 const PAIRING_CODE_LENGTH = 8;
 const PAIRING_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PAIRING_PENDING_TTL_MS = 60 * 60 * 1000;
 const PAIRING_PENDING_MAX = 3;
-const PAIRING_STORE_LOCK_OPTIONS = {
-  retries: {
-    retries: 10,
-    factor: 2,
-    minTimeout: 100,
-    maxTimeout: 10_000,
-    randomize: true,
-  },
-  stale: 30_000,
-} as const;
 
 export type PairingChannel = ChannelId;
 
@@ -49,33 +40,18 @@ function resolveCredentialsDir(env: NodeJS.ProcessEnv = process.env): string {
   return resolveOAuthDir(env, stateDir);
 }
 
-/** Sanitize channel ID for use in filenames (prevent path traversal). */
-function safeChannelKey(channel: PairingChannel): string {
-  const raw = String(channel).trim().toLowerCase();
-  if (!raw) {
-    throw new Error("invalid pairing channel");
-  }
+/** Sanitize a channel or account ID for use in filenames (prevent path traversal). */
+function safeFileKey(id: string, label: "channel" | "account id"): string {
+  const raw = String(id).trim().toLowerCase();
   const safe = raw.replace(/[\\/:*?"<>|]/g, "_").replace(/\.\./g, "_");
   if (!safe || safe === "_") {
-    throw new Error("invalid pairing channel");
+    throw new Error(`invalid pairing ${label}`);
   }
   return safe;
 }
 
 function resolvePairingPath(channel: PairingChannel, env: NodeJS.ProcessEnv = process.env): string {
-  return path.join(resolveCredentialsDir(env), `${safeChannelKey(channel)}-pairing.json`);
-}
-
-function safeAccountKey(accountId: string): string {
-  const raw = String(accountId).trim().toLowerCase();
-  if (!raw) {
-    throw new Error("invalid pairing account id");
-  }
-  const safe = raw.replace(/[\\/:*?"<>|]/g, "_").replace(/\.\./g, "_");
-  if (!safe || safe === "_") {
-    throw new Error("invalid pairing account id");
-  }
-  return safe;
+  return path.join(resolveCredentialsDir(env), `${safeFileKey(channel, "channel")}-pairing.json`);
 }
 
 function resolveAllowFromPath(
@@ -83,14 +59,14 @@ function resolveAllowFromPath(
   env: NodeJS.ProcessEnv = process.env,
   accountId?: string,
 ): string {
-  const base = safeChannelKey(channel);
+  const base = safeFileKey(channel, "channel");
   const normalizedAccountId = typeof accountId === "string" ? accountId.trim() : "";
   if (!normalizedAccountId) {
     return path.join(resolveCredentialsDir(env), `${base}-allowFrom.json`);
   }
   return path.join(
     resolveCredentialsDir(env),
-    `${base}-${safeAccountKey(normalizedAccountId)}-allowFrom.json`,
+    `${base}-${safeFileKey(normalizedAccountId, "account id")}-allowFrom.json`,
   );
 }
 
@@ -120,38 +96,8 @@ async function readPrunedPairingRequests(filePath: string): Promise<{
   return pruneExpiredRequests(await readPairingRequests(filePath), Date.now());
 }
 
-async function ensureJsonFile(filePath: string, fallback: unknown) {
-  try {
-    await fs.promises.access(filePath);
-  } catch {
-    await writeJsonFile(filePath, fallback);
-  }
-}
-
-async function withFileLock<T>(
-  filePath: string,
-  fallback: unknown,
-  fn: () => Promise<T>,
-): Promise<T> {
-  await ensureJsonFile(filePath, fallback);
-  return await withPathLock(filePath, PAIRING_STORE_LOCK_OPTIONS, async () => {
-    return await fn();
-  });
-}
-
-function parseTimestamp(value: string | undefined): number | null {
-  if (!value) {
-    return null;
-  }
-  const parsed = Date.parse(value);
-  if (!Number.isFinite(parsed)) {
-    return null;
-  }
-  return parsed;
-}
-
 function isExpired(entry: PairingRequest, nowMs: number): boolean {
-  const createdAt = parseTimestamp(entry.createdAt);
+  const createdAt = parseTimestampMs(entry.createdAt);
   if (!createdAt) {
     return true;
   }
@@ -172,7 +118,7 @@ function pruneExpiredRequests(reqs: PairingRequest[], nowMs: number) {
 }
 
 function resolveLastSeenAt(entry: PairingRequest): number {
-  return parseTimestamp(entry.lastSeenAt) ?? parseTimestamp(entry.createdAt) ?? 0;
+  return parseTimestampMs(entry.lastSeenAt) ?? parseTimestampMs(entry.createdAt) ?? 0;
 }
 
 function pruneExcessRequests(reqs: PairingRequest[], maxPending: number) {
@@ -244,20 +190,6 @@ function normalizeAllowFromInput(channel: PairingChannel, entry: string | number
   return normalizeAllowEntry(channel, normalizeId(entry));
 }
 
-function dedupePreserveOrder(entries: string[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const entry of entries) {
-    const normalized = String(entry).trim();
-    if (!normalized || seen.has(normalized)) {
-      continue;
-    }
-    seen.add(normalized);
-    out.push(normalized);
-  }
-  return out;
-}
-
 async function readAllowFromStateForPath(
   channel: PairingChannel,
   filePath: string,
@@ -299,7 +231,7 @@ async function updateAllowFromStoreEntry(params: {
 }): Promise<{ changed: boolean; allowFrom: string[] }> {
   const env = params.env ?? process.env;
   const filePath = resolveAllowFromPath(params.channel, env, params.accountId);
-  return await withFileLock(
+  return await withLockedJsonFile(
     filePath,
     { version: 1, allowFrom: [] } satisfies AllowFromStore,
     async () => {
@@ -338,7 +270,7 @@ export async function readChannelAllowFromStore(
   // Keep honoring it alongside account-scoped files to prevent re-pair prompts after upgrades.
   const legacyPath = resolveAllowFromPath(channel, env);
   const legacyEntries = await readAllowFromStateForPath(channel, legacyPath);
-  return dedupePreserveOrder([...scopedEntries, ...legacyEntries]);
+  return uniqueStringEntries([...scopedEntries, ...legacyEntries]);
 }
 
 type AllowFromStoreEntryUpdateParams = {
@@ -403,7 +335,7 @@ export async function listChannelPairingRequests(
   accountId?: string,
 ): Promise<PairingRequest[]> {
   const filePath = resolvePairingPath(channel, env);
-  return await withFileLock(
+  return await withLockedJsonFile(
     filePath,
     { version: 1, requests: [] } satisfies PairingStore,
     async () => {
@@ -448,7 +380,7 @@ export async function upsertChannelPairingRequest(params: {
 }): Promise<{ code: string; created: boolean }> {
   const env = params.env ?? process.env;
   const filePath = resolvePairingPath(params.channel, env);
-  return await withFileLock(
+  return await withLockedJsonFile(
     filePath,
     { version: 1, requests: [] } satisfies PairingStore,
     async () => {
@@ -546,7 +478,7 @@ export async function approveChannelPairingCode(params: {
   }
 
   const filePath = resolvePairingPath(params.channel, env);
-  return await withFileLock(
+  return await withLockedJsonFile(
     filePath,
     { version: 1, requests: [] } satisfies PairingStore,
     async () => {

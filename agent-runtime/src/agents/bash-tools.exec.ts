@@ -28,6 +28,11 @@ import {
   buildSafeShellCommand,
   buildSafeBinsShellCommand,
 } from "../infra/exec-approvals.js";
+import {
+  normalizeExecAsk,
+  normalizeExecHost,
+  normalizeExecSecurity,
+} from "../infra/exec-options.js";
 import { buildNodeShellCommand } from "../infra/node-shell.js";
 import {
   getShellPathFromLoginShell,
@@ -47,9 +52,6 @@ import {
   applyShellPath,
   createApprovalSlug,
   emitExecSystemEvent,
-  normalizeExecAsk,
-  normalizeExecHost,
-  normalizeExecSecurity,
   normalizeNotifyOutput,
   normalizePathPrepend,
   renderExecHostLabel,

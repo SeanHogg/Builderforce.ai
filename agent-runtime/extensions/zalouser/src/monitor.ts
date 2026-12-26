@@ -6,6 +6,7 @@ import type {
 } from "@seanhogg/builderforce-agents/plugin-sdk";
 import {
   createReplyPrefixOptions,
+  createSenderIdAllowCheck,
   mergeAllowlist,
   resolveSenderCommandAuthorization,
   summarizeMapping,
@@ -55,16 +56,7 @@ function logVerbose(core: ZalouserCoreRuntime, runtime: RuntimeEnv, message: str
   }
 }
 
-function isSenderAllowed(senderId: string, allowFrom: string[]): boolean {
-  if (allowFrom.includes("*")) {
-    return true;
-  }
-  const normalizedSenderId = senderId.toLowerCase();
-  return allowFrom.some((entry) => {
-    const normalized = entry.toLowerCase().replace(/^(zalouser|zlu):/i, "");
-    return normalized === normalizedSenderId;
-  });
-}
+const isSenderAllowed = createSenderIdAllowCheck(/^(zalouser|zlu):/i);
 
 function normalizeGroupSlug(raw?: string | null): string {
   const trimmed = raw?.trim().toLowerCase() ?? "";

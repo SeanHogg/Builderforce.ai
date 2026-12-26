@@ -72,6 +72,7 @@
  * defect this whole vocabulary could ship, so the number is computed once, here, in the
  * package both the web app and the Worker already import.
  */
+import { readRows } from './readRows.js';
 
 // ---------------------------------------------------------------------------
 // The kinds
@@ -197,9 +198,7 @@ export function readQuoteLine(raw: unknown): QuoteLine | null {
 
 /** Every readable line off a quote's authored `lines` field. */
 export function readQuoteLines(value: unknown): QuoteLine[] {
-  return Array.isArray(value)
-    ? value.slice(0, 40).map(readQuoteLine).filter((line): line is QuoteLine => line != null)
-    : [];
+  return readRows(value, 40, readQuoteLine);
 }
 
 /**
@@ -357,10 +356,7 @@ export function readSequenceStep(raw: unknown): SequenceStep | null {
 /** Steps in the order they fire. Sorted here rather than trusting the author, because a
  *  step list a model wrote out of order would otherwise send the breakup email first. */
 export function readSequenceSteps(value: unknown): SequenceStep[] {
-  return (Array.isArray(value) ? value.slice(0, 20) : [])
-    .map(readSequenceStep)
-    .filter((step): step is SequenceStep => step != null)
-    .sort((a, b) => a.dayOffset - b.dayOffset);
+  return readRows(value, 20, readSequenceStep).sort((a, b) => a.dayOffset - b.dayOffset);
 }
 
 export function readSequenceEnrolment(raw: unknown): SequenceEnrolment | null {
@@ -381,9 +377,7 @@ export function readSequenceEnrolment(raw: unknown): SequenceEnrolment | null {
 }
 
 export function readSequenceEnrolments(value: unknown): SequenceEnrolment[] {
-  return (Array.isArray(value) ? value.slice(0, 2_000) : [])
-    .map(readSequenceEnrolment)
-    .filter((row): row is SequenceEnrolment => row != null);
+  return readRows(value, 2_000, readSequenceEnrolment);
 }
 
 /** What the runner should send right now, for one enrolled person. */
@@ -637,9 +631,7 @@ export function readMapMilestone(raw: unknown): MapMilestone | null {
 }
 
 export function readMapMilestones(value: unknown): MapMilestone[] {
-  return (Array.isArray(value) ? value.slice(0, 60) : [])
-    .map(readMapMilestone)
-    .filter((row): row is MapMilestone => row != null);
+  return readRows(value, 60, readMapMilestone);
 }
 
 export interface MutualPlanHealth {
@@ -721,9 +713,7 @@ export function readTrustAnswer(raw: unknown): TrustAnswer | null {
 }
 
 export function readTrustAnswers(value: unknown): TrustAnswer[] {
-  return (Array.isArray(value) ? value.slice(0, 400) : [])
-    .map(readTrustAnswer)
-    .filter((row): row is TrustAnswer => row != null);
+  return readRows(value, 400, readTrustAnswer);
 }
 
 export interface TrustPacketReadiness {

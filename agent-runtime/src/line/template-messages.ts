@@ -183,45 +183,34 @@ export function createYesNoConfirm(
   return createConfirmTemplate(question, yesAction, noAction, options?.altText);
 }
 
+type MenuBuilder<TItem> = (
+  title: string,
+  text: string,
+  items: TItem[],
+  options?: { thumbnailImageUrl?: string; altText?: string },
+) => TemplateMessage;
+
+function menuBuilder<TItem>(toAction: (item: TItem) => Action): MenuBuilder<TItem> {
+  return (title, text, items, options) =>
+    createButtonTemplate(title, text, items.slice(0, 4).map(toAction), {
+      thumbnailImageUrl: options?.thumbnailImageUrl,
+      altText: options?.altText,
+    });
+}
+
 /**
  * Create a button menu with simple text buttons
  */
-export function createButtonMenu(
-  title: string,
-  text: string,
-  buttons: Array<{ label: string; text?: string }>,
-  options?: {
-    thumbnailImageUrl?: string;
-    altText?: string;
-  },
-): TemplateMessage {
-  const actions = buttons.slice(0, 4).map((btn) => messageAction(btn.label, btn.text));
-
-  return createButtonTemplate(title, text, actions, {
-    thumbnailImageUrl: options?.thumbnailImageUrl,
-    altText: options?.altText,
-  });
-}
+export const createButtonMenu = menuBuilder((button: { label: string; text?: string }) =>
+  messageAction(button.label, button.text),
+);
 
 /**
  * Create a button menu with URL links
  */
-export function createLinkMenu(
-  title: string,
-  text: string,
-  links: Array<{ label: string; url: string }>,
-  options?: {
-    thumbnailImageUrl?: string;
-    altText?: string;
-  },
-): TemplateMessage {
-  const actions = links.slice(0, 4).map((link) => uriAction(link.label, link.url));
-
-  return createButtonTemplate(title, text, actions, {
-    thumbnailImageUrl: options?.thumbnailImageUrl,
-    altText: options?.altText,
-  });
-}
+export const createLinkMenu = menuBuilder((link: { label: string; url: string }) =>
+  uriAction(link.label, link.url),
+);
 
 /**
  * Create a simple product/item carousel

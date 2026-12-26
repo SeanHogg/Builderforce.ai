@@ -32,6 +32,8 @@
  * the 35 dB budget holds for speech-like material, not for white noise.
  */
 
+import { mulberry32 } from '@builderforce/code/hash';
+
 const ID_BITS = 64;
 const CRC_BITS = 32;
 const TOTAL_BITS = ID_BITS + CRC_BITS;
@@ -106,18 +108,6 @@ function idFromBits(bits: number[]): string | null {
   return bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** mulberry32 — integer-only, so every runtime draws the same chips. */
-function prng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function bandHighHz(sampleRate: number): number {
   return Math.min(BAND_HIGH_HZ, sampleRate * BAND_HIGH_MAX_FRACTION);
 }
@@ -154,7 +144,8 @@ function bandpass(sampleRate: number, lowHz: number, highHz: number): Float64Arr
 
 /** The unit-length, band-limited direction for one slot. */
 function direction(slot: number, slotLen: number, fir: Float64Array, variant: number): Float64Array {
-  const rand = prng((Math.imul(slot + 1, 0x9e3779b1) ^ KEY ^ Math.imul(variant, 0x85ebca6b)) >>> 0);
+  // Integer-only, so every runtime draws the same chips.
+  const rand = mulberry32((Math.imul(slot + 1, 0x9e3779b1) ^ KEY ^ Math.imul(variant, 0x85ebca6b)) >>> 0);
   const chips = new Float64Array(slotLen + TAPS - 1);
   for (let i = 0; i < chips.length; i++) chips[i] = rand() < 0.5 ? -1 : 1;
   const w = new Float64Array(slotLen);

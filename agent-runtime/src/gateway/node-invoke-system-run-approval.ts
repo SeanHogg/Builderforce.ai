@@ -2,6 +2,7 @@ import {
   formatExecCommand,
   validateSystemRunCommandConsistency,
 } from "../infra/system-run-command.js";
+import { asObjectRecord } from "../utils.js";
 import type { ExecApprovalManager, ExecApprovalRecord } from "./exec-approval-manager.js";
 import type { GatewayClient } from "./server-methods/types.js";
 
@@ -18,13 +19,6 @@ type SystemRunParamsLike = {
   approvalDecision?: unknown;
   runId?: unknown;
 };
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return null;
-  }
-  return value as Record<string, unknown>;
-}
 
 function normalizeString(value: unknown): string | null {
   if (typeof value !== "string") {
@@ -124,7 +118,7 @@ export function sanitizeSystemRunParamsForForwarding(opts: {
 }):
   | { ok: true; params: unknown }
   | { ok: false; message: string; details?: Record<string, unknown> } {
-  const obj = asRecord(opts.rawParams);
+  const obj = asObjectRecord(opts.rawParams);
   if (!obj) {
     return { ok: true, params: opts.rawParams };
   }

@@ -84,60 +84,39 @@ onLoggerReset(resetLoggerCache);
 
 // ── Public log helpers ────────────────────────────────────────────────────────
 
-export function logInfo(message: string, runtime: RuntimeEnv = defaultRuntime) {
+/**
+ * A custom runtime gets the styled text (errors on its error stream) plus the file log;
+ * the default runtime goes through the subsystem logger, which covers both.
+ */
+function emitMessage(
+  level: "info" | "warn" | "error",
+  style: (message: string) => string,
+  message: string,
+  runtime: RuntimeEnv,
+): void {
   if (runtime !== defaultRuntime) {
-    runtime.log(info(message));
-    getLogger().info(message);
+    runtime[level === "error" ? "error" : "log"](style(message));
+    getLogger()[level](message);
     return;
   }
   const parsed = parseSubsystem(message);
-  if (parsed) {
-    getSubsystem(parsed.subsystem).info(parsed.rest);
-  } else {
-    getSubsystem("general").info(message);
-  }
+  getSubsystem(parsed?.subsystem ?? "general")[level](parsed?.rest ?? message);
+}
+
+export function logInfo(message: string, runtime: RuntimeEnv = defaultRuntime) {
+  emitMessage("info", info, message, runtime);
 }
 
 export function logWarn(message: string, runtime: RuntimeEnv = defaultRuntime) {
-  if (runtime !== defaultRuntime) {
-    runtime.log(warn(message));
-    getLogger().warn(message);
-    return;
-  }
-  const parsed = parseSubsystem(message);
-  if (parsed) {
-    getSubsystem(parsed.subsystem).warn(parsed.rest);
-  } else {
-    getSubsystem("general").warn(message);
-  }
+  emitMessage("warn", warn, message, runtime);
 }
 
 export function logSuccess(message: string, runtime: RuntimeEnv = defaultRuntime) {
-  if (runtime !== defaultRuntime) {
-    runtime.log(success(message));
-    getLogger().info(message);
-    return;
-  }
-  const parsed = parseSubsystem(message);
-  if (parsed) {
-    getSubsystem(parsed.subsystem).info(parsed.rest);
-  } else {
-    getSubsystem("general").info(message);
-  }
+  emitMessage("info", success, message, runtime);
 }
 
 export function logError(message: string, runtime: RuntimeEnv = defaultRuntime) {
-  if (runtime !== defaultRuntime) {
-    runtime.error(danger(message));
-    getLogger().error(message);
-    return;
-  }
-  const parsed = parseSubsystem(message);
-  if (parsed) {
-    getSubsystem(parsed.subsystem).error(parsed.rest);
-  } else {
-    getSubsystem("general").error(message);
-  }
+  emitMessage("error", danger, message, runtime);
 }
 
 export type CaughtErrorLevel = "debug" | "warn" | "error";

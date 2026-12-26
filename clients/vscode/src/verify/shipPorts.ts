@@ -40,6 +40,7 @@ export interface ShipPortsDeps {
   vscode: VscodeLike;
   git: GitRunner;
   readText?: VerifyHostDeps["readText"];
+  log?: VerifyHostDeps["log"];
   /** Read the account's model catalog (BYO + plan pool + premium + configured). Optional —
    *  the editor binding supplies `getModels(secrets)`; a failure yields `undefined`, which
    *  just means no auto-switch (the reviewer falls back to its refusal). */
@@ -169,6 +170,7 @@ export function createShipPorts(deps: ShipPortsDeps): (run: ShipPortsRun) => Shi
         vscode: deps.vscode,
         git: deps.git,
         ...(deps.readText ? { readText: deps.readText } : {}),
+        ...(deps.log ? { log: deps.log } : {}),
       };
       bound = { verifier: createVerifierPort(host), git: createGit(host) };
       byRoot.set(run.root, bound);

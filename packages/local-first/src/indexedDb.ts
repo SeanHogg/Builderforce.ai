@@ -95,6 +95,8 @@ export const DEFAULT_BUSY_TIMEOUT_MS = 1_500;
 /** Poll interval between lease attempts while another owner holds it. */
 export const DEFAULT_BUSY_POLL_MS = 25;
 
+export { idbRequest } from './idbTransaction.js';
+
 export {
   defaultLeaseLockManager,
   leaseStaleAfterMs,

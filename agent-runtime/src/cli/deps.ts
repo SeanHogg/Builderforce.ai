@@ -1,7 +1,6 @@
 import type { sendMessageWhatsApp } from "../channels/web/index.js";
 import type { sendMessageDiscord } from "../discord/send.js";
 import type { sendMessageIMessage } from "../imessage/send.js";
-import type { OutboundSendDeps } from "../infra/outbound/deliver.js";
 import type { sendMessageSignal } from "../signal/send.js";
 import type { sendMessageSlack } from "../slack/send.js";
 import type { sendMessageTelegram } from "../telegram/send.js";
@@ -41,18 +40,6 @@ export function createDefaultDeps(): CliDeps {
       const { sendMessageIMessage } = await import("../imessage/send.js");
       return await sendMessageIMessage(...args);
     },
-  };
-}
-
-// Provider docking: extend this mapping when adding new outbound send deps.
-export function createOutboundSendDeps(deps: CliDeps): OutboundSendDeps {
-  return {
-    sendWhatsApp: deps.sendMessageWhatsApp,
-    sendTelegram: deps.sendMessageTelegram,
-    sendDiscord: deps.sendMessageDiscord,
-    sendSlack: deps.sendMessageSlack,
-    sendSignal: deps.sendMessageSignal,
-    sendIMessage: deps.sendMessageIMessage,
   };
 }
 

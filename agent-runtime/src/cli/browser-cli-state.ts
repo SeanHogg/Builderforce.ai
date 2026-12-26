@@ -3,20 +3,13 @@ import { danger } from "../globals.js";
 import { defaultRuntime } from "../runtime.js";
 import { parseBooleanValue } from "../utils/boolean.js";
 import { runBrowserResizeWithOutput } from "./browser-cli-resize.js";
+import { runBrowserCommand } from "./browser-cli-run.js";
 import { callBrowserRequest, type BrowserParentOpts } from "./browser-cli-shared.js";
 import { registerBrowserCookiesAndStorageCommands } from "./browser-cli-state.cookies-storage.js";
-import { runCommandWithRuntime } from "./cli-utils.js";
 
 function parseOnOff(raw: string): boolean | null {
   const parsed = parseBooleanValue(raw);
   return parsed === undefined ? null : parsed;
-}
-
-function runBrowserCommand(action: () => Promise<void>) {
-  return runCommandWithRuntime(defaultRuntime, action, (err) => {
-    defaultRuntime.error(danger(String(err)));
-    defaultRuntime.exit(1);
-  });
 }
 
 async function runBrowserSetRequest(params: {
