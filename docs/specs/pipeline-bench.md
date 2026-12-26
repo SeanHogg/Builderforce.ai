@@ -29,6 +29,8 @@ Each row compares the same workload. Times are in milliseconds. The first two ro
 
 **End-to-end replay, median across 34 cells.** The original build (`4d7ef0031`) measured **11.5 / 42 ms** p50 / p95. After removing per-span writes (`5dd9d6d1a`) it measured **9.5 / 35.5 ms**. The [A4 build](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51974222379) (`2f77bb0b2`, five repeats) measured **12.5 / 45.5 ms**. These runs used different machines. The paired results show faster stages, with no demonstrated end-to-end speedup across the whole program. Live model time remains unmeasured.
 
+**Write tracking.** One local trial of `rememberWrite` wrote each path twice without intervening reads. At 100, 1,000 and 10,000 paths, times fell from 2.85, 32.33 and 864.92 ms to 2.55, 9.51 and 82.60 ms. Consecutive writes now update an ordered set. A host read or checkpoint materializes the array, so these times exclude checkpoint costs.
+
 **Acceptance** remains 22/34. The 12 misses exceed turn limits. The A4 replay failed two cloud model-setup budgets. Planning took 16 ms and read-only took 18 ms against the same 15 ms p50 limit. The earlier 16 cloud comparison reports had no breaches. That job failed while listing outputs after measurement. The follow-up identity, ticket and transcript changes have isolated work counts only. Full traces retain the kernel span and distinguish missing orchestration time from zero (`1791386d6`).
 
 History for each change is in `git log` and in [DONE.md](../../DONE.md#shared-agent-pipeline-and-web-workspace). This document holds only the current design, the results and the open work.
