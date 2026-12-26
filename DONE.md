@@ -1,3 +1,10 @@
+## Resolved 2026-12-26 — Chat usage, provider settings and local checks
+
+- IDE and agent chat count usage for paid and free BuilderForce routes. Free routes use no credits. Connected accounts and local models are excluded from this meter.
+- Provider settings keep the same manager and owner controls in separate connection panels.
+- Python and Rust finish checks use the host parser. Worker checks follow workspace imports. Code search reports a fallback without printing private source text.
+- OWN-G045 and OWN-G046. Offline Canvas edits and deletes now follow the board’s normal editing rules.
+
 ## Resolved 2026-12-26 — Local knowledge and model recovery
 
 - OWN-G035. Memory vectors carry the engine revision. Separate database files keep model changes from replacing a previous index.
