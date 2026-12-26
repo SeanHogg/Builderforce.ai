@@ -1,0 +1,196 @@
+name: Bench licence notices
+
+# Branch-only: builds what we ship and shows the notices in it. Deploys and publishes nothing, uses no secret.
+on:
+  push:
+    branches: [bench/licence-notices]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-licence-notices
+  cancel-in-progress: true
+
+jobs:
+  vsix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with: { version: 10.23.0 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: ./.github/actions/pnpm-install
+        with:
+          cache-scope: publish-extension
+          ignore-scripts: 'true'
+          filters: clients/vscode packages/code frontend packages/builderforce-mcp
+      - uses: ./.github/actions/prepare-brain
+        with:
+          mode: restore
+          consumers: clients/vscode frontend
+      - uses: ./.github/actions/preview-dotnet-bundle
+        id: ide-dotnet
+        with:
+          importer: clients/vscode
+      - run: cp -R "${{ steps.ide-dotnet.outputs.dir }}" clients/vscode/preview-dotnet
+      - name: Build and package the VSIX
+        working-directory: clients/vscode
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          node ../../packages/bf-teach-helper/fetch.mjs
+          npx --yes @vscode/vsce package --no-dependencies --out builderforce.vsix
+      - name: Run the release's own licence check
+        run: node .github/bench/run-release-step.mjs release.yml package-extension "Verify the licence notices in the packaged VSIX"
+      - if: ${{ !cancelled() }}
+        run: ls -l clients/vscode/builderforce.vsix clients/vscode/out/THIRD_PARTY_NOTICES clients/vscode/media/webview/THIRD_PARTY_NOTICES
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: notices-vsix
+          path: |
+            clients/vscode/out/THIRD_PARTY_NOTICES
+            clients/vscode/media/webview/THIRD_PARTY_NOTICES
+
+  rovr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with: { version: 10.23.0 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: ./.github/actions/pnpm-install
+        with:
+          ignore-scripts: 'true'
+          filters: clients/chrome packages/builderforce-mcp
+      - uses: ./.github/actions/prepare-brain
+        with:
+          mode: restore
+          consumers: clients/chrome
+      - working-directory: clients/chrome
+        run: pnpm run package
+      - run: ls -l clients/chrome/dist/*.zip clients/chrome/dist/extension/THIRD_PARTY_NOTICES
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notices-rovr
+          path: clients/chrome/dist/extension/THIRD_PARTY_NOTICES
+
+  session-container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with: { version: 10.23.0 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: ./.github/actions/pnpm-install
+        with:
+          cache-scope: deploy-api
+          filters: documents packages/documents packages/agent-tools packages/code api packages/agent-run packages/builderforce-mcp
+      - working-directory: api
+        run: npm run build:worker-inputs
+      - name: Bundle the API Worker as the deploy does, without uploading
+        working-directory: api
+        run: npx --no-install wrangler deploy --dry-run --outdir "$RUNNER_TEMP/api" && ls -l "$RUNNER_TEMP/api"
+      - run: docker build -t session-container:bench api/session-container
+      - run: |
+          docker run --rm --entrypoint sh session-container:bench -c 'find / -name THIRD_PARTY_NOTICES -path "*plugins*" -exec ls -l {} + 2>/dev/null'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notices-session-container
+          path: api/session-container/plugins/THIRD_PARTY_NOTICES
+
+  api-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v6
+        with: { version: 10.23.0 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: ./.github/actions/pnpm-install
+        with:
+          cache-scope: verify-api
+          filters: api packages/agent-tools packages/code packages/agent-run packages/run-delta packages/builderforce-mcp
+      - working-directory: api
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          AGENT_RUN_BASE: 62c1994101045386f8d9b01ddde4243acd36c78d
+        run: npm run type-check && npm run check
+      - name: The notice tests alone
+        if: ${{ !cancelled() }}
+        run: node --test scripts/lib/{packageNotices,bundleNotices,bfiNotices,bundledPackages,rollupInputs,leftOutParts,webpackInputs,licenseFiles,pinnedTexts}.test.mjs && node scripts/check-license-files.mjs
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with: { version: 10.23.0 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: ./.github/actions/pnpm-install
+        with:
+          cache-scope: build-frontend
+          ignore-scripts: 'true'
+          filters: frontend
+      - uses: ./.github/actions/prepare-brain
+        with:
+          mode: restore
+          consumers: frontend
+      - working-directory: frontend
+        env:
+          NODE_OPTIONS: --max-old-space-size=12288
+          NEXT_SKIP_BUILD_CHECKS: '1'
+        run: pnpm run cf-build
+      - if: ${{ !cancelled() }}
+        run: ls -l frontend/.open-next/assets/THIRD_PARTY_* && du -sb frontend/.open-next/assets
+      - if: ${{ !cancelled() }}
+        working-directory: frontend
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: pnpm exec next typegen && npm run type-check
+      - if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm run check
+      - if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm exec vitest run src/i18n/messages.test.ts
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: notices-frontend
+          path: frontend/.open-next/assets/THIRD_PARTY_*
+
+  agent-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with: { version: 10.23.0 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: ./.github/actions/pnpm-install
+        with:
+          cache-scope: package-agents
+          filters: agent-runtime/**
+      - working-directory: agent-runtime
+        env:
+          BUILDERFORCE_AGENTS_A2UI_SKIP_MISSING: '1'
+        run: pnpm build && pnpm ui:build
+      - name: Run the release's own tarball check
+        run: node .github/bench/run-release-step.mjs agent-release.yml package-agents "Pack and smoke-test the CLI" agent-runtime
+      - if: ${{ !cancelled() }}
+        run: ls -l agent-runtime/dist/THIRD_PARTY_NOTICES agent-runtime/dist/control-ui/THIRD_PARTY_NOTICES
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: notices-agent-runtime
+          path: |
+            agent-runtime/dist/THIRD_PARTY_NOTICES
+            agent-runtime/dist/control-ui/THIRD_PARTY_NOTICES
