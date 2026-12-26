@@ -8,6 +8,7 @@ import { parseAskUser } from "@builderforce/agent-loop";
 import type { WorkflowMetric } from "@builderforce/agent-run";
 import { BENCH_LANES, stageKey, type BenchPrompt, type BenchRun, type BenchToolCall, type Fingerprint } from "./contract.js";
 import { samplingByRoleOf } from "./samplingByRole.js";
+import { stepCheckpointSpans } from "./stepBoundaries.js";
 import { toolRankerOf } from "./advertisedTools.js";
 import type { StopOutcome } from "./stopTrigger.js";
 
@@ -26,12 +27,15 @@ export function orderedSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric
 
 /**
  * A durable invocation rebinds policy after a saved checkpoint. Compare its logical
- * path with an inline continuation only for the complete, same-run restore pair.
+ * path with an inline continuation only for the complete, same-run restore pair. A step
+ * checkpoint's settle and reopened kernel are left out as well: which crossing a run must
+ * make depends on its store, and `stepBoundaryFindings` judges that.
  * Raw spans still drive timings and operation counts.
  */
 function logicalSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
   const ordered = orderedSpans(metrics);
   const lastKernel = lastKernelTicks(ordered);
+  const checkpoints = stepCheckpointSpans(ordered, metrics);
   const path: WorkflowMetric[] = [];
   for (let i = 0; i < ordered.length; i++) {
     const m = ordered[i]!;
@@ -45,7 +49,7 @@ function logicalSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
         continue;
       }
     }
-    if (isTickCheckpoint(m, i, lastKernel)) continue;
+    if (checkpoints.has(i) || isTickCheckpoint(m, i, lastKernel)) continue;
     path.push(m);
   }
   return path;

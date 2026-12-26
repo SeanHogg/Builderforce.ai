@@ -7,14 +7,16 @@
 
 import { stableStringify } from "@builderforce/agent-tools";
 import type { BenchRun, Fingerprint, ToolRecording } from "./contract.js";
-import { ownerStoreKeepsNothing } from "./fingerprint.js";
+import { orderedSpans, ownerStoreKeepsNothing } from "./fingerprint.js";
+import { stepBoundaries } from "./stepBoundaries.js";
 
 /**
  * `surfaceProfile.json`: each surface's OWN steps (`stage` or `stage:operation`), the helpers it may report differently, the
  * name it gives each canonical tool when that differs (`toolNames`: canonical → surface name), the tool vocabulary its cassette
  * turns are keyed by (`vocabulary`, default `canonical`), where its tool calls are recorded (`recording`, default `events`),
  * whether its owner run's store is durable (`durable`, no default: undeclared is not judged, and the shipped profile's test
- * requires every surface to declare it), and the file owning each own step.
+ * requires every surface to declare it; it also says how the surface crosses its steps, {@link stepBoundaryFindings}), and the file
+ * owning each own step.
  */
 export interface SurfaceProfile {
   surfaces: Record<string, { ownOperations: string[]; allowedHelpers: string[]; toolNames?: Record<string, string>; vocabulary?: string; recording?: ToolRecording; durable?: boolean }>;
@@ -46,7 +48,7 @@ export function consistencyRules(profile: SurfaceProfile, stepOwners: StepOwners
 export interface ConsistencyFinding {
   surface: string;
   prompt: string;
-  /** What differs: `path`, `helpers.<name>`, `toolSequence`, `modelTurns`, `accepted`, `toolNaming`, `durableSave`, `durableStore`, `repeatPath`, `missing` or `recording`. */
+  /** What differs: `path`, `helpers.<name>`, `toolSequence`, `modelTurns`, `accepted`, `toolNaming`, `durableSave`, `durableStore`, `stepBoundary`, `repeatPath`, `missing` or `recording`. */
   field: string;
   expected: string;
   actual: string;
@@ -251,6 +253,34 @@ export function durableStoreFindings(runs: readonly BenchRun[], profile: Pick<Co
       actual: "a store that keeps nothing (`durable: false`)",
       divergesAt: `src/surfaceProfile.json ${run.surface}.durable, or the ${run.surface} host's RunStore`,
     };
+  });
+}
+
+/**
+ * A run that crossed its steps the wrong way for its store. A surface declared durable must settle at every step boundary, or a resume
+ * restarts further back, and settle once per step, not again with nothing done in between; one declared not durable must stay in one
+ * kernel loop, since a settle there saves nothing. The compared path
+ * leaves the durable crossing out (`stepCheckpointSpans`), so this is where either mistake shows. The owner run is held to the
+ * surface's declaration, and a sub-agent to what its own store says. A run with neither is not judged.
+ */
+export function stepBoundaryFindings(runs: readonly BenchRun[], profile: ConsistencyRules): ConsistencyFinding[] {
+  return oncePerCell(runs, (run) => {
+    for (const lane of stepBoundaries(orderedSpans(run.workflow), run.workflow)) {
+      const durable = (lane.child ? undefined : profile.surfaces[run.surface]?.durable) ?? lane.durable;
+      if (durable === undefined) continue;
+      const wrong = durable ? lane.unsettled || lane.idle : lane.reopened;
+      if (!wrong) continue;
+      const who = lane.child ? "a sub-agent" : "the run";
+      const did = !durable ? "settled and reopened the kernel between steps"
+        : lane.unsettled ? "entered a step with no settle before it" : "settled and reopened the kernel with nothing done in between";
+      return {
+        surface: run.surface, prompt: run.promptId, field: "stepBoundary",
+        expected: durable ? "one settle at every step boundary (durable store)" : "one kernel loop across the steps (a store that keeps nothing)",
+        actual: `${who} ${did}`,
+        divergesAt: ownerOf("stepBoundary", profile), detail: `${wrong} boundary(ies)`,
+      };
+    }
+    return undefined;
   });
 }
 

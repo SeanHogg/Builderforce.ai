@@ -198,7 +198,11 @@ Retained memory changed by −0.1% to +12.9%, which is within the noise of that 
 
 **Checkpoint check.** `surfaceProfile.json` declares which surfaces keep a durable checkpoint (cloud and workforce). A replay fails with a `durableStore` finding when a surface's completed `store_save` spans say otherwise. Proven by replaying two deliberately broken branches: cloud gave 6 `durableStore` findings and workforce gave 5. The older path check caught 4 of the 6 on cloud and none on workforce.
 
-**Order of the remaining work:** A1 (in-process hosts loop continuously, `openRun.ts:194`), A4 (small: the kernel already has one token estimator and counts an unchanged row once; two array copies and the masking scan remain on a turn that fits), incremental checkpoints for durable stores, and last the `prepare` span merge.
+The same declaration says how a surface crosses its steps: a durable one settles and reopens the kernel once per step, any other stays in one kernel loop. The compared path leaves that crossing out, so the two kinds share one path. A surface that makes the wrong one fails with a `stepBoundary` finding: a step entered with no settle, a settle repeated with nothing done in between, or a settle mid-run on a store that keeps nothing.
+
+**A1 is built:** a run whose store keeps nothing takes all its steps in one kernel loop (`openRun.ts`). Its effect on speed is not measured yet.
+
+**Order of the remaining work:** A4 (small: the kernel already has one token estimator and counts an unchanged row once; two array copies and the masking scan remain on a turn that fits), incremental checkpoints for durable stores, and last the `prepare` span merge.
 
 **Kernel review with the deterministic tools.** `bench performance` analysed 37 kernel files:
 - 0 failed;

@@ -1,13 +1,13 @@
 /**
- * regression: a store that keeps nothing (`RunStore.durable: false`) is handed only the TERMINAL checkpoint. An in-process host
- * drives every run one step per tick, and each tick ends in a settle. Before this change every settle deep-copied the state
- * (`checkpointSnapshot`) and saved it, also on the Brain/VSIX, agent-reply and on-prem session stores, which discard it. Now:
+ * regression: a store that keeps nothing (`RunStore.durable: false`) is handed only the TERMINAL checkpoint. A run on a durable store
+ * is driven one step per tick, and each tick ends in a settle that deep-copies the state (`checkpointSnapshot`) and saves it. The
+ * Brain/VSIX, agent-reply and on-prem session stores discard that copy, so their run has nothing to leave the kernel for:
  *
- * - a non-durable store gets no snapshot and no save on a yielded tick, and still gets the terminal one;
- * - a durable store (no flag) gets a snapshot and a save at every settle, as before;
+ * - a run on a non-durable store crosses its steps in one kernel loop and settles once, at its end, with the one terminal save;
+ * - a durable store (no flag) gets a settle, a snapshot and a save at every step, as before;
  * - a durable resume from the saved checkpoint, and an approval park on a durable store, are unchanged;
- * - the run's delivered trace, its requests and its outcome are the same on both store kinds, because a non-terminal settle's
- *   spans were never collected.
+ * - the requests, the outcome, the kept rows and every span of the steps' own work are the same on both store kinds. Only the count of
+ *   kernel ticks differs: one per step on a durable store, one per run on the other.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Capability, PolicyGate } from "@builderforce/agent-tools";
@@ -69,7 +69,7 @@ function host(kind: StoreKind, script: ModelCompletion[], opts: { tools?: string
   const closed = (m: WorkflowMetric) => m.status !== "running";
   return {
     ports, rows, saves, requests,
-    /** The model turns the run took: one tick, and so one settle, each. */
+    /** The model turns the run took. On a durable store each is one tick, and so one settle. */
     turns: () => n,
     /** Every settle the run made: one top-level `settle` span each. */
     settles: () => metrics.filter((m) => closed(m) && m.stage === "settle" && m.operation === undefined).length,
@@ -80,10 +80,18 @@ function host(kind: StoreKind, script: ModelCompletion[], opts: { tools?: string
   };
 }
 
-/** A delivered trace with its timing values removed: what must be the same on both store kinds. */
+/**
+ * A delivered trace with its timing values removed. `kernelTicks` (the trace's invocations, and its top-level kernel spans, one each)
+ * is what the store kind decides; `counts` and `spans` are what must be the same on both.
+ */
 const shapeOf = (row: RunOutcomeRow | undefined) => {
-  const { spans, ...counts } = row!.trace!;
-  return { counts, spans: spans.map(({ ms: _ms, startedAt: _at, ...rest }) => rest) };
+  const { spans, invocations, ...counts } = row!.trace!;
+  const isTick = (s: (typeof spans)[number]) => s.stage === "kernel" && s.op === undefined;
+  return {
+    kernelTicks: { invocations, spans: spans.filter(isTick).length },
+    counts,
+    spans: spans.filter((s) => !isTick(s)).map(({ ms: _ms, startedAt: _at, ...rest }) => rest),
+  };
 };
 
 const endingOf = (outcome: RunOutcome) => ({ kind: outcome.kind, step: outcome.state.step, output: outcome.kind === "finished" ? outcome.output : undefined, writtenPaths: outcome.state.writtenPaths });
@@ -98,13 +106,14 @@ describe("savesAt", () => {
 });
 
 describe("regression: yielded ticks on each store kind", () => {
-  it("a non-durable store gets no snapshot or save on a yielded tick, and still gets the terminal one", async () => {
+  it("a non-durable store crosses its steps without a settle, a snapshot or a save, and still gets the terminal one", async () => {
     const run = host("non-durable", writes(20));
     const outcome = await openRun({ task: TEST_TASK, policy: TEST_POLICY, ports: run.ports });
     expect(outcome.kind).toBe("finished");
     expect(run.turns()).toBe(20);
-    // Every turn's tick settled, but only the terminal settle took a checkpoint and saved it.
-    expect(run.settles()).toBe(run.turns());
+    // No step left the kernel: the one settle is the terminal one, and it took the checkpoint and saved it.
+    expect(run.settles()).toBe(1);
+    expect(run.rows).toHaveLength(1);
     expect(snapshots).toHaveBeenCalledTimes(1);
     expect(run.saves).toHaveLength(1);
     expect(run.storeSaves()).toHaveLength(1);
@@ -133,27 +142,30 @@ describe("regression: yielded ticks on each store kind", () => {
     expect(steps.at(-1)).toBe(outcome.state.step);
   });
 
-  it("the requests, the outcome and the delivered trace are the same on both store kinds", async () => {
+  it("the requests, the outcome and the delivered trace are the same on both store kinds, apart from the kernel ticks", async () => {
     const durable = host("durable", writes(20));
     const kept = await openRun({ task: TEST_TASK, policy: TEST_POLICY, ports: durable.ports });
     const discarded = host("non-durable", writes(20));
     const skipped = await openRun({ task: TEST_TASK, policy: TEST_POLICY, ports: discarded.ports });
     expect(discarded.requests).toEqual(durable.requests);
     expect(endingOf(skipped)).toEqual(endingOf(kept));
-    // A yielded tick's settle was never collected, so skipping its save leaves the run's own trace as it was.
     expect(discarded.rows).toHaveLength(1);
     expect(durable.rows).toHaveLength(1);
-    expect(shapeOf(discarded.rows[0])).toEqual(shapeOf(durable.rows[0]));
+    const { kernelTicks: inOneLoop, ...discardedWork } = shapeOf(discarded.rows[0]);
+    const { kernelTicks: perStep, ...durableWork } = shapeOf(durable.rows[0]);
+    expect(discardedWork).toEqual(durableWork);
+    expect(perStep).toEqual({ invocations: 20, spans: 20 });
+    expect(inOneLoop).toEqual({ invocations: 1, spans: 1 });
     expect(discarded.rows[0]!.trace!.spans.filter((s) => s.stage === "settle" && s.op === "store_save")).toHaveLength(1);
   });
 });
 
 describe("regression: every settle span says whether its store is durable", () => {
-  it.each([["durable", 1], ["non-durable", 0]] as const)("%s store: durable %i on every settle", async (kind, durable) => {
+  it.each([["durable", 1, 5], ["non-durable", 0, 1]] as const)("%s store: durable %i on every settle", async (kind, durable, expected) => {
     const run = host(kind, writes(5));
     await openRun({ task: TEST_TASK, policy: TEST_POLICY, ports: run.ports });
     const settles = run.settleSpans();
-    expect(settles.length).toBeGreaterThan(1);
+    expect(settles).toHaveLength(expected);
     expect(settles.every((m) => m.counters?.durable === durable)).toBe(true);
   });
 });
@@ -234,17 +246,16 @@ describe("regression: an approval park", () => {
 
 describe("checkpointSnapshot calls for a 20-step run, per store kind", () => {
   it.each([
-    ["durable", (settles: number) => settles],
-    ["non-durable", () => 1],
+    ["durable", 20],
+    ["non-durable", 1],
   ] as const)("%s store", async (kind, expected) => {
     const run = host(kind, writes(20));
     const outcome = await openRun({ task: TEST_TASK, policy: TEST_POLICY, ports: run.ports });
     expect(outcome.kind).toBe("finished");
     expect(run.turns()).toBe(20);
-    const settles = run.settles();
-    expect(settles).toBe(20);
-    expect(snapshots).toHaveBeenCalledTimes(expected(settles));
-    expect(run.saves).toHaveLength(expected(settles));
-    expect(run.storeSaves()).toHaveLength(expected(settles));
+    expect(run.settles()).toBe(expected);
+    expect(snapshots).toHaveBeenCalledTimes(expected);
+    expect(run.saves).toHaveLength(expected);
+    expect(run.storeSaves()).toHaveLength(expected);
   });
 });

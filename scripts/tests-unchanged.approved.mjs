@@ -15,6 +15,14 @@ export const APPROVED_BY = 'planning model';
  * @type {{ file: string; blob: string; changed: string; reason: string; approvedBy: string; cases?: number }[]}
  */
 export const APPROVED_PERMANENT = [
+  // One kernel loop per run on a store that keeps nothing (openRun.ts), 2026-12-25.
+  {
+    file: 'packages/agent-run/test/entry/checkpointNonDurableStore.regression.test.ts',
+    blob: '4dfb92fb75821acf2a4457919c6b338213fa501f',
+    changed: 'On a NON-durable store the run now settles once (was once per step) and its trace holds one kernel tick (was 20): the settle counts expected are 1, and the delivered-trace comparison leaves out only the invocation count and the top-level kernel spans, whose exact counts are asserted per store kind instead. The durable store stays pinned at one settle, snapshot and save per step, now by exact number in every case (5 of 5, 20 of 20). Requests, outcome, kept rows and every other span and count are still compared whole. No case removed.',
+    reason: 'openRun crosses the steps of a non-durable run inside one kernel loop, since its per-step settle saved nothing. The old counts pinned that settle. Planning-model decision under the user\'s standing approval for the protected-test consequences of an approved change.',
+    approvedBy: APPROVED_BY,
+  },
   // The live Canvas browser tests follow the deployed app; each edit reviewed against its product commit, 2026-12-25.
   ...[
     ['qa-e2e/tests/creation-canvas.spec.ts', '6343fd08f9f368f98332723d21d6f02066b3db44', 'Guest cases open a context without the signed-in storage state. The first send picks Local only through one helper. The narrow World case asserts the World and its own no-WebGL notice in place of the deleted fallback heading. The workforce kit case fills in the brief, asserts that nothing is reviewed before it, then opens the permission review and sees Accept and activate. Earlier corrections (active headers, visible workforce names, return from Code to Preview) are kept.'],
