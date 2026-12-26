@@ -124,33 +124,77 @@ function freezeRegistration(db: Db, tenantId: number, row: typeof agentRegistrat
   return appendDefinitionVersion(db, tenantId, 'agent_registration', row.id, definition);
 }
 
+const limitColumns = {
+  maxFiles: executionLimits.maxFiles, maxRepositories: executionLimits.maxRepositories, maxSpendMillicents: executionLimits.maxSpendMillicents,
+};
+
+export interface RunBinding {
+  id: string;
+  limits: Required<RunLimitInput> | null;
+  grants: string[];
+}
+
+/** A scalar projection so admission reads the binding in the same snapshot as the ticket.
+ * Only unscoped grants satisfy an unscoped request. An all-null limits row is still a row. */
+export function runBindingQuery(db: Db, tenantId: number, executionId: number) {
+  return db.select({ binding: sql<RunBinding>`json_build_object(
+    'id', ${agentRunPrincipals.id},
+    'limits', case when ${executionLimits.executionId} is not null then json_build_object(
+      'maxFiles', ${executionLimits.maxFiles}, 'maxRepositories', ${executionLimits.maxRepositories},
+      'maxSpendMillicents', ${executionLimits.maxSpendMillicents}) end,
+    'grants', array(select ${agentCapabilityGrants.capability} from ${agentCapabilityGrants}
+      where ${agentCapabilityGrants.tenantId} = ${tenantId}
+        and ${agentCapabilityGrants.principalId} = ${agentRunPrincipals.id}
+        and ${agentCapabilityGrants.resourcePattern} is null))`,
+  }).from(agentRunPrincipals)
+    .leftJoin(executionLimits, scopedToTenant(executionLimits, tenantId, eq(executionLimits.executionId, agentRunPrincipals.executionId)))
+    .where(scopedToTenant(agentRunPrincipals, tenantId, eq(agentRunPrincipals.executionId, executionId))).limit(1);
+}
+
 /** Idempotently binds a frozen definition, principal, grants, and limits to a run. */
 export async function ensureAgentRunIdentity(
   db: Db,
-  args: { tenantId: number; executionId: number; agentRef?: string; issuedBy: string; capabilities: readonly string[]; limits?: RunLimitInput; run?: { payload: string | null } },
-): Promise<{ principalId: string; definitionVersionId: string | null; definition: Record<string, unknown> | null }> {
+  args: {
+    tenantId: number; executionId: number; agentRef?: string; issuedBy: string; capabilities: readonly string[]; limits?: RunLimitInput;
+    run?: { tenantId: number; executionId: number; payload: string | null; binding: RunBinding | null };
+  },
+): Promise<{ principalId: string; definitionVersionId: string | null; definition: Record<string, unknown> | null; declaredLimits: Required<RunLimitInput> }> {
+  const { tenantId, executionId } = args;
+  if (args.run && (args.run.tenantId !== tenantId || args.run.executionId !== executionId)) {
+    throw new Error('Run admission did not match the execution');
+  }
   const frozen = args.agentRef ? await resolveReleasedIdeAgentDefinition(db, args.tenantId, args.agentRef, args.executionId) : null;
   if (frozen) await db.update(executions).set({ agentDefinitionVersionId: frozen.id }).where(and(eq(executions.id, args.executionId), eq(executions.tenantId, args.tenantId)));
 
-  await db.insert(agentRunPrincipals).values({
-    tenantId: args.tenantId, executionId: args.executionId,
-    agentDefinitionVersionId: frozen?.id ?? null, issuedBy: args.issuedBy,
-    expiresAt: new Date(Date.now() + DAY_MS),
-  }).onConflictDoNothing();
-  const [principal] = await db.select({ id: agentRunPrincipals.id }).from(agentRunPrincipals).where(and(
-    eq(agentRunPrincipals.tenantId, args.tenantId), eq(agentRunPrincipals.executionId, args.executionId),
-  )).limit(1);
-  if (!principal) throw new Error('could not establish the execution principal');
-
-  if (args.capabilities.length > 0) {
-    await db.insert(agentCapabilityGrants).values([...new Set(args.capabilities)].map((capability) => ({
-      tenantId: args.tenantId, principalId: principal.id, capability,
+  const readBinding = async () => (await runBindingQuery(db, tenantId, executionId))[0]?.binding;
+  let binding = args.run ? args.run.binding : await readBinding();
+  if (!binding) {
+    const [created] = await db.insert(agentRunPrincipals).values({
+      tenantId, executionId, agentDefinitionVersionId: frozen?.id ?? null, issuedBy: args.issuedBy,
+      expiresAt: new Date(Date.now() + DAY_MS),
+    }).onConflictDoNothing().returning({ id: agentRunPrincipals.id });
+    // Another opener may have won the unique execution key. Read its committed binding.
+    binding = created ? { id: created.id, grants: [], limits: null } : await readBinding();
+  }
+  if (!binding) throw new Error('could not establish the execution principal');
+  const { id: principalId, grants } = binding;
+  const missing = new Set(args.capabilities);
+  for (const grant of grants) missing.delete(grant);
+  if (missing.size) {
+    await db.insert(agentCapabilityGrants).values([...missing].map((capability) => ({
+      tenantId, principalId, capability,
     }))).onConflictDoNothing();
   }
-  const execution = args.run ?? (await db.select({ payload: executions.payload }).from(executions).where(and(eq(executions.tenantId, args.tenantId), eq(executions.id, args.executionId))).limit(1))[0];
-  const limits = { ...DEFAULT_LIMITS, ...parseRunLimits(execution?.payload), ...args.limits };
-  await db.insert(executionLimits).values({ tenantId: args.tenantId, executionId: args.executionId, ...limits }).onConflictDoNothing();
-  return { principalId: principal.id, definitionVersionId: frozen?.id ?? null, definition: frozen?.definition ?? null };
+  let declaredLimits: Required<RunLimitInput> | undefined = binding.limits ?? undefined;
+  if (!declaredLimits) {
+    const execution = args.run ?? (await db.select({ payload: executions.payload }).from(executions).where(scopedToTenant(executions, tenantId, eq(executions.id, executionId))).limit(1))[0];
+    const limits = { ...DEFAULT_LIMITS, ...parseRunLimits(execution?.payload), ...args.limits };
+    const [created] = await db.insert(executionLimits).values({ tenantId, executionId, ...limits }).onConflictDoNothing().returning(limitColumns);
+    declaredLimits = created ?? (await db.select(limitColumns).from(executionLimits)
+      .where(scopedToTenant(executionLimits, tenantId, eq(executionLimits.executionId, executionId))).limit(1))[0];
+    if (!declaredLimits) throw new Error('could not establish the execution limits');
+  }
+  return { principalId, declaredLimits, definitionVersionId: frozen?.id ?? null, definition: frozen?.definition ?? null };
 }
 
 async function resolveReleasedIdeAgentDefinition(db: Db, tenantId: number, agentRef: string, executionId: number): Promise<FrozenAgentDefinition | null> {
