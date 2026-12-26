@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActiveCanvasProvider, useOptionalActiveCanvas, type ActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
@@ -23,9 +24,10 @@ vi.mock('@/lib/pendingWork', () => ({
 const OPENED = '11111111-1111-4111-8111-111111111111';
 const RECENT = '22222222-2222-4222-8222-222222222222';
 
-let stage: ReturnType<typeof useOptionalActiveCanvas> = null;
+const stage: { current: ReturnType<typeof useOptionalActiveCanvas> } = { current: null };
 function Stage() {
-  stage = useOptionalActiveCanvas();
+  const canvas = useOptionalActiveCanvas();
+  useEffect(() => { stage.current = canvas; }, [canvas]);
   return null;
 }
 const board = (sessionId: string): ActiveCanvas => ({
@@ -51,22 +53,22 @@ describe('LastBoardBridge', () => {
   it('puts the most recent board under a page that has none', async () => {
     world.recent.mockResolvedValue([{ id: RECENT }]);
     mount();
-    await waitFor(() => expect(stage?.active?.sessionId).toBe(RECENT));
+    await waitFor(() => expect(stage.current?.active?.sessionId).toBe(RECENT));
   });
 
   it('regression: a board opened while the recent list loads is not replaced by an older one', async () => {
     const answer = heldRead();
     mount();
-    act(() => stage?.open(board(OPENED)));
+    act(() => stage.current?.open(board(OPENED)));
     await act(async () => answer([{ id: RECENT }]));
-    expect(stage?.active?.sessionId).toBe(OPENED);
+    expect(stage.current?.active?.sessionId).toBe(OPENED);
   });
 
   it.each([`/create/${OPENED}`, '/create/new', '/create/local'])('regression: restores nothing on %s, which brings its own board', async (pathname) => {
     world.pathname = pathname;
     world.remembered = { sessionId: RECENT, title: 'Older' };
     await act(async () => { mount(); });
-    expect(stage?.active).toBeNull();
+    expect(stage.current?.active).toBeNull();
     expect(world.replace).not.toHaveBeenCalled();
   });
 });

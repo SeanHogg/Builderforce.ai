@@ -22,6 +22,9 @@ jobs:
     name: Was the frontend deployed
     runs-on: ubuntu-latest
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch' }}
+    # `write` only to cancel this very run below.
+    permissions:
+      actions: write
     outputs:
       deployed: ${{ steps.check.outputs.deployed }}
     steps:
@@ -44,6 +47,19 @@ jobs:
             echo "deployed=false" >> "$GITHUB_OUTPUT"
             echo "Deploy frontend did not succeed in Release run ${{ github.event.workflow_run.id }}; nothing to test."
           fi
+
+      # A run that tested nothing must not end green: people read the colour as "the live site passed".
+      - name: End as cancelled when nothing was deployed
+        if: ${{ steps.check.outputs.deployed == 'false' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "**No live tests ran.** Release run ${{ github.event.workflow_run.id }} did not deploy the frontend." >> "$GITHUB_STEP_SUMMARY"
+          gh run cancel "$GITHUB_RUN_ID" --repo "${{ github.repository }}"
+          # The cancellation arrives while this step waits. Without it the run would finish first, as a success.
+          sleep 120
+          echo "::error::The run was not cancelled in time; no live tests ran."
+          exit 1
 
   # Release has already finished. Report QA failures in this separate workflow.
   qa-e2e:
@@ -106,6 +122,14 @@ jobs:
         env:
           BFWC_DOTNET_BUNDLE: ${{ steps.dotnet.outputs.dir }}
         run: xvfb-run -a pnpm test
+
+      - name: Summarize what ran
+        if: ${{ !cancelled() && (steps.playwright.outcome == 'success' || steps.playwright.outcome == 'failure') }}
+        working-directory: qa-e2e
+        run: |
+          jq -r '.stats | "**Live tests:** \(.expected) passed, \(.unexpected) failed, \(.flaky) flaky, \(.skipped) skipped."' results.json >> "$GITHUB_STEP_SUMMARY"
+          # Every test skipped is also a run that proved nothing.
+          jq -e '.stats | .expected + .unexpected + .flaky > 0' results.json > /dev/null
 
       - name: Report Playwright results
         if: ${{ !cancelled() && (steps.playwright.outcome == 'success' || steps.playwright.outcome == 'failure') }}

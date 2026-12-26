@@ -964,7 +964,7 @@
   "Disconnect": "Trennen",
   "BuilderForce: disconnected {0}.": "BuilderForce: {0} getrennt.",
   "BuilderForce: could not disconnect {0} ({1}).": "BuilderForce: {0} konnte nicht getrennt werden ({1}).",
-  "BuilderForce: only a workspace owner can manage connections.": "BuilderForce: Nur Workspace-Inhaber können Verbindungen verwalten.",
+  "BuilderForce: only a workspace manager or owner can manage connections.": "BuilderForce: Nur Manager oder Inhaber des Workspace können Verbindungen verwalten.",
   "BuilderForce: could not load connections ({0}).": "BuilderForce: Verbindungen konnten nicht geladen werden ({0}).",
   "$(add) Add model provider…": "$(add) Modellanbieter hinzufügen …",
   "Connect a new BYO provider": "Einen neuen BYO-Anbieter verbinden",

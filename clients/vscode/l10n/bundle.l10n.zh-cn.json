@@ -964,7 +964,7 @@
   "Disconnect": "断开连接",
   "BuilderForce: disconnected {0}.": "BuilderForce：已断开 {0}。",
   "BuilderForce: could not disconnect {0} ({1}).": "BuilderForce：无法断开 {0}（{1}）。",
-  "BuilderForce: only a workspace owner can manage connections.": "BuilderForce：只有工作区所有者可以管理连接。",
+  "BuilderForce: only a workspace manager or owner can manage connections.": "BuilderForce：只有工作区管理者或所有者可以管理连接。",
   "BuilderForce: could not load connections ({0}).": "BuilderForce：无法加载连接（{0}）。",
   "$(add) Add model provider…": "$(add) 添加模型提供商…",
   "Connect a new BYO provider": "连接新的自带（BYO）提供商",
