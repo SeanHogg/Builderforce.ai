@@ -674,7 +674,7 @@ describe('local egress routing', () => {
 });
 
 describe('a factory vendor builds a correct OpenAI-compatible request (cont.)', () => {
-  it('POSTs to the vendor base URL with a Bearer auth header and the pinned model in the body', async () => {
+  function recordChatRequests() {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     (globalThis as { fetch: typeof fetch }).fetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
       calls.push({ url: typeof input === 'string' ? input : input.toString(), init: init ?? {} });
@@ -683,6 +683,11 @@ describe('a factory vendor builds a correct OpenAI-compatible request (cont.)', 
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
     }) as unknown as typeof fetch;
+    return calls;
+  }
+
+  it('POSTs to the vendor base URL with a Bearer auth header and the pinned model in the body', async () => {
+    const calls = recordChatRequests();
 
     const env: VendorEnv = { GROQ_API_KEY: 'gsk_secret' };
     const result = await dispatchVendor({
@@ -707,6 +712,21 @@ describe('a factory vendor builds a correct OpenAI-compatible request (cont.)', 
     const sentBody = JSON.parse(call.init.body as string) as { model: string; messages: unknown[] };
     expect(sentBody.model).toBe('llama-3.3-70b-versatile');
     expect(sentBody.messages).toEqual([{ role: 'user', content: 'hi' }]);
+  });
+
+  it('regression: keeps a vendor\'s non-/v1 root, key and model order intact', async () => {
+    const calls = recordChatRequests();
+
+    await dispatchVendor({
+      env: { PERPLEXITY_API_KEY: 'pplx-secret' } as VendorEnv,
+      modelChain: ['direct/perplexity/sonar-pro'],
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+
+    expect(calls.map((c) => c.url)).toEqual(['https://api.perplexity.ai/chat/completions']);
+    expect((calls[0]!.init.headers as Record<string, string>).Authorization).toBe('Bearer pplx-secret');
+    expect((JSON.parse(calls[0]!.init.body as string) as { model: string }).model).toBe('sonar-pro');
+    expect(getModule('perplexity').catalog.map((entry) => entry.id)).toEqual(['sonar', 'sonar-pro', 'sonar-reasoning']);
   });
 
   it('an unbound vendor key is skipped (cascade falls through to the next candidate)', async () => {

@@ -1,3 +1,7 @@
+## Resolved 2026-12-26 — Gateway provider definitions fit the existing code budget
+
+Providers with standard chat endpoints now share one URL builder. A Perplexity regression covers its unversioned endpoint, key, requested model and catalog order.
+
 ## Resolved 2026-12-26 — Downloaded models belong to the machine (OWN-G050)
 
 A downloaded model remains available after a workspace switch. The editor keeps the local selection.
