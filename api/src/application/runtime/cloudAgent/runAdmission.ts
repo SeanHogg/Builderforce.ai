@@ -5,11 +5,16 @@
  */
 import { ticketRepoColumns, type TicketRepoRow } from '../../repos/resolveDefaultRepo';
 import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { runBindingQuery, type RunBinding } from '../../agentIdentity/agentRunIdentity';
 import type { Db } from '../../../infrastructure/database/connection';
 import { executions, tasks } from '../../../infrastructure/database/schema';
 
 export interface RunAdmission {
+  tenantId: number;
+  executionId: number;
+  /** Tenant-scoped database snapshot for this tick only. Never restored from a checkpoint. */
+  binding: RunBinding | null;
   /** The dispatch payload (write paths, containment limits). */
   payload: string | null;
   /** Who dispatched the run: `user:<id>`, or a machine label. */
@@ -24,11 +29,15 @@ export interface RunAdmission {
 /** Throws when the execution row is missing: a run whose scope cannot be read must not start unscoped. */
 export async function loadRunAdmission(db: Db, tenantId: number, executionId: number): Promise<RunAdmission> {
   const [row] = await db
-    .select({ payload: executions.payload, submittedBy: executions.submittedBy, taskWritePaths: tasks.writePaths, taskActionType: tasks.actionType, ticket: ticketRepoColumns })
+    .select({
+      payload: executions.payload, submittedBy: executions.submittedBy, taskWritePaths: tasks.writePaths,
+      taskActionType: tasks.actionType, ticket: ticketRepoColumns,
+      binding: sql<RunBinding | null>`(${runBindingQuery(db, tenantId, executionId)})`,
+    })
     .from(executions)
     .leftJoin(tasks, scopedToTenant(tasks, tenantId, eq(tasks.id, executions.taskId)))
     .where(and(eq(executions.id, executionId), eq(executions.tenantId, tenantId)))
     .limit(1);
   if (!row) throw new Error(`Cannot resolve the write scope: execution ${executionId} not found in tenant ${tenantId}`);
-  return row;
+  return { tenantId, executionId, ...row };
 }

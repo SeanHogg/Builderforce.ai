@@ -73,6 +73,26 @@ Negative changes mean less time. Zero is a measured millisecond value. Close-out
 
 ## 3. Measured improvements
 
+### Cloud end-to-end replay
+
+Cloud admission now reads the principal, grants and limits with the execution and ticket on every tick. Reopening an unchanged binding takes one statement including admission, down from six. New grants and missing limits are still persisted. The host checks the tenant and execution before using the snapshot.
+
+Local Windows comparison against `4b856fa80` with the full cloud driver, PGlite and recorded responses. Each prompt ran in 30 alternating pairs grouped by prompt and 30 more interleaved across prompts, after two warm-up pairs per schedule. The table pools individual end-to-end durations using nearest-rank p50 / p95 in ms. Section 1 uses medians across hosted cells.
+
+| Prompt | Before | After | Faster pairs |
+|---|---:|---:|---:|
+| Greeting | 22 / 37 | 21 / 41 | 26/60 |
+| Memory recall | 35 / 69 | 35 / 66 | 35/60 |
+| Planning | 104 / 181 | 98 / 147 | 40/60 |
+| Read only | 59 / 87 | 52 / 74 | 47/60 |
+| Single edit | 122 / 184 | 108 / 157 | 43/60 |
+| Stop mid-run | 41 / 64 | 39 / 58 | 38/60 |
+| **All six** | **54 / 146** | **51 / 133** | **229/360** |
+
+Total time fell from 24.713 to 22.513 seconds (8.9%). Grouped p50 / p95 fell from 58 / 166 to 52 / 142 ms and interleaved from 47 / 133 to 46 / 120 ms. Greeting p95 regressed. The interleaved planning p95 also rose from 126 to 157 ms.
+
+Answers, tool sequences and turn counts matched in 360/360 pairs. Both versions passed all 60 edit verifications. Request hashes differed in 141 pairs. The sampled planning and edit requests contained distinct assigned ticket IDs. These replays establish no change in live model behavior.
+
 ### Workspace discovery and map consistency (`ad42acb65`)
 
 Local Windows measurements, 20 alternating pairs after two warm-ups. Times are p50 / p95 ms. The Node workspace lists up to four directories concurrently and consumes results in breadth-first order. Other hosts remain serial unless they opt in.
