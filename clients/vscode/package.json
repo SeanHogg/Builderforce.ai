@@ -1697,7 +1697,7 @@
     "@seanhogg/builderforce-brain-embedded": "workspace:*",
     "@builderforce/model-studio": "workspace:*",
     "@seanhogg/builderforce-brain-ui": "workspace:*",
-    "@seanhogg/builderforce-memory": "^2026.10.113",
+    "@seanhogg/builderforce-memory": "^2026.10.114",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "@seanhogg/builderforce-memory-mcp": "^2026.10.107",
     "@seanhogg/builderforce-studio": "workspace:*",

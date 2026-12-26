@@ -38,7 +38,7 @@
     }
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.113"
+    "@seanhogg/builderforce-memory": "^2026.10.114"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -69,7 +69,7 @@
     "@seanhogg/builderforce-embedded": "workspace:*",
     "@seanhogg/builderforce-insights": "^2026.11.30",
     "@seanhogg/builderforce-mcp": "workspace:*",
-    "@seanhogg/builderforce-memory": "^2026.10.113",
+    "@seanhogg/builderforce-memory": "^2026.10.114",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "@seanhogg/builderforce-sdk": "workspace:*",
     "@seanhogg/builderforce-studio": "workspace:*",

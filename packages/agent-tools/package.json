@@ -55,7 +55,7 @@
   "dependencies": {
     "@babel/parser": "7.29.14",
     "@repomix/tree-sitter-wasms": "^0.1.19",
-    "@seanhogg/builderforce-memory": "^2026.10.113",
+    "@seanhogg/builderforce-memory": "^2026.10.114",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "fflate": "^0.8.2",
     "unpdf": "^1.9.1",
