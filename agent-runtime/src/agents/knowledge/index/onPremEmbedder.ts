@@ -49,6 +49,8 @@ import { resolveBuilderForceAgentsPackageRootSync } from "../../../infra/builder
 import { createSubsystemLogger } from "../../../logging/subsystem.js";
 import { BFI_NODE_DIST_DIR } from "../../bfi-node-dist.js";
 
+export { BFI_EMBEDDER_MODULE } from "./bfiEmbedderModule.js";
+
 const log = createSubsystemLogger("knowledge-index");
 
 /** The native engine module, as far as this file needs to know. */
@@ -104,8 +106,8 @@ export function onPremModelStoreDir(): string {
 }
 
 /**
- * The embedder over brain-embedded's adapter, which is imported on first use (it is a runtime
- * dependency, not loaded at startup): a missing package fails the model load, which is reported.
+ * The embedder over brain-embedded's adapter, which is imported on first use (the
+ * build inlines it, `scripts/bfiEmbedderSource.ts`): a failed import fails the model load, which is reported.
  */
 function lazyEmbedder(
   options: BfiEmbedderFactoryOptions<NativeBfi>,
@@ -122,13 +124,6 @@ function lazyEmbedder(
     },
   };
 }
-
-/**
- * The Bfi embedder entry, loaded at run time only. Its types are not needed — the `importBfi` contract above is the
- * seam — so the specifier is a value: tsc never resolves it, and agent-runtime type-checks without brain-embedded's
- * built dist (which is build output, not tracked). `onPremEmbedder.test.ts` pins it to a real export of that package.
- */
-export const BFI_EMBEDDER_MODULE = "@seanhogg/builderforce-brain-embedded/bfi";
 
 let installedModelFile: string | undefined;
 
@@ -147,7 +142,7 @@ export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
       ? migrateModelStore(legacyModelDir(), modelDir, report)
       : undefined;
   const store = deps.modelFile ? withModelFileOverride(baseStore, deps.modelFile) : baseStore;
-  const importBfi = deps.importBfi ?? (() => import(BFI_EMBEDDER_MODULE) as ReturnType<NonNullable<OnPremEmbedderDeps["importBfi"]>>);
+  const importBfi = deps.importBfi ?? (() => import("@seanhogg/builderforce-brain-embedded/bfi"));
 
   let native: NativeBfi | null | undefined;
   const nativeModule = (): NativeBfi | null => {

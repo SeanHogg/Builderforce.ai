@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig, type UserConfig } from "tsdown";
+import { bfiEmbedderResolve } from "./scripts/bfiEmbedderSource.ts";
 import { declarationPathPackages } from "./scripts/declarationPathPackages.ts";
 import { jsoncParserEsmResolve } from "./scripts/jsoncParserEsmResolve.ts";
 import { memoryBundleResolve } from "./scripts/memoryBundleResolve.ts";
@@ -27,7 +28,7 @@ const base = {
   // from a declaration file. jsonc-parser's UMD `main` leaves unbundled relative requires (see its plugin).
   // The same tsconfig-paths-first rule parsed web-tree-sitter.d.ts as code once its path named a real
   // `.d.ts` ("Getters and setters must have an implementation"): `declarationPathRuntime` covers every such path.
-  plugins: [memoryBundleResolve(), jsoncParserEsmResolve, declarationPathRuntime],
+  plugins: [memoryBundleResolve(), bfiEmbedderResolve(), jsoncParserEsmResolve, declarationPathRuntime],
   // Compress syntax and strip whitespace for a smaller dist footprint, but never
   // mangle, so identifier names survive for stack traces, plugin discovery, and
   // dynamic property access at runtime. (Rolldown's shape — the esbuild-style

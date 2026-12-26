@@ -163,9 +163,6 @@ importers:
       '@napi-rs/canvas':
         specifier: ^0.1.89
         version: 0.1.100
-      '@seanhogg/builderforce-brain-embedded':
-        specifier: workspace:*
-        version: link:../packages/brain-embedded
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -314,6 +311,9 @@ importers:
       '@lit/context':
         specifier: ^1.1.6
         version: 1.1.6
+      '@seanhogg/builderforce-brain-embedded':
+        specifier: workspace:*
+        version: link:../packages/brain-embedded
       '@seanhogg/builderforce-mcp':
         specifier: workspace:*
         version: link:../packages/builderforce-mcp
