@@ -1,0 +1,54 @@
+# NOT FOR MAIN: checks the branch bench/installable-cli only. Drop this commit before landing the branch.
+# No secrets, no publish, no deploy: the runtime's own verify and package jobs, called with publish off.
+name: Bench installable CLI
+
+on:
+  push:
+    branches: [bench/installable-cli]
+
+concurrency:
+  group: bench-installable-cli
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    name: Repo guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+      - uses: ./.github/actions/pnpm-install
+        with:
+          filters: api
+          ignore-scripts: 'true'
+      - run: node --test .github/scripts/release-workflow.test.mjs .github/scripts/affected-builds.test.mjs scripts/lib/installableTarball.test.mjs scripts/lib/builtImports.test.mjs scripts/lib/pnpmLockfile.test.mjs
+      - run: node scripts/check-single-workspace.mjs
+      - run: node scripts/check-license-files.mjs
+      - name: The guard refuses the published version that cannot be installed
+        run: |
+          curl -sSfL --retry 5 -o /tmp/broken.tgz https://registry.npmjs.org/@seanhogg/builderforce-agents/-/builderforce-agents-2026.10.28.tgz
+          if node scripts/check-installable-tarball.mjs /tmp/broken.tgz 2> /tmp/refused.txt; then
+            echo "::error::2026.10.28 passed"; exit 1
+          fi
+          cat /tmp/refused.txt
+          grep -q 'builderforce-brain-embedded.*npm has no such version' /tmp/refused.txt
+
+  runtime:
+    name: Agent runtime
+    uses: ./.github/workflows/agent-release.yml
+    # The called workflow asks for id-token at its top level; only its publish steps use it, and they are off.
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      publish: false
