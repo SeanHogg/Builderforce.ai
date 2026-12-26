@@ -1,3 +1,7 @@
+## Resolved 2026-12-26 — Canvas outline test review recorded
+
+The protected-test record covers the hosted flat board fixture and the new World focus case. All existing assertions remain.
+
 ## Resolved 2026-12-26 — Bonsai index preparation
 
 Memory 2026.10.114 separates native and browser revision histories. The local CLI seeds a separate database from a consistent snapshot, clears the copied vector cache and keeps the old database available. OWN-G052 tracks release verification and the later switch to Qwen.
