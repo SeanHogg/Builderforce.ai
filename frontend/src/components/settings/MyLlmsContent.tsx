@@ -37,10 +37,9 @@ import { ModelSelect } from '@/components/llm/ModelSelect';
 import {
   tenantModelApi,
   personasApi,
-  type TenantModel,
-  type TenantModelInput,
   type PublicPersona,
 } from '@/lib/builderforceApi';
+import type { TenantModel, TenantModelInput } from '@/lib/tenantModelTypes';
 import { faultMessage } from '@/lib/apiClient';
 /** A published Evermind pins `evermind/<ref>`; only the publish flow can mint one. */
 const EVERMIND_PIN_PREFIX = 'evermind/';

@@ -9,9 +9,7 @@
 import type { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { getClientIp, getUserAgent } from '../../middleware/requestClaims';
-import { RequestValidationError } from '../../../domain/shared/errors';
-import { ChatCompletionBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
-import { newTraceId, estimateRequestTokens, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
+import { newTraceId, estimateRequestTokens } from '../../../application/llm/LlmProxyService';
 import { parseClientReasoningIntent } from '../../../application/llm/reasoningCapability';
 import { byoProviderStamp } from '../../../application/llm/usageLedger';
 import { EMPTY_USAGE } from '../../../application/llm/proxyTypes';
@@ -31,9 +29,9 @@ import { readUsageRunTelemetry } from '../../../application/llm/usageRunTelemetr
 import { isModelRole } from '@builderforce/agent-tools';
 import { isArcStage } from '@builderforce/workload';
 import { resolveCallerAttribution, resolveUsageSurface } from './gatewayGuards';
-import { readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
+import { callFunding, readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
 import { proxyCompletionOptions } from './proxyCompletionOptions';
-import { completionPoolAccess, poolProduct, servedProduct } from './completionPoolAccess';
+import { servedProduct } from './completionPoolAccess';
 import { buildCompletionEnvelope, buildCompletionHeaders, creditsChargedOfResult, CREDITS_CHARGED_HEADER, stampTraceIdOnError } from './chatCompletionResponse';
 import { releaseHoldInBackground } from './creditGate';
 import { releaseApiHoldInBackground } from './apiWalletGate';
@@ -41,6 +39,7 @@ import { apiOutcomeOfStatus } from '../../../application/apiWallet/apiCallPricin
 import { apiAnswerHeaders, apiRouterHeaders } from './apiCallHeaders';
 import { handleGuestChat } from './guestChat';
 import { accessOrRefusal } from './access';
+import { readChatBody } from './chatBody';
 
 export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
   router.post('/v1/chat/completions', async (c) => {
@@ -53,16 +52,8 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const access = await accessOrRefusal(c);
     if (access instanceof Response) return access;
 
-    // Loose on purpose: every SDK field (tools, response_format, temperature, vendor
-    // extras…) rides through to the vendor untouched — see llmRoutes.schemas.ts.
-    const parsed = await parseGatewayBody(c, ChatCompletionBody);
-    if (parsed instanceof RequestValidationError) {
-      return c.json(gatewayRefusalBody(parsed, 'messages array is required', 'messages'), 400);
-    }
-    if (!parsed.messages || parsed.messages.length === 0) {
-      return c.json({ error: 'messages array is required' }, 400);
-    }
-    const body: ChatCompletionRequest = { ...parsed, messages: parsed.messages };
+    const body = await readChatBody(c);
+    if (body instanceof Response) return body;
 
     // ── Client reasoning intent (VS Code chat "Thinking" toggle) ───────────
     // OPTIONAL vendor-neutral `reasoning: { level: 'low'|'medium'|'high' }`, omitted
@@ -115,19 +106,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
     if ('blocked' in gates) return gates.blocked;
     const { premiumSelected, pinnedModel, caps: capResult, creditHoldId, creditPolicy, apiCall } = gates;
-    // An API-wallet call or an unmetered caller is served from the funded pool whatever the
-    // account's plan; product, isPro and the pool all read this ONE access (`completionPoolAccess`).
-    const poolAccess = completionPoolAccess(access, { apiBilled: apiCall != null, unmetered: creditPolicy.unmetered });
-    // How the gateway routed + metered this call — what the usage row alone cannot say.
-    const creditRoute = { freeRoute: creditPolicy.autoOnly, unmetered: creditPolicy.unmetered };
-    // A hold the call placed is given back whenever no usage row will settle it.
-    const releaseHold = (): void => {
-      releaseHoldInBackground(c, access.tenantId, creditHoldId);
-      releaseApiHoldInBackground(c, access.tenantId, apiCall?.holdId);
-    };
-
-    // Premium override (incl. an API-wallet / unmetered call) forces the Pro OpenRouter key path; otherwise plan-driven.
-    const { isPro } = poolProduct(poolAccess);
+    const { poolAccess, isPro, creditRoute, releaseHold } = callFunding(c, access, gates);
 
     // Validate required key for the active plan up-front so callers get a clear 503.
     if (!proxyCanServe(c.env, isPro, tenantCreds)) {

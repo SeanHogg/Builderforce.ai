@@ -154,3 +154,6 @@ apps/android/local.properties
 .universalcode/
 # Local gate/bench scratch output (logs, lockfile backups); never source
 .bench-out/gates/
+
+# Working folder of scripts/vendor-bfi-*.mjs, left only by a crash; the next vendoring names it
+packages/.vendoring-*/

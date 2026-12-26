@@ -34,7 +34,7 @@
  */
 
 import { canvasSegmentOf, canvasSessionPath } from '@/lib/canvas/canvasHost';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { useOptionalActiveCanvas, type ActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
@@ -121,7 +121,8 @@ export function LastBoardBridge() {
   const pathname = usePathname() || '';
   const { isAuthenticated, hasTenant } = useAuth();
   const canvas = useOptionalActiveCanvas();
-  const ran = useRef(false);
+  /** The sign-in state the last board was asked for in; null when it has not been, or the answer was not used. Signing in or out asks again. */
+  const askedAs = useRef<boolean | null>(null);
 
   const stageHosted = canvas?.stageHosted ?? false;
   const hasBoard = canvas?.active != null;
@@ -135,6 +136,23 @@ export function LastBoardBridge() {
   const boardSpokenFor = hasBoard || canvasSegmentOf(pathname) !== null;
   const boardSpokenForRef = useRef(boardSpokenFor);
   boardSpokenForRef.current = boardSpokenFor;
+  /** Where the person is NOW: they may have gone to another page while the read below was on its way. */
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  const signedInRef = useRef(isAuthenticated);
+  signedInRef.current = isAuthenticated;
+  /** Whether a board has been on the stage. From then on a stage without one is the person's choice, and nothing is restored. */
+  const hadBoard = useRef(false);
+  if (hasBoard) hadBoard.current = true;
+
+  /** Whether a read that began in this sign-in state has answered too late to be used. If so, the next page may ask again. */
+  const tooLate = useCallback((askedSignedIn: boolean, stillWanted = true): boolean => {
+    // Signing in or out has already asked again, for the person who is here now.
+    if (signedInRef.current !== askedSignedIn) return true;
+    if (!boardSpokenForRef.current && stillWanted) return false;
+    askedAs.current = null;
+    return true;
+  }, []);
 
   /**
    * The guest half — and the reason `/integrations` looked nothing like the
@@ -163,25 +181,25 @@ export function LastBoardBridge() {
   useEffect(() => {
     if (isAuthenticated || boardSpokenFor || !open) return;
     if (!panelOpen(pathname)) return;
-    if (ran.current) return;
-    ran.current = true;
+    if (hadBoard.current || askedAs.current === false) return;
+    askedAs.current = false;
 
     // Their own board first; a fresh local one only where starting one is
     // allowed (see `mayStartFreshBoard` — never on a public reference page).
     void (async () => {
       const held = await listLocalCreationSessions();
-      if (boardSpokenForRef.current) return;
+      if (tooLate(false, panelOpen(pathnameRef.current))) return;
       const sessionId = held[0]?.sessionId
-        ?? (mayStartFreshBoard(pathname, false) ? createLocalCreationSession('') : null);
+        ?? (mayStartFreshBoard(pathnameRef.current, false) ? createLocalCreationSession('') : null);
       if (!sessionId) return;
       open(boardOnStage(sessionId, 'local'));
     })().catch((error: unknown) => void reportStudioFailure('LastBoardBridge.guest', error));
-  }, [boardSpokenFor, isAuthenticated, open, pathname]);
+  }, [boardSpokenFor, isAuthenticated, open, pathname, tooLate]);
 
   useEffect(() => {
     if (!isAuthenticated || !hasTenant || !stageHosted || boardSpokenFor || !open) return;
-    if (ran.current) return;
-    ran.current = true;
+    if (hadBoard.current || askedAs.current === true) return;
+    askedAs.current = true;
 
     void (async () => {
       // The remembered pointer first — it is what the person actually had open.
@@ -189,12 +207,12 @@ export function LastBoardBridge() {
       // are already shared/read-through, so this is not an extra request.
       const remembered = readLastCanvas();
       const sessionId = remembered?.sessionId ?? (await fetchRecentCanvases())[0]?.id;
-      if (boardSpokenForRef.current) return;
+      if (tooLate(true)) return;
       if (sessionId) {
         // Landing on the dashboard right after sign-in is the case §6.8 names.
         // Anywhere else, the board goes on the stage and the route stays put —
         // which is what turns `/settings` into "your board, plus a panel".
-        if (pathname === LANDING && !alreadyResumed()) {
+        if (pathnameRef.current === LANDING && !alreadyResumed()) {
           markResumed();
           router.replace(canvasSessionPath(sessionId));
           return;
@@ -210,11 +228,12 @@ export function LastBoardBridge() {
       // panel destination still needs a stage beneath it though, so one is
       // started locally and the route opens over it, exactly as it does for
       // someone whose board was restored.
-      if (!mayStartFreshBoard(pathname, true)) return;
+      if (!mayStartFreshBoard(pathnameRef.current, true)) return;
       // Created on this device in the workspace and synced; the pointer to it is set when the server accepts it.
       open(boardOnStage(createLocalCreationSession(''), 'server'));
     })().catch((error: unknown) => void reportStudioFailure('LastBoardBridge.account', error));
-  }, [boardSpokenFor, hasTenant, isAuthenticated, open, pathname, router, stageHosted]);
+    // `pathname` is what asks again on the next page after a read was discarded.
+  }, [boardSpokenFor, hasTenant, isAuthenticated, open, pathname, router, stageHosted, tooLate]);
 
   return null;
 }

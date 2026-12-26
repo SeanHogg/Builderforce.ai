@@ -33,7 +33,7 @@ import { acrossTenants, scopedToNullableTenant, scopedToTenant } from '../../inf
 import { normalizeActionType, type ActionType } from '@builderforce/learned-routing';
 import { ratingScore } from '@builderforce/learned-routing';
 import { applyRatingToRoutingTable } from './routingTable';
-import { ROUTING_WINDOW_DAYS } from './routingReconcile';
+import { ROUTING_WINDOW_DAYS, ratingCounts } from './routingReconcile';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 /** Where the press happened. A canvas turn and a coding run are rated against
@@ -360,8 +360,7 @@ async function loadSummary(db: Db, tenantId: number | null, days: number): Promi
         model: llmActionRatings.resolvedModel,
         actionType: llmActionRatings.actionType,
         toolName: llmActionRatings.toolName,
-        up: sql<number>`count(*) FILTER (WHERE ${llmActionRatings.rating} = 1)::int`,
-        down: sql<number>`count(*) FILTER (WHERE ${llmActionRatings.rating} = -1)::int`,
+        ...ratingCounts,
       })
       .from(llmActionRatings)
       // No tenant ⇒ the PLATFORM rollup behind /api/admin/llm-ratings, which is

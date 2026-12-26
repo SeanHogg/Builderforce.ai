@@ -10,6 +10,7 @@
 import type { Env } from '../../env';
 import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { coordinatorStub, type LearnDispatchResult } from './projectEvermind';
+import { dispatchCoordinator } from './projectEvermind/coordinator';
 
 /** The version token a project's head for `target` is cached under; bumped on merge. */
 export function mlHeadVersionKey(tenantId: number, projectId: number, target: string): string {
@@ -30,15 +31,8 @@ export async function dispatchProjectEvermindHeadLearn(
   projectId: number,
   body: Record<string, unknown>,
 ): Promise<LearnDispatchResult> {
-  const stub = coordinatorStub(env, tenantId, projectId);
-  if (!stub) return NO_COORDINATOR;
-  const res = await stub.fetch('https://coordinator/learn-head', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...body, tenantId, projectId }),
-  });
-  const answer = (await res.json().catch((error: unknown) => ({ ok: false, error: `coordinator answered unreadable JSON: ${String(error)}` }))) as Record<string, unknown>;
-  return { ok: res.ok, status: res.status, body: answer };
+  return dispatchCoordinator(env, tenantId, projectId, '/learn-head', { ...body, tenantId, projectId },
+    (error) => ({ ok: false, error: `coordinator answered unreadable JSON: ${String(error)}` }));
 }
 
 /** The project's merged head for `target` (`{ target, version, params, evalLoss }`), cached until the next merge. */

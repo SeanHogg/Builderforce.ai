@@ -192,32 +192,11 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
       allVendorFlagships().map(({ vendor, agentic, chat }) => [vendor, { agentic, chat }]),
     );
 
-    if (!proxyCanServe(c.env, isPro, { openRouterConnections })) {
-      return c.json({
-        configured: false,
-        product: productName,
-        effectivePlan,
-        ...(premiumOverride ? { premium: true } : {}),
-        models: [ROUTER_MODEL_ID, ...modelPoolForPlan(poolAccess.effectivePlan, poolAccess.premiumOverride)],
-        freeModels,
-        codingModels,
-        teacherModels,
-        canChooseModel,
-        canUseFrontierModels,
-        ...premiumInfo,
-        byo: { providers: byoProviders, models: byoModels },
-        flagships,
-      });
-    }
-
-    const service = llmProxyForPlan(c.env, poolAccess.effectivePlan, poolAccess.premiumOverride);
-    return c.json({
-      configured: true,
-      object: 'list',
+    // What both answers carry, whether or not the pool is configured.
+    const caller = {
       product: productName,
       effectivePlan,
       ...(premiumOverride ? { premium: true } : {}),
-      data: [ROUTER_STATUS_ENTRY, ...(await service.status())],
       freeModels,
       codingModels,
       teacherModels,
@@ -226,6 +205,22 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
       ...premiumInfo,
       byo: { providers: byoProviders, models: byoModels },
       flagships,
+    };
+
+    if (!proxyCanServe(c.env, isPro, { openRouterConnections })) {
+      return c.json({
+        configured: false,
+        ...caller,
+        models: [ROUTER_MODEL_ID, ...modelPoolForPlan(poolAccess.effectivePlan, poolAccess.premiumOverride)],
+      });
+    }
+
+    const service = llmProxyForPlan(c.env, poolAccess.effectivePlan, poolAccess.premiumOverride);
+    return c.json({
+      configured: true,
+      object: 'list',
+      ...caller,
+      data: [ROUTER_STATUS_ENTRY, ...(await service.status())],
     });
   });
 

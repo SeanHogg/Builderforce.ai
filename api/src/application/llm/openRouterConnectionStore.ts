@@ -24,6 +24,20 @@ type Env = HonoEnv['Bindings'];
 
 const cacheKey = (tenantId: number): string => `openrouter-connections:${tenantId}`;
 
+/** The columns a connection is read with, by the list and by the upsert's RETURNING. */
+export const CONNECTION_COLUMNS = {
+  id: tenantOpenRouterConnections.id,
+  label: tenantOpenRouterConnections.label,
+  models: tenantOpenRouterConnections.models,
+  priority: tenantOpenRouterConnections.priority,
+  keyEnc: tenantOpenRouterConnections.keyEnc,
+};
+
+/** A stored row as every non-secret consumer sees it: `hasKey`, never the key. */
+export function toConnection(row: { id: number; label: string; models: unknown; priority: number | null; keyEnc: string | null }): OpenRouterConnection {
+  return { id: row.id, label: row.label, models: toModelList(row.models), hasKey: !!row.keyEnc, priority: row.priority };
+}
+
 /**
  * A tenant's connections, most-preferred first (priority asc, unset last, then id) — no
  * secrets. Read-through cached: this sits on the completion path via
@@ -36,25 +50,13 @@ export async function listOpenRouterConnections(env: Env, tenantId: number): Pro
     try {
       const db = buildDatabase(env);
       const rows = await db
-        .select({
-          id: tenantOpenRouterConnections.id,
-          label: tenantOpenRouterConnections.label,
-          models: tenantOpenRouterConnections.models,
-          priority: tenantOpenRouterConnections.priority,
-          keyEnc: tenantOpenRouterConnections.keyEnc,
-        })
+        .select(CONNECTION_COLUMNS)
         .from(tenantOpenRouterConnections)
         .where(eq(tenantOpenRouterConnections.tenantId, tenantId))
         // NULL priority = unset and MUST sort last (a set precedence always wins), then id
         // so the order is total and stable across reads.
         .orderBy(sql`${tenantOpenRouterConnections.priority} ASC NULLS LAST`, asc(tenantOpenRouterConnections.id));
-      return rows.map((r) => ({
-        id: r.id,
-        label: r.label,
-        models: toModelList(r.models),
-        hasKey: !!r.keyEnc,
-        priority: r.priority,
-      }));
+      return rows.map(toConnection);
     } catch (error) {
       // A credential/routing ENRICHMENT must never 500 the completion path — degrade to
       // "no connections" exactly as the provider-key resolver does.

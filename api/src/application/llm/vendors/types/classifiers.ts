@@ -107,6 +107,11 @@ export function isSchemaComplexityBody(text: string | undefined | null): boolean
   );
 }
 
+/** The retryable error of a capacity/billing body ({@link isCapacityLimitBody}), tagged 429 whatever status it came with. */
+export function capacityLimitError(vendorId: string, model: string, status: number, errText: string): VendorRetryableError {
+  return new VendorRetryableError(vendorId, model, 429, `${CAPACITY_LIMIT_MARKER} (upstream ${status}): ${errText.slice(0, 200)}`);
+}
+
 /**
  * Classify a would-be-FATAL 4xx the shared way and throw: a capacity/billing
  * limit ({@link isCapacityLimitBody}) becomes a **retryable** error tagged 429
@@ -131,13 +136,6 @@ export function throwClassified4xx(
   if (isSchemaComplexityBody(errText)) {
     throw new VendorSchemaError(vendorId, model, status, errText.slice(0, 240));
   }
-  if (isCapacityLimitBody(errText)) {
-    throw new VendorRetryableError(
-      vendorId,
-      model,
-      429,
-      `${CAPACITY_LIMIT_MARKER} (upstream ${status}): ${errText.slice(0, 200)}`,
-    );
-  }
+  if (isCapacityLimitBody(errText)) throw capacityLimitError(vendorId, model, status, errText);
   throw new VendorFatalError(vendorId, status, errText);
 }

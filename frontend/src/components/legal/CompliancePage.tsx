@@ -35,6 +35,7 @@ const legalNavigation = [
   { href: '/legal/dpa', key: 'nav.dpa' },
   { href: '/legal/ai-transparency', key: 'nav.aiTransparency' },
   { href: '/legal/accessibility', key: 'nav.accessibility' },
+  { href: '/legal/third-party', key: 'nav.thirdParty' },
 ] as const;
 
 /**

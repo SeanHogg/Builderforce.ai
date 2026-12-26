@@ -47,6 +47,9 @@ const WEBVIEW_SCANNED = /\.(ts|tsx)$/;
 const MANIFEST_NAMES = ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package-lock.json', '.npmrc'];
 const INSTALL_STATE = ['node_modules/.pnpm/lock.yaml', 'node_modules/.modules.yaml'];
 
+/** What makes `media/webview/THIRD_PARTY_NOTICES` (`scripts/lib/bundleNotices.mjs` and what it imports). */
+export const NOTICE_MODULES = ['bundleInputs.mjs', 'bundleNotices.mjs', 'bundledPackages.mjs', 'nestedNotices.mjs', 'noticeChoices.mjs', 'ownPackageContents.mjs', 'ownPackages.mjs', 'packageNotices.mjs', 'rollupInputs.mjs', 'textHash.mjs'];
+
 /**
  * The files `vite.config.ts` reads the versions it inlines from (`process.env.NEXT_PUBLIC_*_VERSION`),
  * in the order each is tried — the config reads them from here and the stamp hashes them from here.
@@ -122,6 +125,8 @@ function fixedInputFiles() {
       'buildInputs.mjs', 'buildInputs.d.mts', 'buildInputsStamp.ts', 'moduleNeighbours.mjs', '.env', '.env.local', '.env.production', '.env.production.local'].map((name) => path.join(WEBVIEW_DIR, name)),
     path.join(VSCODE_DIR, 'buildId.mjs'),
     ...['hashTree.mjs', 'collectSourceFiles.mjs', 'tsconfigPaths.mjs', 'workspacePackages.mjs'].map((name) => path.join(REPO_ROOT, 'scripts/lib', name)),
+    ...NOTICE_MODULES.map((name) => path.join(REPO_ROOT, 'scripts/lib', name)),
+    path.join(REPO_ROOT, 'THIRD_PARTY_NOTICES'),
     ...['sourcePackages.mjs', 'linkedPackages.mjs'].map((name) => path.join(REPO_ROOT, 'scripts', name)),
     ...['tsconfig.json', 'tailwind.config.js', 'postcss.config.js'].map((name) => path.join(FRONTEND_DIR, name)),
     ...Object.values(inlinedVersionFiles()).flat(),
@@ -135,6 +140,7 @@ function fixedInputFiles() {
   for (const dir of packageDirs) files.push(path.join(REPO_ROOT, ...dir.split('/'), 'package.json'));
   // The i18n catalogs the `virtual:bf-canvas-messages` module reads straight from disk.
   files.push(...tree(path.join(FRONTEND_DIR, 'src/i18n/messages'), /\.json$/));
+  files.push(...tree(path.join(REPO_ROOT, 'scripts/lib/noticeTexts'), /\.txt$/));
   // Everything Tailwind scans for class names (`tailwind.config.js` `content`).
   files.push(...tree(path.join(WEBVIEW_DIR, 'src'), WEBVIEW_SCANNED));
   for (const sub of ['components', 'lib']) files.push(...tree(path.join(FRONTEND_DIR, 'src', sub), FRONTEND_SCANNED));

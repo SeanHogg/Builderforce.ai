@@ -29,7 +29,7 @@
  */
 
 import { parseSseDataLine } from '@seanhogg/builderforce-memory/wire';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { rewriteSseLines } from './sseLineRewrite';
 
 /** What the terminal frame carries. Mirrors the non-streaming envelope's fields so a
  *  consumer reads the same names on both surfaces. */
@@ -93,9 +93,6 @@ export function instrumentStream(
   source: ReadableStream<Uint8Array>,
   opts: StreamDiagnosticsOptions,
 ): ReadableStream<Uint8Array> {
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  let pending = '';
   let sawOutput = false;
   let emittedDiagnostics = false;
 
@@ -133,32 +130,10 @@ export function instrumentStream(
     return line;
   };
 
-  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      pending += decoder.decode(chunk, { stream: true });
-      // Emit only COMPLETE lines; a trailing partial line stays buffered, because an
-      // SSE `data:` line can be split across two network chunks.
-      const nl = pending.lastIndexOf('\n');
-      if (nl === -1) return;
-      const ready = pending.slice(0, nl + 1);
-      pending = pending.slice(nl + 1);
-      controller.enqueue(encoder.encode(ready.split('\n').map(rewriteLine).join('\n')));
-    },
-    flush(controller) {
-      const rest = pending + decoder.decode();
-      if (rest.length > 0) controller.enqueue(encoder.encode(rewriteLine(rest)));
-      // A vendor that closed without `[DONE]` still gets the frame — appended at the
-      // end rather than dropped, since there is no terminator left to precede.
-      if (!emittedDiagnostics) {
-        emittedDiagnostics = true;
-        controller.enqueue(encoder.encode(diagnosticsFrame()));
-      }
-      if (!sawOutput) opts.onEmptyStream?.();
-    },
+  return rewriteSseLines(source, { source: 'application/llm/streamDiagnostics.ts', operation: 'instrumentStream' }, rewriteLine, (send) => {
+    // A vendor that closed without `[DONE]` still gets the frame — appended at the
+    // end rather than dropped, since there is no terminator left to precede.
+    if (!emittedDiagnostics) send(diagnosticsFrame());
+    if (!sawOutput) opts.onEmptyStream?.();
   });
-
-  source.pipeTo(writable).catch((error) => { /* client may cancel mid-stream */
-    reportCaughtError(error, { source: 'application/llm/streamDiagnostics.ts', operation: 'instrumentStream' });
-  });
-  return readable;
 }

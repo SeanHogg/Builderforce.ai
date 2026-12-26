@@ -35,6 +35,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyBfiNotices } from '../../scripts/lib/bfiNotices.mjs';
 import { bundleNotices, NOTICES_FILE } from '../../scripts/lib/bundleNotices.mjs';
+import { LEFT_OUT, leaveOut } from '../../scripts/lib/leftOutParts.mjs';
 import { pinnedInstallResolve,sourcePackageAliasMap, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -109,8 +110,11 @@ const diagramPeerAliases = {
   ...(fs.existsSync(nodeModule('mermaid')) ? { mermaid: nodeModule('mermaid') } : {}),
 };
 
-/** The notices of everything the five bundles contain (`package.mjs` refuses a zip without them). */
-const notices = bundleNotices({ product: 'Rovr', workingDir: process.cwd(), elsewhere: { '@seanhogg/bfi-web': 'bfi/THIRD_PARTY_NOTICES' } });
+/** The notices of what the five bundles contain (`package.mjs` refuses a zip without them). `rovr-virtual` is our own message catalogs. */
+const notices = bundleNotices({ product: 'Rovr', workingDir: process.cwd(), elsewhere: { '@seanhogg/bfi-web': 'bfi/THIRD_PARTY_NOTICES' }, ownNamespaces: ['rovr-virtual', LEFT_OUT] });
+
+/** What only drei's `FaceLandmarker` and `VideoTexture` load. The panel uses neither; the build fails once it does. */
+const UNUSED_DREI_PARTS = ['@mediapipe/tasks-vision', 'hls.js'];
 
 const shared = {
   bundle: true,
@@ -134,7 +138,7 @@ const shared = {
     ...diagramPeerAliases,
   },
   // ONE memory engine: a source-only package's own node_modules copy never bundles beside ours.
-  plugins: [sharedPackageTsResolve, webCatalogs, pinnedInstallResolve(here), notices.plugin],
+  plugins: [leaveOut('Rovr', UNUSED_DREI_PARTS), sharedPackageTsResolve, webCatalogs, pinnedInstallResolve(here), notices.plugin],
 };
 
 fs.rmSync(outDir, { recursive: true, force: true });
@@ -174,7 +178,7 @@ fs.copyFileSync(path.join(here, 'static', 'sidepanel.html'), path.join(outDir, '
 // `chrome.runtime.getURL` to the loader. The glue itself is bundled — reached through
 // brain-embedded's `/bfi` entry — as a lazy chunk.
 const bfiWasm = path.join(repoRoot, 'packages', 'bfi-web', 'bfi_web_bg.wasm');
-if (!fs.existsSync(bfiWasm)) throw new Error(`[rovr] ${path.relative(repoRoot, bfiWasm)} is missing — run \`node scripts/vendor-bfi-web.mjs\``);
+if (!fs.existsSync(bfiWasm)) throw new Error(`[rovr] ${path.relative(repoRoot, bfiWasm)} is missing — run \`node scripts/vendor-bfi-web.mjs --run <id>\``);
 fs.copyFileSync(bfiWasm, path.join(outDir, 'bfi_web_bg.wasm'));
 // Our licence for the extension, and the engine's own notices in `bfi/` (`package.mjs` refuses a zip without them).
 fs.copyFileSync(path.join(here, 'LICENSE'), path.join(outDir, 'LICENSE'));

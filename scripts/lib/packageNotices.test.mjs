@@ -4,10 +4,13 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { noticedVersions } from './bundledPackages.mjs';
 import { grammarNotices, WASMS_VERSION } from './grammarNotices.mjs';
-import { ACCEPTED, CHOICES, CONTAINED, SUPPLIED } from './noticeChoices.mjs';
-import { containedNotices, declaredLicence, installedWithoutLicence, isAccepted, packageNotice, renderNotices } from './packageNotices.mjs';
+import { ACCEPTED, CHOICES, CONTAINED, SUPPLIED, VENDORED } from './noticeChoices.mjs';
+import { OWN_CONTENTS } from './ownPackageContents.mjs';
+import { ownContents } from './ownPackages.mjs';
+import { containedNotices, declaredLicence, installedWithoutLicence, isAccepted, packageNotice, renderNotices, vendoredNotices } from './packageNotices.mjs';
 import { textSha256 } from './textHash.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'package-notices-'));
@@ -41,6 +44,52 @@ test('regression: a package without a licence file stops the build by name', () 
   assert.match(packageNotice(folder({ name: 'bare' }), { supplied: [] }).problems.join(), /^bare 1\.0\.0 carries no licence file/);
 });
 
+test('regression: a NOTICE, a list of others\' licences or an empty file is not a package\'s licence', () => {
+  const files = { NOTICE: 'Copyright X', 'ThirdPartyNotices.txt': 'others', LICENSE: ' \n' };
+  const dir = folder({ name: 'noticed' }, files);
+  assert.match(packageNotice(dir, { supplied: [] }).problems.join(), /noticed 1\.0\.0 carries no licence file/);
+  const entry = { name: 'noticed', version: '1.0.0', texts: [{ file: 'f', url: 'https://up/LICENSE', sha256: textSha256('MIT') }] };
+  assert.deepEqual(packageNotice(dir, { supplied: [entry], read: () => 'MIT' }).notice.texts, ['MIT', 'Copyright X', 'others']);
+  folder({ name: 'noticed' }, files, 'shipped-notice/noticed');
+  assert.deepEqual(installedWithoutLicence(join(root, 'shipped-notice')).map(({ name }) => name), ['noticed']);
+});
+
+test('regression: a LICENSE or LICENSES folder is read, not opened as a file', () => {
+  folder({ name: 'folder' }, { 'MIT.txt': 'MIT, Copyright F' }, 'folder/LICENSES');
+  const { notice, problems } = packageNotice(folder({ name: 'folder' }), { supplied: [] });
+  assert.deepEqual([problems, notice.texts], [[], ['MIT, Copyright F']]);
+});
+
+test('regression: a GNU licence text under another declaration stops the build', () => {
+  // regression: only the declaration was read, so a GPL text under "MIT" passed.
+  const files = { LICENSE: 'GNU GENERAL PUBLIC LICENSE\nVersion 3' };
+  assert.match(packageNotice(folder({ name: 'mislabelled' }, files)).problems.join(), /declares MIT, and its licence file is or contains a GNU licence/);
+  const choice = { name: 'mislabelled', expression: 'MIT', statement: 's', reason: 'r' };
+  assert.deepEqual(packageNotice(folder({ name: 'mislabelled' }, files), { choices: [choice] }).problems, []);
+});
+
+test('regression: a package of ours without notices needs a table entry that still holds', () => {
+  // regression: builderforce-webcontainers carries drizzle-orm in its process worker, and passed because it is ours.
+  const dir = folder({ name: '@seanhogg/box', version: '2.0.0' }, { 'LICENSE-inner': 'Copyright Inner' });
+  const run = (contents, read = { unmapped: [], unrecognised: [] }) => ownContents(dir, read, contents);
+  assert.match(run([]).problems.join(), /@seanhogg\/box 2\.0\.0 carries no THIRD_PARTY_NOTICES.*does not say/);
+  const nothing = { name: '@seanhogg/box', nothing: 'why' };
+  assert.deepEqual(run([nothing]).problems, []);
+  assert.match(run([nothing], { unmapped: ['@seanhogg/box'], unrecognised: [] }).problems.join(), /no longer show/);
+  assert.match(run([nothing], { unmapped: [], unrecognised: ['@seanhogg/box: ../../other/a.ts'] }).problems.join(), /no longer show/);
+  assert.deepEqual(run([{ ...nothing, version: '2.0.0' }], { unmapped: ['@seanhogg/box'], unrecognised: [] }).problems, []);
+  assert.match(run([{ ...nothing, version: '1.0.0' }]).problems.join(), /was read for 1\.0\.0: look again/);
+  const inside = [{ name: 'inner', version: '3.0.0', url: 'https://i', files: ['LICENSE-inner'] }];
+  assert.deepEqual(run([{ name: '@seanhogg/box', version: '2.0.0', inside }]).notices.map(({ name, texts }) => [name, texts]), [['inner', ['Copyright Inner']]]);
+});
+
+test('regression: builderforce-webcontainers names what its workers contain', () => {
+  const entry = OWN_CONTENTS.find(({ name }) => name === '@seanhogg/builderforce-webcontainers');
+  const names = entry.inside.map(({ name }) => name);
+  for (const name of ['drizzle-orm', 'workers-qb', 'sucrase', 'esbuild-wasm', 'vado']) assert.ok(names.includes(name), name);
+  for (const own of OWN_CONTENTS) assert.ok(own.nothing ? !own.inside : own.version && own.inside.every((part) => part.texts?.length || part.files?.length), own.name);
+});
+
 test('regression: a supplied text counts for one version and one hash only', () => {
   const dir = folder({ name: 'without' });
   const entry = { name: 'without', version: '1.0.0', texts: [{ file: 'f', url: 'https://up/LICENSE', sha256: textSha256('MIT\nCopyright U\n') }] };
@@ -49,6 +98,35 @@ test('regression: a supplied text counts for one version and one hash only', () 
   assert.match(run(entry).notice.remarks.join(), /https:\/\/up\/LICENSE/);
   assert.match(run({ ...entry, version: '0.9.0' }).problems.join(), /has the text of 0\.9\.0/);
   assert.match(run(entry, 'MIT\n').problems.join(), /is not the pinned text/);
+});
+
+test('regression: a package that publishes no licence text is listed with its declaration, author and link, for one version', () => {
+  const manifest = { name: 'textless', repository: 'x/textless' };
+  const entry = { name: 'textless', version: '1.0.0', declared: { expression: 'MIT', by: 'A. Author' }, texts: [] };
+  const run = (changes = {}) => packageNotice(folder({ ...manifest, ...changes }), { supplied: [entry], choices: [] });
+  const { notice, problems } = run();
+  assert.deepEqual(problems, []);
+  const text = renderNotices('Intro', [notice]);
+  assert.deepEqual([...noticedVersions(text)], [['textless', '1.0.0']]);
+  assert.match(text, /^textless 1\.0\.0: https:\/\/github\.com\/x\/textless\n {2}Licensed under MIT, by its package\.json\. By A\. Author\. It publishes no licence text\.$/m);
+  assert.match(run({ version: '1.0.1' }).problems.join(), /has the text of 1\.0\.0: compare it again/);
+  assert.match(run({ license: 'ISC' }).problems.join(), /declares ISC; SUPPLIED .* was decided for MIT/);
+});
+
+test('regression: a package bundled in two versions has a supplied text for each', () => {
+  const entry = (version) => ({ name: 'twice', version, texts: [{ file: version, url: `https://up/${version}`, sha256: textSha256(version) }] });
+  const options = { supplied: [entry('1.0.0'), entry('2.0.0')], read: (file) => file };
+  assert.deepEqual(packageNotice(folder({ name: 'twice', version: '2.0.0' }), options).notice.texts, ['2.0.0']);
+  assert.match(packageNotice(folder({ name: 'twice', version: '3.0.0' }), options).problems.join(), /has the text of 1\.0\.0 and 2\.0\.0/);
+});
+
+test('regression: a script copied into our sources is known by its bytes, and any other file there stops the build', () => {
+  // regression: the agent runtime published highlight.js and marked without their licences.
+  const known = vendoredNotices(fileURLToPath(new URL('../../agent-runtime/src/auto-reply/reply/export-html/vendor', import.meta.url)));
+  assert.deepEqual(known.problems, []);
+  assert.deepEqual(known.notices.map(({ name }) => name), ['highlight.js', 'marked']);
+  const dir = folder({ name: 'scripts' }, { 'marked.min.js': 'newer' });
+  assert.equal(vendoredNotices(dir).problems.length, 2);
 });
 
 test('regression: a licence nobody accepted stops the build, and a choice covers one package under one expression', () => {
@@ -110,12 +188,14 @@ test('regression: every grammar the extractor uses has its own licence, for the 
 test('the decisions are complete: a reason each, no licence family, every supplied text pinned and used', () => {
   for (const choice of CHOICES) {
     assert.ok(choice.reason && choice.statement && choice.expression !== undefined, choice.name);
-    assert.ok(choice.expression !== null || choice.sha256, choice.name);
+    assert.ok(choice.expression !== null || choice.sha256 || SUPPLIED.some(({ name }) => name === choice.name), choice.name);
   }
   assert.ok(!ACCEPTED.some((name) => /GPL|MPL|EPL|CDDL|Unlicense/.test(name)));
   const dir = new URL('./noticeTexts/', import.meta.url);
-  const texts = [...SUPPLIED, ...CONTAINED].flatMap((entry) => entry.texts);
+  const inside = OWN_CONTENTS.flatMap((entry) => entry.inside ?? []);
+  const texts = [...SUPPLIED, ...CONTAINED, ...VENDORED, ...inside].flatMap((entry) => entry.texts ?? []);
   for (const { file, sha256 } of texts) assert.equal(textSha256(readFileSync(new URL(file, dir), 'utf8')), sha256, file);
+  for (const { name, declared, texts: own } of SUPPLIED) assert.ok(own.length > 0 || (declared?.expression && declared.by), name);
   const used = new Set(texts.map(({ file }) => file));
   assert.deepEqual(readdirSync(dir).filter((file) => !used.has(file) && !file.startsWith('tree-sitter-')), []);
 });

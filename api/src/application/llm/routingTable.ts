@@ -128,6 +128,35 @@ export async function roleRoutingStats(
   }
 }
 
+/** Apply `fold` to every scope blob one observation touches (project → tenant → global), each on its own. */
+async function foldIntoScopes(
+  env: Env,
+  db: Db,
+  at: { tenantId: number | null; projectId: number | null },
+  operation: string,
+  fold: (table: RoutingTable) => RoutingTable,
+): Promise<void> {
+  const scopes: RoutingScope[] = [{ kind: 'global' }];
+  if (at.tenantId != null) scopes.push({ kind: 'tenant', id: at.tenantId });
+  if (at.projectId != null) scopes.push({ kind: 'project', id: at.projectId });
+
+  await Promise.all(scopes.map(async (scope) => {
+    try {
+      const current = await peekCached<RoutingTable>(env, routingCacheKey(scope));
+      if (current == null) {
+        // Cold blob — the inserted row is already in the table, so a fresh
+        // reconcile is correct and complete; do NOT also fold the increment.
+        await reconcileRoutingTable(env, db, scope);
+        return;
+      }
+      await setCached(env, routingCacheKey(scope), fold(current), { kvTtlSeconds: 86_400, l1TtlMs: 60_000 });
+    } catch (error) {
+      // Best-effort: the reconcile job repairs any dropped increment.
+      reportCaughtError(error, { source: 'application/llm/routingTable.ts', operation });
+    }
+  }));
+}
+
 /**
  * Fold ONE human rating into every affected scope blob (project → tenant → global),
  * exactly as {@link applyOutcomeToRoutingTable} folds a run outcome. Best-effort: a
@@ -139,25 +168,7 @@ export async function applyRatingToRoutingTable(
   db: Db,
   obs: { tenantId: number | null; projectId: number | null; actionType: ActionType; model: string; up: boolean },
 ): Promise<void> {
-  const scopes: RoutingScope[] = [{ kind: 'global' }];
-  if (obs.tenantId != null) scopes.push({ kind: 'tenant', id: obs.tenantId });
-  if (obs.projectId != null) scopes.push({ kind: 'project', id: obs.projectId });
-
-  await Promise.all(
-    scopes.map(async (scope) => {
-      try {
-        const current = await peekCached<RoutingTable>(env, routingCacheKey(scope));
-        if (current == null) {
-          await reconcileRoutingTable(env, db, scope);
-          return;
-        }
-        const next = applyRatingObservation(current, { actionType: obs.actionType, model: obs.model, up: obs.up });
-        await setCached(env, routingCacheKey(scope), next, { kvTtlSeconds: 86_400, l1TtlMs: 60_000 });
-      } catch (error) {
-        reportCaughtError(error, { source: 'application/llm/routingTable.ts', operation: 'applyRatingToRoutingTable' });
-      }
-    }),
-  );
+  await foldIntoScopes(env, db, obs, 'applyRatingToRoutingTable', (table) => applyRatingObservation(table, { actionType: obs.actionType, model: obs.model, up: obs.up }));
 }
 
 /**
@@ -174,37 +185,15 @@ export async function applyOutcomeToRoutingTable(
   db: Db,
   outcome: RoutingObservation & { tenantId: number | null; projectId: number | null },
 ): Promise<void> {
-  const scopes: RoutingScope[] = [{ kind: 'global' }];
-  if (outcome.tenantId != null) scopes.push({ kind: 'tenant', id: outcome.tenantId });
-  if (outcome.projectId != null) scopes.push({ kind: 'project', id: outcome.projectId });
   const decay: FoldDecay | undefined = routingDecayOn(env) ? { nowMs: Date.now() } : undefined;
-
-  await Promise.all(
-    scopes.map(async (scope) => {
-      try {
-        const current = await peekCached<RoutingTable>(env, routingCacheKey(scope));
-        if (current == null) {
-          // Cold blob — the inserted row is already in the table, so a fresh
-          // reconcile is correct and complete; do NOT also fold the increment.
-          await reconcileRoutingTable(env, db, scope);
-          return;
-        }
-        const next = applyObservation(current, {
-          actionType: outcome.actionType,
-          model: outcome.model,
-          score: outcome.score,
-          costMc: outcome.costMc,
-          merged: outcome.merged,
-          rateLimited: outcome.rateLimited === true,
-          role: outcome.role ?? null,
-        }, decay);
-        await setCached(env, routingCacheKey(scope), next, { kvTtlSeconds: 86_400, l1TtlMs: 60_000 });
-      } catch (error) {
-        // Best-effort: the reconcile job repairs any dropped increment.
-      
-        reportCaughtError(error, { source: "application/llm/routingTable.ts", operation: "applyOutcomeToRoutingTable" });
-      }
-    }),
-  );
+  await foldIntoScopes(env, db, outcome, 'applyOutcomeToRoutingTable', (table) => applyObservation(table, {
+    actionType: outcome.actionType,
+    model: outcome.model,
+    score: outcome.score,
+    costMc: outcome.costMc,
+    merged: outcome.merged,
+    rateLimited: outcome.rateLimited === true,
+    role: outcome.role ?? null,
+  }, decay));
 }
 

@@ -12,7 +12,8 @@
  * binding is unset.
  */
 import type { Env } from '../../env';
-import { coordinatorStub, type LearnDispatchResult } from './projectEvermind';
+import type { LearnDispatchResult } from './projectEvermind';
+import { dispatchCoordinator } from './projectEvermind/coordinator';
 import type { DeltaLearnPayload } from '@seanhogg/builderforce-memory-engine';
 
 export async function dispatchProjectEvermindLearn(
@@ -21,20 +22,12 @@ export async function dispatchProjectEvermindLearn(
   projectId: number,
   request: DeltaLearnPayload,
 ): Promise<LearnDispatchResult> {
-  const stub = coordinatorStub(env, tenantId, projectId);
-  if (!stub) return { ok: false, status: 503, body: { error: 'concurrent learning not configured (no coordinator binding)' } };
-  const res = await stub.fetch('https://coordinator/learn', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      tenantId,
-      projectId,
-      diff: request.diff,
-      baseVersion: request.baseVersion,
-      ...(request.weight !== undefined ? { weight: request.weight } : {}),
-      ...(request.label ? { label: request.label } : {}),
-    }),
+  return dispatchCoordinator(env, tenantId, projectId, '/learn', {
+    tenantId,
+    projectId,
+    diff: request.diff,
+    baseVersion: request.baseVersion,
+    ...(request.weight !== undefined ? { weight: request.weight } : {}),
+    ...(request.label ? { label: request.label } : {}),
   });
-  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return { ok: res.ok, status: res.status, body };
 }

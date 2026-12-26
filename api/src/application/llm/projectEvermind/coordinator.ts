@@ -60,35 +60,30 @@ export async function dispatchProjectEvermindLearnText(
     };
   }
   const promptTrimmed = (prompt ?? '').trim();
-  const stub = coordinatorStub(env, tenantId, projectId);
-  if (!stub) return { ok: false, status: 503, body: { error: 'concurrent learning not configured (no coordinator binding)' } };
-  const res = await stub.fetch('https://coordinator/learn-text', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      tenantId,
-      projectId,
-      text: trimmed.slice(0, 8000),
-      ...(promptTrimmed ? { prompt: promptTrimmed.slice(0, 8000) } : {}),
-      ...(weight != null ? { weight } : {}),
-      ...(opts.chatId != null ? { chatId: opts.chatId } : {}),
-    }),
+  return dispatchCoordinator(env, tenantId, projectId, '/learn-text', {
+    tenantId,
+    projectId,
+    text: trimmed.slice(0, 8000),
+    ...(promptTrimmed ? { prompt: promptTrimmed.slice(0, 8000) } : {}),
+    ...(weight != null ? { weight } : {}),
+    ...(opts.chatId != null ? { chatId: opts.chatId } : {}),
   });
-  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return { ok: res.ok, status: res.status, body };
 }
 
 /**
- * The ONE way this module talks to a project's coordinator: resolve the stub, POST,
- * parse. Every maintenance door (flush / reindex / discard-pending / forget) rides it,
+ * The ONE way this layer posts to a project's coordinator: resolve the stub, POST,
+ * parse. The learn doors (text here, a weight delta in `evermindDeltaDispatch`) and every
+ * maintenance door (flush / reindex / discard-pending / forget) ride it,
  * so "what happens when the binding is unset" is answered in exactly one place.
+ * `onUnreadable` words the answer to a body that is not JSON; without it that is an empty body.
  */
-async function dispatchCoordinator(
+export async function dispatchCoordinator(
   env: Env,
   tenantId: number,
   projectId: number,
   path: string,
   body?: Record<string, unknown>,
+  onUnreadable: (error: unknown) => Record<string, unknown> = () => ({}),
 ): Promise<LearnDispatchResult> {
   const stub = coordinatorStub(env, tenantId, projectId);
   if (!stub) return { ok: false, status: 503, body: { error: 'concurrent learning not configured (no coordinator binding)' } };
@@ -96,7 +91,7 @@ async function dispatchCoordinator(
     method: 'POST',
     ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
   });
-  const parsed = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const parsed = (await res.json().catch(onUnreadable)) as Record<string, unknown>;
   return { ok: res.ok, status: res.status, body: parsed };
 }
 

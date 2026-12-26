@@ -24,6 +24,7 @@ import { AMBIENT_REQUEST_ERRORS } from './errors/transportFailure';
 import type { SessionApp } from './embeddedApps';
 import type { CanvasPhase } from './canvasPhases';
 import type { CreationSessionConnection, CreationSessionObject, CreationSessionSummary } from './creationSessionTypes';
+import type { TenantModel, TenantModelInput } from './tenantModelTypes';
 import type { OutcomeMetric, OutcomeMetricFamilyRef } from './outcomeMetrics';
 import type { UsageCostSourceRow } from './usageCostSource';
 import { defaultModelFor, type ListingTier, type LlmProvider } from '@builderforce/model-catalog';
@@ -4413,36 +4414,6 @@ export interface RecallSeedMemory {
   taskText: string;
   model: string;
   score: number;
-}
-
-/** A tenant "LLM" — a named, reusable model config (migration 0211). */
-export interface TenantModel {
-  id: string;
-  slug: string;
-  /** The ref any surface selects it by: `tenant_model:<slug>`. */
-  ref: string;
-  name: string;
-  baseModel: string | null;
-  systemPrompt: string | null;
-  params: Record<string, unknown>;
-  personaId: string | null;
-  providerKey: string | null;
-  trainedModelRef: string | null;
-  visibility: 'private' | 'tenant';
-  updatedAt: string;
-  /** Why no engine can serve it (the list only, decided by the API); null or absent = not known to be refused. */
-  unavailableReason?: 'architecture_unsupported' | null;
-}
-
-export interface TenantModelInput {
-  name: string;
-  baseModel?: string | null;
-  systemPrompt?: string | null;
-  params?: Record<string, unknown> | null;
-  personaId?: string | null;
-  providerKey?: string | null;
-  trainedModelRef?: string | null;
-  visibility?: 'private' | 'tenant';
 }
 
 /** CRUD for the tenant's named model configs ("LLMs"). */

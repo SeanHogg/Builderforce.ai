@@ -36,6 +36,14 @@ export const APPROVED_PERMANENT = [
     reason: 'openRun crosses the steps of a non-durable run inside one kernel loop, since its per-step settle saved nothing. The old counts pinned that settle. Planning-model decision under the user\'s standing approval for the protected-test consequences of an approved change.',
     approvedBy: APPROVED_BY,
   },
+  // The live Canvas browser tests follow the deployed app; each edit reviewed against its product commit, 2026-12-25.
+  ...[
+    ['qa-e2e/tests/creation-canvas.spec.ts', '6343fd08f9f368f98332723d21d6f02066b3db44', 'Guest cases open a context without the signed-in storage state. The first send picks Local only through one helper. The narrow World case asserts the World and its own no-WebGL notice in place of the deleted fallback heading. The workforce kit case fills in the brief, asserts that nothing is reviewed before it, then opens the permission review and sees Accept and activate. Earlier corrections (active headers, visible workforce names, return from Code to Preview) are kept.'],
+    ['qa-e2e/tests/creation-canvas-release.spec.ts', 'b455b791b0283ecf144acb4374e4e4a9ec1b466b', 'The delivery case serves its board through the sync pull and answers the sync push itself. The outline cases expect the cards their template places, by exact name, and the workflow case places the Campaign studio template first, because a new board holds only Brain. Earlier corrections (Board and World navigation, More menu, Marketplace pack, tutorial, sync status) are kept.'],
+  ].map(([file, blob, changed]) => ({
+    file, blob, changed, approvedBy: APPROVED_BY,
+    reason: 'Deliberate product changes moved what these tests drive: board sync (057a1dd8e), the model choice before the first send, the team brief before the grants (0fddc220c), the World without a separate fallback page (c54669dca0), and new boards without sample cards. No scenario is dropped.',
+  })),
   {
     file: 'packages/agent-run/test/telemetry/kernelOperationSpans.regression.test.ts',
     blob: '4006ee112b5b99c1cde804d24242cdc7ccaeb27d',
@@ -222,9 +230,7 @@ export const APPROVED_PERMANENT = [
   })),
   // User-approved locator and navigation corrections. Keep all existing acceptance scenarios.
   ...[
-    ['qa-e2e/tests/creation-canvas.spec.ts', '6c987f7d46835d94797d2afbec40dd97cf659f78', 'Use active headers and visible workforce names, choose Local only for guest kits and return from Code to Preview on reopening.'],
     ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '1d7f04c7318b06c79b11dc915eb225272420d270', 'Use the library card instead of Recents and open Board for document and figure checks before and after reload.'],
-    ['qa-e2e/tests/creation-canvas-release.spec.ts', 'ddbe6ecbe9c8f3ddd5051ff2c0b8035339b4f3e0', 'Use Board and World navigation and the More menu for the outline, Marketplace pack, focused workflow editor, tutorial and sync status.'],
     ['qa-e2e/tests/accessibility-wcag22.spec.ts', 'e49207d357318209847321ea167b2b43eb0b3f7e', 'Use the named complementary region and exercise the necessary-only action by keyboard.'],
   ].map(([file, blob, changed]) => ({
     file, blob, changed, approvedBy: 'user',
@@ -249,7 +255,7 @@ export const APPROVED_PERMANENT = [
     ['frontend/src/lib/canvasLens.test.ts', 'db19bd234018edbe27340d329afffbde24255b6b', 'Studio-path lens cases are removed (the studio lens is gone); canvas lens cases now come from the one board-path builder.'],
     ['frontend/src/lib/openedBoardHref.test.ts', 'd18c617f3687adc1d905198b69f905994d3372e3', 'Opened-board hrefs read /create instead of /studio.'],
     ['frontend/src/lib/productHosts.test.ts', 'dd7bc9218dd21c76f7e95c403e5c31d411bd4e62', 'The studio product host is removed; its cases now expect the canvas host, except the auth callback, which the retired host still serves (round-1 redirect expectation removed; regression case added).'],
-    ['frontend/src/lib/serviceWorkerOffline.test.ts', '99ab28a2ea6fba4569d8d8cc744c5b458f2f14e1', 'Studio shell cases become canvas device-shell cases, plus regressions that an offline legacy /studio bookmark opens the canvas shell and an online one reaches the server redirect.'],
+    ['frontend/src/lib/serviceWorkerOffline.test.ts', '67f9fa7606121c5c197eb799c8c112c282260861', 'Studio shell cases become canvas device-shell cases, plus regressions that an offline legacy /studio bookmark opens the canvas shell and an online one reaches the server redirect. Re-bound 2026-12-26 (Canvas review): the worker is given a console, since its install catch now reports; the fake network answers the shell chunk as a script, since only a usable script is kept; one regression case added for that report.'],
     ['frontend/src/lib/shellRouting.test.ts', '7a9d0ad7aa5d5e8bdcddc688a8ea0f3ceea3eddd', 'Studio shell-routing cases are removed or retargeted to the canvas route.'],
     ['frontend/src/middleware.test.ts', '4adb3e6bae669d2f6dd33f4c65296a019409d519', 'One expected redirect target changes; regressions added for the /studio permanent redirects (query order, malformed escapes, same-origin, matcher) and /ide decoding.'],
     ['packages/ide-templates/src/projectTypes.test.ts', '2bc0c19e8d4a77a6355280b0a3f29f3f2f82ab64', 'The project-type launch path expected is the canvas route; a regression case pins that no type opens /studio. Re-bound 2026-12-24 (Model Studio in the editor, 784072a71): ai-existing now opens the Model Studio by command, so its first run is [pickModel, command]; the /create/build regression case is replaced by stronger ones (every AI type opens the Model Studio on its tab, none uses openWeb or the Evermind sidebar, each registers a modelStudio canvas starter, the movie stays the one card starter).'],
@@ -369,8 +375,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/components/creation-canvas/CanvasKnowledgeSurface.test.tsx',
-    blob: 'aee3ecdaee0b74d9da3b51de403ec79345788f33',
-    changed: 'Supplies Next.js search parameters from browser history and preserves all existing assertions, including the empty-project action and Escape handling.',
+    blob: '91b2987ae5a4ce7d406e87043788856e50b9c3a1',
+    changed: 'Supplies Next.js search parameters from browser history and preserves all existing assertions, including the empty-project action and Escape handling. Re-approved 2026-12-25: the no-project case sets the World\'s own no-WebGL notice aside and requires the explanation to be announced exactly once.',
     reason: 'The shared World reads search parameters through the router and uses its site sign and header search for Knowledge.',
     approvedBy: APPROVED_BY,
   },

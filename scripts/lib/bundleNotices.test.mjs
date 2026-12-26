@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { noticedPackages } from './bundledPackages.mjs';
 import { bundleNotices, portedFiles } from './bundleNotices.mjs';
 
@@ -86,7 +87,72 @@ test('regression: the build fails naming every package it cannot settle', () => 
   assert.throws(() => run(['packages/lost/dist/index.js']), /gone[\\/]index\.js, which is not installed/);
 });
 
+test('regression: a module the package\'s browser field switches off is nothing, and any other unknown input stops by name', () => {
+  // regression: esbuild's `(disabled):` inputs ended in a bare ENOENT.
+  const inputs = ['node_modules/dep/index.js', '(disabled):node_modules/dep/node.js', '<define:process.env>', 'ours:catalog'];
+  assert.deepEqual([...noticedPackages(run(inputs, undefined, { ownNamespaces: ['ours'] }))], ['dep']);
+  assert.throws(() => run(inputs), /ours:catalog is bundled and is no file/);
+  assert.throws(() => run(['node_modules/dep/absent.js']), /node_modules\/dep\/absent\.js is bundled and is no file/);
+});
+
+test('regression: what the build cannot look into is printed, and an unread source stops it', () => {
+  const lines = [];
+  const log = console.log;
+  console.log = (line) => lines.push(line);
+  try { run(['node_modules/dep/index.js']); } finally { console.log = log; }
+  assert.match(lines.join('\n'), /without a usable source map:\n {2}dep$/m);
+  library('node_modules/odd', 'odd', '1.0.0', { 'index.js.map': { sources: ['../../../elsewhere/x.ts'] } });
+  assert.throws(() => run(['node_modules/odd/index.js']), /odd: \.\.\/\.\.\/\.\.\/elsewhere\/x\.ts names no package/);
+  // webpack names the package itself; an accepted folder is accepted only as far as the source stays in it.
+  library('node_modules/packed', 'packed', '1.0.0', { 'index.js.map': { sources: ['webpack://packed/./src/a.ts', 'webpack://packed/webpack/bootstrap'] } });
+  assert.ok(noticedPackages(run(['node_modules/packed/index.js'])).has('packed'));
+  library('node_modules/three-stdlib', 'three-stdlib', '1.0.0', { 'index.js.map': { sources: ['../../src/a.js', '../../src/../other/b.js'] } });
+  assert.throws(() => run(['node_modules/three-stdlib/index.js']), (error) => /src\/\.\.\/other\/b\.js names no package/.test(error.message) && !/src\/a\.js/.test(error.message));
+});
+
+test('regression: a prebuilt file of ours without a source map or notices stops the build', () => {
+  put('packages/opaque/package.json', { name: '@seanhogg/opaque', version: '1.0.0' });
+  put('packages/opaque/dist/index.js', '');
+  assert.throws(() => run(['packages/opaque/dist/index.js']), /@seanhogg\/opaque 1\.0\.0 carries no THIRD_PARTY_NOTICES/);
+  library('node_modules/@seanhogg/installed', '@seanhogg/installed', '1.0.0');
+  assert.throws(() => run(['node_modules/@seanhogg/installed/index.js']), /@seanhogg\/installed 1\.0\.0 carries no THIRD_PARTY_NOTICES/);
+});
+
+test('regression: our insights package holds our own source only, until a file without a source map is bundled', () => {
+  // regression: its modules name our private packages, so the web app's build stopped; its replay files hold rrweb.
+  const dir = 'node_modules/@seanhogg/builderforce-insights';
+  put(`${dir}/package.json`, { name: '@seanhogg/builderforce-insights', version: '1.0.0' });
+  put(`${dir}/dist/errors.mjs`, '');
+  put(`${dir}/dist/errors.mjs.map`, { sources: ['../src/errors.ts', '../../packages/write-outbox/src/policy.ts'] });
+  put(`${dir}/dist/player.js`, '');
+  assert.doesNotThrow(() => run([`${dir}/dist/errors.mjs`]));
+  assert.throws(() => run([`${dir}/dist/errors.mjs`, `${dir}/dist/player.js`]), /builderforce-insights 1\.0\.0: .* its source maps no longer show that/);
+});
+
+test('regression: a part whose notices are another file is named only when that file covers it', () => {
+  const source = join(root, 'engine-notices');
+  put('engine-notices', 'cocoa 0.25.0 MIT (helper)');
+  assert.match(run([], (collector) => collector.addElsewhere({ name: 'helper', file: 'out/NOTICES', source })), /^helper: its notices are in out\/NOTICES\.$/m);
+  assert.throws(() => run([], (collector) => collector.addElsewhere({ name: 'gone', file: 'out/NOTICES', source })), /engine-notices does not name gone/);
+});
+
 const repo = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+
+const REPO = fileURLToPath(new URL('../../', import.meta.url));
+
+test('regression: each ported file the VSIX and Rovr bundle brings the OpenClaw notice', () => {
+  // regression: both bundled the reasoning parser and the sqlite code index, and carried the engine's notices only.
+  const bundled = [
+    'packages/agent-loop/src/reasoning.ts', 'packages/agent-tools/src/node-local-sqlite.ts', 'packages/agent-tools/src/workspaceCommandPolicy.ts',
+    ...['schema', 'search', 'vector', 'write'].map((part) => `packages/agent-tools/src/node-code-index/sqlite-memory-${part}.ts`),
+    'packages/agent-run/src/policy/compaction/memoryFlush.ts', 'packages/agent-run/src/policy/compaction/reserve.ts',
+  ];
+  const options = { workingDir: REPO, repoRoot: REPO };
+  for (const file of bundled) assert.match(run([file], undefined, options), /Copyright \(c\) 2025 Peter Steinberger/, file);
+  // Rovr reads these two as built packages: they bring the notice they pack.
+  for (const name of ['brain-ui', 'brain-embedded']) assert.match(run([`packages/${name}/package.json`], undefined, options), /Peter Steinberger/, name);
+  assert.doesNotMatch(run(['packages/agent-loop/package.json'], undefined, options), /Peter Steinberger/);
+});
 
 test('the root notice names ported files that exist', () => {
   const files = portedFiles(repo('THIRD_PARTY_NOTICES'));
@@ -102,7 +168,69 @@ test('regression: every build of the VSIX, Rovr and the session container is col
   assert.ok(shipped.match(/buildShipped\(/g).length >= 12);
   assert.match(repo('.github/workflows/release.yml'), /archive\.read\('extension\/out\/THIRD_PARTY_NOTICES'\)/);
   assert.match(repo('clients/chrome/build.mjs'), /plugins: \[[^\]]*notices\.plugin\]/);
-  assert.match(repo('clients/chrome/package.mjs'), /\['LICENSE', NOTICES_FILE,/);
+  assert.match(repo('clients/chrome/package.mjs'), /\['LICENSE', NOTICES_FILE,[\s\S]*includes\('OpenClaw'\)/);
   assert.match(repo('api/session-container/buildPlugin.mjs'), /plugins: \[[^\]]*notices\.plugin\][\s\S]*notices\.write\(NOTICES_OUT\)/);
   assert.match(repo('api/session-container/Dockerfile'), /^RUN test -s plugins\/THIRD_PARTY_NOTICES$/m);
+});
+
+test('regression: the API is built and its licences are checked before the database is migrated', () => {
+  // regression: the notices were generated by deploy:worker, after db:migrate, so a missing licence left a new schema under the old Worker.
+  const release = repo('.github/workflows/release.yml');
+  const deploy = release.slice(release.indexOf('- name: Migrate and deploy API'));
+  const at = (text) => { const index = deploy.indexOf(text); assert.ok(index > 0, text); return index; };
+  assert.ok(at('npm run build:worker-inputs') < at('npm run db:migrate') && at('npm run db:migrate') < at('wrangler deploy --var'));
+  assert.match(JSON.parse(repo('api/package.json')).scripts['build:worker-inputs'], /gen:container && npm run build:session-plugin$/);
+  const leg = /name: session plugin\n\s+run: npm run build:session-plugin\n\s+filters: (.*)\n/.exec(release);
+  const installed = /filters: >-\n\s+(documents .*)\n\s+(api .*)\n/.exec(release.slice(release.indexOf('  deploy-api:')));
+  assert.deepEqual(leg[1].split(' ').sort(), `${installed[1]} ${installed[2]}`.split(' ').sort());
+});
+
+test('regression: the webview writes the notices of its page and workers, and a change to them rebuilds it', () => {
+  // regression: the VSIX notices left out media/webview, which bundles React, three and mermaid.
+  const config = repo('clients/vscode/webview/vite.config.ts');
+  assert.match(config, /writeNotices\(notices, path\.join\(OUT_DIR, NOTICES_FILE\)\), buildInputsStamp\(/);
+  assert.match(config, /worker: .*collectInputs\(notices\.addMetafile\)\]/);
+  assert.match(repo('.github/workflows/release.yml'), /archive\.read\('extension\/media\/webview\/THIRD_PARTY_NOTICES'\)/);
+  const listed = [.../NOTICE_MODULES = \[([^\]]*)\]/.exec(repo('clients/vscode/webview/buildInputs.mjs'))[1].matchAll(/'([^']+)'/g)].map(([, name]) => name);
+  const reached = new Set(['bundleNotices.mjs', 'rollupInputs.mjs']);
+  for (const name of reached) for (const [, next] of repo(`scripts/lib/${name}`).matchAll(/from '\.\/([\w.]+)'/g)) reached.add(next);
+  assert.deepEqual(listed, [...reached].sort());
+});
+
+test('regression: a source an installed package does not publish counts as that package', () => {
+  // regression: brain-embedded's map names @babel/parser/src, which only Babel's repository has, and every build of it stopped.
+  put('packages/parsed/package.json', { name: '@seanhogg/parsed' });
+  put('packages/parsed/dist/index.js', '');
+  put('packages/parsed/dist/index.js.map', { sources: ['../../../node_modules/deep/src/a.ts', '../../../node_modules/deep/src/b.ts', '../../../node_modules/@babel/babel-helper-x/src/c.ts'] });
+  assert.ok(noticedPackages(run(['packages/parsed/dist/index.js'])).has('deep'));
+});
+
+test('regression: esbuild-wasm brings the licence of Go, also when one of our packages holds it', () => {
+  // regression: its LICENSE.md is esbuild's own, and nothing named Go's wasm_exec.js or Node's parseArgs.
+  library('node_modules/esbuild-wasm', 'esbuild-wasm', '0.24.2');
+  assert.match(run(['node_modules/esbuild-wasm/index.js']), /^Go 1\.23\.1\n-+\n[^]*Copyright \(c\) 2009 The Go Authors/m);
+  const dir = 'node_modules/@seanhogg/builderforce-webcontainers';
+  put(`${dir}/package.json`, { name: '@seanhogg/builderforce-webcontainers', version: '2026.11.73' });
+  for (const file of ['index.js', 'src/database/valkey/vendor/LICENSE-vado', 'src/database/valkey/vendor/NOTICE-vado', 'src/database/valkey/vendor/LICENSE-valkey']) put(`${dir}/${file}`, 'text');
+  const names = noticedPackages(run([`${dir}/index.js`]));
+  for (const name of ['esbuild-wasm', 'Go', 'Node.js']) assert.ok(names.has(name), name);
+});
+
+test('regression: a package that is only inside another one is named by the table, for the version it was read in', () => {
+  // regression: mermaid's parser carries langium and chevrotain, which nobody installs, and Rovr's build stopped.
+  library('node_modules/@mermaid-js/parser', '@mermaid-js/parser', '1.2.1', { 'index.js.map': { sources: ['../../../node_modules/langium/lib/a.js'] } });
+  const names = noticedPackages(run(['node_modules/@mermaid-js/parser/index.js']));
+  for (const name of ['langium', 'chevrotain', 'vscode-uri', 'path-browserify']) assert.ok(names.has(name), name);
+  library('node_modules/@mermaid-js/parser', '@mermaid-js/parser', '9.9.9');
+  assert.throws(() => run(['node_modules/@mermaid-js/parser/index.js']), (error) => /says what 1\.2\.0 and 1\.2\.1 carries inside: look again/.test(error.message) && /langium is inside @mermaid-js\/parser but not installed/.test(error.message));
+});
+
+test('regression: a package in a folder of another one brings its licence, and stops the build when it declares one without a text', () => {
+  // regression: next/dist/compiled/react is React with its own LICENSE, and only next was named.
+  library('node_modules/outer', 'outer', '5.0.0', { 'compiled/inner/lib/a.js': '', 'esm/package.json': { type: 'module' }, 'esm/a.js': '', 'compiled/bare/b.js': '' });
+  put('node_modules/outer/compiled/inner/package.json', { name: 'inner', license: 'MIT' });
+  put('node_modules/outer/compiled/inner/LICENSE', 'MIT, Copyright Inner');
+  assert.match(run(['node_modules/outer/compiled/inner/lib/a.js', 'node_modules/outer/esm/a.js']), /^inner: https:\/\/www\.npmjs\.com\/package\/outer\n {2}Inside outer 5\.0\.0\.\n\nMIT, Copyright Inner$/m);
+  put('node_modules/outer/compiled/bare/package.json', { name: 'bare-inner', license: 'MIT' });
+  assert.throws(() => run(['node_modules/outer/compiled/bare/b.js']), /bare-inner, inside outer 5\.0\.0, declares MIT and carries no licence file/);
 });

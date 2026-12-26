@@ -29,9 +29,8 @@ import {
 } from './types';
 import {
   runCatalogProbe,
-  type ModelProbeResult,
   type ProbeOutcome,
-  type VendorHealthStatus,
+  type VendorProbeResult,
 } from '../vendorHealthProbe';
 
 /** The image vendors probed by the daily health cron — every registered vendor,
@@ -44,18 +43,9 @@ export function imageProbeVendorLabel(vendor: ImageVendorId): string {
   return `image:${vendor}`;
 }
 
-/** Probe-result shape — structurally identical to the chat `VendorProbeResult`
- *  so `persistProbe(db, result, 'cron')` accepts it unchanged. `vendor` is the
- *  `image:<vendor>` label (a plain string column value at the DB layer). */
-export interface ImageVendorProbeResult {
-  vendor: string;
-  status: VendorHealthStatus;
-  probedCount: number;
-  okCount: number;
-  failedCount: number;
-  latencyMs: number;
-  models: ModelProbeResult[];
-}
+/** The chat probe's result, whose `vendor` is the `image:<vendor>` label (a plain string column
+ *  value at the DB layer), so `persistProbe(db, result, 'cron')` accepts it unchanged. */
+export type ImageVendorProbeResult = VendorProbeResult<string>;
 
 // Must DESCRIBE an image. Gemini's image models answer a non-visual prompt such as
 // 'ping' with `finishReason=NO_IMAGE`, so the probe marked Gemini `down` in every
@@ -71,13 +61,9 @@ export async function probeImageVendor(
   vendor: ImageVendorId,
 ): Promise<ImageVendorProbeResult> {
   const mod = getImageModule(vendor);
-  const label = imageProbeVendorLabel(vendor);
-
-  if (!mod.apiKeyFrom(env)) {
-    return { vendor: label, status: 'unconfigured', probedCount: 0, okCount: 0, failedCount: 0, latencyMs: 0, models: [] };
-  }
-
-  const { models, okCount, failedCount, latencyMs, status } = await runCatalogProbe(
+  return runCatalogProbe(
+    imageProbeVendorLabel(vendor),
+    Boolean(mod.apiKeyFrom(env)),
     mod.catalog,
     async (entry): Promise<ProbeOutcome> => {
       const apiKey = mod.apiKeyFrom(env);
@@ -88,8 +74,6 @@ export async function probeImageVendor(
       return usable ? { ok: true, status: 200 } : { ok: false, status: 502, error: 'no image in response' };
     },
   );
-
-  return { vendor: label, status, probedCount: models.length, okCount, failedCount, latencyMs, models };
 }
 
 /** Probe every registered image vendor in parallel — used by the daily cron. */

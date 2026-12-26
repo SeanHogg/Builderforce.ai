@@ -9,10 +9,10 @@ import { needsMessageShapeSanitizing, sanitizeMessageShape, type ChatMessageLike
 import { repairToolCallArguments } from '../../toolCallArguments';
 import { createSseFrameParser } from '@builderforce/agent-tools/a2a/sse';
 import { parseSseFrameJson } from '../../sseJsonFrames';
-import { parseOpenAIResponse, type ResponseParser, type VendorCallParams, type VendorCallResult, type VendorEgress, type VendorStreamResult } from './call';
+import { parseOpenAIResponse, type ResponseParser, type VendorCallParams, type VendorCallResult, type VendorStreamResult } from './call';
 import { AUTH_STATUSES, CASCADE_STATUSES, VendorRetryableError, VendorSchemaError } from './errors';
 import { throwWithUpstreamDiagnostic } from './diagnostics';
-import { CAPACITY_LIMIT_MARKER, isCapacityLimitBody, isSchemaComplexityBody, throwClassified4xx } from './classifiers';
+import { capacityLimitError, isCapacityLimitBody, isSchemaComplexityBody, throwClassified4xx } from './classifiers';
 import { fetchWithVendorTimeout } from './transport';
 import { promptCacheKeyEntry, withoutPromptCacheKey } from './promptCacheKey';
 import type { VendorId } from './module';
@@ -85,14 +85,19 @@ export function buildOpenAIChatBody(params: VendorCallParams, opts?: OpenAIChatB
 /** The per-call fields a vendor module hands to the transport untouched. */
 type ChatCallPassthrough = Pick<VendorCallParams, 'title' | 'timeoutMs' | 'signal' | 'egress' | 'observeHeaders'>;
 
-/** One OpenAI-shaped chat request, streamed or not. */
-export interface ChatCallArgs extends ChatCallPassthrough {
-  vendorId: VendorId;
+/** What every vendor request names, whichever surface sends it. */
+interface VendorRequestArgs {
+  vendorId: string;
   endpoint: string;
   apiKey: string;
   model: string;
   body: Record<string, unknown>;
   headers?: Record<string, string>;
+}
+
+/** One OpenAI-shaped chat request, streamed or not. */
+export interface ChatCallArgs extends VendorRequestArgs, ChatCallPassthrough {
+  vendorId: VendorId;
   /** Reads a non-streamed 2xx body. Default: the OpenAI response shape. */
   parseResponse?: ResponseParser;
 }
@@ -134,14 +139,7 @@ function throwStatusLadder(
   if (CASCADE_STATUSES.has(status)) {
     throw new VendorRetryableError(vendorId, model, status, errText.slice(0, 240));
   }
-  if (isCapacityLimitBody(errText)) {
-    throw new VendorRetryableError(
-      vendorId,
-      model,
-      429,
-      `${CAPACITY_LIMIT_MARKER} (upstream ${status}): ${errText.slice(0, 200)}`,
-    );
-  }
+  if (isCapacityLimitBody(errText)) throw capacityLimitError(vendorId, model, status, errText);
   if (AUTH_STATUSES.has(status)) {
     console.error(auth.log, errText.slice(0, 200));
     throw new VendorRetryableError(vendorId, model, status, auth.message);
@@ -163,19 +161,9 @@ function throwStatusLadder(
 // prefixes while collapsing three near-identical transports into one.
 // ---------------------------------------------------------------------------
 
-export interface VendorPostArgs<T> {
-  vendorId: string;
-  endpoint: string;
-  apiKey: string;
-  model: string;
-  body: Record<string, unknown>;
-  headers?: Record<string, string>;
-  timeoutMs?: number;
-  signal?: AbortSignal;
-  /** Alternate origin for this call — see {@link VendorEgress}. */
-  egress?: VendorEgress;
-  /** See `VendorCallParams.observeHeaders`. */
-  observeHeaders?: (headers: Headers) => void;
+/** For the inherited per-call fields (`egress` is an alternate origin for the call) see
+ *  {@link VendorCallParams}. The title is a chat header, so only chat calls carry it. */
+export interface VendorPostArgs<T> extends VendorRequestArgs, Omit<ChatCallPassthrough, 'title'> {
   /** HTTP method. `GET` sends no body (the request is fully described by the
    *  endpoint URL — e.g. Pollinations' prompt-in-path image API). Default `POST`. */
   method?: 'POST' | 'GET';
@@ -314,15 +302,13 @@ export async function executeChatCompletionStream(args: ChatCallArgs): Promise<V
   const [peek, pass] = resp.body.tee();
   const reader = peek.getReader();
   const { value: firstChunk } = await reader.read();
-  reader.cancel().catch((error) => { /* ignore */
-    reportCaughtError(error, { source: 'application/llm/vendors/types/execute.ts', operation: 'executeChatCompletionStream' });
-  });
+  // A leg that will not cancel is reported and otherwise ignored.
+  const reportUncancelled = (error: unknown) => reportCaughtError(error, { source: 'application/llm/vendors/types/execute.ts', operation: 'executeChatCompletionStream' });
+  reader.cancel().catch(reportUncancelled);
   const firstText = firstChunk ? new TextDecoder().decode(firstChunk) : '';
 
   if (isChunkError(firstText)) {
-    await pass.cancel().catch((error) => { /* ignore */
-      reportCaughtError(error, { source: 'application/llm/vendors/types/execute.ts', operation: 'executeChatCompletionStream' });
-    });
+    await pass.cancel().catch(reportUncancelled);
     // Schema-too-complex can also surface as a first-chunk embedded error on the
     // streaming surface — classify it the same way so the cascade tags it
     // `schema` (terminal-eligible) rather than a generic embedded failure.

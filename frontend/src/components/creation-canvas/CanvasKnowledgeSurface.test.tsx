@@ -85,8 +85,11 @@ describe('CanvasKnowledgeSurface', () => {
   it('explains itself and builds no source when the board has no project', () => {
     render(<CanvasKnowledgeSurface projectId={null} onExit={vi.fn()} />);
     expect(mocks.createKnowledgeSource).not.toHaveBeenCalled();
-    expect(screen.getByRole('status').textContent).toContain('creationCanvas.surface.knowledge.noProjectTitle');
-    expect(screen.getByRole('status').textContent).toContain('creationCanvas.surface.knowledge.noProjectBody');
+    // jsdom has no WebGL, so the World's own notice is a second status. The explanation itself is announced once.
+    const explanations = screen.getAllByRole('status').filter((status) => status !== screen.getByTestId('agent-world-nogl'));
+    expect(explanations).toHaveLength(1);
+    expect(explanations[0]!.textContent).toContain('creationCanvas.surface.knowledge.noProjectTitle');
+    expect(explanations[0]!.textContent).toContain('creationCanvas.surface.knowledge.noProjectBody');
     expect(screen.queryByTestId('kg-list')).toBeNull();
   });
 

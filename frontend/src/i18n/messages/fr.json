@@ -2933,7 +2933,8 @@
       "subprocessors": "Sous-traitants ultérieurs",
       "dpa": "Traitement des données",
       "aiTransparency": "Transparence de l’IA",
-      "accessibility": "Accessibilité"
+      "accessibility": "Accessibilité",
+      "thirdParty": "Mentions open source"
     },
     "titles": {
       "compliance": "Centre de confiance et de conformité",
@@ -2942,7 +2943,8 @@
       "subprocessors": "Sous-traitants ultérieurs",
       "dpa": "Avenant relatif au traitement des données client",
       "aiTransparency": "Transparence de l’IA",
-      "accessibility": "Déclaration d’accessibilité"
+      "accessibility": "Déclaration d’accessibilité",
+      "thirdParty": "Mentions open source"
     },
     "center": {
       "eyebrow": "Centre de confiance BuilderForce",
@@ -2957,11 +2959,25 @@
         "subprocessors": "Prestataires, usage des données et garanties de transfert",
         "dpa": "Instructions du client, sécurité et conditions d’audit",
         "aiTransparency": "Comportement des agents, contrôle par l’utilisateur et décisions significatives",
-        "accessibility": "Notre engagement WCAG, retours et aménagements"
+        "accessibility": "Notre engagement WCAG, retours et aménagements",
+        "thirdParty": "Les logiciels open source de notre application web, avec leurs licences"
       }
     },
     "unavailable": "Ce document n'a pas pu être chargé pour le moment. Actualisez la page ou écrivez à privacy@builderforce.ai et nous vous en enverrons une copie.",
-    "metaDescription": "Consultez la version publiée actuelle du document {document} de Builderforce.ai."
+    "metaDescription": "Consultez la version publiée actuelle du document {document} de Builderforce.ai.",
+    "thirdParty": {
+      "intro": "BuilderForce est construit avec des logiciels open source. Ces fichiers contiennent les mentions de copyright et les textes de licence des éléments présents dans notre application web.",
+      "packages": {
+        "title": "Paquets de l’application web",
+        "body": "Chaque paquet npm du code que votre navigateur télécharge, avec sa version et le texte de sa licence.",
+        "link": "Lire les mentions des paquets"
+      },
+      "ported": {
+        "title": "Code repris d’autres projets",
+        "body": "Les fichiers de notre propre code source repris du projet OpenClaw, avec sa licence MIT.",
+        "link": "Lire la mention du code repris"
+      }
+    }
   },
   "llmUsage": {
     "providerStatus": "État du fournisseur LLM",
@@ -23210,7 +23226,8 @@
     "colLearn": "Apprendre",
     "cookies": "Cookies",
     "subprocessors": "Sous-traitants",
-    "accessibility": "Accessibilité"
+    "accessibility": "Accessibilité",
+    "thirdParty": "Mentions open source"
   },
   "beta": {
     "crumb": "Mise à jour produit",

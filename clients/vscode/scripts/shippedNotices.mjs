@@ -4,8 +4,9 @@
  */
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
+import { vendoredNotices } from "../../../scripts/lib/bfiNotices.mjs";
 import { bundleNotices } from "../../../scripts/lib/bundleNotices.mjs";
-import { grammarNotices, WASMS_PACKAGE } from "../../../scripts/lib/grammarNotices.mjs";
+import { addGrammars } from "../../../scripts/lib/grammarNotices.mjs";
 import { installedWithoutLicence } from "../../../scripts/lib/packageNotices.mjs";
 
 /** The analyzers' native bindings: built from the repository of the package beside them, and published without its licence. */
@@ -13,18 +14,19 @@ const BINDINGS = { "@oxc-parser/": "oxc-parser", "@oxc-resolver/": "oxc-resolver
 
 /** @param {{ repoRoot: string }} options */
 export function shippedNotices({ repoRoot }) {
-  const engine = "out/bfi/THIRD_PARTY_NOTICES";
-  const notices = bundleNotices({ product: "The BuilderForce extension", repoRoot, elsewhere: { "@seanhogg/bfi-web": engine, "@seanhogg/bfi-node": engine } });
+  // One file for every addon, or one per platform (`copyBfiNotices`).
+  const native = "the THIRD_PARTY_NOTICES files in out/bfi-node";
+  const nativeDir = path.join(repoRoot, "packages/bfi-node");
+  const notices = bundleNotices({ product: "The BuilderForce extension", repoRoot, elsewhere: { "@seanhogg/bfi-web": "out/bfi/THIRD_PARTY_NOTICES", "@seanhogg/bfi-node": native } });
   return {
     ...notices,
     /** `build` with the collector added to its plugins. */
     watched: (build) => ({ ...build, plugins: [...(build.plugins ?? []), notices.plugin] }),
     /** The grammar files copied from where they are installed. */
-    addGrammars(files, codePackage) {
-      const packaged = files.find((file) => file.replaceAll("\\", "/").includes(`/${WASMS_PACKAGE}/`));
-      const manifest = packaged ? JSON.parse(readFileSync(path.join(path.dirname(packaged), "..", "package.json"), "utf8")) : null;
-      if (packaged) notices.addCopied(packaged);
-      notices.add(grammarNotices(files.map((file) => path.basename(file)), { codePackage, wasmsVersion: manifest?.version }));
+    addGrammars: (files, codePackage) => addGrammars(notices, files, codePackage),
+    /** A Rust binary of the inference repository: its crates are listed with the native engine's (`(bf-teach-helper)`). */
+    addTeachHelper() {
+      for (const file of vendoredNotices(nativeDir)) notices.addElsewhere({ name: "bf-teach-helper", file: native, source: path.join(nativeDir, file) });
     },
     /** Its packages ship whole, each with its own licence file; the ones without are named here. */
     addAnalyzers(nodeModules) {

@@ -47,4 +47,7 @@ next-env.d.ts
 # scripts/publish-manifest-schema.mjs (prebuild/dev) from the pinned runtime — never committed.
 /public/schema/
 
+# The licences of the packages in the browser build, written by scripts/webNotices.mjs — never committed.
+/public/THIRD_PARTY_PACKAGES.txt
+
 /public/runtime-assets/torch-extension.js

@@ -35,8 +35,9 @@ export interface ModelProbeResult {
   error?: string;
 }
 
-export interface VendorProbeResult {
-  vendor: VendorId;
+/** One vendor's probe. `V` is the vendor's id, or the image probe's `image:<vendor>` label. */
+export interface VendorProbeResult<V extends string = VendorId> {
+  vendor: V;
   status: VendorHealthStatus;
   probedCount: number;
   okCount: number;
@@ -85,24 +86,21 @@ export interface ProbeOutcome {
   error?: string;
 }
 
-/** Aggregate a catalog probe: run `probeOne` for every model (in parallel),
+/** Probe one vendor's catalog: run `probeOne` for every model (in parallel),
  *  timing + classifying each (a thrown `VendorRetryableError`/`VendorFatalError`
  *  → its `.status`; any other throw → status 0), then roll the results up into
- *  the ok/down/degraded/unconfigured status ladder. Shared verbatim by the chat
+ *  the ok/down/degraded/unconfigured status ladder. A vendor whose key is not bound
+ *  is `unconfigured` and nothing is called. Shared verbatim by the chat
  *  and image health probes — only `probeOne` (the per-model `mod.call` vs
  *  `mod.generate` + the "usable result" test) differs per surface. */
-export async function runCatalogProbe<M extends { id: string }>(
+export async function runCatalogProbe<V extends string, M extends { id: string }>(
+  vendor: V,
+  keyBound: boolean,
   catalog: ReadonlyArray<M>,
   probeOne: (entry: M) => Promise<ProbeOutcome>,
-): Promise<{
-  models: ModelProbeResult[];
-  okCount: number;
-  failedCount: number;
-  latencyMs: number;
-  status: VendorHealthStatus;
-}> {
+): Promise<VendorProbeResult<V>> {
   const models = await Promise.all(
-    catalog.map(async (entry): Promise<ModelProbeResult> => {
+    (keyBound ? catalog : []).map(async (entry): Promise<ModelProbeResult> => {
       const t0 = Date.now();
       try {
         const r = await probeOne(entry);
@@ -128,26 +126,15 @@ export async function runCatalogProbe<M extends { id: string }>(
   else if (failedCount === 0)     status = 'ok';
   else                            status = 'degraded';
 
-  return { models, okCount, failedCount, latencyMs, status };
+  return { vendor, status, probedCount: models.length, okCount, failedCount, latencyMs, models };
 }
 
 /** Probe every model in a vendor's catalog in parallel. */
 export async function probeVendor(env: VendorEnv, vendor: VendorId): Promise<VendorProbeResult> {
   const mod = getModule(vendor);
-
-  if (!vendorKeyBound(env, vendor)) {
-    return {
-      vendor,
-      status: 'unconfigured',
-      probedCount: 0,
-      okCount: 0,
-      failedCount: 0,
-      latencyMs: 0,
-      models: [],
-    };
-  }
-
-  const { models, okCount, failedCount, latencyMs, status } = await runCatalogProbe(
+  return runCatalogProbe(
+    vendor,
+    vendorKeyBound(env, vendor),
     mod.catalog,
     async (entry): Promise<ProbeOutcome> => {
       const apiKey = mod.apiKeyFrom(env);
@@ -167,16 +154,6 @@ export async function probeVendor(env: VendorEnv, vendor: VendorId): Promise<Ven
       return { ok: true, status: 200 };
     },
   );
-
-  return {
-    vendor,
-    status,
-    probedCount: models.length,
-    okCount,
-    failedCount,
-    latencyMs,
-    models,
-  };
 }
 
 /** Probe every registered vendor in parallel — used by the vendor-health operation. */

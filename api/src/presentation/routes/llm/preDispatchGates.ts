@@ -25,9 +25,10 @@ import {
 } from '../../../application/shared/idempotentReplay';
 import { enforceTokenCaps, type TokenCapUsage } from './gatewayGuards';
 import { gatePremiumSelection, gateStrictPin, replayIdempotentRequest } from './chatCompletionGates';
-import { creditGateDeps, gateCredits, holdCreditsForCall } from './creditGate';
+import { creditGateDeps, gateCredits, holdCreditsForCall, releaseHoldInBackground } from './creditGate';
+import { completionPoolAccess, poolProduct } from './completionPoolAccess';
 import type { ApiCallRecord } from '../../../application/apiWallet/apiCallPricing';
-import { apiGateDeps, gateApiWallet, isApiBilled } from './apiWalletGate';
+import { apiGateDeps, gateApiWallet, isApiBilled, releaseApiHoldInBackground } from './apiWalletGate';
 import type { TenantAccess } from './access';
 
 /** The request's Idempotency-Key — null when absent — or the 400 for a malformed one. */
@@ -85,6 +86,40 @@ export interface PreDispatchPassed {
   apiCall: ApiCallRecord | null;
 }
 
+/** What the gates decided about who funds this call, as both completion routes carry it on. */
+export function callFunding(c: Context<HonoEnv>, access: TenantAccess, { creditPolicy, creditHoldId, apiCall }: PreDispatchPassed) {
+  // An API-wallet call or an unmetered caller is served from the funded pool whatever the
+  // account's plan; product, isPro and the pool all read this ONE access (`completionPoolAccess`).
+  const poolAccess = completionPoolAccess(access, { apiBilled: apiCall != null, unmetered: creditPolicy.unmetered });
+  return {
+    poolAccess,
+    isPro: poolProduct(poolAccess).isPro,
+    // How the gateway routed + metered this call — what the usage row alone cannot say.
+    creditRoute: { freeRoute: creditPolicy.autoOnly, unmetered: creditPolicy.unmetered },
+    // A hold the call placed is given back whenever no usage row will settle it.
+    releaseHold: (): void => {
+      releaseHoldInBackground(c, access.tenantId, creditHoldId);
+      releaseApiHoldInBackground(c, access.tenantId, apiCall?.holdId);
+    },
+  };
+}
+
+/**
+ * The answer an Idempotency-Key already has, or the store and fingerprint this call's answer is kept with.
+ * A streamed answer is not storable, and an un-replayable retry must still meet the
+ * usage-log 409 guard, so this uses the middleware's store PORT and policy directly.
+ */
+async function replayGate(
+  c: Context<HonoEnv>, access: TenantAccess, idempotencyKey: string | null,
+): Promise<{ blocked: Response } | Pick<PreDispatchPassed, 'idempotencyStore' | 'idempotencyFingerprint'>> {
+  const idempotencyStore = createCacheIdempotencyStore(c.env);
+  const idempotencyFingerprint = requestFingerprint(c.req.method, c.req.path);
+  const replayed = idempotencyKey
+    ? await replayIdempotentRequest(c, access.tenantId, idempotencyKey, idempotencyStore, idempotencyFingerprint)
+    : null;
+  return replayed ? { blocked: replayed } : { idempotencyStore, idempotencyFingerprint };
+}
+
 /**
  * The gate sequence of an API-key call (the `api_usd` wallet funds it): the wallet gate replaces
  * strict-pin entitlement, premium selection and the credit gate; the per-request idempotency
@@ -96,13 +131,9 @@ async function runApiPreDispatchGates(
   body: ChatCompletionRequest,
   opts: { byoVendors: ReadonlySet<string>; idempotencyKey: string | null },
 ): Promise<{ blocked: Response } | PreDispatchPassed> {
-  const idempotencyStore = createCacheIdempotencyStore(c.env);
-  const idempotencyFingerprint = requestFingerprint(c.req.method, c.req.path);
   // Replay BEFORE the hold: a replayed answer must not set aside the wallet for a call it never makes.
-  if (opts.idempotencyKey) {
-    const replayed = await replayIdempotentRequest(c, access.tenantId, opts.idempotencyKey, idempotencyStore, idempotencyFingerprint);
-    if (replayed) return { blocked: replayed };
-  }
+  const replay = await replayGate(c, access, opts.idempotencyKey);
+  if ('blocked' in replay) return replay;
   const deps = apiGateDeps(c);
   const api = await gateApiWallet(c, access, body, { byoVendors: opts.byoVendors }, deps);
   if ('blocked' in api) return api;
@@ -110,8 +141,7 @@ async function runApiPreDispatchGates(
     premiumSelected: false,
     pinnedModel: api.pinnedModel,
     caps: { usageToday: 0, planDailyLimit: 0 },
-    idempotencyStore,
-    idempotencyFingerprint,
+    ...replay,
     creditPolicy: api.policy,
     creditHoldId: null,
     apiCall: api.apiCall,
@@ -151,17 +181,11 @@ export async function runPreDispatchGates(
   const caps = await enforceTokenCaps(c, access);
   if ('blocked' in caps) return caps;
 
-  // A streamed answer is not storable, and an un-replayable retry must still meet the
-  // usage-log 409 guard, so this uses the middleware's store PORT and policy directly.
-  const idempotencyStore = createCacheIdempotencyStore(c.env);
-  const idempotencyFingerprint = requestFingerprint(c.req.method, c.req.path);
-  if (opts.idempotencyKey) {
-    const replayed = await replayIdempotentRequest(c, access.tenantId, opts.idempotencyKey, idempotencyStore, idempotencyFingerprint);
-    if (replayed) return { blocked: replayed };
-  }
+  const replay = await replayGate(c, access, opts.idempotencyKey);
+  if ('blocked' in replay) return replay;
 
   clampMaxTokens(access, body);
   const hold = await holdCreditsForCall(access, body, { ...credit, pinnedModel: premiumGate.pinnedModel }, deps);
   if ('blocked' in hold) return hold;
-  return { ...premiumGate, caps, idempotencyStore, idempotencyFingerprint, creditPolicy: credit.policy, creditHoldId: hold.creditHoldId, apiCall: null };
+  return { ...premiumGate, caps, ...replay, creditPolicy: credit.policy, creditHoldId: hold.creditHoldId, apiCall: null };
 }

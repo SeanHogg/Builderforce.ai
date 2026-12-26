@@ -3,6 +3,7 @@
  * generated default), project-creation provisioning, and the merge bookkeeping row bump.
  */
 import { and, eq, sql } from 'drizzle-orm';
+import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { EvermindLM, EvermindModelPackage, BPETokenizer } from '@seanhogg/builderforce-memory-engine';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { projectEvermind } from '../../../infrastructure/database/schema';
@@ -28,6 +29,26 @@ async function registerLiveVersion(env: Env, db: Db, tenantId: number, projectId
   } catch (error) {
     reportCaughtError(error, { source: 'application/llm/projectEvermind/seeding.ts', operation: 'registerLiveVersion', context: { tenantId, projectId, version } });
   }
+}
+
+/**
+ * Move a project's head FORWARD to `version`, with `set` beside it. The row that moved, or undefined
+ * when there is none below `version`: a concurrent merge that already advanced past us wins rather
+ * than being rolled back.
+ */
+async function advanceHead(
+  db: Db, tenantId: number, projectId: number, version: number, set: PgUpdateSetSource<typeof projectEvermind>,
+): Promise<{ id: string; name: string } | undefined> {
+  const [advanced] = await db
+    .update(projectEvermind)
+    .set({ ...set, version, updatedAt: new Date() })
+    .where(and(
+      eq(projectEvermind.tenantId, tenantId),
+      eq(projectEvermind.projectId, projectId),
+      sql`${projectEvermind.version} < ${version}`,
+    ))
+    .returning({ id: projectEvermind.id, name: projectEvermind.name });
+  return advanced;
 }
 
 /** Minimal R2 slice we use for writing model versions (keeps this mockable). */
@@ -86,16 +107,7 @@ export async function seedProjectEvermind(
   // Advance an existing version-0 row to 1; if none exists, insert. The insert's
   // onConflictDoNothing covers a concurrent seeder that won the race (its bytes
   // are identical-shaped base weights, so either winner is correct).
-  const advanced = await db
-    .update(projectEvermind)
-    .set({ version: 1, name, updatedAt: new Date() })
-    .where(and(
-      eq(projectEvermind.tenantId, tenantId),
-      eq(projectEvermind.projectId, projectId),
-      eq(projectEvermind.version, 0),
-    ))
-    .returning({ id: projectEvermind.id });
-  if (advanced.length === 0) {
+  if (!await advanceHead(db, tenantId, projectId, 1, { name })) {
     await db
       .insert(projectEvermind)
       .values({ tenantId, projectId, name, version: 1, mode: 'connected', contributions: 0 })
@@ -142,29 +154,17 @@ export async function reseedProjectEvermind(
   const nextVersion = existing.version + 1;
   await putProjectEvermindVersion(store, tenantId, projectId, nextVersion, params.modelBlob, params.tokenizer);
 
-  const advanced = await db
-    .update(projectEvermind)
-    .set({
-      version: nextVersion,
-      ...(params.name?.trim() ? { name: params.name.trim() } : {}),
-      // A replaced base has proven nothing yet — it must re-earn the right to serve.
-      inferenceEnabled: false,
-      serveFailureStreak: 0,
-      quarantinedAt: null,
-      quarantineReason: null,
-      updatedAt: new Date(),
-    })
-    .where(and(
-      eq(projectEvermind.tenantId, tenantId),
-      eq(projectEvermind.projectId, projectId),
-      // Forward-only, same guard as a merge: a concurrent merge that already advanced
-      // past us wins rather than being rolled back.
-      sql`${projectEvermind.version} < ${nextVersion}`,
-    ))
-    .returning({ id: projectEvermind.id });
+  const advanced = await advanceHead(db, tenantId, projectId, nextVersion, {
+    ...(params.name?.trim() ? { name: params.name.trim() } : {}),
+    // A replaced base has proven nothing yet — it must re-earn the right to serve.
+    inferenceEnabled: false,
+    serveFailureStreak: 0,
+    quarantinedAt: null,
+    quarantineReason: null,
+  });
 
   await invalidateProjectEvermindHead(env, tenantId, projectId);
-  if (advanced.length > 0) await registerLiveVersion(env, db, tenantId, projectId, nextVersion, params.name?.trim() || existing.name);
+  if (advanced) await registerLiveVersion(env, db, tenantId, projectId, nextVersion, params.name?.trim() || existing.name);
   return getProjectEvermindHead(env, db, tenantId, projectId);
 }
 
@@ -270,22 +270,11 @@ export async function recordProjectEvermindMerge(
   newVersion: number,
   mergedCount: number,
 ): Promise<void> {
-  const advanced = await db
-    .update(projectEvermind)
-    .set({
-      version: newVersion,
-      contributions: sql`${projectEvermind.contributions} + ${mergedCount}`,
-      lastLearnedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(and(
-      eq(projectEvermind.tenantId, tenantId),
-      eq(projectEvermind.projectId, projectId),
-      // forward-only: ignore a stale merge that races behind a newer head
-      sql`${projectEvermind.version} < ${newVersion}`,
-    ))
-    .returning({ id: projectEvermind.id, name: projectEvermind.name });
+  const advanced = await advanceHead(db, tenantId, projectId, newVersion, {
+    contributions: sql`${projectEvermind.contributions} + ${mergedCount}`,
+    lastLearnedAt: new Date(),
+  });
   await invalidateProjectEvermindHead(env, tenantId, projectId);
   // A stale merge advanced nothing, so it registers nothing.
-  if (advanced.length > 0) await registerLiveVersion(env, db, tenantId, projectId, newVersion, advanced[0]!.name);
+  if (advanced) await registerLiveVersion(env, db, tenantId, projectId, newVersion, advanced.name);
 }

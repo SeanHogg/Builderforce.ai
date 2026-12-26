@@ -49,7 +49,7 @@ export function missingBfiAddons({ from, target }) {
 export function copyBfiAddons({ from, to, target, withFace = false, packaging }) {
   const missing = packaging === undefined ? [] : missingBfiAddons({ from, target });
   if (missing.length) {
-    const problem = `${from} lacks ${missing.join(', ')}, which its SOURCE.json lists: the package would run the slower wasm engine. Restore it from git, or run scripts/vendor-bfi-node.mjs.`;
+    const problem = `${from} lacks ${missing.join(', ')}, which its SOURCE.json lists: the package would run the slower wasm engine. Restore it from git, or run scripts/vendor-bfi-node.mjs --run <id>.`;
     if (packaging) throw new Error(problem);
     console.warn(`[bfi-node] ${problem}`);
   }

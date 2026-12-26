@@ -49,11 +49,9 @@ import { recordUndispatchedAnswer } from '../../../application/llm/tenantProxy';
 import { isUndispatchedOutcome } from '../../../application/llm/deterministic/deterministicCompletion';
 import { resolveUsageSurface, resolveWorkHints } from './gatewayGuards';
 import { mountResponsesRoutes } from './responsesRoutes';
-import { readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
-import { completionPoolAccess, poolProduct, servedProduct } from './completionPoolAccess';
+import { callFunding, readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
+import { servedProduct } from './completionPoolAccess';
 import { proxyCompletionOptions } from './proxyCompletionOptions';
-import { releaseHoldInBackground } from './creditGate';
-import { releaseApiHoldInBackground } from './apiWalletGate';
 import { apiOutcomeOfStatus } from '../../../application/apiWallet/apiCallPricing';
 import { creditsChargedOfResult, CREDITS_CHARGED_HEADER } from './chatCompletionResponse';
 import { anthropicErrorBody, toAnthropicErrorResponse } from './anthropicErrors';
@@ -138,19 +136,10 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
     if ('blocked' in gates) return toAnthropicErrorResponse(gates.blocked);
     const { premiumSelected, pinnedModel, creditHoldId, creditPolicy, apiCall } = gates;
-    // An API-wallet call or an unmetered caller is served from the funded pool whatever the
-    // account's plan; product, isPro and the pool all read this ONE access (`completionPoolAccess`).
-    const poolAccess = completionPoolAccess(access, { apiBilled: apiCall != null, unmetered: creditPolicy.unmetered });
-    const { isPro } = poolProduct(poolAccess);
+    // `creditRoute` is a pool call's; a BYO passthrough is never an Auto route.
+    const { poolAccess, isPro, creditRoute, releaseHold } = callFunding(c, access, gates);
     // The pool's product for a turn our pool served; the plan's for one the tenant's own account served.
     const productFor = (byoFunded: boolean) => servedProduct(access, poolAccess, byoFunded);
-    // How the gateway routed + metered a pool call; a BYO passthrough is never an Auto route.
-    const creditRoute = { freeRoute: creditPolicy.autoOnly, unmetered: creditPolicy.unmetered };
-    // A hold the call placed is given back whenever no usage row will settle it.
-    const releaseHold = (): void => {
-      releaseHoldInBackground(c, access.tenantId, creditHoldId);
-      releaseApiHoldInBackground(c, access.tenantId, apiCall?.holdId);
-    };
     // A clamped ceiling must reach the passthrough body too, not only the translated one.
     if (typeof parsed.max_tokens === 'number' && body.max_tokens !== undefined && body.max_tokens < parsed.max_tokens) {
       parsed.max_tokens = body.max_tokens;

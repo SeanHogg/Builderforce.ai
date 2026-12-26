@@ -24,11 +24,10 @@
 import type { Context } from 'hono';
 import type { Env, HonoEnv } from '../../../env';
 import { getClientIp } from '../../middleware/requestClaims';
-import { RequestValidationError } from '../../../domain/shared/errors';
 import { sha256Hex } from '../../../domain/shared/hash';
 import { GUEST_CHAT_LIMITS } from '../../../domain/tenant/guestLimits';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
-import { ChatCompletionBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
+import { readChatBody } from './chatBody';
 import {
   newTraceId,
   estimateRequestTokens,
@@ -56,6 +55,12 @@ async function guestTurnFingerprint(messages: ChatCompletionRequest['messages'],
   return sha256Hex(stableInput);
 }
 
+const DEVICE_LIMIT_REACHED = 'This device has reached its free guest limit for today. Sign up free to keep going.';
+
+/** The 429 of a spent guest allowance. `terminal` so the client stops. */
+const guestLimitReached = (c: Context<HonoEnv>, reason: string | null | undefined, limit: number, error: string): Response =>
+  c.json({ error, code: 'guest_limit_reached', reason, limit, terminal: true }, 429);
+
 export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
   if (!guestBrainEnabled(c.env)) {
     return c.json({ error: 'Guest chat is disabled.', code: 'guest_brain_disabled' }, 503);
@@ -68,14 +73,8 @@ export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
   }
   const { visitorId, roomCode } = identity;
 
-  const parsed = await parseGatewayBody(c, ChatCompletionBody);
-  if (parsed instanceof RequestValidationError) {
-    return c.json(gatewayRefusalBody(parsed, 'messages array is required', 'messages'), 400);
-  }
-  if (!parsed.messages || parsed.messages.length === 0) {
-    return c.json({ error: 'messages array is required' }, 400);
-  }
-  const body: ChatCompletionRequest = { ...parsed, messages: parsed.messages };
+  const body = await readChatBody(c);
+  if (body instanceof Response) return body;
 
   const ip = getClientIp(c);
   const guest = new GuestChatService(requestDb(c));
@@ -95,13 +94,7 @@ export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
   // or the DO binding is gone) degrades to the solo path rather than blocking.
   const roomTurn = roomCode ? await guestRoomTurn(c.env as Env, roomCode, turnId, false) : null;
   if (roomTurn && !roomTurn.allowed) {
-    return c.json({
-      error: `This shared session has used its ${roomTurn.limit} free messages for today. Sign up free to keep going.`,
-      code: 'guest_limit_reached',
-      reason: 'room',
-      limit: roomTurn.limit,
-      terminal: true,
-    }, 429);
+    return guestLimitReached(c, 'room', roomTurn.limit, `This shared session has used its ${roomTurn.limit} free messages for today. Sign up free to keep going.`);
   }
 
   const cap = await guest.checkCap(c.env as Env, visitorId, ip, turnId, turnFingerprint);
@@ -109,15 +102,9 @@ export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
     // 429 (not 402) — a guest has no plan to upgrade, so this must NOT trip the
     // paid-plan upgrade modal. The UI shows a "sign up free to keep going" wall,
     // keyed off code `guest_limit_reached`. `terminal` so the client stops.
-    return c.json({
-      error: cap.reason === 'ip'
-        ? 'This device has reached its free guest limit for today. Sign up free to keep going.'
-        : `You've used your ${cap.limit} free guest messages for today. Sign up free to keep going.`,
-      code: 'guest_limit_reached',
-      reason: cap.reason,
-      limit: cap.limit,
-      terminal: true,
-    }, 429);
+    return guestLimitReached(c, cap.reason, cap.limit, cap.reason === 'ip'
+      ? DEVICE_LIMIT_REACHED
+      : `You've used your ${cap.limit} free guest messages for today. Sign up free to keep going.`);
   }
 
   // The SUBMIT allowance above lets a turn's tool continuations through for free; the
@@ -125,15 +112,9 @@ export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
   // continuation or not — is charged against the daily round-trip ceiling as well.
   const roundTrip = await consumeGuestRoundTrip(c.env as Env, visitorId, ip);
   if (!roundTrip.allowed) {
-    return c.json({
-      error: roundTrip.reason === 'ip'
-        ? 'This device has reached its free guest limit for today. Sign up free to keep going.'
-        : "You have used today's free guest allowance. Sign up free to keep going.",
-      code: 'guest_limit_reached',
-      reason: roundTrip.reason,
-      limit: cap.limit,
-      terminal: true,
-    }, 429);
+    return guestLimitReached(c, roundTrip.reason, cap.limit, roundTrip.reason === 'ip'
+      ? DEVICE_LIMIT_REACHED
+      : "You have used today's free guest allowance. Sign up free to keep going.");
   }
 
   // ── Cost containment: cheapest FREE pool, local-only tools, clamped output

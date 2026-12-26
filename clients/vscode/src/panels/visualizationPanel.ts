@@ -82,7 +82,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     super(ctx, {
       viewType: "builderforce.visualization",
       title: vscode.l10n.t("Agent World"),
-      htmlTitle: "Agent World",
+      htmlTitle: vscode.l10n.t("Agent World"),
       show: { viewColumn: vscode.ViewColumn.Active, preserveFocus: true },
     });
     // The board is the SAME session the chat is working in — the canvas must not fork
@@ -332,7 +332,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
         if (!url) {
           void vscode.window.showInformationMessage(vscode.l10n.t("This commit has no GitHub page for this workspace."));
         } else if (!(await vscode.env.openExternal(vscode.Uri.parse(url)))) {
-          throw new Error("VS Code could not open the GitHub commit page.");
+          throw new Error(vscode.l10n.t("VS Code could not open the GitHub commit page."));
         }
         return true;
       }

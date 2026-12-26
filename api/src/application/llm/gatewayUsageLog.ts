@@ -151,14 +151,9 @@ interface ByoProviderUsage {
   lastUsedAt: unknown;
 }
 
-/**
- * BYO usage for every provider the tenant served calls on over the trailing
- * {@link USAGE_WINDOW_DAYS}, keyed by provider. Advisory: a failed read is an empty
- * map, never a failed list.
- */
-export async function byoUsageByProvider(env: Env, tenantId: number): Promise<Map<string, ByoProviderUsage>> {
-  const db = buildTransactionalDatabase(env);
-  const usageResult = await db.execute(sql`
+/** BYO usage by provider over the trailing {@link USAGE_WINDOW_DAYS}, for all of them or only `provider`. */
+async function readByoUsage(db: ReturnType<typeof buildTransactionalDatabase>, tenantId: number, provider?: string): Promise<Map<string, ByoProviderUsage>> {
+  const usage = await db.execute(sql`
     SELECT byo_provider AS provider,
            ${sql.raw(usageRequestCountSql())} AS requests,
            COALESCE(SUM(total_tokens), 0)::bigint AS tokens,
@@ -166,33 +161,29 @@ export async function byoUsageByProvider(env: Env, tenantId: number): Promise<Ma
     FROM llm_usage_log
     WHERE tenant_id = ${tenantId}
       AND byo = true
-      AND byo_provider IS NOT NULL
+      AND ${provider === undefined ? sql`byo_provider IS NOT NULL` : sql`byo_provider = ${provider}`}
       AND created_at >= NOW() - (${USAGE_WINDOW_DAYS} || ' days')::interval
     GROUP BY byo_provider
-  `).catch(reportedFallback({ rows: [] }, { source: 'application/llm/gatewayUsageLog.ts', operation: 'byoUsageByProvider', context: { tenantId } }));
-  return new Map(
-    (usageResult.rows as Array<Record<string, unknown>>).map((row) => [String(row.provider), {
-      periodDays: USAGE_WINDOW_DAYS,
-      requests: Number(row.requests ?? 0),
-      tokens: Number(row.tokens ?? 0),
-      lastUsedAt: row.last_used_at ?? null,
-    }]),
-  );
+  `);
+  return new Map((usage.rows as Array<Record<string, unknown>>).map((row) => [String(row.provider), {
+    periodDays: USAGE_WINDOW_DAYS,
+    requests: Number(row.requests ?? 0),
+    tokens: Number(row.tokens ?? 0),
+    lastUsedAt: row.last_used_at ?? null,
+  }]));
+}
+
+/**
+ * BYO usage for every provider the tenant served calls on, keyed by provider. Advisory: a
+ * failed read is an empty map, never a failed list.
+ */
+export async function byoUsageByProvider(env: Env, tenantId: number): Promise<Map<string, ByoProviderUsage>> {
+  const db = buildTransactionalDatabase(env);
+  return readByoUsage(db, tenantId).catch(reportedFallback(new Map(), { source: 'application/llm/gatewayUsageLog.ts', operation: 'byoUsageByProvider', context: { tenantId } }));
 }
 
 /** One provider's BYO usage over the last 30 days, for the provider details drawer. */
 export async function byoProviderUsage30d(env: Env, tenantId: number, provider: string): Promise<ByoProviderUsage> {
-  const db = buildTransactionalDatabase(env);
-  const usage = await db.execute(sql`
-    SELECT ${sql.raw(usageRequestCountSql())} AS requests,
-           COALESCE(SUM(total_tokens), 0)::bigint AS tokens,
-           MAX(created_at) AS last_used_at
-    FROM llm_usage_log
-    WHERE tenant_id = ${tenantId}
-      AND byo = true
-      AND byo_provider = ${provider}
-      AND created_at >= NOW() - interval '30 days'
-  `);
-  const row = (usage.rows?.[0] ?? {}) as Record<string, unknown>;
-  return { periodDays: 30, requests: Number(row.requests ?? 0), tokens: Number(row.tokens ?? 0), lastUsedAt: row.last_used_at ?? null };
+  return (await readByoUsage(buildTransactionalDatabase(env), tenantId, provider)).get(provider)
+    ?? { periodDays: USAGE_WINDOW_DAYS, requests: 0, tokens: 0, lastUsedAt: null };
 }

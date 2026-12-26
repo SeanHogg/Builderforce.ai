@@ -21,11 +21,17 @@ function boot() {
   const store = (name: string) => stores.get(name) ?? stores.set(name, new Map()).get(name)!;
   const downloaded: string[] = [];
   let online = true;
+  const missing = new Set<string>();
   const network = vi.fn(async (request: { url: string }) => {
     if (!online) throw new TypeError('Failed to fetch');
     const { pathname } = new URL(request.url);
     if (pathname === '/create/new') return new Response(`new board <script src="${SHARED}"></script><script src="${OWN}"></script>`);
     if (pathname === '/create/local') return new Response(`shell <script src="${SHARED}"></script>`);
+    if (pathname.startsWith('/_next/')) {
+      downloaded.push(pathname);
+      // How the host answers for a chunk it does not have: 200, text/plain.
+      return missing.has(pathname) ? new Response('Not Found') : new Response(`script:${pathname}`, { headers: { 'content-type': 'application/javascript' } });
+    }
     return new Response(`html:${pathname}`);
   });
   const warn = vi.fn();
@@ -35,7 +41,8 @@ function boot() {
       open: async (name: string) => ({
         match: async (r: { url: string } | string) => store(name).get(keyOf(r))?.clone(),
         put: async (r: { url: string } | string, res: Response) => { store(name).set(keyOf(r), res); },
-        addAll: async (paths: string[]) => { for (const path of paths) { if (path.startsWith('/_next/')) downloaded.push(path); store(name).set(keyOf(path), new Response(path)); } },
+        // As the browser does it: any 200 is stored, whatever it holds.
+        addAll: async (paths: string[]) => { for (const path of paths) store(name).set(keyOf(path), await network({ url: keyOf(path) })); },
       }),
       match: async (r: { url: string } | string, o?: { cacheName?: string }) => (o?.cacheName ? store(o.cacheName).get(keyOf(r))?.clone() : undefined),
       keys: async () => [...stores.keys()],
@@ -65,7 +72,8 @@ function boot() {
     network.mockClear();
   };
   const asked = (path: string) => network.mock.calls.filter(([request]) => new URL(request.url).pathname === path).length;
-  return { send, install, downloaded, asked, warn, setOnline: (value: boolean) => { online = value; } };
+  const heldScripts = async () => Promise.all([...stores].filter(([name]) => name.startsWith('bf-static-')).flatMap(([, entries]) => [...entries.values()]).map((held) => held.clone().text()));
+  return { send, install, downloaded, asked, warn, missing, heldScripts, setOnline: (value: boolean) => { online = value; } };
 }
 
 describe('offline service worker: a new board', () => {
@@ -92,6 +100,28 @@ describe('offline service worker: a new board', () => {
     await sw.send('/create');
     await sw.send(`/create/${BOARD}?_rsc=x`, { RSC: '1', 'Next-Router-Prefetch': '1' });
     expect(sw.asked('/create/new')).toBe(0);
+  });
+
+  it('regression: a script the host does not have is not kept as a script, and the page is kept once the script is there', async () => {
+    const sw = boot();
+    await sw.install();
+    sw.missing.add(OWN);
+    await sw.send(`/create/${BOARD}`);
+    expect(await sw.heldScripts()).toEqual([`script:${SHARED}`]);
+    expect(sw.warn).toHaveBeenCalledTimes(1);
+    sw.missing.clear();
+    await sw.send(`/create/${BOARD}`);
+    expect(await sw.heldScripts()).toEqual([`script:${SHARED}`, `script:${OWN}`]);
+    sw.setOnline(false);
+    expect(await (await sw.send('/create/new')).text()).toContain('new board');
+  });
+
+  it.each(['?kit=storefront', '?prompt=a%20shop'])('regression: with no network, /create/new%s opens the kept page', async (query) => {
+    const sw = boot();
+    await sw.install();
+    await sw.send(`/create/${BOARD}`);
+    sw.setOnline(false);
+    expect(await (await sw.send(`/create/new${query}`)).text()).toContain('new board');
   });
 
   it('says so when it could not be kept, and tries again at the next board', async () => {

@@ -1,9 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 // The item table moved into the registry (PRD 21 §11.7.1 caught it as a
 // fifth list of hrefs and labels); the component is now only its renderer.
 import { bottomNavFor as itemsFor } from '@/lib/navGroups';
 
 const hrefs = (items: ReturnType<typeof itemsFor>) => items.map((i) => i.href);
+
+describe('MobileBottomNav at 200% zoom', () => {
+  // A 360px phone is 180px wide there: five items that keep their label's width pushed Sign In past the edge.
+  it('regression: an item takes its share of the bar, and its name wraps inside it', () => {
+    const css = readFileSync(resolve(__dirname, '../app/globals.css'), 'utf8');
+    expect(css.match(/^\.mbn-item \{([^}]*)\}/m)?.[1]).toMatch(/min-width:\s*0/);
+    expect(css.match(/^\.mbn-label \{([^}]*)\}/m)?.[1]).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+});
 
 describe('MobileBottomNav itemsFor (account-type + privilege aware)', () => {
   it('logged-out bar always has 5 items ending in an accented Sign In', () => {
