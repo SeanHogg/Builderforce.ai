@@ -29,7 +29,7 @@ export function CanvasTours() {
   const t = useTranslations('creationCanvas');
   // `prepareTourStep` clears the chrome a step needs out of the way, or opens what it points at.
   const { sectionTour: tour, prepareTourStep: onStepChange } = useCanvasTourRuntime();
-  const { walkthroughRef, walkthroughStops: stops, revealObject: onReveal } = useCanvasActionGroup('files');
+  const { walkthroughRef, walkthroughStops: stops, revealObject: onReveal, endReveal } = useCanvasActionGroup('files');
   const { sessionId: boardId, persistence } = useCanvasSessionFacts();
   const { currentUserId } = useCanvasRoom();
   const { thinking: busy } = useCanvasTurnSlice();
@@ -48,6 +48,7 @@ export function CanvasTours() {
         stops={stops}
         busy={busy}
         onReveal={onReveal}
+        onEnd={endReveal}
       />
       <SectionTour
         phase={tour.phase}

@@ -61,12 +61,12 @@ import { manifestAgentCards } from '@/lib/canvas/manifestAgents';
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 
 /**
- * Everything the board can do, grouped by concern — what `CanvasActionsProvider` publishes (`useCanvasActionGroup`). It is handed NOTHING:
- * the board, the session, the host's entry and what the canvas derives (the runtime slices) are all read from their providers. Each group
+ * Everything the board can do, grouped by concern — what `CanvasActionsProvider` publishes (`useCanvasActionGroup`). It is handed only whether the World is
+ * the stage: the board, the session, the host's entry and what the canvas derives (the runtime slices) are all read from their providers. Each group
  * is the RESULTS of the hooks that build it (spread, so a result is named once, where its hook is read) — the inspector's board and the
  * session action handlers are built by their own providers from these groups. `publishSite` leaves separately: it is the sites context's.
  */
-export function useCanvasSessionActions() {
+export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolean }) {
   const { boardLoaded, cardsEditable, stage, updateNodeData, moveDealFromNode } = useCanvasSync();
   const { lensDef } = useCanvasLensScope();
   // The board, the session and the state both own are read, not carried (`canvasBoardSlices`, `canvasSessionContext`).
@@ -141,7 +141,7 @@ export function useCanvasSessionActions() {
   const publishSite = useSitePublish({ nodes, publishApp: publishing.publishApp, publishWebsite: publishing.publishWebsite, openReleases: shipPanels.openReleasesPanel });
   const creative = useCanvasCreativeGeneration();
   const { exportArtifact } = useCanvasArtifactExport();
-  const files = useCanvasFiles({ exportArtifact });
+  const files = useCanvasFiles({ exportArtifact, worldOnStage });
   const cardActs = useCanvasCardActs();
 
   // Brain's queued object actions, one at a time (select the object, perform the action, drop one whose object has gone).

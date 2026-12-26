@@ -29,6 +29,7 @@ export function CanvasStageRegion({ children }: { children?: ReactNode }) {
   const { phoneViewport } = useCanvasViewSlice();
   const { surface } = useCanvasSurfaceSlice();
   const { brainSurface } = useCanvasActionGroup('brain');
+  const boardSlot = surface === DEFAULT_CANVAS_SURFACE ? objectSlot : null;
   return (
     <CanvasBoardStage>
       {!phoneViewport && surface === 'graph' && <BoardViewControls />}
@@ -40,7 +41,8 @@ export function CanvasStageRegion({ children }: { children?: ReactNode }) {
       <CanvasLoadingSkeleton />
       <CanvasLargeSessionNotice />
       {/* The ONE board: opened from the World it is laid over the object panel's page frame (never mounted a second time). */}
-      <BoardPanelFrame slot={surface === DEFAULT_CANVAS_SURFACE ? objectSlot : null}>
+      <BoardPanelFrame slot={boardSlot}>
+        {boardSlot && <CanvasSelectionToolbar inBoardPanel />}
         <BrainSurfaceProvider value={brainSurface}><CanvasBoardFlow /></BrainSurfaceProvider>
       </BoardPanelFrame>
       <CanvasObjectPanelRegion slot={objectSlot} />

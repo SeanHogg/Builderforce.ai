@@ -1,3 +1,16 @@
+## Resolved 2026-12-26 — Local model messages and Canvas focus
+
+- OWN-G048. Local engine errors use translated messages in web, VS Code and Chrome. The embedded engine keeps the original cause for retry decisions. Runtime packaging checks for missing native addons.
+- OWN-G049. Focus reveals the selected card and keeps keyboard focus on the board when the outline closes. The World toolbar clears the header. The earlier phone navigation fix keeps labels readable at 200% zoom.
+
+## Resolved 2026-12-26 — Access, uploads, models and datasets
+
+- OWN-G019. Role refusals identify the required role across clients.
+- OWN-G020. Multipart upload cleanup handles a completion that succeeded before reporting an error.
+- OWN-G025. The tokenizer handles long runs of letters and whitespace.
+- OWN-G030. Compatibility checks identify unsupported tenant models before download.
+- OWN-G044. Dataset splits keep each document in one partition. Rebuild affected older datasets to apply the split.
+
 ## Resolved 2026-12-26 — Gateway provider definitions fit the existing code budget
 
 Providers with standard chat endpoints now share one URL builder. A Perplexity regression covers its unversioned endpoint, key, requested model and catalog order.

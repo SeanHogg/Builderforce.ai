@@ -33,7 +33,7 @@ export const BOARD_STATE_GROUPS = {
 export const SESSION_GROUPS = {
   panels: ['historyOpen', 'setHistoryOpen', 'history', 'setHistory', 'localCheckpoints', 'setLocalCheckpoints', 'checkpointName', 'setCheckpointName', 'conversationOpen', 'setConversationOpen'],
   metrics: ['outcomeMetricsOpen', 'setOutcomeMetricsOpen', 'outcomeMetrics', 'setOutcomeMetrics', 'outcomeMetricsLoading', 'setOutcomeMetricsLoading', 'outcomeMetricsError', 'setOutcomeMetricsError'],
-  dock: ['dockPanel', 'setDockPanel', 'outlineHighlightIds', 'setOutlineHighlightIds', 'toggleDockPanel', 'closeDockPanel', 'brainDock', 'setBrainDock'],
+  dock: ['dockPanel', 'setDockPanel', 'outlineHighlightIds', 'setOutlineHighlightIds', 'toggleDockPanel', 'closeDockPanel', 'openCardId', 'setOpenCardId', 'clearOpenPanel', 'brainDock', 'setBrainDock'],
   timeline: ['timeline', 'setTimeline', 'setTimelineOnScreen', 'presentStep', 'setPresentStep'],
   display: ['fullscreen', 'setFullscreen', 'nativeFullscreenRef'],
   proposals: ['proposedChanges', 'setProposedChanges', 'acceptedProposalIds', 'setAcceptedProposalIds', 'autoApply', 'setAutoApply', 'autoApplyPending', 'setAutoApplyPending', 'sessionMode', 'setSessionMode_', 'pendingBrainActions', 'setPendingBrainActions'],

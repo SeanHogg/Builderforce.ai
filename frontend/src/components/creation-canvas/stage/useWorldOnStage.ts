@@ -1,7 +1,7 @@
 /*
  * No `'use client'`: a hook, imported only from inside the `CreationCanvas` client boundary.
  */
-import { canvasWorldReading } from '@/lib/canvasSurfaces';
+import { canvasWorldReading, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasHost } from '../canvasHostContext';
 
@@ -10,8 +10,9 @@ import { useCanvasHost } from '../canvasHostContext';
  * itself? While it is, the World owns the board's panels (a connector dock opens in its ONE object panel), so nothing that
  * mounts beside the flat board may mount a second copy.
  */
-export function useWorldOnStage(): boolean {
+export function useWorldOnStage(destination?: CanvasSurfaceId): boolean {
   const { surface, surfaceOrigin } = useCanvasSurfaceSlice();
   const { hostSurfaces } = useCanvasHost();
-  return canvasWorldReading(surface, surfaceOrigin) !== null && !hostSurfaces?.[surface];
+  const target = destination ?? surface;
+  return canvasWorldReading(target, surfaceOrigin) !== null && !hostSurfaces?.[target];
 }

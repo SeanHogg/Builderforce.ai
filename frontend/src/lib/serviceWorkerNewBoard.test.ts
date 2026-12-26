@@ -22,6 +22,10 @@ function boot() {
   const downloaded: string[] = [];
   let online = true;
   const missing = new Set<string>();
+  /** Caches the browser will not open, and caches it will not write to (no space left). */
+  const closed = new Set<string>();
+  const full = new Set<string>();
+  const isIn = (names: Set<string>, name: string) => [...names].some((prefix) => name.startsWith(prefix));
   const network = vi.fn(async (request: { url: string }) => {
     if (!online) throw new TypeError('Failed to fetch');
     const { pathname } = new URL(request.url);
@@ -38,12 +42,12 @@ function boot() {
   runInNewContext(readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8'), {
     URL, Request, Response, fetch: network, console: { warn },
     caches: {
-      open: async (name: string) => ({
+      open: async (name: string) => { if (isIn(closed, name)) throw new Error('cache will not open'); return {
         match: async (r: { url: string } | string) => store(name).get(keyOf(r))?.clone(),
-        put: async (r: { url: string } | string, res: Response) => { store(name).set(keyOf(r), res); },
+        put: async (r: { url: string } | string, res: Response) => { if (isIn(full, name)) throw new Error('no space left'); store(name).set(keyOf(r), res); },
         // As the browser does it: any 200 is stored, whatever it holds.
         addAll: async (paths: string[]) => { for (const path of paths) store(name).set(keyOf(path), await network({ url: keyOf(path) })); },
-      }),
+      }; },
       match: async (r: { url: string } | string, o?: { cacheName?: string }) => (o?.cacheName ? store(o.cacheName).get(keyOf(r))?.clone() : undefined),
       keys: async () => [...stores.keys()],
       delete: async (name: string) => stores.delete(name),
@@ -56,7 +60,7 @@ function boot() {
     let answer: Promise<Response> | undefined;
     const rsc = headers.RSC === '1';
     listeners.get('fetch')!({
-      request: { method: 'GET', mode: rsc ? 'cors' : 'navigate', url: ORIGIN + path, headers: { get: (name: string) => headers[name] ?? null } },
+      request: { method: 'GET', mode: rsc ? 'cors' : path.startsWith('/_next/') ? 'no-cors' : 'navigate', url: ORIGIN + path, headers: { get: (name: string) => headers[name] ?? null } },
       respondWith: (p: Promise<Response>) => { answer = p; },
       waitUntil: (p: Promise<unknown>) => { kept.push(p); },
     });
@@ -73,7 +77,9 @@ function boot() {
   };
   const asked = (path: string) => network.mock.calls.filter(([request]) => new URL(request.url).pathname === path).length;
   const heldScripts = async () => Promise.all([...stores].filter(([name]) => name.startsWith('bf-static-')).flatMap(([, entries]) => [...entries.values()]).map((held) => held.clone().text()));
-  return { send, install, downloaded, asked, warn, missing, heldScripts, setOnline: (value: boolean) => { online = value; } };
+  /** What was said about one path. */
+  const saidOf = (path: string) => warn.mock.calls.filter(([message]) => String(message) === `[sw] ${path} was not kept for offline use`).length;
+  return { send, install, downloaded, asked, warn, saidOf, closed, full, missing, heldScripts, setOnline: (value: boolean) => { online = value; } };
 }
 
 describe('offline service worker: a new board', () => {
@@ -134,5 +140,30 @@ describe('offline service worker: a new board', () => {
     await sw.send(`/create/${BOARD}`);
     sw.setOnline(false);
     expect(await (await sw.send('/create/new')).text()).toContain('new board');
+  });
+
+  it('regression: says so when the offline page and its assets could not be kept at install, and still installs', async () => {
+    const sw = boot();
+    sw.setOnline(false);
+    await sw.install();
+    expect(sw.warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes('/offline.html'))).toHaveLength(1);
+  });
+
+  it.each([['will not open', 'closed'], ['is full', 'full']] as const)('regression: a page is answered, and said once not to be kept, when its cache %s', async (_why, state) => {
+    const sw = boot();
+    await sw.install();
+    sw[state].add('bf-pages-');
+    expect(await (await sw.send('/create')).text()).toBe('html:/create');
+    await vi.waitFor(() => expect(sw.saidOf('/create')).toBeGreaterThan(0));
+    await new Promise((settled) => { setTimeout(settled, 0); });
+    expect(sw.saidOf('/create')).toBe(1);
+  });
+
+  it('regression: a script is answered, and said once not to be kept, when the static cache is full', async () => {
+    const sw = boot();
+    await sw.install();
+    sw.full.add('bf-static-');
+    expect(await (await sw.send(OWN)).text()).toBe(`script:${OWN}`);
+    await vi.waitFor(() => expect(sw.saidOf(OWN)).toBe(1));
   });
 });
