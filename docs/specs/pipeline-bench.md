@@ -1,9 +1,11 @@
 # Shared agent pipeline and benchmark
 
-**Status, 25 December 2026.**
+**Status, 26 December 2026.**
 - **Unification:** done. Every client and execution host runs one entry (`openRun` → `runAgent` → `runAgentLoop`), one policy and one tool registry.
 - **Replay benchmark:** all 34 cells match paths and timing budgets. 22 of the 34 cells meet every acceptance check; the other 12 are known turn-limit misses.
 - **Efficiency rules:** 0 findings on all seven hosts.
+- Full traces retain the kernel span and missing orchestration time stays unmeasured (`1791386d6`).
+- Cloud startup reuses the admission rows. In [eight hosted replay pairs](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51966514280) (`1791386d6` → `9a1be7e5a`), median summed `host_model_setup` time fell from 642.5 to 561.5 ms over 140 samples per arm. All eight improved (median paired change −12.7%). Summed cell p50 fell 1.7%, median cell p50 stayed 8.5 ms. All 16 reports had 34 cells, no budget breaches and the same 12 known findings. The job failed during the output listing after the pairs finished.
 - **Six phases (§2):** five fixes are on main (b0bc8942a) and replayed one phase at a time. The reductions are proven by counts. Paired on one runner, they leave total replay time unchanged (−1.4%, faster in 5 of 8 pairs). A1 is on main (79a3536c1): settle time fell 12% on the surfaces it changes, and total time did not change measurably. A4 is not built.
 - **Open:** A4, the 12 known turn-limit misses, the GPU compute measures, the complexity checks in CI, and the live benchmark (paused until paid runs resume).
 
