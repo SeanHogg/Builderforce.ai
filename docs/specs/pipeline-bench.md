@@ -1,15 +1,35 @@
 # Shared agent pipeline and benchmark
 
-**Status, 26 December 2026.**
-- **Unification:** done. Every client and execution host runs one entry (`openRun` → `runAgent` → `runAgentLoop`), one policy and one tool registry.
-- **Replay benchmark:** all 34 cells match paths and timing budgets. 22 of the 34 cells meet every acceptance check; the other 12 are known turn-limit misses.
-- **Efficiency rules:** 0 findings on all seven hosts.
-- Full traces retain the kernel span and missing orchestration time stays unmeasured (`1791386d6`).
-- On the full-schema cloud fixtures (read-only and greeting), reusing the payload cut identity binding from 6 statements to 5. Reusing the ticket then removed the separate task read from policy setup (1 → 0). These are statement counts only.
-- Cloud startup reuses the admission rows. In [eight hosted replay pairs](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51966514280) (`1791386d6` → `9a1be7e5a`), median summed `host_model_setup` time fell from 642.5 to 561.5 ms over 140 samples per arm. All eight improved (median paired change −12.7%). Summed cell p50 fell 1.7%, median cell p50 stayed 8.5 ms. All 16 reports had 34 cells, no budget breaches and the same 12 known findings. The job failed during the output listing after the pairs finished.
-- **Six phases (§2):** five fixes are on main (b0bc8942a) and replayed one phase at a time. The reductions are proven by counts. Paired on one runner, they leave total replay time unchanged (−1.4%, faster in 5 of 8 pairs). A1 is on main (79a3536c1): settle time fell 12% on the surfaces it changes, and total time did not change measurably. A4 reduced reads of the packed array on a fitting turn with short tool results. For 10 / 100 / 1,000 rows, reads per row fell from 4 to 3 by returning the owned array, then to 1 by collecting masking candidates during token counting. No wall-time claim.
-- Run-delta, 500 → 2,000 statements. Counted work grew 15.87× → 3.98× for unclosed fetch calls, 15.93× → 4.01× for selects and 15.94× → 3.98× for raw SQL tails. Nested rejection handlers grew 3.99× → 4.07×. All 74 rules agreed on 24,000 generated inputs.
-- **Open:** the 12 known turn-limit misses, the GPU compute measures, the complexity checks in CI, and the live benchmark (paused until paid runs resume).
+## Results at a glance · 26 December 2026
+
+**The original 16 numbered steps, plus substeps 9a–c, group into six execution phases.** All seven hosts share one kernel. The trace still exposes every step, and Stop remains available throughout. On the 20-step fixture, setup and policy composition fell from **21 passes to 1**. The run still made all 21 model requests and checked all 20 tool calls.
+
+| Phase | Original steps | Reduction measured |
+|---|---|---|
+| Admit | 1, 2, 5–7, opening | Policy gates run first. The other five setup reads run together. Identity binding fell from 6 statements to 5, and the separate task read from 1 to 0. |
+| Context | 3, 4, 8 | A greeting avoids 3 kernel context calls and 1 Brain recall. |
+| Turn | 9, 9a–c | Tail renders fell from 2 to 1. A fitting transcript with short results went from 4 packed-array reads per row to 3, then 1 (10, 100 and 1,000 rows). |
+| Dispatch | 10, 11 | For 2,000 calls with whole results, full tool selections fell from 2,400 to 206. |
+| Finish check | 12, 13 | A verified reply records one decision and one close-out. The two used to share a label. |
+| Settle | 14–16 | A 20-step non-durable run took 1 snapshot instead of 20. Durable runs keep their checkpoints. |
+
+### Execution time before and after
+
+Each row compares the same workload. Times are in milliseconds. The first two rows are local paired tests. The hosted rows use eight alternating pairs on one runner per experiment. Stage totals sum the samples within a run.
+
+| Workload | Before | After | Result |
+|---|---:|---:|---|
+| 20-step run, p50 / p95 | 2.44 / 3.77 | 2.18 / 3.24 | Faster in all 7 pairs |
+| 20-write checkpoint run, p50 / p95 | 7.88 / 13.21 | 6.34 / 10.85 | p50 fell 19.5% |
+| [First five fixes](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51869027264), sum of 34 cell p50s | 598 | 598 | No overall gain. Median cell p95 rose from 33.5 to 36.5. |
+| Same experiment, context pack total | 190 | 159 | Faster in all 8 pairs |
+| [Continuous kernel](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51896616805), settle total across 23 non-durable cells | 91.5 | 80.0 | Faster in all 8 pairs |
+| [Cloud admission](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51966514280), model setup total across 140 samples | 642.5 | 561.5 | Faster in all 8 pairs, median paired reduction 12.7% |
+| Same cloud experiment, median cell p50 / p95 | 8.5 / 33.5 | 8.5 / 33.5 | Sum of cell p50s fell from 552 to 543.5. |
+
+**End-to-end replay, median across 34 cells.** The original build (`4d7ef0031`) measured **11.5 / 42 ms** p50 / p95. After removing per-span writes (`5dd9d6d1a`) it measured **9.5 / 35.5 ms**. The [A4 build](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51974222379) (`2f77bb0b2`, five repeats) measured **12.5 / 45.5 ms**. These runs used different machines. The paired results show faster stages, with no demonstrated end-to-end speedup across the whole program. Live model time remains unmeasured.
+
+**Acceptance** remains 22/34. The 12 misses exceed turn limits. The A4 replay failed two cloud model-setup budgets. Planning took 16 ms and read-only took 18 ms against the same 15 ms p50 limit. The earlier 16 cloud comparison reports had no breaches. That job failed while listing outputs after measurement. The follow-up identity, ticket and transcript changes have isolated work counts only. Full traces retain the kernel span and distinguish missing orchestration time from zero (`1791386d6`).
 
 History for each change is in `git log` and in [DONE.md](../../DONE.md#shared-agent-pipeline-and-web-workspace). This document holds only the current design, the results and the open work.
 
@@ -82,6 +102,8 @@ flowchart TB
 | 16 | outcome | Deliver the answer | delivers the trace once in the final payload | 0 / 8 | 0 / 6 |
 | ✕ | user_stop | Stop from any step; the whole tree settles | unchanged | 0 / 2 | 1 / 2 |
 
+Run-delta, 500 → 2,000 statements. Counted work grew 15.87× → 3.98× for unclosed fetch calls, 15.93× → 4.01× for selects and 15.94× → 3.98× for raw SQL tails. Nested rejection handlers grew 3.99× → 4.07×. All 74 rules agreed on 24,000 generated inputs.
+
 **Removed internal work** (no separate timer, so its effect shows in the paired run totals):
 
 | Work | Before | After |
@@ -93,7 +115,7 @@ flowchart TB
 | Write one telemetry row per closed span (cloud `timelineSink`, on-prem `persistSpan`) | 1 per span | 0 |
 | Parse the trace separately for the path and the summary | 2 passes | 1 pass |
 
-### Do we need 16 steps? No: six phases
+### How the 16 trace steps map to six phases
 
 The 16 labels are spans in `packages/agent-run/src/telemetry/workflowRegistry.ts`. They do not count passes the run makes. Eight of them wrap trivial synchronous calls, or record work that already ran:
 - `route`
@@ -513,7 +535,7 @@ Use **Copy diagnostics** in Web or VSIX after the owner and its children settle.
 ## 7. Done when
 
 - [x] One entry, policy and tool registry on all seven hosts. The single-execution gate passes with empty allowlists.
-- [x] All 34 replay cells match paths and tool sequences, and stay within the timing budgets.
+- [ ] All 34 replay cells match paths and tool sequences and stay within timing budgets. Two cloud model-setup breaches remain on the A4 replay.
 - [x] The repeated per-step work is removed. Steps 5 to 7 run once per invocation. Step 1's setup reads run concurrently. There is no per-span database write. The trace is delivered once in the outcome.
 - [x] The efficiency rules run in every settle, in the agent tool and in every bench cell, with 0 findings on all seven hosts.
 - [x] The duplicate audit took 102 groups to 0 in the eight measured directories.
