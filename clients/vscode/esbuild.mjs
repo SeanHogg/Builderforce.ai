@@ -278,7 +278,7 @@ async function copyBfiWasm() {
   const wasm = createRequire(import.meta.url).resolve("@seanhogg/bfi-web/bfi_web_bg.wasm");
   fs.mkdirSync("out", { recursive: true });
   fs.copyFileSync(wasm, path.join("out", "bfi_web_bg.wasm"));
-  // Licence notices for every engine copy in the .vsix: this wasm, the webview's and the native addons.
+  // The licence notices of the wasm (this copy and the webview's). The native addons have their own: another toolchain.
   copyBfiNotices({ from: path.dirname(wasm), to: path.join("out", "bfi") });
   copyBfiNative();
   copyTeachHelper();
@@ -481,9 +481,11 @@ async function treeSitterManifest(codePackage) {
  */
 function copyBfiNative() {
   const dir = path.dirname(createRequire(import.meta.url).resolve("@seanhogg/bfi-node/package.json"));
+  const target = process.env.BFI_NATIVE_TARGET;
   // `--production` is what every package is built with (`vscode:prepublish`): one without an addon it should have never ships.
-  const addons = copyBfiAddons({ from: dir, to: "out", target: process.env.BFI_NATIVE_TARGET, packaging: production });
-  if (!addons.length) console.warn("[esbuild] no bfi-node addon for this target: the host bfi worker will run the wasm.");
+  const addons = copyBfiAddons({ from: dir, to: "out", target, packaging: production });
+  if (addons.length) copyBfiNotices({ from: dir, to: path.join("out", "bfi-node"), target });
+  else console.warn("[esbuild] no bfi-node addon for this target: the host bfi worker will run the wasm.");
 }
 
 /**

@@ -978,7 +978,7 @@ Please see **[CONTRIBUTING.md](./CONTRIBUTING.md)** for the full contribution gu
 
 MIT © 2026 Sean Hogg. You may use, change and sell this code. Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](./LICENSE).
 
-The vendored `bfi` engine (`packages/bfi-web`, `packages/bfi-node`) is partly ported from ggml, llama.cpp and ik_llama.cpp: any copy of it must also keep the notices in [THIRD_PARTY_NOTICES](./packages/bfi-web/THIRD_PARTY_NOTICES).
+The vendored `bfi` engine (`packages/bfi-web`, `packages/bfi-node`) is partly ported from ggml, llama.cpp and ik_llama.cpp: any copy of it must also keep the notices of that build, in [packages/bfi-web](./packages/bfi-web/THIRD_PARTY_NOTICES) or [packages/bfi-node](./packages/bfi-node/) (`THIRD_PARTY_NOTICES*`).
 
 `agent-runtime/`, `apps/`, `docs-site/` and some files in `packages/` are partly ported from OpenClaw, and the agent runtime's canvas bundle contains A2UI, Lit and markdown-it: any copy of them must also keep the notices in [THIRD_PARTY_NOTICES](./THIRD_PARTY_NOTICES), which lists those in `packages/`.
 

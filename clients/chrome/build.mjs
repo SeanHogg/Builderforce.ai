@@ -178,7 +178,7 @@ fs.copyFileSync(path.join(here, 'static', 'sidepanel.html'), path.join(outDir, '
 // `chrome.runtime.getURL` to the loader. The glue itself is bundled — reached through
 // brain-embedded's `/bfi` entry — as a lazy chunk.
 const bfiWasm = path.join(repoRoot, 'packages', 'bfi-web', 'bfi_web_bg.wasm');
-if (!fs.existsSync(bfiWasm)) throw new Error(`[rovr] ${path.relative(repoRoot, bfiWasm)} is missing — run \`node scripts/vendor-bfi-web.mjs\``);
+if (!fs.existsSync(bfiWasm)) throw new Error(`[rovr] ${path.relative(repoRoot, bfiWasm)} is missing — run \`node scripts/vendor-bfi-web.mjs --run <id>\``);
 fs.copyFileSync(bfiWasm, path.join(outDir, 'bfi_web_bg.wasm'));
 // Our licence for the extension, and the engine's own notices in `bfi/` (`package.mjs` refuses a zip without them).
 fs.copyFileSync(path.join(here, 'LICENSE'), path.join(outDir, 'LICENSE'));

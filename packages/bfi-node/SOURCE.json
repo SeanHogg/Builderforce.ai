@@ -16,14 +16,17 @@
   "platforms": {
     "darwin-arm64": {
       "commit": "2b4378558bff0265ce2ca205af8513d70fd26ca0",
+      "run": 40118382379,
       "sha256": "a138628a8022aaa8e4cc120ee6fc1ba0d80678b0ac68350ef9b3a633c2142a2f"
     },
     "darwin-x64": {
       "commit": "2b4378558bff0265ce2ca205af8513d70fd26ca0",
+      "run": 40118382379,
       "sha256": "7eb40ff43965e37b10845f42b151b354e64695f459d542d2c481c516d290b763"
     },
     "linux-x64": {
       "commit": "2b4378558bff0265ce2ca205af8513d70fd26ca0",
+      "run": 40118382379,
       "sha256": "bc7b6908328f64bb2d191e5b612aeee817d7e61e417396a7a0b9e1a7e61a2345"
     },
     "win32-x64": {
