@@ -262,17 +262,26 @@ test('regression: a package without a source map stops the build until its versi
   assert.throws(closed({ repoRoot: REPO }), /closed 1\.0\.0 has bundled files without a usable source map \(index\.js\): .*UNMAPPED in scripts\/lib\/unmappedPackages\.mjs/);
   assert.throws(closed({ unread: [{ contains: 'nothing', packages: ['closed 0.9.0'] }] }), /closed 1\.0\.0 has .*, which was read for 0\.9\.0/);
   assert.doesNotThrow(closed({ unread: [{ contains: 'nothing', packages: ['closed 1.0.0'] }] }));
-  // layout-base 2.0.1 carries JamaJS and 1.0.2, bundled beside it, does not: a version read as clean passes for CONTAINED too.
+  // layout-base 2.0.1 carries JamaJS and 1.0.2, bundled beside it, does not: a version read as clean raises no "look again".
   library('node_modules/older', 'layout-base', '1.0.2');
   const older = (unread) => () => run(['node_modules/older/index.js'], undefined, { unread });
   assert.throws(older([{ contains: 'nothing', packages: ['layout-base 1.0.1'] }]), /layout-base is 1\.0\.2; CONTAINED [^\n]* look again/);
-  assert.doesNotThrow(older([{ contains: 'nothing', packages: ['layout-base 1.0.2'] }]));
-  // Our own packages say themselves what is in them (OWN_CONTENTS), and what CONTAINED names was read.
+  assert.throws(older([{ contains: 'read', packages: ['layout-base 1.0.2'] }]), /CONTAINED .*look again/);
+  assert.doesNotThrow(older(UNMAPPED));
+  // Our own packages say themselves what is in them (OWN_CONTENTS).
   put('node_modules/@seanhogg/ours/package.json', { name: '@seanhogg/ours', version: '1.0.0' });
   library('node_modules/holds', 'holds', '2.0.0');
   const files = new Map([['node_modules/@seanhogg/ours', ['a.js']], ['node_modules/holds', ['index.js']]].map(([dir, names]) => [join(root, dir), names]));
-  assert.deepEqual(unmappedProblems(files, [], [{ inside: { name: 'holds', version: '2.0.0' } }]), []);
-  assert.match(unmappedProblems(files, [], []).join('\n'), /^holds 2\.0\.0 has [^\n]*$/);
+  assert.match(unmappedProblems(files, []).join('\n'), /^holds 2\.0\.0 has [^\n]*$/);
+});
+
+test('regression: a part named in CONTAINED does not count as having read the whole package', () => {
+  const [{ inside }] = CONTAINED;
+  library('node_modules/part-only', inside.name, inside.version);
+  const files = new Map([[join(root, 'node_modules/part-only'), ['index.js']]]);
+  const others = UNMAPPED.map((entry) => ({ ...entry, packages: entry.packages.filter((name) => name !== `${inside.name} ${inside.version}`) }));
+  assert.equal(unmappedProblems(files, others).length, 1);
+  assert.deepEqual(unmappedProblems(files, [{ contains: 'read', packages: [`${inside.name} ${inside.version}`] }]), []);
 });
 
 test('every entry of UNMAPPED says what is inside, and names a package and version once', () => {
@@ -286,8 +295,8 @@ test('a part nobody decided on is named while its package is bundled, and at no 
   put('node_modules/open/package.json', { name: 'open', version: '1.0.0' });
   const files = new Map([[join(root, 'node_modules/open'), ['index.js']]]);
   assert.deepEqual(undecidedParts(files, [{ package: 'open 1.0.0', part: 'a function' }, { package: 'open 2.0.0', part: 'another' }]), ['open 1.0.0: a function']);
-  // A bundle with an undecided part is one whose package was read: CONTAINED or UNMAPPED must know it too.
-  const read = [...UNMAPPED.flatMap(({ packages }) => packages), ...CONTAINED.map(({ inside }) => `${inside.name} ${inside.version}`)];
+  // A bundle with an undecided part is one whose package was read: UNMAPPED must know it too.
+  const read = UNMAPPED.flatMap(({ packages }) => packages);
   for (const entry of UNDECIDED) assert.ok(read.includes(entry.package), entry.package);
 });
 
@@ -302,4 +311,18 @@ test('regression: a bundle that ships no notices file stops the build when third
   assert.throws(check('packages/loop/src/other.ts', 'node_modules/dep/index.js'), /a\.js ships no notices file, and it now contains dep: /);
   assert.throws(check('packages/loop/src/reasoning.ts'), /it now contains Code ported from OpenClaw/);
   assert.match(repo('frontend/scripts/build-training-extension.mjs'), /plugins: \[notices\.plugin\][^]*^notices\.expectNone\(\);$/m);
+});
+
+test('regression: a nested package cannot override a refused version with its MIT declaration', () => {
+  const dir = 'node_modules/host/compiled/git';
+  library('node_modules/host', 'host', '1.0.0');
+  for (const version of ['1.44.15', undefined]) {
+    library(dir, 'isomorphic-git', version);
+    assert.throws(() => run([dir + '/index.js']), /isomorphic-git .*is refused.*REFUSED/);
+  }
+  put('node_modules/host/silent/package.json', { name: 'isomorphic-git', version: '1.44.15' });
+  put('node_modules/host/silent/index.js', '');
+  assert.throws(() => run(['node_modules/host/silent/index.js']), /isomorphic-git .*is refused.*REFUSED/);
+  library(dir, 'isomorphic-git', '1.44.16');
+  assert.doesNotThrow(() => run([dir + '/index.js']));
 });

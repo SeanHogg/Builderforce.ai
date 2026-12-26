@@ -73,12 +73,14 @@ function suppliedTexts({ name, texts }, read) {
  * Whether a package may be used under what it declares: the one rule for an installed package and for one that lies in a
  * folder of another. Accepted is what ACCEPTED lists, and what CHOICES decided for this package.
  *
- * @param {{ name: string, label: string, expression: string | null, legal: string[], licences: string[] }} pack
+ * @param {{ name: string, version: string | null, label: string, expression: string | null, legal: string[], licences: string[] }} pack
  *   `legal`: the paths of its licence and notice files. `licences`: those that are its own licence.
  * @returns {{ choice: object | undefined, problems: string[] }}
  */
-export function licenceDecision({ name, label, expression, legal, licences }, { choices = CHOICES, accepted = ACCEPTED } = {}) {
+export function licenceDecision({ name, version, label, expression, legal, licences }, { choices = CHOICES, accepted = ACCEPTED, refused = REFUSED } = {}) {
   const problems = [];
+  const reason = refusedReason(name, version, refused);
+  if (reason) problems.push(`${label} is refused: ${reason} (REFUSED in scripts/lib/noticeChoices.mjs)`);
   const choice = choices.find((entry) => entry.name === name);
   if (choice) {
     if (choice.expression !== expression) problems.push(`${label} declares ${expression ?? 'no licence'}; CHOICES in scripts/lib/noticeChoices.mjs was decided for ${choice.expression ?? 'none'}`);
@@ -96,7 +98,7 @@ export function licenceDecision({ name, label, expression, legal, licences }, { 
 /** Why a version must not be used (REFUSED), or `null`. */
 export function refusedReason(name, version, refused = REFUSED) {
   const inOrder = (...versions) => versions.every((next, at) => at === 0 || versions[at - 1].localeCompare(next, 'en', { numeric: true }) <= 0);
-  return refused.find((entry) => entry.name === name && inOrder(entry.from, version, entry.to))?.reason ?? null;
+  return refused.find((entry) => entry.name === name && (!version || inOrder(entry.from, version, entry.to)))?.reason ?? null;
 }
 
 /**
@@ -117,11 +119,9 @@ export function packageNotice(dir, { choices = CHOICES, supplied = SUPPLIED, acc
 
   const expression = declaredLicence(manifest);
   const licences = licenceFiles(dir, names);
-  const reason = refusedReason(name, version, refused);
   const inDir = (files) => files.map((file) => join(dir, file));
-  const { problems } = licenceDecision({ name, label, expression, legal: inDir(names), licences: inDir(licences) }, { choices, accepted });
+  const { problems } = licenceDecision({ name, version, label, expression, legal: inDir(names), licences: inDir(licences) }, { choices, accepted, refused });
   if (choice) notice.remarks.push(choice.statement);
-  if (reason) problems.push(`${label} is refused: ${reason} (REFUSED in scripts/lib/noticeChoices.mjs)`);
   if (licences.length === 0) {
     const versions = supplied.filter((candidate) => candidate.name === name);
     const entry = versions.find((candidate) => candidate.version === version);
@@ -155,7 +155,7 @@ export function containedNotices(notices, { contained = CONTAINED, read = readSu
     const held = entries.filter(({ inside }) => inside.version === version);
     if (entries.length > 0 && held.length === 0 && !without.includes(`${name} ${version}`)) {
       const known = [...new Set(entries.map(({ inside }) => inside.version))].join(' and ');
-      found.problems.push(`${name} is ${version}; CONTAINED in scripts/lib/noticeChoices.mjs says what ${known} carries inside: look again`);
+      found.problems.push(`${name} is ${version}; CONTAINED in scripts/lib/noticeContained.mjs says what ${known} carries inside: look again`);
     }
     for (const entry of held) {
       const { notice, problems } = suppliedNotice(entry, { read });

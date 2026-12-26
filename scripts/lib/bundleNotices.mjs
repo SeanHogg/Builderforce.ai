@@ -110,7 +110,7 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
     });
     const inner = results.flatMap((result) => result.inner ?? []);
     const named = results.flatMap(({ notice }) => notice ?? []);
-    const contained = containedNotices([...named, ...inner.flatMap((part) => part.notices)], { without: (unread ?? []).flatMap(({ packages }) => packages) });
+    const contained = containedNotices([...named, ...inner.flatMap((part) => part.notices)], { without: (unread ?? []).filter((entry) => entry.noContainedParts).flatMap(({ packages }) => packages) });
     const containedNames = new Set(contained.notices.map(({ name }) => name));
     const nested = nestedNotices(outputs.flatMap((output) => Object.keys(output.inputs)).map((input) => realpathSync(resolve(workingDir, input))));
     const problems = [
