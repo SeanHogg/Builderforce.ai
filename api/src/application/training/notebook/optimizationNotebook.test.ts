@@ -42,6 +42,23 @@ for TRAIN_ROWS, EVAL_ROWS in [([], [a]), ([a], []), ([a, overlap], [b]), ([a], [
     except ValueError:
         assert statuses.pop() == "failed"
 sys.modules["transformers"] = SimpleNamespace(set_seed=lambda seed: None)
+class Denied:
+    @staticmethod
+    def from_pretrained(repo, **kwargs):
+        assert kwargs["trust_remote_code"] is False and kwargs["revision"] == "b" * 40
+        raise PermissionError("unavailable")
+sys.modules["transformers"].AutoTokenizer = Denied
+for attr in ("AutoModelForCausalLM", "DataCollatorForLanguageModeling", "Trainer", "TrainingArguments"):
+    setattr(sys.modules["transformers"], attr, None)
+sys.modules["torch"] = SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False), float32=1)
+sys.modules["datasets"] = SimpleNamespace(Dataset=None)
+sys.modules["peft"] = SimpleNamespace(LoraConfig=None, get_peft_model=None)
+try:
+    exec(cells["bf-train"])
+    raise AssertionError("unavailable base accepted")
+except PermissionError:
+    assert statuses.pop() == "failed"
+
 TRAIN_ROWS, EVAL_ROWS = [a], [b, c, dict(a, input="two")]
 exec(cells["bf-check-splits"])
 
@@ -57,7 +74,8 @@ class Ids(dict):
     def to(self, device): return self
 class Tokens:
     shape = (1, 1)
-    def __getitem__(self, index): return SimpleNamespace(shape=(3,))
+    def __init__(self, candidate=False): self.candidate = candidate
+    def __getitem__(self, index): return SimpleNamespace(shape=(3,), candidate=self.candidate)
 class Fake:
     device = "cpu"
     pad_token = "pad"
@@ -71,8 +89,8 @@ class Fake:
     def eval(self): pass
     def generate(self, **kwargs):
         assert not kwargs["do_sample"]
-        return [Tokens()]
-    def decode(self, *args, **kwargs): return "secret gold" if self.candidate else "baseline"
+        return [Tokens(self.candidate)]
+    def decode(self, tokens, **kwargs): return "secret gold" if tokens.candidate else "baseline"
 class Adapter:
     @staticmethod
     def from_pretrained(model, path, **kwargs):
@@ -96,15 +114,29 @@ def run(cmd, **kwargs):
 subprocess_run = subprocess.run
 subprocess = SimpleNamespace(run=run)
 TRAIN_METRICS, TRAIN_STARTED_ISO, WALL_MS = {}, "start", 10
-trainer = model = merged = train_ds = encoded = tok = None
+class TrainingModel:
+    def save_pretrained(self, folder):
+        assert folder == "bf-adapter"
+        Path(folder).mkdir()
+        for name in ("adapter_config.json", "adapter_model.safetensors"):
+            (Path(folder) / name).write_bytes(b"adapter")
+    def merge_and_unload(self):
+        raise AssertionError("adapter-only optimization should never merge")
+model = TrainingModel()
+trainer = train_ds = encoded = tok = None
 CUDA, DEVICE = False, "cpu"
-ARTIFACTS = {"lora-adapter": {"artifact": {"id": "aid"}, "artifactDigest": "digest"}}
 def api(method, path, **kwargs):
+    if path == CONFIG["artifactsPath"]:
+        assert method == "POST" and kwargs["data"]["format"] == "lora-adapter"
+        assert len(kwargs["files"]) == 2
+        return {"artifact": {"id": "aid"}, "artifactDigest": "digest"}
     assert method == "POST" and path.endswith("/aid/evals")
     assert kwargs["json"]["rowScores"] == [1.0, 1.0]
 with tempfile.TemporaryDirectory() as folder:
     initial = os.getcwd()
     os.chdir(folder)
+    exec(cells["bf-export"])
+    assert merged is None and not Path("bf-merged").exists()
     exec(cells["bf-compare"])
     assert requests[0][:2] == requests[1][:2] and requests[0][1] == [b, c]
     assert [r[2] for r in requests] == [False, True]
@@ -127,6 +159,7 @@ describe('optimization notebook', () => {
   it('requires LoRA and a full revision only for opt-in comparisons', () => {
     expect(generate(true, 'cpt')).toMatchObject({ ok: false, code: 'optimization_requires_lora' });
     expect(generate(true, 'lora', 'main')).toMatchObject({ ok: false, code: 'optimization_requires_pin' });
+    expect(generate(true, 'lora', pin.toUpperCase())).toMatchObject({ ok: false, code: 'optimization_requires_pin' });
     const normal = generate(false, 'lora', 'main');
     expect(normal.ok).toBe(true);
     expect(JSON.stringify(normal)).not.toContain('bf-compare');

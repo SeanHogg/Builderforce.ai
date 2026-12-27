@@ -95,8 +95,8 @@ export function notebookConfig(input: BuildNotebookInput): Extract<BuildNotebook
   if (input.optimization && job.method !== 'lora') {
     return { ok: false, code: 'optimization_requires_lora', reason: 'optimization requires a LoRA job' };
   }
-  if (input.optimization && !/^[0-9a-f]{40}$/i.test(base.revision)) {
-    return { ok: false, code: 'optimization_requires_pin', reason: 'optimization requires a full Hugging Face commit SHA' };
+  if (input.optimization && !/^[0-9a-f]{40}$/.test(base.revision)) {
+    return { ok: false, code: 'optimization_requires_pin', reason: 'optimization requires a full lowercase Hugging Face commit SHA' };
   }
   const primaryFormat = jobOutputFormat(job);
   const apiBase = input.apiBase.replace(/\/+$/, '');

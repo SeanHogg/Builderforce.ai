@@ -96,7 +96,7 @@ const COMPARE: NotebookCell = {
   id: 'bf-compare',
   lines: [
     'import gc',
-    '# Export saved bf-adapter before merging. Release training allocations before measuring either model.',
+    '# Export saved bf-adapter. Release training allocations before measuring either model.',
     'del trainer, model, merged, train_ds, encoded, tok',
     'gc.collect()',
     'if CUDA:',
