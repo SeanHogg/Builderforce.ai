@@ -76,12 +76,13 @@ describe('host embedder: the declared chain on every bfi host', () => {
 
     it('a failed model load is handed to the report sink', async () => {
         const report = vi.fn();
-        const broken: BfiTextEmbedder = { embed: async () => { throw new Error('bfi_embed_unsupported'); } };
+        const broken: BfiTextEmbedder = { embed: vi.fn(async () => { throw new Error('bfi_embed_unsupported'); }) };
         let task: (() => Promise<void>) | undefined;
-        configureHostEmbedder({ engine: () => broken, stamp: () => '/m.gguf@1', report, idle: (t) => { task = t; } });
+        configureHostEmbedder({ engine: () => broken, stamp: () => '/m.gguf@1', revision: async () => 'r3', report, idle: (t) => { task = t; } });
         await hostEmbedder();
         await task?.();
         expect(await hostEmbedder()).toBeUndefined();
+        expect(broken.embed).toHaveBeenCalled();
         expect(String((report.mock.calls.at(-1)![0] as Error).message)).toContain('bfi_embed_unsupported');
     });
 
