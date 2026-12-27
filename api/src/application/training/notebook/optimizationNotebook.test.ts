@@ -171,6 +171,11 @@ describe('optimization notebook', () => {
     const normal = generate(false, 'lora', 'main');
     expect(normal.ok).toBe(true);
     expect(JSON.stringify(normal)).not.toContain('bf-compare');
+    expect(JSON.stringify(normal)).toContain('transformers>=4.46');
+    const comparison = JSON.stringify(generate(true));
+    for (const spec of ['transformers==4.56.2', 'peft==0.17.1', 'datasets==4.1.1', 'accelerate==1.10.1']) {
+      expect(comparison).toContain(spec);
+    }
   });
 
   it('checks the generated Python, split rejection and isolated measurements against stubbed models', () => {

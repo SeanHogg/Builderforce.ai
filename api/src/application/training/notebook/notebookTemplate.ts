@@ -43,24 +43,30 @@ export const INTRO_CELL: NotebookCell = {
   ],
 };
 
-export const INSTALL_CELL: NotebookCell = {
-  kind: 'code',
-  id: 'bf-install',
-  lines: [
-    'import os, subprocess, sys',
-    '',
-    'def pip(*packages):',
-    '    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *packages])',
-    '',
-    'pip("transformers>=4.46", "peft>=0.13", "datasets>=3.0", "accelerate>=1.0", "safetensors", "sentencepiece", "requests")',
-    'if "onnx" in CONFIG["outputs"]:',
-    '    pip("optimum[exporters]>=1.23", "onnx", "onnxruntime")',
-    'if "gguf" in CONFIG["outputs"]:',
-    '    if not os.path.isdir("llama.cpp"):',
-    '        subprocess.check_call(["git", "clone", "--depth", "1", "https://github.com/ggerganov/llama.cpp"])',
-    '    pip("gguf", "protobuf", "-r", "llama.cpp/requirements/requirements-convert_hf_to_gguf.txt")',
-  ],
-};
+export function installCell(optimization: boolean): NotebookCell {
+  return {
+    kind: 'code',
+    id: 'bf-install',
+    lines: [
+      'import os, subprocess, sys',
+      '',
+      'def pip(*packages):',
+      '    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *packages])',
+      '',
+      optimization
+        ? 'pip("transformers==4.56.2", "peft==0.17.1", "datasets==4.1.1", "accelerate==1.10.1", "safetensors", "sentencepiece", "requests")'
+        : 'pip("transformers>=4.46", "peft>=0.13", "datasets>=3.0", "accelerate>=1.0", "safetensors", "sentencepiece", "requests")',
+      'if "onnx" in CONFIG["outputs"]:',
+      '    pip("optimum[exporters]>=1.23", "onnx", "onnxruntime")',
+      'if "gguf" in CONFIG["outputs"]:',
+      '    if not os.path.isdir("llama.cpp"):',
+      '        subprocess.check_call(["git", "clone", "--depth", "1", "https://github.com/ggerganov/llama.cpp"])',
+      '    pip("gguf", "protobuf", "-r", "llama.cpp/requirements/requirements-convert_hf_to_gguf.txt")',
+    ],
+  };
+}
+
+export const INSTALL_CELL = installCell(false);
 
 export const API_CELL: NotebookCell = {
   kind: 'code',
