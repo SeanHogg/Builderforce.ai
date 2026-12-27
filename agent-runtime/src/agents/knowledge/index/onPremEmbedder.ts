@@ -1,6 +1,6 @@
 /**
  * On-prem's embedder for the knowledge index and the workspace code index: the ONE declared
- * chain (`EMBEDDER_CHAIN`, `@seanhogg/builderforce-memory/knowledge`), Bonsai 4B on `bfi`, over
+ * native chain on `bfi`, over
  * the shared host (`@builderforce/agent-tools/knowledge-index` `hostEmbedder`,
  * `@builderforce/agent-tools/node-bfi-host`): the SAME addon resolver, model file store and
  * embedding host the editor uses.
@@ -25,7 +25,10 @@ import path from "node:path";
 import type { EmbedderPort } from "@seanhogg/builderforce-memory/knowledge";
 import {
   KNOWLEDGE_IDLE_MS,
+  bonsaiEmbedderSource,
   configureHostEmbedder,
+  generalEmbedderLink,
+  resolveWarmEmbedder,
   debouncedIdle,
   defaultEmbedderLink,
   hostEmbedder,
@@ -126,11 +129,19 @@ function lazyEmbedder(
   };
 }
 
-let installedModelFile: string | undefined;
+// A memorySearch override belongs only to memory. Knowledge and code search keep
+// using the configured catalog host, even during a custom model's idle load.
+let custom: {
+  file: string;
+  port(): Promise<EmbedderPort | undefined>;
+  revision(): Promise<string | undefined>;
+  dispose(): void;
+} | undefined;
+let disposeDefault: (() => void) | undefined;
 
 /** Configures the host embedder for this process. Idempotent per call: the last one wins. */
 export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
-  installedModelFile = deps.modelFile;
+  const link = deps.modelFile ? generalEmbedderLink() : defaultEmbedderLink();
   const report = deps.report ?? ((e: unknown) => log.warn(`embedder: ${e instanceof Error ? e.message : String(e)}`));
   const dirs = deps.addonDirs ?? defaultAddonDirs;
   const modelDir = deps.modelDir ?? onPremModelStoreDir();
@@ -157,23 +168,79 @@ export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
 
   const host = createEmbeddingHost<NativeBfi, DisposableEmbedder>({
     native: nativeModule,
+    link,
     store,
     modelDir,
     ...(deps.modelFile ? { modelFile: deps.modelFile } : {}),
     createEmbedder: (options) => lazyEmbedder(options, importBfi),
   });
 
+  const idle = deps.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS, (e) => log.debug(`embedder idle pass failed: ${String(e)}`));
+  const onTruncated = () => log.info("embedder: only the first 1024 tokens of a long input were embedded");
+  if (deps.modelFile) {
+    custom?.dispose();
+    let disposed = false;
+    let missing = false;
+    const engine = host.embedder();
+    if (!engine) report(new Error("embedder_no_native_bfi: local memory search uses keywords only"));
+    const source = engine && bonsaiEmbedderSource({
+      link, engine, idle, report, onTruncated,
+      localModelId: (stamp) => "gguf-" + createHash("sha256").update(stamp).digest("hex"),
+      stamp: () => {
+        if (disposed) return undefined;
+        const stamp = host.stamp();
+        if (!stamp && !missing) report(new Error("embedder_model_not_cached: supplied file unavailable, using keywords only"));
+        missing = !stamp;
+        return stamp;
+      },
+      stated: () => host.revision(),
+    });
+    let refused = false;
+    custom = {
+      file: deps.modelFile,
+      port: () => resolveWarmEmbedder(source ? [source] : []),
+      async revision() {
+        try {
+          return await host.revision();
+        } catch (error) {
+          if (!refused) report(new Error(`embedder_recipe_refused: ${String(error)}`));
+          refused = true;
+          return undefined;
+        }
+      },
+      dispose() {
+        disposed = true;
+        host.dispose();
+      },
+    };
+    return;
+  }
+
+  disposeDefault?.();
+  disposeDefault = () => host.dispose();
+  const revision = async () => {
+    const stated = await host.revision();
+    if (link.engineKey && !stated && nativeModule()) {
+      throw new Error(`The native engine does not declare ${link.engineKey}. Update the engine.`);
+    }
+    return stated;
+  };
+
   // One download attempt per process, started the first time a request finds the engine but
   // no model file. A failure is reported and not retried until the next process.
-  const ref = formatLocalModelRef("bfi", defaultEmbedderLink().model);
-  // A user-supplied file is never downloaded over.
-  const mayDownload = !deps.modelFile && (deps.download ?? process.env.BUILDERFORCE_EMBED_MODEL_DOWNLOAD !== "0");
+  const ref = formatLocalModelRef("bfi", link.model);
+  const mayDownload = deps.download ?? process.env.BUILDERFORCE_EMBED_MODEL_DOWNLOAD !== "0";
   let attempted = false;
   const startDownload = (): void => {
     if (attempted || !mayDownload) return;
     attempted = true;
-    log.info(`embedder: downloading the embedding model (${ref}) to ${modelDir}`);
-    (migrated ? migrated.then(() => store.download(ref)) : store.download(ref)).then(
+    const download = async () => {
+      if (link.engineKey) await revision();
+      if (migrated) await migrated;
+      log.info(`embedder: downloading the embedding model (${ref}) to ${modelDir}`);
+      await store.download(ref);
+    };
+    void download().then(
       () => log.info("embedder: the embedding model is cached"),
       (e: unknown) => report(new Error(`embedder_model_download_failed: ${e instanceof Error ? e.message : String(e)}`)),
     );
@@ -181,26 +248,30 @@ export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
 
   configureHostEmbedder({
     engine: () => host.embedder(),
-    ...(deps.modelFile ? { localModelId: (stamp: string) => "gguf-" + createHash("sha256").update(stamp).digest("hex") } : {}),
     stamp: () => {
       const stamp = host.stamp();
       if (!stamp && host.embedder()) startDownload();
       return stamp;
     },
-    revision: () => host.revision(),
+    revision,
     report,
-    onTruncated: () => log.info("embedder: only the first 1024 tokens of a long input were embedded"),
-    idle: deps.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS, (e) => log.debug(`embedder idle pass failed: ${String(e)}`)),
+    onTruncated,
+    idle,
   });
 }
 
-/** The warm embedder right now; undefined ⇒ exact + lexical only. */
+function customHost(file: string) {
+  if (custom?.file !== file) installOnPremEmbedder({ modelFile: file });
+  return custom!;
+}
+
+export function customEmbeddingRevision(file: string): Promise<string | undefined> {
+  return customHost(file).revision();
+}
+
+/** The warm embedder right now; undefined means exact + lexical only. */
 export function onPremEmbedder(modelFile?: string): Promise<EmbedderPort | undefined> {
-  // A user-supplied GGUF (memory `provider: "local"`) reconfigures the ONE host onto that file.
-  if (modelFile && modelFile !== installedModelFile) {
-    installOnPremEmbedder({ modelFile });
-  } else if (!hostEmbedderConfigured()) {
-    installOnPremEmbedder();
-  }
+  if (modelFile) return customHost(modelFile).port();
+  if (!hostEmbedderConfigured()) installOnPremEmbedder();
   return hostEmbedder();
 }

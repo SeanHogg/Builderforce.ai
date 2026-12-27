@@ -258,6 +258,7 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
         provider: this.provider.id,
         model: this.provider.model,
         ...(headerNames.length > 0 ? { headerNames } : {}),
+        ...(this.provider.engine?.fileStamp ? { fileStamp: this.provider.engine.fileStamp } : {}),
         ...(revision && revision !== FIRST_EMBEDDING_REVISION ? { revision } : {}),
       }),
     );
@@ -715,7 +716,7 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
     entry: MemoryFileEntry | SessionFileEntry,
     options: { source: MemorySource; content?: string },
   ) {
-    const provider = this.provider;
+    const provider = this.indexingTextOnly ? null : this.provider;
 
     const content = options.content ?? (await fs.readFile(entry.absPath, "utf-8"));
     const markdownChunks = chunkMarkdown(content, this.settings.chunking).filter(

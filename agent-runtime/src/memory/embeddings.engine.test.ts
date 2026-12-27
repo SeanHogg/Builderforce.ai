@@ -19,11 +19,11 @@ async function localEngine(config: Partial<HostEmbedderConfig>, canEmbed = true)
       embed: async (texts) => {
         if (!canEmbed) throw new Error("webgpu_cannot_embed");
         return {
-          vectors: texts.map(() => new Float32Array(4)),
-          dimensions: 4,
+          vectors: texts.map(() => new Float32Array(link.dimension ?? 4)),
+          dimensions: link.dimension ?? 4,
           pooling: link.pooling,
           normalised: link.normalised,
-          revision: "r1",
+          revision: link.revision,
         };
       },
     }),
@@ -47,18 +47,18 @@ afterEach(() => configureHostEmbedder(undefined));
 
 describe("the local provider's engine", () => {
   it("regression: states the engine's revision before its model is loaded", async () => {
-    const { engine, load } = await localEngine({ revision: async () => "r1" });
-    expect(await engine.revision()).toBe("r1");
+    const { engine, load } = await localEngine({ revision: async () => link.revision });
+    expect(await engine.revision()).toBe(link.revision);
     expect(await engine.warm()).toBe(false);
     await load();
     expect(await engine.warm()).toBe(true);
   });
 
   it("regression: a stated revision never makes an engine that cannot embed available", async () => {
-    const { engine, load } = await localEngine({ revision: async () => "r1" }, false);
+    const { engine, load } = await localEngine({ revision: async () => link.revision }, false);
     await engine.warm();
     await load();
-    expect(await engine.revision()).toBe("r1");
+    expect(await engine.revision()).toBe(link.revision);
     expect(await engine.warm()).toBe(false);
   });
 

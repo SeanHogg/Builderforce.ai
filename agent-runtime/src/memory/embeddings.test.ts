@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -289,7 +290,7 @@ describe("embedding provider auto selection", () => {
 });
 
 describe("embedding provider local fallback", () => {
-  it("embeds through the host embedder; falls back to openai when it is not warm", async () => {
+  it("embeds through the host embedder; reports a cold host without calling OpenAI", async () => {
     mockMissingLocalEmbeddingDependency();
     mockResolvedProviderKey();
     vi.stubGlobal("fetch", createFetchMock());
@@ -299,7 +300,7 @@ describe("embedding provider local fallback", () => {
     await expect(requireProvider(result).embedQuery("x")).rejects.toThrow(/not loaded yet/i);
   });
 
-  it("regression: provider local is the ONE chain (Bonsai via the host), never node-llama-cpp", async () => {
+  it("regression: provider local is the native chain via the host, never node-llama-cpp", async () => {
     mockHostEmbedder([[3, 4]]);
     const result = await createLocalProvider();
     const provider = requireProvider(result);
@@ -325,6 +326,24 @@ describe("embedding provider local fallback", () => {
     const file = onPremEmbedderMock.mock.calls[0]?.[0] as string;
     expect(file.endsWith("mine.gguf")).toBe(true);
     expect(provider.model).toBe(file);
+  });
+
+  it("regression: a replacement file at the same path gets a new cache identity", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "memory-custom-"));
+    try {
+      const modelPath = path.join(dir, "custom");
+      const open = async () => requireProvider(await createEmbeddingProvider({
+        config: {} as never, provider: "local", model: "", fallback: "none", local: { modelPath },
+      }));
+      writeFileSync(modelPath, "one");
+      const first = await open();
+      expect(first.engine?.fileStamp).toBeTruthy();
+      writeFileSync(modelPath, "two weights");
+      await expect(first.embedQuery("text")).rejects.toThrow(/file changed/);
+      expect((await open()).engine?.fileStamp).not.toBe(first.engine?.fileStamp);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("regression: an hf: or https: modelPath is the retired embeddinggemma setting and is ignored", async () => {

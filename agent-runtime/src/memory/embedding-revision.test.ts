@@ -1,14 +1,14 @@
 /** OWN-G035: which revision and key a memory sync works under, and the label its vectors get. */
 import { describe, expect, it, vi } from "vitest";
-import { defaultEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
+import { generalEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
 import { memoryEmbeddingFingerprint, memoryIndexFingerprintStale } from "./embedding-fingerprint.js";
 import { queryComparable, settleEmbeddingRevision, UNKNOWN_REVISION } from "./embedding-revision.js";
 
 // The accepted list, whether or not the installed memory package declares it yet.
 vi.mock("@seanhogg/builderforce-memory/knowledge", async (original) => {
   const real = await original<typeof import("@seanhogg/builderforce-memory/knowledge")>();
-  const [bonsai, ...rest] = real.EMBEDDER_CHAIN;
-  return { ...real, EMBEDDER_CHAIN: [{ ...bonsai, acceptedRevisions: ["r1", "r2"] }, ...rest] };
+  return { ...real, EMBEDDER_CHAIN: real.EMBEDDER_CHAIN.map((link) =>
+    link.id === "bonsai" ? { ...link, acceptedRevisions: ["r1", "r2"] } : link) };
 });
 
 const keyFor = (revision?: string): string => `key:${revision ?? "none"}`;
@@ -69,7 +69,7 @@ describe("the revision a memory sync works under", () => {
 
 describe("the label of a memory index", () => {
   it("regression: Bonsai and a user's GGUF carry the engine's revision; a hosted provider's label does not change", () => {
-    const bonsai = { id: "local", model: defaultEmbedderLink().model };
+    const bonsai = { id: "local", model: generalEmbedderLink().model };
     const mine = { id: "local", model: "/models/mine.gguf" };
     for (const provider of [bonsai, mine]) {
       const r1 = memoryEmbeddingFingerprint({ ...provider, revision: "r1" }, 2560);
