@@ -118,6 +118,13 @@ export const DATASET_CELL: NotebookCell = {
   ],
 };
 
+export const ROW_PROMPT_LINES = [
+  'def row_prompt(row):',
+  '    # The same prompt the API eval asks: the instruction, then its context when present.',
+  '    return row["instruction"] + ((NL + NL + row["input"]) if row.get("input") else "")',
+  '',
+] as const;
+
 export const TRAIN_CELL: NotebookCell = {
   kind: 'code',
   id: 'bf-train',
@@ -135,10 +142,7 @@ export const TRAIN_CELL: NotebookCell = {
     'if tok.pad_token is None:',
     '    tok.pad_token = tok.eos_token',
     '',
-    'def row_prompt(row):',
-    '    # The same prompt the API eval asks: the instruction, then its context when present.',
-    '    return row["instruction"] + ((NL + NL + row["input"]) if row.get("input") else "")',
-    '',
+    ...ROW_PROMPT_LINES,
     'def row_text(row):',
     '    if CONFIG["method"] == "cpt":',
     '        return row["text"]',
@@ -170,7 +174,8 @@ export const TRAIN_CELL: NotebookCell = {
     '    }',
     '    if CUDA:',
     '        TRAIN_METRICS["peakMemoryBytes"] = int(torch.cuda.max_memory_allocated())',
-    '    post_span("own_model.train", TRAIN_STARTED_ISO, round(WALL_MS), TRAIN_METRICS)',
+    '    if not CONFIG.get("optimization"):',
+    '        post_span("own_model.train", TRAIN_STARTED_ISO, round(WALL_MS), TRAIN_METRICS)',
     '    print("trained:", TRAIN_METRICS["steps"], "steps, final loss", TRAIN_METRICS["finalLoss"], "on", DEVICE)',
     'except BaseException as err:',
     '    # A run that fails (or is interrupted) still records its span and ends the job, then stops.',
@@ -184,10 +189,9 @@ export const TRAIN_CELL: NotebookCell = {
   ],
 };
 
-export const EVAL_CELL: NotebookCell = {
-  kind: 'code',
-  id: 'bf-eval',
-  lines: [
+/** Shared scoring and greedy decoding for the notebook and isolated comparison workers. */
+export function evaluationLines(synchronize: boolean): string[] {
+  return [
     'import re',
     '',
     'def eval_tokens(text):',
@@ -233,7 +237,6 @@ export const EVAL_CELL: NotebookCell = {
     'rows = EVAL_ROWS[: CONFIG["maxEvalRows"]]',
     'latencies, exact, rouge, logs, transcript = [], [], [], [], []',
     'completion_tokens, generation_ms = 0, 0.0',
-    'EVAL_STARTED_ISO = now_iso()',
     'for row in rows:',
     '    started = time.perf_counter()',
     '    if CONFIG["method"] == "cpt":',
@@ -247,6 +250,7 @@ export const EVAL_CELL: NotebookCell = {
     '    ids = tok(prompt, return_tensors="pt").to(model.device)',
     '    with torch.no_grad():',
     '        out = model.generate(**ids, max_new_tokens=128, do_sample=False, pad_token_id=tok.pad_token_id)',
+    ...(synchronize ? ['    if CUDA:', '        torch.cuda.synchronize()'] : []),
     '    ms = (time.perf_counter() - started) * 1000',
     '    new_tokens = out[0][ids["input_ids"].shape[1]:]',
     '    text = tok.decode(new_tokens, skip_special_tokens=True).strip()',
@@ -274,6 +278,15 @@ export const EVAL_CELL: NotebookCell = {
     '               "tokensPerSec": round(completion_tokens / generation_ms * 1000, 2) if generation_ms > 0 else 0}',
     'TRANSCRIPT_DIGEST = hashlib.sha256(json.dumps(transcript).encode("utf-8")).hexdigest()',
     'ROW_SCORES = rouge',
+  ];
+}
+
+export const EVAL_CELL: NotebookCell = {
+  kind: 'code',
+  id: 'bf-eval',
+  lines: [
+    'EVAL_STARTED_ISO = now_iso()',
+    ...evaluationLines(false),
     'print("eval:", EVAL_METRICS, EVAL_TIMING)',
   ],
 };

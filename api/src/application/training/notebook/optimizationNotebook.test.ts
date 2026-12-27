@@ -1,0 +1,144 @@
+import { spawnSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+import { FakeTrainingJobs } from '../trainingFakes.testUtil';
+import { buildTrainingNotebook } from './buildTrainingNotebook';
+
+const pin = 'b'.repeat(40);
+const token = 'SECRET.JOB.TOKEN';
+
+function generate(optimization: boolean, method: 'lora' | 'cpt' = 'lora', revision = pin) {
+  const job = new FakeTrainingJobs().seed({ executor: 'notebook', method, baseModel: `Qwen/fixture@${revision}` });
+  return buildTrainingNotebook({ job, apiBase: 'https://api.example.test', jobToken: token, outputs: [], optimization });
+}
+
+// Exercise the actual worker in fresh interpreters. Only the model libraries and external callbacks
+// are fakes. No pip, model download, accelerator, credentials or network are involved.
+const harness = String.raw`
+import contextlib, json, os, subprocess, sys, tempfile, time
+from pathlib import Path
+from types import SimpleNamespace
+
+notebook = json.load(sys.stdin)
+cells = {c["id"]: "".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"}
+for name, code in cells.items():
+    compile(code, name, "exec")
+exec(cells["bf-config"])
+NL = chr(10)
+CONFIG["maxEvalRows"] = 2
+assert CONFIG["optimization"]
+assert list(cells).index("bf-check-splits") < list(cells).index("bf-train")
+statuses, spans = [], []
+def report_status(*args): statuses.append(args[0])
+def post_span(*args): spans.append(args)
+a = dict(instruction="Alpha", input="one", output="secret gold")
+b = dict(instruction="Beta", input="", output="secret gold")
+c = dict(instruction="Gamma", output="secret gold")
+overlap = dict(instruction=" alpha    one ", output="different")
+for TRAIN_ROWS, EVAL_ROWS in [([], [a]), ([a], []), ([a, overlap], [b]), ([a], [b, b]),
+                               ([a], [b, c, overlap]), ([a], [dict(b, output=" ")])]:
+    try:
+        exec(cells["bf-check-splits"])
+        raise AssertionError("bad split accepted")
+    except ValueError:
+        assert statuses.pop() == "failed"
+sys.modules["transformers"] = SimpleNamespace(set_seed=lambda seed: None)
+TRAIN_ROWS, EVAL_ROWS = [a], [b, c, dict(a, input="two")]
+exec(cells["bf-check-splits"])
+
+stubs = """
+import contextlib, sys, io
+from pathlib import Path
+if not Path("/proc/self/status").exists():
+    def open(path):
+        assert path == "/proc/self/status"
+        return io.StringIO("VmHWM: 4096 kB")
+from types import SimpleNamespace
+class Ids(dict):
+    def to(self, device): return self
+class Tokens:
+    shape = (1, 1)
+    def __getitem__(self, index): return SimpleNamespace(shape=(3,))
+class Fake:
+    device = "cpu"
+    pad_token = "pad"
+    pad_token_id = 1
+    candidate = False
+    @staticmethod
+    def from_pretrained(repo, **kwargs):
+        assert repo == "Qwen/fixture" and kwargs["revision"] == "b" * 40 and kwargs["local_files_only"]
+        return Fake()
+    def __call__(self, text, **kwargs): return Ids(input_ids=Tokens())
+    def eval(self): pass
+    def generate(self, **kwargs):
+        assert not kwargs["do_sample"]
+        return [Tokens()]
+    def decode(self, *args, **kwargs): return "secret gold" if self.candidate else "baseline"
+class Adapter:
+    @staticmethod
+    def from_pretrained(model, path, **kwargs):
+        assert path == "bf-adapter"
+        model.candidate = True
+        return model
+sys.modules["torch"] = SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False), no_grad=contextlib.nullcontext, float32=1)
+sys.modules["peft"] = SimpleNamespace(PeftModel=Adapter)
+sys.modules["transformers"] = SimpleNamespace(AutoTokenizer=Fake, AutoModelForCausalLM=Fake, set_seed=lambda seed: None)
+"""
+requests = []
+def run(cmd, **kwargs):
+    payload = json.loads(kwargs["input"])
+    assert "SECRET.JOB.TOKEN" not in kwargs["input"] and "secret gold" not in cmd[2]
+    requests.append(payload)
+    cmd[2] = stubs + NL + cmd[2]
+    child = subprocess_run(cmd, **kwargs)
+    assert child.returncode == 0, child.stderr
+    return child
+
+subprocess_run = subprocess.run
+subprocess = SimpleNamespace(run=run)
+TRAIN_METRICS, TRAIN_STARTED_ISO, WALL_MS = {}, "start", 10
+trainer = model = merged = train_ds = encoded = tok = None
+CUDA, DEVICE = False, "cpu"
+ARTIFACTS = {"lora-adapter": {"artifact": {"id": "aid"}, "artifactDigest": "digest"}}
+def api(method, path, **kwargs):
+    assert method == "POST" and path.endswith("/aid/evals")
+    assert kwargs["json"]["rowScores"] == [1.0, 1.0]
+with tempfile.TemporaryDirectory() as folder:
+    initial = os.getcwd()
+    os.chdir(folder)
+    exec(cells["bf-compare"])
+    assert requests[0][:2] == requests[1][:2] and requests[0][1] == [b, c]
+    assert [r[2] for r in requests] == [False, True]
+    assert not Path("optimization.json").exists()
+    exec(cells["bf-report"])
+    assert statuses == ["completed"]
+    exec(cells["bf-optimization-report"])
+    text = Path("optimization.json").read_text()
+    os.chdir(initial)
+    assert len(spans) == 1 and spans[0][3]["optimizationV1"] == text
+    assert "SECRET.JOB.TOKEN" not in text and "secret gold" not in text and "Beta" not in text
+    report = json.loads(text)
+    assert report["evalRows"] == 2 and report["trainRows"] == 1 and report["memoryKind"] == "rss"
+    assert report["baseline"]["rougeL"] == 0 and report["candidate"]["rougeL"] == 1
+    for key in ("loadMs", "peakBytes", "latencyMs", "tokensPerSec"):
+        assert report["baseline"][key] > 0 and report["candidate"][key] > 0
+`;
+
+describe('optimization notebook', () => {
+  it('requires LoRA and a full revision only for opt-in comparisons', () => {
+    expect(generate(true, 'cpt')).toMatchObject({ ok: false, code: 'optimization_requires_lora' });
+    expect(generate(true, 'lora', 'main')).toMatchObject({ ok: false, code: 'optimization_requires_pin' });
+    const normal = generate(false, 'lora', 'main');
+    expect(normal.ok).toBe(true);
+    expect(JSON.stringify(normal)).not.toContain('bf-compare');
+  });
+
+  it('checks the generated Python, split rejection and isolated measurements against stubbed models', () => {
+    const built = generate(true);
+    if (!built.ok) throw new Error(built.code);
+    const input = JSON.stringify(built.notebook);
+    expect(input.split(token)).toHaveLength(2);
+    const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-I', '-c', harness], { input, encoding: 'utf8', timeout: 15000 });
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stderr).toBe(0);
+  });
+});

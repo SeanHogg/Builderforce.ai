@@ -168,6 +168,21 @@ describe('GET /training/:id/notebook', () => {
     expect(JSON.stringify(uc.appendLog.mock.calls)).not.toContain('SECRET.JOB.TOKEN');
   });
 
+  it('generates the comparison only for an explicit optimization request on a pinned LoRA job', async () => {
+    const url = '/training/job-1/notebook?optimization=1';
+    uc.findForTenant.mockResolvedValue(NOTEBOOK_JOB);
+    expect((await send(url)).status).toBe(409);
+    uc.findForTenant.mockResolvedValue({ ...NOTEBOOK_JOB, baseModel: NOTEBOOK_JOB.baseModel + '@' + 'a'.repeat(40) });
+    expect((await send(url + '&optimization=0')).status).toBe(400);
+    const response = await send(url);
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain('bf-compare');
+    expect(body.split('SECRET.JOB.TOKEN')).toHaveLength(2);
+    expect(JSON.stringify(uc.appendLog.mock.calls)).not.toContain('SECRET.JOB.TOKEN');
+    expect(await (await send('/training/job-1/notebook?optimization=0')).text()).not.toContain('bf-compare');
+  });
+
   it('refuses a job that is not a notebook job (409), and another tenant job (404)', async () => {
     uc.findForTenant.mockResolvedValueOnce({ ...NOTEBOOK_JOB, executor: 'browser-webgpu' });
     expect((await send('/training/job-1/notebook')).status).toBe(409);
@@ -181,6 +196,7 @@ describe('GET /training/:id/notebook', () => {
     try {
       access.role = 'viewer';
       expect((await send('/training/job-1/notebook')).status).toBe(403);
+      expect((await send('/training/job-1/notebook?optimization=1')).status).toBe(403);
       access.role = 'developer';
       access.projectInTenant = false;
       expect((await send('/training/job-1/notebook')).status).toBe(404);

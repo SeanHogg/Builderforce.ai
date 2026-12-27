@@ -182,9 +182,13 @@ export function createIdeTrainingRoutes(): Hono<HonoEnv> {
     const jobs = trainingJobs(db);
     const job = await jobs.findForTenant(tenantId, c.req.param('id'));
     if (!job || !(await projectInTenant(db, tenantId, job.projectId))) return c.json(JOB_NOT_FOUND, 404);
+    const flags = c.req.queries('optimization') ?? [];
+    if (flags.length > 1 || flags.some((flag) => flag !== '1' && flag !== '0')) {
+      return c.json({ error: 'optimization must be 1 or 0' }, 400);
+    }
     const outputs = (c.req.query('outputs') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     const jobToken = await mintTrainJobToken(c.env as Env, { tenantId, jobId: job.id });
-    const built = buildTrainingNotebook({ apiBase: new URL(c.req.url).origin, job, jobToken, outputs });
+    const built = buildTrainingNotebook({ apiBase: new URL(c.req.url).origin, job, jobToken, outputs, optimization: flags[0] === '1' });
     if (!built.ok) return c.json({ error: built.reason, code: built.code }, 409);
     // The log line names what was generated, never the token.
     await jobs.appendLog(job.id, `Notebook generated (exports: ${built.config.outputs.join(', ') || 'none'})`);

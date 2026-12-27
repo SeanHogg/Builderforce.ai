@@ -12,6 +12,7 @@ import type { EngineId } from '@builderforce/model-artifact';
 import { MAX_EVAL_ROWS } from '../../modelArtifacts/evaluateArtifact';
 import { isTerminalTrainingStatus, type TrainingJobRecord } from '../trainingJobPorts';
 import { jobOutputFormat, parseHfBase } from '../trainingJobTarget';
+import { OPTIMIZATION_CELLS, OPTIMIZATION_INTRO } from './optimizationNotebook';
 import { INTRO_CELL, NOTEBOOK_CELLS_AFTER_CONFIG, type NotebookCell } from './notebookTemplate';
 
 /** The serving formats a notebook may export the merged model to. */
@@ -62,6 +63,7 @@ export interface NotebookConfig {
   loraRank: number;
   maxLength: number;
   maxEvalRows: number;
+  optimization?: true;
 }
 
 export interface BuildNotebookInput {
@@ -70,11 +72,12 @@ export interface BuildNotebookInput {
   job: TrainingJobRecord;
   jobToken: string;
   outputs: readonly string[];
+  optimization?: boolean;
 }
 
 export type BuildNotebookResult =
   | { ok: true; notebook: Record<string, unknown>; config: NotebookConfig; filename: string }
-  | { ok: false; code: 'not_notebook_job' | 'no_dataset' | 'no_hf_base' | 'no_trace' | 'job_finished'; reason: string };
+  | { ok: false; code: 'not_notebook_job' | 'no_dataset' | 'no_hf_base' | 'no_trace' | 'job_finished' | 'optimization_requires_lora' | 'optimization_requires_pin'; reason: string };
 
 /** The requested export formats, known ones only, each once, in registry order. */
 export function notebookOutputs(requested: readonly string[]): NotebookExportFormat[] {
@@ -89,6 +92,12 @@ export function notebookConfig(input: BuildNotebookInput): Extract<BuildNotebook
   if (!job.traceId) return { ok: false, code: 'no_trace', reason: 'the job has no journey trace' };
   const base = parseHfBase(job.baseModel);
   if (!base) return { ok: false, code: 'no_hf_base', reason: 'the job base is not a Hugging Face repository' };
+  if (input.optimization && job.method !== 'lora') {
+    return { ok: false, code: 'optimization_requires_lora', reason: 'optimization requires a LoRA job' };
+  }
+  if (input.optimization && !/^[0-9a-f]{40}$/i.test(base.revision)) {
+    return { ok: false, code: 'optimization_requires_pin', reason: 'optimization requires a full Hugging Face commit SHA' };
+  }
   const primaryFormat = jobOutputFormat(job);
   const apiBase = input.apiBase.replace(/\/+$/, '');
   const jobPath = `/api/ide/training/${encodeURIComponent(job.id)}`;
@@ -117,6 +126,7 @@ export function notebookConfig(input: BuildNotebookInput): Extract<BuildNotebook
     loraRank: job.loraRank,
     maxLength: NOTEBOOK_MAX_LENGTH,
     maxEvalRows: MAX_EVAL_ROWS,
+    ...(input.optimization ? { optimization: true as const } : {}),
   };
 }
 
@@ -148,7 +158,9 @@ export function configCell(config: NotebookConfig): NotebookCell {
 export function buildTrainingNotebook(input: BuildNotebookInput): BuildNotebookResult {
   const config = notebookConfig(input);
   if ('ok' in config) return config;
-  const cells = [INTRO_CELL, configCell(config), ...NOTEBOOK_CELLS_AFTER_CONFIG].map(cellJson);
+  const intro = config.optimization ? OPTIMIZATION_INTRO : INTRO_CELL;
+  const body = config.optimization ? OPTIMIZATION_CELLS : NOTEBOOK_CELLS_AFTER_CONFIG;
+  const cells = [intro, configCell(config), ...body].map(cellJson);
   const notebook = {
     nbformat: 4,
     nbformat_minor: 5,
