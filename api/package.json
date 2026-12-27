@@ -80,7 +80,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@neondatabase/serverless": "^0.10.4",
     "@oxc-parser/binding-wasm32-wasip1": "0.161.0",
-    "@seanhogg/builderforce-insights": "^2026.11.32",
+    "@seanhogg/builderforce-insights": "^2026.11.33",
     "@seanhogg/builderforce-memory": "^2026.10.114",
     "@seanhogg/builderforce-memory-engine": "^2026.10.68",
     "@seanhogg/builderforce-webcontainers": "2026.11.74",
