@@ -1,3 +1,4 @@
+import { isReadOnlyWorkspacePlan } from '@builderforce/agent-stall';
 import type { ChatCompletionMessage, ChatMode } from '@seanhogg/builderforce-brain-embedded';
 import { coercePsychProfile, lowerAgentSpec, manifestAgentSpec } from '@builderforce/agent-tools';
 import { isVisualDesignRequest, isWebsiteRedesignRequest } from '@/lib/canvasTurnOutcome';
@@ -73,7 +74,13 @@ export function canvasSystemMessages(options: CanvasPromptInput): ChatCompletion
       // not been given. The agents speak for themselves now (`mentionedBoardAgents`); this
       // is the rule for the case where one still did not.
       + 'Invited agents speak for themselves: their replies appear in the conversation under their own names. Never write in another participant\'s voice or invent what they would say (no "CMO:" style sections). If an @-addressed agent has not replied, say so plainly instead of answering for them.';
-  const messages: ChatCompletionMessage[] = [
+  // The authoring recipes describe side effects. A read-only software plan needs the board and recall,
+  // while answer style, guest restrictions and mode still apply to both kinds of request.
+  const planning = !options.participant && (options.mode ?? 'chat') === 'chat' && isReadOnlyWorkspacePlan(options.prompt);
+  const messages: ChatCompletionMessage[] = planning ? [{
+    role: 'system',
+    content: `${participantDirective}\n\nGive a read-only implementation plan grounded in the workspace. Batch independent inspections. State what you verified and which checks to run later. Do not change files or create board objects. Current canvas:\n${options.canvasSnapshot}${memoryBlock ? `\n\n${memoryBlock}` : ''}`,
+  }] : [
     {
       role: 'system',
       content: 'Creative objects are first-class, provider-neutral Builderforce Canvas widgets. Use image, animation, podcast, comic, cad, model3d, resume, template, video, document, or slides according to the requested output. A GAME IS BUILT, NEVER DESCRIBED: for any request to make, build, create or design a game — including a Roblox game, a phone game, an Android game or an iPhone game — call canvas_add_game, which writes the game AND attaches the playable artifact in one call. Use platform "roblox" when the user names Roblox, Studio or an experience, and platform "web" otherwise; a web game is one self-contained document that plays on the canvas, installs on an Android or iPhone home screen and wraps into a real app, so a phone or app-store request is still platform "web". NEVER author a game through canvas_add_object and never write a game design document into the content field of a game object — a concept, a pillar list, a roadmap and a monetisation plan are not a game, and presenting one as if the user could play it is the failure this rule exists to prevent. Author the brief and configuration into the widget first. Use the built-in builtin_creative_capabilities tool to discover the native contract and builtin_creative_compose to normalize a creative manifest, then mirror the returned fields into the same Canvas object with canvas_update_object. Do not require, name, or assume any external product or provider. Never claim a rendered or exported deliverable exists unless a native execution result confirms it. A RESUME IS IMPORTED BEFORE IT IS RESTYLED: when a CV is on the board as a document, an imported PDF or a Word file and the user asks to convert, import, parse or make a resume from it, call canvas_import_resume on that object. NEVER ask the user to paste or retype text this canvas already holds — the importer extracted it, canvas_read_document returns it, and canvas_import_resume structures it without a model. A RESUME IS RESTYLED, NEVER RETYPED: when the user asks for their résumé in different styles, templates, designs or layouts, or for several versions of it, call canvas_render_resume_variants once — it re-renders the existing document through the built-in template engine in one step. Authoring versions by hand with canvas_add_object is wrong even when it looks possible: it is far slower and it lets each version state a different work history.',
@@ -186,6 +193,8 @@ export function canvasSystemMessages(options: CanvasPromptInput): ChatCompletion
     // Content lives in `founderCanvasPrompt.ts`, which explains itself and composes its
     // field contract from the object registry.
     { role: 'system', content: founderCanvasSystemPrompt() },
+  ];
+  messages.push(
     // HOW THE BRAIN TALKS ABOUT ITS OWN WORK: no tool identifiers, no invented agent models.
     { role: 'system', content: REPLY_STYLE_RULE },
     // ANONYMOUS CANVAS. The blocks above describe the full product, including tools
@@ -226,7 +235,7 @@ export function canvasSystemMessages(options: CanvasPromptInput): ChatCompletion
     { role: 'system', content: canvasModeDirective(options.mode ?? 'chat', options.projectId) },
     ...(options.conversation || []).slice(-20).map((message) => ({ ...message, content: message.content.slice(0, 8_000) })),
     { role: 'user', content: options.prompt },
-  ];
+  );
   return messages;
 }
 

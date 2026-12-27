@@ -50,6 +50,22 @@ describe("the Brain's required set per turn role", () => {
     }
   });
 
+  it('focuses a routed read-only software plan on inspection, named tools, obligations and pins', () => {
+    const run = runFor('code');
+    run.userRequest = 'Plan how to refactor the CLI using git_history. No edits.';
+    run.allTools = CATALOG.map(name => ({ type: 'function', function: { name, description: '', parameters: {} } })) as BrainRunContext['allTools'];
+    run.promptTools = { ...run.promptTools, obligation: ['builtin_chats_link_ticket'] };
+    run.usedTools.add('builtin_platform_1');
+    const { required, pinned, limit } = brainPlatformTools(run).tools.selection;
+    expect([...required]).toEqual(expect.arrayContaining(['read_file', 'search_code', 'git_history', 'builtin_chats_link_ticket', 'ask_user']));
+    expect(required.has('run_command')).toBe(false);
+    expect(required.has('edit_file')).toBe(false);
+    expect(limit).toBe(required.size);
+    expect([...pinned!]).toContain('builtin_platform_1');
+    run.allTools = [];
+    expect(requiredFor(run)).toEqual(['builtin_chats_link_ticket', 'ask_user']);
+  });
+
   it('a planning turn keeps alwaysAdvertised exactly, plus hand_off', () => {
     expect(requiredFor(runFor('plan'))).toEqual([...ALWAYS, 'hand_off']);
   });

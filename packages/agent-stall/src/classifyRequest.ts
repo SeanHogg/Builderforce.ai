@@ -152,6 +152,13 @@ const RESEARCH_LEAD =
 const PLAN_LEAD = /^(?:please\s+)?(?:plan how to|(?:outline|describe|give me|draft) (?:a |the )?plan (?:for|to))\s/i;
 const NO_EDITS = /\b(?:(?:do not|don't) (?:change|edit|modify|write)(?: any| the)? files|without (?:changing|editing|modifying|writing)(?: any| the)? files|no (?:file )?(?:edits|changes))\s*[.!]?$/i;
 
+/** A narrow context optimization for explicit software plans. Never use it to grant or deny a tool. */
+export function isReadOnlyWorkspacePlan(text: string): boolean {
+  const ask = text.trim();
+  if (!readOnlyPlan(ask) || classifyRequest(ask).intent !== 'question') return false;
+  return /\b(?:codebase|repository|repo|source code|cli|command[- ]line|unit tests?|integration tests?|refactor|compiler|parser|typescript|javascript|python)\b|(?:^|\s)--[a-z][\w-]*/i.test(ask);
+}
+
 /** A ticket can prefix its description with a title. Never discard a change requested there. */
 function readOnlyPlan(ask: string): boolean {
   if (ask.length > ASK_HEAD_CHARS || !NO_EDITS.test(ask)) return false;

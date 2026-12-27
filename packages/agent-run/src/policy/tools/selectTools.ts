@@ -86,8 +86,10 @@ export function selectToolsForTurn<T extends ToolSchemaLike>(
   // Lexical rank over the rest (the ONE ranker: only the tools that MATCH, best first), then the catalog backfill to a full fixed
   // set, restored to catalog order so the advertised bytes are stable across turns. Without the backfill only a matching tool may
   // fill a slot.
-  const rest = catalog.filter((t) => t.function?.name && !selected.has(t.function.name));
-  for (const tool of relevantTools(rest, options.query ?? "").slice(0, roomAfterRequired)) selected.add(tool.function!.name!);
+  if (roomAfterRequired > 0) {
+    const rest = catalog.filter((t) => t.function?.name && !selected.has(t.function.name));
+    for (const tool of relevantTools(rest, options.query ?? "").slice(0, roomAfterRequired)) selected.add(tool.function!.name!);
+  }
 
   if (options.backfill !== false) {
     for (const tool of catalog) {

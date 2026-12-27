@@ -97,6 +97,7 @@ export {
 export {
   type RequestContext,
   classifyRequest,
+  isReadOnlyWorkspacePlan,
   hasExplicitQuestionIntent,
   splitAskAndContext,
   isContinuationText,

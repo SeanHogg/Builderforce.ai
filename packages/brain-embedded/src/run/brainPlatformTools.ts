@@ -12,8 +12,9 @@
  */
 
 import { ASK_USER_TOOL, ASK_USER_TOOL_SPEC, type ParsedToolCall, type TurnContext } from '@builderforce/agent-loop';
-import { resolveCallName, toolNameSet, type ToolSchema } from '@builderforce/agent-tools';
-import { DEFAULT_TOOL_LIMIT, isCappedToolRole, roleCappedSelection, type PlatformTools, type PlatformToolResult } from '@builderforce/agent-run';
+import { isReadOnlyWorkspacePlan } from '@builderforce/agent-stall';
+import { WORKSPACE_INSPECTION_TOOLS, resolveCallName, toolNameSet, type ToolSchema } from '@builderforce/agent-tools';
+import { DEFAULT_TOOL_LIMIT, roleToolLimit, isCappedToolRole, roleCappedSelection, type PlatformTools, type PlatformToolResult } from '@builderforce/agent-run';
 import { offersHandOff } from '@builderforce/run-policy';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 import { HAND_OFF_TOOL } from '../planHandoff';
@@ -124,7 +125,22 @@ export function selectionPins(
   return [...new Set([...kept, ...run.usedTools])];
 }
 
+/** Focus only a routed workspace menu. The full catalog remains available to the router and preflight.
+ * Keep named tools, contract obligations and pins. This changes selection only, never the run's policy. */
+function workspacePlanTools(run: BrainRunContext): Set<string> | undefined {
+  if (!run.userRequest || !isReadOnlyWorkspacePlan(run.userRequest) || !run.catalogToolNames.includes('read_file')) return;
+  const keep = new Set([
+    ...WORKSPACE_INSPECTION_TOOLS, 'semantic_search', 'repo_map', 'code_dossier', 'recall_facts', 'builtin_skills_read',
+    ...run.promptTools.turn, ...run.promptTools.contract, ...(run.promptTools.obligation ?? []),
+    ...(run.userRequest.match(/[\w-]+/g) ?? []),
+  ]);
+  const required = new Set(run.catalogToolNames.filter(name => keep.has(name)));
+  if (run.canAskUser) required.add(ASK_USER_TOOL);
+  return required;
+}
+
 export function brainPlatformTools(run: BrainRunContext): BrainPlatform {
+  const planTools = workspacePlanTools(run);
   // The names are the preamble's record (`promptTools`), fixed for the run: derived once.
   let naming: PromptNaming | undefined;
   const named = (): PromptNaming => (naming ??= { unnamed: unnamedVocabulary(run), promptOnly: promptOnlyNamed(run) });
@@ -171,6 +187,11 @@ export function brainPlatformTools(run: BrainRunContext): BrainPlatform {
         // The ranking is the agent's one ranker (`@builderforce/agent-run` `policy/tools/toolRanker.ts`), as on every surface, and the required tools are held to the cap by the one rule every surface shares.
         // A code or verify turn is capped to what the prompt names, its role's tools and what matches the request (`@builderforce/agent-run`
         // `roleCap.ts`, {@link surfaceRequired}); a Studio keeps its build vocabulary through it. The router rides every trimmed turn (`brainTurnMenu.ts`).
+        // Only narrow a catalog for which brainTurnMenu supplies discovery and invocation.
+        if (planTools && (run.allTools?.length ?? 0) > roleToolLimit(run.policy.phase)) {
+          return { query: run.requestQuery, limit: planTools.size, role: 'plan', required: planTools,
+            pinned: selectionPins(run, [], planTools) };
+        }
         const required = surfaceRequired(run, named);
         const roleKeep = studioToolsIn(run.catalogToolNames);
         return { query: run.requestQuery, limit: DEFAULT_TOOL_LIMIT, role: run.policy.phase, roleKeep, pinned: selectionPins(run, roleKeep, required), required };
