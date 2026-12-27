@@ -55,7 +55,15 @@ function approach(x: number, z: number, width: number, height: number): WorldPat
         width: width * U, tone: toneIndex('road'), dash: 0, flags: 0 };
 }
 
-export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementReq, emptyGate?: readonly [number, number]): Placement {
+/** Only the empty stage supplies approaches to the still unoccupied lots. */
+export function emptyLotApproaches([gateX, gateZ]: readonly [number, number]): WorldPath[] {
+    const { side, firstZ, pitch } = DISTRICT_GRID;
+    const roads = [approach(gateX, gateZ, 2, 0.05)];
+    for (const x of [-side, side]) for (const z of [firstZ, firstZ + pitch]) roads.push(approach(x, z, 2, 0.05));
+    return roads;
+}
+
+export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementReq, emptyRoads: readonly WorldPath[] = []): Placement {
     const frame = drillFrameOf(req.drill);
     if (frame?.level === 'class' || frame?.level === 'function') return placeLevel(g, model, req);
     const layer = frame?.level === 'layer' ? parseWorldLayerRef(frame.ref) : null;
@@ -104,6 +112,18 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
         children.push({ slot, key: marks.keys[slot]!, ...(folder !== undefined ? { folder } : {}), name, kind, form: TYPE_FORM[type],
             w: width, d: length, h: y / U, files, minis: 0 });
     };
+    // Non-primary stations enter through their shared building's door.
+    const foldStations = (building: (typeof city.buildings)[number]) => {
+        const buildingSlot = model.stationSlot.get(building.id);
+        if (buildingSlot === undefined) return;
+        for (const station of groups.byStation.get(building.id)?.stations ?? []) {
+            if (station.id === building.id) continue;
+            const slot = model.stationSlot.get(station.id);
+            if (slot === undefined) continue;
+            entries[slot] = buildingSlot;
+            hide(draft, slot, ...unit(building.door));
+        }
+    };
     if (open && interior) {
         for (const floor of interior.floors) {
             // A floor other than the selected one dims (mockup .12) rather than collapsing to a wireframe.
@@ -148,25 +168,13 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
             }
             box(building.cap);
             const [x, y, z] = building.cap.center;
-            for (const station of groups.byStation.get(building.id)?.stations ?? []) {
-                if (station.id === building.id) continue;
-                const slot = model.stationSlot.get(station.id);
-                const buildingSlot = model.stationSlot.get(building.id);
-                if (slot !== undefined && buildingSlot !== undefined) {
-                    entries[slot] = buildingSlot;
-                    hide(draft, slot, ...unit(building.door));
-                }
-            }
+            foldStations(building);
             pick(model.stationSlot.get(building.id), building.caption.text, [x, y + building.cap.size[1] / 2, z], building.footprint,
                 building.footprint, building.storeys.reduce((sum, floor) => sum + floor.rooms.length, 0), 'component');
         }
-        const roads = city.districts.map(({ road }) => approach(road.center[0] * 2, road.center[2] * 2, road.width, road.height));
-        if (emptyGate && !frame && !roads.length && !model.stations.stations.length) {
-            roads.push(approach(emptyGate[0], emptyGate[1], 2, 0.05));
-            const { side, firstZ, pitch } = DISTRICT_GRID;
-            for (const x of [-side, side]) for (const z of [firstZ, firstZ + pitch]) roads.push(approach(x, z, 2, 0.05));
-        }
-        links.push(polylineBatch('hall', roads, 'world'));
+        links.push(polylineBatch('hall', city.districts.length
+            ? city.districts.map(({ road }) => approach(road.center[0] * 2, road.center[2] * 2, road.width, road.height))
+            : emptyRoads, 'world'));
     }
     if (!Number.isFinite(minX)) minX = maxX = minZ = maxZ = 0;
     const target = open && interior ? interiorCameraTarget(open.position[0], open.position[2], interior.floors.length, selectedFloor ?? null)

@@ -69,3 +69,21 @@ it('regression: the walk figure and desk occupy a separate obstacle for place la
     expect(app.hidden).toBe(false);
     expect(parseInt(app.style.top, 10)).toBeGreaterThan(146);
 });
+
+it('regression: loading progress rounds half percentages up while guidance retains its disclosure state', () => {
+    const idle = <SiteSign siteName="Session" site={{ status: 'idle', guidance: { title: 'Link', body: 'Choose a folder' } }} copy={copy} />;
+    const view = render(idle);
+    fireEvent.click(view.getByRole('button', { name: 'Link' }));
+    view.rerender(<SiteSign site={{ status: 'loading', filesDone: 29, filesTotal: 200 }} copy={copy} />);
+    expect(view.container.querySelector<HTMLElement>('.aw-sign__bar i')?.style.width).toBe('15%');
+    view.rerender(idle);
+    expect(view.getByRole('button', { name: 'Link' }).getAttribute('aria-expanded')).toBe('true');
+});
+
+it('regression: a replayed commit keeps its short phone label and full accessible detail', () => {
+    const commit = { sha: '1234567890', title: 'First change', at: '2026-01-01', refs: [] };
+    const view = render(<WorldTimeline copy={copy} value={{ mode: 'commit', commit: commit.sha }} commits={[commit]} onChange={vi.fn()} />);
+    const source = view.container.querySelector('[data-testid="agent-world-replay-source"]')!;
+    expect(source.getAttribute('data-short')).toBe('1234567');
+    expect(source.getAttribute('aria-label')).toContain('1234567 · First change');
+});

@@ -46,6 +46,19 @@ export interface WorldTimelineProps {
     onScrub?: ((at: number | undefined) => void) | undefined;
 }
 
+/** Keep the short phone label, desktop detail and accessible name in sync. */
+function sourceLabels(copy: AgentWorldCopy, value: ReplaySelection, head: string | undefined, replayed: Commit | undefined, behind: string | undefined) {
+    if (value.mode === 'live') {
+        if (behind === undefined) return { sourceText: copy.live, sourceShort: copy.live, sourceName: undefined, detail: undefined };
+        const sourceText = fillTemplate(copy.liveBehind, { behind });
+        return { sourceText, sourceShort: '−' + behind, sourceName: fillTemplate(copy.liveJumpBack, { label: sourceText }), detail: undefined };
+    }
+    const sourceText = copy[value.mode];
+    const detail = value.mode === 'range' && value.from && value.to ? short(value.from) + '..' + short(value.to)
+        : value.mode === 'commit' && replayed ? short(replayed.sha) + ' · ' + replayed.title : undefined;
+    return { sourceText, sourceShort: head ? short(head) : sourceText, sourceName: detail ? sourceText + ' · ' + detail : undefined, detail };
+}
+
 export function WorldTimeline({ copy, value, onChange, commits, historyMessage, activity, openChanges, branch, budget, waits, pauses, reviews, onScrub }: WorldTimelineProps) {
     const files = useMemo(() => (value.mode === 'live' ? activity ?? NO_FILES : NO_FILES), [value.mode, activity]);
     const liveWaits = value.mode === 'live' ? waits ?? NO_WAITS : NO_WAITS;
@@ -188,16 +201,8 @@ export function WorldTimeline({ copy, value, onChange, commits, historyMessage, 
         event.preventDefault();
         options[Math.min(options.length - 1, Math.max(0, go))]?.focus();
     };
-    // The ONE live indicator (mockup syncSource): Live with a red dot at the head, "Live session · −0:42" with a hollow dot when behind it, else the replayed commit.
-    const atHead = mode === 'live' && scrubAt === undefined;
-    const behind = behindLabel(behindMs(model, scrubAt));
-    const replayed = commits?.find(c => c.sha === head);
-    const sourceText = mode === 'live' ? (atHead ? copy.live : fillTemplate(copy.liveBehind, { behind })) : copy[mode];
-    // The replayed commit (or range) follows the mode word, drawn by CSS from data-detail; phones show only data-short.
-    const detail = mode === 'range' && value.from && value.to ? short(value.from) + '..' + short(value.to)
-        : mode === 'commit' && replayed ? short(replayed.sha) + ' · ' + replayed.title : undefined;
-    const sourceShort = mode === 'live' ? (atHead ? copy.live : '−' + behind) : head ? short(head) : copy[mode];
-    const sourceName = mode === 'live' ? (atHead ? undefined : fillTemplate(copy.liveJumpBack, { label: sourceText })) : detail ? sourceText + ' · ' + detail : undefined;
+    const { sourceText, sourceShort, sourceName, detail } = sourceLabels(copy, value, head, commits?.[index],
+        scrubAt === undefined ? undefined : behindLabel(behindMs(model, scrubAt)));
     const clock = mmss(cursor * model.span) + ' / ' + mmss(model.span);
     const share = budget ? budgetShare(budget) : undefined;
     const canPlay = liveSession || !!commits?.length;
@@ -210,7 +215,7 @@ export function WorldTimeline({ copy, value, onChange, commits, historyMessage, 
             <div ref={group} className="aw-source">
                 <button className={'aw-btn aw-srcbtn' + (mode === 'live' ? ' live-on' : '')} type="button" data-testid="agent-world-replay-source"
                     aria-label={sourceName ?? sourceText} title={sourceName} data-short={sourceShort} onClick={() => (mode === 'live' ? live() : setOpen(true))}>
-                    <span className={'aw-rdot' + (atHead ? '' : ' hollow')} aria-hidden="true" hidden={mode !== 'live'} />
+                    <span className={'aw-rdot' + (scrubAt === undefined ? '' : ' hollow')} aria-hidden="true" hidden={mode !== 'live'} />
                     {mode === 'live' && <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <circle cx="12" cy="12" r="3.5" /><path d="M3 12h5.5M15.5 12H21" />
                     </svg>}

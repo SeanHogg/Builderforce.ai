@@ -1,3 +1,7 @@
+## 2026-12-27  World complexity and Brain prompt records
+
+Measured World with complexityReport and separated drawer selection, station placement, mode clearance, site guidance and timeline labels. Updated only the system prompt text in 73 stored Brain records for the planning change in 5d14bd12ca. Traces and token counts are unchanged.
+
 ## 2026-12-27  Canvas World on phones
 
 Replaced the duplicate prompt heading with the Brain launcher. Restored the Look, Walk and Design icons, reserved their space above place labels, differentiated person plates and added empty-lot roads. Named phone signs disclose project guidance. The joined Live control and idle lane guides keep playback and project status tied to actual history. Added regression coverage.

@@ -64,6 +64,14 @@ const gatePoint = (anchors: readonly PlaceAnchor[]): WorldPoint => pointOf(gateA
 const CLEAR_DRAWER: KeepOptions = { left: DRAWER_STRIP_PX };
 const NOT_BUSY: ReadonlySet<string> = new Set();
 
+/** A wrapped switch is an obstacle for captions, measured in the same coordinates as their anchors. */
+function reserveModes(placed: PlacedSign[], cache: ChromeRectCache, root: HTMLElement | null, view: { width: number; key: string }) {
+    if (!root || view.width > 760) return;
+    for (const { x0, x1, y0, y1 } of cache.get(root, view.key)) {
+        placed.push({ x: (x0 + x1) / 2, y: y1, h: y1 - y0, half: (x1 - x0) / 2 });
+    }
+}
+
 /** The signs' DOM: the gate anchor, a plate per place, then a sign, storey labels and a badge per website lot, placed every stage frame. */
 export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lots: state, copy, agents, openPlace, runPlace, openId, focusPanel, publishSiteSign }: SignsOverlayProps) {
     const anchors = useMemo(() => given ?? placeAnchors(places), [given, places]);
@@ -105,12 +113,7 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
             const at = keepOnStage(project(gatePoint(anchors)), sizes.get(anchor), projector.width, placed, { ...CLEAR_DRAWER, bottom: projector.height });
             writes.push({ el: anchor, hidden: !at, at, flag: { name: 'far', on: distance > ZOOM_BANDS.far } });
         }
-        // On phones the mode switch wraps below the questions, over the App plate.
-        if (root.current && projector.width <= 760) {
-            for (const { x0, x1, y0, y1 } of modes.get(root.current, projector.key)) {
-                placed.push({ x: (x0 + x1) / 2, y: y1, h: y1 - y0, half: (x1 - x0) / 2 });
-            }
-        }
+        reserveModes(placed, modes, root.current, projector);
         // A plate stands on its object: pinned at its label anchor, hidden while that is off the free stage (never edge-clamped).
         for (const place of anchors) {
             const plate = found.plates.get(place.id);

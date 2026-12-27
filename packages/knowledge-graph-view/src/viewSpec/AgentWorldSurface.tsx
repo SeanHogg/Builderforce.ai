@@ -19,7 +19,7 @@ import { CITY_VIEW, replayCommits, WorldGraphContext, WorldRigContext, type Grap
 import { railFlat, railRig, railSetFlat } from './worldRail';
 import { createHeadingStore, WorldHeadingContext } from './worldHeading';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS } from '../labels';
-import type { AgentWorldSurfaceProps, ReplaySelection, SiteSignState } from './agentWorldTypes';
+import type { AgentWorldCopy, AgentWorldRow, AgentWorldSurfaceProps, ReplaySelection, SiteSignState } from './agentWorldTypes';
 import { PLACE_COPY } from './placeTitle';
 import { isPlaceTab } from './agentWorldTypes';
 import { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
@@ -29,7 +29,7 @@ import { FullViews, type FullViewContext } from './FullViews';
 import { WorldSidePanel } from './WorldSidePanel';
 import { LeftDrawer } from './LeftDrawer';
 import { ObjectPanel } from './ObjectPanel';
-import { SelectedPane } from './SelectedPane';
+import { SelectedPane, type SelectedPaneProps } from './SelectedPane';
 import { readRaw, remember, SHELL_KEYS } from './shellStorage';
 import { SiteSign, visibleSignAction } from './SiteSign';
 import { StageVeil } from './StageVeil';
@@ -66,6 +66,25 @@ const POP_MENUS: Readonly<Record<string, string>> = {
     proj: '[data-testid="agent-world-project"]', views: '[data-testid="agent-world-views"]', more: '[data-testid="agent-world-more"]', q: '.aw-hud-slot button[aria-haspopup="menu"]',
 };
 const PINPOINT_TYPES = 'image/png,image/jpeg,image/webp';
+
+/** A place opens its object actions. A person or host-supplied panel opens the agent tab. */
+function DrawerSelection({ copy, events, drawerSelection, siteSelection, custom, graph, setPanel, openPlace }: {
+    copy: AgentWorldCopy; events: SelectedPaneProps['events']; drawerSelection: AgentWorldSurfaceProps['selected'];
+    siteSelection: AgentWorldRow | undefined; custom: SelectedPaneProps['agent']; graph: boolean;
+    setPanel: (element: HTMLDivElement | null) => void; openPlace: (id: string) => void;
+}) {
+    const person = siteSelection ? undefined : drawerSelection;
+    const stageCard = graph && !drawerSelection && !custom;
+    return (
+        <SelectedPane key={drawerSelection?.id ?? 'none'} copy={copy} events={events} initial={custom || person ? 'agent' : 'object'}
+            agent={custom ?? (person ? <p className="aw-rows"><span>{person.title}</span>{person.detail ? <small> {person.detail}</small> : null}</p> : undefined)}
+            object={siteSelection ? <span className="aw-actbar__name">
+                <Icon name={AFFORD[kindOfPlace(siteSelection)].icon} size={13} /><span>{siteSelection.title}</span>
+                <button className="aw-btn aw-actbar__chip" type="button" data-act="open" onClick={() => openPlace(siteSelection.id)}>
+                    <Icon name={ACTIONS.open.icon} size={13} /><span>{copy[ACTIONS.open.label]}</span></button></span>
+                : stageCard ? <div ref={setPanel} data-world-graph-panel="" /> : undefined} />
+    );
+}
 
 export function AgentWorldSurface({
     copy: copyProp, stage, worldState, replayHistory, listedAgentIds, people, onAnswer, onPause, canPause, site, onSiteAction, replay: replayProp, onReplay,
@@ -257,16 +276,8 @@ export function AgentWorldSurface({
         ...objectView, body: <>{objectView.body}<div ref={setPlacePanel} data-world-graph-panel="" /></>,
     } : objectView;
     const override = fullView ? <FullViews view={fullView} ctx={fullCtx} onBack={closeFull} /> : undefined;
-    const stageCard = graph && !drawerSelection && !tabPanels?.selected;
-    const selectedPane = (
-        <SelectedPane key={drawerSelection?.id ?? 'none'} copy={copy} events={events} initial={tabPanels?.selected || (drawerSelection && !siteSelection) ? 'agent' : 'object'}
-            agent={tabPanels?.selected ?? (drawerSelection && !siteSelection ? <p className="aw-rows"><span>{drawerSelection.title}</span>{drawerSelection.detail ? <small> {drawerSelection.detail}</small> : null}</p> : undefined)}
-            object={siteSelection ? <span className="aw-actbar__name">
-                <Icon name={AFFORD[kindOfPlace(siteSelection)].icon} size={13} /><span>{siteSelection.title}</span>
-                <button className="aw-btn aw-actbar__chip" type="button" data-act="open" onClick={() => openPlace(siteSelection.id)}>
-                    <Icon name={ACTIONS.open.icon} size={13} /><span>{copy[ACTIONS.open.label]}</span></button></span>
-                : stageCard ? <div ref={setPanel} data-world-graph-panel="" /> : undefined} />
-    );
+    const selectedPane = <DrawerSelection copy={copy} events={events} drawerSelection={drawerSelection} siteSelection={siteSelection}
+        custom={tabPanels?.selected} graph={!!graph} setPanel={setPanel} openPlace={openPlace} />;
     // The stage's code pane is portalled into the Editor's pane while the tab is open.
     const editor = hasEditor ? <div className="aw-edwrap">{editorTree ? <div className="aw-edtree" aria-label={copy.editorFiles}>{editorTree}</div> : null}
         <div className="aw-edpane">{tabPanels?.editor ?? (stageCode ? <div ref={setEditorMount} data-world-editor="" /> : <p className="aw-empty">{copy.emptyEditor}</p>)}</div></div> : undefined;
