@@ -138,6 +138,8 @@ export {
 // Deterministic ship gates (PRD 45 §4.2/§4.3): evidence keyed by bytes on disk.
 export {
   MAX_CHECK_FINDINGS,
+  DID_NOT_FINISH,
+  commandRecord,
   createEvidenceLedger,
   normalizeEvidencePath,
   type CheckKind,

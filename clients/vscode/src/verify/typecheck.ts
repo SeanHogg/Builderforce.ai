@@ -13,28 +13,19 @@
  */
 
 import * as path from "path";
-import { detectRunner, readPackageScripts } from "@builderforce/agent-run";
-import { planInRunVerify } from "@builderforce/run-guards";
+import { runSandboxVerify, type VerifySandbox } from "@builderforce/agent-run";
+import { commandRecord } from "@builderforce/run-guards";
+export { VERIFY_BUDGET_MS } from "@builderforce/agent-run";
 import type { CheckRecord } from "./types";
 import { DID_NOT_FINISH, execRunner, type Argv, type Runner } from "./execRunner";
 
 /** The sandbox's clone, as the caller reads it (`runSandboxVerify`'s `VerifySandbox`). */
-export interface VerifySandboxLike {
-  read(p: string): Promise<string | null>;
-  list(glob: string): Promise<string[]>;
-}
+export type VerifySandboxLike = VerifySandbox;
 
 /** The ONE bounded shell every verify tier runs through: an argument array, never a shell string. */
 export interface VerifyShellLike {
   runFor(argv: Argv, timeoutMs: number): Promise<{ exitCode?: number; tail?: string }>;
 }
-
-/** The whole verify's budget — room for the checks that follow it. */
-export const VERIFY_BUDGET_MS = 9 * 60_000;
-/** Below this a command is not started: it could not finish. */
-const MIN_COMMAND_MS = 30_000;
-/** At most this many commands run — a verify must not become a second run. */
-const MAX_VERIFY_COMMANDS = 3;
 
 /** A planned script command (`pnpm run typecheck`) as argv; null when a word is not a plain token. */
 function argvOf(command: string): Argv | null {
@@ -57,9 +48,6 @@ export function vsixVerifySandbox(pkgDir: string, readFile: (p: string) => Promi
   };
 }
 
-/** Keep ONLY typecheck commands — the plan filtered so `test` scripts never run here. */
-const TYPECHECK_ONLY = (command: string): boolean => /\b(typecheck|type-check)\b/.test(command);
-
 /**
  * The package's OWN declared checks (`runSandboxVerify`), the plan filtered to
  * typecheck scripts only, the REAL exit codes becoming the records. A command that
@@ -72,33 +60,16 @@ export async function runTypecheckVerify(
   opts?: { now?: () => number; budgetMs?: number },
 ): Promise<CheckRecord[]> {
   const now = opts?.now ?? Date.now;
-  const budgetMs = opts?.budgetMs ?? VERIFY_BUDGET_MS;
-  const [packageScripts, runner] = await Promise.all([readPackageScripts(sandbox), detectRunner(sandbox)]);
-  const plan = planInRunVerify({ surface: "sandbox", packageScripts, runner });
-  const commands = plan.commands.filter(TYPECHECK_ONLY).slice(0, MAX_VERIFY_COMMANDS);
-  const deadline = now() + budgetMs;
-  const records: CheckRecord[] = [];
-  for (const command of commands) {
-    const left = deadline - now();
-    const argv = argvOf(command);
-    // Not started when the budget cannot fit it, or when the script name is not a plain token: "unavailable".
-    let tail: string | undefined;
-    const exitCode = left < MIN_COMMAND_MS || !argv
-      ? DID_NOT_FINISH
-      : await shell.runFor(argv, left).then((r) => {
-          // Kept only on a fail: a passing check needs no output, an unavailable one never ran.
-          tail = typeof r.tail === "string" && r.tail.trim() ? r.tail : undefined;
-          return typeof r.exitCode === "number" ? r.exitCode : 1;
-        });
-    records.push({
-      kind: "typecheck",
-      name: command,
-      outcome: exitCode === DID_NOT_FINISH ? "unavailable" : exitCode === 0 ? "pass" : "fail",
-      exitCode,
-      findings: [],
-      at: now(),
-      ...(exitCode !== 0 && exitCode !== DID_NOT_FINISH && tail ? { outputTail: tail } : {}),
-    });
-  }
-  return records;
+  let tail: string | undefined;
+  const { results } = await runSandboxVerify(sandbox, {
+    async runFor(command, timeoutMs) {
+      const argv = argvOf(command);
+      if (!argv) return { exitCode: DID_NOT_FINISH };
+      const result = await shell.runFor(argv, timeoutMs);
+      tail = result.tail;
+      return result;
+    },
+  }, now, { scope: "typecheck", ...(opts?.budgetMs !== undefined ? { budgetMs: opts.budgetMs } : {}) });
+  // The shared planner selects at most one of typecheck and type-check.
+  return results.map(result => commandRecord("typecheck", result.command, { ...result, ...(tail ? { tail } : {}) }, now()));
 }

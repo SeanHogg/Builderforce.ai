@@ -35,7 +35,9 @@ export function brainGuardPorts(run: BrainRunContext): GuardPorts {
       isUnscopedMutation,
       isPlatformProgress: isMutatingPlatformTool,
       // Only a run asked for a CHANGE trips on a read-only streak — a review reads and answers.
-      expectsChange: () => asksForChange(run.userRequest, run.userRequestContext),
+      expectsChange: () => run.requestClassification
+        ? run.requestClassification.intent === 'change'
+        : asksForChange(run.userRequest, run.userRequestContext),
       // A child's report delivered to the inbox (not through `wait_agents`): its files and outcome reach the detector as data.
       childReports: () => run.childReports.splice(0),
       facts: {

@@ -13,7 +13,7 @@
  * `{ ok: true, deleted: false }` everywhere.
  */
 
-import { READ_MAX_BYTES, SEARCH_MAX_MATCHES } from "@builderforce/tool-output-policy";
+import { READ_MAX_BYTES } from "@builderforce/tool-output-policy";
 import type {
   RepoDeleteResult,
   RepoEditResult,
@@ -29,7 +29,7 @@ import type {
 import { applyStringEdit, conformToExistingEol, editFacts } from "@builderforce/code/edit";
 import { toPosixPath, isListedDirName } from "@builderforce/code/walk";
 import { isGzipPath } from "./gzipText.js";
-import { orderMatches, scanFiles, type ScanEntry, type ScanRead, type SearchMatch } from "@builderforce/code/scan";
+import { scanFiles, searchResult, type ScanEntry, type ScanRead, type SearchMatch } from "@builderforce/code/scan";
 import { listingResult, walkWorkspace } from "./workspaceList.js";
 
 export type { WorkspaceErrorCode } from "./capabilities.js";
@@ -208,8 +208,7 @@ export function createRepoCapabilities(fs: WorkspaceFs, opts: RepoCapabilityOpti
         if (!fs.search) return await scanFiles(fs, query, dir, run);
         const found = await fs.search(query, dir, run);
         const all = Array.isArray(found) ? found : found.matches;
-        const matches = orderMatches(all).slice(0, SEARCH_MAX_MATCHES);
-        return { ok: true, query, total: matches.length, truncated: (!Array.isArray(found) && found.truncated) || all.length > SEARCH_MAX_MATCHES, matches };
+        return searchResult(query, all, !Array.isArray(found) && found.truncated);
       } catch (e) {
         return { ok: false, query, error: messageOf(e), code: codeOf(e) };
       }

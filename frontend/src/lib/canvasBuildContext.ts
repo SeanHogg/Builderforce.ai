@@ -8,7 +8,7 @@ import type { CanvasTurnScope } from '@/lib/canvasTurnScope';
 import { exportedSymbols } from '@builderforce/code/parse';
 import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 import { snapshotWorkspaceFs } from '@builderforce/agent-tools/memory-workspace-fs';
-import { MATCH_TEXT_MAX, compileSearchPattern, scanFiles, type SearchMatch } from '@builderforce/code/scan';
+import { scanFiles } from '@builderforce/code/scan';
 import { MODALITIES, type ProjectModality } from '@/lib/modality';
 import { type WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 import { readStoreFiles } from '@/lib/workspace/readStoreFiles';
@@ -154,16 +154,10 @@ export async function searchWorkspaceFiles(
   caseSensitive: boolean,
 ): Promise<{ matches: { path: string; line: number; text: string }[]; truncated: boolean }> {
   const fs = snapshotWorkspaceFs(files.map((file) => [file.path, file.content] as const));
-  const pattern = compileSearchPattern(query, true);
   const result = await scanFiles(fs, query, '', {
     // Every workspace file is searchable, whatever its directory is called.
     dirFilter: () => true,
-    ...(caseSensitive
-      ? {
-          lineMatcher: (path: string, text: string, line: number): SearchMatch[] =>
-            pattern.test(text) ? [{ path, line, text: text.trim().slice(0, MATCH_TEXT_MAX) }] : [],
-        }
-      : {}),
+    ...(caseSensitive ? { caseSensitive: true } : {}),
   });
   if (!result.ok) return { matches: [], truncated: false };
   return {

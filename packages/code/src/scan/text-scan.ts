@@ -145,8 +145,17 @@ export function orderMatches<T extends { path: string; line?: number }>(matches:
   return [...matches].sort((a, b) => comparePaths(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
 }
 
+/** One result contract for native, remote and in-memory search. */
+export function searchResult(query: string, hits: readonly SearchMatch[], truncated: boolean, limit = SEARCH_MAX_MATCHES): ScanResult {
+  const matches = orderMatches(hits);
+  if (matches.length > limit) matches.length = limit;
+  return { ok: true, query, total: matches.length, truncated: truncated || hits.length > limit, matches };
+}
+
 export interface ScanOptions {
   signal?: AbortSignal;
+  /** An explicit case preference overrides smart case. */
+  caseSensitive?: boolean;
   /** Which directory names the walk enters. Default: `isIndexedDirName` (the search policy). */
   dirFilter?: (name: string) => boolean;
   /** Override {@link SCAN_MAX_FILES}. */
@@ -186,7 +195,7 @@ function scanText(rel: string, content: string, re: RegExp, limit: number, lineM
  * A capped scan with no matches is reported `truncated`, never as "absent".
  */
 export async function scanFiles(fs: ScanFs, query: string, scope: string, opts: ScanOptions = {}): Promise<ScanResult> {
-  const re = compileSearchPattern(query, smartCaseSensitive(query));
+  const re = compileSearchPattern(query, opts.caseSensitive ?? smartCaseSensitive(query));
   const dirFilter = opts.dirFilter ?? isIndexedDirName;
   const maxFiles = opts.maxFiles ?? SCAN_MAX_FILES;
   const maxBytes = opts.maxFileBytes ?? SCAN_MAX_FILE_BYTES;
@@ -212,7 +221,7 @@ export async function scanFiles(fs: ScanFs, query: string, scope: string, opts: 
     if (probe.status === "ok") {
       // A file scope searches that file (a file scope once reported "not referenced" for a file that declared the term).
       if (!probe.truncated && probe.content && !probe.content.includes("\0")) matches.push(...scanText(scope, probe.content, re, maxMatches, opts.lineMatcher));
-      return { ok: true, query, total: matches.length, truncated: matches.length >= maxMatches, matches: orderMatches(matches) };
+      return searchResult(query, matches, matches.length >= maxMatches, maxMatches);
     }
   }
 
@@ -253,5 +262,5 @@ export async function scanFiles(fs: ScanFs, query: string, scope: string, opts: 
     }
   }
   if (matches.length >= maxMatches) truncated = true;
-  return { ok: true, query, total: matches.length, truncated, matches: orderMatches(matches) };
+  return searchResult(query, matches, truncated, maxMatches);
 }

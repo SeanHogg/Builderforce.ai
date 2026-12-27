@@ -18,7 +18,7 @@ import { createEvidenceLedger } from '@builderforce/run-guards';
 import { previousReplyText } from '../restatedReply';
 import { ReadCoverage } from '../readCoverage';
 import { CacheServedStreak } from '@builderforce/agent-run';
-import { readRequest } from './requestReading';
+import { captureRequest, readRequest } from './requestReading';
 import { RunKnowledgeRecorder, type RunKnowledgeLog } from '@builderforce/agent-tools';
 import { FailureTally, WriteLedger } from '@builderforce/run-guards';
 import { PlaceholderLedger } from '../completionGuard';
@@ -227,14 +227,15 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
 
   // The directives this surface's capabilities imply — the conversation's mode, the ship policy and publish hold, the Studio's preview
   // review and the earlier turns' tool work (`runPreambleDirectives.ts`).
-  const folded = foldRunDirectives(c, convo, req, runMode, serverChatId, catalogToolNames, systemPrompt);
+  const captured = captureRequest(convo);
+  const folded = foldRunDirectives(c, convo, req, runMode, serverChatId, catalogToolNames, systemPrompt, captured.classification);
   systemPrompt = folded.systemPrompt;
   const { previewReview, hold } = folded;
 
   // What the person's request means for this run: their own words, the directives
   // they imply (a bare continuation, the chat's change asks) and the hand-off goal
   // (`requestReading.ts`). The directives ride the same channel as every other.
-  const reading = readRequest(c, convo, runMode);
+  const reading = readRequest(c, convo, runMode, captured);
   const { userRequest } = reading;
   c.requestContext = reading.requestContext;
   for (const directive of reading.directives) {
@@ -289,6 +290,7 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
     memoryReplay,
     userRequest,
     userRequestContext: reading.requestContext,
+    requestClassification: captured.classification,
     publishHold: hold,
     shipPolicy: c.shipPolicy,
     // The goal a hand-off states to coders who see none of this chat: the latest

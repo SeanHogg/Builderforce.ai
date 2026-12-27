@@ -30,6 +30,7 @@ import { anyNodePath, consoleNodePath, needsRunAsNode } from "../process/console
 import { killTree } from "@builderforce/agent-tools/node-process";
 import { gitStartTurn } from "@builderforce/agent-tools/node-git-start-gate";
 import { whichOnPathCached } from "../process/programSearch";
+import { DID_NOT_FINISH } from "@builderforce/run-guards";
 
 /** One command: the program and its arguments, never joined into a shell string. */
 export type Argv = readonly string[];
@@ -45,7 +46,7 @@ export interface ExecResult {
 }
 
 /** The conventional exit code of a command stopped by its time limit. */
-export const DID_NOT_FINISH = 124;
+export { DID_NOT_FINISH };
 
 /** The most combined output kept on a check: a bounded ring, never unbounded. */
 export const OUTPUT_TAIL_LIMIT = 2048;

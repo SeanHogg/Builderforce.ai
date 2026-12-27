@@ -15,7 +15,7 @@
  * The caller places the directives (per-turn block or system prompt); this decides them.
  */
 
-import { continuationDirective, promisesUnfinishedWork, requestContextAt, resolveContinuation, type RequestContext } from '@builderforce/agent-stall';
+import { classifyRequest, continuationDirective, promisesUnfinishedWork, requestContextAt, resolveContinuation, type RequestContext } from '@builderforce/agent-stall';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 import type { RunCell } from './runCell';
 import { nowIso, pushTrace } from './runCells';
@@ -44,9 +44,15 @@ export function latestRequestContext(convo: ChatCompletionMessage[]): RequestCon
   return requestContextAt(convo, convo.map((m) => m.role).lastIndexOf('user'));
 }
 
-export function readRequest(c: RunCell, convo: ChatCompletionMessage[], mode: string | undefined): RequestReading {
+/** Capture the user's turn before the loop appends any directives or recovery messages. */
+export function captureRequest(convo: ChatCompletionMessage[]) {
   const userRequest = latestUserText(convo);
   const requestContext = latestRequestContext(convo);
+  return { userRequest, requestContext, classification: classifyRequest(userRequest, requestContext) };
+}
+
+export function readRequest(c: RunCell, convo: ChatCompletionMessage[], mode: string | undefined, captured = captureRequest(convo)): RequestReading {
+  const { userRequest, requestContext, classification } = captured;
   const directives: string[] = [];
   const previousAssistantText = lastAssistantText(convo);
   // ONE decision shared with the VSIX context pack (`resolveContinuation`): an imperative
@@ -73,7 +79,7 @@ export function readRequest(c: RunCell, convo: ChatCompletionMessage[], mode: st
       ...(anchored.anchored && anchored.prior ? { args: { anchoredTo: anchored.prior.slice(0, 200) } } : {}),
     });
   }
-  const changeRequest = isChangeRequest(mode, userRequest, requestContext);
+  const changeRequest = isChangeRequest(mode, classification);
   const asks = changeRequest ? chatAsksDirective(convo) : null;
   if (asks) directives.push(asks);
   const goal = anchored.anchored ? anchored.request : changeRequest ? chatGoalText(convo) : userRequest;

@@ -94,11 +94,12 @@ function firstDeclaredScript(
 export function packageVerifyCommands(
   scripts: Record<string, string> | null | undefined,
   runner: PackageScriptRunner = "npm",
+  scope: "all" | "typecheck" = "all",
 ): string[] {
   const cmds: string[] = [];
   const typecheck = firstDeclaredScript(scripts, ["typecheck", "type-check"]);
   if (typecheck) cmds.push(`${runner} run ${typecheck}`);
-  const test = firstDeclaredScript(scripts, ["test"]);
+  const test = scope === "all" && firstDeclaredScript(scripts, ["test"]);
   if (test) cmds.push(`${runner} run ${test}`);
   return cmds;
 }
@@ -107,6 +108,7 @@ export function planInRunVerify(input: {
   surface: InRunVerifySurface;
   packageScripts?: Record<string, string> | null;
   runner?: PackageScriptRunner;
+  scope?: "all" | "typecheck";
 }): InRunVerifyPlan {
   if (input.surface === "durable") {
     return {
@@ -118,7 +120,7 @@ export function planInRunVerify(input: {
       note: DURABLE_IN_RUN_VERIFY_NOTE,
     };
   }
-  const commands = packageVerifyCommands(input.packageScripts, input.runner);
+  const commands = packageVerifyCommands(input.packageScripts, input.runner, input.scope);
   return {
     kind: "run",
     surface: input.surface,

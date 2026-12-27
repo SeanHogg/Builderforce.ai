@@ -5,8 +5,7 @@
  * leaves its own trace steps.
  */
 
-import { classifyRequest, hasExplicitQuestionIntent } from '@builderforce/agent-stall';
-import { latestRequestContext } from './requestReading';
+import { hasExplicitQuestionIntent, type RequestClassification } from '@builderforce/agent-stall';
 import { shipDirective, shipSourceLabel } from '@builderforce/run-guards';
 import { chatModeDirective, type ChatMode } from '../chatMode';
 import { turnOptimizationDirective } from '../turnOptimization';
@@ -14,7 +13,6 @@ import { canChangeCodeHere, canReviewInPreview, canShipHere } from '../localWork
 import { previewReviewDirective } from '../previewReview';
 import { ticketToolVocabulary } from '../ticketToolVocabulary';
 import { shipReviewerOf } from '../selfReviewShip';
-import { latestUserText } from './convoText';
 import { attemptedPublishWhileHeld, publishHold } from './publishHold';
 import { runShipPolicy } from './runShipPolicy';
 import type { RunCell } from './runCell';
@@ -39,6 +37,7 @@ export function foldRunDirectives(
   serverChatId: number | null,
   catalogToolNames: readonly string[],
   opening: string,
+  classification: RequestClassification,
 ): FoldedDirectives {
   let systemPrompt = opening;
   // Bind this run to the conversation's MODE (migration 0409).
@@ -75,7 +74,7 @@ export function foldRunDirectives(
   // The SHIP POLICY (`runShipPolicy.ts`): a sub-agent ships nothing, its owner ships once
   // after verifying the fan-out; otherwise the host's policy (the project's setting) or the
   // default. A chat hold narrows either to uncommitted.
-  const questionRun = hasExplicitQuestionIntent(classifyRequest(latestUserText(convo), latestRequestContext(convo)));
+  const questionRun = hasExplicitQuestionIntent(classification);
   const resolvedShip = runShipPolicy(req, hold);
   c.shipPolicy = questionRun ? { ...resolvedShip, mode: 'leave_uncommitted', merge: 'never' } : resolvedShip;
   if (canShip) {

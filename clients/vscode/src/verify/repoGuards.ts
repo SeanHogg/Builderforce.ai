@@ -10,7 +10,7 @@
 
 import * as path from "path";
 import type { CheckRecord } from "./types";
-import { DID_NOT_FINISH } from "./execRunner";
+import { commandRecord, DID_NOT_FINISH } from "@builderforce/run-guards";
 import type { VerifyShellLike } from "./typecheck";
 
 export interface GuardFileSystem {
@@ -47,13 +47,5 @@ export async function repoGuardRecord(
   const timeoutMs = opts?.timeoutMs ?? GUARD_TIMEOUT_MS;
   // No budget left (a bounded caller): not started — "unavailable", never a pass.
   const r = timeoutMs > 0 ? await shell.runFor(argv, timeoutMs) : { exitCode: DID_NOT_FINISH };
-  const exitCode = typeof r.exitCode === "number" ? r.exitCode : 1;
-  return {
-    kind: "guard",
-    name: argv.join(" "),
-    outcome: exitCode === DID_NOT_FINISH ? "unavailable" : exitCode === 0 ? "pass" : "fail",
-    exitCode,
-    findings: [],
-    at: now(),
-  };
+  return commandRecord("guard", argv.join(" "), r, now());
 }

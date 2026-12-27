@@ -47,6 +47,21 @@ export const MAX_CHECK_FINDINGS = 20;
 /** A check's carried output tail is capped at this many chars — bounded, never unbounded. */
 export const MAX_CHECK_OUTPUT_TAIL = 2048;
 
+/** A timeout or a command that could not start within its budget. */
+export const DID_NOT_FINISH = 124;
+
+/** Normalize shell evidence once, using only the exit code supplied by the host. */
+export function commandRecord(
+  kind: Exclude<CheckKind, "diagnostics">, name: string, result: { exitCode?: number; tail?: string }, at: number,
+): CheckRecord {
+  const exitCode = typeof result.exitCode === "number" ? result.exitCode : 1;
+  const outcome = exitCode === DID_NOT_FINISH ? "unavailable" : exitCode === 0 ? "pass" : "fail";
+  return {
+    kind, name, outcome, exitCode, findings: [], at,
+    ...(outcome === "fail" && result.tail?.trim() ? { outputTail: result.tail.slice(-MAX_CHECK_OUTPUT_TAIL) } : {}),
+  };
+}
+
 /** Evidence recorded against exactly one content hash of one path. */
 export interface FileEvidence {
   /** Repo-relative, forward slashes (echoes the key the host recorded under). */

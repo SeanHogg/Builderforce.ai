@@ -15,8 +15,10 @@
 
 import * as path from "path";
 import type { CheckRecord } from "./types";
-import { DID_NOT_FINISH, type Argv } from "./execRunner";
+import type { Argv } from "./execRunner";
 import type { VerifyShellLike } from "./typecheck";
+import { parsePackageScripts } from "@builderforce/agent-run";
+import { commandRecord, DID_NOT_FINISH } from "@builderforce/run-guards";
 import { toPosixPath } from "@builderforce/code/walk";
 
 /** The file operations the tier needs — the real fs, or an in-memory fake in tests. */
@@ -50,13 +52,13 @@ export const TEST_TIMEOUT_MS = 120_000;
 const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx|mts|cts)$/i;
 
 /** "x.ts" → ["x.test.ts", "x.test.tsx", "x.spec.ts", "x.spec.tsx"] co-located candidates. */
-export function coLocatedTestNames(absPath: string): string[] {
-  const dir = path.dirname(absPath);
-  const base = path.basename(absPath);
+export function coLocatedTestNames(absPath: string, p: TestPathImpl = path): string[] {
+  const dir = p.dirname(absPath);
+  const base = p.basename(absPath);
   const m = /^(.+)\.(ts|tsx|mts|cts)$/i.exec(base);
   if (!m) return [];
   const stem = m[1];
-  return ["test.ts", "test.tsx", "spec.ts", "spec.tsx"].map((ext) => path.join(dir, `${stem}.${ext}`));
+  return ["test.ts", "test.tsx", "spec.ts", "spec.tsx"].map((ext) => p.join(dir, `${stem}.${ext}`));
 }
 
 /**
@@ -67,7 +69,7 @@ export function coLocatedTestNames(absPath: string): string[] {
 export async function testsFor(absPath: string, fs: TestFileSystem, pathImpl: TestPathImpl = path): Promise<string[]> {
   if (TEST_FILE_RE.test(absPath)) return (await fs.exists(absPath)) ? [absPath] : [];
   const found: string[] = [];
-  for (const candidate of coLocatedTestNames(absPath)) if (await fs.exists(candidate)) found.push(candidate);
+  for (const candidate of coLocatedTestNames(absPath, pathImpl)) if (await fs.exists(candidate)) found.push(candidate);
   const m = /^(.+)\.(ts|tsx|mts|cts)$/i.exec(pathImpl.basename(absPath));
   if (m && fs.list) {
     const dir = pathImpl.dirname(absPath);
@@ -96,10 +98,52 @@ export function targetedTestCommand(runner: "vitest" | "jest", files: readonly s
   return runner === "vitest" ? ["npx", "--no-install", "vitest", "run", ...files] : ["npx", "--no-install", "jest", ...files];
 }
 
-/**
- * Find each changed source file's co-located test and run ONLY those files.
- * Returns one record per owning package (a package's targeted tests run together).
- */
+/** Resolve ownership once per verification, bounded by the workspace root. */
+export async function groupByPackage(files: readonly string[], root: string, fs: TestFileSystem, p: TestPathImpl = path) {
+  const groups = new Map<string, string[]>();
+  const seen = new Map<string, boolean>();
+  for (const file of files) {
+    let dir = p.dirname(file);
+    for (let i = 0; i < 32; i++) {
+      if (!seen.has(dir)) seen.set(dir, await fs.exists(p.join(dir, "package.json")));
+      if (seen.get(dir)) {
+        const group = groups.get(dir) ?? [];
+        group.push(file);
+        groups.set(dir, group);
+        break;
+      }
+      const parent = p.dirname(dir);
+      if (parent === dir || dir === root) break;
+      dir = parent;
+    }
+  }
+  return groups;
+}
+
+/** Keep the exact association between the inputs and the tests actually selected. */
+export async function packageTests(
+  pkg: string, files: readonly string[], fs: TestFileSystem, shell: TestShell,
+  remaining: () => number, now: () => number, p: TestPathImpl = path,
+): Promise<{ covered: string[]; record: CheckRecord } | null> {
+  const script = parsePackageScripts(await fs.readFile(p.join(pkg, "package.json")))?.test;
+  if (!script?.trim()) return null;
+
+  const tests = new Set<string>();
+  const covered: string[] = [];
+  for (const file of files) {
+    if (!SOURCE_RE.test(file)) continue;
+    const selected = await testsFor(file, fs, p);
+    if (selected.length) covered.push(file);
+    for (const test of selected) tests.add(toPosixPath(p.relative(pkg, test)));
+  }
+  if (!tests.size) return null;
+  const command = targetedTestCommand(runnerFromTestScript(script), [...tests]);
+  const timeout = remaining();
+  const result = timeout > 0 ? await shell.runFor(command, timeout) : { exitCode: DID_NOT_FINISH };
+  return { covered, record: commandRecord("test", command.join(" "), result, now()) };
+}
+
+/** One targeted test invocation per owning package. */
 export async function targetedTestRecords(
   absPaths: readonly string[],
   cwd: string,
@@ -107,77 +151,11 @@ export async function targetedTestRecords(
   shell: TestShell,
   opts?: { now?: () => number; timeoutMs?: number; pathImpl?: TestPathImpl },
 ): Promise<CheckRecord[]> {
-  const now = opts?.now ?? Date.now;
-  const timeoutMs = opts?.timeoutMs ?? TEST_TIMEOUT_MS;
-  const p = opts?.pathImpl ?? path;
-
-  // Collect the changed files by owning package (the nearest package.json upward).
-  const byPkg = new Map<string, string[]>();
-  for (const absPath of absPaths) {
-    if (!SOURCE_RE.test(absPath)) continue;
-    let dir = p.dirname(absPath);
-    let pkgDir: string | null = null;
-    for (let i = 0; i < 32; i += 1) {
-      if (await fs.exists(p.join(dir, "package.json"))) {
-        pkgDir = dir;
-        break;
-      }
-      const parent = p.dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
-    }
-    if (!pkgDir) continue;
-    const list = byPkg.get(pkgDir) ?? [];
-    list.push(absPath);
-    byPkg.set(pkgDir, list);
-  }
-
+  const groups = await groupByPackage(absPaths.filter(file => SOURCE_RE.test(file)), cwd, fs, opts?.pathImpl);
   const records: CheckRecord[] = [];
-  for (const [pkgDir, files] of byPkg) {
-    const pkgJson = await fs.readFile(p.join(pkgDir, "package.json"));
-    if (pkgJson === null) continue;
-    let scripts: { test?: string } = {};
-    try {
-      scripts = (JSON.parse(pkgJson) as { scripts?: { test?: string } }).scripts ?? {};
-    } catch {
-      continue;
-    }
-    const testScript = typeof scripts.test === "string" ? scripts.test : "";
-    if (!testScript.trim()) continue;
-
-    const tests: string[] = [];
-    for (const src of files) for (const t of await testsFor(src, fs)) if (!tests.includes(t)) tests.push(t);
-    if (tests.length === 0) continue; // no co-located test: the gate's newSourceNeedsTest refuses
-
-    // The runner (vitest/jest) matches its file filter against paths RELATIVE to the
-    // cwd it runs in — an absolute Windows path matches nothing and the run exits 1
-    // with "No test files found", recorded as a failing check for a test that never
-    // ran. Pass paths relative to the owning package (the shell's cwd).
-    //
-    // Forward slashes are REQUIRED, not cosmetic: `path.relative` yields backslashes
-    // on Windows (`src\a.test.ts`), and the runner's filter matcher does not normalize
-    // the argument's separators — it matches the literal string, so the backslash is
-    // dropped and the glob becomes `srca.test.ts`, matching zero files → exit 1 → the
-    // gate records `fail` for a test that never ran (the webviewHostBridge regression).
-    // Repo-relative paths always use `/`, so this is a no-op off Windows.
-    const command = targetedTestCommand(
-      runnerFromTestScript(testScript),
-      tests.map((t) => toPosixPath(p.relative(pkgDir, t))),
-    );
-    // No budget left (a bounded caller): not started — "unavailable", never a pass.
-    const r = timeoutMs > 0 ? await shell.runFor(command, timeoutMs) : { exitCode: DID_NOT_FINISH };
-    const exitCode = typeof r.exitCode === "number" ? r.exitCode : 1;
-    // Kept only on a fail: a passing check needs no output, an unavailable one never ran.
-    const tail = typeof r.tail === "string" && r.tail.trim() ? r.tail : undefined;
-    records.push({
-      kind: "test",
-      name: command.join(" "),
-      outcome: exitCode === DID_NOT_FINISH ? "unavailable" : exitCode === 0 ? "pass" : "fail",
-      exitCode,
-      findings: [],
-      at: now(),
-      ...(exitCode !== 0 && exitCode !== DID_NOT_FINISH && tail ? { outputTail: tail } : {}),
-    });
+  for (const [pkg, files] of groups) {
+    const result = await packageTests(pkg, files, fs, shell, () => opts?.timeoutMs ?? TEST_TIMEOUT_MS, opts?.now ?? Date.now, opts?.pathImpl);
+    if (result) records.push(result.record);
   }
   return records;
 }

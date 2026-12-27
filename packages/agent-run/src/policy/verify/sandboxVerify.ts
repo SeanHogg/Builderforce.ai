@@ -13,16 +13,14 @@
  * No `node:*` imports, no DOM.
  */
 
-import { planInRunVerify, type InRunVerifyCommandResult, type PackageScriptRunner } from "./inRunVerify.js";
+import { DID_NOT_FINISH, planInRunVerify, type InRunVerifyCommandResult, type PackageScriptRunner } from "@builderforce/run-guards";
 
 /** At most this many planned commands run — a verify must not become a second run. */
 const MAX_VERIFY_COMMANDS = 3;
 /** The whole verify's budget — room for the memory write and the finalize that follow it. */
-const VERIFY_BUDGET_MS = 9 * 60_000;
+export const VERIFY_BUDGET_MS = 9 * 60_000;
 /** Below this, a command is not started: it could not finish. */
 const MIN_COMMAND_MS = 30_000;
-/** The conventional exit code of a command stopped by its time limit. */
-const DID_NOT_FINISH = 124;
 
 /** The sandbox's clone, as the caller reads and runs it. */
 export interface VerifySandbox {
@@ -48,6 +46,10 @@ export interface SandboxVerifyResult {
 /** The repo's declared package.json scripts, or null (missing / unreadable / malformed). */
 export async function readPackageScripts(sandbox: VerifySandbox): Promise<Record<string, string> | null> {
   const content = await sandbox.read("package.json").catch((error: unknown) => { sandbox.onError?.("read", error); return null; });
+  return parsePackageScripts(content);
+}
+
+export function parsePackageScripts(content: string | null): Record<string, string> | null {
   if (content === null) return null;
   try {
     const scripts = (JSON.parse(content) as { scripts?: unknown }).scripts;
@@ -75,11 +77,13 @@ export async function runSandboxVerify(
   sandbox: VerifySandbox,
   shell: VerifyShell,
   now: () => number = Date.now,
+  options: { budgetMs?: number; scope?: "all" | "typecheck" } = {},
 ): Promise<SandboxVerifyResult> {
   const [packageScripts, runner] = await Promise.all([readPackageScripts(sandbox), detectRunner(sandbox)]);
-  const plan = planInRunVerify({ surface: "sandbox", packageScripts, runner });
+  // Hosts running targeted tests separately must never launch the package's full suite here.
+  const plan = planInRunVerify({ surface: "sandbox", packageScripts, runner, scope: options.scope ?? "all" });
   const results: InRunVerifyCommandResult[] = [];
-  const deadline = now() + VERIFY_BUDGET_MS;
+  const deadline = now() + (options.budgetMs ?? VERIFY_BUDGET_MS);
   for (const command of plan.commands.slice(0, MAX_VERIFY_COMMANDS)) {
     const left = deadline - now();
     if (left < MIN_COMMAND_MS) {

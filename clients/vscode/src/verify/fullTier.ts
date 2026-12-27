@@ -6,8 +6,8 @@
  * one in-process cache (`cache.ts`).
  *
  * A package's typecheck and a project's guards run ONCE per call however many of its files
- * were asked about; a file's tests run per file (a test record must prove THAT file's tests
- * ran). A deleted file records nothing (PRD §4.2). Every record carries the REAL exit code the
+ * were asked about. Targeted tests run together per package. Only files with selected
+ * tests receive the resulting evidence. A deleted file records nothing (PRD §4.2). Every record carries the REAL exit code the
  * host captured; one the budget cut short is "unavailable", never "pass" (OD-3).
  */
 
@@ -18,7 +18,7 @@ import { toPosixRel } from "@builderforce/agent-tools/node-path";
 import type { CheckKind, CheckRecord } from "./types";
 import type { VerifyCache } from "./cache";
 import { runTypecheckVerify, VERIFY_BUDGET_MS, vsixVerifySandbox, vsixVerifyShell, type VerifyShellLike } from "./typecheck";
-import { targetedTestRecords, TEST_TIMEOUT_MS } from "./targetedTests";
+import { groupByPackage, packageTests, TEST_TIMEOUT_MS } from "./targetedTests";
 import { GUARD_TIMEOUT_MS, repoGuardRecord } from "./repoGuards";
 import { DID_NOT_FINISH } from "./execRunner";
 
@@ -40,19 +40,6 @@ export interface FullTierDeps {
 const FULL_TIER = "full";
 
 const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
-
-/** The nearest directory at or above `file` that holds a package.json, never above `root`. */
-async function owningPackage(file: string, root: string, readText: FullTierDeps["readText"]): Promise<string | null> {
-  let dir = path.dirname(file);
-  const top = path.resolve(root);
-  for (let i = 0; i < 32; i += 1) {
-    if ((await readText(path.join(dir, "package.json"))) !== null) return dir;
-    const parent = path.dirname(dir);
-    if (parent === dir || path.resolve(dir) === top) return null;
-    dir = parent;
-  }
-  return null;
-}
 
 /** Several records of one kind → one: the worst outcome wins (fail > unavailable > pass). */
 function aggregate(kind: CheckKind, records: readonly CheckRecord[]): CheckRecord | null {
@@ -141,24 +128,33 @@ export async function runFullTier(
     shellAt(deps.root),
     { timeoutMs: within(GUARD_TIMEOUT_MS) },
   ).catch((e) => unavailableRecord("guard", "repo guards", e, now));
-  const typecheckByPkg = new Map<string, CheckRecord | null>();
+  // Scope manifest reads to this verification. A later run must see edits.
+  const manifests = new Map<string, Promise<string | null>>();
+  const readFile = (file: string) => {
+    if (path.basename(file) !== "package.json") return deps.readText(file);
+    const read = manifests.get(file) ?? deps.readText(file);
+    manifests.set(file, read);
+    return read;
+  };
   const testFs = {
-    readFile: deps.readText,
-    exists: async (p: string) => (await deps.readText(p)) !== null,
-    // Lists the directory so `x.<part>.test.ts` beside a changed `x.ts` is found.
+    readFile,
+    exists: async (file: string) => (await readFile(file)) !== null,
     list: deps.listDir ?? ((dir: string) => readdir(dir)),
   };
-
+  const checks = new Map<string, CheckRecord>();
+  const tested = new Map<string, CheckRecord>();
+  for (const [pkg, members] of await groupByPackage(files, path.resolve(deps.root), testFs)) {
+    const shell = shellAt(pkg);
+    const records = await runTypecheckVerify(vsixVerifySandbox(pkg, readFile), shell, { budgetMs: within(VERIFY_BUDGET_MS), now })
+      .catch((e) => [unavailableRecord("typecheck", "typecheck", e, now)]);
+    const check = aggregate("typecheck", records);
+    if (check) for (const file of members) checks.set(file, check);
+    const batch = await packageTests(pkg, members, testFs, shell, () => within(TEST_TIMEOUT_MS), now)
+      .catch((e) => ({ covered: members, record: unavailableRecord("test", "tests", e, now) }));
+    if (batch) for (const file of batch.covered) tested.set(file, batch.record);
+  }
   for (const { file, hash } of todo) {
-    const pkg = await owningPackage(file, deps.root, deps.readText);
-    if (pkg && !typecheckByPkg.has(pkg)) {
-      const records = await runTypecheckVerify(vsixVerifySandbox(pkg, deps.readText), shellAt(pkg), { budgetMs: within(VERIFY_BUDGET_MS) }).catch((e) => [unavailableRecord("typecheck", "typecheck", e, now)]);
-      typecheckByPkg.set(pkg, aggregate("typecheck", records));
-    }
-    const tests = pkg
-      ? aggregate("test", await targetedTestRecords([file], pkg, testFs, shellAt(pkg), { timeoutMs: within(TEST_TIMEOUT_MS) }).catch((e) => [unavailableRecord("test", "tests", e, now)]))
-      : null;
-    const records = [diagnosticsFor(diagnostics, file, deps.root), pkg ? typecheckByPkg.get(pkg) ?? null : null, tests, guard]
+    const records = [diagnosticsFor(diagnostics, file, deps.root), checks.get(file), tested.get(file), guard]
       .filter((r): r is CheckRecord => !!r);
     // A bounded call's "unavailable" is the budget talking, not the check: never cached.
     // A FAILING result is never cached either: the typecheck is package-wide, so a file whose

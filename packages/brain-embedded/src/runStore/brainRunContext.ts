@@ -9,7 +9,7 @@
 import { reduceRunPolicy, type RunPolicyEvent, type RunPolicyState, type TurnRequest } from '@builderforce/run-policy';
 import { replayTextOf } from '@builderforce/agent-loop';
 import type { EvermindRecallResult } from '@seanhogg/builderforce-memory/evermind';
-import type { RequestContext } from '@builderforce/agent-stall';
+import type { RequestClassification, RequestContext } from '@builderforce/agent-stall';
 import type { BrainMessage } from '../types';
 import type { BrainToolSpec, ChatCompletionMessage, CompletionMetadata, StreamChatResult } from '../streamChatCompletion';
 import { isRepoStateReadTool } from '../localWorkspaceTools';
@@ -116,6 +116,8 @@ export interface BrainRunContext {
   userRequest: string;
   /** What the reply above {@link userRequest} says of it - the context every run-side classifier of it reads (`requestContextAt`). */
   userRequestContext?: RequestContext;
+  /** Shared by the planning, shipping and progress guards for this turn. */
+  requestClassification?: RequestClassification;
   /** This chat's PUBLISH HOLD ({@link publishHold}), or null while the chat may ship. */
   publishHold: PublishHold | null;
   /** The run's SHIP POLICY (PRD 48) — the cell's, copied once; every enforcement seam reads this. */
