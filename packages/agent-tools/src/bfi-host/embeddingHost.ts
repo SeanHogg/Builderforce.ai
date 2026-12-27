@@ -13,6 +13,7 @@ import type { EmbedderDeclaration } from '@seanhogg/builderforce-memory/knowledg
 import { formatLocalModelRef } from '@seanhogg/builderforce-local-inference';
 import type { HfModelStore } from '@seanhogg/builderforce-local-inference/model-store';
 import { defaultEmbedderLink, type BfiTextEmbedder } from '../knowledge/index/bonsaiEmbedder.js';
+import { generalEmbedderLink } from '../knowledge/index/nativeEmbedders.js';
 import { engineEmbeddingRevision } from '../knowledge/index/embeddingRevisions.js';
 import { suppliedFileStamp } from './pinnedFile.js';
 import { modelFileStamp } from './modelFiles.js';
@@ -57,7 +58,7 @@ interface SupportingModule {
 export function createEmbeddingHost<M, E extends BfiTextEmbedder & { dispose(): void }>(
     options: EmbeddingHostOptions<M, E>,
 ): EmbeddingHost<E> {
-    const link = options.link ?? defaultEmbedderLink();
+    const link = options.link ?? (options.modelFile ? generalEmbedderLink() : defaultEmbedderLink());
     const ref = formatLocalModelRef('bfi', link.model);
     let embedder: E | null | undefined;
     let stated: string | undefined;

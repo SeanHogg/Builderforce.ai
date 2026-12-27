@@ -4,7 +4,7 @@ import { EMBEDDER_ORDER, idleLoadedEmbedder, resolveWarmEmbedder } from './embed
 import { bucketEmbedder, manualIdle } from './testkit.test-util.js';
 
 // The chain's links are the declared ones (`EMBEDDER_CHAIN`): the default first, then the failover.
-const DEFAULT = 'bonsai';
+const DEFAULT = 'qwen3-embedding';
 const FAILOVER = 'cloud-failover';
 
 const source = (id: WarmEmbedderSource['id'], warm: boolean, port = bucketEmbedder(id)): WarmEmbedderSource & { port: ReturnType<typeof vi.fn> } => ({
@@ -15,7 +15,7 @@ const source = (id: WarmEmbedderSource['id'], warm: boolean, port = bucketEmbedd
 
 describe('embedder chain — order', () => {
     it('is the declared chain, whatever order the host offers its sources in', async () => {
-        expect(EMBEDDER_ORDER).toEqual([DEFAULT, FAILOVER]);
+        expect(EMBEDDER_ORDER).toEqual([DEFAULT, 'bonsai', FAILOVER]);
         const first = bucketEmbedder(DEFAULT);
         const second = bucketEmbedder(FAILOVER);
         expect(await resolveWarmEmbedder([source(FAILOVER, true, second), source(DEFAULT, true, first)])).toBe(first);

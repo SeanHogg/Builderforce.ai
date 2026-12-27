@@ -18,6 +18,7 @@ export function installHostEmbedder(
   const download = createEmbedderDownload({
     allowed: () => vscode.workspace.getConfiguration("builderforce").get<boolean>("localModels.enabled") === true,
     support: () => hostBfi.support(),
+    revision: () => hostBfi.embeddingRevision(),
     ask: async (row) => {
       const yes = vscode.l10n.t("Download");
       const question = vscode.l10n.t("Download {0} ({1}) so that knowledge search on this machine also finds matches by meaning?", row.label, formatBytes(row.bytes));

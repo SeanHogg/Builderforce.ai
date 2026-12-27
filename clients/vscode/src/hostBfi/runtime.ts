@@ -290,7 +290,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     return withGpuRefused(await (native ? native.BfiEngine.support() : bfiSupportWithoutWasm(data.deviceMemoryBytes)), gpuRefused);
   };
 
-  // The declared default embedder (memory's `EMBEDDER_CHAIN`) over the native addon, and the
+  // The app's native default embedder over the native addon, and the
   // model file it reads: the ONE resolver the agent runtime uses too.
   const embedding = createEmbeddingHost<BfiModule, BfiEmbedder>({
     native: nativeModule,

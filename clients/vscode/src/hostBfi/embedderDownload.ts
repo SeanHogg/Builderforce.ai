@@ -36,6 +36,8 @@ export interface EmbedderDownloadDeps {
   allowed(): boolean;
   /** The engine's device record. */
   support(): Promise<LocalDeviceSupport>;
+  /** The native engine's validated support entry for the default embedder. */
+  revision(): Promise<string | undefined>;
   /** Ask the person; true when they chose Download. */
   ask(row: LocalCatalogModel): Promise<boolean>;
   provision(ref: string): Promise<ProvisionOutcome>;
@@ -61,6 +63,16 @@ export function createEmbedderDownload(deps: EmbedderDownloadDeps): EmbedderDown
     notify: async () => {
       const row = embedderOnlyRow();
       if (!row) return false;
+      const expected = defaultEmbedderLink();
+      try {
+        if (await deps.revision() !== expected.revision) {
+          tell(`the native engine does not support ${row.label}`);
+          return false;
+        }
+      } catch (error) {
+        tell(messageOf(error));
+        return false;
+      }
       if (!localModelFit(row, await deps.support()).fits) {
         tell(`${row.label} does not fit this machine`);
         return false;

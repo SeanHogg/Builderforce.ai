@@ -1,6 +1,6 @@
 /**
  * The ONE embedder entry for every host that runs `bfi` (the editor and the agent runtime):
- * the declared chain's default link (Bonsai 4B, `EMBEDDER_CHAIN`) over the host's embedding
+ * the native chain's default link (or the general recipe for a supplied file) over the host's embedding
  * engine, through the shared source (`bonsaiEmbedderSource`) and chain (`resolveWarmEmbedder`).
  *
  * A host calls {@link configureHostEmbedder} once with where its engine and its model file

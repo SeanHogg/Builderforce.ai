@@ -6,25 +6,26 @@
  */
 
 import {
-    EMBEDDER_CHAIN, QWEN3_EMBEDDING, acceptedRevisions, declaredEmbedderFingerprint, embedderChainFor, formatEmbeddingFingerprint, knowledgeIndexHeader, parseEmbeddingFingerprint,
+    QWEN3_EMBEDDING, acceptedRevisions, declaredEmbedderFingerprint, embedderChainFor, formatEmbeddingFingerprint, knowledgeIndexHeader, parseEmbeddingFingerprint,
     type EmbedderDeclaration, type EmbedderPort,
 } from '@seanhogg/builderforce-memory/knowledge';
 import type { DenseRanking } from './contract.js';
+import { nativeEmbedderChain } from './nativeEmbedders.js';
 
 export { acceptedRevisions, engineEmbeddingRevision, checkRecipe, type EmbedRecipe } from '@seanhogg/builderforce-memory/knowledge';
 
 /** The host selects its history before loading an engine. Sibling revisions never supersede one another. */
 export function indexChain(host: 'native' | 'web' = 'native'): readonly EmbedderDeclaration[] {
-    return host === 'web' ? embedderChainFor('browser') : EMBEDDER_CHAIN;
+    return host === 'web' ? embedderChainFor('browser') : nativeEmbedderChain();
 }
 
 /** A supplied port must also belong to this host. Other providers use their own fingerprints. */
 export function acceptsPort(port: EmbedderPort, host: 'native' | 'web' = 'native'): boolean {
     const key = parseEmbeddingFingerprint(port.fingerprint);
     if (!key) return true;
-    // Qwen may be explicitly selected even before becoming a default. Its absence from
-    // the browser chain does not make it a custom provider.
-    const link = [...indexChain(host), QWEN3_EMBEDDING].find(l => l.engine === 'bfi' && l.vendor === key.vendor && l.model === key.model);
+    // Qwen's absence from the browser chain does not make it a custom provider.
+    const chain = host === 'web' ? [...indexChain(host), QWEN3_EMBEDDING] : indexChain(host);
+    const link = chain.find(l => l.engine === 'bfi' && l.vendor === key.vendor && l.model === key.model);
     if (!link) return true;
     return (host !== 'web' || link.surfaces.includes('browser')) && acceptedRevisions(link).includes(key.revision)
         && key.pooling === link.pooling && key.normalised === link.normalised
@@ -43,7 +44,7 @@ const defaultsOldestFirst = (chain: readonly EmbedderDeclaration[]): EmbedderDec
  * What each default model adds to the name of a file its vectors are kept in, oldest first: nothing for the oldest one, whose
  * files were named before there was another; `.<model>` for a later one.
  */
-export function defaultModelInfixes(chain: readonly EmbedderDeclaration[] = EMBEDDER_CHAIN): readonly string[] {
+export function defaultModelInfixes(chain: readonly EmbedderDeclaration[] = nativeEmbedderChain()): readonly string[] {
     return defaultsOldestFirst(chain).map((link, i) => (i === 0 ? '' : `.${link.model}`));
 }
 
@@ -52,7 +53,7 @@ export function defaultModelInfixes(chain: readonly EmbedderDeclaration[] = EMBE
  * default's revisions stand for themselves, as they did when it was
  * the only one; a later link's carry its model, so no two models ever share a file.
  */
-export function embeddingGenerations(chain: readonly EmbedderDeclaration[] = EMBEDDER_CHAIN): readonly string[] {
+export function embeddingGenerations(chain: readonly EmbedderDeclaration[] = nativeEmbedderChain()): readonly string[] {
     const infixes = defaultModelInfixes(chain);
     return defaultsOldestFirst(chain).flatMap((link, i) => acceptedRevisions(link).map((revision) => `${infixes[i]}.${revision}`.slice(1)));
 }
@@ -70,7 +71,7 @@ export function newerRevisions(link: EmbedderDeclaration, revision: string): rea
 }
 
 /** The fingerprints that differ from `fingerprint` only by a newer accepted revision; none for a model the chain does not declare. */
-export function newerFingerprints(fingerprint: string, chain: readonly EmbedderDeclaration[] = EMBEDDER_CHAIN): string[] {
+export function newerFingerprints(fingerprint: string, chain: readonly EmbedderDeclaration[] = nativeEmbedderChain()): string[] {
     const own = parseEmbeddingFingerprint(fingerprint);
     const link = own && chain.find((l) => l.vendor === own.vendor && l.model === own.model);
     if (!link) return [];

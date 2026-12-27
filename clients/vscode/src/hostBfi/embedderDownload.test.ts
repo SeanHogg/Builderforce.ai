@@ -46,12 +46,12 @@ const flush = async () => {
   for (let i = 0; i < 8; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
-function setup(over: { allowed?: boolean; yes?: boolean; ram?: number; outcome?: ProvisionOutcome } = {}) {
+function setup(over: { allowed?: boolean; yes?: boolean; ram?: number; outcome?: ProvisionOutcome; revision?: () => Promise<string | undefined> } = {}) {
   const state = { allowed: over.allowed ?? true };
   const ask = vi.fn(async (_row: LocalCatalogModel) => over.yes ?? true);
   const provision = vi.fn(async (_ref: string): Promise<ProvisionOutcome> => over.outcome ?? "downloaded");
   const log = vi.fn((_line: string) => undefined);
-  const download = createEmbedderDownload({ allowed: () => state.allowed, support: async () => support(over.ram ?? 16), ask, provision, log });
+  const download = createEmbedderDownload({ allowed: () => state.allowed, revision: over.revision ?? (async () => "r3"), support: async () => support(over.ram ?? 16), ask, provision, log });
   return { state, ask, provision, log, download };
 }
 
@@ -63,6 +63,17 @@ beforeEach(() => {
 });
 
 describe("the default embedder's file in the editor", () => {
+  it("regression: an old or incompatible engine never prompts for an unusable Qwen download", async () => {
+    for (const revision of [async () => undefined, async () => "r3-web", async () => { throw new Error("unsupported"); }]) {
+      const s = setup({ revision });
+      s.download.missing();
+      s.download.missing();
+      await flush();
+      expect(s.ask).not.toHaveBeenCalled();
+      expect(s.provision).not.toHaveBeenCalled();
+      expect(s.log.mock.calls.filter(([line]) => line.includes("exact + lexical"))).toHaveLength(1);
+    }
+  });
   it("regression: is never asked for while the default is a chat model", async () => {
     chain.model = BONSAI;
     const s = setup();

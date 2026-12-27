@@ -1,3 +1,4 @@
+import './historicalChain.test-util.js';
 import { describe, expect, it, vi } from 'vitest';
 import { EMBEDDER_CHAIN, isFingerprintCurrent, parseEmbeddingFingerprint } from '@seanhogg/builderforce-memory/knowledge';
 import { bonsaiEmbedderSource, bonsaiPort, defaultEmbedderLink, type BfiEmbedResult, type BfiTextEmbedder } from './bonsaiEmbedder.js';
