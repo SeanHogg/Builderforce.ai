@@ -10,7 +10,7 @@
  */
 
 import type { LocalFirstStore } from "@builderforce/local-first";
-import { ANALYZER_RULES, DEFAULT_REGISTRIES, hasPendingAnalyzers, normalizeRunDelta, settlePendingAnalyzers } from "@builderforce/run-delta";
+import { ANALYZER_RULES, DEFAULT_REGISTRIES, hasPendingAnalyzers, normalizeRunDelta, settlePendingAnalyzers } from "@builderforce/agent-tools/run-delta";
 import { readRunDeltas, reviseRunDelta, type RunDeltaCard, type RunDeltaRecordValue, type StoredRunDelta } from "../runDeltaRecords";
 
 /** The reason a pending analyzer is settled with after a restart. */

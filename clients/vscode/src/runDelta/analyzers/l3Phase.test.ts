@@ -1,7 +1,7 @@
 /** Phase 2 of the run delta (PRD 41 §6): pending → final revision, the hold, failure never leaves a card pending; the L3 queue. */
 
 import { describe, expect, it, vi } from "vitest";
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import { pendingL3Tasks, queueL3Task, registerL3Runner, takeL3Task } from "../../knowledge/l3Tasks";
 import type { PreparedDelta } from "../preparedPorts";
 import type { StoredRunDelta } from "../runDeltaRecords";

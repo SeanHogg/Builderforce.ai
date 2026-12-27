@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 const measured = vi.hoisted(() => ({ calls: 0 }));
 
-vi.mock('@builderforce/run-delta', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@builderforce/run-delta')>()),
+vi.mock('@builderforce/agent-tools/run-delta', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@builderforce/agent-tools/run-delta')>()),
   staticSessionDelta: async () => {
     measured.calls += 1;
     return {

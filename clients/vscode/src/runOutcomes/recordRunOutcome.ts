@@ -10,7 +10,7 @@
  */
 
 import type { EntityDestination, LocalFirstStore } from "@builderforce/local-first";
-import { DAY_MS, freezeRunFeatures, lineDelta, type RunFeatureInputs } from "@builderforce/run-delta/predict";
+import { DAY_MS, freezeRunFeatures, lineDelta, type RunFeatureInputs } from "@builderforce/agent-tools/run-delta/predict";
 import { changeSetRepoKey, runChangeSetRepoKey, type LocalChangeSetValue } from "../run/changeSetRecords";
 import type { StoredRunDelta } from "../runDelta/runDeltaRecords";
 import { provenRunTexts, runFiles, textOf } from "../runDelta/runTexts";

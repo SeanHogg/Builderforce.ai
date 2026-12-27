@@ -1,7 +1,7 @@
 /**
  * The git-history labels on this device (PRD 41 §D1): `followup-fix` (SZZ) and `reverted` need the repository's history,
  * which only the device holds for a VS Code run, so they are computed here by the pure labellers
- * (`@builderforce/run-delta/predict`) and written to the run's `run-outcome` record, which syncs them to the server's
+ * (`@builderforce/agent-tools/run-delta/predict`) and written to the run's `run-outcome` record, which syncs them to the server's
  * `run_outcome_labels`. CI and review labels are the server's label sweep (it holds the pull requests).
  *
  * COST. A pass reads, per repository, ONE shared history (`laterHistory`: one path-limited `git log -p` from the oldest
@@ -12,7 +12,7 @@
  */
 
 import type { LocalFirstStore } from "@builderforce/local-first";
-import { LABEL_WINDOW_DAYS, windowEnd, type RunOutcomeRecordValue } from "@builderforce/run-delta/predict";
+import { LABEL_WINDOW_DAYS, windowEnd, type RunOutcomeRecordValue } from "@builderforce/agent-tools/run-delta/predict";
 import { repositoryIdentityOf } from "../run/runChangeBaseline";
 import { syncedRepository } from "../runDelta/runDeltaRecords";
 import { labelBatchOffThread } from "./labelBatch";

@@ -9,8 +9,8 @@
  * Every request is answered exactly once.
  */
 
-import { RUN_DELTA_OPEN_REFUSED, RUN_DELTA_RELEASE_REFUSED } from "@builderforce/run-delta/contract";
-import type { Prediction } from "@builderforce/run-delta/predict";
+import { RUN_DELTA_OPEN_REFUSED, RUN_DELTA_RELEASE_REFUSED } from "@builderforce/agent-tools/run-delta/contract";
+import type { Prediction } from "@builderforce/agent-tools/run-delta/predict";
 import type { BrainRunHost } from "../brain/brainRunHost";
 import { messageOf } from "../shared/messageOf";
 

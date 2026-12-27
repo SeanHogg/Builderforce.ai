@@ -1,5 +1,5 @@
 /**
- * `@builderforce/run-delta/predict` — the run-outcomes context's pure half (PRD 41 Part D, WS16): the frozen
+ * `@builderforce/agent-tools/run-delta/predict` — the run-outcomes context's pure half (PRD 41 Part D, WS16): the frozen
  * `RunFeatures` vector with its leakage guard, and the outcome labellers over git history as data. Advisory only (D0):
  * nothing in the engine, the rules or a verdict imports this subpath.
  */

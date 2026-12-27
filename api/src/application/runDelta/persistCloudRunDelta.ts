@@ -1,6 +1,6 @@
 /**
  * PRD 41 §C14 — "Cloud runs": the run delta a CLOUD run produces is computed by the SAME
- * `@builderforce/run-delta` engine the VSIX runs (the container sandbox executes the package with
+ * `@builderforce/agent-tools/run-delta` engine the VSIX runs (the container sandbox executes the package with
  * the same analyzers), then persisted server-side and synced to the workspace like a local run's.
  * This module is the persistence half the host (finalizeCloudRun) calls:
  *
@@ -25,7 +25,7 @@
 import type { Db } from '../../infrastructure/database/connection';
 import { inTransaction } from '../../infrastructure/database/connection';
 import { syncChanges, syncRecords } from '../../infrastructure/database/schema/sync';
-import type { RunDelta } from '@builderforce/run-delta';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta';
 import { ENGINEERING_STANDARDS } from '@builderforce/agent-tools';
 import type { Env } from '../../env';
 import { cloudRunId } from '../../domain/execution/cloudRunId';
@@ -49,7 +49,7 @@ export interface PersistCloudRunDeltaArgs {
   executionId: number;
   taskId: number;
   repoCtx: TicketRepoContext;
-  /** The delta the sandbox computed through the shared `@builderforce/run-delta` engine. */
+  /** The delta the sandbox computed through the shared `@builderforce/agent-tools/run-delta` engine. */
   delta: RunDelta;
   /** The chat whose run it was, when the run was chat-driven (else the record carries no chat link). */
   chatId?: number | null;

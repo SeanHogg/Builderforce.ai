@@ -11,7 +11,7 @@
  * (it waits behind the L3 gate with the tools) and has no deadline: its own ceiling bounds it.
  */
 
-import { ANALYZER_TOOLS, type AnalyzerResult, type ConsolidationIntent } from "@builderforce/run-delta";
+import { ANALYZER_TOOLS, type AnalyzerResult, type ConsolidationIntent } from "@builderforce/agent-tools/run-delta";
 import type { PreparedDelta } from "../preparedPorts";
 import { duplicatesBudgetMs, duplicatesOnOwnBudget } from "./duplicatesTier";
 import { failedTier } from "./l3Phase";

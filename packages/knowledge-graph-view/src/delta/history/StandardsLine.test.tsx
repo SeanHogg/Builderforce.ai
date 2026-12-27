@@ -2,7 +2,7 @@
 /** The ONE standards line a run's card shows: the history row's words, through the host's number format; no ledger, no line. */
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
-import type { StandardsLedgerRow } from '@builderforce/run-delta';
+import type { StandardsLedgerRow } from '@builderforce/agent-tools/run-delta';
 import { DEFAULT_RUN_DELTA_HISTORY_LABELS as H } from './historyLabels';
 import { StandardsLine } from './StandardsLine';
 

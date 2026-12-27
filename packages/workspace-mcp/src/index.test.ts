@@ -27,7 +27,7 @@ function fakeResolve() {
   return { resolve, caps };
 }
 
-const BASE_NAMES = ['search', 'symbol', 'outline', 'dossier', 'map', 'references', 'git_history', 'find', 'compress'];
+const BASE_NAMES = ['search', 'symbol', 'outline', 'dossier', 'map', 'scan', 'analyze_run_delta', 'references', 'git_history', 'find', 'compress'];
 const advertised = (names: string[]) => names.map((n) => `workspace__${n}`);
 const names = (tools: readonly WorkspaceMcpTool[]) => tools.map((t) => t.name);
 
@@ -337,3 +337,43 @@ describe('createWorkspaceMcpServer (in-process)', () => {
     await expect(withInProcessMcp(server, (client) => client.callTool({ name: 'workspace__missing', arguments: {} }))).rejects.toThrow(/Unknown tool/);
   });
 });
+
+it('compares supplied snapshots through the read-only MCP tool without reading the workspace', async () => {
+  const { resolve, caps } = fakeResolve();
+  const tool = createWorkspaceMcpTools(resolve).find(t => t.name === 'workspace__analyze_run_delta')!;
+  expect(tool.effect).toBe('read');
+  const files = [{ path: 'src/a.ts', before: null, after: "const a = fs.readFileSync('x');" }];
+  expect(await tool.run({ files })).toMatchObject({ ok: false });
+  caps.capabilities.add('source.compare');
+  expect(await tool.run({ files })).toMatchObject({ ok: true, scope: 'static', delta: { digest: expect.any(String) } });
+  expect(await tool.run({ files: [] })).toMatchObject({ ok: false, status: 'invalid' });
+  expect(caps.repoRead.readFile).not.toHaveBeenCalled();
+}, 60_000);
+
+it('lists and runs both analysis tools over the MCP protocol', async () => {
+  const { mkdtemp, writeFile, unlink, rmdir } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const root = await mkdtemp(join(os.tmpdir(), 'workspace-scan-'));
+  const path = 'sample.ts';
+  const after = "const value = fs.readFileSync('a');";
+  await writeFile(join(root, path), after);
+  try {
+    const server = createWorkspaceMcpServer(createWorkspaceMcpTools(() => ({
+      root, caps: {
+        capabilities: new Set(['repo.read', 'source.compare']),
+        repoRead: { listFiles: async () => ({ ok: true, paths: [path] }), readFile: vi.fn(), searchCode: vi.fn() },
+      },
+    })));
+    await withInProcessMcp(server, async client => {
+      const listed = await client.listTools();
+      expect(listed.tools.map(t => t.name)).toEqual(expect.arrayContaining(['workspace__scan', 'workspace__analyze_run_delta']));
+      const scan = await client.callTool({ name: 'workspace__scan', arguments: { paths: [path], rules: ['sync-io'] } });
+      expect(scan.structuredContent).toMatchObject({ ok: true, findings: [{ file: path, ruleId: 'sync-io' }] });
+      const delta = await client.callTool({ name: 'workspace__analyze_run_delta', arguments: { files: [{ path, before: null, after }] } });
+      expect(delta.structuredContent).toMatchObject({ ok: true, scope: 'static' });
+    });
+  } finally {
+    await unlink(join(root, path));
+    await rmdir(root);
+  }
+}, 60_000);

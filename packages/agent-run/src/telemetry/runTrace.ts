@@ -11,7 +11,7 @@
  * A {@link CompactSpan} carries run-delta's span field names, so a trace is handed to the analyzer as it is.
  */
 import type { CompactSpan, RunOutcomeTrace } from '@builderforce/learned-routing';
-import { analyzeRunEfficiency, type EfficiencyBudgets, type EfficiencyReport } from '@builderforce/run-delta';
+import { analyzeRunEfficiency, type EfficiencyBudgets, type EfficiencyReport } from '@builderforce/agent-tools/run-delta';
 import type { RunState } from '../contract.js';
 import { turnScopeCount } from './runTally.js';
 import { operationScopeOf, workflowOperationScopes } from './workflowRegistry.js';

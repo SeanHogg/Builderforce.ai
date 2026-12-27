@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RunDelta, RunDeltaSummary } from '@builderforce/run-delta';
+import type { RunDelta, RunDeltaSummary } from '@builderforce/agent-tools/run-delta';
 
 const store = vi.hoisted(() => ({ list: vi.fn(), ofRun: vi.fn() }));
 vi.mock('./runDeltaStore', () => ({ listProjectRunDeltas: store.list, runDeltasOfRun: store.ofRun }));

@@ -5,7 +5,7 @@
  * (§12.5, fail-closed) shows "Not measured: held for review" with "Release run" ({@link HeldNotice}). Props only.
  */
 
-import type { RunDeltaProgressCard } from '@builderforce/run-delta/contract';
+import type { RunDeltaProgressCard } from '@builderforce/agent-tools/run-delta/contract';
 import { cssVar } from '../scene/themeColors';
 import { card } from '../styles';
 import { TYPE } from '../surface/ui/type';

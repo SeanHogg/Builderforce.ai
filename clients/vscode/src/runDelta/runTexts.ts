@@ -12,7 +12,7 @@
  * Binary is memory's `isBinaryBytes` rule (inside {@link SideTexts}).
  */
 
-import type { SideText, UnresolvedFile } from "@builderforce/run-delta";
+import type { SideText, UnresolvedFile } from "@builderforce/agent-tools/run-delta";
 import { fingerprintHash } from "../run/runChangeBaseline";
 import type { LocalChangeSetValue } from "../run/runChangeSets";
 import { isCommitId, repoGit } from "./gitSide";

@@ -24,7 +24,7 @@ export const godFileGrowth: DeltaRule = {
             if (!p.after || !isCodePath(p.path)) continue;
             const b = p.before ? physicalLineCount(p.before.text) : 0, a = physicalLineCount(p.after.text);
             if (a <= b || a <= GOD_FILE_LINES) continue;
-            const evidence: Evidence[] = [{ side: 'after', path: p.after.sidePath, note: String(a) }];
+            const evidence: Evidence[] = [{ side: 'after', path: p.after.sidePath, line: GOD_FILE_LINES + 1, note: String(a) }];
             if (p.before) evidence.push({ side: 'before', path: p.before.sidePath, note: String(b) });
             after.push(heuristicFinding(
                 ruleIdentity(godFileGrowth, 'file', p.path, { members: [p.path] }),

@@ -51,7 +51,7 @@ it("serves the SDK workspace catalog and searches only the requested file", asyn
       annotations: { readOnlyHint: true },
     }));
     expect(catalog.result.tools.map((tool: { name: string }) => tool.name)).toEqual([
-      "workspace__search", "workspace__symbol", "workspace__outline", "workspace__map", "workspace__references", "workspace__git_history", "workspace__find",
+      "workspace__search", "workspace__symbol", "workspace__outline", "workspace__map", "workspace__scan", "workspace__analyze_run_delta", "workspace__references", "workspace__git_history", "workspace__find",
     ]);
 
     const result = await (await send("tools/call", {

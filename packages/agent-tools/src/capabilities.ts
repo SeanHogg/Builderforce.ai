@@ -105,6 +105,8 @@ export type Capability =
   | "process"
   /** Statically validate written config (JSON/YAML) WITHOUT a shell. */
   | "static-check"
+  /** Compare caller-supplied source snapshots without filesystem access. */
+  | "source.compare"
   /** Escalate to a human and block until answered (approval / question / feedback). */
   | "human"
   /**

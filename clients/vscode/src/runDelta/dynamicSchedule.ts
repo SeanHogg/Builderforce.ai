@@ -13,11 +13,11 @@
  */
 
 import { defineRecordIndex, newLocalRecord, scanByIndex, type LocalFirstStore } from "@builderforce/local-first";
-import type { DynamicCheckScheduler } from "@builderforce/run-delta";
+import type { DynamicCheckScheduler } from "@builderforce/agent-tools/run-delta";
 import {
   EXPLORE_POLICY, THOMPSON_POLICY, hasScheduleHistory, scheduleHistoryOf, scheduleTelemetry, thompsonScheduler,
   type DynamicCheckOutcome, type ScheduleHistory,
-} from "@builderforce/run-delta/predict";
+} from "@builderforce/agent-tools/run-delta/predict";
 import { sha } from "./runDeltaRecords";
 
 /** The device-only row. */

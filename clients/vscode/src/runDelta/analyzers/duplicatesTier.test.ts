@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ANALYZER_TOOLS, type RunDelta } from "@builderforce/run-delta";
+import { ANALYZER_TOOLS, type RunDelta } from "@builderforce/agent-tools/run-delta";
 import type { PreparedDelta } from "../preparedPorts";
 import type { PreparedAnalyzers } from "./repoAnalyzers";
 import type { RunContext } from "./sideContext";

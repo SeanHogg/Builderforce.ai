@@ -14,7 +14,7 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { ParseProgram } from "@builderforce/run-delta";
+import type { ParseProgram } from "@builderforce/agent-tools/run-delta";
 import { bundledAnalyzersDir } from "../../diagnostics/bundledAnalyzers";
 
 type OxcModule = typeof import("oxc-parser");

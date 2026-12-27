@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import type { RunDelta } from '@builderforce/run-delta';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta';
 import type { ImportedRunDelta } from '../../../domain/runDelta/runDeltaRecord';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
 import type { RunDeltaImportPorts } from '../../runDelta/runDeltaPorts';

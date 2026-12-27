@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { SessionDeltaReport, SessionFinding } from "@builderforce/run-delta";
+import type { SessionDeltaReport, SessionFinding } from "@builderforce/agent-tools/run-delta";
 import {
   baselineChoice, clampFixRounds, composeStopHooks, createCodeHealthStop, DEFAULT_MEASURE_BUDGET_MS, type CodeHealthStopDeps,
 } from "./codeHealthStop";

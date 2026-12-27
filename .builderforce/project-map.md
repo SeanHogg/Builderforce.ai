@@ -112,7 +112,6 @@ Sub-projects (each directory below contains a manifest — this is where distinc
 - packages/read-through-cache  [package.json]
 - packages/resume-ai  [package.json]
 - packages/run-context  [package.json]
-- packages/run-delta  [package.json]
 - packages/run-guards  [package.json]
 - packages/run-policy  [package.json]
 - packages/sarif  [package.json]
@@ -1806,6 +1805,22 @@ packages/
   agent-tools/
     patches/
     src/
+      run-delta/
+        analysis/
+        contract/
+        dynamic/
+        engine/
+        grounding/
+        intent/
+        predict/
+          labels/
+        registry/
+        rules/
+          ilities/
+          performance/
+          quality/
+          support/
+        testing/
       a2a/
       bfi-host/
       delta/
@@ -2073,23 +2088,6 @@ packages/
     src/
   run-context/
     src/
-  run-delta/
-    src/
-      analysis/
-      contract/
-      dynamic/
-      engine/
-      grounding/
-      intent/
-      predict/
-        labels/
-      registry/
-      rules/
-        ilities/
-        performance/
-        quality/
-        support/
-      testing/
   run-guards/
     src/
       __fixtures__/

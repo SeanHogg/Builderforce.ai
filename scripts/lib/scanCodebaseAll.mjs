@@ -2,6 +2,7 @@
  * scan-codebase `--all`: one child scan per top-level directory (plus one for the root's own files), `jobs` at a time, each
  * with NODE_OPTIONS=--max-old-space-size=8192, merged into ONE findings.json + summary.md. Exits the process when done.
  */
+import { scanExit } from '../../packages/agent-tools/src/scan/node/index.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -73,5 +74,5 @@ export async function scanAll(options) {
   writeFileSync(join(out, 'summary.md'), renderSummary({ ...merged, root, maxBytes, seconds, note: `merged from ${parts.length} parts (${units.length} top-level units); cross-directory duplicates are not detected in --all mode` }));
   console.log(`scan-codebase --all: ${merged.filesScanned} files, ${merged.findings.length} findings in ${seconds}s -> ${out}`);
   for (const a of merged.analyzerStatus) console.log(`  ${a.analyzer}: ${a.status}`);
-  process.exit(merged.analyzerStatus.some((a) => a.status !== 'ok') ? 1 : 0);
+  process.exit(scanExit(merged, options));
 }

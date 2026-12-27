@@ -6,6 +6,12 @@ Windows Setup selects the Synapse desktop shortcut by default on fresh installs.
 
 Load StageHost at collection in the header suite so the cold module transform finishes before the first timed render check. The real stage host, original assertions and timeouts are unchanged.
 
+## 2026-12-27  REL-G027 shared scan action and Run Delta consolidation
+
+Moved the comparison engine, contracts, prediction code and tests into [agent-tools](packages/agent-tools/README.md). The VSIX, web, Node runtime and cloud use the same tool definitions. Workspace MCP publishes `workspace__scan` and `workspace__analyze_run_delta`. The read-only `/scan` action accepts scope, rule and path filters. Filtered scans bypass the legacy lint and coverage steps. The chat gate tests verify the user command stays in history and the answer skips model generation on all four surfaces.
+
+The whole-tree CLI and agent scans now share snapshot evaluation, finding conversion, redaction and rule selection. The Node guard runner registers project manifests through agent-tools. Its walker, oxc loader, baseline comparison and report helpers live there. The CLI accepts `--baseline` and an explicit `--update`. Bundle directories are excluded by path and god-file growth identifies the first line beyond the limit. Remaining migration work is tracked in ROADMAP.md.
+
 ## 2026-12-27  Brain planning prompt token accounting
 
 Applied the 146-token prompt delta from 5d14bd12ca to five parity records after operator approval. CI job 161040323725 identified eleven trimmed counts, six estimates and six corresponding messages. No assertions or comparison logic changed.

@@ -5,11 +5,11 @@
  *    repository, newest first, paged by an opaque cursor;
  *  - `GET /api/run-deltas/:runId` → a run's full deltas (`StoredRunDelta`, one per repository it touched).
  *
- * The types are the engine's own (`@builderforce/run-delta`), never a mirror. A 403/404 is "not available here" (no
+ * The types are the engine's own (`@builderforce/agent-tools/run-delta`), never a mirror. A 403/404 is "not available here" (no
  * entitlement, an unknown project or run), which the surfaces render as nothing, so it raises no global error toast.
  */
 
-import type { RunDeltaSummary, StoredRunDelta } from '@builderforce/run-delta';
+import type { RunDeltaSummary, StoredRunDelta } from '@builderforce/agent-tools/run-delta';
 import { ApiRequestError, apiRequest, isSignedOutFailure } from './apiClient';
 
 export type { RunDeltaSummary, StoredRunDelta };
@@ -23,7 +23,7 @@ export interface RunDeltaPage {
 const NOT_AVAILABLE = [403, 404];
 
 /** A cloud execution's id in the shared run-id space: spelled once, in the engine package (the API reads the same). */
-export { cloudRunId } from '@builderforce/run-delta/run-ids';
+export { cloudRunId } from '@builderforce/agent-tools/run-delta/run-ids';
 
 /** True when the rejection means the run delta surface is not available (not entitled, unknown project or run). */
 export function isRunDeltaUnavailable(error: unknown): boolean {

@@ -47,7 +47,7 @@
       "@builderforce/agent-loop": ["../agent-loop/src/index.ts"],
       "@builderforce/agent-run": ["../agent-run/src/index.ts"],
       "@builderforce/agent-run/recall": ["../agent-run/src/policy/context/recall.ts"],
-      "@builderforce/run-delta": ["../run-delta/src/index.ts"],
+      "@builderforce/agent-tools/run-delta": ["../agent-tools/src/run-delta/index.ts"],
 
       "@builderforce/agent-skills": ["../agent-skills/src/index.ts"],
       "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],

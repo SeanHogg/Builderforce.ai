@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Hard-coded user-facing strings in frontend UI source. The heuristic is the ONE shared implementation in
- * `packages/run-delta/src/rules/support/uiLiterals.mjs`; this script is its frontend guard.
+ * `packages/agent-tools/src/run-delta/rules/support/uiLiterals.mjs`; this script is its frontend guard.
  *
  * The rule: if you touch a frontend page/component, you localize it in the same pass (next-intl, all five catalogs).
  * This script is the single guard behind both enforcement points, so they cannot disagree:
@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 // The detection itself is shared with the run delta's `hardcoded-ui-string` rule: one implementation, two consumers.
-import { findHardcodedStrings, isGuardedPath } from '../../packages/run-delta/src/rules/support/uiLiterals.mjs';
+import { findHardcodedStrings, isGuardedPath } from '../../packages/agent-tools/src/run-delta/rules/support/uiLiterals.mjs';
 
 export { findHardcodedStrings, isGuardedPath };
 

@@ -9,7 +9,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Tx } from '../../infrastructure/database/connection';
 import { readRunDeltaRecord, type ImportedRunDelta } from '../../domain/runDelta/runDeltaRecord';
-import type { RunDelta } from '@builderforce/run-delta';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta';
 import { delta, ENTITY, finding, payload } from '../sync/importers/__fixtures__/runDeltaFixture';
 import { runDeltaWriter } from './runDeltaStore';
 

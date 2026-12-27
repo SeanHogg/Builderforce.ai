@@ -3,7 +3,7 @@
  * engine's own `digestOf` (the importer rejects any other), under the client id the payload's run and repo key name.
  */
 
-import { digestOf, type DeltaFinding, type RunDelta } from '@builderforce/run-delta';
+import { digestOf, type DeltaFinding, type RunDelta } from '@builderforce/agent-tools/run-delta';
 import { runDeltaClientId } from '../../../../domain/runDelta/runDeltaRecord';
 
 export const RUN_ID = 'cloud:42';

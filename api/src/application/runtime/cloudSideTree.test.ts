@@ -45,7 +45,7 @@ vi.mock('../../infrastructure/cache/readThroughCache', () => ({
 
 vi.mock('../observability/caughtErrorReporter', () => ({ reportCaughtError: vi.fn() }));
 
-const { DUPLICATES_VERSION } = await import('@builderforce/run-delta');
+const { DUPLICATES_VERSION } = await import('@builderforce/agent-tools/run-delta');
 const { fnv1a64Hex } = await import('@builderforce/code/hash');
 const { createCloudDuplicates } = await import('./cloudSideTree');
 

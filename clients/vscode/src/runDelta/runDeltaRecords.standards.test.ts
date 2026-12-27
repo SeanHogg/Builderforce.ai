@@ -13,7 +13,7 @@ vi.mock("./folderWorkingSet", () => ({
 }));
 
 import { ENGINEERING_STANDARDS } from "@builderforce/agent-tools";
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import { cardOf, type StoredRunDelta } from "./runDeltaRecords";
 
 const measured = {

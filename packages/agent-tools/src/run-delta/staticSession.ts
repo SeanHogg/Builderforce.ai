@@ -22,6 +22,7 @@ interface StaticOptions {
     runId?: string;
     registries?: DeltaRegistries;
     ruleIds?: readonly string[];
+    contentMetrics?: boolean;
     signal?: AbortSignal;
     /** The host's L3 analyzer port (e.g. the duplicates analyzer), fed through the same engine path. */
     analyze?: DeltaPorts['analyze'];
@@ -44,7 +45,8 @@ function sideText(path: string, value: string | null): SideText | undefined {
     return { path, text, hash: contentHash(encoder.encode(text)) };
 }
 
-async function report(files: readonly FileSides[], options: StaticOptions): Promise<SessionDeltaReport> {
+/** Compare both supplied snapshots with every static dimension, before session filtering. */
+export async function staticFileDelta(files: readonly FileSides[], options: StaticOptions = {}) {
     options.signal?.throwIfAborted();
     const texts = { before: new Map<string, SideText>(), after: new Map<string, SideText>() };
     const changed: ChangedFileInput[] = [];
@@ -67,9 +69,11 @@ async function report(files: readonly FileSides[], options: StaticOptions): Prom
     const tools = options.analyzerTools && new Set(options.analyzerTools);
     const registry = options.analyze ? { ...rest, analyzers: tools ? analyzers?.filter((row) => tools.has(row.tool)) : analyzers } : rest;
     const selected = options.ruleIds && new Set(options.ruleIds);
+    const metrics = options.contentMetrics
+        ? registry.metrics.filter(metric => metric.reads.every(input => input === 'content')) : [];
     const delta = await computeRunDelta(
         { runId: options.runId ?? 'static-session', mode: 'interactive', files: changed },
-        selected ? { ...registry, rules: registry.rules.filter((rule) => selected.has(rule.id)), metrics: [] } : registry,
+        selected ? { ...registry, rules: registry.rules.filter((rule) => selected.has(rule.id)), metrics } : registry,
         {
             texts: async (side) => texts[side],
             facts: async () => EMPTY_FACTS,
@@ -79,6 +83,11 @@ async function report(files: readonly FileSides[], options: StaticOptions): Prom
         },
     );
     options.signal?.throwIfAborted();
+    return delta;
+}
+
+async function report(files: readonly FileSides[], options: StaticOptions): Promise<SessionDeltaReport> {
+    const delta = await staticFileDelta(files, options);
     // With an analyzer port the delta spans whole trees, so the session's scope is the files this run touched.
     const page = { ...(options.limit !== undefined ? { limit: options.limit } : {}), ...(options.coverage ? { coverage: options.coverage } : {}) };
     return sessionReport(delta, options.analyze ? { paths: files.map((f) => f.path), ...(options.named ? { named: options.named } : {}), ...page } : page);

@@ -10,7 +10,7 @@
  */
 import type { RunEfficiencyPort } from '@builderforce/agent-tools';
 import { isRecord, parseRunOutcomeTrace } from '@builderforce/learned-routing';
-import type { EfficiencyBudgets } from '@builderforce/run-delta';
+import type { EfficiencyBudgets } from '@builderforce/agent-tools/run-delta';
 import type { RunState } from '../contract.js';
 import { turnScopeCount } from './runTally.js';
 import { analyzeRunTrace, runTraceOf } from './runTrace.js';

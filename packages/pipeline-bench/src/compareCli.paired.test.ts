@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { MIN_BENCH_PAIRS } from "@builderforce/run-delta";
+import { MIN_BENCH_PAIRS } from "@builderforce/agent-tools/run-delta";
 import { benchRun } from "./benchRun.test-util.js";
 import { main } from "./cli.js";
 import { ports } from "./cli.test-util.js";

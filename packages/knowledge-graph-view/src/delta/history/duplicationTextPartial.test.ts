@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DuplicationCounts, DuplicationSide } from '@builderforce/run-delta';
+import type { DuplicationCounts, DuplicationSide } from '@builderforce/agent-tools/run-delta';
 import { duplicationText } from './duplicationText';
 
 const labels = {

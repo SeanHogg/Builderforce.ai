@@ -13,7 +13,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { installedTreeSitterFiles, TREE_SITTER_GRAMMAR_WASMS } from "@builderforce/code/parse/node";
-import { memoryFingerprintCache } from "@builderforce/run-delta";
+import { memoryFingerprintCache } from "@builderforce/agent-tools/run-delta";
 import { failedBudgets, formatBudgetTable, judgeBudgets } from "../../diagnostics/perfBaseline";
 import { perfBaselineForTests } from "../../diagnostics/perfBaseline.test-util";
 import { multiLanguageTree } from "./duplicates.perfFixture";

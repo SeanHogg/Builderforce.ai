@@ -12,7 +12,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { ENGINEERING_STANDARDS } from "@builderforce/agent-tools/standards";
 import { isInSkippedDir, toPosixPath } from "@builderforce/code/walk";
-import { ALL_SESSION_FINDINGS, ledgerRuleIds, sessionStandardsLedger, staticSessionDelta, type StandardsLedgerRow } from "@builderforce/run-delta";
+import { ALL_SESSION_FINDINGS, ledgerRuleIds, sessionStandardsLedger, staticSessionDelta, type StandardsLedgerRow } from "@builderforce/agent-tools/run-delta";
 
 /** Every file under `root`, as a posix path relative to it, outside the one workspace skip list. */
 async function filesUnder(root: string): Promise<string[]> {

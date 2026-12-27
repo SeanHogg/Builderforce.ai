@@ -6,7 +6,7 @@
  * composer with. Every word comes through `deltaText`'s helpers — codes are never mapped here.
  */
 
-import type { DeltaFinding, RunDelta } from '@builderforce/run-delta/contract';
+import type { DeltaFinding, RunDelta } from '@builderforce/agent-tools/run-delta/contract';
 import {
     blockingLabel, dimensionLabel, headlineText, lineageGroup, metricValueText, paramLabel, paramValueLabel, reasonLabel, ruleLabel,
 } from './deltaText';

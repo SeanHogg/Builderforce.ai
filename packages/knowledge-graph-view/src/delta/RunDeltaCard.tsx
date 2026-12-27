@@ -9,7 +9,7 @@
  */
 
 import { useState, type ReactNode } from 'react';
-import type { RunDelta, RunDeltaCodeSize } from '@builderforce/run-delta/contract';
+import type { RunDelta, RunDeltaCodeSize } from '@builderforce/agent-tools/run-delta/contract';
 import { cssVar } from '../scene/themeColors';
 import { card } from '../styles';
 import { TYPE } from '../surface/ui/type';

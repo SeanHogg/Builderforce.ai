@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { composeAnchor } from "@seanhogg/builderforce-memory/knowledge";
 import type { AnalyzerExec, AnalyzerSide, DeltaAnalyzer } from "@builderforce/agent-tools";
 import { jscpdAnalyzer } from "@builderforce/agent-tools";
-import type { AnalyzerResult, SideFacts } from "@builderforce/run-delta";
+import type { AnalyzerResult, SideFacts } from "@builderforce/agent-tools/run-delta";
 import type { PreparedDelta } from "../preparedPorts";
 import type { AnalyzerCache } from "./analyzerCache";
 import { analyzeRepo, codeqlLanguageOf, codeqlOptedIn, packageScopes } from "./repoAnalyzers";
@@ -46,9 +46,9 @@ describe("L3 scope", () => {
   });
 
   it("scopes jscpd to the workspace packages holding a changed file (nearest package.json, else the top-level folder)", () => {
-    const universe = ["package.json", "packages/run-delta/package.json", "packages/run-delta/src/a.ts", "packages/run-delta/src/engine/b.ts", "docs/x.md", "packages/sarif/package.json"];
-    expect(packageScopes(["packages/run-delta/src/a.ts", "packages/run-delta/src/engine/b.ts"], universe)).toEqual(["packages/run-delta"]);
-    expect(packageScopes(["packages/run-delta/src/a.ts", "packages/sarif/src/c.ts"], universe)).toEqual(["packages/run-delta", "packages/sarif"]);
+    const universe = ["package.json", "packages/agent-tools/package.json", "packages/agent-tools/src/run-delta/a.ts", "packages/agent-tools/src/run-delta/engine/b.ts", "docs/x.md", "packages/sarif/package.json"];
+    expect(packageScopes(["packages/agent-tools/src/run-delta/a.ts", "packages/agent-tools/src/run-delta/engine/b.ts"], universe)).toEqual(["packages/agent-tools"]);
+    expect(packageScopes(["packages/agent-tools/src/run-delta/a.ts", "packages/sarif/src/c.ts"], universe)).toEqual(["packages/agent-tools", "packages/sarif"]);
     expect(packageScopes(["docs/x.md"], ["docs/x.md"])).toEqual(["docs"]);
     expect(packageScopes(["README.md"], universe)).toEqual(["."]);
   });

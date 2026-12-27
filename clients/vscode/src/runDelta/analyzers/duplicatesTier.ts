@@ -1,5 +1,5 @@
 /**
- * The editor's side of the ONE duplicates measurement (`@builderforce/run-delta` `duplicatesAnalyze`, AE-G090): a
+ * The editor's side of the ONE duplicates measurement (`@builderforce/agent-tools/run-delta` `duplicatesAnalyze`, AE-G090): a
  * {@link SideTree} over the SAME before/after trees the other L3 analyzers read (`RunContext`: git's file universe, a side's
  * text with the run's own pre-images), so there is no second baseline mechanism. The results join the L3 tier through `duplicatesPort.ts`, beside `analyzeRepo`'s
  * {@link PreparedAnalyzers}, which every run delta and session delta consumes.
@@ -16,7 +16,7 @@ import { duplicateSyntaxPort } from "@builderforce/code/parse/node";
 import {
   duplicatesAnalyze, isScopeManifestPath, measuredDirs, measuredLanguages, memoryFingerprintCache, ANALYZER_TOOLS,
   type AnalyzerResult, type ConsolidationIntent, type FingerprintCache, type SideTree, type SyntaxParse,
-} from "@builderforce/run-delta";
+} from "@builderforce/agent-tools/run-delta";
 import { symbolGrammarOptions } from "../../workspace/workspaceSymbols";
 import { hostLog } from "../../host/hostLog";
 import { messageOf } from "../../shared/messageOf";

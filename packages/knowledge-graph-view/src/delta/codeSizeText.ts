@@ -3,7 +3,7 @@
  * number formatter go in, the catalog's template comes out. A rise reads with a `+`, a change of nothing as `0`.
  */
 
-import type { RunDeltaCodeSize } from '@builderforce/run-delta/contract';
+import type { RunDeltaCodeSize } from '@builderforce/agent-tools/run-delta/contract';
 import { fillTemplate } from '../template';
 import { defaultFormatNumber } from './history/formatters';
 import type { RunDeltaLabels } from './labels';

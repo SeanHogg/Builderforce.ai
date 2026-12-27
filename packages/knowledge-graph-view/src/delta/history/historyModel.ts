@@ -4,9 +4,9 @@
  * clock: the same summaries always give the same model.
  */
 
-import { BLAST_RADIUS_STEP, HEADLINE_ORDER, type DimensionId, type Verdict } from '@builderforce/run-delta/contract';
-import { detectTrendShift, SPC_MIN_HISTORY } from '@builderforce/run-delta/predict';
-import type { RunDeltaSummary } from '@builderforce/run-delta';
+import { BLAST_RADIUS_STEP, HEADLINE_ORDER, type DimensionId, type Verdict } from '@builderforce/agent-tools/run-delta/contract';
+import { detectTrendShift, SPC_MIN_HISTORY } from '@builderforce/agent-tools/run-delta/predict';
+import type { RunDeltaSummary } from '@builderforce/agent-tools/run-delta';
 
 /** The trend shows at most this many runs, the most recent ones. */
 export const TREND_MAX_RUNS = 30;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { chatTicketLinkId, createMemoryLocalFirstStore, newLocalRecord, type ExecutionValue, type LocalFirstStore } from "@builderforce/local-first";
-import { RUN_DELTA_RELEASE_REFUSED, type RunDelta } from "@builderforce/run-delta";
+import { RUN_DELTA_RELEASE_REFUSED, type RunDelta } from "@builderforce/agent-tools/run-delta";
 
 // `runDeltaRecords` reaches `runChangeSets` → `gitChanges` → `vscode`; the editor's Git
 // extension is not in this harness, so both are stubbed (see `runDelta.test.ts`).

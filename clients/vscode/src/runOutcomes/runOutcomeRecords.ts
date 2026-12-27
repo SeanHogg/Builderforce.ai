@@ -21,7 +21,7 @@ import { changeSetRepoKey, changeSetRunId } from "../run/changeSetRecords";
 import {
   isRunOutcomeRecordValue, mergeLabels, runOutcomeKey,
   type CommitAttribution, type RunFeatures, type RunOutcomeLabel, type RunOutcomeRecordValue,
-} from "@builderforce/run-delta/predict";
+} from "@builderforce/agent-tools/run-delta/predict";
 
 /** The run-outcome rows of one synced repository identity. */
 export const RUN_OUTCOMES_BY_REPOSITORY = defineRecordIndex<RunOutcomeRecordValue>(

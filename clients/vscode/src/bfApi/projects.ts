@@ -23,9 +23,11 @@ export async function createProject(
   secrets: vscode.SecretStorage,
   name: string,
   modality?: string,
+  asTenant?: number,
 ): Promise<BfProject> {
   const project = await authed<BfProject>(secrets, "/api/projects", {
     method: "POST",
+    asTenant,
     // `modality` is the IDE project type the API accepts on this route (`CreateProjectBody`).
     body: JSON.stringify(modality ? { name, modality } : { name }),
   });

@@ -10,7 +10,7 @@
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { StandardsLedgerRow } from "@builderforce/run-delta";
+import type { StandardsLedgerRow } from "@builderforce/agent-tools/run-delta";
 import { messageOf } from "./errors.js";
 
 /** What one run's scope saw: the ledger measured on the workdir disposed in it, if any. */

@@ -12,8 +12,8 @@
  */
 
 import { newLocalRecord, scanByIndex, type LocalFirstStore } from "@builderforce/local-first";
-import type { RunDeltaCardPayload } from "@builderforce/run-delta";
-import type { NaturalnessResult, Prediction } from "@builderforce/run-delta/predict";
+import type { RunDeltaCardPayload } from "@builderforce/agent-tools/run-delta";
+import type { NaturalnessResult, Prediction } from "@builderforce/agent-tools/run-delta/predict";
 import { RUN_DELTAS_BY_CHAT, RUN_DELTAS_BY_RUN, runDeltaKey } from "./runDeltaRecords";
 
 /** The device-only prediction row of one run in one repository. */

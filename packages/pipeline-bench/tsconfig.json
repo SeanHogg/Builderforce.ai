@@ -30,7 +30,7 @@
       "@builderforce/agent-run": ["../agent-run/src/index.ts"],
       "@builderforce/agent-run/gateway-transport": ["../agent-run/src/gatewayModelTransport.ts"],
       "@builderforce/device-auth": ["../device-auth/src/index.ts"],
-      "@builderforce/run-delta": ["../run-delta/src/index.ts"],
+      "@builderforce/agent-tools/run-delta": ["../agent-tools/src/run-delta/index.ts"],
       "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],

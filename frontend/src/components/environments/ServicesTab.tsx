@@ -1,7 +1,7 @@
 import { useTranslations } from 'next-intl';
 import type { EnvironmentView, ServiceView } from '@seanhogg/builderforce-webcontainers-core/app/view';
 import { ENVIRONMENT_BUSY } from '@/lib/environments/environmentCommands';
-import { groupInOrder } from '@builderforce/run-delta/contract';
+import { groupInOrder } from '@builderforce/agent-tools/run-delta/contract';
 import { groupOf, SERVICE_GROUPS, type ServiceAction } from '@/lib/environments/serviceDisplay';
 import { ServiceCard } from './ServiceCard';
 import styles from './environments.module.css';

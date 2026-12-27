@@ -8,7 +8,7 @@ import { cssVar } from '../scene/themeColors';
 import { quietButton } from '../styles';
 import { TYPE } from '../surface/ui/type';
 import { fillTemplate } from '../template';
-import type { RunDeltaReleaseRefusal } from '@builderforce/run-delta/contract';
+import type { RunDeltaReleaseRefusal } from '@builderforce/agent-tools/run-delta/contract';
 import { heldRulesText } from './deltaText';
 import type { RunDeltaLabels } from './labels';
 

@@ -14,7 +14,7 @@
  */
 
 import type { ChatTicketLinkValue, ExecutionValue, LocalFirstStore, LocalRecord } from "@builderforce/local-first";
-import { RUN_DELTA_RELEASE_REFUSED } from "@builderforce/run-delta/contract";
+import { RUN_DELTA_RELEASE_REFUSED } from "@builderforce/agent-tools/run-delta/contract";
 import { ticketsOfChats } from "../chatRail/ticketsOfChat";
 
 export interface ReleaseAuthorityDeps {

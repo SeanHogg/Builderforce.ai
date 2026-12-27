@@ -9,7 +9,7 @@
 import type * as vscode from "vscode";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
-import type { SessionDeltaReport } from "@builderforce/run-delta";
+import type { SessionDeltaReport } from "@builderforce/agent-tools/run-delta";
 import type { SessionDeltaOptions } from "./sessionDelta";
 
 export type EditorSessionDelta = (root: string, opts?: Omit<SessionDeltaOptions, "sources">) => Promise<SessionDeltaReport>;

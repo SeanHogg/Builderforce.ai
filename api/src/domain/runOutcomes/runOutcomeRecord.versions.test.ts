@@ -10,12 +10,12 @@ import { describe, expect, it, vi } from 'vitest';
 const V2_IDS = ['size.linesAdded', 'size.linesDeleted'];
 const V3_IDS = ['size.linesAdded', 'size.linesDeleted', 'size.filesTouched'];
 
-vi.mock('@builderforce/run-delta/predict', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@builderforce/run-delta/predict')>();
+vi.mock('@builderforce/agent-tools/run-delta/predict', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@builderforce/agent-tools/run-delta/predict')>();
   return { ...real, RUN_FEATURES_SCHEMA_VERSION: 3, FEATURE_IDS_BY_SCHEMA: { 2: V2_IDS, 3: V3_IDS } };
 });
 
-const { featureDigest } = await import('@builderforce/run-delta/predict');
+const { featureDigest } = await import('@builderforce/agent-tools/run-delta/predict');
 const { parseRunOutcomeRecord, RETRYABLE_RUN_OUTCOME_REFUSALS } = await import('./runOutcomeRecord');
 const { importSyncedRunOutcome } = await import('../../application/runOutcomes/importSyncedRunOutcome');
 const { ctx, event, stores } = await import('../../application/sync/importers/__fixtures__/importerHarness');

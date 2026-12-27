@@ -88,7 +88,7 @@
       "@builderforce/pipeline-bench/driver-kit": ["../packages/pipeline-bench/src/driverKit.ts"],
       "@builderforce/pipeline-bench/scripted-model": ["../packages/pipeline-bench/src/scriptedBenchModel.ts"],
       "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"],
-      "@builderforce/run-delta": ["../packages/run-delta/src/index.ts"],
+      "@builderforce/agent-tools/run-delta": ["../packages/agent-tools/src/run-delta/index.ts"],
       "@builderforce/difficulty-router": ["../packages/difficulty-router/src/index.ts"],
       "@builderforce/agent-loop": ["../packages/agent-loop/src/index.ts"],
       "@builderforce/agent-skills": ["../packages/agent-skills/src/index.ts"],

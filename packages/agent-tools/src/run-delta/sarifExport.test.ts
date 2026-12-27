@@ -5,7 +5,7 @@
  */
 
 import Ajv from 'ajv-draft-04';
-import schema from '../../sarif/schema/sarif-schema-2.1.0.json';
+import schema from '../../../sarif/schema/sarif-schema-2.1.0.json';
 import { ANCHOR_FINGERPRINT, readSarifResults } from '@builderforce/sarif';
 import { describe, expect, it } from 'vitest';
 import type { DeltaFinding, DimensionResult, Lineage, RunDelta } from './contract.js';

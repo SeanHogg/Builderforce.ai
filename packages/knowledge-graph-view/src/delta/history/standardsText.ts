@@ -11,7 +11,7 @@
  * `atTotal` existed counts `at` alone. A failure with no location (a reviewer's, without `at`) is its id alone.
  */
 
-import type { StandardsLedgerRow } from '@builderforce/run-delta';
+import type { StandardsLedgerRow } from '@builderforce/agent-tools/run-delta';
 import { fillTemplate } from '../../template';
 import type { RunDeltaHistoryLabels } from './historyLabels';
 

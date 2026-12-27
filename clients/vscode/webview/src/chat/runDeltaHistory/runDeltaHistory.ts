@@ -4,7 +4,7 @@
  * newest first (`clients/vscode/src/runDelta/runDeltaHistory.ts`).
  */
 
-import type { RunDeltaSummary } from '@builderforce/run-delta';
+import type { RunDeltaSummary } from '@builderforce/agent-tools/run-delta';
 
 /** Request `{ repo, limit? }` → `RunDeltaSummary[]`. */
 export const RUN_DELTA_HISTORY = 'run-delta/history';

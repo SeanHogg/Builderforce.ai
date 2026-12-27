@@ -5,13 +5,10 @@
  * Each pushes into the shared `findings` / `skipped` / `analyzerStatus` arrays. Package TypeScript source is imported here, so
  * the caller has already re-run under tsx.
  */
-import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { SKIPPED_RUN_DELTA_RULES } from './scanCodebaseRules.mjs';
-import { isSecretRule, lineSnippet, maskSnippet } from './scanCodebaseSnippets.mjs';
 
 const source = (p) => new URL(p, import.meta.url).href;
 
@@ -29,40 +26,20 @@ export const allAddedTree = (texts) => ({
 
 /** @param {{ repo: string, out: string, texts: Map<string, string>, findings: object[], skipped: object[], analyzerStatus: object[] }} ctx */
 export async function runRunDelta({ repo, out, texts, findings, skipped, analyzerStatus }) {
-  const rd = await import(source('../../packages/run-delta/src/index.ts'));
-  const { computeRunDelta, defaultDimensionRegistry, duplicatesAnalyze, memoryFingerprintCache, ANALYZER_TOOLS } = rd;
+  const rd = await import(source('../../packages/agent-tools/src/run-delta/index.ts'));
+  const { defaultDimensionRegistry, duplicatesAnalyze, memoryFingerprintCache, ANALYZER_TOOLS } = rd;
   const { parseSync } = await import(pathToFileURL(createRequire(join(repo, 'packages', 'code', 'package.json')).resolve('oxc-parser')).href);
   const { duplicateSyntaxPort } /* non-JS languages: the ONE Node tree-sitter binding */ = await import(source('../../packages/code/src/parse/node/index.ts'));
 
+  const { scanRepository, repoRules, deltaFindings } = await import(source('../../packages/agent-tools/src/scan/engine.ts'));
   const registry = defaultDimensionRegistry();
-  const sha = (text) => createHash('sha256').update(text).digest('hex');
-  const changed = [];
-  const sideTexts = new Map();
-  for (const [path, text] of texts) {
-    const hash = sha(text);
-    sideTexts.set(path, { path, text: text.replace(/\r\n/g, '\n'), hash });
-    changed.push({ path, afterHash: hash, attribution: 'run-authored', status: 'added' });
-  }
-  for (const [id, reason] of Object.entries(SKIPPED_RUN_DELTA_RULES)) skipped.push({ analyzer: 'run-delta', rule: id, reason });
-
-  const rules = registry.rules.filter((r) => !(r.id in SKIPPED_RUN_DELTA_RULES));
+  const rules = repoRules(registry.rules, skipped);
   const errors = [];
   const analyze = duplicatesAnalyze(allAddedTree(texts), duplicatesOptions({
     cache: memoryFingerprintCache(Infinity), parse: (path, text) => parseSync(path, text), syntax: duplicateSyntaxPort(),
     onError: (e) => errors.push(e instanceof Error ? e.message : String(e)),
   }));
-  const empty = { manifestGeneration: '', merkleRoot: '', findings: [], imports: new Map(), badges: new Map(), meta: {} };
-  const delta = await computeRunDelta(
-    { runId: 'scan-codebase', mode: 'interactive', files: changed },
-    { ...registry, rules, metrics: registry.metrics.filter(metric => metric.reads.every(input => input === "content")), analyzers: registry.analyzers.filter((row) => row.tool === ANALYZER_TOOLS.duplicates) },
-    {
-      texts: async (side) => (side === 'after' ? sideTexts : new Map()),
-      facts: async () => empty,
-      churn: async () => new Map(),
-      pastScores: async () => [],
-      analyze,
-    },
-  );
+  const delta = await scanRepository(texts, rules.map(r => r.id), undefined, analyze);
   const ruleStatus = new Map();
   // Record actual measurement status, including rules that produced no findings.
   writeFileSync(join(out, 'coverage.json'), JSON.stringify({
@@ -75,17 +52,7 @@ export async function runRunDelta({ repo, out, texts, findings, skipped, analyze
   }, null, 2));
   for (const dim of delta.dimensions) {
     for (const m of dim.measuredBy ?? []) ruleStatus.set(m.tool ?? m.id ?? JSON.stringify(m), m);
-    for (const f of dim.findings) {
-      const at = f.evidence.find((e) => e.side === 'after') ?? f.evidence[0];
-      const file = at?.path ?? f.identity.members?.[0]?.split('#')[0] ?? '';
-      const members = f.ruleId === 'duplicate-implementation' ? f.evidence.map((e) => `${e.path}:${e.line ?? '?'}`).join(' | ') : '';
-      const snippet = at?.snippet ?? lineSnippet(texts, file, at?.line);
-      findings.push({
-        analyzer: 'run-delta', ruleId: f.ruleId, severity: f.severity, file, line: at?.line ?? 0,
-        message: `${f.dimension}: ${Object.entries(f.params).map(([k, v]) => `${k}=${v}`).join(' ')}${members ? ` ${members}` : ''}`.trim(),
-        snippet: maskSnippet(snippet, isSecretRule(f.ruleId)),
-      });
-    }
+    for (const finding of deltaFindings(dim.findings, texts)) findings.push(finding);
     if (dim.verdict === 'not_measured' && dim.reasons?.length) skipped.push({ analyzer: 'run-delta', rule: `dimension ${dim.id}`, reason: dim.reasons.join(', ') });
   }
   const measured = [...ruleStatus.values()].filter((m) => m.status && m.status !== 'ok' && m.status !== 'measured');
@@ -95,16 +62,9 @@ export async function runRunDelta({ repo, out, texts, findings, skipped, analyze
 
 /** @param {{ profile: string, texts: Map<string, string>, findings: object[], analyzerStatus: object[] }} ctx */
 export async function runCodeShield({ profile, texts, findings, analyzerStatus }) {
-  const cs = await import(source('../../packages/code-shield/src/index.ts'));
-  let n = 0;
-  for (const [path, text] of texts) {
-    for (const f of cs.scanText({ path, content: text }, profile)) {
-      n += 1;
-      findings.push({
-        analyzer: 'code-shield', ruleId: f.ruleId ?? 'unknown', severity: f.severity ?? 'warning', file: path,
-        line: f.line ?? 0, message: `[${f.category}] ${f.title}`, snippet: maskSnippet(lineSnippet(texts, path, f.line), f.category === 'secret'),
-      });
-    }
-  }
+  const { productFindings } = await import(source('../../packages/agent-tools/src/scan/engine.ts'));
+  const results = productFindings(texts, profile);
+  for (const finding of results) findings.push(finding);
+  const n = results.length;
   analyzerStatus.push({ analyzer: 'code-shield', status: 'ok', detail: `profile ${profile}, ${n} findings over ${texts.size} files` });
 }

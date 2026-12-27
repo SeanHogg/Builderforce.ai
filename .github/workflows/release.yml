@@ -1220,14 +1220,13 @@ jobs:
       # packages/agent-tools is compiled from source (tsconfig paths), and its imports of npm
       # packages (@seanhogg/builderforce-memory/working) resolve from ITS node_modules.
       # Likewise packages/agent-run (its imports of @seanhogg/builderforce-memory/handoff).
-      # The `guards (slow)` leg loads packages/run-delta's source (its @seanhogg/builderforce-memory imports resolve from
+      # The `guards (slow)` leg loads Run Delta from packages/agent-tools (its @seanhogg/builderforce-memory imports resolve from
       # ITS node_modules), with oxc-parser and tsx from packages/code and code-shield's dependency-free source. Every other
       # tree it measures is read as TEXT and parsed by oxc, so frontend / clients/vscode / agent-runtime need no install.
-      # run-delta is named here although packages/agent-run's `workspace:*` dependency already pulls it in.
       - uses: ./.github/actions/pnpm-install
         with:
           cache-scope: verify-api
-          filters: ${{ matrix.filters || 'api packages/agent-tools packages/code packages/agent-run packages/run-delta packages/builderforce-mcp' }}
+          filters: ${{ matrix.filters || 'api packages/agent-tools packages/code packages/agent-run packages/builderforce-mcp' }}
 
       - name: ${{ matrix.name }}
         working-directory: api
@@ -1282,7 +1281,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [agent-run, agent-loop, agent-tools, code, run-guards, run-delta, run-policy, agent-env, pipeline-bench]
+        package: [agent-run, agent-loop, agent-tools, code, run-guards, run-policy, agent-env, pipeline-bench]
     defaults:
       run:
         working-directory: packages/${{ matrix.package }}

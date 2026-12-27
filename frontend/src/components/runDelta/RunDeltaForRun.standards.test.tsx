@@ -2,7 +2,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RunDelta, StandardsLedgerRow } from '@builderforce/run-delta';
+import type { RunDelta, StandardsLedgerRow } from '@builderforce/agent-tools/run-delta';
 import en from '@/i18n/messages/en.json';
 import { getRunDeltas, type StoredRunDelta } from '@/lib/runDeltasApi';
 import { RunDeltaForRun } from './RunDeltaForRun';

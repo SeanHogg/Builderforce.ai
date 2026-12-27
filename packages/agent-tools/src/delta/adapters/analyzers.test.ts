@@ -81,8 +81,8 @@ describe('jscpd', () => {
   it('runs over the host\'s scopes (the packages holding a changed file) instead of the whole tree', async () => {
     const seen: string[][] = [];
     const exec = fakeExec((argv) => { seen.push([...argv]); return {}; }, { 'scratch/jscpd-report.json': JSON.stringify({ duplicates: [] }) });
-    await jscpdAnalyzer.run(side({ entries: { jscpd: '/ext/jscpd.js' }, scopes: ['packages/run-delta', 'packages/sarif'] }), exec);
-    expect(seen[0]!.slice(-2)).toEqual(['packages/run-delta', 'packages/sarif']);
+    await jscpdAnalyzer.run(side({ entries: { jscpd: '/ext/jscpd.js' }, scopes: ['packages/agent-tools', 'packages/sarif'] }), exec);
+    expect(seen[0]!.slice(-2)).toEqual(['packages/agent-tools', 'packages/sarif']);
     expect(seen[0]!).not.toContain('.');
   });
 

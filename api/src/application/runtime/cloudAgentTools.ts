@@ -67,7 +67,7 @@ for (const tool of SUBAGENT_TOOLS) cloudToolRegistry.register(tool);
  * `web` because a surface can still legitimately back fetch without search.
  */
 export const CLOUD_SURFACE_CAPS: ReadonlySet<Capability> = new Set<Capability>([
-  'repo.read', 'repo.search', 'repo.write', 'repo.edit', 'repo.delete', 'static-check', 'human', 'memory', 'memory.forget',
+  'repo.read', 'repo.search', 'repo.write', 'repo.edit', 'repo.delete', 'static-check', 'source.compare', 'human', 'memory', 'memory.forget',
   'coordinate', 'prd.write', 'web', 'web.search',
   // A run that produced a working procedure can propose it as a skill for review.
   // Safe to advertise because the proposal lands as a DRAFT: the tool cannot make

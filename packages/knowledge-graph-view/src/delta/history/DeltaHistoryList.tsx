@@ -5,7 +5,7 @@
  * delta; without it the rows are plain text.
  */
 
-import type { RunDeltaSummary } from '@builderforce/run-delta';
+import type { RunDeltaSummary } from '@builderforce/agent-tools/run-delta';
 import { cssVar } from '../../scene/themeColors';
 import { TYPE } from '../../surface/ui/type';
 import { fillTemplate } from '../../template';

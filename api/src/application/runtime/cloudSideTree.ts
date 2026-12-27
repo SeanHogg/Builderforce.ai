@@ -1,5 +1,5 @@
 /**
- * The cloud's side of the ONE duplicates measurement (`@builderforce/run-delta` `duplicatesAnalyze`): the BEFORE (the run's
+ * The cloud's side of the ONE duplicates measurement (`@builderforce/agent-tools/run-delta` `duplicatesAnalyze`): the BEFORE (the run's
  * base ref) and AFTER (its branch) sides, each read from ONE tarball (`fetchRepoTarball`, untarred by the shared
  * `tarballFiles`) and measured by run-delta's analyzer.
  *
@@ -21,7 +21,7 @@
 import {
   ANALYZER_TOOLS, DUPLICATES_VERSION, duplicatesAnalyze, isDuplicateCandidatePath, isScopeManifestPath, memoryFingerprintCache,
   type AnalyzerResult, type DeltaPorts, type ParseProgram, type SideTree,
-} from '@builderforce/run-delta';
+} from '@builderforce/agent-tools/run-delta';
 import { fnv1a64Hex } from '@builderforce/code/hash';
 import { getOrSetCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import { fetchRepoTarball, listRepoTree, resolveRepoCommitSha, type RepoReadContext } from '../repos/readRepoContents';

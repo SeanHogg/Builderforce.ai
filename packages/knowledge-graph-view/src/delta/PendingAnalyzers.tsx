@@ -5,7 +5,7 @@
  * final delta shows no trace of it. Props only; theme variables; wraps at 360 px.
  */
 
-import type { RunDelta } from '@builderforce/run-delta/contract';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta/contract';
 import { cssVar } from '../scene/themeColors';
 import { list } from '../styles';
 import { TYPE } from '../surface/ui/type';

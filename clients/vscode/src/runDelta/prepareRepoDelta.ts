@@ -9,7 +9,7 @@
  * able to weaken its own gate.
  */
 
-import { DEFAULT_REGISTRIES, DELTA_CONFIG_PATH, withOverrides, type DeltaRegistries, type RunChangeSetInput } from "@builderforce/run-delta";
+import { DEFAULT_REGISTRIES, DELTA_CONFIG_PATH, withOverrides, type DeltaRegistries, type RunChangeSetInput } from "@builderforce/agent-tools/run-delta";
 import { fingerprintHash, type ChangeSetRepoBaseline } from "../run/runChangeBaseline";
 import type { RepoHostSources } from "./deltaHostSources";
 import { headSwitched } from "./gitSide";

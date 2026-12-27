@@ -11,7 +11,7 @@
  */
 
 import { scanByIndex, type LocalFirstStore } from "@builderforce/local-first";
-import type { CommitAttribution } from "@builderforce/run-delta/predict";
+import type { CommitAttribution } from "@builderforce/agent-tools/run-delta/predict";
 import type * as vscode from "vscode";
 import { getGitApi, watchGitRepositories } from "../git/gitApi";
 import { nodeContentHash } from "../knowledge/nodeSha256";

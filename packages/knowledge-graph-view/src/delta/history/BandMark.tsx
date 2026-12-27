@@ -4,7 +4,7 @@
  * reads the same everywhere and never by colour alone.
  */
 
-import type { RunDelta } from '@builderforce/run-delta/contract';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta/contract';
 import { cssVar } from '../../scene/themeColors';
 import { TYPE } from '../../surface/ui/type';
 import { fillTemplate } from '../../template';

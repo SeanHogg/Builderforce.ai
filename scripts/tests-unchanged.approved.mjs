@@ -23,7 +23,7 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'packages/run-delta/src/rules/scalingWork.test.ts',
+    file: 'packages/agent-tools/src/run-delta/rules/scalingWork.test.ts',
     blob: '4a5125f9ad39595cd20b7c72ec2a0dca1538f829',
     changed: 'Count unclosed fetch, select, SQL tail and nested rejection-handler scans at the existing sizes and limit.',
     reason: 'Measure the approved pipeline change without relaxing any existing threshold.',
@@ -198,7 +198,7 @@ export const APPROVED_PERMANENT = [
     reason: 'web-tree-sitter ≥0.25 does not export its package.json and the grammar package is now @repomix/tree-sitter-wasms; one helper reads both, shared with parse/grammars.test.ts.',
   },
   {
-    file: 'packages/run-delta/src/analysis/duplicatesAnalyzerReview.test.ts', blob: '0db36a5ee4de29cb386c0cf2b60a723afeda4696', approvedBy: 'planning model',
+    file: 'packages/agent-tools/src/run-delta/analysis/duplicatesAnalyzerReview.test.ts', blob: '0db36a5ee4de29cb386c0cf2b60a723afeda4696', approvedBy: 'planning model',
     changed: 'The PARTIAL_RUST fixture is a stray `@@@ ;` token run before the clean functions (was the repack.rs multi-line `#![cfg_attr]`); every assertion is unchanged.',
     reason: 'The upgraded Rust grammar (web-tree-sitter 0.27.3 with @repomix/tree-sitter-wasms 0.1.19 and the vendored Rust 0.24.2 / Swift 0.7.3 grammars) parses the repack.rs multi-line `#![cfg_attr]` cleanly, so a partly measured fixture needs a real ERROR outside every unit.',
   },
@@ -223,17 +223,17 @@ export const APPROVED_PERMANENT = [
     reason: 'Duplicate reviews 4-6: when unsure, a duplicate fails; only a KMP source-set segment or an all-platform-word segment names a platform.',
   },
   {
-    file: 'packages/run-delta/src/analysis/duplicatesJsClaim.test.ts', blob: 'fea44d763462d6e6a27c09a9b8218ca3b4ba0d17', approvedBy: 'planning model',
+    file: 'packages/agent-tools/src/run-delta/analysis/duplicatesJsClaim.test.ts', blob: 'fea44d763462d6e6a27c09a9b8218ca3b4ba0d17', approvedBy: 'planning model',
     changed: 'The unbound-host case claims [] on a tree with no JS file (was its [js] floor) and a new case claims [js] with a JS file; lineOf builds rows with the engine writer runOf (carries the languagesClaim marker). Cases 8 → 10, none dropped.',
     reason: 'Duplicate reviews 4 (L6) and 5 (L-c, L-d): a result names js only when a JS/TS file was measured on every host, and rows carry the claim marker so a legacy unbound floor is never proof.',
   },
   {
-    file: 'packages/run-delta/src/analysis/duplicatesAnalyzerSyntax.test.ts', blob: '2d6f288ff0363532afcce479b4532f42a2515d1f', approvedBy: 'planning model',
+    file: 'packages/agent-tools/src/run-delta/analysis/duplicatesAnalyzerSyntax.test.ts', blob: '2d6f288ff0363532afcce479b4532f42a2515d1f', approvedBy: 'planning model',
     changed: 'Three `languages` assertions: a Rust-only tree with the port bound claims [rust]; a grammar that never loads on a Rust-only tree claims []; a host without the port on a Rust-only tree claims [] (was its [js] floor). Every other assertion is unchanged.',
     reason: '`languages` means a measured file. Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file.',
   },
   {
-    file: 'packages/run-delta/src/analysis/duplicatesMeasuredLanguages.test.ts', blob: '3611e1d1921e92696151a5e5f81cb7f22470e842', approvedBy: 'planning model',
+    file: 'packages/agent-tools/src/run-delta/analysis/duplicatesMeasuredLanguages.test.ts', blob: '3611e1d1921e92696151a5e5f81cb7f22470e842', approvedBy: 'planning model',
     changed: 'Exactly: the first case title says "names rust alone"; two expectations drop `js` ([rust], [rust, python]); the unbound case is retitled and expects [] (was [js]). The PARTIAL_RUST fixture and errorLine are unchanged. Then: The PARTIAL_RUST fixture is a stray `@@@ ;` token run before a clean function (was the repack.rs multi-line `#![cfg_attr]`), so the partial file\'s errorLine is 1 (was 2).',
     reason: 'Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file. Then: The upgraded Rust grammar (web-tree-sitter 0.27.3 with @repomix/tree-sitter-wasms 0.1.19 and the vendored Rust 0.24.2 / Swift 0.7.3 grammars) parses the repack.rs multi-line `#![cfg_attr]` cleanly, so a partly measured fixture needs a real ERROR outside every unit; the error is now on the first line.',
   },
@@ -1044,7 +1044,7 @@ export const APPROVED_PERMANENT = [
 const TICKET_LISTING_RECONCILED = new Set(['ship-gate', 'child-report-ship-gate', 'hand-off-execution']);
 export const APPROVED_THIS_PUSH = [
   {
-    file: 'packages/run-delta/src/analysis/duplicatesLanguagesWithFiles.test.ts', approvedBy: 'planning model', cases: 3,
+    file: 'packages/agent-tools/src/run-delta/analysis/duplicatesLanguagesWithFiles.test.ts', approvedBy: 'planning model', cases: 3,
     changed: 'Deleted (98af1184b) with `languagesWithFiles`, the helper it tested.',
     reason: 'The analyzer now claims the languages of measured files directly (duplicatesMeasuredLanguages.test.ts, duplicatesJsClaim.test.ts cover that claim); the helper had no other caller.',
   },

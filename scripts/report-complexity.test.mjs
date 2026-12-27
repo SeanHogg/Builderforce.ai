@@ -8,7 +8,7 @@ const command = fileURLToPath(new URL('./report-complexity.mjs', import.meta.url
 test('compares both revisions with one scorer and resolves files from the calling directory', () => {
   const cwd = fileURLToPath(new URL('../packages/agent-tools/', import.meta.url));
   const result = execFileSync(process.execPath, [
-    command, '--json', '--base', 'HEAD', 'src/knowledge/codeComplexity.ts', '../run-delta/src/rules/complexityMetric.ts',
+    command, '--json', '--base', 'HEAD', 'src/knowledge/codeComplexity.ts', '../code/src/hash/fnv.ts',
   ], { cwd, encoding: 'utf8' });
   const rows = JSON.parse(result);
   assert.equal(rows.length, 2);

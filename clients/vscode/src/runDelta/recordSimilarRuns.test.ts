@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { createMemoryLocalFirstStore, newLocalRecord, type EntityDestination } from "@builderforce/local-first";
-import { freezeRunFeatures, type RunOutcomeLabel, type RunOutcomeRecordValue } from "@builderforce/run-delta/predict";
+import { freezeRunFeatures, type RunOutcomeLabel, type RunOutcomeRecordValue } from "@builderforce/agent-tools/run-delta/predict";
 import { runOutcomeId } from "../runOutcomes/runOutcomeRecords";
 import { recordSimilarRuns } from "./recordSimilarRuns";
 import { predictedOf, readCardPredictions } from "./runDeltaPredictions";

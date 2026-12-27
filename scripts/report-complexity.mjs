@@ -12,7 +12,7 @@ import { rememberInvokedCwd } from './lib/targetRepo.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cwd = rememberInvokedCwd();
-process.env.TSX_TSCONFIG_PATH ??= join(root, 'packages/run-delta/tsconfig.json');
+process.env.TSX_TSCONFIG_PATH ??= join(root, 'packages/agent-tools/tsconfig.json');
 rerunWithTsx(import.meta.url);
 const { complexityReport } = await import('../packages/agent-tools/src/knowledge/codeComplexity.ts');
 const { values, positionals } = parseArgs({

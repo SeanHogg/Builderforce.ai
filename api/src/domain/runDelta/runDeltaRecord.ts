@@ -25,7 +25,7 @@ import {
   type RunDeltaSummary,
   type RunDeltaSurface,
   type Verdict,
-} from '@builderforce/run-delta';
+} from '@builderforce/agent-tools/run-delta';
 import { redactText } from '@builderforce/secret-redaction';
 import { sha256Hex } from '@seanhogg/builderforce-memory/knowledge';
 import { CAPS, checkDelta, hasNul, isInt4, isRec, isText } from './runDeltaShape';

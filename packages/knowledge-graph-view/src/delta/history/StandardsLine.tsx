@@ -4,7 +4,7 @@
  * (no ledger handed in) renders nothing.
  */
 
-import type { StandardsLedgerRow } from '@builderforce/run-delta';
+import type { StandardsLedgerRow } from '@builderforce/agent-tools/run-delta';
 import { cssVar } from '../../scene/themeColors';
 import { TYPE } from '../../surface/ui/type';
 import { defaultFormatNumber } from './formatters';

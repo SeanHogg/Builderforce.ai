@@ -13,7 +13,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
-import type { RunDelta } from '@builderforce/run-delta';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta';
 import { DEFAULT_RUN_DELTA_LABELS } from '@builderforce/knowledge-graph-view/delta';
 import { RunDeltaOpenPanel } from './RunDeltaOpenPanel';
 

@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { composeAnchor } from "@seanhogg/builderforce-memory/knowledge";
 import type { AnalyzerExec, AnalyzerSide, DeltaAnalyzer } from "@builderforce/agent-tools";
-import type { AnalyzerResult, SideFacts } from "@builderforce/run-delta";
+import type { AnalyzerResult, SideFacts } from "@builderforce/agent-tools/run-delta";
 import { computePrepared, preparedPorts, type PreparedDelta } from "../preparedPorts";
 import { cacheKeyOf, type AnalyzerCache } from "./analyzerCache";
 import { l3KeyOf } from "./l3Binding";

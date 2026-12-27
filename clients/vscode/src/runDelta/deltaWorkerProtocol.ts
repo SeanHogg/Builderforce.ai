@@ -4,7 +4,7 @@
  * the whole delta as one `postMessage` clone.
  */
 
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import type { TransferPart } from "../workers/boundedTransfer";
 
 /** The stable code of a delta over the transfer budget. */

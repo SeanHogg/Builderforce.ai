@@ -1,6 +1,6 @@
 /**
  * What the server knows about a run's pull request, mapped onto the pure labellers' inputs
- * (`labelCiRedAfterMerge`, `labelReviewRejected` in `@builderforce/run-delta/predict`).
+ * (`labelCiRedAfterMerge`, `labelReviewRejected` in `@builderforce/agent-tools/run-delta/predict`).
  * The RULES live in those labellers; this module only says which recorded facts are the
  * merge, the post-merge CI runs and the reviews. Pure.
  *
@@ -18,7 +18,7 @@
  *   • Reviews are the PRD 23 role sign-offs on the PR's ticket (`ticket_role_signoffs`).
  */
 
-import type { labelCiRedAfterMerge, labelReviewRejected } from '@builderforce/run-delta/predict';
+import type { labelCiRedAfterMerge, labelReviewRejected } from '@builderforce/agent-tools/run-delta/predict';
 
 /** One recorded pull request a run's commits may have landed through. */
 export interface RunPullRequest {

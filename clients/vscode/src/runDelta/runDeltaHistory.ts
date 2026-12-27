@@ -19,7 +19,7 @@
 import { ENGINEERING_STANDARDS, type EngineeringStandard } from "@builderforce/agent-tools";
 import { Lru } from "@builderforce/code/cache";
 import { scanByIndex, type LocalFirstStore, type LocalRecord } from "@builderforce/local-first";
-import { summarizeRunDelta, type RunDeltaSummary } from "@builderforce/run-delta";
+import { summarizeRunDelta, type RunDeltaSummary } from "@builderforce/agent-tools/run-delta";
 import { isMeasuredDelta, RUN_DELTAS_BY_REPOSITORY, syncedRepository, type RunDeltaRecordValue } from "./runDeltaRecords";
 
 /** The most rows one request returns. */

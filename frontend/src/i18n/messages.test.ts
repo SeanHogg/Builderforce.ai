@@ -1,3 +1,5 @@
+import { SCAN_ROW } from '@builderforce/agent-tools/prefetch';
+import { labelKeyPath } from '@/lib/brain/usePrefetchLabels';
 import { WORKSPACE_VIEWS } from '@/lib/workspaceViews';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -540,6 +542,7 @@ describe('message catalogs', () => {
       ...FINANCE_PANELS.flatMap((panel) => [`insights.${panel.titleKey}`, `insights.${panel.subtitleKey}`]),
     ];
     const keys = new Set([
+      labelKeyPath(SCAN_ROW.labelKey)!,
       // Every public destination's title, and a tagline for the ones a mega-menu
       // column renders. This is the assertion that would have caught the Learn
       // menu shipping without one.

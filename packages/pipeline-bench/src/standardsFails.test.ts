@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENGINEERING_STANDARDS } from "@builderforce/agent-tools/standards";
-import { buildStandardsLedger, type StandardsLedgerRow } from "@builderforce/run-delta";
+import { buildStandardsLedger, type StandardsLedgerRow } from "@builderforce/agent-tools/run-delta";
 import { benchRun } from "./benchRun.test-util.js";
 import { buildReport } from "./report.js";
 import { renderMarkdown } from "./reportMarkdown.js";

@@ -8,8 +8,8 @@
 import { toPosixRel } from "@builderforce/agent-tools/node-path";
 import * as vscode from "vscode";
 import type { LocalFirstStore } from "@builderforce/local-first";
-import { DEFAULT_BENCH_THRESHOLD, sprtSignTest, type DynamicCheckScheduler, type RunDelta } from "@builderforce/run-delta";
-import { dynamicCheckOutcomes } from "@builderforce/run-delta/predict";
+import { DEFAULT_BENCH_THRESHOLD, sprtSignTest, type DynamicCheckScheduler, type RunDelta } from "@builderforce/agent-tools/run-delta";
+import { dynamicCheckOutcomes } from "@builderforce/agent-tools/run-delta/predict";
 import { excludeGlob } from "../shared/ignoredCacheDir";
 import { emitProductEvent } from "../telemetry/productEvents";
 import { computeInWorker } from "./deltaWorkerHost";

@@ -15,7 +15,7 @@ vi.mock("./folderWorkingSet", () => ({
 }));
 
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import { readRunDeltaHistory } from "./runDeltaHistory";
 import { storeRunDelta } from "./runDeltaRecords";
 

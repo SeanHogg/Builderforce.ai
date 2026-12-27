@@ -12,7 +12,7 @@
  */
 
 import type { ImprovementMetric, PairedVerdict } from "@builderforce/code/measure";
-import { benchmarkDelta, DEFAULT_BENCH_THRESHOLD, MIN_BENCH_PAIRS, withinNoise, type MetricDelta } from "@builderforce/run-delta";
+import { benchmarkDelta, DEFAULT_BENCH_THRESHOLD, MIN_BENCH_PAIRS, withinNoise, type MetricDelta } from "@builderforce/agent-tools/run-delta";
 import { stageKey } from "./contract.js";
 import type { BenchReport, CellReport, Distribution } from "./report.js";
 

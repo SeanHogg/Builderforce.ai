@@ -177,9 +177,9 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
   watchHelp(ctx, init, (help) => helpChanged.fire(help));
 
   // Load the knowledge graph and test extractors only when a scan is actually invoked.
-  const scan = (text: ComposerCommandText, fix: boolean): ComposerCommandExecutor => async args => {
+  const scan = (text: ComposerCommandText, fix: boolean): ComposerCommandExecutor => async (args, context) => {
     const { scanExecutor } = await import("./scan");
-    return scanExecutor(ctx.secrets, port, text, fix)(args);
+    return scanExecutor(ctx.secrets, port, text, fix)(args, context);
   };
 
   /** One executor per command, worded for the editor's language at the time of the call. */

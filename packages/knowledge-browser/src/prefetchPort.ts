@@ -28,7 +28,7 @@ import {
   type CalibrationState, type PrefetchPort,
 } from '@builderforce/prefetch';
 import {
-  KNOWLEDGE_PREFETCH_ROWS, KNOWLEDGE_REVIEW_DIR, knowledgePrefetchExecutors, openInGraphChip,
+  SCAN_ROW, KNOWLEDGE_PREFETCH_ROWS, KNOWLEDGE_REVIEW_DIR, knowledgePrefetchExecutors, openInGraphChip,
   reviewInViewExecutor, type KnowledgeRowsHost,
 } from '@builderforce/agent-tools/prefetch';
 import {
@@ -70,6 +70,7 @@ export const BROWSER_PREFETCH_CALIBRATION_KEY = 'builderforce.prefetch.calibrati
 
 export interface BrowserKnowledgePrefetchOptions {
   /** The project's knowledge client (the host's authenticated fetch). */
+  scan?: import("@builderforce/agent-tools/prefetch").PrefetchRunner;
   client: KnowledgeClient;
   calibration?: CalibrationStore;
   /** The Evermind pack selection `knowledge.ask` answers from (the same one the run's recall uses); empty/absent ⇒ every pack. */
@@ -159,6 +160,8 @@ export const BROWSER_KNOWLEDGE_REGISTRY = defineRegistry([
   KNOWLEDGE_ASK_ROW,
 ]);
 
+const withScan = defineRegistry([...KNOWLEDGE_PREFETCH_ROWS, KNOWLEDGE_ASK_ROW, SCAN_ROW]);
+
 export function createBrowserKnowledgePrefetchPort(opts: BrowserKnowledgePrefetchOptions): PrefetchPort {
   const { client } = opts;
   const read = (): CalibrationState => deserializeCalibration(opts.calibration?.read());
@@ -184,8 +187,9 @@ export function createBrowserKnowledgePrefetchPort(opts: BrowserKnowledgePrefetc
   const ask = knowledgeAskExecutor({ index: () => browserKnowledgeIndex(client, { packIds: opts.packIds, report: opts.report }) });
 
   return {
-    registry: BROWSER_KNOWLEDGE_REGISTRY,
+    registry: opts.scan ? withScan : BROWSER_KNOWLEDGE_REGISTRY,
     executors: {
+      ...(opts.scan ? { scan: opts.scan } : {}),
       ...knowledgePrefetchExecutors(host),
       [KNOWLEDGE_REVIEW_DIR]: reviewInViewExecutor(),
       [KNOWLEDGE_ASK]: ask,

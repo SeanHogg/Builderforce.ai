@@ -7,7 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
-import type { RunDelta } from '@builderforce/run-delta';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta';
 import { DEFAULT_RUN_DELTA_LABELS, RunDeltaPanel } from '@builderforce/knowledge-graph-view/delta';
 import { footerPanel } from '@builderforce/knowledge-graph-view/delta/history';
 import { RunDeltaHistorySection } from './RunDeltaHistorySection';

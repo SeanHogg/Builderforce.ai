@@ -6,7 +6,7 @@
 
 import * as vscode from "vscode";
 import { ENGINEERING_STANDARDS } from "@builderforce/agent-tools";
-import type { CodeHealthStopHook } from "@builderforce/run-delta";
+import type { CodeHealthStopHook } from "@builderforce/agent-tools/run-delta";
 import { hostLog } from "../host/hostLog";
 import { runBaselineRepoOf } from "../run/runBaselines";
 import { messageOf } from "../shared/messageOf";

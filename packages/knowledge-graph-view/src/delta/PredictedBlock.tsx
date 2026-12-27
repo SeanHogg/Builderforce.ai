@@ -11,7 +11,7 @@
  */
 
 import type { ReactNode } from 'react';
-import type { Prediction } from '@builderforce/run-delta/predict';
+import type { Prediction } from '@builderforce/agent-tools/run-delta/predict';
 import { cssVar } from '../scene/themeColors';
 import { TYPE } from '../surface/ui/type';
 import { fillTemplate } from '../template';

@@ -9,7 +9,7 @@
  * `unreadable:<cause>`, `truncated:<count>`.
  */
 
-import type { DroppedOverride, RunDeltaOverrides } from "@builderforce/run-delta";
+import type { DroppedOverride, RunDeltaOverrides } from "@builderforce/agent-tools/run-delta";
 
 const FIXED_CODE = /^[a-z][a-z-]{0,31}$/;
 

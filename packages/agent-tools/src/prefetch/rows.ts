@@ -7,6 +7,7 @@
  * Labels are `prefetch.action.<id>` in every host's catalog.
  */
 
+import { SCAN_ROW } from './scan.js';
 import { IMPORT_GRAPH_TOOL_ID, TEMPLATES_TOOL, type PrefetchRow } from './contract.js';
 
 const WHERE: PrefetchRow['surfaces'] = ['vscode', 'onprem'];
@@ -24,6 +25,7 @@ const row = (r: Omit<PrefetchRow, 'surfaces' | 'labelKey'>): PrefetchRow => ({ .
 export const DIAG_TYPECHECK = 'diag.typecheck';
 
 export const SHARED_PREFETCH_ROWS: readonly PrefetchRow[] = [
+    SCAN_ROW,
     row({
         id: DIAG_TYPECHECK, kind: 'prefetch', sideEffect: 'read', slash: '/typecheck',
         patterns: [/\b(type[- ]?errors?|typecheck|type-check|tsc errors?)\b/i],

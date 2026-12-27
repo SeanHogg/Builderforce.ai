@@ -86,8 +86,9 @@ export interface ToolContext {
    * the whole file at the model. Absent/false = reads behave exactly as before.
    */
   readonly outlineFirstReads?: boolean;
-  /** The run efficiency analyzer the ENGINE binds for `analyze_run_efficiency` (run-delta cannot be imported here: it depends
-   *  on this package). Absent on a surface that binds none; the tool then answers `unavailable`. */
+  /** Optional override of the built-in source comparison. */
+  readonly runDelta?: import("./analyzeRunDeltaTool.js").RunDeltaPort;
+  /** The run efficiency analyzer the ENGINE binds for `analyze_run_efficiency`. Absent on a surface that binds none; the tool then answers `unavailable`. */
   readonly runEfficiency?: import("./analyzeRunEfficiencyTool.js").RunEfficiencyPort;
 }
 

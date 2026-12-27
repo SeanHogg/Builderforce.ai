@@ -8,7 +8,7 @@
 
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { globBase, listingOf, pathCandidates, resolveNamedPaths, type PathListing } from "@builderforce/run-delta";
+import { globBase, listingOf, pathCandidates, resolveNamedPaths, type PathListing } from "@builderforce/agent-tools/run-delta";
 
 export type PathKind = "file" | "folder";
 

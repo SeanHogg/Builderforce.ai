@@ -7,6 +7,9 @@
  * No `'use client'` of its own: only ever imported by client components.
  */
 
+import { scanRunner } from '@builderforce/agent-tools/prefetch';
+import { serverFileStore } from '@/lib/workspace/workspaceFileStore';
+import { storeScanSource } from '@/lib/workspace/storeScanSource';
 import { useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import type { TimelinePrefetch } from '@seanhogg/builderforce-brain-ui';
@@ -31,6 +34,7 @@ export interface WebKnowledgePrefetch {
 export function webKnowledgePrefetchPort(projectId: number | null, packIds?: readonly string[]) {
   return projectId == null ? null : createBrowserKnowledgePrefetchPort({
     client: createWebKnowledgeClient(projectId),
+    scan: scanRunner(() => storeScanSource(serverFileStore(projectId))),
     calibration: localStorageCalibration(BROWSER_PREFETCH_CALIBRATION_KEY),
     ...(packIds ? { packIds } : {}),
     report: stalePackSelectionReport,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { StandardsLedgerRow } from '@builderforce/run-delta';
+import type { StandardsLedgerRow } from '@builderforce/agent-tools/run-delta';
 import { DEFAULT_RUN_DELTA_HISTORY_LABELS as labels } from './historyLabels';
 import { standardsText } from './standardsText';
 

@@ -13,7 +13,7 @@
  * A job that fails still lands a final delta: every analyzer `failed` with the reason — the card never stays `pending`.
  */
 
-import { ANALYZER_RULES, type AnalyzerResult, type RunDelta } from "@builderforce/run-delta";
+import { ANALYZER_RULES, type AnalyzerResult, type RunDelta } from "@builderforce/agent-tools/run-delta";
 import type { PreparedDelta } from "../preparedPorts";
 import { DEFAULT_EXTENSION_CAPS, type RunHoldPort } from "../runHoldGate";
 import type { StoredRunDelta } from "../runDeltaRecords";

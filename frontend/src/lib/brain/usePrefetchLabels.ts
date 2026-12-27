@@ -9,7 +9,7 @@ const chipPath = (key: string): string => `brain.prefetch.${key}`;
  * A row's or chip's name: `prefetch.action.lint.fix` → `brain.prefetch.action.lint_fix`,
  * `prefetch.chip.openInGraph` → `brain.prefetch.openInGraph`.
  */
-const labelKeyPath = (key: string): string | undefined => {
+export const labelKeyPath = (key: string): string | undefined => {
   if (key.startsWith('prefetch.action.')) return `brain.prefetch.action.${key.slice('prefetch.action.'.length).replace(/[.-]/g, '_')}`;
   if (key.startsWith('prefetch.chip.')) return `brain.prefetch.${key.slice('prefetch.chip.'.length)}`;
   return undefined;

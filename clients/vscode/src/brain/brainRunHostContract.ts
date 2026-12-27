@@ -24,8 +24,8 @@ import type {
   ServedRead,
 } from "@seanhogg/builderforce-brain-embedded";
 import type { LocalModel, LocalRuntimeProbe } from "@seanhogg/builderforce-local-inference";
-import type { RunDeltaCardPayload, RunDeltaSummary } from "@builderforce/run-delta";
-import type { Prediction } from "@builderforce/run-delta/predict";
+import type { RunDeltaCardPayload, RunDeltaSummary } from "@builderforce/agent-tools/run-delta";
+import type { Prediction } from "@builderforce/agent-tools/run-delta/predict";
 import type { PolicyGate } from "@builderforce/agent-tools";
 import type { FinishedRun } from "@builderforce/agent-run/memory";
 import type { EventSink, RecallSource } from "@builderforce/agent-run";

@@ -7,7 +7,7 @@
  * Also where a card's anchor comes from: {@link lastReplySince}, the last assistant message the run persisted.
  */
 
-import type { RunDeltaCardPayload, RunDeltaProgressCard } from "@builderforce/run-delta";
+import type { RunDeltaCardPayload, RunDeltaProgressCard } from "@builderforce/agent-tools/run-delta";
 
 /** Failed cards are kept for this session's `run-delta/get`, at most this many runs. */
 const MAX_TRACKED = 100;

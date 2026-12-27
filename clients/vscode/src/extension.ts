@@ -1150,7 +1150,7 @@ async function createProject(context: vscode.ExtensionContext): Promise<void> {
 async function manageWorkspace(
   context: vscode.ExtensionContext,
   projects: ProjectsTreeProvider,
-): Promise<void> {
+): Promise<number | undefined> {
   if (!(await ensureSignedIn(context))) return;
 
   let workspaces: bfApi.BfWorkspace[];
@@ -1162,7 +1162,7 @@ async function manageWorkspace(
     return;
   }
 
-  const current = context.globalState.get<number>(SELECTED_TENANT_KEY);
+  const current = bfApi.workspaceTenantId() ?? context.globalState.get<number>(SELECTED_TENANT_KEY);
   const CREATE = -1;
   const pick = await vscode.window.showQuickPick(
     [
@@ -1177,17 +1177,17 @@ async function manageWorkspace(
   );
   if (!pick) return;
   if (pick.id === CREATE) {
-    await createWorkspaceFlow(context, projects);
-    return;
+    return createWorkspaceFlow(context, projects);
   }
   await applyWorkspace(context, projects, pick.id);
+  return pick.id;
 }
 
 /** Prompt for a name, create the workspace, and switch to it. */
 async function createWorkspaceFlow(
   context: vscode.ExtensionContext,
   projects: ProjectsTreeProvider,
-): Promise<void> {
+): Promise<number | undefined> {
   const name = await vscode.window.showInputBox({
     title: "Create BuilderForce workspace",
     prompt: "Name your workspace (organisation / team)",
@@ -1200,6 +1200,7 @@ async function createWorkspaceFlow(
     const ws = await bfApi.createWorkspace(context.secrets, name.trim());
     await applyWorkspace(context, projects, ws.id);
     vscode.window.showInformationMessage(`BuilderForce: created workspace “${ws.name}”.`);
+    return ws.id;
   } catch (e) {
     const message = (e as Error).message;
     if (/HTTP 404/.test(message)) {

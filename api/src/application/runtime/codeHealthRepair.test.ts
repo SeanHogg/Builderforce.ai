@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createFinishHook } from '@builderforce/agent-run';
 import { createRepoCapabilities, memoryWorkspaceFs, ToolRegistry, writeFileTool } from '@builderforce/agent-tools';
-import { createCodeHealthStop, staticSessionDelta } from '@builderforce/run-delta';
+import { createCodeHealthStop, staticSessionDelta } from '@builderforce/agent-tools/run-delta';
 import { policyCtx } from '../../../../packages/agent-run/test/support/policyContext';
 
 it('regression: requests a specific repair, checks the shared write and reuses the clean measurement', async () => {

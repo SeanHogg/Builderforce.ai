@@ -15067,6 +15067,7 @@
         "diag_typecheck": "Typprüfung",
         "lint_check": "Lint-Prüfung",
         "lint_fix": "Lint-Autokorrektur",
+        "scan": "Arbeitsbereich analysieren",
         "dup_check": "Doppelter Code",
         "deps_cycles": "Importzyklen",
         "deadcode_check": "Ungenutzter Code",

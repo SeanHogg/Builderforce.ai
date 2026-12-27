@@ -1,5 +1,7 @@
 import {
   analyzeCodebaseTool,
+  analyzeRunDeltaTool,
+  scanTool,
   codeDossierTool,
   fileOutlineTool,
   findSymbolTool,
@@ -212,18 +214,15 @@ async function checkWorkspaceReferences({ root, caps }: Workspace, args: Record<
   return { results };
 }
 
-/**
- * `analyze_codebase` as a workspace handler: the shared tool, behind the capability check the registry makes for it (a direct
- * `execute` makes none). A workspace without a `shell` answers a clear error instead of failing inside the tool. The model
- * gets the bounded summary (`savedCodeAnalysisSummary`), never the whole snapshot — what the editor's own agent gets.
- */
-function analyzeWorkspace(tool: ToolDefinition): WorkspaceHandler {
+/** Direct execution bypasses the registry, so check the same required capabilities here. */
+function checkedWorkspaceTool(tool: ToolDefinition, name = tool.name): WorkspaceHandler {
   const run = fromDefinition(tool);
   return async (workspace, args) => {
     const missing = tool.requires.filter((capability) => !workspace.caps.capabilities.has(capability));
     if (missing.length > 0) {
-      return { ok: false, error: `analyze is not available in this workspace (missing capability: ${missing.join(", ")})` };
+      return { ok: false, error: `${name} is not available in this workspace (missing capability: ${missing.join(", ")})` };
     }
+    if (tool !== analyzeCodebaseTool) return run(workspace, args);
     const data = await run(workspace, args) as { snapshot?: Parameters<typeof savedCodeAnalysisSummary>[0] };
     return data.snapshot ? savedCodeAnalysisSummary(data.snapshot) : data;
   };
@@ -244,9 +243,11 @@ export function createWorkspaceMcpTools(resolve: ResolveWorkspace, options: Work
     // Who/what/where/when/why/how of a scope: the shared `code_dossier` tool over the host's `knowledge.dossier` capability.
     fromTool("dossier", codeDossierTool),
     fromTool("map", repoMapTool, workspaceRepoMap),
+    fromTool(scanTool.name, scanTool, checkedWorkspaceTool(scanTool)),
+    fromTool(analyzeRunDeltaTool.name, analyzeRunDeltaTool, checkedWorkspaceTool(analyzeRunDeltaTool)),
     ...(options.analyzeCodebase
       ? [scopedTool("analyze", analyzeCodebaseTool.schema.function.description, analyzeCodebaseTool.schema.function.parameters,
-        resolve, analyzeWorkspace(analyzeCodebaseTool), ANALYZE_ACCESS)]
+        resolve, checkedWorkspaceTool(analyzeCodebaseTool, "analyze"), ANALYZE_ACCESS)]
       : []),
     ...(options.sessionDelta
       ? [scopedTool("session_delta", SESSION_DELTA_DESCRIPTION, SESSION_DELTA_SCHEMA, resolve,

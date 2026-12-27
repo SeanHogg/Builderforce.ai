@@ -29,6 +29,35 @@ export async function createLocalProjectInteractive(context: vscode.ExtensionCon
   }
 }
 
+// Only a definite permission denial is safe to retry. Pin the second POST to the
+// workspace chosen in the picker, even if the session changes during token exchange.
+async function createInWorkspace(secrets: vscode.SecretStorage, name: string, modality?: string) {
+  try {
+    return await bfApi.createProject(secrets, name, modality);
+  } catch (error) {
+    if (!deniedProjectWrite(error)) throw error;
+  }
+
+  const message = vscode.l10n.t("You don’t have permission to create projects in this workspace. Switch workspaces to retry or ask an administrator for project:write.");
+  const switchWorkspace = vscode.l10n.t("Switch or create a workspace");
+  if (await vscode.window.showWarningMessage(message, switchWorkspace) !== switchWorkspace) return;
+  const previous = bfApi.workspaceTenantId();
+  const chosen = await vscode.commands.executeCommand<number | undefined>("builderforce.createWorkspace");
+  if (chosen === undefined || chosen === previous || chosen !== bfApi.workspaceTenantId()) return;
+  try {
+    return await bfApi.createProject(secrets, name, modality, chosen);
+  } catch (error) {
+    if (!deniedProjectWrite(error)) throw error;
+    void vscode.window.showErrorMessage(message);
+    return undefined;
+  }
+}
+
+function deniedProjectWrite(error: unknown): boolean {
+  return error instanceof Error && "status" in error && error.status === 403
+    && error.message.includes("Requires the 'project:write' permission");
+}
+
 export interface CreateProjectOptions {
   /** The IDE project type the API creates the project with (`CreateProjectBody.modality`). */
   modality?: string;
@@ -39,7 +68,7 @@ export interface CreateProjectOptions {
 /**
  * The ONE interactive "create a project" flow, shared by `builderforce.createProject` and
  * `builderforce.newAiProject`: prompt for a name, create it in the signed-in workspace, make it
- * the selected project and say so. A plan limit (402) offers the upgrade; any other failure is
+ * the selected project and say so. A plan limit offers the upgrade. Missing project:write offers a workspace switch. Other failures are
  * shown. Resolves the created project, or undefined when cancelled or failed. The caller has
  * already checked sign-in.
  */
@@ -50,7 +79,8 @@ export async function createProjectInteractive(
   const name = await promptForProjectName(options.title);
   if (!name) return undefined;
   try {
-    const project = await bfApi.createProject(context.secrets, name, options.modality);
+    const project = await createInWorkspace(context.secrets, name, options.modality);
+    if (!project) return undefined;
     invalidateProjectNames(); // a new project must appear in the Sessions/Inbox labels
     setSelectedProject({ id: project.id, name: project.name });
     bfApi.invalidateTasks(project.id);

@@ -8,7 +8,7 @@
  */
 
 import type { ModelTransport, RunOutcomeRow, WorkflowMetric, WorkflowOperation, WorkflowStage } from "@builderforce/agent-run";
-import type { StandardsLedgerRow } from "@builderforce/run-delta";
+import type { StandardsLedgerRow } from "@builderforce/agent-tools/run-delta";
 
 /** One prompt of the sample (`src/suite/*.json`, §5). Acceptance is outcome-based, never byte equality. */
 export interface BenchPrompt {

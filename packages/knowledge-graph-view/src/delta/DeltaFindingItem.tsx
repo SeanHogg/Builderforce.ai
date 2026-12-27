@@ -6,7 +6,7 @@
  * host's `onOpenCode`; a before-side one is an old revision and is shown, not offered.
  */
 
-import type { DeltaFinding, Evidence } from '@builderforce/run-delta/contract';
+import type { DeltaFinding, Evidence } from '@builderforce/agent-tools/run-delta/contract';
 import { EvidenceList } from '../EvidenceList';
 import { cssVar } from '../scene/themeColors';
 import { quietButton } from '../styles';

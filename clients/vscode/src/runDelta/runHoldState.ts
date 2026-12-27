@@ -7,7 +7,7 @@
  */
 
 import type { ExecutionValue, LocalFirstStore, LocalFirstTransaction } from "@builderforce/local-first";
-import type { RunDeltaCardPayload, RunDeltaHeld } from "@builderforce/run-delta/contract";
+import type { RunDeltaCardPayload, RunDeltaHeld } from "@builderforce/agent-tools/run-delta/contract";
 import { isRunDeltaHold, RUN_DELTA_UNMEASURED } from "../run/runRecovery";
 
 export interface RunHoldState {

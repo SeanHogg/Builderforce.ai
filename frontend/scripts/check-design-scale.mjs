@@ -55,7 +55,7 @@ import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { stripComments } from '../../scripts/lib/stripComments.mjs';
-import { blankCharacterReferences, COLOUR_EXEMPT, hasLiteralHex, lockedColourSlots } from '../../packages/run-delta/src/rules/support/uiLiterals.mjs';
+import { blankCharacterReferences, COLOUR_EXEMPT, hasLiteralHex, lockedColourSlots } from '../../packages/agent-tools/src/run-delta/rules/support/uiLiterals.mjs';
 import { printDelta, readTallies, tallyByFile, writeTallies } from './lib/ratchetDelta.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -384,7 +384,7 @@ const ALLOWED_RADII = new Set(['0', '6px', '8px', '12px', '16px', '9999px', '50%
 
 /*
  * THE COLOUR DETECTION is shared with the run delta's `hardcoded-colour` rule and
- * lives in `packages/run-delta/src/rules/support/uiLiterals.mjs` (one
+ * lives in `packages/agent-tools/src/run-delta/rules/support/uiLiterals.mjs` (one
  * implementation, two consumers), and so does the exemption list, COLOUR_EXEMPT:
  * `hasLiteralHex` for a 3-, 4-, 6- or 8-digit hex not part of a longer identifier,
  * ANYWHERE in the file (its default `hex: 'any'` scope — this guard's reading; the

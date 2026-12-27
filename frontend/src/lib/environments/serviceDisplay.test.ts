@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureView, RUNNING_STATES } from '@/test/environmentFixtures';
-import { groupInOrder } from '@builderforce/run-delta/contract';
+import { groupInOrder } from '@builderforce/agent-tools/run-delta/contract';
 import {
   displayState, groupOf, isUp, serviceActions, SERVICE_GROUPS, SERVICE_TONE, stateCounts,
 } from './serviceDisplay';

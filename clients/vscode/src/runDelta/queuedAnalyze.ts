@@ -7,7 +7,7 @@
  * it and calls `run` again, so that run is not the answer.
  */
 
-import type { ConsolidationIntent } from "@builderforce/run-delta";
+import type { ConsolidationIntent } from "@builderforce/agent-tools/run-delta";
 import type { L3MeasureDeps } from "./analyzers/l3Phase";
 import type { L3Scheduler } from "./deltaHostSources";
 

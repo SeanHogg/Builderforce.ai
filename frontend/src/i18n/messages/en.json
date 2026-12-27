@@ -15038,6 +15038,7 @@
         "diag_typecheck": "Type check",
         "lint_check": "Lint check",
         "lint_fix": "Lint auto-fix",
+        "scan": "Scan workspace",
         "dup_check": "Duplicate code",
         "deps_cycles": "Import cycles",
         "deadcode_check": "Unused code",

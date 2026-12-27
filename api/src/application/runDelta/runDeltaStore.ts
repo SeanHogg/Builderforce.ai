@@ -7,7 +7,7 @@
 import { and, desc, eq, inArray, lt, or, type SQL } from 'drizzle-orm';
 import type {
   DimensionId, DuplicationCounts, HeadlineModel, RunDeltaSummary, RunDeltaSurface, StandardsLedgerRow, Verdict,
-} from '@builderforce/run-delta';
+} from '@builderforce/agent-tools/run-delta';
 import type { Db, Tx } from '../../infrastructure/database/connection';
 import { runDeltaDimensions, runDeltaFindings, runDeltas } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';

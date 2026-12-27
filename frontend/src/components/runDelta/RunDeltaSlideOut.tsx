@@ -6,7 +6,7 @@
 
 import { useCallback, type ReactNode } from 'react';
 import { RunDeltaPanel, type KnowledgePanelRenderProps, type RunDeltaLabels } from '@builderforce/knowledge-graph-view';
-import type { RunDelta } from '@builderforce/run-delta';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 
 export interface RunDeltaSlideOutProps {

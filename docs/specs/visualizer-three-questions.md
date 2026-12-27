@@ -6,7 +6,7 @@ Tracked by `AE-G057` in [Roadmap gaps](../../ROADMAP.md#consolidated-gap-registe
 This compares the live visualizer with the design and lists every change it needs. Each item says what exists today
 (with the file that does it), what has to change, and how to check it is done. Paths are relative to `Builderforce.ai/`.
 `KGV` = `packages/knowledge-graph-view/src`, `AT` = `packages/agent-tools/src/knowledge`,
-`RD` = `packages/run-delta/src/rules`, `MEM` = `builderforce-memory/packages/memory/src/knowledge`.
+`RD` = `packages/agent-tools/src/run-delta/rules`, `MEM` = `builderforce-memory/packages/memory/src/knowledge`.
 
 ## What the design is
 

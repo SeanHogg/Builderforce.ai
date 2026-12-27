@@ -12,7 +12,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { CODE_PARTITIONS_FILE, loadCodePartitions } from "@builderforce/agent-tools/knowledge";
-import type { SideText, UnresolvedFile } from "@builderforce/run-delta";
+import type { SideText, UnresolvedFile } from "@builderforce/agent-tools/run-delta";
 import type { PartitionRegistry } from "@seanhogg/builderforce-memory/knowledge";
 import type { PreparedDelta } from "../preparedPorts";
 import { sha256 } from "./analyzerCache";

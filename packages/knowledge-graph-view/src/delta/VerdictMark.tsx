@@ -5,7 +5,7 @@
  */
 
 import type { CSSProperties } from 'react';
-import type { Verdict } from '@builderforce/run-delta/contract';
+import type { Verdict } from '@builderforce/agent-tools/run-delta/contract';
 import { cssVar } from '../scene/themeColors';
 import { TYPE } from '../surface/ui/type';
 import { verdictLabel } from './deltaText';

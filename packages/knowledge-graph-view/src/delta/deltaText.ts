@@ -4,7 +4,7 @@
  * renders as the code itself rather than blank, and never throws.
  */
 
-import type { DeltaFinding, DimensionId, DroppedOverride, HeadlineModel, MetricDelta, Verdict } from '@builderforce/run-delta/contract';
+import type { DeltaFinding, DimensionId, DroppedOverride, HeadlineModel, MetricDelta, Verdict } from '@builderforce/agent-tools/run-delta/contract';
 import { fillTemplate } from '../template';
 import { labelKey, type RunDeltaLabels } from './labels';
 import { RUN_DELTA_TOOL_REASON_PREFIXES } from './codes';

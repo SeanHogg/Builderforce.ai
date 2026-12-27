@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeViewSpec } from '@builderforce/agent-tools/knowledge';
-import type { RunDelta } from '@builderforce/run-delta';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta';
 import en from '@/i18n/messages/en.json';
 import { ApiRequestError } from '@/lib/apiClient';
 import { getRunDeltas, listProjectRunDeltas, type RunDeltaSummary } from '@/lib/runDeltasApi';

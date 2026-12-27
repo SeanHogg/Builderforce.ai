@@ -3,7 +3,7 @@
  * Drizzle store (`runDeltaStore`) and the R2 evidence store (`runDeltaEvidence`) implement them.
  */
 
-import type { RunDelta, RunDeltaSummary } from '@builderforce/run-delta';
+import type { RunDelta, RunDeltaSummary } from '@builderforce/agent-tools/run-delta';
 import type { ImportedRunDelta } from '../../domain/runDelta/runDeltaRecord';
 
 /** The write side, bound to the sync push's transaction. */

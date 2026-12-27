@@ -1,6 +1,6 @@
 /**
  * The run-outcome write-back's EFFICIENCY half: the run's own finished workflow spans (a bounded, numbers-only list the run
- * carried in its state) and the deterministic efficiency report its settle computed over them (`@builderforce/run-delta`
+ * carried in its state) and the deterministic efficiency report its settle computed over them (`@builderforce/agent-tools/run-delta`
  * `analyzeRunEfficiency`). Both ride the final outcome payload ONCE per run, beside the §8.2 row, under these field names.
  *
  * The shapes are stated structurally here (this package stays dependency-free): a run-delta `EfficiencyReport` is assignable
@@ -100,7 +100,7 @@ export interface RunOutcomeEfficiencyGap {
   params?: RunOutcomeParams;
 }
 
-/** The efficiency report (`@builderforce/run-delta` `EfficiencyReport`), as the wire carries it. */
+/** The efficiency report (`@builderforce/agent-tools/run-delta` `EfficiencyReport`), as the wire carries it. */
 export interface RunOutcomeEfficiency {
   findings: RunOutcomeEfficiencyFinding[];
   measured: string[];

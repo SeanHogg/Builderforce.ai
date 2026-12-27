@@ -30,7 +30,7 @@ import {
   annotateDynamicTier, DYNAMIC_CHECKS, dynamicPolicyOf, isMandated, runDynamicTier,
   type DynamicCheckContext, type DynamicCheckId, type DynamicCheckResult, type DynamicCheckScheduler, type DynamicRunners,
   type DynamicSkipReason, type RunDelta, type SequentialBenchmarkTest,
-} from "@builderforce/run-delta";
+} from "@builderforce/agent-tools/run-delta";
 import { beforeTreeFilesOf, materializeBeforeTree, type MaterializedTree } from "./analyzers/beforeTree";
 import { coverageAnalyzer } from "./analyzers/coverageAnalyzer";
 import { nodeAnalyzerExec } from "./analyzers/nodeAnalyzerExec";

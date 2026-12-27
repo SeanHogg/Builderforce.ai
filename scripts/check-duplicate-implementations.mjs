@@ -1,7 +1,7 @@
 /**
  * Duplicate-implementation gate for a coding session in this repo, or in another one with --repo (AE-G090): did the work leave any duplicate
  * implementation behind? A THIN HOST of the one run-delta pipeline: it binds a git `SideTree` (before = `--base`, after =
- * the working tree) and hands it to `@builderforce/run-delta`, which detects, counts, diffs and decides. This script never
+ * the working tree) and hands it to `@builderforce/agent-tools/run-delta`, which detects, counts, diffs and decides. This script never
  * groups, counts or compares anything itself.
  *
  *   node scripts/check-duplicate-implementations.mjs                   changed files vs HEAD, scoped to their package dirs
@@ -16,7 +16,7 @@
  * Languages: JS/TS through oxc, and Rust, Python, Go, Java, C#, PHP, Ruby, Kotlin, Swift, C and C++ through tree-sitter (the
  * `duplicateSyntaxPort` binding this script hands run-delta). The summary line names the languages measured.
  *
- * --repo <path>: the target git checkout. git, `--base`, listing and reading all go to it; the tools (tsx, run-delta's tsconfig,
+ * --repo <path>: the target git checkout. git, `--base`, listing and reading all go to it; the tools (tsx, agent-tools' tsconfig,
  * oxc, tree-sitter) still load from THIS script's repo. Default: this script's repo, exactly as before. Scopes are the changed
  * files' nearest package of every scope ecosystem in `@builderforce/code/walk` `ECOSYSTEMS` (its manifest names and globs, e.g.
  * package.json, Cargo.toml, *.csproj, CMakeLists.txt / meson.build at the outermost folder); the root manifest never counts.
@@ -29,7 +29,7 @@
  *
  * Exit 1 when run-delta's `failingSurvivors(counts, consolidation)` is not empty, or the measurement did not complete; 0 otherwise.
  * What fails (introduced / grown copies; every copy on a consolidation) is run-delta's decision, never this script's.
- * Package TypeScript source is loaded through tsx (`./lib/rerunWithTsx.mjs`); run-delta's own `tsconfig` paths resolve its
+ * Package TypeScript source is loaded through tsx (`./lib/rerunWithTsx.mjs`); the agent-tools `tsconfig` paths resolve its
  * `@builderforce/code/*` imports, so tsx is pointed at it before the re-run.
  */
 import { readFile, writeFile } from 'node:fs/promises';
@@ -49,7 +49,7 @@ import { listScopeManifests, rememberInvokedCwd, resolveTargetRepo } from './lib
 /** The repo the TOOLS load from (this script's); the repo MEASURED is `REPO` (`--repo`, default this one). */
 const TOOL_REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const invokedCwd = rememberInvokedCwd();
-process.env.TSX_TSCONFIG_PATH ??= join(TOOL_REPO, 'packages', 'run-delta', 'tsconfig.json');
+process.env.TSX_TSCONFIG_PATH ??= join(TOOL_REPO, 'packages', 'agent-tools', 'tsconfig.json');
 rerunWithTsx(import.meta.url);
 
 const source = (path) => new URL(path, import.meta.url).href;
@@ -57,7 +57,7 @@ const {
   ALL_SESSION_FINDINGS, staticSessionDelta, duplicatesAnalyze, measuredDirs, memoryFingerprintCache, failingSurvivors, consolidationIntent,
   isDuplicateCandidatePath, duplicationSummaryLine, ANALYZER_TOOLS, measuredLanguages, isScopeManifestPath, SCOPE_MANIFEST_NAMES,
 } =
-  await import(source('../packages/run-delta/src/index.ts'));
+  await import(source('../packages/agent-tools/src/run-delta/index.ts'));
 // The tree-sitter port for every non-JS language: the ONE Node binding (`duplicateSyntaxPort`), wasms from packages/code's deps.
 const { duplicateSyntaxPort } = await import(source('../packages/code/src/parse/node/index.ts'));
 const syntax = duplicateSyntaxPort();

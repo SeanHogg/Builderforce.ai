@@ -6,7 +6,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
-import type { Prediction } from '@builderforce/run-delta/predict';
+import type { Prediction } from '@builderforce/agent-tools/run-delta/predict';
 import { PredictedBlock } from './PredictedBlock';
 import { DEFAULT_RUN_DELTA_LABELS as L } from './labels';
 

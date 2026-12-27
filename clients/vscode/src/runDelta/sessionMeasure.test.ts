@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import type { PreparedDelta } from "./preparedPorts";
 import { measureSession } from "./sessionMeasure";
 

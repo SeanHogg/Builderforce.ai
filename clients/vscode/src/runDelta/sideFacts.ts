@@ -28,7 +28,7 @@ import { sideFileFacts } from "./sideFileFacts";
 import { factIndexOf } from "../knowledge/factFindings";
 import { storedGraphOffThread } from "../knowledge/graphWorker";
 import type { IngestManifest } from "@seanhogg/builderforce-memory/ingest";
-import type { SideFacts, SideText } from "@builderforce/run-delta";
+import type { SideFacts, SideText } from "@builderforce/agent-tools/run-delta";
 import { toKnowledgePath, toRepoPath, type RepoPlacement } from "./repoPlacement";
 
 /** A repository's knowledge root, opened: what a side's facts are read from. */

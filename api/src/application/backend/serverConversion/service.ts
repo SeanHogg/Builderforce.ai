@@ -22,7 +22,7 @@
  * made (`collection-taken`), and all handler state.
  */
 
-import type { ParseProgram } from '@builderforce/run-delta';
+import type { ParseProgram } from '@builderforce/agent-tools/run-delta';
 import type { Env } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
 import { getOrSetCached } from '../../../infrastructure/cache/readThroughCache';

@@ -22,8 +22,8 @@ import {
   StandardsLine,
   useCopyText,
 } from '@builderforce/knowledge-graph-view';
-import type { Prediction } from '@builderforce/run-delta/predict';
-import type { RunDelta } from '@builderforce/run-delta';
+import type { Prediction } from '@builderforce/agent-tools/run-delta/predict';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { getRunDeltas, isRunDeltaUnavailable, type StoredRunDelta } from '@/lib/runDeltasApi';
 import { useRunDeltaLabels } from '@/lib/knowledge/runDeltaLabels';

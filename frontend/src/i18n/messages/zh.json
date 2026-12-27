@@ -15053,6 +15053,7 @@
         "diag_typecheck": "类型检查",
         "lint_check": "Lint 检查",
         "lint_fix": "Lint 自动修复",
+        "scan": "扫描工作区",
         "dup_check": "重复代码",
         "deps_cycles": "导入循环",
         "deadcode_check": "未使用的代码",

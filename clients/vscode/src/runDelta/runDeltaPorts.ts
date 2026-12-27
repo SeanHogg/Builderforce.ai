@@ -14,7 +14,7 @@
 
 import { CHURN_DAYS, churnOf, HISTORY_MAX_COMMITS } from "@builderforce/agent-tools/knowledge";
 import { gitHistoryPort } from "@builderforce/agent-tools/node-git-history";
-import type { DeltaRegistries, RunChangeSetInput } from "@builderforce/run-delta";
+import type { DeltaRegistries, RunChangeSetInput } from "@builderforce/agent-tools/run-delta";
 import type { PreparedDelta } from "./preparedPorts";
 import type { RepoGit } from "./gitSide";
 import { sideFacts, sideFilesOf, type KnowledgeContext } from "./sideFacts";

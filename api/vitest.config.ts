@@ -25,7 +25,7 @@ const API_ROOT = fileURLToPath(new URL('.', import.meta.url));
  * React-rendering `.test.ts` files failed every API shard on "Cannot find package
  * '@testing-library/react'" — the same failure brain-ui caused before it was excluded.
  */
-// `run-delta` runs in its own `verify-kernel` leg with its own install (its schema test needs ajv-draft-04,
+// `agent-tools` runs in its own `verify-kernel` leg with its own install (its schema test needs ajv-draft-04,
 // which the API never installs).
 // `documents` runs in the documents Worker's own suite (`documents/vitest.config.ts`): its libraries (pdf-lib, pptxgenjs)
 // are not this install's, which no longer carries them.
@@ -35,7 +35,7 @@ const API_ROOT = fileURLToPath(new URL('.', import.meta.url));
 // frontend's guards leg (`pnpm --dir ../packages/stage3d run test`, release.yml).
 // `design-system` likewise: its token reader test (`tokens.test.ts`) runs under jsdom; it runs in the same guards leg.
 // `model-studio` likewise: its panels render React under jsdom and its engine tests need the frontend's engine install; same guards leg.
-const TESTED_BY_THEIR_HOST = new Set(['knowledge-graph-view', 'run-delta', 'documents', 'agent-world', 'stage3d', 'code-editor', 'design-system', 'model-studio']);
+const TESTED_BY_THEIR_HOST = new Set(['knowledge-graph-view', 'agent-tools', 'documents', 'agent-world', 'stage3d', 'code-editor', 'design-system', 'model-studio']);
 const sourcePackageTests = sourcePackageRoots(REPO_ROOT)
   .filter((root) => !TESTED_BY_THEIR_HOST.has(path.basename(path.dirname(root))))
   .map(

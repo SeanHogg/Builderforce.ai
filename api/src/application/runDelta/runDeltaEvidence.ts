@@ -22,7 +22,7 @@
 // evidence digests are compared with the ones builderforce-memory computes over the same bytes, so
 // they must come from the same function (it is an external published package with its own contract).
 import { canonicalJson } from '@seanhogg/builderforce-memory/knowledge';
-import type { RunDelta } from '@builderforce/run-delta';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta';
 import type { Env } from '../../env';
 import type { RunDeltaEvidenceStore } from './runDeltaPorts';
 

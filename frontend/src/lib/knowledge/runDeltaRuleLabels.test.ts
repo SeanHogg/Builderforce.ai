@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RUN_DELTA_NAMESPACE, labelKey, ruleLabel, runDeltaLabels } from '@builderforce/knowledge-graph-view';
-import { BUILT_IN_RULES, DELTA_CONFIG_RULE, FACT_FINDING_KINDS, TEST_INTEGRITY_RULES } from '@builderforce/run-delta';
+import { BUILT_IN_RULES, DELTA_CONFIG_RULE, FACT_FINDING_KINDS, TEST_INTEGRITY_RULES } from '@builderforce/agent-tools/run-delta';
 import en from '@/i18n/messages/en.json';
 import zh from '@/i18n/messages/zh.json';
 import es from '@/i18n/messages/es.json';

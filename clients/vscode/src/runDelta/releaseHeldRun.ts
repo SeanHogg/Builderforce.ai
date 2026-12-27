@@ -11,13 +11,13 @@
  *      `not_held`);
  *   4. puts the same waiver on the audit-run record when the run is an audit's (`localAuditGate.recordLocalAuditGate`);
  *   5. posts the run's delta cards again: read back, they say `released: true` (the execution's waiver, `runHoldState.ts`).
- * Every refusal is one of `RUN_DELTA_RELEASE_REFUSED` (the `@builderforce/run-delta` contract); anything unexpected is
+ * Every refusal is one of `RUN_DELTA_RELEASE_REFUSED` (the `@builderforce/agent-tools/run-delta` contract); anything unexpected is
  * logged and answered `error`. Nothing is written on a refusal. It never touches auto-approve: a release is one person's
  * decision about one run.
  */
 
 import type { LocalFirstStore, RunWaiver } from "@builderforce/local-first";
-import { RUN_DELTA_RELEASE_REFUSED } from "@builderforce/run-delta/contract";
+import { RUN_DELTA_RELEASE_REFUSED } from "@builderforce/agent-tools/run-delta/contract";
 import type { InstalledRunRecovery } from "../run/installRunRecovery";
 import { recordLocalAuditGate } from "../audit/localAuditGate";
 

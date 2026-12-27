@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RunOutcomeLabel } from '@builderforce/run-delta/predict';
+import type { RunOutcomeLabel } from '@builderforce/agent-tools/run-delta/predict';
 import type { Db } from '../../infrastructure/database/connection';
 import { DAY_MS } from '../../domain/shared/time';
 import { labelCandidates, MAX_RUNS_PER_TENANT, tenantsWithRecentRuns } from './runOutcomeLabelSweep';

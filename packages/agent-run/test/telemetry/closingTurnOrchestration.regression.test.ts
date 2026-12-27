@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Capability } from "@builderforce/agent-tools";
-import { orchestrationMs } from "@builderforce/run-delta";
+import { orchestrationMs } from "@builderforce/agent-tools/run-delta";
 import { openRun, type ModelCompletion, type RunOutcomeRow, type RunPolicy, type RunPorts, type WorkflowMetric } from "../../src/index.js";
 import { analyzeRunTrace } from "../../src/telemetry/runTrace.js";
 import { collectSpans } from "../../src/telemetry/spanCollector.js";

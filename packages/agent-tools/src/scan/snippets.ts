@@ -4,7 +4,7 @@
  * A value keeps at most its first 4 characters, and never more than half of itself, so a short secret is not shown whole.
  * A leading quote is kept so the snippet still reads as a string literal.
  */
-const maskValue = (value) => {
+const maskValue = (value: string) => {
   const [, quote = '', body = ''] = value.match(/^(["'`]?)([\s\S]*)$/) ?? [];
   if (!body) return value;
   return `${quote}${body.slice(0, Math.min(4, Math.floor(body.length / 2)))}…`;
@@ -19,7 +19,7 @@ const ANY_ASSIGNMENT = /^(.*?(?::=|=|:)\s*)(.*)$/;
  * A finding's snippet never carries a secret. A credential-assignment line (any analyzer) and every secret finding mask the
  * whole value after its first 4 characters; a secret line with no assignment masks every string literal and token-like run.
  */
-export const maskSnippet = (line, secret) => {
+export const maskSnippet = (line: string, secret: boolean) => {
   const credential = line.match(CREDENTIAL_ASSIGNMENT);
   if (credential?.[2]) return `${credential[1]}${maskValue(credential[2])}`;
   if (!secret) return line;
@@ -31,10 +31,10 @@ export const maskSnippet = (line, secret) => {
 };
 
 /** A run-delta rule that reports a secret (`secret-added`): its snippet is the line holding it, so it is masked like code-shield's. */
-export const isSecretRule = (ruleId) => /secret/i.test(ruleId ?? '');
+export const isSecretRule = (ruleId: string) => /secret/i.test(ruleId ?? '');
 
 /** Line `line` (1-based) of the scanned text at `path`, trimmed to 200 characters; '' when either is unknown. */
-export const lineSnippet = (texts, path, line) => {
+export const lineSnippet = (texts: ReadonlyMap<string, string>, path: string, line?: number | null) => {
   const text = texts.get(path);
   if (!text || !line) return '';
   return (text.split('\n')[line - 1] ?? '').trim().slice(0, 200);

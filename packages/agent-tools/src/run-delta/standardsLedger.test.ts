@@ -1,12 +1,7 @@
-/**
- * The engineering standards registry (agent-tools `ENGINEERING_STANDARDS`) and this package's ledger, held together.
- *
- * A RELATIVE import on purpose (the precedent is `analyzerShape.test.ts`): agent-tools imports this package, so a package
- * specifier would be a source-package cycle, and a new edge every run-delta consumer had to alias, for a test.
- */
+/** Check the engineering standards registry against the Run Delta ledger. */
 
 import { describe, expect, it } from 'vitest';
-import { ENGINEERING_STANDARDS } from '../../agent-tools/src/standards/engineeringStandards.js';
+import { ENGINEERING_STANDARDS } from '../standards/engineeringStandards.js';
 import { ANALYZER_RULES } from './registry/analyzers.js';
 import { DEFAULT_REGISTRIES } from './registry/defaults.js';
 import { BUILT_IN_RULES } from './rules/index.js';

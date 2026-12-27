@@ -1,3 +1,5 @@
+import { runScanAction } from "@builderforce/agent-tools/prefetch";
+import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { scanGraphBuild } from "../knowledge/scanGraphBuild";
@@ -65,7 +67,7 @@ async function graphScan(secrets: vscode.SecretStorage, folder: string): Promise
 }
 
 export function scanExecutor(secrets: vscode.SecretStorage, port: ComposerWorkspacePort, text: ComposerCommandText, fix: boolean): ComposerCommandExecutor {
-  return async () => {
+  return async (args, context) => {
     const folders = port.folders();
     const folder = folders.length === 1 ? folders[0] : await port.pickFolder(text.pickFolder);
     if (!folder) return { kind: "text", tone: "info", lines: [text.noFolderChosen] };
@@ -76,6 +78,13 @@ export function scanExecutor(secrets: vscode.SecretStorage, port: ComposerWorksp
     active.add(root);
     try {
       const lines: string[] = [];
+      if (!fix) {
+        const result = await runScanAction(args, buildLocalCapabilityProvider(root).repoRead, context?.signal);
+        if (Object.keys(args).length || !result.data?.ok) {
+          return { kind: "text", tone: result.data?.ok ? "info" : "error", lines: result.text.split("\n") };
+        }
+        if (result.data.total || result.data.truncated) lines.push(...result.text.split("\n"));
+      }
       const configs = await vscode.workspace.findFiles(new vscode.RelativePattern(vscode.Uri.file(root),
         `**/{${ESLINT_CONFIG_FILES.join(",")}}`), excludeGlob());
       const projects = [...new Set(configs.map(uri => path.dirname(uri.fsPath)))].sort();

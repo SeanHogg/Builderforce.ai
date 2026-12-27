@@ -113,7 +113,7 @@ round and fails again (matched by id) keeps blocking; one failing for the first 
 
 ### 2.4 New run-delta rules (`warn` unless a rule says otherwise, ratcheted: only what the run INTRODUCED is reported)
 
-One rule per file under `packages/run-delta/src/rules/quality/`, registered in `BUILT_IN_RULES`. Pure, Worker-safe, with
+One rule per file under `packages/agent-tools/src/run-delta/rules/quality/`, registered in `BUILT_IN_RULES`. Pure, Worker-safe, with
 patterns in `registry/defaults.ts` where a repo may override them via `.builderforce/delta.json`.
 
 - `kind-switch`: an added `switch` on a member named `kind`/`type`/`variant`/`mode`/`surface`/`provider` (configurable)
@@ -164,7 +164,7 @@ invalid field is dropped with an `invalid:<key>.<field>` reason rather than fail
 
 ### 2.5 The ledger before handback
 
-`buildStandardsLedger({ standards, findings, review, changedFiles })` in `packages/run-delta/src/standardsLedger.ts`. It is
+`buildStandardsLedger({ standards, findings, review, changedFiles })` in `packages/agent-tools/src/run-delta/standardsLedger.ts`. It is
 pure and returns one row per applicable standard: `{ id, verdict: 'pass' | 'fail' | 'pending' | 'n/a', at: string[], atTotal?: number }`.
 - A `rules` standard fails on any fresh, actionable finding of its rule ids; `at` is that finding's `file:line`. A failing
   row's `at` holds unique locations (rule findings first, then the reviewer's), and `atTotal` is how many unique locations

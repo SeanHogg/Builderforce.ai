@@ -11,7 +11,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { isPathInside, resolveInsideRootReal } from "@builderforce/agent-tools/node-path";
 import type { LocalFirstStore } from "@builderforce/local-first";
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import { readRunDeltas } from "./runDeltaRecords";
 import { toPosixPath } from "@builderforce/code/walk";
 

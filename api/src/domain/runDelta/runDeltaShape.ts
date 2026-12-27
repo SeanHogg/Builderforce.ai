@@ -6,7 +6,7 @@
  * A value that fails is REJECTED by the importer, never truncated into a different delta. Pure.
  */
 
-import type { DeltaFinding, DimensionResult, Evidence, RunDelta } from '@builderforce/run-delta';
+import type { DeltaFinding, DimensionResult, Evidence, RunDelta } from '@builderforce/agent-tools/run-delta';
 
 type Rec = Record<string, unknown>;
 export const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);

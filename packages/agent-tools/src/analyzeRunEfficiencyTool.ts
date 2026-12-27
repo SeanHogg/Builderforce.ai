@@ -3,8 +3,7 @@
  * call, no write. With no `trace` it analyzes the CALLING run's own spans so far; with one it analyzes the trace it is handed (a
  * delivered outcome's `trace`, a bench cell's).
  *
- * The analyzer lives in `@builderforce/run-delta`, which depends on this package, so this package cannot import it (a package
- * cycle). The engine binds it instead, through {@link ToolContext.runEfficiency} ({@link RunEfficiencyPort}): agent-run passes
+ * The engine supplies the active trace and comparison budgets through {@link ToolContext.runEfficiency} ({@link RunEfficiencyPort}): agent-run passes
  * one on every registry dispatch (`telemetry/efficiencyTool.ts`). A surface that passes none answers `unavailable`, never a pass.
  *
  * Not in `CORE_TOOLS`: it is registered by the engine that binds the port (agent-run's registry), so a catalog built straight

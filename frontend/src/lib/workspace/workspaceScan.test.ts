@@ -53,6 +53,17 @@ describe('writeScanFormatter', () => {
 });
 
 describe('workspaceScanExecutor', () => {
+  it('runs filtered scans without starting a shell or applying fixes', async () => {
+    const { store } = fakeWorkspaceStore({ 'src/a.ts': "const x = fs.readFileSync('x');", 'src/b.ts': 'const b = 1;' });
+    const { shell, run } = shellOf(clean);
+    const reply = await workspaceScanExecutor({ store, name: NAME, text, fix: false, shell })({
+      paths: ['src/a.ts'], rules: ['sync-io'],
+    });
+    expect(reply).toMatchObject({ kind: 'text', tone: 'info', lines: expect.arrayContaining([expect.stringContaining('src/a.ts:1 sync-io')]) });
+    expect(run).not.toHaveBeenCalled();
+    expect(store.write).not.toHaveBeenCalled();
+  }, 60_000);
+
   it('/scan lists ESLint findings and the coverage summaries, offers /scan-fix, and says the Visualizer did not run', async () => {
     const { store } = fakeWorkspaceStore({ 'eslint.config.js': '', 'coverage/coverage-summary.json': summary(10, 4), 'a.ts': 'x' });
     const { shell, run } = shellOf(withFix);

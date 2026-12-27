@@ -1,6 +1,6 @@
 /**
  * Every word the run delta card and panel show (PRD 41 §C11), as ONE typed object with English
- * defaults. The engine (`@builderforce/run-delta`) emits codes and counts only; each code maps
+ * defaults. The engine (`@builderforce/agent-tools/run-delta`) emits codes and counts only; each code maps
  * to a key here through {@link labelKey} (`guard-removed` → `rules.guardRemoved`,
  * `ilities.functional-suitability` → `dimensions.ilitiesFunctionalSuitability`,
  * `tool-missing:knip` → `reasons.toolMissing` with `{tool}`).

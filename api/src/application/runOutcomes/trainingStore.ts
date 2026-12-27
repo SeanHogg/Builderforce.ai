@@ -18,7 +18,7 @@ import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { runFeatures, runOutcomeLabels, runOutcomeTrainingConsent, tenants } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { RUN_FEATURES_SCHEMA_VERSION } from '@builderforce/run-delta/predict';
+import { RUN_FEATURES_SCHEMA_VERSION } from '@builderforce/agent-tools/run-delta/predict';
 import { crossTenantConsent } from '../../domain/runOutcomes/runOutcomePolicy';
 import { runOutcomeChunks as chunks, runOutcomesDatabase } from './runOutcomeStore';
 

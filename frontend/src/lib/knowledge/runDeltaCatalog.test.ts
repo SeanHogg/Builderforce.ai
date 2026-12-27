@@ -14,7 +14,7 @@ import {
 } from '@builderforce/knowledge-graph-view';
 import {
   ALL_DIMENSIONS, BUILT_IN_RULES, DELTA_CONFIG_RULE, DROPPED_OVERRIDE_CODES, FACT_FINDING_KINDS, HEADLINE_ORDER, TEST_INTEGRITY_RULES,
-} from '@builderforce/run-delta';
+} from '@builderforce/agent-tools/run-delta';
 import en from '@/i18n/messages/en.json';
 import zh from '@/i18n/messages/zh.json';
 import es from '@/i18n/messages/es.json';
@@ -39,8 +39,8 @@ function leaves(tree: Tree, prefix = ''): string[] {
 
 const holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
 
-/** The engine's own registries (`@builderforce/run-delta`), imported: every rule row, every dimension, every verdict. */
-const ENGINE = join(__dirname, '../../../../packages/run-delta/src');
+/** The engine's own registries (`@builderforce/agent-tools/run-delta`), imported: every rule row, every dimension, every verdict. */
+const ENGINE = join(__dirname, '../../../../packages/agent-tools/src/run-delta');
 const engineFile = (rel: string) => readFileSync(join(ENGINE, rel), 'utf8');
 const literals = (block: string) => [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
 

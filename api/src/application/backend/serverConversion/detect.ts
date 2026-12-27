@@ -51,7 +51,7 @@
  * One file's pass: `detectFile.ts`.
  */
 
-import type { ParseProgram } from '@builderforce/run-delta';
+import type { ParseProgram } from '@builderforce/agent-tools/run-delta';
 import { isNode, type AstNode } from './ast';
 import { guardApplies, joinPath, registrationAt, type PathAlias, type SourceFile } from './detectHelpers';
 import { detected, opaqueRoute, type Binding, type FileFacts } from './detectFacts';

@@ -12,7 +12,7 @@
 import { runGit } from "@builderforce/agent-tools/node-git-history";
 import {
   LOG_RS, LOG_US, parseBlamePorcelain, parseLogPatch, unquoteGitPath, type FileChange, type HistoryCommit, type Timed,
-} from "@builderforce/run-delta/predict";
+} from "@builderforce/agent-tools/run-delta/predict";
 import { repoGit } from "../runDelta/gitSide";
 
 const TIMEOUT_MS = 30_000;

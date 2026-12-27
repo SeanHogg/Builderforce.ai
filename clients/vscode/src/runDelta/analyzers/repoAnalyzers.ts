@@ -22,7 +22,7 @@ import {
   bundledAnalyzers, DELTA_ANALYZERS, failed, onSide, skipped,
   type AnalyzerChangedFile, type AnalyzerExec, type AnalyzerRunResult, type AnalyzerSide, type DeltaAnalyzer,
 } from "@builderforce/agent-tools";
-import { ANALYZER_RULES, ANALYZER_TOOLS, type AnalyzerResult, type SideText, type UnresolvedFile } from "@builderforce/run-delta";
+import { ANALYZER_RULES, ANALYZER_TOOLS, type AnalyzerResult, type SideText, type UnresolvedFile } from "@builderforce/agent-tools/run-delta";
 import type { PreparedDelta } from "../preparedPorts";
 import { fileAnalyzerCache, type AnalyzerCache } from "./analyzerCache";
 import { l3KeyOf } from "./l3Binding";

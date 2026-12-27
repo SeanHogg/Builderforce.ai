@@ -34,7 +34,7 @@ import { symbolGrammarOptions, workspaceSymbolIndex } from "../workspace/workspa
  *  delete the open folder, plus a real shell (so `run_command` + the `git_*` tools
  *  are offered, identical to the cloud Container). */
 export const LOCAL_SURFACE_CAPS: ReadonlySet<Capability> = new Set<Capability>([
-  "repo.read", "repo.search", "repo.write", "repo.edit", "repo.delete", "shell",
+  "source.compare", "repo.read", "repo.search", "repo.write", "repo.edit", "repo.delete", "shell",
   // Background shell jobs (`run_command` background / yieldMs → `command_status` /
   // `command_stop`), backed by `localShell.ts`'s job table.
   "shell.jobs",

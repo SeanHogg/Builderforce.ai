@@ -6,7 +6,7 @@
 import {
   annotateDynamicTier, computeRunDelta, defaultDimensionRegistry, withDynamicRules,
   type AnalyzerResult, type ComputeOptions, type DeltaPorts, type DynamicCheckResult, type DeltaRegistries, type RunChangeSetInput, type RunDelta, type SideFacts, type SideText, type UnresolvedFile,
-} from "@builderforce/run-delta";
+} from "@builderforce/agent-tools/run-delta";
 
 /** Everything the engine reads, as structured-cloneable data. */
 export interface PreparedDelta {

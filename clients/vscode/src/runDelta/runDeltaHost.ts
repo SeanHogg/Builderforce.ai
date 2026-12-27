@@ -45,7 +45,7 @@ import { messageOf } from "../shared/messageOf";
 import { placeRepo, type RepoPlacement } from "./repoPlacement";
 import { predictionShownEvent } from "./runDeltaPredictions";
 import type { PreimageReader } from "./sideTexts";
-import type { Prediction } from "@builderforce/run-delta/predict";
+import type { Prediction } from "@builderforce/agent-tools/run-delta/predict";
 
 const HEX64 = /^[0-9a-f]{64}$/;
 

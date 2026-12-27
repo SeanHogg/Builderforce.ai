@@ -1169,7 +1169,7 @@ Do not drop `agents`, `skills`, or their old foreign-key columns until productio
 
 > Consolidated 2026-11-17 from `docs/specs/41-prd-offline-understanding-and-run-delta.md`. Verified against code 2026-11-17: Mostly built.
 > Finished sections are archived in docs/done/2026-11.md ("PRD 41 — finished sections, archived 2026-11-17", plus the earlier PRD 41 entries of 2026-11-07/08/10); section numbers are kept, so a gap in numbering is a shipped section.
-> Paths: `MEM` = `builderforce-memory/packages/memory/src`, `RD` = `Builderforce.ai/packages/run-delta/src`, `VS` = `Builderforce.ai/clients/vscode/src`.
+> Paths: `MEM` = `builderforce-memory/packages/memory/src`, `RD` = `Builderforce.ai/packages/agent-tools/src/run-delta`, `VS` = `Builderforce.ai/clients/vscode/src`.
 
 ### §A6 Packaged acceptance (extends G27)
 

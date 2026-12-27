@@ -6,8 +6,8 @@
  * run are listed with their reasons, as are the repository's ignored overrides. Props only: "Open code" is a callback.
  */
 
-import { rankFindings } from '@builderforce/run-delta/predict';
-import { groupInOrder, type DimensionResult, type RunDelta, type RunDeltaOverrides } from '@builderforce/run-delta/contract';
+import { rankFindings } from '@builderforce/agent-tools/run-delta/predict';
+import { groupInOrder, type DimensionResult, type RunDelta, type RunDeltaOverrides } from '@builderforce/agent-tools/run-delta/contract';
 import { cssVar } from '../scene/themeColors';
 import { Panel } from '../Sheet';
 import { list, muted } from '../styles';

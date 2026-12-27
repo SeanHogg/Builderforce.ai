@@ -25,7 +25,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useFormatter } from 'use-intl';
-import type { RunDelta } from '@builderforce/run-delta/contract';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta/contract';
 import type { BrainMessage } from '@seanhogg/builderforce-brain-embedded';
 import {
   CopiedNote,

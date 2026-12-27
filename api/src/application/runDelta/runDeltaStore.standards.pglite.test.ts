@@ -4,7 +4,7 @@
  * before 1421 (NULL) reads with both fields absent.
  */
 import { ENGINEERING_STANDARDS } from '@builderforce/agent-tools';
-import type { DuplicationCounts } from '@builderforce/run-delta';
+import type { DuplicationCounts } from '@builderforce/agent-tools/run-delta';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';

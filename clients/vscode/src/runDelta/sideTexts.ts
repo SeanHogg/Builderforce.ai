@@ -17,7 +17,7 @@
 
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import type { ChangedFileInput, SideText, UnresolvedFile } from "@builderforce/run-delta";
+import type { ChangedFileInput, SideText, UnresolvedFile } from "@builderforce/agent-tools/run-delta";
 import { isBinaryBytes } from "@seanhogg/builderforce-memory/knowledge";
 import { nodeContentHash } from "../knowledge/nodeSha256";
 import { fingerprintHash, type ChangeSetRepoBaseline } from "../run/runChangeBaseline";

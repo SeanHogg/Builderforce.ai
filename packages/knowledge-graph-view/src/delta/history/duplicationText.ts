@@ -5,7 +5,7 @@
  * A touched file measured only in part (`partialInScope`) could hide a duplicate, so the line names it, never silent.
  */
 
-import type { DuplicationCounts } from '@builderforce/run-delta';
+import type { DuplicationCounts } from '@builderforce/agent-tools/run-delta';
 import { fillTemplate } from '../../template';
 import type { RunDeltaHistoryLabels } from './historyLabels';
 

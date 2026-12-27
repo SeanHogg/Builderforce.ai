@@ -53,6 +53,8 @@ export const TOOL_SIDE_EFFECT = {
   analyze_codebase: "mutate",
   evaluate_improvement: "read",
   // Not in CORE_TOOLS (the engine that binds its analyzer registers it); runs the efficiency rules over a trace, writes nothing.
+  scan: "read",
+  analyze_run_delta: "read",
   analyze_run_efficiency: "read",
   // Deterministic line counts over the tracked files; reads only.
   measure_code_size: "read",

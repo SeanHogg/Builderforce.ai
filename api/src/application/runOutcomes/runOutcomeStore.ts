@@ -13,7 +13,7 @@
  */
 
 import { eq, inArray, sql } from 'drizzle-orm';
-import { carryStoredEvent as carryContractEvent, type RunOutcomeLabel } from '@builderforce/run-delta/predict';
+import { carryStoredEvent as carryContractEvent, type RunOutcomeLabel } from '@builderforce/agent-tools/run-delta/predict';
 import { siblingDatabaseOf, type Db } from '../../infrastructure/database/connection';
 import { runCommitAttributions, runFeatures, runOutcomeLabels } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -146,7 +146,7 @@ type StoredLabel = typeof runOutcomeLabels.$inferSelect;
 
 /**
  * The row actually written when `row` supersedes `current`: an observed event is never
- * erased. THE rule is the shared contract's `carryStoredEvent` (`@builderforce/run-delta/predict`,
+ * erased. THE rule is the shared contract's `carryStoredEvent` (`@builderforce/agent-tools/run-delta/predict`,
  * also the device's); this only maps the rows onto contract labels and back. A stored
  * `value: true` meeting an incoming null/false keeps the stored value, `eventAt` and evidence;
  * the incoming status, window, version and `computedAt` still land. `row` itself is returned

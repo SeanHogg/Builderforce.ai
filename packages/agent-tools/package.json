@@ -6,6 +6,12 @@
   "description": "Runtime-agnostic agent tool contract shared by the cloud (Worker) and on-prem (Node) engines. The package ROOT is node-builtin-free (the Worker imports it); node-only helpers live behind `./node-path`, `./node-symbols`, `./node-git-ignore`, `./node-git-remote`, `./node-git-history` (the review's `HistoryPort` over `git log`, for the churn badge) and `./node-desktop` export conditions, which the Worker never imports. `@builderforce/code/parse/node` is the symbol index's tree-sitter extractor (web-tree-sitter + @repomix/tree-sitter-wasms grammars, loaded lazily; the regex extractor is the fallback), and `./node-code-index` is the local code-chunk index (Workspace MCP, VS Code, on-prem). `./node-research` is the Node half of `local.research` (file fingerprints + the persisted answer cache). `./knowledge-index` is a local host's knowledge index (one root's index over injected files and warm embedders, the code-pack seed, the `knowledge.ask` row and executor). `./prefetch` is the shared deterministic-first PreFetch rows and executors (pure, over the host's capabilities); `./node-prefetch` is its Node tool-detection probe.",
   "exports": {
     ".": "./src/index.ts",
+    "./node-scan": "./src/scan/node/index.mjs",
+    "./scan": "./src/scan/engine.ts",
+    "./run-delta": "./src/run-delta/index.ts",
+    "./run-delta/contract": "./src/run-delta/contract.ts",
+    "./run-delta/predict": "./src/run-delta/predict/index.ts",
+    "./run-delta/run-ids": "./src/run-delta/runIds.ts",
     "./knowledge": "./src/knowledge/index.ts",
     "./time-budgeted-yield": "./src/knowledge/timeBudgetedYield.ts",
     "./commit-intent": "./src/knowledge/dossier/algorithms/commitIntent.ts",
@@ -63,6 +69,9 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
+    "ajv": "^8.17.1",
+    "ajv-draft-04": "^1.0.0",
+    "oxc-parser": "0.161.0",
     "npm": "^12.2.2",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"

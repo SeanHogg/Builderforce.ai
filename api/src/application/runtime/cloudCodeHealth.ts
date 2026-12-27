@@ -4,7 +4,7 @@ import { ENGINEERING_STANDARDS } from '@builderforce/agent-tools';
 import {
   ANALYZER_TOOLS, clampFixRounds, createCodeHealthStop, DELTA_CONFIG_PATH, FIX_ROUNDS_SETTING, measuredDirs, DEFAULT_REGISTRIES,
   staticSessionDelta, withOverrides,
-} from '@builderforce/run-delta';
+} from '@builderforce/agent-tools/run-delta';
 import type { CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import { createCloudDuplicates } from './cloudSideTree';
 import { oxcParse } from './oxcParse';

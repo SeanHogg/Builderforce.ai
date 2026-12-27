@@ -9,7 +9,7 @@
  */
 import type { BrainRunOutcome, BrainRunRequest } from "@seanhogg/builderforce-brain-embedded";
 import { recordingOnly, type RunKnowledgeRecorder } from "@builderforce/agent-tools";
-import { composeStopHooks } from "@builderforce/run-delta";
+import { composeStopHooks } from "@builderforce/agent-tools/run-delta";
 import type { RunSpec } from "../child/childRunHost";
 import { runRequestFields } from "../models/stageModels";
 import { chatLedgerRequest } from "../run/runUsageLedgerPorts";

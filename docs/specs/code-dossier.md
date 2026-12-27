@@ -253,7 +253,7 @@ scoped to the scope. An extractor may set a more specific view (e.g. `how.calls`
 - `AE-G058` (entry points misidentified) — `when.trigger` and `how.flow` start from entry points, so the manifest seam fix
   ships here: Vite HTML module entries, wrangler `main`, literal Vite input, ignore config-file targets, de-duplicate path
   stops, one regression test per case.
-- The third route scanner `packages/run-delta/src/rules/support/routes.ts` (its own comment says tree-sitter replaces it) is
+- The third route scanner `packages/agent-tools/src/run-delta/rules/support/routes.ts` (its own comment says tree-sitter replaces it) is
   deleted and its callers read the shared scanner.
 
 ## 10. Done

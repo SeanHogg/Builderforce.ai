@@ -3,7 +3,7 @@
  * plus the UUID-shaped entity id its sync event carries. Override any part with a shallow spread.
  */
 
-import { featureDigest, type RunFeatureId } from '@builderforce/run-delta/predict';
+import { featureDigest, type RunFeatureId } from '@builderforce/agent-tools/run-delta/predict';
 
 export const RUN_ID = 'run-7f3a';
 export const REPOSITORY = 'https://github.com/acme/app';

@@ -12,7 +12,7 @@ vi.mock("./folderWorkingSet", () => ({
 }));
 
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import { settleInterruptedDeltas } from "./analyzers/l3Recovery";
 import { readRunDeltas, storeRunDelta } from "./runDeltaRecords";
 

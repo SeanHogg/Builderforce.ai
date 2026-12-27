@@ -9,7 +9,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { DeltaAnalyzer } from "@builderforce/agent-tools";
-import type { SideFacts } from "@builderforce/run-delta";
+import type { SideFacts } from "@builderforce/agent-tools/run-delta";
 import type { PreparedDelta } from "../preparedPorts";
 import { indexerL3Binding, placeInRepository } from "./l3Binding";
 import { analyzeRepo } from "./repoAnalyzers";

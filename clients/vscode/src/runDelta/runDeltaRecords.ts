@@ -17,7 +17,7 @@
 import { createHash } from "node:crypto";
 import { defineRecordIndex, newLocalRecord, scanByIndex, stableEntityId, type EntityDestination, type LocalFirstStore, type LocalFirstTransaction } from "@builderforce/local-first";
 import { ENGINEERING_STANDARDS } from "@builderforce/agent-tools";
-import { normalizeRunDelta, runDeltaStandardsLedger, type ComputedRunDeltaCard, type RunDelta } from "@builderforce/run-delta";
+import { normalizeRunDelta, runDeltaStandardsLedger, type ComputedRunDeltaCard, type RunDelta } from "@builderforce/agent-tools/run-delta";
 import { syncedRepositoryIdentity } from "../git/repoIdentity";
 import { changeSetRepoKey, changeSetRunId } from "../run/changeSetRecords";
 import { droppedOverrides } from "./droppedOverrides";

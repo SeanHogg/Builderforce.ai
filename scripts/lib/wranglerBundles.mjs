@@ -3,12 +3,12 @@
  *
  * Rule 9 holds a project's `tsconfig` `paths` to every npm subpath the source-only
  * packages it compiles import (`@seanhogg/builderforce-memory/stats` from
- * `packages/run-delta`), because those packages' own dirs are never installed in CI.
+ * `packages/agent-tools`), because those packages' own dirs are never installed in CI.
  * That covered tsc. `wrangler deploy` bundles with esbuild, which takes no plugin from a
  * `wrangler.toml` (so `pinnedInstallResolve` cannot reach it) and, by default, applies the
- * NEAREST tsconfig to each importing file — `packages/run-delta/tsconfig.json`, not the
+ * NEAREST tsconfig to each importing file — `packages/agent-tools/tsconfig.json`, not the
  * host's — so the host's mapping never applied and the import fell back to node's walk
- * from `packages/run-delta/src`, which finds nothing in CI. Deploy API went red with
+ * from `packages/agent-tools/src/run-delta`, which finds nothing in CI. Deploy API went red with
  * "Could not resolve" ×81 while every type-check passed.
  *
  * The seam is the ONE hand-written table rule 9 already guards: the wrangler config names

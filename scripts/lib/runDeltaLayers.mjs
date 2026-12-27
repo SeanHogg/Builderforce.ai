@@ -2,7 +2,7 @@
  * What `check:run-delta-layers` holds (PRD 41 §D0: measured decides, predicted advises).
  *
  * A prediction never sets or changes a verdict. So no file on the VERDICT side of
- * `packages/run-delta/src` — `engine/**` (where `verdict.ts` lives today), `rules/**`, and
+ * `packages/agent-tools/src/run-delta` — `engine/**` (where `verdict.ts` lives today), `rules/**`, and
  * any `verdict/**` folder — may reach `predict/**`, directly or through any chain of the
  * package's own imports (a barrel that re-exports `predict/` counts: importing it is
  * importing `predict/`). `predict/` may import the delta contract; never the reverse.
@@ -14,7 +14,7 @@
 import { isTestFile } from './moduleImports.mjs';
 
 /** The package's source root, repo-relative. */
-export const RUN_DELTA_SRC = 'packages/run-delta/src';
+export const RUN_DELTA_SRC = 'packages/agent-tools/src/run-delta';
 
 /** The folders whose files decide verdicts. */
 export const VERDICT_LAYERS = ['engine', 'rules', 'verdict'];
@@ -23,9 +23,9 @@ export const VERDICT_LAYERS = ['engine', 'rules', 'verdict'];
 export const PREDICT_LAYER = 'predict';
 
 /** The package's own bare name; a `/predict` subpath of it is a predict import by name. */
-export const PACKAGE_NAME = '@builderforce/run-delta';
+export const PACKAGE_NAME = '@builderforce/agent-tools/run-delta';
 
-/** `packages/run-delta/src/<layer>/…` → `<layer>`, else null. */
+/** `packages/agent-tools/src/run-delta/<layer>/…` → `<layer>`, else null. */
 function layerOf(rel) {
   if (!rel.startsWith(`${RUN_DELTA_SRC}/`)) return null;
   const rest = rel.slice(RUN_DELTA_SRC.length + 1);
@@ -41,7 +41,7 @@ export function isTestPath(rel) {
 export const isVerdictFile = (rel) => VERDICT_LAYERS.includes(layerOf(rel) ?? '') && !isTestPath(rel);
 export const isPredictFile = (rel) => layerOf(rel) === PREDICT_LAYER;
 
-/** `@builderforce/run-delta/predict` or any deeper subpath of it. */
+/** `@builderforce/agent-tools/run-delta/predict` or any deeper subpath of it. */
 export const isPredictSpecifier = (specifier) =>
   specifier === `${PACKAGE_NAME}/${PREDICT_LAYER}` || specifier.startsWith(`${PACKAGE_NAME}/${PREDICT_LAYER}/`);
 

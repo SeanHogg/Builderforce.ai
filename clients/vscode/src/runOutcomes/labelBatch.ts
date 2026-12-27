@@ -7,7 +7,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
-import { labelFollowupFix, labelReverted, type HistoryCommit, type RunCommits, type RunOutcomeLabel } from "@builderforce/run-delta/predict";
+import { labelFollowupFix, labelReverted, type HistoryCommit, type RunCommits, type RunOutcomeLabel } from "@builderforce/agent-tools/run-delta/predict";
 
 export interface LabelBatch {
   runs: Array<{ id: string; run: RunCommits }>;

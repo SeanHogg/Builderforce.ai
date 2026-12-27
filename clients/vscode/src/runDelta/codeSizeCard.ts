@@ -5,7 +5,7 @@
  */
 
 import type { LocalFirstStore } from "@builderforce/local-first";
-import type { ComputedRunDeltaCard, RunDeltaCodeSize } from "@builderforce/run-delta";
+import type { ComputedRunDeltaCard, RunDeltaCodeSize } from "@builderforce/agent-tools/run-delta";
 import { runRecordId, type CodeSizeRunValue } from "./codeSizeAtRun";
 
 /** The card's four numbers from a recorded run. */

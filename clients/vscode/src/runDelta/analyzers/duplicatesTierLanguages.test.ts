@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ANALYZER_TOOLS } from "@builderforce/run-delta";
+import { ANALYZER_TOOLS } from "@builderforce/agent-tools/run-delta";
 import type { RunContext } from "./sideContext";
 
 vi.mock("../../host/hostLog", () => ({ hostLog: vi.fn() }));

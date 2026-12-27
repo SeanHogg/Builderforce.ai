@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
-import { freezeRunFeatures } from "@builderforce/run-delta/predict";
+import { freezeRunFeatures } from "@builderforce/agent-tools/run-delta/predict";
 
 vi.mock("vscode", () => ({ workspace: { workspaceFolders: [] }, l10n: { t: (m: string) => m } }));
 vi.mock("../git/gitChanges", () => ({ refreshPendingChanges: () => undefined, detectPendingChanges: async () => ({ repos: [] }) }));

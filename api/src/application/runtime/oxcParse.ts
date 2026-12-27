@@ -14,7 +14,7 @@
  * remembered: the next call retries, and the failure reaches `onError` (a failed load fails that measurement, never reads as zero findings).
  */
 
-import type { ParseProgram } from '@builderforce/run-delta';
+import type { ParseProgram } from '@builderforce/agent-tools/run-delta';
 
 interface RawParse {
   program: unknown;

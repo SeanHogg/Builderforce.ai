@@ -9,14 +9,14 @@
  * before the field existed), or whose reply is gone, follows the chat's last reply.
  */
 
-import type { RunDeltaCardPayload as ContractCard, RunDeltaProgressCard } from '@builderforce/run-delta/contract';
-import type { Prediction } from '@builderforce/run-delta/predict';
+import type { RunDeltaCardPayload as ContractCard, RunDeltaProgressCard } from '@builderforce/agent-tools/run-delta/contract';
+import type { Prediction } from '@builderforce/agent-tools/run-delta/predict';
 import { toPosixPath } from '@builderforce/code/walk';
 
 /** A card as the host posts it: the contract's payload plus `predicted`, the predictions it shows (PRD 41 §D11; advisory). */
 export type RunDeltaCardPayload = ContractCard & { predicted?: Prediction[] };
 /** The host's refusal codes, from the contract (never spelled here). */
-export { RUN_DELTA_OPEN_REFUSED, RUN_DELTA_RELEASE_REFUSED, releaseRefusalOf, type RunDeltaReleaseRefusal } from '@builderforce/run-delta/contract';
+export { RUN_DELTA_OPEN_REFUSED, RUN_DELTA_RELEASE_REFUSED, releaseRefusalOf, type RunDeltaReleaseRefusal } from '@builderforce/agent-tools/run-delta/contract';
 export type ComputedCard = Exclude<RunDeltaCardPayload, RunDeltaProgressCard>;
 
 export const RUN_DELTA_CARD = 'run-delta/card';

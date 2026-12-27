@@ -4,7 +4,7 @@
  * dimensions, an excluded file and a snippet that must render as text.
  */
 
-import type { DeltaFinding, DimensionId, DimensionResult, RunDelta } from '@builderforce/run-delta/contract';
+import type { DeltaFinding, DimensionId, DimensionResult, RunDelta } from '@builderforce/agent-tools/run-delta/contract';
 
 const identity = (id: string) => ({ id, anchor: `${id}@1:file:x`, anchorKind: 'file' as const, members: [id] });
 

@@ -15,7 +15,7 @@ import { knowledgeViewHref } from '@/lib/knowledge/knowledgeChipRoute';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RunDeltaHistory, summaryKey } from '@builderforce/knowledge-graph-view';
-import type { RunDelta } from '@builderforce/run-delta';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta';
 import { useFormat } from '@/i18n/useFormat';
 import { getRunDeltas, isRunDeltaUnavailable, listProjectRunDeltas, type RunDeltaSummary } from '@/lib/runDeltasApi';
 import { useRunDeltaLabels } from '@/lib/knowledge/runDeltaLabels';

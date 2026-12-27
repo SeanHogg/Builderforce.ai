@@ -10,7 +10,11 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["node"],
+    "resolveJsonModule": true,
     "paths": {
+      "@builderforce/code/cache": ["../code/src/cache/index.ts"],
+      "@builderforce/agent-tools/commit-intent": ["./src/knowledge/dossier/algorithms/commitIntent.ts"],
+      "@builderforce/agent-tools/sampling": ["./src/sampling.ts"],
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/code/schedule": ["../code/src/schedule/index.ts"],
       "@builderforce/code/chunk": ["../code/src/chunk/index.ts"],

@@ -9,6 +9,8 @@
  * `/scan-fix` writes through the runtime's shell, which saves the files ESLint changed back to the store (and tells the
  * editor), then rechecks read-only so "cleared" is measured, not assumed.
  */
+import { runScanAction } from '@builderforce/agent-tools/prefetch';
+import { storeScanSource } from './storeScanSource';
 import type { ComposerCommandExecutor } from '@seanhogg/builderforce-brain-embedded';
 import { coverageSummaryLines, isEslintConfigPath, LINT_TIMEOUT_MS, lintProjectsLines, SCAN_FORMATTER_SOURCE } from '@builderforce/composer-commands';
 import type { ShellCapability } from '@builderforce/agent-tools';
@@ -78,12 +80,20 @@ async function runtimeShell(store: WorkspaceFileStore): Promise<ShellCapability>
 
 export function workspaceScanExecutor({ store, name, text, fix, shell }: WorkspaceScanDeps): ComposerCommandExecutor {
   const key = `${store.kind}:${String(store.id)}`;
-  return async (_args, context) => {
+  return async (args, context) => {
     if (active.has(key)) return { kind: 'text', tone: 'error', lines: [text.busy] };
     active.add(key);
     // The dispatch's signal: aborted when the surface unmounts (the command row has no cancel control).
     const stop = context?.signal;
     try {
+      const findings: string[] = [];
+      if (!fix) {
+        const result = await runScanAction(args, storeScanSource(store), stop);
+        if (Object.keys(args).length || !result.data?.ok) {
+          return { kind: 'text', tone: result.data?.ok ? 'info' : 'error', lines: result.text.split('\n') };
+        }
+        if (result.data.total || result.data.truncated) findings.push(...result.text.split('\n'));
+      }
       const entries = (await store.list()).filter((entry) => entry.type !== 'directory');
       const paths = entries.map((entry) => entry.path);
       const projects = eslintProjects(paths);
@@ -105,7 +115,7 @@ export function workspaceScanExecutor({ store, name, text, fix, shell }: Workspa
       return {
         kind: 'text',
         tone: 'info',
-        lines: [...linted.lines, text.unavailable(text.visualizerDesktop), ...coverage],
+        lines: [...findings, ...linted.lines, text.unavailable(text.visualizerDesktop), ...coverage],
         ...(linted.offerFix ? { actions: [{ label: text.fixAction, command: '/scan-fix' }] } : {}),
       };
     } finally {

@@ -9,6 +9,8 @@
  * Pure: every tool runs through the host's `CapabilityProvider` (its shell and repo).
  */
 
+import { scanRunner } from './scan.js';
+export { SCAN_ROW, scanRunner, runScanAction } from './scan.js';
 import { typecheckWithTsc, depsAudit, lintCheck, secretsScan, testsRelated } from './checkExecutors.js';
 import { codePackExecutors } from './codePackExecutors.js';
 import type { PrefetchExecHost, PrefetchRunner } from './contract.js';
@@ -44,6 +46,7 @@ export { typecheckWithTsc };
 /** One executor per {@link SHARED_PREFETCH_ROWS} row, run through `host`. */
 export function sharedPrefetchExecutors(host: PrefetchExecHost): Record<string, PrefetchRunner> {
     return {
+        scan: scanRunner(() => host.caps.repoRead),
         [DIAG_TYPECHECK]: typecheckWithTsc(host),
         'lint.check': lintCheck(host),
         'deps.audit': depsAudit(host),
@@ -53,3 +56,5 @@ export function sharedPrefetchExecutors(host: PrefetchExecHost): Record<string, 
         ...writeExecutors(host),
     };
 }
+
+export type { ScanSource } from '../scan/tool.js';

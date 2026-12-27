@@ -1,7 +1,7 @@
 /**
  * Naturalness at run end on this device (PRD 41 §D6): after the WHOLE run delta has settled (`atRunEnd.ts`, never inside
  * the delta's budget), each repository's changed lines are scored against the repository's own unchanged code
- * (`@builderforce/run-delta/predict` `naturalnessCollector`) and the result is stored as the run's device-only prediction row
+ * (`@builderforce/agent-tools/run-delta/predict` `naturalnessCollector`) and the result is stored as the run's device-only prediction row
  * (`runDeltaPredictions.ts`), which the card's Predicted line reads as "≈ N unusual lines".
  *
  * Best-effort and advisory (§D0): it never fails, delays or holds the run, and it feeds no verdict. A failure is logged.
@@ -25,7 +25,7 @@ import { strideSample } from "@builderforce/agent-tools/sampling";
 import type { LocalFirstStore } from "@builderforce/local-first";
 import {
   naturalnessCollector, naturalnessLanguageOf, type NaturalnessCollector, type NaturalnessResult,
-} from "@builderforce/run-delta/predict";
+} from "@builderforce/agent-tools/run-delta/predict";
 import { isBinaryBytes } from "@seanhogg/builderforce-memory/knowledge";
 import { yieldToEventLoop } from "../localFirst/localFirstEventLoop";
 import type { LocalChangeSetValue } from "../run/runChangeSets";

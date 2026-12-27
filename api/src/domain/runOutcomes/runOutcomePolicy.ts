@@ -8,7 +8,7 @@
 
 /**
  * Whether `incoming` replaces `existing` — THE rule shared with the device record
- * (`@builderforce/run-delta/predict` `labelSupersedes`), re-exported so the server and the
+ * (`@builderforce/agent-tools/run-delta/predict` `labelSupersedes`), re-exported so the server and the
  * device can never disagree:
  *
  *   1. No row yet ⇒ write it.
@@ -20,8 +20,8 @@
  *      closing a censored-true one wins, but the writer carries the stored event over
  *      (`runOutcomeStore.carryStoredEvent`).
  */
-export { labelSupersedes, type LabelPrecedence } from '@builderforce/run-delta/predict';
-import type { LabelPrecedence } from '@builderforce/run-delta/predict';
+export { labelSupersedes, type LabelPrecedence } from '@builderforce/agent-tools/run-delta/predict';
+import type { LabelPrecedence } from '@builderforce/agent-tools/run-delta/predict';
 
 /**
  * A stored or parsed label row (Date times, null for absent) as what {@link labelSupersedes}

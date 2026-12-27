@@ -11,7 +11,7 @@
  * than widening the page at 360 px. Props only.
  */
 
-import type { RunDeltaSummary } from '@builderforce/run-delta';
+import type { RunDeltaSummary } from '@builderforce/agent-tools/run-delta';
 import { cssVar } from '../../scene/themeColors';
 import { TYPE } from '../../surface/ui/type';
 import { fillTemplate } from '../../template';

@@ -14,7 +14,7 @@ vi.mock("./folderWorkingSet", () => ({
   workingSetStatus: async () => "clean",
 }));
 
-import type { RunDelta, RunDeltaCardPayload } from "@builderforce/run-delta";
+import type { RunDelta, RunDeltaCardPayload } from "@builderforce/agent-tools/run-delta";
 import { droppedOverrides } from "./droppedOverrides";
 import { createRunDeltaProgress, lastReplySince } from "./runDeltaProgress";
 import { cardOf, redactDropped, type StoredRunDelta } from "./runDeltaRecords";

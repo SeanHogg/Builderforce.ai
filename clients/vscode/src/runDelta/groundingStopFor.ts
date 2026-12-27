@@ -1,5 +1,5 @@
 /**
- * One top-level run's GROUNDING stop hook (`@builderforce/run-delta` `createGroundingStop`), bound to the editor: every file,
+ * One top-level run's GROUNDING stop hook (`@builderforce/agent-tools/run-delta` `createGroundingStop`), bound to the editor: every file,
  * file:line and `symbol` the run's final answer cites is resolved against the workspace at `root`, and an answer citing what
  * does not exist gets one repair turn. The answer is model output, so every cited path goes through the root containment check.
  */
@@ -7,7 +7,7 @@
 import { readFile, stat } from "node:fs/promises";
 import * as path from "node:path";
 import { resolveInsideRoot } from "@builderforce/agent-tools/node-path";
-import { createGroundingStop, type GroundingSources } from "@builderforce/run-delta";
+import { createGroundingStop, type GroundingSources } from "@builderforce/agent-tools/run-delta";
 import type { RunStopHook } from "@seanhogg/builderforce-brain-embedded";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";

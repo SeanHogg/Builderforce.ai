@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Capability } from "@builderforce/agent-tools";
-import { orchestrationMs } from "@builderforce/run-delta";
+import { orchestrationMs } from "@builderforce/agent-tools/run-delta";
 import { openRun, type ModelCompletion, type RunOutcomeRow, type RunPorts, type WorkflowMetric } from "../../src/index.js";
 import { WORKFLOW_OPERATION_DEFS, workflowOperationScopes } from "../../src/telemetry/workflowRegistry.js";
 import { schemas, TEST_POLICY, TEST_TASK } from "../support/policyContext.js";

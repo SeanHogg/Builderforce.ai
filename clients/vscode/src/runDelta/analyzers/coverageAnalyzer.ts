@@ -12,7 +12,7 @@
 import * as path from "node:path";
 import { istanbulLineHits, lcovLineHits } from "@builderforce/agent-tools/knowledge";
 import type { AnalyzerExec, AnalyzerSide, DeltaAnalyzer } from "@builderforce/agent-tools";
-import { diffCoverageMetric, type DiffCoverageFile } from "@builderforce/run-delta";
+import { diffCoverageMetric, type DiffCoverageFile } from "@builderforce/agent-tools/run-delta";
 
 export const COVERAGE_TOOL = "coverage";
 /** The adapter's own version (C9): the measurement is ours, not a tool's. */

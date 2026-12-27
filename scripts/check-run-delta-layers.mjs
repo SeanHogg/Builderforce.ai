@@ -2,11 +2,11 @@
 /**
  * Run-delta layering guard (PRD 41 §D0, WS15): measured decides, predicted advises.
  *
- * Fails when any non-test file under `packages/run-delta/src/{engine,rules,verdict}/**`
- * reaches `packages/run-delta/src/predict/**` — by a relative import, through any chain of
+ * Fails when any non-test file under `packages/agent-tools/src/run-delta/{engine,rules,verdict}/**`
+ * reaches `packages/agent-tools/src/run-delta/predict/**` — by a relative import, through any chain of
  * the package's own files (a barrel re-exporting `predict/` counts), through the package's
- * own bare name (`@builderforce/run-delta`, resolved by its `exports`), or by naming
- * `@builderforce/run-delta/predict`. Type-only imports count too: a verdict that can see a
+ * own bare name (`@builderforce/agent-tools/run-delta`, resolved by its `exports`), or by naming
+ * `@builderforce/agent-tools/run-delta/predict`. Type-only imports count too: a verdict that can see a
  * prediction's type is one refactor away from reading its value.
  *
  * The rule itself lives in scripts/lib/runDeltaLayers.mjs (pinned by its test); imports are
@@ -18,11 +18,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectModuleSources, loadParser, parseModuleSpecifiers, resolveRelativeFile, toPosix } from './lib/moduleImports.mjs';
-import { PACKAGE_NAME, RUN_DELTA_SRC, findLayerViolations } from './lib/runDeltaLayers.mjs';
+import { RUN_DELTA_SRC, findLayerViolations } from './lib/runDeltaLayers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const srcDir = path.join(root, ...RUN_DELTA_SRC.split('/'));
-const pkgDir = path.dirname(srcDir);
+const pkgDir = path.dirname(path.dirname(srcDir));
 
 if (!existsSync(srcDir)) {
   console.error(`check:run-delta-layers: ${RUN_DELTA_SRC} does not exist — the guard has nothing to hold, which is a failure, not a pass.`);
@@ -37,7 +37,7 @@ function selfExports() {
   for (const [subpath, target] of Object.entries(pkg.exports ?? {})) {
     const file = typeof target === 'string' ? target : target?.import ?? target?.default ?? target?.types;
     if (typeof file !== 'string') continue;
-    out.set(subpath === '.' ? PACKAGE_NAME : `${PACKAGE_NAME}/${subpath.replace(/^\.\//, '')}`, path.resolve(pkgDir, file));
+    out.set(subpath === '.' ? '@builderforce/agent-tools' : `@builderforce/agent-tools/${subpath.replace(/^\.\//, '')}`, path.resolve(pkgDir, file));
   }
   return out;
 }

@@ -15,7 +15,7 @@ vi.mock("./folderWorkingSet", () => ({
 }));
 
 import { createMemoryLocalFirstStore, scanByIndex } from "@builderforce/local-first";
-import type { DynamicCheckOutcome } from "@builderforce/run-delta/predict";
+import type { DynamicCheckOutcome } from "@builderforce/agent-tools/run-delta/predict";
 import { sanitizeProductEvent } from "../telemetry/productEventChannel";
 import {
   MAX_SCHEDULE_ROWS, readScheduleHistory, recordScheduleOutcomes, scheduleEvent, scheduleRowId, schedulerFor,

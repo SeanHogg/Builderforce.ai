@@ -6,7 +6,7 @@
  * Every failure is reported through `onError`.
  */
 
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import { keepDuplicates, type AnalyzeTier } from "./analyzers/duplicatesPort";
 import { failedTier, measureL3 } from "./analyzers/l3Phase";
 import type { PreparedDelta } from "./preparedPorts";

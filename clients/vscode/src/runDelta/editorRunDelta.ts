@@ -9,7 +9,7 @@
  */
 
 import type { LocalFirstStore } from "@builderforce/local-first";
-import type { RunDeltaCardPayload, RunDeltaSummary } from "@builderforce/run-delta";
+import type { RunDeltaCardPayload, RunDeltaSummary } from "@builderforce/agent-tools/run-delta";
 import { getRunSnapshot } from "@seanhogg/builderforce-brain-embedded";
 import type * as vscode from "vscode";
 import type { RunHostMessage, RunSink } from "../brain/brainRunHostProtocol";
@@ -30,7 +30,7 @@ import { withHolds } from "./runHoldState";
 import type { RunEndDeps } from "./atRunEnd";
 import { readCardPredictions, withPredicted, type PredictedCard } from "./runDeltaPredictions";
 import type { StoredRunDelta } from "./runDeltaRecords";
-import type { Prediction } from "@builderforce/run-delta/predict";
+import type { Prediction } from "@builderforce/agent-tools/run-delta/predict";
 import { messageOf } from "../shared/messageOf";
 import { hostCodeSizeAtRun } from "./codeSizeHost";
 import { withCodeSize } from "./codeSizeCard";

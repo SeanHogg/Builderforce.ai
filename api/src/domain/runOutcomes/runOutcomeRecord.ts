@@ -16,7 +16,7 @@
 import {
   FEATURE_IDS_BY_SCHEMA, featureDigest, isRunOutcomeRecordValue, LABELLER_VERSION, RUN_FEATURES_SCHEMA_VERSION,
   type RunLabelKind,
-} from '@builderforce/run-delta/predict';
+} from '@builderforce/agent-tools/run-delta/predict';
 import { isReservedClientRunId } from '../execution/cloudRunId';
 
 export const RUN_ID_MAX = 128;

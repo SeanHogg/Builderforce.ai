@@ -20,6 +20,7 @@
  * contract.
  */
 import { spawn } from 'node:child_process';
+import { registerGuards, guardReport } from '../packages/agent-tools/src/scan/node/index.mjs';
 import { availableParallelism, totalmem } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -32,12 +33,14 @@ if (!manifestArg) {
 
 const manifestPath = resolve(process.cwd(), manifestArg);
 const manifestDir = dirname(manifestPath);
-const { default: GUARDS } = await import(pathToFileURL(manifestPath).href);
+const { default: manifest } = await import(pathToFileURL(manifestPath).href);
 
-if (!Array.isArray(GUARDS) || GUARDS.length === 0) {
+if (!Array.isArray(manifest) || manifest.length === 0) {
   process.stderr.write(`run-checks: ${manifestArg} did not default-export a non-empty array\n`);
   process.exit(2);
 }
+
+const GUARDS = registerGuards(manifest);
 
 // Each guard is a node process that reads the whole source tree, so the ceiling is
 // memory and disk, not CPU. Leave a core for the parent and cap the rest.
@@ -62,7 +65,7 @@ const LIMIT = Math.max(2, Math.min(8, availableParallelism() - 1));
 const HEAP_MB = Math.min(8192, Math.max(4096, Math.floor(totalmem() / 2 / 1024 / 1024)));
 const HEAP_ARGS = process.env.NODE_OPTIONS ? [] : [`--max-old-space-size=${HEAP_MB}`];
 
-function runGuard([name, file, ...args]) {
+function runGuard({ id: name, file, args }) {
   return new Promise((done) => {
     const startedAt = Date.now();
     const child = spawn(process.execPath, [...HEAP_ARGS, resolve(manifestDir, file), ...args], {
@@ -86,14 +89,13 @@ async function worker() {
 const startedAt = Date.now();
 await Promise.all(Array.from({ length: Math.min(LIMIT, GUARDS.length) }, worker));
 
-const failed = results.filter((r) => r.code !== 0);
+
 // Report in declaration order so the output is stable run to run, not completion-ordered.
-const order = new Map(GUARDS.map(([name], i) => [name, i]));
+const order = new Map(GUARDS.map(({ id }, i) => [id, i]));
 results.sort((a, b) => order.get(a.name) - order.get(b.name));
 
-for (const r of failed) {
-  process.stdout.write(`\n${'='.repeat(70)}\n✗ ${r.name}\n${'='.repeat(70)}\n${r.output.trim()}\n`);
-}
+const { failed, report } = guardReport(results);
+process.stdout.write(report);
 
 const slowest = [...results].sort((a, b) => b.ms - a.ms).slice(0, 3);
 process.stdout.write(

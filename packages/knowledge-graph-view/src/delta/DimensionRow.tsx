@@ -4,7 +4,7 @@
  * `not_comparable` row always shows WHY, since a missing measurement is never zero findings.
  */
 
-import type { DeltaFinding, DimensionResult } from '@builderforce/run-delta/contract';
+import type { DeltaFinding, DimensionResult } from '@builderforce/agent-tools/run-delta/contract';
 import { cssVar } from '../scene/themeColors';
 import { TYPE } from '../surface/ui/type';
 import { fillTemplate } from '../template';

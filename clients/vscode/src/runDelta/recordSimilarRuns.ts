@@ -1,7 +1,7 @@
 import { scanByIndex, type LocalFirstStore } from "@builderforce/local-first";
 import {
   isRunOutcomeRecordValue, similarRuns, type RunOutcomeLabel, type RunOutcomeRecordValue,
-} from "@builderforce/run-delta/predict";
+} from "@builderforce/agent-tools/run-delta/predict";
 import { isRunOutcomeInScope, RUN_OUTCOMES_BY_REPOSITORY, runOutcomeId } from "../runOutcomes/runOutcomeRecords";
 import { changeSetRepoKey, runChangeSetRepoKey } from "../run/changeSetRecords";
 import { sha, type RunDeltaRecordValue } from "./runDeltaRecords";

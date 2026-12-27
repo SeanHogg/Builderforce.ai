@@ -23,7 +23,7 @@
 
 import { stringList as textArray } from '@builderforce/creation-canvas-contract';
 import { and, desc, eq, gte, isNotNull, lt, or, sql, type SQL } from 'drizzle-orm';
-import { finalizeCensored, labelCiRedAfterMerge, labelReviewRejected, type RunOutcomeLabel } from '@builderforce/run-delta/predict';
+import { finalizeCensored, labelCiRedAfterMerge, labelReviewRejected, type RunOutcomeLabel } from '@builderforce/agent-tools/run-delta/predict';
 import type { Db } from '../../infrastructure/database/connection';
 import { DAY_MS } from '../../domain/shared/time';
 import { eachRow } from '../operations/eachRow';

@@ -4,7 +4,7 @@
  * consistency finding, no budget and no gate, and it is not part of any fingerprint. Pure.
  */
 
-import type { StandardsLedgerRow } from "@builderforce/run-delta";
+import type { StandardsLedgerRow } from "@builderforce/agent-tools/run-delta";
 import type { BenchRun } from "./contract.js";
 
 /** A cell's failed standards: how many, and which (first-seen order). */

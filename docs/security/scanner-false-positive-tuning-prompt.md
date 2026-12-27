@@ -19,7 +19,7 @@ stop firing while real vulnerabilities still fire. Every change needs a positive
 - Do not run SAST / behaviour / signature rules on files that DEFINE detection rules: paths matching
   `/(^|\/)(rules?|signatures?|registry)(\/.*)?\.(ts|js)$/` AND inside a package whose name contains
   `shield`, `delta`, `scanner` or `lint` (e.g. `packages/code-shield/src/signatures.ts`, `packages/code-shield/src/rules/behaviorRules.ts`,
-  `packages/run-delta/src/registry/defaults.ts`). A `rules/` folder in any other package is still scanned.
+  `packages/agent-tools/src/run-delta/registry/defaults.ts`). A `rules/` folder in any other package is still scanned.
 - Ignore a match that sits entirely inside a string literal or regex literal, e.g. `'eval('`,
   `'new Function('`, `'.innerHTML='`, `String.raw\`createHash\(...\)\``. Mask the contents of
   comments, regex literals and plain quoted strings before matching code-execution, HTML and SQL

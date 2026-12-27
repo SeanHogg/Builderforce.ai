@@ -2,7 +2,7 @@
 /** The run delta history and trend (PRD 41 §C11.3): newest-first rows, localized words, a verdict matrix whose cells carry shape and name, the blast line, and the empty / error / too-few states. */
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, within } from '@testing-library/react';
-import type { RunDeltaSummary } from '@builderforce/run-delta';
+import type { RunDeltaSummary } from '@builderforce/agent-tools/run-delta';
 import { DEFAULT_RUN_DELTA_LABELS } from '../labels';
 import { DEFAULT_RUN_DELTA_HISTORY_LABELS, runDeltaHistoryLabels } from './historyLabels';
 import { newestFirst, trendModel } from './historyModel';
@@ -11,7 +11,7 @@ import { DeltaTrend } from './DeltaTrend';
 import { RunDeltaHistory } from './RunDeltaHistory';
 import { footerPanel } from './footerPanel';
 import { RunDeltaPanel } from '../RunDeltaPanel';
-import type { RunDelta } from '@builderforce/run-delta/contract';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta/contract';
 
 const L = DEFAULT_RUN_DELTA_LABELS;
 const H = DEFAULT_RUN_DELTA_HISTORY_LABELS;

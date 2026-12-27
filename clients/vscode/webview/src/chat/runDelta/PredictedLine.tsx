@@ -7,7 +7,7 @@
  */
 
 import { useEffect, type ReactNode } from 'react';
-import type { Prediction } from '@builderforce/run-delta/predict';
+import type { Prediction } from '@builderforce/agent-tools/run-delta/predict';
 import { PredictedBlock, type RunDeltaLabels } from '@builderforce/knowledge-graph-view/delta';
 import { request } from '../../bridge/vscodeBridge';
 

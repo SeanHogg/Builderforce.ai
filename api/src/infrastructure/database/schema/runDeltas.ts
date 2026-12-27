@@ -5,7 +5,7 @@
  * `application/runDelta/runDeltaReads` (`GET /api/projects/:projectId/run-deltas`, `GET /api/run-deltas/:runId`).
  *
  * 3NF, migration 1344. A delta is identified by (tenant, run id, repo key): `run_id` is the shared run-id
- * space (`@builderforce/run-delta/run-ids`) and `repo_key` the client's per-run repository key; `repository`
+ * space (`@builderforce/agent-tools/run-delta/run-ids`) and `repo_key` the client's per-run repository key; `repository`
  * is the synced repository identity (remote URL, else `local:<hash>`), never a local path. Dimensions are
  * ROWS because they are registry data (principle 5): a new dimension is a row, never a migration. The
  * introduced/resolved counts a list shows are sums over those rows, not stored twice. The full delta

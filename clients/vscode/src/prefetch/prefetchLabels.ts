@@ -16,6 +16,7 @@ export const prefetchLabels = webviewLabels({
   "prefetch.action.diag.typecheck": "Type check",
   "prefetch.action.lint.check": "Lint check",
   "prefetch.action.lint.fix": "Lint auto-fix",
+  "prefetch.action.scan": "Scan workspace",
   "prefetch.action.dup.check": "Duplicate code",
   "prefetch.action.deps.cycles": "Import cycles",
   "prefetch.action.deadcode.check": "Unused code",

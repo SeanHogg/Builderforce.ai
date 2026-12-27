@@ -54,7 +54,7 @@ function findOnPathRipgrep(): Promise<string | null> {
 /** The file-only capability set an on-prem disk surface backs (repo read/search/write/
  *  edit/delete). Kept as its own export for callers that want JUST the file tools. */
 export const NODE_FILE_SURFACE_CAPS: ReadonlySet<Capability> = new Set<Capability>([
-  "repo.read",
+  "source.compare", "repo.read",
   "repo.search",
   "repo.symbols",
   "repo.write",

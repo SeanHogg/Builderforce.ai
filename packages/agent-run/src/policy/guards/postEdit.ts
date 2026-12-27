@@ -18,7 +18,7 @@
  */
 
 import { editedFilesOf } from "@builderforce/code/edit";
-import { fileFindings } from "@builderforce/run-delta";
+import { fileFindings } from "@builderforce/agent-tools/run-delta";
 import { failedCheckNote, withAdvisory } from "@builderforce/run-guards";
 import {
   checkFileContent,

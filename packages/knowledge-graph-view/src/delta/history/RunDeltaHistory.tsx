@@ -8,7 +8,7 @@
  * keeps them and puts the message and its retry where the "show older" button was.
  */
 
-import type { RunDeltaSummary } from '@builderforce/run-delta';
+import type { RunDeltaSummary } from '@builderforce/agent-tools/run-delta';
 import { cssVar } from '../../scene/themeColors';
 import { card, quietButton } from '../../styles';
 import { TYPE } from '../../surface/ui/type';

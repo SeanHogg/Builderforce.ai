@@ -27,7 +27,7 @@
  * pins expire after the retention (`sweepPreimages`).
  */
 
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import type { EntityDestination, LocalFirstStore } from "@builderforce/local-first";
 import { normalizePath } from "../git/gitChangeModel";
 import { prepareRepoDelta, type PreparedBaseline } from "./prepareRepoDelta";

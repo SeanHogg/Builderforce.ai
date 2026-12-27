@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { AnalyzerRunFinding, AnalyzerRunMetric, AnalyzerRunResult } from "@builderforce/agent-tools";
-import type { AnalyzerFinding, AnalyzerMetric, AnalyzerResult } from "@builderforce/run-delta";
+import type { AnalyzerFinding, AnalyzerMetric, AnalyzerResult } from "@builderforce/agent-tools/run-delta";
 
 /** Compiles only when `F` is assignable to `T`. */
 const assignable = <T>() => <F extends T>(value?: F): F | undefined => value;

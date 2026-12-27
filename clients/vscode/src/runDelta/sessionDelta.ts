@@ -1,6 +1,6 @@
 /**
  * "What did MY session make worse?" (PRD 41, the run delta engine over a SESSION): the delta of a repository's working tree
- * versus a baseline, projected to the findings the session introduced in the files it touched (`@builderforce/run-delta`
+ * versus a baseline, projected to the findings the session introduced in the files it touched (`@builderforce/agent-tools/run-delta`
  * `sessionReport`). The baseline is a git ref (default HEAD) or a run's own captured baseline (dirty-at-start files compare
  * against their pre-image).
  *
@@ -12,7 +12,7 @@
  */
 
 import { resolve } from "node:path";
-import { sessionReport, type ConsolidationIntent, type SessionDeltaReport } from "@builderforce/run-delta";
+import { sessionReport, type ConsolidationIntent, type SessionDeltaReport } from "@builderforce/agent-tools/run-delta";
 import { hostLog } from "../host/hostLog";
 import { gitLine, type ChangeSetRepoBaseline } from "../run/runChangeBaseline";
 import { computeInWorker } from "./deltaWorkerHost";

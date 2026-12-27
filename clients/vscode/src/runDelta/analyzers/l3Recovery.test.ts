@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryLocalFirstStore, newLocalRecord, type LocalFirstStore } from "@builderforce/local-first";
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import type { RunDeltaRecordValue } from "../runDeltaRecords";
 import { settleInterruptedDeltas } from "./l3Recovery";
 

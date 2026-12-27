@@ -82,6 +82,7 @@ export { PerformanceMeter } from "./performanceMeter.js";
 export { compareSource, supportsPerformancePath } from "./sourcePerformance.js";
 export type { SourceTreeParse } from "./treePerformance.js";
 export { analyzePerformance, measurePerformance, type PerformanceCounters } from './performance.js';
+export { analyzeRunDeltaTool, type RunDeltaPort } from './analyzeRunDeltaTool.js';
 export { analyzeRunEfficiencyTool, type RunEfficiencyPort } from './analyzeRunEfficiencyTool.js';
 // The code pack for memory's knowledge graph (PRD 38); also the `./knowledge` subpath.
 export * from './knowledge/index.js';
@@ -124,3 +125,5 @@ export { parseJsonRecord } from "./jsonRecord.js";
 // THE blocked-rename retry policy (pure; the caller injects the rename): the bfi host's part files and the
 // editor's local-first `renameDurably` both retry through it.
 export { retryBlockedRename, type RenameRetry } from "./renameRetry.js";
+
+export { scanTool } from './scan/tool.js';

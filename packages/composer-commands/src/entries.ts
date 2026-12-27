@@ -149,9 +149,18 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
       example: environments[0] ? `/launch ${environments[0].value}` : "/launch",
       availability: availabilityOf(LAUNCH_COMMAND_ID, launchAvailability),
     },
-    ...[SCAN_COMMAND_ID, SCAN_FIX_COMMAND_ID].map((id) => ({
-      id, syntax: `/${id}`, args: [], example: `/${id}`, availability: availabilityOf(id, availability),
-    })),
+    {
+      id: SCAN_COMMAND_ID,
+      syntax: "/scan [--scope scope] [--rules ids] [--paths paths]",
+      args: [],
+      flags: [{ name: "scope" }, { name: "rules", multiple: true }, { name: "paths", multiple: true }],
+      example: "/scan --rules sync-io --paths src",
+      availability: availabilityOf(SCAN_COMMAND_ID, availability),
+    },
+    {
+      id: SCAN_FIX_COMMAND_ID, syntax: "/scan-fix", args: [], example: "/scan-fix",
+      availability: availabilityOf(SCAN_FIX_COMMAND_ID, availability),
+    },
     {
       id: LOC_COMMAND_ID,
       syntax: "/loc [path]",

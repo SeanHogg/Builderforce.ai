@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
-import { freezeRunFeatures, type RunOutcomeLabel } from "@builderforce/run-delta/predict";
+import { freezeRunFeatures, type RunOutcomeLabel } from "@builderforce/agent-tools/run-delta/predict";
 
 import { matchCommit } from "./commitAttribution";
 import { needsGitLabels } from "./localLabels";

@@ -8,7 +8,6 @@ on:
       - 'pnpm-lock.yaml'
       - 'packages/agent-tools/**'
       - 'packages/code/**'
-      - 'packages/run-delta/**'
       - 'scripts/sourcePackages.mjs'
   push:
     branches: [main]
@@ -18,7 +17,6 @@ on:
       - 'pnpm-lock.yaml'
       - 'packages/agent-tools/**'
       - 'packages/code/**'
-      - 'packages/run-delta/**'
       - 'scripts/sourcePackages.mjs'
   workflow_dispatch:
 
@@ -46,7 +44,7 @@ jobs:
         uses: ./.github/actions/pnpm-install
         with:
           ignore-scripts: 'true'
-          filters: clients/vscode packages/code packages/run-delta packages/builderforce-mcp
+          filters: clients/vscode packages/code packages/agent-tools packages/builderforce-mcp
       # vitest's globalSetup (`--check`) fails on a linked dist with no `.build-inputs` stamp (gitignored, absent on a
       # fresh checkout). The Brain dist comes from the cache; every other stale local dist is built and stamped.
       - uses: ./.github/actions/prepare-brain
@@ -60,10 +58,10 @@ jobs:
           FACT_INDEX_ORACLE_OUTPUT: ${{ runner.temp }}/facts.json
         run: pnpm exec vitest run src/knowledge/factIndex.oracle.test.ts --maxWorkers=1
       - name: Compute a delta digest and prediction without external services
-        working-directory: packages/run-delta
+        working-directory: packages/agent-tools
         env:
           RUN_DELTA_ORACLE_OUTPUT: ${{ runner.temp }}/delta.json
-        run: pnpm exec vitest run src/testing/reproducibility.test.ts --maxWorkers=1
+        run: pnpm exec vitest run src/run-delta/testing/reproducibility.test.ts --maxWorkers=1
       - uses: actions/upload-artifact@v4
         with:
           name: run-delta-oracle-${{ matrix.os }}

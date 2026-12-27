@@ -2,7 +2,7 @@
 /** The L3 analyzers a phase-1 delta still waits on (PRD 41 §6): "<tool> — measuring…" on the card and in the panel, localized; gone when final. */
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
-import type { RunDelta } from '@builderforce/run-delta/contract';
+import type { RunDelta } from '@builderforce/agent-tools/run-delta/contract';
 import { RunDeltaCard } from './RunDeltaCard';
 import { RunDeltaPanel } from './RunDeltaPanel';
 import { DEFAULT_RUN_DELTA_LABELS, runDeltaLabels } from './labels';

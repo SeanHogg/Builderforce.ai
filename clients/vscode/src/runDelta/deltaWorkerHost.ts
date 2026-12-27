@@ -9,7 +9,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import { assembleBounded, PartsReceiver } from "../workers/boundedTransfer";
 import { RUN_DELTA_ARRAYS, type DeltaWorkerReply } from "./deltaWorkerProtocol";
 import { computePrepared, type PreparedDelta } from "./preparedPorts";

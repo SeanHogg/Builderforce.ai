@@ -2,7 +2,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_REGISTRIES, DELTA_CONFIG_PATH } from "@builderforce/run-delta";
+import { DEFAULT_REGISTRIES, DELTA_CONFIG_PATH } from "@builderforce/agent-tools/run-delta";
 import { fingerprintFile } from "../run/runChangeBaseline";
 import { beforeOverrides, prepareRepoDelta, registriesOf } from "./prepareRepoDelta";
 import type { RepoHostSources } from "./deltaHostSources";

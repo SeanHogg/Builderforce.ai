@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useFormatter } from 'use-intl';
-import type { RunDeltaSummary } from '@builderforce/run-delta';
+import type { RunDeltaSummary } from '@builderforce/agent-tools/run-delta';
 import type { RunDeltaLabels } from '@builderforce/knowledge-graph-view/delta';
 import { RunDeltaHistory } from '@builderforce/knowledge-graph-view/delta/history';
 import { request } from '../../bridge/vscodeBridge';

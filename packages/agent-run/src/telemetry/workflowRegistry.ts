@@ -7,7 +7,7 @@
  * more often than its `per` allows is `efficiency.cardinality-exceeded`, and an operation missing here is
  * `efficiency.undeclared-operation`. IDs are diagnostic protocol fields, not UI copy.
  */
-import type { OperationScope, OperationScopes } from '@builderforce/run-delta';
+import type { OperationScope, OperationScopes } from '@builderforce/agent-tools/run-delta';
 
 interface StageDef { readonly per: OperationScope }
 interface OperationDef { readonly stage: WorkflowStage; readonly per: OperationScope; readonly model?: true }

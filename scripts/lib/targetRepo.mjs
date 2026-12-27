@@ -1,6 +1,6 @@
 /**
  * The repository a measuring script reads, which may not be the one it lives in (`--repo <path>`): git, `--base`, listing and
- * reading all go to the TARGET, while the tools (tsx, run-delta's tsconfig, oxc, tree-sitter) still load from the script's own
+ * reading all go to the TARGET, while the tools (tsx, the agent-tools tsconfig, oxc, tree-sitter) still load from the script's own
  * repository. A relative `--repo` is resolved against the directory the user ran the command in, captured before
  * `rerunWithTsx` moves the process to `packages/code`.
  */

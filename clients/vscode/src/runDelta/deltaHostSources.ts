@@ -4,7 +4,7 @@
  * (`prepareRepoDelta.ts`) and the session delta (`sessionDelta.ts`) depend on the seams and not on run finalization.
  */
 
-import type { ConsolidationIntent } from "@builderforce/run-delta";
+import type { ConsolidationIntent } from "@builderforce/agent-tools/run-delta";
 import type { PreparedAnalyzers } from "./analyzers/repoAnalyzers";
 import type { RepoGit } from "./gitSide";
 import type { PreparedDelta } from "./preparedPorts";

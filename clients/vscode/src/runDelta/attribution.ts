@@ -19,7 +19,7 @@
 import * as path from "node:path";
 import { isPathInside, toPosixRel } from "@builderforce/agent-tools/node-path";
 import { scanByIndex, type LocalFirstStore } from "@builderforce/local-first";
-import type { ChangedFileInput } from "@builderforce/run-delta";
+import type { ChangedFileInput } from "@builderforce/agent-tools/run-delta";
 import { isoDay, OPEN_CHANGE_SET_LIFECYCLES, type ChangeSetLifecycleValue } from "../git/changeSetLifecycle";
 import { CHANGE_SETS_BY_REPOSITORY_DAY, changeSetDayKey, type LocalChangeSetValue } from "../run/changeSetRecords";
 

@@ -10,7 +10,7 @@
  *   --top   scan only `<root>/<dir>` (`.` = the root's own files); paths stay relative to --root. The `--all` children use it.
  *
  * Analyzers (reused through their public exports, never reimplemented; `./lib/scanCodebaseAnalyzers.mjs`):
- *   run-delta   `@builderforce/run-delta`'s rule registry + the duplicates analyzer (oxc for JS/TS, the tree-sitter
+ *   run-delta   `@builderforce/agent-tools/run-delta`'s rule registry + the duplicates analyzer (oxc for JS/TS, the tree-sitter
  *               `duplicateSyntaxPort` for every other language). The rules are delta-based, so the whole tree is fed as ADDED
  *               files (before = empty): every rule sees all code. Rules that compare two sides (a removed guard, fewer
  *               assertions, a breaking API...) cannot fire on an all-added tree and are listed as skipped.
@@ -23,6 +23,7 @@
  *
  * Output: `<out>/findings.json` (array of { analyzer, ruleId, severity, file, line, message, snippet }) and `<out>/summary.md`.
  * Package TypeScript source is loaded through tsx (`./lib/rerunWithTsx.mjs`), exactly as check-duplicate-implementations does.
+ * --baseline <file> fails on new finding keys. Add --update to record the current keys after a successful scan.
  * Exit 0 when the scan completed (findings are the product, not a failure); 1 when an analyzer could not be loaded or crashed.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -30,6 +31,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { rerunWithTsx } from './lib/rerunWithTsx.mjs';
+import { scanExit } from '../packages/agent-tools/src/scan/node/index.mjs';
 import { scanAll } from './lib/scanCodebaseAll.mjs';
 import { runCodeShield, runRunDelta } from './lib/scanCodebaseAnalyzers.mjs';
 import { KNOWLEDGE_SKIP_REASON, SKIPPED_KNOWLEDGE_RULES } from './lib/scanCodebaseRules.mjs';
@@ -37,7 +39,7 @@ import { renderSummary } from './lib/scanCodebaseSummary.mjs';
 import { textExtensions, walk } from './lib/scanCodebaseWalk.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-process.env.TSX_TSCONFIG_PATH ??= join(REPO, 'packages', 'run-delta', 'tsconfig.json');
+process.env.TSX_TSCONFIG_PATH ??= join(REPO, 'packages', 'agent-tools', 'tsconfig.json');
 process.env.SCAN_CWD ??= process.cwd(); // the re-run changes the working directory; relative --root/--out stay relative to the caller's
 rerunWithTsx(import.meta.url);
 
@@ -51,17 +53,21 @@ const { values } = parseArgs({
     all: { type: 'boolean', default: false },
     jobs: { type: 'string', default: '4' },
     top: { type: 'string' },
+    baseline: { type: 'string' },
+    update: { type: 'boolean', default: false },
   },
 });
 const ROOT = resolve(process.env.SCAN_CWD, values.root);
 const OUT = resolve(process.env.SCAN_CWD, values.out);
 const MAX_BYTES = Number(values['max-bytes']);
 const started = Date.now();
+const baseline = values.baseline && resolve(process.env.SCAN_CWD, values.baseline);
+if (values.update && !baseline) throw new Error('--update requires --baseline <path>');
 
 if (values.all) {
   await scanAll({
     script: fileURLToPath(import.meta.url), root: ROOT, out: OUT, profile: values.profile, maxBytes: MAX_BYTES, only: values.only,
-    jobs: values.jobs, started,
+    jobs: values.jobs, started, baseline, update: values.update,
   });
 }
 mkdirSync(OUT, { recursive: true });
@@ -104,4 +110,4 @@ writeFileSync(join(OUT, 'meta.json'), JSON.stringify({ filesScanned: texts.size,
 
 console.log(`scan-codebase: ${texts.size} files, ${findings.length} findings in ${seconds}s -> ${OUT}`);
 for (const a of analyzerStatus) console.log(`  ${a.analyzer}: ${a.status} (${a.detail})`);
-process.exit(analyzerStatus.some((a) => a.status !== 'ok') ? 1 : 0);
+process.exit(scanExit({ analyzerStatus, findings }, { baseline, update: values.update }));

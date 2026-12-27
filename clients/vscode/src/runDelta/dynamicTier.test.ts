@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AnalyzerExec, ExecResult } from "@builderforce/agent-tools";
-import { DEFAULT_REGISTRIES, type RunDelta, type SideFacts } from "@builderforce/run-delta";
+import { DEFAULT_REGISTRIES, type RunDelta, type SideFacts } from "@builderforce/agent-tools/run-delta";
 import type { MaterializedTree } from "./analyzers/beforeTree";
 import { MAX_REPO_DYNAMIC_MS, recomputeReserveMs, withDynamicTier, type DynamicTierDeps, type DynamicTierRun } from "./dynamicTier";
 

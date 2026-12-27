@@ -5,7 +5,7 @@ vi.mock("vscode", () => ({
   l10n: { t: (m: string) => m },
   EventEmitter: class { event = () => ({ dispose() {} }); fire() {} dispose() {} },
 }));
-import type { RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import { headSwitched, parseCatFileBatch, type RepoGit } from "./gitSide";
 import { confinedPath } from "./openCode";
 import { placeRepo, toKnowledgePath, toRepoPath } from "./repoPlacement";

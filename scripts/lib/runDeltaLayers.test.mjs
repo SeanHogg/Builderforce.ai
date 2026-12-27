@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findLayerViolations, isPredictSpecifier, isVerdictFile } from './runDeltaLayers.mjs';
 
-const S = 'packages/run-delta/src';
+const S = 'packages/agent-tools/src/run-delta';
 /** A fixture graph: [file, targets, specifiers?]. */
 const graphOf = (rows) => new Map(rows.map(([file, targets, specifiers = []]) => [`${S}/${file}`, {
   specifiers,
@@ -51,13 +51,13 @@ test('reaching predict/ through a barrel or a helper counts', () => {
 });
 
 test('naming the predict subpath by package name counts', () => {
-  const graph = graphOf([['rules/onlyAdded.ts', [], ['@builderforce/run-delta/predict']]]);
+  const graph = graphOf([['rules/onlyAdded.ts', [], ['@builderforce/agent-tools/run-delta/predict']]]);
   assert.deepEqual(findLayerViolations(graph), [
-    { file: `${S}/rules/onlyAdded.ts`, chain: [`${S}/rules/onlyAdded.ts`, '@builderforce/run-delta/predict'] },
+    { file: `${S}/rules/onlyAdded.ts`, chain: [`${S}/rules/onlyAdded.ts`, '@builderforce/agent-tools/run-delta/predict'] },
   ]);
-  assert.equal(isPredictSpecifier('@builderforce/run-delta/predict/model'), true);
-  assert.equal(isPredictSpecifier('@builderforce/run-delta/predictable'), false);
-  assert.equal(isPredictSpecifier('@builderforce/run-delta/contract'), false);
+  assert.equal(isPredictSpecifier('@builderforce/agent-tools/run-delta/predict/model'), true);
+  assert.equal(isPredictSpecifier('@builderforce/agent-tools/run-delta/predictable'), false);
+  assert.equal(isPredictSpecifier('@builderforce/agent-tools/run-delta/contract'), false);
 });
 
 test('the allowed directions pass: predict/ may import the contract and engine; others may import predict/', () => {

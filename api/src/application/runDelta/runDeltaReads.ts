@@ -10,7 +10,7 @@
  */
 
 import { isLocalId } from '@builderforce/local-first';
-import type { RunDeltaSummary, StoredRunDelta } from '@builderforce/run-delta';
+import type { RunDeltaSummary, StoredRunDelta } from '@builderforce/agent-tools/run-delta';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { bumpCacheVersionSafe, getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';

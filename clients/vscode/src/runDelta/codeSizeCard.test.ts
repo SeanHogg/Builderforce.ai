@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
-import type { ComputedRunDeltaCard } from "@builderforce/run-delta";
+import type { ComputedRunDeltaCard } from "@builderforce/agent-tools/run-delta";
 import { createCodeSizeAtRun } from "./codeSizeAtRun";
 import { codeSizeOfRun, withCodeSize } from "./codeSizeCard";
 import type { StoredRunDelta } from "./runDeltaRecords";

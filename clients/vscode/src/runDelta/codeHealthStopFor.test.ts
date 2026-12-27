@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SessionDeltaReport, SessionFinding } from "@builderforce/run-delta";
+import type { SessionDeltaReport, SessionFinding } from "@builderforce/agent-tools/run-delta";
 
 const config = vi.hoisted(() => ({ value: undefined as number | undefined, inspected: undefined as Record<string, unknown> | undefined }));
 vi.mock("vscode", () => ({
@@ -17,7 +17,7 @@ vi.mock("./fileStamp", () => ({ stampOf: async () => "stamp" }));
 
 const { codeHealthStopFor } = await import("./codeHealthStopFor");
 const { isExplicitSetting } = await import("./codeHealthStop");
-const { MAX_CONSOLIDATION_ROUNDS } = await import("@builderforce/run-delta");
+const { MAX_CONSOLIDATION_ROUNDS } = await import("@builderforce/agent-tools/run-delta");
 
 const finding: SessionFinding = {
   ruleId: "import-cycle", dimension: "quality", severity: "warn", lineage: "introduced", files: ["src/a.ts"],

@@ -2,7 +2,7 @@
  * The git binding of run-delta's `SideTree` (`{ list(side, dirs), read(side, path) }`) for repo scripts: `before` is the
  * tree at a git ref, `after` is the working tree (tracked and untracked, minus what git ignores). It lists RAW paths and
  * reads and nothing else: which files are candidates, which directories are measured, grouping, counting and the verdict
- * are `@builderforce/run-delta`'s, never a script's.
+ * are `@builderforce/agent-tools/run-delta`'s, never a script's.
  *
  * Speed: the before side is read through ONE `git cat-file --batch` process (`./gitCatFileBatch.mjs`) and listed with one
  * `git ls-tree -r` per dir set; the script closes the tree when it is done.

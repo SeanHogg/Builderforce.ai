@@ -3,57 +3,23 @@
  * adapters"): ONE tool, run on ONE side's tree through the host's {@link AnalyzerExec}, its output normalized to
  * run-delta's `AnalyzerResult` — sorted and canonical (B8.1), so the same tree always gives the same result.
  *
- * The result is structurally run-delta's `AnalyzerResult` (and each finding its `AnalyzerFinding`), declared
- * here because run-delta imports agent-tools: an import back would be a source-package cycle. The host hands it
- * to `DeltaPorts.analyze`; run-delta's `analyzerShape.test.ts` asserts the structural match at compile time.
+ * Adapters share the engine contract. Only the host cache retains a raw report.
  *
  * Never throws: a tool that is not bundled or present is `skipped` (`tool-absent`, `analyzer-unavailable`), one
  * that ran and broke is `failed` (`timeout`, `exit-failed`, `invalid-report`). No findings then — a missing
  * measurement is never zero findings.
  */
 
-import type { FindingIdentity, PartitionRegistry } from '@seanhogg/builderforce-memory/knowledge';
+import type { PartitionRegistry } from '@seanhogg/builderforce-memory/knowledge';
+import type { AnalyzerFinding, AnalyzerMetric, AnalyzerResult, RuleFinding } from '../../run-delta/contract.js';
 
-/** run-delta `RuleFinding`, structurally. */
-export interface ImportedRuleFinding {
-  identity: FindingIdentity;
-  severity: 'info' | 'warn' | 'error';
-  /** An analyzer's output is always `measured`; the type is run-delta's whole range, so the shapes are interchangeable. */
-  confidence: 'measured' | 'heuristic';
-  params: Record<string, string | number>;
-  evidence: Array<{ side: 'before' | 'after'; path: string; line?: number; snippet?: string; note?: string }>;
-}
+export type ImportedRuleFinding = RuleFinding;
+export type AnalyzerRunFinding = AnalyzerFinding;
+export type AnalyzerRunMetric = AnalyzerMetric;
 
-/** run-delta `AnalyzerFinding`, structurally. */
-export interface AnalyzerRunFinding extends ImportedRuleFinding {
-  kind: string;
-}
-
-/** run-delta `AnalyzerMetric`, structurally. */
-export interface AnalyzerRunMetric {
-  metricId: string;
-  value: number;
-  step: number;
-  unit: string;
-  betterWhen: 'lower' | 'higher';
-  threshold: { warn: number; error: number; kind: 'abs' | 'pct' };
-}
-
-/** run-delta `AnalyzerResult`, structurally. */
-export interface AnalyzerRunResult {
-  tool: string;
-  version: string;
-  status: 'ok' | 'failed' | 'skipped';
-  reason?: string;
-  /** ISO date of the data the tool measured against (osv-scanner's offline database). */
-  dataAsOf?: string;
-  /**
-   * The tool's raw report, for the shared L3 cache only (`l3Cache.ts`: the indexer's analysis is built from it). The host
-   * strips it before the result reaches the engine.
-   */
+export interface AnalyzerRunResult extends AnalyzerResult {
+  /** Only the L3 cache uses the raw report. Strip it before sending results to the engine. */
   raw?: unknown;
-  findings: AnalyzerRunFinding[];
-  metrics?: AnalyzerRunMetric[];
 }
 
 export interface ExecResult {
