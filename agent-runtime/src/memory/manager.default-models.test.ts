@@ -194,6 +194,25 @@ describe("two default embedding models on one memory database", () => {
     expect(runtime.providers).not.toContain("openai");
   });
 
+  it("regression: fresh local stores without hybrid search keep text until the model is warm", async () => {
+    const index = await start("new", false, { hybrid: { enabled: false } }, "openai");
+    runtime.warm = false;
+    await expect(manager!.sync()).rejects.toThrow(/not loaded/);
+    expect((await manager!.search("lease")).map((hit) => path.basename(hit.path))).toContain("MEMORY.md");
+    runtime.warm = true;
+    for (const refusal of ["model_file_refused: expected 503 bytes", "Local embedding file changed.", REFUSAL]) {
+      Object.assign(runtime, { refusal, asked: 0 });
+      await expect(manager!.sync()).rejects.toThrow(refusal);
+      expect(runtime.asked).toBe(2);
+      expect((await manager!.search("lease")).length).toBeGreaterThan(0);
+    }
+    expect(runtime.providers).not.toContain("openai");
+    runtime.refusal = "";
+    await manager!.sync();
+    expect(vectorsOf(index)).toEqual(["[0,1,0]", "[0,1,0]"]);
+    expect(runtime.texts).toHaveLength(2);
+  });
+
   it("regression: Qwen starts from the newest Bonsai r4 sibling and leaves it unchanged", async () => {
     await start("old");
     await close();
