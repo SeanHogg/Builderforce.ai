@@ -552,8 +552,8 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   ...[
-    ['packages/brain-embedded/src/run/parity/snapshots/six-failures-one-turn.json', '47cbfbbeae8ccf6f887312153610ce6f6dc468dd', 'The closing step\'s recorded role reads "plan" instead of "chat" (three lines); every other field is unchanged.'],
-    ['packages/brain-embedded/src/run/parity/snapshots/tool-failure-breaker.json', 'd324d829c486dc97b34ab123cbcf3b1b85459fdd', 'The closing step\'s recorded role reads "plan" instead of "chat" (three lines); every other field is unchanged.'],
+    ['packages/brain-embedded/src/run/parity/snapshots/six-failures-one-turn.json', 'd1e892e70baf541d618e75e1f6e9231aeb4e009e', 'The closing step retains its approved plan role. On 2026-12-27 the operator approved only the exact system prompt replacement from 5d14bd12ca. No counts or traces changed.'],
+    ['packages/brain-embedded/src/run/parity/snapshots/tool-failure-breaker.json', '21b101aa292722db1116bd00b5931d8088a84c0c', 'The closing step retains its approved plan role. On 2026-12-27 the operator approved only the exact system prompt replacement from 5d14bd12ca. No counts or traces changed.'],
     ['packages/brain-embedded/src/run/parity/snapshots.ts', '1862492be6558523a1297be7682039cc4ab06d25', 'Header comment only: records the D4 hand-update of the two snapshots above.'],
   ].map(([file, blob, changed]) => ({
     file,

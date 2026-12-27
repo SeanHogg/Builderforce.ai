@@ -1,3 +1,7 @@
+## 2026-12-27  Brain planning prompt approval
+
+Bound the two existing snapshot approvals to their exact new file hashes following operator approval for the system prompt text alone in 066c7a630. All count, trace and comparison rules remain intact.
+
 ## 2026-12-27  World complexity and Brain prompt records
 
 Measured World with complexityReport and separated drawer selection, station placement, mode clearance, site guidance and timeline labels. Updated only the system prompt text in 73 stored Brain records for the planning change in 5d14bd12ca. Traces and token counts are unchanged.
