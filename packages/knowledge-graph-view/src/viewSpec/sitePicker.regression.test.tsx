@@ -34,3 +34,7 @@ describe('Site picker', () => {
         expect(surfaceCss).toContain('.aw-header { position: relative; z-index: calc(var(--bf-z-overlay, 20) + 2); }');
     });
 });
+
+it('regression: the active review card stays below the toolbar', () => {
+    expect(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'siteSign.css'), 'utf8')).toContain(".aw-stage > .aw-sign[data-status='loading']:not([data-guidance]) { inset: auto auto 12px 40px;");
+});

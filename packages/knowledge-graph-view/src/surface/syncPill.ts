@@ -92,10 +92,11 @@ export function syncPill({ labels, review, stale, refreshFailed, sync, lastRevie
         const progress = review.status === 'running' ? review.progress : undefined;
         const own = progress && progress.phase === 'extract' && progress.total > 0 ? progress : undefined;
         const done = read?.done ?? own?.done, total = read?.total ?? own?.total;
-        if (done === undefined || total === undefined || total <= 0) return make('running', 'syncing', r.chipReviewingPlain);
+        if (done === undefined || total === undefined || total <= 0 || done >= total) return make('running', 'syncing', r.chipReviewingPlain);
         // Reviewing, or Updating when this is a later review that reads only what changed (a full re-review is "Reviewing").
-        const pct = Math.min(100, Math.round((done / total) * 100));
-        return make('running', 'syncing', fillTemplate(date && (run?.kind ?? (review.status === 'running' && review.force ? 're-review' : 'review')) === 'review' ? r.chipUpdatingPct : r.chipReviewingPct, { pct }), 'review', done / total);
+        const frac = Math.min(0.99, done / total);
+        const pct = Math.round(frac * 100);
+        return make('running', 'syncing', fillTemplate(date && (run?.kind ?? (review.status === 'running' && review.force ? 're-review' : 'review')) === 'review' ? r.chipUpdatingPct : r.chipReviewingPct, { pct }), 'review', frac);
     }
     if (review.status === 'aborted') {
         return read

@@ -1,6 +1,7 @@
 import { createElement, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { KnowledgeGraphState } from '../graphState';
-import type { KnowledgeGraphLabels } from '../labels';
+import { fillTemplate, type KnowledgeGraphLabels } from '../labels';
+import { counted } from '../surface/plural';
 import type { Commit, StoredReviewRun, ViewMode } from '../types';
 import type { CameraDef } from '../surface/registry';
 import { worldViewItems } from '../surface/CameraMenu';
@@ -81,11 +82,17 @@ export function useWorldGraph(input: Input) {
             kg.refreshFailed ? 'refreshFailed' : kg.stale ? 'stale' : pending && kg.status === 'ready' ? 'layout-pending' : kg.status;
         const progress = 'progress' in state ? state.progress : undefined;
         const step = progress?.phase ?? (liveRun && activePhase(liveRun));
-        const read = liveRun && extractProgress(liveRun);
+        const counting = progress?.phase === 'plan' && progress.done > 0;
+        const phaseLabel = step ? labels.phases[step] : undefined;
+        const stepText = counting ? fillTemplate(labels.surface.run.review.chipCounting, { files: counted(labels, 'file', progress.done) })
+            : progress && progress.total > 0 && (step === 'analyse' || step === 'index' || step === 'judge')
+                ? `${phaseLabel} · ${progress.done}/${progress.total}` : phaseLabel;
+        const extraction = liveRun && extractProgress(liveRun);
+        const read = extraction && extraction.done < extraction.total ? extraction : undefined;
         return { status, ...(status === 'not-here' ? { canSeed: !!kg.notHere?.canSeed } : {}), ...(loading && !running && !liveRun && slow ? { slow } : {}), ...(phase && loading ? { phase } : {}),
-            ...(step ? { step: labels.phases[step] } : {}),
-            ...(read ? { filesDone: read.done, filesTotal: read.total } : progress?.phase === 'extract' ? { filesDone: progress.done, filesTotal: progress.total } : {}),
-            ...(read?.rate !== undefined ? { rate: rateText(read.rate) } : {}), ...(read?.etaMs !== undefined ? { eta: spanText(labels, read.etaMs) } : {}) };
+            ...(stepText ? { step: stepText } : {}),
+            ...(read ? { filesDone: read.done, filesTotal: read.total } : progress?.phase === 'extract' && progress.done < progress.total ? { filesDone: progress.done, filesTotal: progress.total } : {}),
+            ...(read?.rate !== undefined ? { rate: rateText(read.rate) } : {}), ...(read?.etaMs !== undefined && read.etaMs > 0 ? { eta: spanText(labels, read.etaMs) } : {}) };
     }, [fallen, state, loading, running, kg.refreshFailed, kg.stale, pending, kg.status, kg.notHere?.canSeed, liveRun, slow, phase, labels]);
     const publish = shell?.publish;
     const choose = shell?.choose;

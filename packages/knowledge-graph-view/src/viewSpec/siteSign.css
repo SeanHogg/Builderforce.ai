@@ -7,6 +7,7 @@
 .aw-sign__status { font-weight: 650; }
 /* Guidance is read in full, and docked it stands at the lower right: clear of the HUD row and the control column, and of the
    open drawer above 760px. Narrower, an open drawer covers it, so there the drawer starts collapsed (AgentWorldSurface.tsx). */
+.aw-stage > .aw-sign[data-status='loading']:not([data-guidance]) { inset: auto auto 12px 40px; max-height: calc(100% - 24px); overflow: auto; box-sizing: border-box; }
 .aw-stage > .aw-sign[data-guidance] { inset: auto calc(var(--bf-ctl-size, 32px) + 38px) 12px auto; }
 .aw-sign[data-guidance] .aw-sign__status { display: block; max-width: none; white-space: normal; line-height: 1.4; overflow-wrap: anywhere; }
 

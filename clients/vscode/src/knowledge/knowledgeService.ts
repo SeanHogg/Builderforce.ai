@@ -176,7 +176,7 @@ export function openRoot(secrets: vscode.SecretStorage, root: KnowledgeRoot, opt
 /** A review of one root: plan first (no writes), then the review on that plan once confirmed (no re-walk). */
 export interface RootReview {
   open: OpenRoot;
-  plan(force?: boolean): Promise<PlanDetail>;
+  plan(force?: boolean, onCount?: (count: number) => void): Promise<PlanDetail>;
   run(opts: KnowledgeReviewOptions): Promise<ReviewReport>;
   /** The model(s) that actually judged during this review's runs, e.g. "local/ollama/qwen3"; undefined when no judgement ran or the judge names no model. */
   judgeModel(): Promise<string | undefined>;
@@ -223,9 +223,9 @@ export function reviewRoot(
   }, op, automatic, walk);
   return {
     open,
-    async plan(force) {
+    async plan(force, onCount) {
       await open.migrated;
-      const planned = await guarded("review.plan", false, () => ports.plan({ force: !!force }));
+      const planned = await guarded("review.plan", false, () => ports.plan({ force: !!force, ...(onCount ? { onCount } : {}) }));
       recordWalkSkipped(root.rootId, open.source.skippedFolders());
       recorder.planned(planned.plan);
       // The confirm chip states the file budget of the judge pass too (PRD 41 A10).

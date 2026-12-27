@@ -196,3 +196,20 @@ describe('Force stop', () => {
         expect(onDone).not.toHaveBeenCalled();
     });
 });
+
+it('regression: the deterministic map is available before the judge finishes', async () => {
+    const mapped = vi.fn(), done = vi.fn();
+    const source: KnowledgeGraphSource = {
+        ...base(),
+        review: async function* (): AsyncGenerator<KnowledgeReviewEvent> {
+            yield { type: 'plan', plan: { ...FIXTURE_PLAN, judgeFiles: 5 } };
+            yield { type: 'progress', progress: { phase: 'mapped', done: 8, total: 8 } };
+            yield { type: 'done', rootId: FIXTURE_PLAN.rootId, report: FIXTURE_REPORT };
+        },
+    };
+    const { result } = renderHook(() => useReviewRun(source, done, mapped));
+    act(() => result.current.start({}));
+    await waitFor(() => expect(done).toHaveBeenCalledOnce());
+    expect(mapped).toHaveBeenCalledWith(FIXTURE_PLAN.rootId);
+    expect(mapped.mock.invocationCallOrder[0]!).toBeLessThan(done.mock.invocationCallOrder[0]!);
+});

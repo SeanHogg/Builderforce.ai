@@ -5,6 +5,7 @@
  * is `failed`, and a failure that is the tree's own is remembered so the next analysis does not repeat it.
  */
 
+import { hasKnipPackage, knipDirectory } from './delta/adapters/knip.js';
 import type { CodeAnalysisSnapshot } from './codeAnalysis.js';
 import type { AnalyzerSpec } from './analyzerSpecs.js';
 import type { AnalyzerRunResult, AnalyzerSide, LauncherExec } from './delta/adapters/analyzer.js';
@@ -24,6 +25,7 @@ export interface SettledAnalyzer {
 
 export interface SettleEnv {
   exec: LauncherExec;
+  signal?: AbortSignal;
   /** The current tree, as the launcher sees it (`dir` is the repository root). */
   side: AnalyzerSide;
   /** The directory under analysis, relative to the repository root. */
@@ -44,6 +46,11 @@ export async function settleAnalyzer(analyzer: AnalyzerSpec, env: SettleEnv): Pr
   const { name, version } = analyzer;
   const { l3 } = env;
   const done = (tool: { status: string; reason?: string; error?: string }, raw: unknown = null): SettledAnalyzer => ({ tool: { name, version, ...tool } as SettledAnalyzer['tool'], raw });
+  // Local launchers can inspect the exact working directory before starting Knip.
+  if (name === 'knip' && env.side.dir !== '.') {
+    const cwd = knipDirectory(env.side.dir, env.scope);
+    if (!await hasKnipPackage(env.exec, cwd)) return done({ status: 'not_measured', reason: 'analyzer-unavailable' });
+  }
   // The shared L3 cache: this tree's result of this tool, from the indexer's last pass or a run delta's.
   const l3Key = l3 ? await l3.keyOf(name).catch(() => undefined) : undefined;
   const hit = l3 && l3Key ? await l3.cache.get(l3Key, name).catch(() => undefined) : undefined;
@@ -60,7 +67,7 @@ export async function settleAnalyzer(analyzer: AnalyzerSpec, env: SettleEnv): Pr
 
   const launch = BUNDLED_LAUNCHES[name];
   // `npmExec` / `silentIsUnavailable` apply only where the host bundles nothing / bundles this tool (the launcher gates them).
-  const run = await runBundled(name, env.side, env.exec, undefined, { ...launch.options(env.side, env.exec), scope: env.scope, npmExec: true, silentIsUnavailable: true });
+  const run = await runBundled(name, env.side, env.exec, env.signal, { ...launch.options(env.side, env.exec), scope: env.scope, npmExec: true, silentIsUnavailable: true });
   if (isRunResult(run)) {
     // Checked only on a failed launch, so a report that arrived in time is never recorded as a timeout.
     const timeout = env.timedOut?.();

@@ -49,9 +49,10 @@ export function codeAnalyzers(deps: CodeAnalyzersDeps): AnalyzerPort {
  */
 export async function runCodeAnalysis(
     ctx: ToolContext,
-    opts: { path?: string; partitions?: PartitionRegistry; onToolStarted?: AnalyzeCodebaseOptions['onToolStarted']; onToolSettled?: AnalyzeCodebaseOptions['onToolSettled']; l3?: AnalyzeCodebaseOptions['l3'] } = {},
+    opts: { launcher?: AnalyzeCodebaseOptions['launcher']; path?: string; partitions?: PartitionRegistry; onToolStarted?: AnalyzeCodebaseOptions['onToolStarted']; onToolSettled?: AnalyzeCodebaseOptions['onToolSettled']; l3?: AnalyzeCodebaseOptions['l3'] } = {},
 ): Promise<CodeAnalysisSnapshot | null> {
     const tool = createAnalyzeCodebaseTool({
+        ...(opts.launcher ? { launcher: opts.launcher } : {}),
         ...(opts.partitions ? { partitions: opts.partitions } : {}),
         ...(opts.onToolStarted ? { onToolStarted: opts.onToolStarted } : {}),
         ...(opts.onToolSettled ? { onToolSettled: opts.onToolSettled } : {}),

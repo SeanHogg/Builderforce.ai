@@ -155,8 +155,8 @@ export interface KnowledgeReviewOptions {
 /** The analyzers, recording which root-level outputs the last run produced (for {@link buildStoredGraph}). */
 function recordingAnalyzers(inner: AnalyzerPort, manifest: IngestManifest): AnalyzerPort {
     return {
-        async analyse(rootId, signal) {
-            const out = await inner.analyse(rootId, signal);
+        async analyse(rootId, signal, onProgress) {
+            const out = await inner.analyse(rootId, signal, onProgress);
             const entries = out.map((e) => ({ id: e.sourceRef, hash: e.sourceHash }));
             // The review stores these outputs AFTER this returns: the entry lands with or after them, never ahead (landingManifest.ts).
             if (isLandingManifest(manifest)) manifest.hold(analysisManifestKey(rootId), entries);

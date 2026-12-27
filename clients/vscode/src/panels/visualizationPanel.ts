@@ -246,7 +246,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       try {
         if (this.place?.kind !== "board" || this.place.project.id !== msg.projectId) throw new Error(vscode.l10n.t("No project is selected."));
         const board = this.place;
-        this.respond(msg.id, true, await projectBoard(this.ctx, board.project.id, msg as BoardAction, () => this.place === board));
+        this.respond(msg.id, true, await projectBoard(this.ctx, board.project.id, { ...(msg as BoardAction), stillOpen: () => this.place === board }));
       } catch (error) { this.respond(msg.id, false, undefined, messageOf(error)); }
       return;
     }

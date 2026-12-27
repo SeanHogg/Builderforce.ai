@@ -371,3 +371,16 @@ describe('the editor knowledge source — the staged fix steps', () => {
     expect(createHostKnowledgeGraphSource(fakeHost().t).applyFixKinds).toEqual(['unused-export', 'unused-file']);
   });
 });
+
+it('regression: planning streams counts before confirmation and discards a cancelled plan', async () => {
+  const host = fakeHost({ holdPlan: true });
+  const iterator = createHostKnowledgeGraphSource(host.t).review!({ rootId: 'ws' }, control(false))[Symbol.asyncIterator]();
+  const first = iterator.next();
+  const stream = host.planStream();
+  host.emit({ stream, type: 'progress', progress: { phase: 'plan', done: 20, total: 0 } });
+  expect((await first).value).toMatchObject({ type: 'progress', progress: { done: 20 } });
+  host.emit({ stream, type: 'planned', reply: { reviewId: 'r1', rootId: 'ws', plan: PLAN } });
+  expect((await iterator.next()).value).toMatchObject({ type: 'plan' });
+  expect((await iterator.next()).value).toMatchObject({ type: 'cancelled' });
+  expect(host.calls.map(c => c.op)).toEqual(['plan', 'discard']);
+});

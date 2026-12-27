@@ -17,7 +17,7 @@
 
 import { PROJECT_MANIFEST_NAMES } from '@builderforce/code/walk';
 import { strayFolders } from './systemCopies.js';
-import { baseOf, byDepthThenPath, dirOf, joinPath, rel, slash, within } from './systemPaths.js';
+import { baseOf, byDepthThenPath, dirOf, joinPath, rel, slash, systemOwner, within } from './systemPaths.js';
 
 export { COPY_SAMPLE, COPY_SIMILARITY, duplicateCopies, type CopyReason, type DuplicateCopy } from './systemCopies.js';
 
@@ -200,12 +200,5 @@ export async function detectSystems(listing: SystemsListing, readManifest: ReadM
             ...(s.copy ? { copy: s.copy } : {}),
         });
     }
-    return { systems, systemOf: (p) => deepest(systems, p)?.path };
-}
-
-function deepest(systems: readonly DetectedSystem[], path: string): DetectedSystem | undefined {
-    const p = slash(path);
-    let best: DetectedSystem | undefined;
-    for (const s of systems) if (within(p, s.path) && (!best || s.path.length > best.path.length)) best = s;
-    return best;
+    return { systems, systemOf: systemOwner(systems) };
 }

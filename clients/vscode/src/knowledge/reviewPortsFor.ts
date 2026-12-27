@@ -111,7 +111,7 @@ export type FullReviewPorts = KnowledgeReviewPorts & { symbolLookup: SymbolLooku
 
 export interface RootPortsBuilder {
   /** The plan: the count and the walk behind it; waits only for what planning uses. `background`: never starts the run-only ports, counts no compare calls. */
-  plan(opts: { force: boolean; background?: boolean }): Promise<PlanDetail>;
+  plan(opts: { force: boolean; background?: boolean; onCount?(count: number): void }): Promise<PlanDetail>;
   /** Records a plan another caller's walk made (a joiner of the single-flight background plan) as this builder's own `lastPlan`. */
   adopt(detail: PlanDetail): void;
   /** The ports a run (and the judge-model read) uses. */
@@ -230,7 +230,7 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
     };
   });
 
-  async function plan({ force, background = false }: { force: boolean; background?: boolean }): Promise<PlanDetail> {
+  async function plan({ force, background = false, onCount }: { force: boolean; background?: boolean; onCount?(count: number): void }): Promise<PlanDetail> {
     const started = Date.now();
     const planOnly = <T>(name: string, work: () => Promise<T>, fallback: T): Promise<T> =>
       boundedStep(work, planMs, {
@@ -246,9 +246,14 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
     const walkStarted = Date.now();
     let files = 0;
     let walkMs = 0;
+    let nextCount = 0;
     const source = measuredSource(open.source, (count) => {
       files = count;
       walkMs = Date.now() - walkStarted;
+      if (onCount && walkMs >= nextCount) {
+        nextCount = walkMs + 100;
+        onCount(count);
+      }
       if (count % WALK_HEARTBEAT_FILES === 0) log("plan", `${count} files counted so far (${walkMs}ms)`);
     });
     try {

@@ -13,6 +13,9 @@ vi.mock("vscode", () => ({
   workspace: state.workspace, Uri: { file: (path: string) => ({ fsPath: path }) }, RelativePattern: class {},
   l10n: { t: (s: string, ...args: unknown[]) => s.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)])) },
 }));
+vi.mock("../tools/localCapabilities", () => ({
+  buildLocalCapabilityProvider: () => ({ repoRead: { listFiles: async () => ({ ok: true, paths: [] }) } }),
+}));
 vi.mock("./scanLint", async importOriginal => ({
   ...await importOriginal<typeof import("./scanLint")>(), scanLint: state.lint,
 }));

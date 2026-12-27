@@ -307,7 +307,7 @@ export function AgentWorldSurface({
                     {lotShown ? <WorldRigContext.Provider value={publishRig}><EmptyAgentLot labels={stageLabels} /></WorldRigContext.Provider> : null}
                 </WorldActivityContext.Provider></ConstructionSiteContext.Provider></WorkspaceSiteContext.Provider></WorldFiguresContext.Provider>
                 {workforce.overlay}
-                {signAnchor ? createPortal(siteSign, signAnchor) : siteSign}
+                {signAnchor && effectiveSite.status !== 'loading' ? createPortal(siteSign, signAnchor) : siteSign}
                 <WorldHud copy={copy} scene={graph ? scene : null} view={viewCrumb} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} pending={graph ? null : headerTools.labels} needsCount={needsCount} onNeeds={() => choose('needsYou')}
                     notInView={notInView} onNotInView={graph ? () => { if (!graph.showView('list')) notWired(copy.views); } : undefined}
                     live={live} onBackToLive={backToLive} onOpenOnGithub={replaying && onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus} />

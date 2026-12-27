@@ -113,26 +113,37 @@ const failureOf = (e: FailedEvent): ReviewFailure => new ReviewFailure(e.error, 
  * call so the answer cannot be missed. Resolves `'aborted'` when `signal` fires first; the
  * host's session is then discarded as soon as its plan lands.
  */
-async function planOverStream(t: KnowledgeTransport, req: ReviewRequest, signal: AbortSignal): Promise<KnowledgePlanReply | 'aborted'> {
+async function* planOverStream(t: KnowledgeTransport, req: ReviewRequest, signal: AbortSignal): AsyncGenerator<KnowledgeReviewEvent, KnowledgePlanReply | 'aborted'> {
   const stream = nextStream('review');
   const events = streamOf(t, stream);
   let abandoned = false;
   try {
     await t.call({ op: 'plan', req, stream });
-    const landed = events.next();
     let onAbort = (): void => undefined;
     const aborted = new Promise<'aborted'>((resolve) => {
       onAbort = () => resolve('aborted');
       if (signal.aborted) onAbort(); else signal.addEventListener('abort', onAbort, { once: true });
     });
-    const first = await Promise.race([landed, aborted]);
-    signal.removeEventListener('abort', onAbort);
+    let landed = events.next();
+    let first = await Promise.race([landed, aborted]);
+    try {
+      while (first !== 'aborted' && first.type === 'progress') {
+        if (!signal.aborted && first.progress.phase === 'plan') yield { type: 'progress', progress: first.progress };
+        landed = events.next();
+        first = await Promise.race([landed, aborted]);
+      }
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+    }
     const discardWhenLanded = (e: KnowledgeEvent): void => {
       if (e.type === 'planned' && 'reviewId' in e.reply) void t.call({ op: 'discard', reviewId: e.reply.reviewId }).catch(() => undefined);
     };
     if (first === 'aborted') {
       abandoned = true;
-      void landed.then(discardWhenLanded).finally(events.close);
+      void landed.then(async e => {
+        while (e.type === 'progress') e = await events.next();
+        discardWhenLanded(e);
+      }).finally(events.close);
       return 'aborted';
     }
     if (first.type === 'failed') throw failureOf(first);
@@ -163,7 +174,7 @@ export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: Host
   }
 
   async function* reviewFlow(req: ReviewRequest, ctl: ReviewControl): AsyncGenerator<KnowledgeReviewEvent> {
-    const reply = await planOverStream(t, req, ctl.signal);
+    const reply = yield* planOverStream(t, req, ctl.signal);
     // Stop while planning: the consumer already marked the run aborted, so end quietly.
     if (reply === 'aborted') return;
     if ('cancelled' in reply) { yield { type: 'cancelled' }; return; }

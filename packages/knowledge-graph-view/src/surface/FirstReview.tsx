@@ -45,7 +45,7 @@ export function FirstReview({ kg, source, labels, targets, hasGraph, lastReviewe
     const phase = state.status === 'running' || state.status === 'planning' || state.status === 'stopping' ? state.progress?.phase : run?.phases[run.phases.length - 1]?.phase;
     return (
         <FirstReviewCard
-            labels={labels} name={name} files={files} running={running} frac={pill.frac} phase={phaseAt(phase)} narrow={narrow} schedule={schedule}
+            labels={labels} name={name} files={files} running={running} counting={pill.kind === 'counting' ? pill.text : undefined} frac={pill.frac} phase={phaseAt(phase)} narrow={narrow} schedule={schedule}
             hasEarlier={finishedRuns(history).length > 0 || run?.outcome === 'done'}
             onStart={(withHistory) => kg.review.start(reviewRequestOf(kg.rootId, { history: withHistory, targets }), { autoConfirm: true })}
             onStop={kg.review.stop} onOpenLast={() => setDismissed(true)}

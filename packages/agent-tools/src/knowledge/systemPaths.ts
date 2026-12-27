@@ -26,3 +26,16 @@ export const within = (path: string, folder: string): boolean => folder === '' |
 export const rel = (path: string, folder: string): string => (folder === '' ? path : path.slice(folder.length + 1));
 export const depth = (p: string): number => (p === '' ? 0 : p.split('/').length);
 export const byDepthThenPath = (a: string, b: string): number => depth(a) - depth(b) || (a < b ? -1 : a > b ? 1 : 0);
+
+/** Index once, then walk the path's parents instead of scanning every system for each file. */
+export function systemOwner(systems: readonly { path: string }[]): (path: string) => string | undefined {
+    const roots = new Set(systems.map((s) => s.path));
+    return (path) => {
+        let at = slash(path);
+        while (!roots.has(at)) {
+            if (!at) return undefined;
+            at = dirOf(at);
+        }
+        return at;
+    };
+}

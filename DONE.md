@@ -1,3 +1,7 @@
+## 2026-12-27  Review Code in Agent World 2026.11.345
+
+Review Code streams file counts and analyzer steps, displays the saved map while model judgments are pending and keeps the progress card below the controls. System ownership uses a directory index. Agent tools share analyzer cancellation and Knip package checks. The VS Code worker uses the bounded Node launcher. Updated board and scan fixtures and included scanner dependencies in isolated build fixtures.
+
 ## 2026-12-27  Agent World workspace and project selection in VS Code
 
 The Site menu opens above the board and offers workspace and project pickers even before projects load. Switching workspaces clears the previous board and project cache. An explicit project choice resumes the board in the chosen workspace. Sign-in no longer picks the first project. Existing installations need to choose once because earlier selections had no tenant or record of who chose them. Long task titles wrap within their cards. The Release matrix check follows Run Delta into agent-tools.

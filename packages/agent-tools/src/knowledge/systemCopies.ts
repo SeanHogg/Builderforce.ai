@@ -10,7 +10,7 @@
  */
 
 import type { DetectedSystem } from './systems.js';
-import { baseOf, joinPath, rel, within } from './systemPaths.js';
+import { baseOf, joinPath, rel, systemOwner, within } from './systemPaths.js';
 import { strideSample } from '../sampling.js';
 
 /** Files compared per pair of systems: a stride across the whole sorted path list. */
@@ -53,18 +53,20 @@ export function strayFolders(
     gitRoots: readonly string[],
     hashes: ReadonlyMap<string, string>,
 ): Array<{ path: string; original: string; similarity: number }> {
-    const gits = gitRoots.filter((g) => g !== '').sort((a, b) => b.length - a.length);
+    const gits = gitRoots.filter((g) => g !== '');
     if (gits.length === 0) return [];
+    const owner = systemOwner(gits.map(path => ({ path })));
+    const withGit = new Set(gits.map(g => g.split('/')[0]));
     const gitFiles = new Map<string, string[]>();
     const folderFiles = new Map<string, string[]>();
     for (const p of paths) {
         if (!hashes.has(p)) continue;
-        const git = gits.find((g) => within(p, g));
+        const git = owner(p);
         if (git) { (gitFiles.get(git) ?? gitFiles.set(git, []).get(git)!).push(rel(p, git)); continue; }
         const slashAt = p.indexOf('/');
         if (slashAt < 0) continue;
         const top = p.slice(0, slashAt);
-        if (gits.some((g) => within(g, top))) continue; // a folder holding a repository is not a stray copy
+        if (withGit.has(top)) continue; // a folder holding a repository is not a stray copy
         (folderFiles.get(top) ?? folderFiles.set(top, []).get(top)!).push(rel(p, top));
     }
     if (folderFiles.size === 0) return [];
@@ -121,11 +123,13 @@ function sameProject(a: DetectedSystem, b: DetectedSystem): boolean {
  */
 export function duplicateCopies(systems: readonly DetectedSystem[], hashes: ReadonlyMap<string, string>): DuplicateCopy[] {
     const filesOf = new Map<string, string[]>();
-    for (const s of systems) {
-        const others = systems.filter((o) => o !== s && o.path.length > s.path.length && within(o.path, s.path));
-        const own = [...hashes.keys()].filter((p) => s.path !== '' && within(p, s.path) && !others.some((o) => within(p, o.path)));
-        filesOf.set(s.path, own.map((p) => rel(p, s.path)).sort());
+    const owner = systemOwner(systems);
+    for (const s of systems) if (s.path) filesOf.set(s.path, []);
+    for (const path of hashes.keys()) {
+        const root = owner(path);
+        if (root) filesOf.get(root)!.push(rel(path, root));
     }
+    for (const files of filesOf.values()) files.sort();
     const found = new Map<string, DuplicateCopy>();
     for (const s of systems) {
         if (s.copy) found.set(s.path, { copy: s.path, original: s.copy.original, similarity: s.copy.similarity, reason: 'no-git' });

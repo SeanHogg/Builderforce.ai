@@ -96,3 +96,14 @@ describe('reviewIndexPort discard on an index that was never opened', () => {
         expect(open).toHaveBeenCalledTimes(2);
     });
 });
+
+it('regression: a review forwards file progress through root signals and manifest recording', async () => {
+    const seen: number[] = [];
+    await runKnowledgeReview({ ...ports(), analyzers: {
+        async analyse(_root, _signal, progress) {
+            progress?.({ done: 19, total: 42 });
+            return [];
+        },
+    } }, { onProgress: p => { if (p.phase === 'analyse') seen.push(p.done); } });
+    expect(seen).toContain(19);
+});

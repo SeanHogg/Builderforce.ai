@@ -109,6 +109,7 @@ export interface WorkspaceAnalysisDeps {
      * only for what that store does not hold: the repo map's graph, and one shared run for concurrent askers.
      */
     l3?: AnalyzeCodebaseOptions['l3'];
+    launcher?: AnalyzeCodebaseOptions['launcher'];
     /**
      * The person asked to analyse again: the per-sha cache below is not served — this run replaces its entry (and askers of
      * the key meanwhile join it). The caller makes `l3` write-only for the same ask.
@@ -266,6 +267,7 @@ export async function analyseWorkspace(deps: WorkspaceAnalysisDeps, signal?: Abo
         };
         const [measured, repoGraph] = await Promise.all([
             runCodeAnalysis(ctx, {
+                ...(deps.launcher ? { launcher: deps.launcher } : {}),
                 ...(deps.path ? { path: deps.path } : {}),
                 ...(deps.partitions ? { partitions: deps.partitions } : {}),
                 ...(deps.l3 ? { l3: deps.l3 } : {}),

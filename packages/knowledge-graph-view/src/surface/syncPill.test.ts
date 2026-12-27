@@ -136,3 +136,9 @@ describe('relativeTime', () => {
         expect(relativeTime('not a time', now)).toBe('');
     });
 });
+
+it('regression: completing file extraction does not show 100% for an unfinished review', () => {
+    const reading = pill({ review: { status: 'running', progress: { phase: 'extract', done: 19, total: 19 } } });
+    expect(reading.frac).toBeUndefined();
+    expect(reading.text).toBe(r.chipReviewingPlain);
+});

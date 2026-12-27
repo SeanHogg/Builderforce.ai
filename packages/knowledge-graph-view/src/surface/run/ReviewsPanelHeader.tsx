@@ -30,7 +30,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 export function statusLine(labels: KnowledgeGraphLabels, pill: SyncPill, run: StoredReviewRun | null, lastReviewedAt: string | undefined): string {
     const r = labels.surface.run.review;
     const read = run ? extractProgress(run) : undefined;
-    if (pill.kind === 'counting') return r.chipCountingPlain;
+    if (pill.kind === 'counting') return pill.text;
     if ((pill.kind === 'running' || pill.kind === 'stopping') && run) {
         const head = fillTemplate(r.headRunning, { kind: labels.surface.run.kinds[kindKey(run.kind)], time: whenText(run.startedAt), elapsed: spanText(labels, runDurationMs(run)) });
         return read?.etaMs !== undefined && read.etaMs > 0 ? `${head} · ${fillTemplate(labels.surface.run.eta, { time: spanText(labels, read.etaMs) })}` : head;

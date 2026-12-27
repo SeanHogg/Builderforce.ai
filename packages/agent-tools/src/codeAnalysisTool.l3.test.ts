@@ -74,3 +74,40 @@ describe('analyze_codebase with THE L3 cache', () => {
     expect(commands.some((c) => c.includes('/knip/'))).toBe(true);
   });
 });
+
+it('regression: the local analyzer launcher gets the workspace and deadline and returns full JSON reports', async () => {
+  setBundledAnalyzers(ENTRIES);
+  const dirs: string[] = [];
+  const signals: boolean[] = [];
+  const tool = createAnalyzeCodebaseTool({ launcher: { dir: '/work with spaces', exec: {
+    async run(argv, opts) {
+      dirs.push(opts.cwd);
+      signals.push(!!opts.signal);
+      return { started: true, exitCode: 0, stderr: '', stdout: JSON.stringify(argv.join(' ').includes('/dc/') ? dependency : unused) };
+    },
+    tempDir: async () => ({ path: '/scratch', dispose: async () => undefined }),
+    readText: async () => JSON.stringify(duplicates),
+    writeText: async () => undefined,
+  } } });
+  const result = await tool.execute({}, caps([]));
+  expect(dirs).toEqual(Array(3).fill('/work with spaces'));
+  expect(signals).toEqual([true, true, true]);
+  expect((result.data.snapshot as CodeAnalysisSnapshot).tools.map(t => t.status)).toEqual(['complete', 'complete', 'complete']);
+});
+
+it('regression: a workspace containing repositories without its own manifest does not run Knip against the parent', async () => {
+  setBundledAnalyzers(ENTRIES);
+  const entries: string[] = [];
+  const tool = createAnalyzeCodebaseTool({ launcher: { dir: '/parent', exec: {
+    async run(argv) {
+      entries.push(argv[1]!);
+      return { started: true, exitCode: 0, stderr: '', stdout: JSON.stringify(dependency) };
+    },
+    tempDir: async () => ({ path: '/scratch', dispose: async () => undefined }),
+    readText: async path => path.endsWith('/package.json') ? undefined : JSON.stringify(duplicates),
+    writeText: async () => undefined,
+  } } });
+  const result = await tool.execute({}, caps([]));
+  expect(entries).not.toContain(ENTRIES.knip);
+  expect((result.data.snapshot as CodeAnalysisSnapshot).tools.find(t => t.name === 'knip')?.status).toBe('not_measured');
+});

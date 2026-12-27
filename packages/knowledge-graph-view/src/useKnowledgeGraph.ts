@@ -259,9 +259,8 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
         return source.onSourcesChanged(sourcesRoot, () => setSourcesTick((n) => n + 1));
     }, [source, sourcesRoot]);
 
-    // A finished review is a new "after", and its previous review the host's new "before".
-    const onReviewDone = useCallback((doneRoot: string, _report: unknown, startedAt: number) => {
-        clearChanged(doneRoot, startedAt); // nothing has changed since this review began (a file saved while it ran stays)
+    // The deterministic map is durable before the model starts. Display it during judging.
+    const showReviewGraph = useCallback((doneRoot: string) => {
         searchSeq.current += 1;
         growSeq.current += 1;
         growing.current = null;
@@ -272,7 +271,11 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
         setGeneration((n) => n + 1);
         setReviewEpoch((n) => n + 1);
     }, []);
-    const review = useReviewRun(source, onReviewDone);
+    const onReviewDone = useCallback((doneRoot: string, _report: unknown, startedAt: number) => {
+        clearChanged(doneRoot, startedAt);
+        showReviewGraph(doneRoot);
+    }, [showReviewGraph]);
+    const review = useReviewRun(source, onReviewDone, showReviewGraph);
 
     useGrowthReread({ held, source, review, paint, growing, growSeq, pendingLoad, rootIdRef, loadFocusRef, setStale, setRefreshFailed, setReady: () => setStatusFor('ready', rootIdRef.current) });
 

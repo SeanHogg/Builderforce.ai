@@ -10,6 +10,7 @@ import { fillTemplate } from '../labels';
 import { cssVar } from '../scene/themeColors';
 import { primaryButton, quietButton } from '../styles';
 import type { ReviewKeep } from '../types';
+import { Bar } from './drawers/ui';
 import { FIRST_PHASES } from './firstReviewModel';
 import { counted } from './plural';
 import { ReviewKeepStatus } from './run/ReviewKeepStatus';
@@ -32,6 +33,7 @@ export interface FirstReviewCardProps {
     running: boolean;
     /** 0 to 1 while files are read; absent before. */
     frac?: number | undefined;
+    counting?: string | undefined;
     /** Index in `FIRST_PHASES` of the phase in hand; -1 before any. */
     phase: number;
     /** An earlier review exists: the card can be put away (a close button, Escape, "Open the last review"). */
@@ -45,12 +47,12 @@ export interface FirstReviewCardProps {
     onOpenLast(): void;
 }
 
-export function FirstReviewCard({ labels, name, files, running, frac, phase, hasEarlier, narrow, schedule, onStart, onStop, onOpenLast }: FirstReviewCardProps) {
+export function FirstReviewCard({ labels, name, files, running, frac, counting, phase, hasEarlier, narrow, schedule, onStart, onStop, onOpenLast }: FirstReviewCardProps) {
     const t = labels.surface.run.firstReview;
     const [history, setHistory] = useState(true);
     const card = useRef<HTMLDivElement>(null);
     useEffect(() => { card.current?.focus(); }, [running]);
-    const pct = frac === undefined ? 0 : Math.round(Math.min(1, frac) * 100);
+    const pct = frac === undefined ? undefined : Math.round(Math.min(1, frac) * 100);
     const keep = schedule?.state.status === 'ready' ? schedule.state.keep : undefined;
     const noRepository = schedule?.state.status === 'ready' && (schedule.state.noRepository || schedule.state.blocked === 'no-repository');
     return (
@@ -69,9 +71,10 @@ export function FirstReviewCard({ labels, name, files, running, frac, phase, has
                 {running ? (
                     <>
                         <h2 style={{ ...TYPE.title, fontSize: 20, margin: 0 }}>{fillTemplate(t.reviewing, { name })}</h2>
-                        <div role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} style={{ height: 6, borderRadius: 999, background: cssVar('border'), overflow: 'hidden' }}>
+                        {counting && <p style={{ ...TYPE.meta, margin: 0 }}>{counting}</p>}
+                        {pct === undefined ? <Bar frac={0} label={t.progress} indeterminate /> : <div role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} style={{ height: 6, borderRadius: 999, background: cssVar('border'), overflow: 'hidden' }}>
                             <div data-testid="kg-first-bar" style={{ width: `${pct}%`, height: '100%', background: cssVar('accent') }} />
-                        </div>
+                        </div>}
                         <ol data-testid="kg-first-phases" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
                             {FIRST_PHASES.map((p, i) => (
                                 <li key={p} aria-current={i === phase ? 'step' : undefined} style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 24, ...TYPE.body, color: i > phase ? cssVar('muted') : cssVar('text'), fontWeight: i === phase ? 700 : 400 }}>

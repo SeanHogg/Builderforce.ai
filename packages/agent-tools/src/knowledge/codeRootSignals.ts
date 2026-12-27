@@ -138,8 +138,8 @@ export function withRootSignals(
 ): AnalyzerPort | undefined {
     if (!deps.files && !deps.history && !deps.entryPaths) return inner;
     return {
-        async analyse(rootId, signal) {
-            const out = inner ? await inner.analyse(rootId, signal) : [];
+        async analyse(rootId, signal, onProgress) {
+            const out = inner ? await inner.analyse(rootId, signal, onProgress) : [];
             if (signal?.aborted) return out;
             const seen = await settled(async () => [...await candidates()], [] as string[]);
             // The review's own file list decides; the analyzers' files (which can include ignored ones) only stand in when there is none.

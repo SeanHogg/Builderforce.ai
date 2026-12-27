@@ -8,10 +8,10 @@ const FALLBACK_STATUS = "backlog";
 import type { BoardAction, BoardReply } from "./worldPlaceProtocol";
 
 /** The project id is supplied by the selected World place; task actions resolve within that project. */
-export async function projectBoard(ctx: vscode.ExtensionContext, projectId: number, input: BoardAction, stillOpen: () => boolean): Promise<BoardReply> {
+export async function projectBoard(ctx: vscode.ExtensionContext, projectId: number, input: BoardAction & { stillOpen(): boolean }): Promise<BoardReply> {
   let tasks = await listTasks(ctx.secrets, projectId, input.refresh === true);
   const requireBoard = () => {
-    if (!stillOpen()) throw new Error(vscode.l10n.t("No project is selected."));
+    if (!input.stillOpen()) throw new Error(vscode.l10n.t("No project is selected."));
   };
   requireBoard();
   if (input.action) {

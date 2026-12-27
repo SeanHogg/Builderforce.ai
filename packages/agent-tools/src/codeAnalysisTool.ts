@@ -5,7 +5,7 @@ import { normalizeAnalysis, type CodeAnalysisSnapshot } from './codeAnalysis.js'
 import { ANALYZERS, bundledAnalyzers } from './analyzerSpecs.js';
 import { GIT, gitText, workspaceFingerprint } from './knowledge/workspaceFingerprint.js';
 import type { AnalyzerName } from './analyzerSpecs.js';
-import { ANALYZER_TIMEOUT_MS, type AnalyzerSide } from './delta/adapters/analyzer.js';
+import { ANALYZER_TIMEOUT_MS, type AnalyzerSide, type LauncherExec } from './delta/adapters/analyzer.js';
 import { settleAnalyzer, type AnalyzeL3 } from './settleAnalyzer.js';
 import { shellAnalyzerExec } from './shellAnalyzerExec.js';
 
@@ -27,6 +27,8 @@ export interface AnalyzerToolProgress { name: AnalyzerName; state: AnalyzerToolS
 export interface AnalyzerToolsProgress { limitMs: number; tools: AnalyzerToolProgress[] }
 
 export interface AnalyzeCodebaseOptions {
+  /** A local host can run the bundled tools directly with bounded output and process-tree cancellation. */
+  launcher?: { exec: LauncherExec; dir: string };
   /** Layer registry whose disallowed pairs become the import graph's `forbidden` rules. */
   partitions?: PartitionRegistry;
   /** Told each time one analyzer tool has settled (complete, failed or not measured), in order: the run's progress. */
@@ -63,7 +65,7 @@ export function createAnalyzeCodebaseTool(options: AnalyzeCodebaseOptions = {}):
       const entries = bundledAnalyzers();
       // The current tree is the one side; a host that bundles its analyzers never downloads one (an absent entry is "not measured").
       const side: AnalyzerSide = {
-        side: 'after', dir: '.', changed: [], entries: entries ?? {}, bundled: entries !== undefined,
+        side: 'after', dir: options.launcher?.dir ?? '.', changed: [], entries: entries ?? {}, bundled: entries !== undefined,
         ...(ignored ? { ignored } : {}), ...(options.partitions ? { partitions: options.partitions } : {}),
       };
       for (const analyzer of ANALYZERS) {
@@ -74,7 +76,7 @@ export function createAnalyzeCodebaseTool(options: AnalyzeCodebaseOptions = {}):
         const deadline = AbortSignal.timeout(timeoutMs);
         const toolCtx = { ...ctx, signal: ctx.signal ? AbortSignal.any([ctx.signal, deadline]) : deadline };
         const timedOut = (): string | undefined => (deadline.aborted && !ctx.signal?.aborted ? `${analyzer.name} timed out after ${Math.round(timeoutMs / 1000)}s` : undefined);
-        const settled = await settleAnalyzer(analyzer, { exec: shellAnalyzerExec(toolCtx), side, scope, timedOut, ...(l3 ? { l3 } : {}) });
+        const settled = await settleAnalyzer(analyzer, { exec: options.launcher?.exec ?? shellAnalyzerExec(toolCtx), signal: toolCtx.signal, side, scope, timedOut, ...(l3 ? { l3 } : {}) });
         outputs.push(settled.raw);
         const tool = { ...settled.tool, ms: Date.now() - began } as TimedToolEntry;
         tools.push(tool);

@@ -72,6 +72,7 @@ export interface ReviewRun {
 export function useReviewRun(
     source: KnowledgeGraphSource,
     onDone: (rootId: string, report: ReviewReport, startedAt: number) => void,
+    onMapped?: (rootId: string) => void,
 ): ReviewRun {
     const [state, setState] = useState<ReviewState>({ status: 'idle' });
     const pending = useRef<((ok: boolean) => void) | null>(null);
@@ -80,6 +81,8 @@ export function useReviewRun(
     const lastPhase = useRef<ReviewProgress['phase'] | undefined>(undefined);
     const judgeFiles = useRef<number | undefined>(undefined);
     const lastReq = useRef<ReviewRequest>({});
+    const onMappedRef = useRef(onMapped);
+    onMappedRef.current = onMapped;
     const onDoneRef = useRef(onDone);
     onDoneRef.current = onDone;
 
@@ -134,6 +137,8 @@ export function useReviewRun(
                         if (!autoAnswered && !opts.autoConfirm) setState(confirming(ev.plan, ev.estimate));
                     } else if (ev.type === 'progress') {
                         lastPhase.current = ev.progress.phase;
+                        if (ev.progress.phase === 'mapped' && ev.progress.total > 0 && planRoot.current &&
+                            judgeFiles.current !== 0 && !ctl.signal.aborted) onMappedRef.current?.(planRoot.current);
                         setState((cur) => (cur.status === 'stopping' ? { ...cur, progress: ev.progress } : cur.status === 'planning' && ev.progress.phase === 'plan' ? { status: 'planning', progress: ev.progress, ...(force ? { force } : {}) } : { status: 'running', progress: ev.progress, ...(force ? { force } : {}) }));
                     } else if (ev.type === 'done') {
                         setState(ev.report.aborted ? { status: 'aborted' } : { status: 'done', rootId: ev.rootId, report: ev.report, ...(ev.skipped?.length ? { skipped: ev.skipped } : {}) });

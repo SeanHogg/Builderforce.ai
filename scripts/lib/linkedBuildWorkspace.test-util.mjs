@@ -53,6 +53,9 @@ function copyScripts(root) {
     'scripts/ensure-linked-builds.mjs', 'scripts/linkedPackages.mjs', 'scripts/sourcePackages.mjs',
     ...lib.map((name) => `scripts/lib/${name}`),
     'packages/code/src/walk/glob.ts',
+    // The scripts/lib compatibility exports now reach the shared scanner in agent-tools.
+    ...['paths', 'estree', 'node/collectSourceFiles', 'node/skipDirs', 'node/oxcParse']
+      .map((name) => `packages/agent-tools/src/scan/${name}.mjs`),
   ];
   for (const file of files) {
     mkdirSync(dirname(join(root, file)), { recursive: true });

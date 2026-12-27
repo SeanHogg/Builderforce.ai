@@ -6,7 +6,7 @@
 
 import { identityOfIssue, normalizeAnalysis } from '@seanhogg/builderforce-memory/knowledge';
 import { ANALYZER_VERSIONS } from '../../analyzerPins.js';
-import { okResult, skipped, type AnalyzerRunFinding, type DeltaAnalyzer } from './analyzer.js';
+import { okResult, skipped, type AnalyzerRunFinding, type DeltaAnalyzer, type LauncherExec } from './analyzer.js';
 import { isRunResult, runBundled, type BundledToolLaunch } from './bundledTool.js';
 
 export const KNIP_TOOL = 'knip';
@@ -52,11 +52,20 @@ export const knipLaunch: BundledToolLaunch = {
   reportLabel: 'unused-code',
   options: () => ({
     // Knip analyses the directory it RUNS in, so the scope is its working directory rather than a `cd` written into the command.
-    cwd: (dir, scope) => (scope === '.' ? dir : dir === '.' ? scope : `${dir}/${scope}`),
+    cwd: knipDirectory,
     normalize: knipReportCompat,
     validate: (report) => Array.isArray(report.issues),
   }),
 };
+
+export function knipDirectory(dir: string, scope: string): string {
+  return scope === '.' ? dir : dir === '.' ? scope : `${dir}/${scope}`;
+}
+
+/** Knip requires a package in its working directory. A parent folder of repositories is not one. */
+export async function hasKnipPackage(exec: LauncherExec, dir: string): Promise<boolean> {
+  return (await exec.readText(`${dir}/package.json`)) !== undefined;
+}
 
 export const knipAnalyzer: DeltaAnalyzer = {
   tool: KNIP_TOOL,
@@ -64,7 +73,7 @@ export const knipAnalyzer: DeltaAnalyzer = {
   async run(side, exec, signal) {
     // knip analyses the package whose manifest sits at the tree's root; a tree with none (a folder of packages) has nothing
     // for it to read, which knip reports as text, not JSON. Not measured (`no-config`), never a failed run.
-    if ((await exec.readText(`${side.dir}/package.json`)) === undefined) return skipped(KNIP_TOOL, 'no-config', ANALYZER_VERSIONS.knip);
+    if (!await hasKnipPackage(exec, side.dir)) return skipped(KNIP_TOOL, 'no-config', ANALYZER_VERSIONS.knip);
     const r = await runBundled('knip', side, exec, signal, knipLaunch.options(side, exec));
     if (isRunResult(r)) return r;
     return { ...okResult(KNIP_TOOL, r.version, knipFindings(r.report, side.side)), raw: r.report };

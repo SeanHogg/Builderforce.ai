@@ -111,6 +111,9 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
       } else {
         const force = !!req.force;
         let plan: PlanDetail;
+        const countFiles = () => withHeapCost("review.plan", () => review.plan(force, (done) => {
+          if (!this.disposed) this.post({ stream, type: "progress", progress: { phase: "plan", done, total: 0 } });
+        }));
         // An explicit choice is kept for the root; a request without one (the Review button, an update) uses the kept one.
         const history = resolveHistory(hostMemento(), root.rootId, req.history, (error) => { void reportExtensionError(error, { operation: "review history choice" }); });
         const review = reviewRoot(this.secrets, root, { seed: !!req.seed, ...(history ? {} : { history: false }) });
@@ -129,13 +132,13 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
             plan = await duringReview(rootId, review.open.files, undefined, async () => {
               release();
               await markOwed(review.open.manifest, rootId, retry);
-              return withHeapCost("review.plan", () => review.plan(force));
+              return countFiles();
             });
           } finally {
             release();
           }
         } else {
-          plan = await withHeapCost("review.plan", () => review.plan(force));
+          plan = await countFiles();
         }
         const reviewId = `review-${++nextReview}`;
         if (!this.disposed) this.sessions.set(reviewId, { review, plan, force, seed: !!req.seed, ...(history ? {} : { history: false }) });
@@ -196,7 +199,8 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
           session.lastPhase = progress.phase;
           latest = progress;
           phaseCost.enter(progress.phase);
-          progressPost.emit();
+          if (progress.phase === "mapped") progressPost.flush();
+          else progressPost.emit();
           run.progress(progress);
         },
         onStep: run.step,
