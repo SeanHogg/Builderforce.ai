@@ -131,6 +131,39 @@ test('regression: our insights package holds our own source only, until a file w
   assert.throws(() => run([`${dir}/dist/errors.mjs`, `${dir}/dist/player.js`]), /builderforce-insights 1\.0\.0: .* its source maps no longer show that/);
 });
 
+test('regression: only reviewed sibling sources of Insights 2026.11.33 are covered, per installation', () => {
+  const name = '@seanhogg/builderforce-insights';
+  const install = (parent, version) => {
+    const dir = `${parent}/node_modules/${name}`;
+    put(`${dir}/package.json`, { name, version });
+    put(`${dir}/dist/errors.mjs`, '');
+    return `${dir}/dist/errors.mjs`;
+  };
+  const current = install('web', '2026.11.33');
+  const snippets = '../../interaction-contract/src/snippets.ts';
+  const sources = [
+    snippets,
+    '../../write-outbox/src/classification.ts',
+    '../../write-outbox/src/queueClass.ts',
+    '../../write-outbox/src/classifyQueue.ts',
+    '../../write-outbox/src/deadLetter.ts',
+    '../../write-outbox/src/idempotency.ts',
+    '../../write-outbox/src/policy.ts',
+    '../../write-outbox/src/sealedBatch.ts',
+    '../../write-outbox/src/outbox.ts',
+  ];
+  put(`${current}.map`, { sources });
+  assert.doesNotThrow(() => run([current]));
+
+  const next = install('other', '2026.11.34');
+  put(`${next}.map`, { sources: [snippets] });
+  assert.throws(() => run([next, current]), /snippets\.ts names no package/);
+  for (const extra of [snippets + '.js', '../../write-outbox/src/unknown.ts', '../../write-outbox/src/../src/policy.ts']) {
+    put(`${current}.map`, { sources: [...sources, extra] });
+    assert.throws(() => run([current]), /names no package/);
+  }
+});
+
 test('regression: a part whose notices are another file is named only when that file covers it', () => {
   const source = join(root, 'engine-notices');
   put('engine-notices', 'cocoa 0.25.0 MIT (helper)');

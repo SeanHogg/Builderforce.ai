@@ -222,6 +222,18 @@ export const SUPPLIED = [
   },
 ];
 
+// In the locked 2026.11.33 tarball, sourcesContent matches these files under packages/ at 77278ea0
+// after normalising line endings. The server and browser share snippets. Only /errors includes the outbox.
+export const REVIEWED_SOURCES = [{
+  name: '@seanhogg/builderforce-insights',
+  version: '2026.11.33',
+  sources: [
+    '../../interaction-contract/src/snippets.ts',
+    ...['classification', 'classifyQueue', 'deadLetter', 'idempotency', 'outbox', 'policy', 'queueClass', 'sealedBatch']
+      .map((file) => `../../write-outbox/src/${file}.ts`),
+  ],
+}];
+
 /**
  * Source map entries outside their package that name no package, read by a person: the package's own sources, which lie
  * outside its published folder in its repository. Any other one stops the build, also one that leaves `prefix` again.

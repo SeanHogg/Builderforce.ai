@@ -10,7 +10,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleContents, packagePath } from './bundledPackages.mjs';
 import { fileInputs } from './bundleInputs.mjs';
-import { UNREAD_SOURCES } from './noticeChoices.mjs';
+import { REVIEWED_SOURCES, UNREAD_SOURCES } from './noticeChoices.mjs';
 import { nestedNotices } from './nestedNotices.mjs';
 import { ownContents } from './ownPackages.mjs';
 import { UNMAPPED, undecidedParts, unmappedProblems } from './unmappedPackages.mjs';
@@ -99,7 +99,7 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
     const inputs = metafiles.map((metafile) => fileInputs(metafile, workingDir, ownNamespaces));
     const outputs = inputs.flatMap(({ metafile }) => Object.values(metafile.outputs));
     const { files, built, lost, opaque } = workspaceFiles(inputs.map(({ metafile }) => metafile), workingDir, repoRoot);
-    const { installs, absent, unmapped, unmappedFiles, unrecognised } = bundleContents({ outputs: { ...outputs, ...built.outputs } }, workingDir);
+    const { installs, absent, unmapped, unmappedFiles, unrecognised } = bundleContents({ outputs: { ...outputs, ...built.outputs } }, workingDir, REVIEWED_SOURCES);
     const roots = new Set(files.map(packageRoot).filter((dir) => dir !== null && existsSync(join(dir, NOTICES_FILE))).map((dir) => dir.replaceAll('\\', '/')));
     const unnamed = unrecognised.filter((source) => !isPackagesOwn(source));
     const results = [...new Set([...installs.keys(), ...roots, ...opaque, ...folders])].map((dir) => {

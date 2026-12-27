@@ -66,6 +66,7 @@ const byName =(entries) => [...entries].sort(([a], [b]) => (a < b ? -1 : 1));
 /**
  * @param {{ outputs: Record<string, { inputs: Record<string, { bytesInOutput: number }> }> }} metafile
  * @param {string} workingDir  The directory the metafile's paths are relative to.
+ * @param {Array<{ name: string, version: string, sources: string[] }>} [reviewed] Exact external sources verified for a particular release.
  * @returns {{ packages: Map<string, string | null>, installs: Map<string, string>, absent: Map<string, string>, direct: Map<string, string | null>, unmapped: string[], unmappedFiles: Map<string, string[]>, unrecognised: string[] }}
  *   `packages`: name → its installed directory (`null`: only found inside another bundle), by name.
  *   `installs`: every installed directory something came from → its package's name, so two versions of a package are two entries.
@@ -75,7 +76,7 @@ const byName =(entries) => [...entries].sort(([a], [b]) => (a < b ? -1 : 1));
  *   `unmappedFiles`: the installed directory of each of them → those files, relative to it.
  *   `unrecognised`: `<package>: <source>` for each source outside its package that names no package this file can tell.
  */
-export function bundleContents(metafile, workingDir) {
+export function bundleContents(metafile, workingDir, reviewed = []) {
   const packages = new Map();
   const installs = new Map();
   const absent = new Map();
@@ -100,7 +101,15 @@ export function bundleContents(metafile, workingDir) {
     }
     for (const source of sources ?? []) {
       const inner = packageOfSource(source, dir);
-      if (inner === null && !isOwnSource(source, file, dir)) unrecognised.add(`${name}: ${source}`);
+      if (inner === null && !isOwnSource(source, file, dir)) {
+        // Check the actual installation before deduplicating by name. A bundle may include multiple versions.
+        const known = reviewed.some((entry) => {
+          if (entry.name !== name || !entry.sources.includes(source)) return false;
+          const manifest = readJson(join(dir, 'package.json'));
+          return manifest?.name === name && manifest.version === entry.version;
+        });
+        if (!known) unrecognised.add(`${name}: ${source}`);
+      }
       if (inner === null || inner.name === name) continue;
       const innerDir = installedDir(inner.name, dir);
       if (innerDir === null) absent.set(inner.name, name);
