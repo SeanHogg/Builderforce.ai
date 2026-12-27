@@ -43,8 +43,8 @@ export const CHECK_SPLITS: NotebookCell = {
     '        raise ValueError("A local directory would shadow the pinned base")',
     '    from transformers import set_seed',
     '    set_seed(42)',
-    'except Exception:',
-    '    report_status("failed", "Optimization preflight failed")',
+    'except BaseException as err:',
+    '    report_status("cancelled" if isinstance(err, KeyboardInterrupt) else "failed", "Optimization preflight failed")',
     '    raise',
   ],
 };

@@ -1,6 +1,7 @@
 import type { TrainingConfig, TrainingJob } from '../types';
 import { checkTarget } from './trainTargets';
 
+export const statusKeys = { failed: 'failure', cancelled: 'cancelled', completed: 'completed', pending: 'pending', running: 'running' } as const;
 export const phases = ['base', 'data', 'plan', 'run', 'compare'] as const;
 export type Phase = typeof phases[number];
 
@@ -66,14 +67,18 @@ function positiveCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
+function matchesBase(value: Record<string, unknown>, job: TrainingJob): value is Record<string, unknown> & Pick<OptimizationReport, 'baseRepo' | 'baseRevision' | 'datasetId'> {
+  return value.version === 1 && value.jobId === job.id && typeof value.datasetId === 'string' && value.datasetId === job.dataset_id
+    && typeof value.baseRepo === 'string' && typeof value.baseRevision === 'string'
+    && pinnedBase(value.baseRepo, value.baseRevision) && job.base_model === value.baseRepo + '@' + value.baseRevision;
+}
+
 /** Both trace data and imported files are untrusted. No executable content or promotion action. */
 export function readReport(text: string, job: TrainingJob): OptimizationReport | null {
   if (text.length > reportLimit || job.status !== 'completed' || !compatibleRun(job, job.project_id)) return null;
   let value: unknown;
   try { value = JSON.parse(text); } catch { return null; }
-  if (!record(value) || value.version !== 1 || value.jobId !== job.id || typeof value.datasetId !== 'string' || value.datasetId !== job.dataset_id
-    || typeof value.baseRepo !== 'string' || typeof value.baseRevision !== 'string'
-    || !pinnedBase(value.baseRepo, value.baseRevision) || job.base_model !== value.baseRepo + '@' + value.baseRevision
+  if (!record(value) || !matchesBase(value, job)
     || typeof value.device !== 'string' || !value.device.trim() || value.device.length > 256
     || (value.memoryKind !== 'rss' && value.memoryKind !== 'cuda')
     || !positiveCount(value.trainRows) || !positiveCount(value.evalRows)

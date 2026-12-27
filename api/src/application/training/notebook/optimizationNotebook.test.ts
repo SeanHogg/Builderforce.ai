@@ -41,7 +41,15 @@ for TRAIN_ROWS, EVAL_ROWS in [([], [a]), ([a], []), ([a, overlap], [b]), ([a], [
         raise AssertionError("bad split accepted")
     except ValueError:
         assert statuses.pop() == "failed"
-sys.modules["transformers"] = SimpleNamespace(set_seed=lambda seed: None)
+def interrupt(seed): raise KeyboardInterrupt
+sys.modules["transformers"] = SimpleNamespace(set_seed=interrupt)
+TRAIN_ROWS, EVAL_ROWS = [a], [b]
+try:
+    exec(cells["bf-check-splits"])
+    raise AssertionError("interrupt swallowed")
+except KeyboardInterrupt:
+    assert statuses.pop() == "cancelled"
+sys.modules["transformers"].set_seed = lambda seed: None
 class Denied:
     @staticmethod
     def from_pretrained(repo, **kwargs):

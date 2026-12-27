@@ -1,3 +1,7 @@
+## 2026-12-27  Model optimization projects
+
+Open [Optimize a model](packages/model-studio/README.md) from Synapse or the web. Pin a base revision, check dataset splits, train a LoRA adapter in a notebook and compare quality, load time, memory, latency and throughput before choosing what to use.
+
 ## 2026-12-27  World node aliases
 
 Skip missing file aliases when resolving agent focus. Added a regression for reaching a subsequent direct match and stopping there.

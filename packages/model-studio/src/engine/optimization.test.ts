@@ -1,7 +1,8 @@
+import { MODEL_STUDIO_TABS } from '../ModelStudio';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { assessment, compatibleRun, metrics, phases, pinnedBase, readReport, reportLimit } from './optimization';
+import { assessment, compatibleRun, metrics, phases, pinnedBase, readReport, reportLimit, statusKeys } from './optimization';
 import { job, report, revision, baseRepo } from '../testing/optimization.test-util';
 
 describe('optimization evidence', () => {
@@ -39,9 +40,9 @@ describe('optimization evidence', () => {
   it.each(['de', 'en', 'es', 'fr', 'zh'])('resolves the optimization registries in %s', locale => {
     const file = resolve(import.meta.dirname, '../../../../frontend/src/i18n/messages', locale + '.json');
     const { modelStudio } = JSON.parse(readFileSync(file, 'utf8'));
-    expect(modelStudio.tab.optimize).toBeTruthy();
+    for (const tab of MODEL_STUDIO_TABS) expect(modelStudio.tab[tab], tab).toBeTruthy();
     for (const id of [...phases, ...metrics.map(m => m.key), 'rss', 'cuda', 'trace', 'file',
-      'review', 'qualityDrop', 'tradeoff', 'unchanged', 'pending', 'running', 'completed', 'cancelled', 'failure']) {
+      'review', 'qualityDrop', 'tradeoff', 'unchanged', ...Object.values(statusKeys)]) {
       expect(modelStudio.optimize[id], id).toBeTruthy();
     }
   });
