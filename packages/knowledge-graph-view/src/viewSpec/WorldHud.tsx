@@ -1,6 +1,5 @@
 /** The world HUD, to the mockup (596-614): breadcrumb, the knowledge view's question / Colour by / Height slot, the Look / Walk / Design switch, and the chips. */
 import { useContext, useEffect } from 'react';
-import { Icon } from '@builderforce/design-system/react';
 import { useCopyText } from '../copyText';
 import { fillTemplate } from '../template';
 import type { AgentWorldCopy } from './agentWorldTypes';
@@ -50,8 +49,11 @@ export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, n
             {pending ? <WorldHudPending labels={pending} reason={copy.hudPending} /> : null}
             <div className="hud ds-tabs aw-modes" role="group" aria-label={copy.modeGroup} data-testid="agent-world-modes">
                 {MODE_BUTTONS.map(b => (
-                    <button key={b.id} type="button" className="ds-tab" aria-pressed={mode === b.id} title={copy[b.hintKey]} onClick={() => setMode(b.id)}>
-                        <Icon name={b.icon} size={14} /><span className="lbl">{copy[b.labelKey]}</span>
+                    <button key={b.id} type="button" className="ds-tab" aria-label={copy[b.labelKey]} aria-pressed={mode === b.id} title={copy[b.hintKey]} onClick={() => setMode(b.id)}>
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d={b.path} />
+                            {b.circle && <circle cx={b.circle[0]} cy={b.circle[1]} r={b.circle[2]} />}
+                        </svg><span className="lbl">{copy[b.labelKey]}</span>
                     </button>
                 ))}
             </div>

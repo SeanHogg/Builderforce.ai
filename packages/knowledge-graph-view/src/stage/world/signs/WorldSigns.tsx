@@ -25,6 +25,7 @@ import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';
 import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import type { WorldLayerProps } from '../worldLayers';
 import { cameraDistance, DRAWER_STRIP_PX, keepOnStage, PHONE_STAGE_PX, pinOnStage, ZOOM_BANDS, type KeepOptions, type PlacedSign } from './keepOnStage';
+import { ChromeRectCache, measureChrome } from '../../agents/chromeRects';
 import { setPlateHeights } from './plateHeights';
 import { agentsOnLot, lotAnchors, lotFiles, type LotState, type WorldPoint } from './lotAnchors';
 import { gateAnchor } from '../landmarks';
@@ -77,6 +78,9 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
     const lots = useMemo(() => lotAnchors(places, state), [places, state]);
     // The signs' sizes, measured only when they can have changed (see `signFrame`), and their DOM, found once per commit.
     const [sizes] = useState(() => new SignSizes());
+    const [modes] = useState(() => new ChromeRectCache(el => measureChrome(el, '.aw-modes')));
+    useEffect(() => () => modes.dispose(), [modes]);
+    useLayoutEffect(() => modes.invalidate());
     // A sign that changed size is re-measured on a frame it asks for (the stage draws on demand).
     const [watch] = useState(() => sizeWatch((changed) => { for (const el of changed) sizes.invalidate(el); bus.invalidate(); }));
     useEffect(() => () => watch.stop(), [watch]);
@@ -100,6 +104,12 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
         if (anchor) {
             const at = keepOnStage(project(gatePoint(anchors)), sizes.get(anchor), projector.width, placed, { ...CLEAR_DRAWER, bottom: projector.height });
             writes.push({ el: anchor, hidden: !at, at, flag: { name: 'far', on: distance > ZOOM_BANDS.far } });
+        }
+        // On phones the mode switch wraps below the questions, over the App plate.
+        if (root.current && projector.width <= 760) {
+            for (const { x0, x1, y0, y1 } of modes.get(root.current, projector.key)) {
+                placed.push({ x: (x0 + x1) / 2, y: y1, h: y1 - y0, half: (x1 - x0) / 2 });
+            }
         }
         // A plate stands on its object: pinned at its label anchor, hidden while that is off the free stage (never edge-clamped).
         for (const place of anchors) {
@@ -134,7 +144,7 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
         // So is a badge standing over a plate whose height changed (`plateHeights`).
         const resized = applySignWrites(writes, sizes), taller = setPlateHeights(bus, heights);
         if (resized || taller) bus.invalidate();
-    }, [bus, anchor, lots, anchors, sizes]);
+    }, [bus, anchor, lots, anchors, sizes, modes]);
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
     return <div ref={root} className="aw-world-signs">
         <div ref={setAnchor} className="aw-sign-anchor" data-testid="agent-world-sign-anchor" />

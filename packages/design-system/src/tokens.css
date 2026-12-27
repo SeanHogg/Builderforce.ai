@@ -120,6 +120,8 @@
   --stage-site-5: #4c8dff;
   --stage-site-6: #2fb36b;
   /* The ORDERED agent palette (the mockup's leadA, leadB, cc, copilot, growth, researcher, writer). `agentColour(i)`. */
+  --stage-person-self: #f06aa8;
+  --stage-person-peer: #ff8f5a;
   --stage-agent-1: #4c8dff;
   --stage-agent-2: #22b8c7;
   --stage-agent-3: #e0a429;
@@ -220,6 +222,8 @@ html[data-theme='light'] {
   --stage-site-4: #8250df;
   --stage-site-5: #1f5fd6;
   --stage-site-6: #1a7f37;
+  --stage-person-self: #bb2871;
+  --stage-person-peer: #b74b18;
   --stage-agent-1: #1f5fd6;
   --stage-agent-2: #0e7f8c;
   --stage-agent-3: #946300;

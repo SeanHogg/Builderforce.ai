@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { AgentWorldCopy, SiteSignState, SiteStatus } from './agentWorldTypes';
 import type { GraphChrome } from './worldGraph';
 import { fillTemplate } from '../template';
@@ -69,17 +69,28 @@ function LodPips({ level, copy }: { level: number; copy: AgentWorldCopy }) {
  * publishes an anchor (WP-F's `WorldSigns`); there, far away and idle, it is one line (`data-busy` absent + the anchor's
  * `data-far`), and its top border says the state's tone.
  */
-export function SiteSign({ site, copy, onAction, plan, diagnostics }: { diagnostics?: ReactNode; plan?: GraphChrome['plan']; site: SiteSignState; copy: AgentWorldCopy; onAction?: (action: string) => void }) {
+export function SiteSign({ site, siteName, copy, onAction, plan, diagnostics }: { siteName?: string | undefined; diagnostics?: ReactNode; plan?: GraphChrome['plan']; site: SiteSignState; copy: AgentWorldCopy; onAction?: (action: string) => void }) {
+    const [expanded, setExpanded] = useState(false);
+    const guidanceId = useId();
     const action = visibleSignAction(site, plan, diagnostics);
     const files = site.filesTotal !== undefined
         ? fillTemplate(copy.files, { done: site.filesDone ?? 0, total: site.filesTotal })
         : null;
     const progress = site.status === 'loading' && site.filesTotal ? Math.min(100, (100 * (site.filesDone ?? 0)) / site.filesTotal) : null;
     return (
-        <aside className="aw-sign" data-testid="agent-world-site-sign" data-status={site.status} data-tone={STATUS_TONE[site.status]}
+        <aside className="aw-sign" data-testid="agent-world-site-sign" data-named={siteName ? '' : undefined} data-status={site.status} data-tone={STATUS_TONE[site.status]}
             data-busy={siteBusy(site, plan) ? '' : undefined} data-guidance={site.guidance ? '' : undefined} aria-live={site.guidance ? undefined : 'polite'}>
-            <div className="aw-sign__hd"><p className="aw-sign__title">{copy.signTitle}</p><LodPips level={siteLod(site)} copy={copy} /></div>
-            {site.guidance ? <div role="status"><p className="aw-sign__status">{site.guidance.title}</p><p className="aw-sign__meta">{site.guidance.body}</p></div>
+            <div className="aw-sign__hd"><p className="aw-sign__title">{copy.signTitle}</p>
+                {siteName && <b className="aw-sign__name" title={siteName}>{siteName}</b>}
+                <LodPips level={siteLod(site)} copy={copy} /></div>
+            {site.guidance ? <div role="status">
+                <p className="aw-sign__status">{site.guidance.title}</p>
+                {siteName && <button type="button" className="aw-sign__toggle" aria-label={site.guidance.title}
+                    aria-expanded={expanded} aria-controls={guidanceId} onClick={() => setExpanded(value => !value)}>
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M3 6l5 5 5-5" /></svg>
+                </button>}
+                <p id={guidanceId} className="aw-sign__meta">{site.guidance.body}</p>
+            </div>
                 : <p className="aw-sign__status">{copy[STATUS_COPY[site.status]]}</p>}
             <div className="aw-sign__body">
                 {site.step ? <p className="aw-sign__meta">{site.step}</p> : null}

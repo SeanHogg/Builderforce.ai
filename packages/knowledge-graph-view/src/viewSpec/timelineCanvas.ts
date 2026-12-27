@@ -26,6 +26,16 @@ export function drawTimeline(el: HTMLCanvasElement, model: TimelineModel, cursor
 
     ctx.fillStyle = token('--bf-surface-2');
     ctx.fillRect(0, 0, width, height);
+    // Empty history still has a lane grid. Only actual activity gets spans, ticks and flags.
+    if (model.empty) {
+        const guides = laneRows(5, height);
+        ctx.globalAlpha = LANE_AHEAD_ALPHA;
+        for (let i = 0; i < 5; i++) {
+            ctx.fillStyle = token('--stage-agent-' + (i + 1));
+            ctx.fillRect(0, Math.round(guides.y(i) + guides.bar / 2), width, 1);
+        }
+        ctx.globalAlpha = 1;
+    }
     model.lanes.forEach((lane, i) => {
         const y = rows.y(i);
         laneY.set(lane.agentId, y);

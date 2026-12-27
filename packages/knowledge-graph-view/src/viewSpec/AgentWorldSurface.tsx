@@ -274,7 +274,7 @@ export function AgentWorldSurface({
     // the List view has no world to move around in (mockup: `body[data-view="list"] #zoomrail { display: none }`).
     const lotShown = stageRegistry.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle');
     const railShown = (!!graph || stage != null || lotShown) && graph?.view !== 'list';
-    const siteSign = <SiteSign site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />;
+    const siteSign = <SiteSign siteName={siteName} site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />;
     const headerTools: WorldHeaderToolsProps = { copy, graph, scene: graph ? scene : null, labels: stageLabels ?? DEFAULT_KNOWLEDGE_GRAPH_LABELS, stages, onStage: pickStage, places, query, onQuery: search,
         onPickPlace: openPlace, setViews, setDiagrams, menu, onPinpoint: pinpoint, onOpenViews: () => openMenu('views'), searchRef };
 

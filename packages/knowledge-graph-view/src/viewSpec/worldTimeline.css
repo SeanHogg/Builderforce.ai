@@ -19,7 +19,11 @@
 
 /* Phone width (360px up): play, the short source label and the lanes share the row. */
 @media (max-width:760px) {
-  .aw-timeline .aw-timeplot { height:40px; }
+  .aw-timeline .aw-source { gap:0; }
+  .aw-timeline > .aw-btn:first-child { min-width:44px; min-height:44px; }
+  .aw-timeline .aw-source > .aw-btn { min-height:44px; }
+  .aw-timeline .aw-source .aw-srcbtn { border-start-end-radius:0; border-end-end-radius:0; padding-inline:10px; }
+  .aw-timeline .aw-source .aw-source__more { border-start-start-radius:0; border-end-start-radius:0; border-inline-start:0; min-width:44px; }
   .aw-srcbtn { max-width:34vw; }
   .aw-srcbtn__text { display:none; }
   .aw-srcbtn::after { content:attr(data-short); min-width:0; overflow:hidden; text-overflow:ellipsis; font:600 11px ui-monospace, Consolas, monospace; }

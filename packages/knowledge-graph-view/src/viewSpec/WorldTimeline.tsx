@@ -209,8 +209,11 @@ export function WorldTimeline({ copy, value, onChange, commits, historyMessage, 
                 onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed as (typeof SPEEDS)[number]) + 1) % SPEEDS.length]!)}>{speed}×</button>
             <div ref={group} className="aw-source">
                 <button className={'aw-btn aw-srcbtn' + (mode === 'live' ? ' live-on' : '')} type="button" data-testid="agent-world-replay-source"
-                    aria-label={sourceName} title={sourceName} data-short={sourceShort} onClick={() => (mode === 'live' ? live() : setOpen(true))}>
+                    aria-label={sourceName ?? sourceText} title={sourceName} data-short={sourceShort} onClick={() => (mode === 'live' ? live() : setOpen(true))}>
                     <span className={'aw-rdot' + (atHead ? '' : ' hollow')} aria-hidden="true" hidden={mode !== 'live'} />
+                    {mode === 'live' && <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="12" r="3.5" /><path d="M3 12h5.5M15.5 12H21" />
+                    </svg>}
                     <span className="aw-srcbtn__text" data-detail={detail}>{sourceText}</span>
                 </button>
                 <button className="aw-btn aw-source__more" type="button" aria-haspopup="listbox" aria-expanded={open} aria-controls={popId} aria-label={copy.replaySource}

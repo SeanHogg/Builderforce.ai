@@ -14,10 +14,10 @@ import { anchorHidden, draftFor, hide, show } from './anchor';
 import { chipLabel } from './chipLabel';
 import { placeLevel } from './level';
 import { OUTLINE_SPAN, U } from './levelGeometry';
-import { polylineBatch } from './links';
+import { polylineBatch, type WorldPath } from './links';
 import { placementKeyOf, drillFrameOf, type PlacementReq } from './request';
 import { symbolSlots } from './symbolSlots';
-import { graphWorld } from './worldModel';
+import { DISTRICT_GRID, graphWorld } from './worldModel';
 
 /** Design tokens the layout names that the stage reads under another tone (its own token is not a palette slot). */
 const TONE_ALIASES: Readonly<Partial<Record<DesignToken, ThemeTone>>> = {
@@ -48,7 +48,14 @@ interface BoxStyle { wireframe?: boolean; dim?: number; edge?: DesignToken; tint
 const radToDeg = 180 / Math.PI;
 const unit = ([x, y, z]: Vec3): Vec3 => [x * U, (y - WORLD_GEOMETRY.districtHeight) * U, z * U];
 
-export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementReq): Placement {
+/** A road starts at the rim, never crossing the room. Empty lots have paths but no project marks. */
+function approach(x: number, z: number, width: number, height: number): WorldPath {
+    const rim = WORLD_GEOMETRY.plazaRadius / (Math.hypot(x, z) || 1);
+    return { pts: [unit([x * rim, height, z * rim]), unit([x, height, z])],
+        width: width * U, tone: toneIndex('road'), dash: 0, flags: 0 };
+}
+
+export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementReq, emptyGate?: readonly [number, number]): Placement {
     const frame = drillFrameOf(req.drill);
     if (frame?.level === 'class' || frame?.level === 'function') return placeLevel(g, model, req);
     const layer = frame?.level === 'layer' ? parseWorldLayerRef(frame.ref) : null;
@@ -153,10 +160,13 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
             pick(model.stationSlot.get(building.id), building.caption.text, [x, y + building.cap.size[1] / 2, z], building.footprint,
                 building.footprint, building.storeys.reduce((sum, floor) => sum + floor.rooms.length, 0), 'component');
         }
-        links.push(polylineBatch('hall', city.districts.map(({ road }) => ({
-            pts: [unit([WORLD_GEOMETRY.plazaRadius * Math.sin(road.yaw), road.height, WORLD_GEOMETRY.plazaRadius * Math.cos(road.yaw)]), unit([road.center[0] * 2, road.height, road.center[2] * 2])],
-            width: road.width * U, tone: toneIndex('road'), dash: 0, flags: 0,
-        })), 'world'));
+        const roads = city.districts.map(({ road }) => approach(road.center[0] * 2, road.center[2] * 2, road.width, road.height));
+        if (emptyGate && !frame && !roads.length && !model.stations.stations.length) {
+            roads.push(approach(emptyGate[0], emptyGate[1], 2, 0.05));
+            const { side, firstZ, pitch } = DISTRICT_GRID;
+            for (const x of [-side, side]) for (const z of [firstZ, firstZ + pitch]) roads.push(approach(x, z, 2, 0.05));
+        }
+        links.push(polylineBatch('hall', roads, 'world'));
     }
     if (!Number.isFinite(minX)) minX = maxX = minZ = maxZ = 0;
     const target = open && interior ? interiorCameraTarget(open.position[0], open.position[2], interior.floors.length, selectedFloor ?? null)

@@ -25,3 +25,16 @@
 @media (max-width: 420px) and (max-height: 740px), (min-width: 421px) and (max-width: 760px) and (max-height: 820px) {
   [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance] { inset-inline-end: calc(var(--aw-rail-ctl, calc(var(--bf-ctl-size, 32px) + 20px)) + 18px); }
 }
+
+.aw-sign__name, .aw-sign__toggle { display: none; }
+@media (max-width: 760px) {
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance][data-named] { max-width: 240px; border-top: 3px solid var(--bf-accent); padding: 8px; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__hd { float: none; margin: 0 0 5px; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__title { position: static; width: auto; height: auto; clip-path: none; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__name { display: block; font-size: 12px; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance][data-named] [role='status'] { position: relative; padding-inline-end: 18px; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__toggle { display: flex; align-items: flex-start; justify-content: flex-end; position: absolute; inset: -29px -8px -8px; padding: 29px 8px 8px; color: var(--bf-text-muted); background: transparent; border: 0; cursor: pointer; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance][data-named] [role='status'] > .aw-sign__toggle[aria-expanded='false'] + p { display: none; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance][data-named] [role='status'] > .aw-sign__toggle[aria-expanded='true'] + p { display: block; }
+}

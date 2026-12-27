@@ -11,6 +11,9 @@ import { heightReadings, NATURAL_HEIGHTS, type BuildingHeight } from './building
 import type { StageModel } from '../stageModel';
 import type { WorldFileChange } from './request';
 
+/** The first two rows flank the plaza even before any code is mapped (mockup DISTRICTS). */
+export const DISTRICT_GRID = { side: 25, firstZ: -8, pitch: 23 } as const;
+
 interface District { id: string; label: string; buildings: WorldBuildingInput[] }
 
 /** The survey groups real file refs by their station and architectural partition.
@@ -68,13 +71,13 @@ export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: Readonl
             building.heightScale = 0.5 + (values[index] ?? 0) / peak;
         });
     }
-    let z = -8, previousHalf = 0;
+    let z: number = DISTRICT_GRID.firstZ, previousHalf = 0;
     for (let i = 0; i < lots.length; i += 2) {
         const row = lots.slice(i, i + 2);
         const half = Math.max(...row.map(lot => (Math.ceil(lot.buildings.length / WORLD_GEOMETRY.districtColumns) *
             WORLD_GEOMETRY.buildingPitch + WORLD_GEOMETRY.districtPadding) / 2));
-        if (i) z += Math.max(23, previousHalf + half + WORLD_GEOMETRY.buildingPitch);
-        row.forEach((lot, column) => result.push({ ...lot, x: ((column + i / 2) % 2 ? 25 : -25), z }));
+        if (i) z += Math.max(DISTRICT_GRID.pitch, previousHalf + half + WORLD_GEOMETRY.buildingPitch);
+        row.forEach((lot, column) => result.push({ ...lot, x: ((column + i / 2) % 2 ? DISTRICT_GRID.side : -DISTRICT_GRID.side), z }));
         previousHalf = half;
     }
     return { districts: result };

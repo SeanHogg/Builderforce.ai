@@ -14,11 +14,11 @@ export type { SizeWatch };
 export const CHROME = '.hud, .aw-zoomrail, .aw-sign, .aw-lot-sign, .aw-topbar > *';
 
 /** Each visible chrome element's box, relative to `container`, and the elements measured. */
-export function measureChrome(container: HTMLElement): { boxes: ScreenBox[]; elements: HTMLElement[] } {
+export function measureChrome(container: HTMLElement, selector = CHROME): { boxes: ScreenBox[]; elements: HTMLElement[] } {
     const root = container.closest('.aw-stage') ?? container.parentElement;
     if (!root) return { boxes: [], elements: [] };
     const at = container.getBoundingClientRect(), boxes: ScreenBox[] = [], elements: HTMLElement[] = [];
-    for (const el of root.querySelectorAll<HTMLElement>(CHROME)) {
+    for (const el of root.querySelectorAll<HTMLElement>(selector)) {
         if (container.contains(el) || el.closest('[hidden]')) continue;
         elements.push(el);
         const r = el.getBoundingClientRect();

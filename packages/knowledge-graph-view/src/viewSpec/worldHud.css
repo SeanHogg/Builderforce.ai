@@ -75,6 +75,8 @@
 /* Responsive (mockup 561-577): widest first. 1600 and 1220 keep the desktop layout. */
 @media (max-width:760px) {
   .aw-zoomrail__track { display:none; }
+  .aw-topbar .aw-modes { background:var(--stage-ground-ring,var(--bf-surface)); }
+  .aw-modes .ds-tab { min-height:44px; }
   .aw-modes .lbl, .aw-modes .ds-tab[aria-pressed=true] .lbl { display:none; }
 }
 /* The web canvas on a phone (never the editor's World): the HUD is two rows, three question icons with "All 13 questions",

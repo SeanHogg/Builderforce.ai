@@ -1,3 +1,7 @@
+## 2026-12-27  Canvas World on phones
+
+Replaced the duplicate prompt heading with the Brain launcher. Restored the Look, Walk and Design icons, reserved their space above place labels, differentiated person plates and added empty-lot roads. Named phone signs disclose project guidance. The joined Live control and idle lane guides keep playback and project status tied to actual history. Added regression coverage.
+
 ## Resolved 2026-12-26 — Local engine packages and CLI 2026.12.26
 
 - AI-15. [Run 52046840864](https://github.com/SeanHogg/builderforce-inference/actions/runs/52046840864) retained 210 of 210 main samples on each CPU for the five-model comparison without speculative decoding. [The release measurements](./docs/roadmap/07-LOCAL-AI-RUNTIME.md#cpu-comparison-for-the-december-26-release) include both prompt reading and generation. [Run 52056710316](https://github.com/SeanHogg/builderforce-inference/actions/runs/52056710316) repeated prompt reading at exactly 512 tokens and retained all 140 samples on each CPU. INF-G026 tracks the remaining gaps, including Qwen3 1.7B on the Xeon 8573C. [Run 51996966393](https://github.com/SeanHogg/builderforce-inference/actions/runs/51996966393) verified AMX and AVX-512 execution.
