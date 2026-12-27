@@ -1,3 +1,7 @@
+## 2026-12-27  Synapse setup and welcome
+
+Windows Setup selects the Synapse desktop shortcut by default on fresh installs. The shortcut opens Synapse directly. Its Welcome page offers **New Project from Starter** with BuilderForce branding. The installer check verifies the shortcut target after a silent per-user installation.
+
 ## 2026-12-27  World header test startup
 
 Load StageHost at collection in the header suite so the cold module transform finishes before the first timed render check. The real stage host, original assertions and timeouts are unchanged.
