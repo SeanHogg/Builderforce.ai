@@ -6,15 +6,15 @@ const rowOf = (format: string, architecture?: string | null) =>
 
 describe('tenantRoutingRow: the GGUF family', () => {
   it('regression: a gguf of a family the local engine cannot load is no routing candidate', () => {
-    for (const architecture of ['llama', 'qwen35', 'Qwen3']) expect(rowOf('gguf', architecture)).toBeNull();
+    for (const architecture of ['gemma2', 'qwen2', 'Qwen3']) expect(rowOf('gguf', architecture)).toBeNull();
   });
 
-  it('regression: qwen3 and an unrecorded family still route locally', () => {
-    for (const architecture of ['qwen3', null, undefined]) expect(rowOf('gguf', architecture)?.residency).toBe('local');
+  it('regression: the released CPU families and an unrecorded family still route locally', () => {
+    for (const architecture of ['qwen3', 'qwen35', 'llama', 'gemma3', 'phi3', null, undefined]) expect(rowOf('gguf', architecture)?.residency).toBe('local');
   });
 
   it('regression: evermind and onnx are never judged by a GGUF family', () => {
     expect(rowOf('evermind', 'text')?.residency).toBe('cloud');
-    expect(rowOf('onnx', 'llama')?.residency).toBe('local');
+    expect(rowOf('onnx', 'gemma2')?.residency).toBe('local');
   });
 });

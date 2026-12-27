@@ -61,9 +61,16 @@ describe.each(Object.entries(PATHS))('the stored architecture of %s', (_name, st
     expect(refusalOf(artifact)).not.toThrow();
   });
 
-  it('regression: declared "qwen3" over a llama header stores llama and is refused', async () => {
-    const artifact = await store(gguf('llama', 'qwen3'));
+  it('regression: a supported llama header overrides an unsupported declared family', async () => {
+    const artifact = await store(gguf('llama', 'gemma2'));
     expect(artifact.architecture).toBe('llama');
+    expect(artifact.manifest.architecture).toBe('llama');
+    expect(refusalOf(artifact)).not.toThrow();
+  });
+
+  it('regression: declared "qwen3" over a gemma2 header stores gemma2 and is refused', async () => {
+    const artifact = await store(gguf('gemma2', 'qwen3'));
+    expect(artifact.architecture).toBe('gemma2');
     expect(refusalOf(artifact)).toThrow(ModelArchitectureUnsupportedError);
   });
 
