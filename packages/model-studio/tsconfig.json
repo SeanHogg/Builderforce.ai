@@ -15,6 +15,7 @@
       "@builderforce/model-artifact": ["../model-artifact/src/index.ts"],
       "@builderforce/tenant-role": ["../tenant-role/src/index.ts"],
       "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
+      "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/format-bytes": ["../format-bytes/src/index.ts"],
       "@builderforce/base64-bytes": ["../base64-bytes/src/index.ts"],

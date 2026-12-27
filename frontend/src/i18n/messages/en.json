@@ -43,6 +43,29 @@
     }
   },
   "modelStudio": {
+    "evidence": {
+      "title": "Review engineering evidence",
+      "how": "Import a BuilderForce RunDelta v1 JSON report with measured complexity and a base revision, or reopen saved evidence. Up to {limit} examples, 1 MiB per file. Check the reported revision and digest against the original run.",
+      "privacy": "Use only reports cleared for training in this project. Nothing uploads automatically. Save approved evidence locally before leaving. Reopened examples need fresh approval.",
+      "choose": "Choose a report or archive",
+      "origin": "RunDelta v1 · Base {revision} · Report {digest}",
+      "question": "What should we check before accepting this code change?",
+      "complexity": "Cyclomatic complexity across changed files, before → after. Maximum {maxBefore} → {maxAfter}, total {totalBefore} → {totalAfter}.",
+      "unknown": "No comparable loop analysis.",
+      "copies": "Possible repeated copies or collection rebuilds in loops after the change · {count}",
+      "profile": "Check whether the loop copies or rebuilds a growing collection. Compare allocated bytes and runtime at several input sizes, and verify identical outputs.",
+      "branches": "Review the added branches and test boundary cases. Compare branch coverage, runtime and peak memory on identical inputs before judging the tradeoff.",
+      "verify": "Complexity alone cannot establish a speedup. Verify matching outputs and compare repeated runtime and peak memory measurements on the same machine.",
+      "approve": "I checked this source and approve this example for training.",
+      "remove": "Remove",
+      "reviewed": "Approved {count} / {total}",
+      "archive": "Save project evidence",
+      "export": "Save approved JSONL",
+      "next": "JSONL contains only approved questions, measurements and answers. Review the dataset before importing it. Keep the project archive private.",
+      "invalid": "Check the format, size, project, revision and measurements. Remove private data before importing.",
+      "duplicate": "Skipped duplicate reports or examples.",
+      "saveFailed": "Could not save this file."
+    },
     "optimize": {
       "title": "Optimize a model",
       "intro": "Train a LoRA adapter and compare it with a fixed base model on the same held-out examples.",

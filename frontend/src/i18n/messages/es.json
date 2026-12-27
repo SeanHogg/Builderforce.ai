@@ -43,6 +43,29 @@
     }
   },
   "modelStudio": {
+    "evidence": {
+      "title": "Revisar datos de ingeniería",
+      "how": "Importa un informe JSON RunDelta v1 de BuilderForce con complejidad medida y revisión base o abre datos guardados. Hasta {limit} ejemplos, 1 MiB por archivo. Comprueba la revisión y el resumen criptográfico con la ejecución original.",
+      "privacy": "Usa solo informes autorizados para entrenar en este proyecto. No se sube nada automáticamente. Guarda los datos aprobados localmente antes de salir. Vuelve a aprobar los ejemplos al abrirlos.",
+      "choose": "Elegir informe o archivo",
+      "origin": "RunDelta v1 · Base {revision} · Informe {digest}",
+      "question": "¿Qué debemos comprobar antes de aceptar este cambio de código?",
+      "complexity": "Complejidad ciclomática de los archivos modificados, antes → después. Máximo {maxBefore} → {maxAfter}, total {totalBefore} → {totalAfter}.",
+      "unknown": "No hay análisis de bucles comparable.",
+      "copies": "Posibles copias o reconstrucciones de colecciones en bucles tras el cambio · {count}",
+      "profile": "Comprueba si el bucle copia o reconstruye una colección que crece. Compara los bytes asignados y el tiempo de ejecución con entradas de distintos tamaños y verifica que las salidas coincidan.",
+      "branches": "Revisa las ramas añadidas y prueba los casos límite. Compara cobertura de ramas, tiempo y memoria máxima con las mismas entradas antes de valorar el cambio.",
+      "verify": "La complejidad por sí sola no demuestra una mejora de velocidad. Verifica que las salidas coincidan y repite las mediciones de tiempo y memoria máxima en el mismo equipo.",
+      "approve": "He revisado la fuente y apruebo el ejemplo para entrenamiento.",
+      "remove": "Quitar",
+      "reviewed": "Aprobados {count} / {total}",
+      "archive": "Guardar datos del proyecto",
+      "export": "Guardar JSONL aprobado",
+      "next": "El JSONL solo contiene preguntas, mediciones y respuestas aprobadas. Revisa el conjunto de datos antes de importarlo. Mantén privado el archivo del proyecto.",
+      "invalid": "Comprueba el formato, tamaño, proyecto, revisión y medidas. Elimina los datos privados antes de importar.",
+      "duplicate": "Se omitieron informes o ejemplos duplicados.",
+      "saveFailed": "No se pudo guardar el archivo."
+    },
     "optimize": {
       "title": "Optimizar un modelo",
       "intro": "Entrene un adaptador LoRA y compárelo con una versión fija del modelo base usando los mismos ejemplos reservados para la evaluación.",
