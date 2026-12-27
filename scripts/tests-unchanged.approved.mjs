@@ -95,7 +95,7 @@ export const APPROVED_PERMANENT = [
   })),
   {
     file: 'packages/agent-run/test/telemetry/kernelOperationSpans.regression.test.ts',
-    blob: '4006ee112b5b99c1cde804d24242cdc7ccaeb27d',
+    blob: 'a9edb3eef0c8f3bad12c9e79a304c095eb1d29f3',
     changed: 'The containment case expects one top-level kernel span per tick (the trace\'s invocations, 2 here) instead of one per run, and holds each new span to its own step\'s kernel span; it now also asserts the spans exist at steps 0 and 1. The orchestration-total assertion is unchanged.',
     reason: 'The case never passed: openRun ticks once per turn, and the registry declares the kernel stage per invocation (workflowRegistry.ts).',
     approvedBy: APPROVED_BY,
@@ -173,7 +173,7 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'clients/vscode/src/runDelta/analyzers/duplicates.perfBudget.test.ts', blob: 'de4634c21da5468e0fd774fb8203485b2480b603', approvedBy: 'planning model',
+    file: 'clients/vscode/src/runDelta/analyzers/duplicates.perfBudget.test.ts', blob: '49f322aa86cb9cfcdd60fd85bb2355180f6a81ca', approvedBy: 'planning model',
     changed: 'The grammarWasmBytes helper sums the grammar files installedTreeSitterFiles locates (was one tree-sitter-wasms out/ directory); the budget assertions are unchanged.',
     reason: 'Grammars now come from two places (@repomix/tree-sitter-wasms and the vendored Rust/Swift wasms); the one source map locates every file the bundle copies.',
   },
@@ -243,12 +243,12 @@ export const APPROVED_PERMANENT = [
     reason: 'The lap moved to @builderforce/code/schedule, whose own source test (packages/code/src/schedule/timeBudgetedYield.source.test.ts) holds the no-bare-setImmediate check; scanning a one-line re-export for it proved nothing.',
   },
   {
-    file: 'packages/knowledge-graph-view/src/delta/history/duplicationText.test.ts', blob: '70a963de5777d4a8aa81cf5addc468a7e2e79836', approvedBy: 'planning model',
+    file: 'packages/knowledge-graph-view/src/delta/history/duplicationText.test.ts', blob: 'f344d0b444b9b57bea446795a5089d94d0a9efbb', approvedBy: 'planning model',
     changed: 'The labels literal gains `duplicationPartlyMeasured` (one line); every assertion is unchanged.',
     reason: 'Duplicate review 4 (L4): `duplicationPartlyMeasured` is a required history label (catalog in en/de/es/fr/zh), with no English fallback in code.',
   },
   {
-    file: 'clients/vscode/src/runDelta/analyzers/duplicatesTierLanguages.test.ts', blob: '109646d473c6dff94e21c50db32b580d82a08b0c', approvedBy: 'planning model',
+    file: 'clients/vscode/src/runDelta/analyzers/duplicatesTierLanguages.test.ts', blob: '0846e26b97b270c73d8166b834df99032863590b', approvedBy: 'planning model',
     changed: 'The after-side `languages` expectation is exactly [rust] (was arrayContaining [js, rust]) on a Rust-only tree.',
     reason: 'Review MED 1 (third duplicate review): with the tree-sitter port bound, a result names `js` only when a JS/TS file was measured; the old expectation pinned the false claim on a tree with no JS file.',
   },
@@ -361,7 +361,7 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/components/runDelta/ProjectRunDeltas.test.tsx',
-    blob: '3ed70f114f204641b90d343dad24e0dc84f2cbc6',
+    blob: 'dfd4fc8d27aff02f97df30b316731b75580c0b2a',
     changed: 'Exercises navigation from the stored before.baseCommit to the same project World timeline.',
     reason: 'P5 routes the existing project entry point into the shared shell.',
     approvedBy: APPROVED_BY,
@@ -1019,7 +1019,7 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'api/src/application/runtime/cloudSideTree.test.ts',
-    blob: '7869890c45e4a164285161f889e232c905cea7fb',
+    blob: 'dc5c2ee470cbbc062b7147dba37e6ddcd6d5e387',
     changed: "Prefixes the companion fixture test with regression:, adds a negative control without the prefix, and warms the WASM parser once in suite setup.",
     reason: "Preserves the duplicate-policy assertion, verifies that missing regression coverage independently triggers a fix, and excludes one-time WASM compilation from per-test timeouts.",
     approvedBy: APPROVED_BY,
