@@ -98,7 +98,11 @@ export async function searchWorkspace(opts: WorkspaceSearchOptions): Promise<Rep
         return { status: "ok", content: "", truncated: false };
       }
     },
-  }, query, scope, { ...(opts.signal ? { signal: opts.signal } : {}), skipFile: (path) => isGeneratedSearchPath(path) || isIgnored(path) });
+  }, query, scope, {
+    concurrency: 4,
+    ...(opts.signal ? { signal: opts.signal } : {}),
+    skipFile: (path) => isGeneratedSearchPath(path) || isIgnored(path),
+  });
   return stamp(scanned.error === "search stopped" ? { ...scanned, error: SEARCH_STOPPED } : scanned, "walk");
 }
 

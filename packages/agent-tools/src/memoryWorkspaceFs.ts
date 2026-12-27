@@ -15,6 +15,40 @@ export interface MemoryWorkspaceFs extends WorkspaceFs {
 }
 
 const clean = (p: string): string => toPosixPath(p).replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
+const missingDirectory = (dir: string) => Object.assign(new Error(`directory not found: ${dir}`), { code: "not_found" });
+
+/** A private, read-only copy for an attached workspace. Index directory children
+ * on the first walk so each subsequent listing visits just its own entries. */
+export function snapshotWorkspaceFs(entries: Iterable<readonly [string, string]>): WorkspaceFs {
+  const source = memoryWorkspaceFs(new Map(entries));
+  const readOnly = async (): Promise<never> => { throw new Error("Read-only workspace"); };
+  const snapshot: WorkspaceFs = { read: source.read, list: source.list, write: readOnly, remove: readOnly };
+  // Tiny attachments are cheaper to enumerate directly.
+  if (source.files.size < 32) return snapshot;
+  let children: Map<string, WorkspaceEntry[]> | undefined;
+  function index() {
+    const dirs = new Map<string, WorkspaceEntry[]>([["", []]]);
+    for (const [path, content] of source.files) {
+      let parent = "";
+      for (let i = path.indexOf("/"); i !== -1; i = path.indexOf("/", i + 1)) {
+        const child = path.slice(0, i);
+        if (!dirs.has(child)) {
+          dirs.get(parent)!.push({ path: child, kind: "dir" });
+          dirs.set(child, []);
+        }
+        parent = child;
+      }
+      dirs.get(parent)!.push({ path, kind: "file", size: content.length });
+    }
+    return dirs;
+  }
+  snapshot.list = async function* (dir) {
+    const rows = (children ??= index()).get(clean(dir));
+    if (!rows) throw missingDirectory(dir);
+    for (const entry of rows) yield { ...entry };
+  };
+  return snapshot;
+}
 
 export function memoryWorkspaceFs(source: Map<string, string> | Record<string, string>): MemoryWorkspaceFs {
   const files = source instanceof Map ? source : new Map(Object.entries(source));
@@ -29,7 +63,7 @@ export function memoryWorkspaceFs(source: Map<string, string> | Record<string, s
     files,
     async *list(dir) {
       const base = clean(dir);
-      if (!isDir(base)) throw Object.assign(new Error(`directory not found: ${dir}`), { code: "not_found" });
+      if (!isDir(base)) throw missingDirectory(dir);
       const prefix = base === "" ? "" : `${base}/`;
       const seenDirs = new Set<string>();
       const out: WorkspaceEntry[] = [];

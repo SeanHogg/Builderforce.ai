@@ -35,7 +35,7 @@ export * from "./hostDispatchFrame.js";
 export { PATCH_MARKERS, gatePathCandidates, parsePatchHeader, patchHeaderPaths, type PatchHeaderKind } from "./gatePaths.js";
 export * from "./policyGateCallKey.js";
 export * from "./core-tools.js";
-export { memoryWorkspaceFs } from "./memoryWorkspaceFs.js";
+export { memoryWorkspaceFs, snapshotWorkspaceFs } from "./memoryWorkspaceFs.js";
 export { createRepoCapabilities } from "./workspace.js";
 export { commandStatusTool, commandStopTool } from "./shell-tools.js";
 export { shellFailure, shellFailureError } from "./shell-job-types.js";

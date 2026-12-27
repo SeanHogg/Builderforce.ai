@@ -1,4 +1,4 @@
-import { classifyRequest } from "@builderforce/agent-stall";
+import { splitAskAndContext } from "@builderforce/agent-stall";
 import { normalizeRelPathKey } from "@builderforce/code/walk";
 import { executableTokensOf, runsCheck, shellCommandOf } from "@builderforce/run-guards";
 import type { RunState, RunTask } from "../../contract.js";
@@ -20,7 +20,8 @@ export interface SpecValidationState {
 }
 
 export function planSpecValidation(task: RunTask): SpecValidationState | undefined {
-  const { ask } = classifyRequest(task.request ?? task.prompt);
+  // Only the guard session needs the intent verdict. Validation matches the same ask.
+  const { ask } = splitAskAndContext(task.request ?? task.prompt ?? "");
   if (/^\s*(?:how|why|when|where|what)\b/i.test(ask)
       || /\b(?:do not|don't|never)\s+(?:validate|verify|revalidate|re-validate)\b/i.test(ask)) return undefined;
   if (!/\b(?:validate|verify|revalidate|re-validate)\b[^!?\r\n]{0,200}\b(?:prd|spec(?:ification)?s?)\b/i.test(ask)

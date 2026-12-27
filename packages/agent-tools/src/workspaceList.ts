@@ -8,7 +8,8 @@
 
 import { LIST_MAX_FILES, LIST_RETURN_MAX } from "@builderforce/tool-output-policy";
 import type { RepoListResult } from "./capabilities.js";
-import { dirMayContainGlobMatch, isMarkedSkipDir, matchGlobInScope } from "@builderforce/code/walk";
+import { comparePaths, dirMayContainGlobMatch, isMarkedSkipDir, matchGlobInScope } from "@builderforce/code/walk";
+import { listScanDirectory } from "@builderforce/code/scan";
 import type { WorkspaceEntry, WorkspaceFs } from "./workspace.js";
 
 export interface WalkOptions {
@@ -56,18 +57,6 @@ export function withoutMarkedSkipDirs(_dir: string, entries: WorkspaceEntry[]): 
   const siblings = entries.map((entry) => baseName(entry.path));
   return entries.filter((entry) => entry.kind !== "dir" || !isMarkedSkipDir(baseName(entry.path), siblings));
 }
-const byPath = (a: WorkspaceEntry, b: WorkspaceEntry): number => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-
-/** Collect errors alongside entries so a later failure cannot overtake an earlier directory. */
-async function listDirectory(fs: WorkspaceFs, dir: string) {
-  const entries: WorkspaceEntry[] = [];
-  try {
-    for await (const entry of fs.list(dir, {})) entries.push(entry);
-    return { entries };
-  } catch (error) {
-    return { error };
-  }
-}
 
 /** Collect root-relative file paths from `start`, bounded and sorted. */
 export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<WalkResult> {
@@ -80,7 +69,7 @@ export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<Wa
   let truncated = false;
   let listed = 0;
   const width = fs.parallelList ? 4 : 1;
-  let batch: Awaited<ReturnType<typeof listDirectory>>[] = [];
+  let batch: Awaited<ReturnType<typeof listScanDirectory>>[] = [];
   let batchStart = 0;
   // A read index, not `shift()`: shifting an array of thousands of queued folders is O(n) each, O(n²) over a large tree.
   for (let head = 0; head < queue.length; head++) {
@@ -89,8 +78,8 @@ export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<Wa
     if (head === batchStart + batch.length) {
       batchStart = head;
       const count = Math.min(width, maxDirs - listed, queue.length - head);
-      batch = count <= 1 ? [await listDirectory(fs, dir)]
-        : await Promise.all(queue.slice(head, head + count).map(path => listDirectory(fs, path)));
+      batch = count <= 1 ? [await listScanDirectory(fs, dir)]
+        : await Promise.all(queue.slice(head, head + count).map(path => listScanDirectory(fs, path)));
     }
     const result = batch[head - batchStart]!;
     if ("error" in result) {
@@ -101,7 +90,6 @@ export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<Wa
     }
     let entries = result.entries;
     listed++;
-    entries.sort(byPath);
     if (o.filterEntries) entries = o.filterEntries(dir, entries);
     for (const entry of entries) {
       if (entry.kind === "dir") {
@@ -124,7 +112,7 @@ export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<Wa
       }
     }
   }
-  return { paths: out.sort((a, b) => a.localeCompare(b)), dirs, truncated };
+  return { paths: out.sort(comparePaths), dirs, truncated };
 }
 
 /**

@@ -8,6 +8,7 @@
 
 import { READ_MAX_BYTES, SEARCH_MAX_MATCHES } from "@builderforce/tool-output-policy";
 import { isIndexedDirName } from "../walk/skipDirs.js";
+import { comparePaths } from "../walk/glob.js";
 
 /** Why an operation on a workspace file failed. The ONE vocabulary every host's file tools share. */
 export type FileErrorCode = "not_found" | "is_directory" | "outside_root" | "too_large" | "no_match" | "ambiguous" | "unsupported" | "invalid" | "io";
@@ -31,6 +32,19 @@ export interface ScanFs {
   list(dir: string, opts: { signal?: AbortSignal }): AsyncIterable<ScanEntry>;
   /** Read at most `maxBytes`; `truncated` says more remains. */
   read(path: string, opts: { maxBytes: number }): Promise<ScanRead>;
+}
+
+/** Both listing and search spend their caps in this order. A failed listing
+ * contributes no partial children, even when the host streamed some first. */
+export async function listScanDirectory(fs: ScanFs, dir: string, signal?: AbortSignal) {
+  const entries: ScanEntry[] = [];
+  try {
+    for await (const entry of fs.list(dir, signal ? { signal } : {})) entries.push(entry);
+    entries.sort((a, b) => comparePaths(a.path, b.path));
+    return { entries };
+  } catch (error) {
+    return { error };
+  }
 }
 
 /** What a search answered. */
@@ -128,7 +142,7 @@ export function findLiteralMatches(text: string, query: string, opts: LiteralMat
 
 /** Sort by path then line so a result set reads like a file, whichever backend produced it. */
 export function orderMatches<T extends { path: string; line?: number }>(matches: readonly T[]): T[] {
-  return [...matches].sort((a, b) => a.path.localeCompare(b.path) || (a.line ?? 0) - (b.line ?? 0));
+  return [...matches].sort((a, b) => comparePaths(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0));
 }
 
 export interface ScanOptions {
@@ -203,24 +217,29 @@ export async function scanFiles(fs: ScanFs, query: string, scope: string, opts: 
   }
 
   const queue: string[] = [scope];
-  outer: while (queue.length > 0) {
+  outer: for (let head = 0; head < queue.length; head++) {
     if (opts.signal?.aborted) return stopped();
     if (matches.length >= maxMatches || scanned >= maxFiles) { truncated = true; break; }
-    const dir = queue.shift() ?? "";
-    const files: Array<{ path: string; size?: number }> = [];
-    try {
-      for await (const e of fs.list(dir, opts.signal ? { signal: opts.signal } : {})) {
-        if (e.kind === "dir") {
-          const name = e.path.split("/").pop() ?? e.path;
-          if (dirFilter(name)) queue.push(e.path);
-        } else files.push(e.size === undefined ? { path: e.path } : { path: e.path, size: e.size });
-      }
-    } catch {
-      continue; // an unreadable directory is skipped; the walk goes on
+    const result = await listScanDirectory(fs, queue[head]!, opts.signal);
+    if (opts.signal?.aborted) return stopped();
+    if ("error" in result) continue;
+    const pending: ScanEntry[] = [];
+    for (const e of result.entries) {
+      if (e.kind === "dir") {
+        const name = e.path.split("/").pop() ?? e.path;
+        if (dirFilter(name)) queue.push(e.path);
+      } else if (!opts.skipFile?.(e.path, e.size)) pending.push(e);
     }
-    const pending = opts.skipFile ? files.filter((f) => !opts.skipFile?.(f.path, f.size)) : files;
     for (let i = 0; i < pending.length;) {
+      if (opts.signal?.aborted) return stopped();
       if (matches.length >= maxMatches || scanned >= maxFiles) { truncated = true; break outer; }
+      if (concurrency === 1) {
+        const file = pending[i++]!;
+        scanned++;
+        const hits = await scanOne(file.path, file.size, maxMatches - matches.length);
+        for (const hit of hits) matches.push(hit);
+        continue;
+      }
       const batch = pending.slice(i, i + Math.min(concurrency, maxFiles - scanned));
       i += batch.length;
       scanned += batch.length;

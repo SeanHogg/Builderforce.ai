@@ -1,5 +1,5 @@
 import {
-  ToolRegistry, createRepoCapabilities, listFilesTool, memoryWorkspaceFs, readFileTool, searchCodeTool,
+  ToolRegistry, createRepoCapabilities, listFilesTool, snapshotWorkspaceFs, readFileTool, searchCodeTool,
   type CapabilityProvider,
 } from '@builderforce/agent-tools';
 import type { BrainRunRequest } from './runTypes';
@@ -10,7 +10,7 @@ const readers = new ToolRegistry([listFilesTool, readFileTool, searchCodeTool]);
 export function withAttachedWorkspace(request: BrainRunRequest): BrainRunRequest {
   const { workspaceFiles, tools = [], runTool } = request;
   if (!workspaceFiles || tools.some(tool => readers.has(tool.function.name))) return request;
-  const { repoRead } = createRepoCapabilities(memoryWorkspaceFs(new Map(workspaceFiles)));
+  const { repoRead } = createRepoCapabilities(snapshotWorkspaceFs(workspaceFiles));
   const caps: CapabilityProvider = { capabilities: new Set(['repo.read', 'repo.search']), repoRead };
   return {
     ...request,
