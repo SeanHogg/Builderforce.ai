@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.337]
+
+- Updated the bundled bfi engine to 2026.12.26. Local code search rebuilds Bonsai vectors with the `r4` recipe and keeps the previous index for rollback.
+
 ## [2026.11.336]
 
 - Local code search rebuilds Bonsai vectors in a separate index and keeps the previous index available for rollback.

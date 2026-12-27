@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.10.33
+
+- The bundled bfi 2026.12.26 engine uses the `r4` embedding recipe for Bonsai and custom GGUFs. Local memory search rebuilds those vectors from the original text.
+
 ## 2026.10.32
 
 - Local search keeps the previous database when rebuilding a Bonsai or custom model index. Keyword search remains available while the engine loads.
