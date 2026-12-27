@@ -339,6 +339,8 @@ describe("embedding provider local fallback", () => {
       const first = await open();
       expect(first.engine?.fileStamp).toBeTruthy();
       writeFileSync(modelPath, "two weights");
+      expect(await first.engine?.revision()).toBeUndefined();
+      expect(await first.engine?.warm()).toBe(false);
       await expect(first.embedQuery("text")).rejects.toThrow(/file changed/);
       expect((await open()).engine?.fileStamp).not.toBe(first.engine?.fileStamp);
     } finally {

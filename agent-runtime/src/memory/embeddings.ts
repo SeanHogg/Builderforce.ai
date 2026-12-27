@@ -4,6 +4,7 @@ import { defaultEmbedderLink, hostEmbeddingRevision } from "@builderforce/agent-
 import { suppliedFileStamp } from "@builderforce/agent-tools/node-bfi-host";
 import { customEmbeddingRevision, onPremEmbedder } from "../agents/knowledge/index/onPremEmbedder.js";
 import { formatErrorMessage } from "../infra/errors.js";
+import { createSubsystemLogger } from "../logging/subsystem.js";
 import { resolveUserPath } from "../utils.js";
 import type { EmbeddingEngine } from "./embedding-revision.js";
 import {
@@ -108,13 +109,17 @@ function userModelFile(options: EmbeddingProviderOptions): string | undefined {
 function createLocalEmbeddingProvider(options: EmbeddingProviderOptions): EmbeddingProvider {
   const modelFile = userModelFile(options);
   const fileStamp = modelFile ? suppliedFileStamp(modelFile) : undefined;
-  const checkFile = () => {
-    if (modelFile && suppliedFileStamp(modelFile) !== fileStamp) {
-      throw new Error("Local embedding file changed. Reload the host to use the new model.");
+  const changed = "Local embedding file changed. Reload the host to use the new model.";
+  let stale = false;
+  const currentFile = () => {
+    if (!stale && modelFile && suppliedFileStamp(modelFile) !== fileStamp) {
+      stale = true;
+      createSubsystemLogger("memory").warn(`${changed} Using keyword search.`);
     }
+    return !stale;
   };
   const embed = async (texts: string[]): Promise<number[][]> => {
-    checkFile();
+    if (!currentFile()) throw new Error(changed);
     const port = await onPremEmbedder(modelFile);
     if (!port) {
       throw new Error(
@@ -122,7 +127,7 @@ function createLocalEmbeddingProvider(options: EmbeddingProviderOptions): Embedd
       );
     }
     const vectors = await port.embed(texts);
-    checkFile();
+    if (!currentFile()) throw new Error(changed);
     return vectors.map((vector) => sanitizeAndNormalizeEmbedding(Array.from(vector)));
   };
   return {
@@ -133,10 +138,11 @@ function createLocalEmbeddingProvider(options: EmbeddingProviderOptions): Embedd
     engine: {
       ...(modelFile ? { fileStamp: fileStamp ?? "missing" } : {}),
       revision: async () => {
+        if (!currentFile()) return undefined;
         await onPremEmbedder(modelFile);
         return modelFile ? customEmbeddingRevision(modelFile) : hostEmbeddingRevision();
       },
-      warm: async () => (!modelFile || suppliedFileStamp(modelFile) === fileStamp)
+      warm: async () => currentFile()
         && (await onPremEmbedder(modelFile)) !== undefined,
     },
   };
