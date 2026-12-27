@@ -7,6 +7,7 @@
  * Rust generates (`BFI_CPU_LIMITS`, `cpuMemoryCeiling`). Once a model is downloaded the
  * engine's own `BfiEngine.support()` answers.
  */
+import { LOADABLE_GGUF_ARCHITECTURES } from '@builderforce/model-artifact';
 import {
   BFI_CPU_LIMITS,
   cpuMemoryCeiling,
@@ -115,6 +116,9 @@ export async function bfiSupportWithoutWasm(deviceMemoryBytes = probeDeviceMemor
       },
       cpu: {
         supported: simd,
+        // This probe describes the bundled WASM, whose CPU loader has a known family list.
+        // Omitting it would identify this as an older engine with only Qwen3 support.
+        architectures: simd ? LOADABLE_GGUF_ARCHITECTURES : [],
         simd,
         threads: 1,
         kvBudgetBytes: BFI_CPU_LIMITS.cpuKvBudgetBytes,

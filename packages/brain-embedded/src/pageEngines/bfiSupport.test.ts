@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LOADABLE_GGUF_ARCHITECTURES } from '@builderforce/model-artifact';
+import { deviceArchitectures, localModelFit } from '@seanhogg/builderforce-local-inference';
 import { gpu } from '../test/fakeBfi';
 import { bfiSupportWithoutWasm, withGpuRefused, withPeerBackends } from './bfiSupport';
 
@@ -26,7 +28,23 @@ describe('bfiSupportWithoutWasm — device probes come from memory-engine/device
     vi.stubGlobal('WebAssembly', { validate: () => false });
     const support = await bfiSupportWithoutWasm(8 * GIB);
     expect(support.backends?.cpu?.supported).toBe(false);
+    expect(support.backends?.cpu?.architectures).toEqual([]);
+    expect(deviceArchitectures(support)).toEqual([]);
     expect(support.backends?.webgpu).toMatchObject({ supported: false, reason: 'wasm_simd_unavailable' });
+  });
+
+  it('regression: bundled WASM advertises the released CPU families before loading, without expanding WebGPU', async () => {
+    vi.stubGlobal('WebAssembly', { validate: () => true });
+    vi.stubGlobal('navigator', {
+      gpu: { requestAdapter: async () => ({ features: new Set(), limits: { maxBufferSize: GIB, maxStorageBufferBindingSize: GIB } }) },
+    });
+    const support = await bfiSupportWithoutWasm(8 * GIB);
+    expect(support.backends?.cpu?.architectures).toEqual(LOADABLE_GGUF_ARCHITECTURES);
+    expect(deviceArchitectures(withPeerBackends(support, ['webgpu'], undefined))).toEqual(['qwen3']);
+    for (const architecture of ['qwen35', 'llama', 'phi3', 'gemma3']) {
+      const requires = { architecture, minBufferBytes: 1, cpu: { minDeviceMemoryBytes: GIB } };
+      expect(localModelFit({ requires, bytes: 2048 }, support)).toEqual({ fits: true, backend: 'cpu' });
+    }
   });
 
   it('regression: reads the reported device memory through the shared probe', async () => {
@@ -34,6 +52,7 @@ describe('bfiSupportWithoutWasm — device probes come from memory-engine/device
     vi.stubGlobal('navigator', { deviceMemory: 8 });
     const support = await bfiSupportWithoutWasm();
     expect(support.backends?.cpu?.supported).toBe(true);
+    expect(deviceArchitectures(support)).toEqual(LOADABLE_GGUF_ARCHITECTURES);
     expect(support.backends?.cpu?.deviceMemoryBytes).toBe(8 * GIB);
   });
 
