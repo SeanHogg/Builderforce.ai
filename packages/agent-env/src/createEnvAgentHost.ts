@@ -106,8 +106,10 @@ export interface EnvAgentHostDeps {
 }
 
 export interface EnvAgentHost extends AgentHostPort {
-  /** The run's outcome once it settles; rejects with the run's failure when a port threw. */
-  settled(runId: string): Promise<RunOutcome>;
+  /** The run's outcome once it settles; rejects with the run's failure when a port threw.
+   * A sole consumer can release the host's records on settlement. Existing readers keep their references.
+   */
+  settled(runId: string, options?: { consume?: boolean }): Promise<RunOutcome>;
   /**
    * How big the agent's FIRST turn will be held for `prompt`, before any run exists: the same function the kernel sizes every hold
    * with (`firstTurnSize`), over the persona, tools and context pack the run's own ports will carry. Throws for an agent this host does not hold.
@@ -339,6 +341,12 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
       runOf(runId).abort.abort();
     },
     events: (runId) => runOf(runId).channel.read(),
-    settled: (runId) => runOf(runId).outcome,
+    settled(runId, options) {
+      const run = runOf(runId);
+      if (!options?.consume) return run.outcome;
+      return run.outcome.finally(() => {
+        if (runs.get(runId) === run) runs.delete(runId);
+      });
+    },
   };
 }

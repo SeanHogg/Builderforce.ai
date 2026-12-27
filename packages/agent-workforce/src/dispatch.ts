@@ -51,7 +51,7 @@ export function createDispatch(deps: DispatchDeps) {
   const idleWaiters = new Set<() => void>();
   /** Assignments a person cancelled, and why: the kernel settles a cancelled run as failed. */
   const cancelled = new Map<string, string>();
-  let running = 0;
+  const running = new Map<string, Assignment>();
   let stopped = false;
   /** Queued assignments refused for budget HELD by running turns (not for a stop): each waits, in its place, until room is made (`room`). */
   const waiting = new Set<string>();
@@ -90,13 +90,13 @@ export function createDispatch(deps: DispatchDeps) {
   const startPrompt = (assignment: Assignment): string => `${deps.conversation?.prelude(assignment.agentId) ?? ""}${promptOf(assignment)}`;
 
   function notifyIdle(): void {
-    if (running === 0 && queue.length === 0) for (const waiter of [...idleWaiters]) waiter();
+    if (running.size === 0 && queue.length === 0) for (const waiter of [...idleWaiters]) waiter();
   }
 
   async function startRun(assignment: Assignment): Promise<void> {
     const spend = deps.spend();
     const host = deps.host();
-    running += 1;
+    running.set(assignment.id, assignment);
     assignment.status = "running";
     try {
       // The run's meter is made inside `host.start`, synchronously, and `bindRun` gives the assignment its run id there: no event
@@ -116,7 +116,8 @@ export function createDispatch(deps: DispatchDeps) {
       assignment.runId = runId;
       deps.conversation?.record(assignment.agentId, { role: "user", content: assignment.task });
       log.emit({ type: "task.assigned", agentId: assignment.agentId, runId, task: clipText(assignment.task), by: assignment.by, ...(assignment.eventId ? { eventId: assignment.eventId } : {}) });
-      const outcome = await host.settled(runId);
+      // The workforce owns the assignment summary and event log. Nothing reopens this host run.
+      const outcome = await host.settled(runId, { consume: true });
       // A run the ledger contained (what is settled cannot pay its next turn, or a stop came between turns) did not finish its task. A
       // run that only waits on OTHER runs' holds is not contained: its kernel waits for room and carries on in the same transcript.
       const contained = spend.wasRefused(runId);
@@ -127,7 +128,8 @@ export function createDispatch(deps: DispatchDeps) {
     } catch (error) {
       settleAssignment(assignment, "failed", undefined, messageOf(error));
     } finally {
-      running -= 1;
+      running.delete(assignment.id);
+      cancelled.delete(assignment.id);
       // The kernel owns what becomes of a hold (it forfeits one whose request an abort cut off, and releases the rest as the run
       // ends); this only makes sure none outlives its run, and forgets the run's refusal now it has been read.
       const runId = assignment.runId;
@@ -149,12 +151,15 @@ export function createDispatch(deps: DispatchDeps) {
    * goes ahead of it); one whose own first turn is bigger than ALL that is left is cancelled by itself, saying so, while the others
    * go on (it never stops the workforce); one the ledger cannot pay because it is spent or stopped is cancelled, saying why.
    */
-  function pump(): void {
+  function pump(immediate?: { assignment: Assignment; size: TurnSize }): void {
     const spend = deps.spend();
     for (const assignment of [...queue]) {
-      if (stopped || spend.suspended() || running >= limits.concurrentRuns) return;
+      if (stopped || spend.suspended() || running.size >= limits.concurrentRuns) return;
       if (!queue.includes(assignment) || waiting.has(assignment.id)) continue;
-      const verdict = spend.admission(agents.get(assignment.agentId)!, { size: sizeOf(assignment, promptOf(assignment)) });
+      const verdict = spend.admission(agents.get(assignment.agentId)!, {
+        // The ledger only reads size when a cap applies. Queued work is sized afresh after a wait.
+        get size() { return immediate?.assignment === assignment ? immediate.size : sizeOf(assignment, promptOf(assignment)); },
+      });
       if (verdict === "held") {
         waiting.add(assignment.id);
         continue;
@@ -179,13 +184,18 @@ export function createDispatch(deps: DispatchDeps) {
     // Spent, suspended, or left with less than one turn's hold: refused (and, in the last case, the stop is raised and surfaced).
     // Work may QUEUE while running turns hold part of what is left (they free it); the run's own start judges it net of them.
     const draft: Assignment = { id: "", agentId, task: task.trim(), by, depth: options.depth ?? 0, status: "queued", ...(options.eventId ? { eventId: options.eventId } : {}) };
-    const verdict = spend.admission(agent, { netOfHolds: false, size: sizeOf(draft, promptOf(draft)) });
+    let measured: TurnSize | undefined;
+    const verdict = spend.admission(agent, {
+      netOfHolds: false,
+      get size() { return measured ??= sizeOf(draft, promptOf(draft)); },
+    });
     if (verdict !== "admit") return { ok: false, error: stoppedMessage(spend) };
     if (assignments.length >= limits.assignments) return { ok: false, error: `This session reached its limit of ${limits.assignments} assignments.` };
     const assignment: Assignment = { ...draft, id: deps.nextId("task") };
     assignments.push(assignment);
     queue.push(assignment);
-    pump();
+    // Reuse only within the same synchronous admission, before any other assignment can run.
+    pump(queue.length === 1 && measured ? { assignment, size: measured } : undefined);
     return { ok: true, assignmentId: assignment.id };
   }
 
@@ -219,7 +229,7 @@ export function createDispatch(deps: DispatchDeps) {
         settleAssignment(queued, "cancelled", undefined, reason);
         cancelledAny = true;
       }
-      for (const assignment of assignments) {
+      for (const assignment of running.values()) {
         if (assignment.agentId !== agentId || assignment.status !== "running" || !assignment.runId) continue;
         void cancelRun(assignment, reason);
         cancelledAny = true;
@@ -234,14 +244,15 @@ export function createDispatch(deps: DispatchDeps) {
     /** Drain the queue and cancel every running run, then resolve once the kernel has been told. */
     async cancelAll(reason: string): Promise<void> {
       drainQueue(reason);
-      await Promise.all(assignments.filter((assignment) => assignment.status === "running" && assignment.runId).map((assignment) => cancelRun(assignment, reason)));
+      await Promise.all([...running.values()].filter((assignment) => assignment.status === "running" && assignment.runId).map((assignment) => cancelRun(assignment, reason)));
     },
     settleAssignment,
+    activeAssignment: (id: string) => running.get(id),
     queued: () => queue.length,
     /** Resolves once nothing runs and nothing is queued. */
     idle: () =>
       new Promise<void>((resolve) => {
-        if (running === 0 && queue.length === 0) return resolve();
+        if (running.size === 0 && queue.length === 0) return resolve();
         const done = () => {
           idleWaiters.delete(done);
           resolve();

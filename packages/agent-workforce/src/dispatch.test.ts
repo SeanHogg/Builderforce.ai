@@ -16,6 +16,7 @@ const cheap = { id: "cheap", role: "writer" } as WorkforceAgent;
 type Outcome = { kind: "failed"; reason: string } | { kind: "finished"; output: string };
 
 interface Options {
+  sizeOf?: () => { inputTokens: number };
   bindsRunId?: boolean;
   admit?: boolean;
   concurrentRuns?: number;
@@ -63,6 +64,7 @@ function setup(options: Options = {}) {
   const spend = options.spend ?? fake;
   const dispatch = createDispatch({
     log,
+    sizeOf: options.sizeOf,
     limits: { concurrentRuns: options.concurrentRuns ?? 2, assignments: 10, eventDepth: 4, approvalTimeoutMs: 1_000 },
     agents: new Map([[agent.id, agent], [cheap.id, cheap]]),
     assignments,
@@ -106,6 +108,26 @@ function setup(options: Options = {}) {
 }
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
+
+it.each([false, true])("only measures admission when capped (%s) and refreshes after waiting", async (capped) => {
+  const sizeOf = vi.fn(() => ({ inputTokens: 100 }));
+  const spend = createSpend({ log: createEventLog(), now: Date.now, usdPerDay: capped ? 100 : undefined, onSuspend: () => undefined });
+  const t = setup({ concurrentRuns: 1, spend, sizeOf });
+  t.dispatch.assign("writer", "Draft.");
+  expect(sizeOf).toHaveBeenCalledTimes(capped ? 1 : 0);
+  t.dispatch.assign("writer", "Revise.");
+  expect(sizeOf).toHaveBeenCalledTimes(capped ? 2 : 0);
+  t.started();
+  await tick();
+  t.finishRun({ kind: "finished", output: "Draft" });
+  await tick();
+  expect(t.starts).toHaveLength(2);
+  expect(sizeOf).toHaveBeenCalledTimes(capped ? 3 : 0);
+  t.started(1);
+  await tick();
+  t.finishRun({ kind: "finished", output: "Revision" }, 1);
+  await t.dispatch.idle();
+});
 
 describe("dispatch under a budget stop", () => {
   it("regression: a stop drains the queue but never aborts a run that is starting or working: it finishes and its call is charged", async () => {

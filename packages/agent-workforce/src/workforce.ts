@@ -249,7 +249,7 @@ export function createWorkforce(deps: WorkforceDeps) {
 
   function onRunEvent(event: RunEvent): void {
     const stamped = event as RunEvent & { agentId?: string; correlationId?: string };
-    const assignment = assignments.find((entry) => entry.id === stamped.correlationId);
+    const assignment = stamped.correlationId === undefined ? undefined : dispatch.activeAssignment(stamped.correlationId);
     if (!assignment) return;
     const usage = "usage" in event ? event.usage : undefined;
     // A turn whose model has no known price is charged at the role's ceiling (else the fallback rate) and flagged, never counted as $0.

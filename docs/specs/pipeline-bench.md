@@ -29,7 +29,37 @@ Nine alternating pairs in fresh Chromium contexts measured the plugin import thr
 | No agents | 1,429,305 → 1,078 B | 560.9 → 272.2 ms | 632.4 → 296.8 ms |
 | One agent | 1,429,305 → 1,104,080 B | 599.0 → 599.4 ms | 668.0 → 651.9 ms |
 
-The static entry and its dependencies fit the 614,400-byte budget. Agent activation still exceeds that amount and showed no median speedup. Chromium fetched the 317,770-byte Babel module only on the explicit parser request and successfully parsed TypeScript. The next measurement should separate workforce initialization from first assignment and test deferring the execution engine until grants are accepted.
+The static entry and its dependencies fit the 614,400-byte budget. Agent activation still exceeds that amount and showed no median speedup. Chromium fetched the 317,770-byte Babel module only on the explicit parser request and successfully parsed TypeScript. Deferring engine loading until grant acceptance cut review startup from 285.8 to 135.4 ms, but increased immediate first-task p50 from 395.7 to 442.8 ms across 11 alternating pairs. We dropped that split.
+
+### Shared workforce dispatch and retention
+
+The VSIX launcher and Web Studio use the same browser workforce. Each Node trial ran 50 sequential uncapped assignments with one fixed relay reply each. We alternated versions for 15 pairs per pass and measured heap after forced collection with the workforce still open. Times exclude forced collection. Both builds used the same dependencies and counters.
+
+| Per 50 assignments | Before | Current |
+| --- | ---: | ---: |
+| Retained heap growth, median | 792 KiB | 141 KiB (−82%) |
+| Admission sizing calls | 100 | 0 |
+| Event routing | 10,200 ID comparisons | 400 active lookups |
+| Elapsed p50 during launcher tests | 278 ms | 237 ms |
+| Elapsed p50 / p95 after launcher tests | 121 / 156 ms | 114 / 188 ms |
+| Process CPU p50 during / after tests | 328 / 140 ms | 265 / 141 ms |
+
+The host releases completed run records after dispatch consumes them. Other callers retain replay. Capped assignments still measure once on immediate admission and again after waiting. The memory reduction repeated. CPU savings varied with machine load.
+
+### VSIX first task
+
+Fresh Chromium contexts on the local launcher, immediate approval, one deterministic relay reply and no paid calls. Times include plugin import through visible completion, excluding the heap probe. Separate phase medians do not sum to the total.
+
+| Phase in ms | Before p50 / p95 | Current p50 / p95 |
+| --- | ---: | ---: |
+| Open grant review | 498.0 / 729.8 | 484.0 / 671.9 |
+| Accept to ready | 24.7 / 34.4 | 20.4 / 26.1 |
+| Start to relay | 107.6 / 170.3 | 107.5 / 158.0 |
+| Relay to visible result | 60.4 / 97.7 | 63.2 / 85.7 |
+| Total, 21 alternating pairs | 738.8 / 996.5 | 713.9 / 876.0 |
+| Earlier pass, 11 pairs during tests | 415.6 / 540.1 | 444.1 / 510.0 |
+
+First-task p95 fell in both passes. Median changes reversed direction. JavaScript grew by 336 bytes to 1,125,408 bytes. These fixtures exclude provider latency and cover the VSIX UI only.
 
 ## Next improvements
 
