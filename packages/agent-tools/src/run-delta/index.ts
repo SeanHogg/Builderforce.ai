@@ -55,3 +55,5 @@ export type { ParseProgram, SyntaxParse } from '@builderforce/code/duplicates';
 export {
     duplicateScopes, isDuplicateCandidatePath, isScopeManifestPath, measuredDirs, namedDirs, SCOPE_MANIFEST_NAMES,
 } from './analysis/duplicateScope.js';
+
+export { graphShape } from './graphShape.js';

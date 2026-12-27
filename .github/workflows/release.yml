@@ -1242,6 +1242,10 @@ jobs:
         run: |
           ${{ matrix.run }}
 
+      - name: Report product findings by rule
+        if: matrix.name == 'guards (slow)'
+        run: cat "$RUNNER_TEMP/product-scan/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
   # The documents Worker (documents/, REL-G015) and the package it hosts. The api's suite excludes packages/documents (its
   # libraries are not the api's), so its moved suites run here with the Worker's route tests. Installs the same source-linked
   # siblings the Worker bundles (agent-tools: the extractor; documents: pdf-lib, pptxgenjs, fflate).

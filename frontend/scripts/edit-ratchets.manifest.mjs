@@ -37,3 +37,6 @@ export default [
   // cost stays local. The full sweep runs in api's chain.
   ['check:silent-catches', '../../scripts/check-silent-catches.mjs', '--target', 'frontend/src'],
 ];
+
+// Both the edit hook and the full CI manifest use this one batch.
+export { fileRules, checkFileRules } from './fileRules.mjs';

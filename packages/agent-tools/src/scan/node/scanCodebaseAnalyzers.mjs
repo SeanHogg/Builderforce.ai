@@ -1,0 +1,89 @@
+/**
+ * scan-codebase's analyzers over the scanned texts, reused through their public exports (never reimplemented):
+ *   run-delta    the rule registry + the duplicates analyzer, the whole tree fed as ADDED files (before = empty);
+ *   code-shield  `scanText` with SECRET_RULES + SAST_RULES.
+ * Each pushes into the shared `findings` / `skipped` / `analyzerStatus` arrays. Package TypeScript source is imported here, so
+ * the caller has already re-run under tsx.
+ */
+import { syntaxCollector } from '../syntaxRules.mjs';
+import { writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const source = (p) => new URL(p, import.meta.url).href;
+
+/**
+ * The duplicates analyzer's options for a whole-tree scan: every dir, one unbounded cache, oxc for JS/TS AND the tree-sitter
+ * `syntax` port for every other language (without it, Rust/Go/Python/... copies would never be measured).
+ */
+export const duplicatesOptions = ({ cache, parse, syntax, onError }) => ({ dirs: [''], cache, parse, syntax, onError });
+
+/** The all-added side tree: `after` is the scanned texts, `before` is empty. */
+export const allAddedTree = (texts) => ({
+  list: async (side) => (side === 'after' ? [...texts.keys()] : []),
+  read: async (side, path) => (side === 'after' ? texts.get(path) ?? null : null),
+});
+
+/** @param {{ repo: string, out: string, texts: Map<string, string>, findings: object[], skipped: object[], analyzerStatus: object[] }} ctx */
+export async function runRunDelta({ repo, out, texts, findings, skipped, analyzerStatus }) {
+  const rd = await import(source('../../run-delta/index.ts'));
+  const { defaultDimensionRegistry, duplicatesAnalyze, memoryFingerprintCache, ANALYZER_TOOLS } = rd;
+  const { parseSync } = await import(pathToFileURL(createRequire(join(repo, 'packages', 'code', 'package.json')).resolve('oxc-parser')).href);
+  const { duplicateSyntaxPort } /* non-JS languages: the ONE Node tree-sitter binding */ = await import(source('../../../../code/src/parse/node/index.ts'));
+
+  const { projectFindings, SNAPSHOT_RULES, scanRepository, repoRules, deltaFindings } = await import(source('../engine.ts'));
+  const registry = defaultDimensionRegistry();
+  for (const row of projectFindings(texts)) findings.push(row);
+  const rules = repoRules(registry.rules, skipped);
+  const errors = [];
+  const syntax = syntaxCollector(texts, true, true);
+  function parse(file, text) {
+    const result = parseSync(file, text);
+    if (syntax.pending.has(file)) {
+      if (result.errors.length) skipped.push({ analyzer: 'guard', rule: file, reason: 'Syntax errors during parse' });
+      syntax.consume(file, text, result);
+    }
+    return result;
+  }
+  const analyze = duplicatesAnalyze(allAddedTree(texts), duplicatesOptions({
+    cache: memoryFingerprintCache(Infinity), parse, syntax: duplicateSyntaxPort(),
+    onError: (e) => errors.push(e instanceof Error ? e.message : String(e)),
+  }));
+  const duplicates = await analyze('after', ANALYZER_TOOLS.duplicates);
+  if (duplicates.status === 'failed') throw new Error('Duplicate analysis failed: ' + (errors[0] ?? duplicates.reason));
+  // Complete syntax coverage for files excluded by the duplicate detector.
+  for (const file of syntax.pending) parse(file, texts.get(file));
+  for (const row of syntax.findings) findings.push(row);
+  const reuseMeasurement = async (side, tool) => side === 'after' && tool === ANALYZER_TOOLS.duplicates
+    ? duplicates : analyze(side, tool);
+  const delta = await scanRepository(texts, rules.map(r => r.id), undefined, reuseMeasurement, syntax.imports);
+  analyzerStatus.push({ analyzer: 'knowledge', status: 'ok', detail: 'In-memory graph over the scan snapshot', rules: SNAPSHOT_RULES });
+  const ruleStatus = new Map();
+  // Record actual measurement status, including rules that produced no findings.
+  writeFileSync(join(out, 'coverage.json'), JSON.stringify({
+    dimensions: delta.dimensions.map(({ id, verdict, reasons, findings: dimFindings, metrics }) => ({
+      id, verdict, reasons, findings: dimFindings.length, metrics,
+      rules: rules.filter(r => r.dimension === id).map(r => r.id),
+    })),
+    requiresStructure: registry.metrics.filter(metric => metric.reads.includes('structure')).map(metric => metric.id),
+    additionalAnalyzers: registry.analyzers.filter(row => row.tool !== ANALYZER_TOOLS.duplicates).map(row => row.tool),
+  }, null, 2));
+  for (const dim of delta.dimensions) {
+    for (const m of dim.measuredBy ?? []) ruleStatus.set(m.tool ?? m.id ?? JSON.stringify(m), m);
+    for (const finding of deltaFindings(dim.findings, texts)) findings.push(finding);
+    if (dim.verdict === 'not_measured' && dim.reasons?.length) skipped.push({ analyzer: 'run-delta', rule: `dimension ${dim.id}`, reason: dim.reasons.join(', ') });
+  }
+  const measured = [...ruleStatus.values()].filter((m) => m.status && m.status !== 'ok' && m.status !== 'measured');
+  for (const m of measured) skipped.push({ analyzer: 'run-delta', rule: m.tool ?? m.id ?? '?', reason: `${m.status}${m.reason ? `: ${m.reason}` : ''}` });
+  analyzerStatus.push({ analyzer: 'run-delta', status: 'ok', detail: `${rules.length} rules + duplicates over ${texts.size} files${errors.length ? `; ${errors.length} parse errors (files not measured for duplicates)` : ''}` });
+}
+
+/** @param {{ profile: string, texts: Map<string, string>, findings: object[], analyzerStatus: object[] }} ctx */
+export async function runCodeShield({ profile, texts, findings, analyzerStatus }) {
+  const { productFindings } = await import(source('../engine.ts'));
+  const results = productFindings(texts, profile);
+  for (const finding of results) findings.push(finding);
+  const n = results.length;
+  analyzerStatus.push({ analyzer: 'code-shield', status: 'ok', detail: `profile ${profile}, ${n} findings over ${texts.size} files` });
+}

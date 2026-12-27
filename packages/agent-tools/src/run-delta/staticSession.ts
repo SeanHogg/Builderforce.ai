@@ -23,6 +23,8 @@ interface StaticOptions {
     registries?: DeltaRegistries;
     ruleIds?: readonly string[];
     contentMetrics?: boolean;
+    /** A cold workspace scan can supply the same graph facts as the editor's indexed snapshot. */
+    afterFacts?: SideFacts;
     signal?: AbortSignal;
     /** The host's L3 analyzer port (e.g. the duplicates analyzer), fed through the same engine path. */
     analyze?: DeltaPorts['analyze'];
@@ -76,7 +78,7 @@ export async function staticFileDelta(files: readonly FileSides[], options: Stat
         selected ? { ...registry, rules: registry.rules.filter((rule) => selected.has(rule.id)), metrics } : registry,
         {
             texts: async (side) => texts[side],
-            facts: async () => EMPTY_FACTS,
+            facts: async side => side === 'after' && options.afterFacts ? options.afterFacts : EMPTY_FACTS,
             churn: async () => new Map(),
             pastScores: async () => [],
             ...(options.analyze ? { analyze: options.analyze } : {}),

@@ -17,7 +17,7 @@ An MCP client can pass the following arguments to `workspace__scan`.
 {"scope":"repo","rules":["sync-io"],"paths":["src"]}
 ```
 
-The default `repo` scope runs static repository rules plus the product checks in Code Shield's PR profile. The `product` scope selects that profile alone. Paths select files and subdirectories. Index-dependent and diff-only rules require additional inputs. The workspace scan reads up to 500 candidate files, stops taking new files after four million source characters and returns up to 100 findings. Check `skipped`, `remaining` and `truncated` before treating results as complete. Narrow the paths for large trees.
+The default `repo` scope runs static repository rules plus the product checks in Code Shield's PR profile. The `product` scope selects that profile alone. Paths select files and subdirectories. Cold scans build a graph for god modules, partition violations and static relative import cycles. The graph covers the selected snapshot. External analyzer reports and diff-only rules require additional inputs. The workspace scan reads up to 500 candidate files, stops taking new files after four million source characters and returns up to 100 findings. Check `skipped`, `remaining`, `syntaxErrors` and `truncated` before treating results as complete. Narrow the paths for large trees.
 
 ## Compare snapshots
 
@@ -31,7 +31,7 @@ Use null for a missing side and an empty string for an empty file. The limit is 
 
 ## Whole-repository checks
 
-From the repository root, run `node scripts/scan-codebase.mjs --root . --out scan-out`. The Node host adds syntax-based duplicate analysis. Parallel `--all` partitions by top-level directory and misses cross-directory duplicates. Use `--baseline <file>` to fail on new finding keys. Only add `--update` when deliberately replacing the baseline. Keys include analyzer, rule, file and line, so moved lines can change the comparison.
+From the repository root, run `node scripts/scan-codebase.mjs --root . --out scan-out`. The Node host adds syntax-based duplicate analysis. Parallel `--all` partitions by top-level directory and misses cross-directory duplicates and graph edges. Use `--baseline <file>` to fail on new finding keys. Only add `--update` when deliberately replacing the baseline. Keys include analyzer, rule, file and line, so moved lines can change the comparison.
 
 The runtime-neutral engine is exported at `@builderforce/agent-tools/scan` and `@builderforce/agent-tools/run-delta`. Node-only infrastructure lives behind `@builderforce/agent-tools/node-scan`. Only trusted repository manifests register executable guard scripts. Agent callers cannot supply shell commands or register scripts through these tools.
 
@@ -41,3 +41,13 @@ The runtime-neutral engine is exported at `@builderforce/agent-tools/scan` and `
 - `analyze_run_efficiency` needs a live run trace. The runtime injects it. An external workspace client has no implicit access to a run.
 - `workspace__session_delta` requires a host that captures session history. Snapshot comparison works without that history.
 - Code Shield provides reusable product rules. Run Guards contains runtime policy and change tracking. The shared tools expose analysis without exposing policy mutation or arbitrary command execution.
+
+### Project guard integration
+
+The API and frontend manifests export their file rules alongside the command checks. CI, pre-push and the frontend edit hook use the same Node runner. It walks each selected source tree once for the file rules, passes one oxc program per candidate to the syntax checks, and reports violations with their file and line. In the whole-tree CLI the duplicate detector shares its parse with the syntax and graph checks. The browser and Worker use Babel's ESTree adapter.
+
+The portable rules include `check:native-dialogs`, `check:raw-storage`, `check:error-fallbacks`, `check:unvalidated-bodies` and the five silent-catch checks. Use `/scan --rules empty-catch --paths api/src` to inspect a subset. Agent scans show all matching sites. CI compares them against project baselines. A site key records the analyzer, rule, relative path and line. Repeated sites on one line have an occurrence suffix.
+
+Use `node scripts/check-silent-catches.mjs --update-baseline` or `node frontend/scripts/check-raw-storage.mjs --update` after removing violations. These commands refuse new sites. A scoped silent-catch update preserves the other source trees. The API request-body check has a zero allowance.
+
+The Node registry also accepts owner commands for checks requiring a checkout, git history, build output or other host tools. Those commands execute only through trusted local manifests. They are unavailable through the read-only agent action.

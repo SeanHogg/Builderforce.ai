@@ -11,6 +11,10 @@ export default [
   ['check:duplicate-implementations', '../../scripts/check-duplicate-implementations.mjs'],
   // The whole-tree scanner (`scripts/scan-codebase.mjs`) over a small FIXTURE tree, single and `--all`: it spawns real
   // scans with 240 s / 480 s timeouts (plain node:test).
+  // The release job scans actual product sources as well as exercising the fixture contract.
+  ...(process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_TEMP ? [
+    ['check:product-scan', '../../scripts/scan-codebase.mjs', '--only', 'code-shield', '--out', process.env.RUNNER_TEMP + '/product-scan'],
+  ] : []),
   ['check:scan-codebase', '../../scripts/scan-codebase.test.mjs'],
   // scripts/ensure-linked-builds.mjs run by several processes at once over a small FIXTURE workspace: it starts dozens of
   // node and npm processes (plain node:test).

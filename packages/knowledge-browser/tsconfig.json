@@ -47,6 +47,7 @@
       "@builderforce/agent-tools/documents": ["../agent-tools/src/documents.ts"],
       "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
+      "@builderforce/code/graph": ["../code/src/graph/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],
       "@builderforce/code/measure": ["../code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../code/src/duplicates/index.ts"],

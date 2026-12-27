@@ -55,3 +55,5 @@ export default [
   // Its baseline merge/prune rules (scripts/lib/reactHooksBaseline.mjs), pinned. Plain node:test.
   ['check:react-hooks-baseline-rule', 'lib/reactHooksBaseline.test.mjs'],
 ];
+
+export { fileRules, checkFileRules } from './edit-ratchets.manifest.mjs';

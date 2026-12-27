@@ -12,3 +12,6 @@ export function isScriptPath(path: string): boolean {
         || /(^|\/)package\.json$/.test(path)
         || /(^|\/)(?:Makefile|Dockerfile)(?:\.[\w-]+)?$/.test(path);
 }
+
+export const isEntryScriptPath = (path: string): boolean =>
+    isScriptPath(path) || /(^|\/)(?:bin|cli)\//.test(path) || /(^|\/)(?:cli|main|bin)\.[cm]?[jt]s$/.test(path);

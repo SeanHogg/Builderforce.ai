@@ -1,28 +1,16 @@
 import { writeFileSync } from 'node:fs';
 import { readBaseline } from './ratchet.mjs';
-import { compareBaseline, findingKey, registerRules } from '../registry.mjs';
+import { compareBaseline, findingKey } from '../registry.mjs';
 
+export { runGuards } from './runGuards.mjs';
+export { runFileRules } from './fileRules.mjs';
 export { collectSourceFiles } from './collectSourceFiles.mjs';
 export { loadParser } from './oxcParse.mjs';
 export { SKIP_DIRS } from './skipDirs.mjs';
 export { readBaseline, reportRatchet } from './ratchet.mjs';
 export { renderSummary } from './scanCodebaseSummary.mjs';
 
-/** Only trusted CI manifests can supply executable guard commands. */
-export function registerGuards(manifest) {
-  return registerRules(manifest.map(([id, file, ...args]) => ({ id, scope: 'repo', file, args })));
-}
-
-export function guardReport(results) {
-  const failed = results.filter(r => r.code !== 0);
-  const bar = '='.repeat(70);
-  const findings = failed.map(r => ({
-    analyzer: 'guard', ruleId: r.name, severity: 'error', file: '', line: 0,
-    message: r.output.trim(), snippet: '',
-  }));
-  const report = findings.map(f => '\n' + bar + '\n✗ ' + f.ruleId + '\n' + bar + '\n' + f.message + '\n').join('');
-  return { failed, findings, report };
-}
+export { registerGuards, guardReport } from './guardReport.mjs';
 
 /** --baseline is opt-in. Only an explicit update after a completed run can replace it. */
 export function scanExit({ analyzerStatus, findings }, { baseline, update }) {

@@ -1,4 +1,4 @@
-import { excludedPath } from './paths.mjs';
+import { excludedPath, hasGeneratedLine } from './paths.mjs';
 import { defineTool, type ToolResult } from '../tool.js';
 import type { CapabilityProvider } from '../capabilities.js';
 
@@ -34,17 +34,19 @@ export async function scanWorkspace(args: Record<string, unknown>, repo: ScanSou
       if (size >= 4_000_000 || texts.size + skipped >= 500) break;
       const file = await repo.readFile(path);
       const text = file.content;
-      if (!file.ok || file.truncated || text === undefined || text.length > 1_000_000 || text.includes('\0') || /[^\n]{3000}/.test(text)) {
+      if (!file.ok || file.truncated || text === undefined || text.length > 1_000_000 || text.includes('\0') || hasGeneratedLine(text)) {
         skipped++;
         continue;
       }
       size += text.length;
       texts.set(path, text);
     }
-    const findings = await scanTexts(texts, scope, rules, signal);
+    const syntaxErrors = new Set<string>();
+    const findings = await scanTexts(texts, scope, rules, signal, syntaxErrors);
     const remaining = candidates.length - texts.size - skipped;
     return { data: { ok: true, scope, scanned: texts.size, skipped, remaining, total: findings.length,
-      truncated: !!listing.truncated || remaining > 0 || findings.length > 100, findings: findings.slice(0, 100) } };
+      ...(syntaxErrors.size ? { syntaxErrors: [...syntaxErrors] } : {}),
+      truncated: syntaxErrors.size > 0 || !!listing.truncated || remaining > 0 || findings.length > 100, findings: findings.slice(0, 100) } };
   } catch {
     signal?.throwIfAborted();
     return invalid('Workspace scan failed');

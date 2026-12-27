@@ -21,14 +21,14 @@ import {
 } from "@builderforce/agent-tools/knowledge";
 import { fileFactsStamp } from "@builderforce/agent-tools/node-file-facts";
 import {
-  CONTENT_HASH_RULE, EXTRACTOR_VERSION, MAX_NODES_CAP, extractFile, extractorStampMeta, identityOf, merkleTree, outlineOf, outlineRef, pathOfRef, srcRef,
-  type FileFacts, type KnowledgeGraph, type KnowledgePack, type KnowledgeStore, type PartitionRegistry,
+  CONTENT_HASH_RULE, EXTRACTOR_VERSION, MAX_NODES_CAP, extractFile, extractorStampMeta, identityOf, merkleTree, srcRef,
+  type FileFacts, type KnowledgePack, type KnowledgeStore, type PartitionRegistry,
 } from "@seanhogg/builderforce-memory/knowledge";
 import { sideFileFacts } from "./sideFileFacts";
 import { factIndexOf } from "../knowledge/factFindings";
 import { storedGraphOffThread } from "../knowledge/graphWorker";
 import type { IngestManifest } from "@seanhogg/builderforce-memory/ingest";
-import type { SideFacts, SideText } from "@builderforce/agent-tools/run-delta";
+import { graphShape, type SideFacts, type SideText } from "@builderforce/agent-tools/run-delta";
 import { toKnowledgePath, toRepoPath, type RepoPlacement } from "./repoPlacement";
 
 /** A repository's knowledge root, opened: what a side's facts are read from. */
@@ -88,31 +88,6 @@ async function emptyFacts(files: readonly SideFile[], generation: string, fileFa
 const repoPathOf = (placement: RepoPlacement, knowledgePath: string | undefined): string | undefined =>
   knowledgePath === undefined ? undefined : toRepoPath(placement, knowledgePath);
 
-/** The file→file imports and the file badges of a graph, repository-relative. */
-function graphShape(graph: KnowledgeGraph, prefix: RepoPlacement): Pick<SideFacts, "imports" | "badges"> {
-  const outline = outlineOf(graph);
-  const pathOf = (index: number): string | undefined => {
-    const file = outline.files[index];
-    return file ? repoPathOf(prefix, pathOfRef(outlineRef(outline, file)) ?? file.path) : undefined;
-  };
-  const imports = new Map<string, string[]>();
-  for (const [from, to] of outline.links) {
-    const a = pathOf(from), b = pathOf(to);
-    if (a === undefined || b === undefined) continue;
-    imports.set(a, [...(imports.get(a) ?? []), b]);
-  }
-  const badges = new Map<string, Readonly<Record<string, number | string>>>();
-  outline.files.forEach((file, index) => {
-    const p = pathOf(index);
-    if (p !== undefined && file.badges) badges.set(p, file.badges);
-  });
-  for (const node of graph.nodes) {
-    if (node.kind !== "file" || !node.badges) continue;
-    const p = repoPathOf(prefix, pathOfRef(node.ref));
-    if (p !== undefined) badges.set(p, { ...(badges.get(p) ?? {}), ...node.badges });
-  }
-  return { imports, badges };
-}
 
 /**
  * The facts of one side: the stored graph with `files` swapped in. `onError` hears an extract that failed (that file then
@@ -167,7 +142,7 @@ export async function sideFacts(ctx: KnowledgeContext | undefined, files: readon
     manifestGeneration: generation,
     merkleRoot,
     findings: graph.findings.map((f) => ({ identity: identityOf(f), kind: f.kind, severity: f.severity, nodes: f.nodes, params: f.params })),
-    ...graphShape(graph, prefix),
+    ...graphShape(graph, path => repoPathOf(prefix, path)),
     meta: META,
     fileFacts,
   };

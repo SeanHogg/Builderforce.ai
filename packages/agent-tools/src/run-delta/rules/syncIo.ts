@@ -9,6 +9,7 @@
 
 import type { DeltaRule } from '../contract.js';
 import { isJsPath, isTestPath, type TextView } from './support/files.js';
+import { isEntryScriptPath } from './support/scripts.js';
 import { bracketsOf } from './support/brackets.js';
 import { regexHits, stateSides } from './support/stateRule.js';
 
@@ -33,13 +34,13 @@ function isSignature(view: TextView, open: number): boolean {
 
 export const syncIo: DeltaRule = {
     id: 'sync-io',
-    version: 2,
+    version: 3,
     dimension: 'performance',
     reads: ['content'],
     derive(input) {
         return stateSides(syncIo, {
-            files: (p) => isJsPath(p) && !isTestPath(p),
-            hits: (view) => !view.text.includes('Sync') ? [] : regexHits(CALL, view.structure)
+            files: (p) => isJsPath(p) && !isTestPath(p) && !isEntryScriptPath(p),
+            hits: (view) => view.text.startsWith('#!') || !view.text.includes('Sync') ? [] : regexHits(CALL, view.structure)
                 .filter(({ offset, match }) => !isSignature(view, offset + match[0].length - 1))
                 .map(({ offset, match }) => ({ offset, length: match[0].length, key: match[1]! })),
             severity: 'warn',

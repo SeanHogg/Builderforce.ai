@@ -142,7 +142,7 @@ export default [
   ['check:tool-audit-writes', 'check-tool-audit-writes.mjs'],
   ['check:source', 'check-source-text.mjs'],
   // Repo-level: ONE silent-catch guard scans every package's source tree against
-  // the shared baseline in scripts/silent-catches.baseline.json. api's chain runs
+  // the shared baseline in scripts/silent-catches.baseline.txt. api's chain runs
   // the full sweep; frontend's runs only its own tree for fast local feedback.
   ['check:silent-catches', '../../scripts/check-silent-catches.mjs'],
   // Its rules' own test: the `error-logging:` marker (a real reason, never a placeholder) and the checked-response
@@ -184,3 +184,5 @@ export default [
   ['audit:burnrate-cutover', 'audit-burnrate-cutover.mjs', '--validate-only'],
   ['audit:burnrate-tenancy', 'audit-burnrate-tenancy.mjs', '--validate-only'],
 ];
+
+export { fileRules, checkFileRules } from './fileRules.mjs';

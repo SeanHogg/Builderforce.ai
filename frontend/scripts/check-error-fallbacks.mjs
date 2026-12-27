@@ -33,51 +33,5 @@
  *
  * ZERO baseline, not a ratchet: every site was migrated on 2026-09-12.
  */
-import { readFileSync } from 'node:fs';
-import { resolve, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
-import { stripComments } from '../../scripts/lib/stripComments.mjs';
-
-const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
-const srcDir = resolve(here, '../src');
-
-/** `faultMessage(` / `faultText(`, a first argument (one level of nested parens), then a
- *  non-empty string or template literal as the second. */
-const FAULT_LITERAL = /\bfault(?:Message|Text)\(\s*[^,()]*(?:\([^()]*\)[^,()]*)*,\s*(['"`])(?!\1)/g;
-/** An `instanceof Error` ternary whose else arm is a non-empty literal. */
-const TERNARY_LITERAL = /\binstanceof\s+Error\s*\?[^:;]*?:\s*(['"`])(?!\1)/g;
-/** `faultMessage(` / `faultText(` with ONE argument (one level of nested parens) — no fallback. */
-const FAULT_BARE = /\bfault(?:Message|Text)\(\s*[^,()]*(?:\([^()]*\)[^,()]*)*\)/g;
-
-/** A file that renders or is a hook: `.tsx`, or a `.ts` importing from `react`. */
-const isComponentFile = (rel, code) => /\.tsx$/.test(rel) || /\bfrom\s+['"]react['"]/.test(code);
-
-/**
- * Component files where a bare call is genuinely not a surface a person reads —
- * each entry `'path/under/src.tsx': 'reason'`. Empty: no such site exists.
- */
-const BARE_ALLOWED = new Map([]);
-
-const sites = [];
-for (const file of collectSourceFiles(srcDir)) {
-  const rel = relative(srcDir, file).split('\\').join('/');
-  if (/\.test\.tsx?$/.test(rel)) continue;
-  const code = stripComments(readFileSync(file, 'utf8'));
-  const patterns = [FAULT_LITERAL, TERNARY_LITERAL];
-  if (isComponentFile(rel, code) && !BARE_ALLOWED.has(rel)) patterns.push(FAULT_BARE);
-  for (const pattern of patterns) {
-    pattern.lastIndex = 0;
-    for (const match of code.matchAll(pattern)) {
-      const line = code.slice(0, match.index).split('\n').length;
-      sites.push(`${rel}:${line}`);
-    }
-  }
-}
-
-if (sites.length > 0) {
-  console.error(`❌  ${sites.length} hardcoded-English error fallback${sites.length === 1 ? '' : 's'} (a literal fallback, or a bare faultMessage(e)/faultText(e) in a component file) — use useErrorMessage()/useErrorText() (@/i18n/useErrorMessage) on a surface a person reads, or toolErrorMessage() (@/lib/toolErrorMessage) in a tool result the model reads:\n`);
-  for (const site of [...new Set(sites)].sort()) console.error(`   ${site}`);
-  process.exit(1);
-}
-console.log('✅  No hardcoded-English error fallbacks.');
+import { checkOne } from './fileRules.mjs';
+checkOne('check:error-fallbacks');

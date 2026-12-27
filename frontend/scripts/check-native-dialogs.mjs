@@ -12,36 +12,5 @@
  * sites had slipped past it. This is a ZERO baseline, not a ratchet: the last
  * site was migrated on 2026-09-06 and none may return.
  */
-import { readFileSync } from 'node:fs';
-import { resolve, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
-
-const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
-const srcDir = resolve(here, '../src');
-
-/** Fixture text that spells `alert(` inside a string, never a call. */
-const ALLOWED = new Set(['lib/canvasTestData.ts']);
-/** `window.x(` in any form, plus a bare `alert(` that is not a member access.
- *  A bare `confirm(` is the hook's replacement and a bare `prompt(` is the word
- *  every LLM module uses for its own function, so neither is flagged — the
- *  native forms of both are always written `window.` here. */
-const NATIVE = /\bwindow\.(confirm|prompt|alert)\s*\(|(?<![\w.$])alert\s*\(/;
-
-const sites = [];
-for (const file of collectSourceFiles(srcDir)) {
-  const rel = relative(srcDir, file).split('\\').join('/');
-  if (ALLOWED.has(rel) || /\.test\.tsx?$/.test(rel)) continue;
-  readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, i) => {
-    if (/^\s*(\*|\/\/|\/\*)/.test(line)) return;
-    const code = line.replace(/\/\/.*$/, '');
-    if (NATIVE.test(code)) sites.push(`${rel}:${i + 1}`);
-  });
-}
-
-if (sites.length > 0) {
-  console.error(`❌  Browser-native dialog${sites.length === 1 ? '' : 's'} found — use useConfirm(), useToast() or InlineNameForm instead:\n`);
-  for (const site of sites) console.error(`   ${site}`);
-  process.exit(1);
-}
-console.log('✅  No browser-native dialogs.');
+import { checkOne } from './fileRules.mjs';
+checkOne('check:native-dialogs');

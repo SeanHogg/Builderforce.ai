@@ -15,8 +15,8 @@
  *               files (before = empty): every rule sees all code. Rules that compare two sides (a removed guard, fewer
  *               assertions, a breaking API...) cannot fire on an all-added tree and are listed as skipped.
  *   code-shield `@builderforce/code-shield` `scanText` with SECRET_RULES + SAST_RULES (profile `pr-diff`).
- *   knowledge   builderforce-memory's knowledge rules (god-module, io-in-loop, cycle, clone, stale, partition) run over a fact
- *               graph seeded from a built knowledge index; there is none to read here, so they are skipped with that reason.
+ *   knowledge   cold file graph for cycles, partition violations and god modules.
+ *   guards      registered project checks share the duplicate detector's oxc parse.
  *
  * Files: every extension of the ONE grammar registry (`packages/code/src/parse/grammars.ts` `GRAMMAR_BY_EXT`) plus the non-code
  * text formats (`./lib/scanCodebaseWalk.mjs`).
@@ -31,10 +31,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { rerunWithTsx } from './lib/rerunWithTsx.mjs';
+import { hasGeneratedLine } from '../packages/agent-tools/src/scan/paths.mjs';
 import { scanExit } from '../packages/agent-tools/src/scan/node/index.mjs';
 import { scanAll } from './lib/scanCodebaseAll.mjs';
 import { runCodeShield, runRunDelta } from './lib/scanCodebaseAnalyzers.mjs';
-import { KNOWLEDGE_SKIP_REASON, SKIPPED_KNOWLEDGE_RULES } from './lib/scanCodebaseRules.mjs';
 import { renderSummary } from './lib/scanCodebaseSummary.mjs';
 import { textExtensions, walk } from './lib/scanCodebaseWalk.mjs';
 
@@ -83,7 +83,7 @@ for (const f of files) {
   let text;
   try { text = readFileSync(f.full, 'utf8'); } catch { stats.unreadable += 1; continue; }
   // Bundled / minified output is not source: any line this long is generated (the shared skip list cannot name every bundle dir).
-  if (/[^\n]{3000}/.test(text)) { stats.generated += 1; continue; }
+  if (hasGeneratedLine(text)) { stats.generated += 1; continue; }
   texts.set(f.rel, text);
 }
 
@@ -98,7 +98,6 @@ for (const [name, run] of [['code-shield', runCodeShield], ['run-delta', runRunD
     analyzerStatus.push({ analyzer: name, status: 'crashed', detail: error instanceof Error ? (error.stack ?? error.message).split('\n').slice(0, 6).join(' / ') : String(error) });
   }
 }
-for (const rule of SKIPPED_KNOWLEDGE_RULES) skipped.push({ analyzer: 'knowledge', rule, reason: KNOWLEDGE_SKIP_REASON });
 
 // ---- output ---------------------------------------------------------------------------------------------------------------
 writeFileSync(join(OUT, 'findings.json'), JSON.stringify(findings, null, 1));

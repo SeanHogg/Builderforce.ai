@@ -6,6 +6,10 @@ export const SAST_RULES: readonly Rule[] = [
     id: 'sast.eval', category: 'insecure-code', severity: 'HIGH', weight: 20, cwe: 'CWE-95', scope: 'line', paths: 'code',
     title: 'Dynamic code execution (eval / new Function)',
     pattern: /(?<![\w.$])eval\s*\(|new\s+Function\s*\(/,
+    // Documentation about an evaluation is common in model scoring code.
+    accept: (match, line) => !/^\s*(?:\/\/|--\s|\/\*+|\*\s)/.test(line)
+      || line.slice(0, match.index).includes('*/')
+      || /\*\/.*(?:\beval\s*\(|new\s+Function\s*\()/.test(line),
     remediation: 'Replace dynamic evaluation with a parser or a lookup table.',
     skipPaths: TEST_OR_FIXTURE,
   },
@@ -13,6 +17,9 @@ export const SAST_RULES: readonly Rule[] = [
     id: 'sast.shell-injection', category: 'insecure-code', severity: 'HIGH', weight: 20, cwe: 'CWE-78', scope: 'line', paths: 'code',
     title: 'Shell command built from a template or concatenation',
     pattern: /\b(?:exec|execSync|spawnSync?)\s*\(\s*(?:`[^`]*\$\{|['"][^'"]*['"]\s*\+)/,
+    // SQLite and Postgres use exec for SQL. Require both a database receiver and a SQL statement.
+    accept: (match, line) => !(/\b(?:db|pg|sqlite)\s*\.\s*$/i.test(line.slice(0, match.index))
+      && /^exec\s*\(\s*['"\x60]\s*(?:ALTER|BEGIN|COMMIT|CREATE|DELETE|DROP|INSERT|PRAGMA|SELECT|TRUNCATE|UPDATE)\b/i.test(match[0])),
     remediation: 'Pass arguments as an array to execFile / spawn without a shell; never interpolate input.',
     skipPaths: TEST_OR_FIXTURE,
   },

@@ -16,6 +16,7 @@ export function renderSummary({ root, maxBytes, findings, analyzerStatus, skippe
     '## Analyzer status', '', table(analyzerStatus.map((a) => [a.analyzer, a.status, a.detail.replace(/\|/g, '/')]), ['analyzer', 'status', 'detail']), '',
     '## Findings per analyzer / rule / severity', '', table(count(findings, (f) => `${f.analyzer}\u0000${f.ruleId}\u0000${f.severity}`).map(([k, n]) => [...k.split('\u0000'), n]), ['analyzer', 'rule', 'severity', 'count']), '',
     '## Top 20 files by findings', '', table(byFile.map(([file, n]) => [`\`${file}\``, n]), ['file', 'findings']), '',
+    '## Snapshot rules', '', table(analyzerStatus.flatMap(a => (a.rules ?? []).map(rule => [a.analyzer, rule, a.status])), ['analyzer', 'rule', 'status']), '',
     '## Skipped rules', '', table(skipped.map((s) => [s.analyzer, s.rule, s.reason.replace(/\|/g, '/')]), ['analyzer', 'rule', 'reason']), '',
   ].join('\n');
 }
@@ -34,6 +35,7 @@ export function mergeParts(parts) {
     for (const a of p.meta.analyzerStatus) {
       const prev = byAnalyzer.get(a.analyzer) ?? { analyzer: a.analyzer, status: 'ok', detail: [] };
       if (a.status !== 'ok') prev.status = a.status;
+      if (a.rules) prev.rules = a.rules;
       prev.detail.push(`${p.top}: ${a.detail}`);
       byAnalyzer.set(a.analyzer, prev);
     }
