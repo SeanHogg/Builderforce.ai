@@ -1,10 +1,10 @@
 # Shared agent pipeline benchmark
 
-**27 December 2026, 06:44 UTC · [Latest completed main replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52070244853)**
+**27 December 2026 · [Shared pipeline replay at `aad6fb4da`](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52079435092)**
 
 **22 of 34 cases passed acceptance.** All 34 met timing budgets. Seven planning cases, three edits and two delegations exceeded their model-turn limits.
 
-Replay improved **21.7% at p50 and 22.6% at p95** from the original baseline. VSIX planning fell from 31 / 69 to 18 / 36 ms and Web planning from 47 / 95 to 28 / 60 ms. Since the previous replay, overall p50 fell from 10 to 9 ms and p95 rose from 31.5 to 32.5 ms. In the [live comparison](#live-vsix-and-web), total elapsed time fell **16.7%**, but all four cases still exceeded their turn limits.
+Replay improved **17.4% at p50 and 23.8% at p95** from the original baseline. VSIX planning fell from 31 / 69 to 18 / 39 ms and Web planning from 47 / 95 to 31 / 66 ms. Since the previous replay, overall p50 rose from 9 to 9.5 ms and p95 fell from 32.5 to 32 ms. In the [live comparison](#live-vsix-and-web), total elapsed time fell **16.7%**, but all four cases still exceeded their turn limits.
 
 ## Run a measured improvement
 
@@ -104,32 +104,32 @@ Web Canvas and Rovr benchmark drivers now release their one-shot cells after col
 
 Replay uses recorded responses and excludes live inference. Each run covers 34 cases with five executions each. Tables show **p50 / p95 in milliseconds**, oldest to newest. A dash means unmeasured.
 
-| Metric | [Original 4d7ef0031](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996744988) | [974440da5](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52066211763) | [7f050e783](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52069798260) | [f50459322](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52070244853) |
+| Metric | [Original 4d7ef0031](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996744988) | [7f050e783](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52069798260) | [f50459322](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52070244853) | [aad6fb4da](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52079435092) |
 | --- | ---: | ---: | ---: | ---: |
-| End-to-end time | 11.5 / 42 | 14 / 43.5 | 10 / 31.5 | 9 / 32.5 |
-| Pipeline overhead | 7.5 / 36.5 | 9.5 / 43 | 7.5 / 28.5 | 6.5 / 29.5 |
-| Cloud model setup | 12 / 22 | 15 / 24 | 10 / 17 | 10 / 17 |
+| End-to-end time | 11.5 / 42 | 10 / 31.5 | 9 / 32.5 | 9.5 / 32 |
+| Pipeline overhead | 7.5 / 36.5 | 7.5 / 28.5 | 6.5 / 29.5 | 7.5 / 29.5 |
+| Cloud model setup | 12 / 22 | 10 / 17 | 10 / 17 | 10 / 17 |
 | Accepted cases | 22/34 | 22/34 | 22/34 | 22/34 |
 | Budget breaches / new findings | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Dispatch total (ms) | 1,495 | 1,187 | 1,010 | 830 |
-| Of which `run_command` (ms) | — | 378 | 334 | 268 |
+| Dispatch total (ms) | 1,495 | 1,010 | 830 | 882 |
+| Of which `run_command` (ms) | — | 334 | 268 | 274 |
 | Requests differing from first execution | — | 44/88 | 44/88 | 44/88 |
 | Exact answers matching first execution | — | 136/136 | 136/136 | 136/136 |
 | Verifier results matching first execution | — | 20/20 | 20/20 | 20/20 |
 
-End-to-end and overhead values are medians of case percentiles. The paired comparator classified all four as faster across 34 matched cases against the original. These CI runs include other changes and runner variation. Cloud setup pools 30 executions. Recorded replies can reproduce identical answers despite differences in requests. The first artifact lacks per-tool dispatch and repeat comparisons.
+End-to-end and overhead values are medians of case percentiles. These CI runs include other changes and runner variation. Cloud setup pools 30 executions. Recorded replies can reproduce identical answers despite differences in requests. The first artifact lacks per-tool dispatch and repeat comparisons.
 
 ### By host
 
-| Host | Original | 974440da5 | 7f050e783 | f50459322 | Original planning | Latest planning |
+| Host | Original | 7f050e783 | f50459322 | aad6fb4da | Original planning | Latest planning |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| VSIX | 20.5 / 50.5 | 17 / 54.5 | 14 / 38.5 | 13 / 37.5 | 31 / 69 | 18 / 36 |
-| Web Canvas | 4 / 42 | 5 / 60 | 4 / 37 | 3 / 42 | 47 / 95 | 28 / 60 |
-| Cloud | 69 / 87.5 | 49.5 / 73 | 35 / 50 | 37 / 57.5 | 156 / 223 | 68 / 108 |
-| Browser worker | 7 / 38.5 | 8.5 / 51.5 | 6.5 / 34 | 5.5 / 34.5 | 12 / 48 | 9 / 41 |
-| Workforce | 6 / 8 | 6 / 10 | 5 / 8 | 4 / 7 | 14 / 45 | 13 / 37 |
-| On-prem | 13 / 20 | 15 / 27 | 11 / 21 | 11 / 21 | 21 / 44 | 11 / 25 |
-| Rovr | 2 / 29 | 3 / 39 | 2 / 25 | 2 / 29 | 11 / 42 | 9 / 37 |
+| VSIX | 20.5 / 50.5 | 14 / 38.5 | 13 / 37.5 | 12.5 / 38.5 | 31 / 69 | 18 / 39 |
+| Web Canvas | 4 / 42 | 4 / 37 | 3 / 42 | 3 / 46 | 47 / 95 | 31 / 66 |
+| Cloud | 69 / 87.5 | 35 / 50 | 37 / 57.5 | 36.5 / 51.5 | 156 / 223 | 67 / 104 |
+| Browser worker | 7 / 38.5 | 6.5 / 34 | 5.5 / 34.5 | 5.5 / 33.5 | 12 / 48 | 10 / 40 |
+| Workforce | 6 / 8 | 5 / 8 | 4 / 7 | 4 / 8 | 14 / 45 | 13 / 35 |
+| On-prem | 13 / 20 | 11 / 21 | 11 / 21 | 12 / 23 | 21 / 44 | 12 / 29 |
+| Rovr | 2 / 29 | 2 / 25 | 2 / 29 | 2 / 28 | 11 / 42 | 9 / 36 |
 
 Hosts run different prompt mixes. The planning columns compare the same task across all hosts. VSIX runs signed out and Web Canvas runs as a guest.
 
@@ -137,37 +137,37 @@ Hosts run different prompt mixes. The planning columns compare the same task acr
 
 The shared kernel groups the original 16 trace steps and substeps 9a–c into six phases. Timers overlap, so phase times cannot be added. Context measures packing alone because direct answers include settlement. The original recorded 170 packing samples, the latest 135.
 
-| Phase | Steps and measured work | Latest executions | Original | 974440da5 | 7f050e783 | f50459322 |
+| Phase | Steps and measured work | Latest executions | Original | 7f050e783 | f50459322 | aad6fb4da |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Admit | 1, 2, 5–7 and opening rows | 170 | 1 / 5 | 1 / 6 | 1 / 4 | 1 / 4 |
-| Context | 3, 4, 8 · context pack | 135 | 0 / 9 | 0 / 4 | 0 / 3 | 0 / 3 |
-| Turn | 9, 9a–c · selection, compaction, decision, requests and synthesis | 110 | 4 / 28 | 6 / 30 | 5 / 21 | 5 / 22 |
-| Dispatch | 10, 11 · dispatch including spawn | 110 | 4 / 47 | 4 / 47 | 3 / 42 | 3 / 32 |
+| Admit | 1, 2, 5–7 and opening rows | 170 | 1 / 5 | 1 / 4 | 1 / 4 | 1 / 6 |
+| Context | 3, 4, 8 · context pack | 135 | 0 / 9 | 0 / 3 | 0 / 3 | 0 / 3 |
+| Turn | 9, 9a–c · selection, compaction, decision, requests and synthesis | 110 | 4 / 28 | 5 / 21 | 5 / 22 | 5 / 22 |
+| Dispatch | 10, 11 · dispatch including spawn | 110 | 4 / 47 | 3 / 42 | 3 / 32 | 3 / 35 |
 | Finish check | 12, 13 · ledger, gate, live children and sign-off | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| Settle | 14–16 · settle including save and grading | 170 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 |
+| Settle | 14–16 · settle including save and grading | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 |
 
 <details>
 <summary>Original baseline and last three replays by step (p50 / p95 ms)</summary>
 
-| Step | Original | 974440da5 | 7f050e783 | f50459322 | Latest − first (ms) |
+| Step | Original | 7f050e783 | f50459322 | aad6fb4da | Latest − first (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 · Host setup | 1 / 3 | 1 / 3 | 1 / 2 | 0 / 2 | −1 / −1 |
+| 1 · Host setup | 1 / 3 | 1 / 2 | 0 / 2 | 0 / 2 | −1 / −1 |
 | 2 · Route | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 0 |
-| 3 · Prefetch answer | 0 / 2 | 1 / 3 | 1 / 2 | 1 / 2 | +1 / 0 |
-| 4 · Memory answer | 0 / 1 | 0 / 2 | 0 / 2 | 0 / 1 | 0 / 0 |
-| 5 · Restore | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / +1 |
-| 6 · Compose | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 7 · Plan work | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / +1 |
-| 8 · Context pack | 0 / 9 | 0 / 4 | 0 / 3 | 0 / 3 | 0 / −6 |
-| 9 · Model request | 4 / 28 | 5 / 24 | 4 / 15 | 4 / 16 | 0 / −12 |
-| 10 · Dispatch | 4 / 47 | 4 / 47 | 3 / 42 | 3 / 32 | −1 / −15 |
-| 11 · Spawn | 5 / 11 | 6 / 17 | 4 / 14 | 4 / 14 | −1 / +3 |
-| 12 · Ledger | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
+| 3 · Prefetch answer | 0 / 2 | 1 / 2 | 1 / 2 | 0 / 3 | 0 / +1 |
+| 4 · Memory answer | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 0 |
+| 5 · Restore | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 6 · Compose | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 7 · Plan work | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 8 · Context pack | 0 / 9 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / −6 |
+| 9 · Model request | 4 / 28 | 4 / 15 | 4 / 16 | 4 / 19 | 0 / −9 |
+| 10 · Dispatch | 4 / 47 | 3 / 42 | 3 / 32 | 3 / 35 | −1 / −12 |
+| 11 · Spawn | 5 / 11 | 4 / 14 | 4 / 14 | 4 / 15 | −1 / +4 |
+| 12 · Ledger | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / −1 |
 | 13 · Close-out | 0 / 3 | — | — | — | — |
-| 14 · Store save | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 0 |
-| 15 · Grade | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
-| 16 · Outcome | 0 / 8 | 0 / 8 | 0 / 5 | 0 / 6 | 0 / −2 |
-| ✕ · Stop | 0 / 2 | 0 / 3 | 1 / 2 | 1 / 2 | +1 / 0 |
+| 14 · Store save | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
+| 15 · Grade | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / −1 |
+| 16 · Outcome | 0 / 8 | 0 / 5 | 0 / 6 | 0 / 6 | 0 / −2 |
+| ✕ · Stop | 0 / 2 | 1 / 2 | 1 / 2 | 1 / 2 | +1 / 0 |
 
 Negative changes mean less time. Zero is measured. Close-out was absent from recent traces.
 
