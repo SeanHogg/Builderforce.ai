@@ -1,3 +1,7 @@
+## 2026-12-27  World node aliases
+
+Skip missing file aliases when resolving agent focus. Added a regression for reaching a subsequent direct match and stopping there.
+
 ## 2026-12-27  Reduce World layout and animation work
 
 Stop scanning graph marks once agent focus is resolved. Index questions once, cache plate elements and projection buffers across frames, skip unchanged position writes and prune packing state on roster changes. Added regression tests for key reads, element lookup reuse, roster replacement and question order.

@@ -67,3 +67,15 @@ it('regression: camera frames reuse the plate DOM and a changed roster targets o
     expect(old.isConnected).toBe(false);
     expect(view.container.querySelector<HTMLElement>('[data-agent="b"]')!.hidden).toBe(false);
 });
+
+it('regression: a node without a file alias leaves later matching marks reachable', () => {
+    const { placement } = emptyLotScene();
+    const bus = new StageBus();
+    const keys = ['node:unmapped', 'file.ts', 'unused'];
+    const match = vi.fn(() => 'file.ts');
+    Object.defineProperty(keys, 1, { get: match });
+    Object.defineProperty(keys, 2, { get() { throw Error('continued past direct match'); } });
+    agentLayout({ ...roster('a'), agents: [{ id: 'a', role: 'Builder', focus: 'file.ts' }] }, keys,
+        { ...placement, scale: new Float32Array(3), agentDoors: { 1: [10, 0, 30] } }, bus);
+    expect(match).toHaveBeenCalledTimes(1);
+});

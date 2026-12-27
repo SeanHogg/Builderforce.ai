@@ -34,8 +34,8 @@ export function agentLayout(activity: WorldActivity, keys: readonly string[], pl
     const focused = new Set<string>();
     for (const agent of shown) if (agent.focus) focused.add(agent.focus);
     const slots: SlotPosition[] = [];
-    const addFocus = (id: string, i: number) => {
-        if (!focused.delete(id)) return;
+    const addFocus = (id: string | undefined, i: number) => {
+        if (!id || !focused.delete(id)) return;
         const door = placement.agentDoors?.[i];
         slots.push(door ? { id, x: door[0], y: door[1] * bus.extrudeScale(), z: door[2] }
             : { id, x: placement.position[i * 3]!, y: slotTopY(bus, placement, i), z: placement.position[i * 3 + 2]! });
