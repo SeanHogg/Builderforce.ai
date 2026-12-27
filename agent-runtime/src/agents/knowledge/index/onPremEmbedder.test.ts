@@ -105,6 +105,7 @@ describe("on-prem embedder: the declared chain on the agent-runtime surface", ()
     installOnPremEmbedder(h.deps);
     expect(await onPremEmbedder()).toBeUndefined();
     expect(await onPremEmbedder()).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(h.store.download).toHaveBeenCalledTimes(1);
     expect(h.store.download).toHaveBeenCalledWith(formatLocalModelRef("bfi", defaultEmbedderLink().model));
     expect(h.report.mock.calls.some((c) => /^embedder_model_not_cached:/.test(messageOf(c)))).toBe(true);
