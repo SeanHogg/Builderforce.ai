@@ -41,7 +41,7 @@ export function modelArtifactServices(env: Env, db: Db): ModelArtifactServices |
   const blobs = new R2ArtifactBlobStore(env.UPLOADS);
   const evals = new ModelEvalDbRepository(db);
   const spans = new OwnModelSpanDbSink(db);
-  const register: RegisterArtifactDeps = { artifacts: repo, models: tenantModelWriter(env, db), spans };
+  const register: RegisterArtifactDeps = { artifacts: repo, evals, models: tenantModelWriter(env, db), spans };
   return {
     store: { repo, blobs, cache: env, spans, uploads: { sessions: new UploadSessionDbRepository(db), multipart: new R2ArtifactMultipartStore(env.UPLOADS) } },
     register,

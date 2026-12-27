@@ -22,6 +22,7 @@ import { sha256Bytes } from '../../domain/shared/hash';
 import { readEvalRowCount, type DatasetSplitDeps } from '../dataset/datasetSplit';
 import type { ArtifactRepository } from './artifactRepository';
 import { engineAllowedFor } from './evalServeAdapters';
+import { checkedOptimization } from './optimizationEval';
 import { round4 } from './evalMetrics';
 import type { ModelEvalRepository } from './modelEvalRepository';
 import { emitOwnModelSpan, newOwnModelTraceId, wallClock, type OwnModelSpanSink } from './ownModelSpanSink';
@@ -51,6 +52,7 @@ export interface RecordClientEvalInput {
   /** Per-row ROUGE-L, for the promotion gate; optional. */
   rowScores?: number[];
   timing?: ClientEvalTiming;
+  optimization?: unknown;
 }
 
 export type RecordClientEvalResult =
@@ -112,6 +114,8 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
   if (!summary.scored && hasMetric) return refuse('an unscored eval carries no metrics');
   const rowScores = (input.rowScores ?? []).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1).slice(0, summary.rows).map(round4);
 
+  const verdict = input.optimization === undefined ? undefined : await checkedOptimization(deps.datasets, artifact, input);
+  if (verdict === null) return refuse('optimization does not match the artifact, dataset split or evaluation');
   const record = await deps.evals.insert({
     tenantId: input.tenantId,
     artifactId: artifact.id,
@@ -123,7 +127,7 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
     source: 'client',
     scored: summary.scored,
     rows: summary.rows,
-    metrics: { ...clean, ...(rowScores.length > 0 ? { rowScores } : {}) },
+    metrics: { ...clean, ...(rowScores.length > 0 ? { rowScores } : {}), ...(verdict ? { optimizationVerdict: verdict } : {}) },
     artifactDigest: digest,
     transcriptDigest: input.transcriptDigest.trim(),
     traceId,

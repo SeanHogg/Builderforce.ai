@@ -427,6 +427,7 @@ export const REPORT_CELL: NotebookCell = {
     '        "transcriptDigest": TRANSCRIPT_DIGEST,',
     '        "rowScores": ROW_SCORES,',
     '        "timing": EVAL_TIMING,',
+    '        **({"optimization": report} if CONFIG.get("optimization") else {}),',
     '    })',
     '    report_status("completed")',
     '    print("done: the job, its artifacts and the eval are in Builderforce")',

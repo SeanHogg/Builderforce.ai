@@ -27,6 +27,8 @@ export interface TenantModelWriter {
 export interface RegisterArtifactDeps {
   artifacts: Pick<ArtifactRepository, 'findById'>;
   models: TenantModelWriter;
+  /** Required for adapters from notebook jobs, even when the caller omitted a comparison dataset. */
+  evals?: { hasOptimizationVeto(tenantId: number, artifactId: string): Promise<boolean> };
   spans?: OwnModelSpanSink;
   clock?: () => number;
 }
@@ -50,7 +52,7 @@ export interface RegisterArtifactInput {
   liveProjectId?: number | null;
 }
 
-export type RegisterArtifactFailureCode = 'artifact_not_found' | 'model_not_found' | 'name_required' | 'register_failed';
+export type RegisterArtifactFailureCode = 'artifact_not_found' | 'model_not_found' | 'name_required' | 'register_failed' | 'optimization_veto';
 
 export type RegisterArtifactResult =
   | { ok: true; model: TenantModelView; artifact: ArtifactRecord }
@@ -86,6 +88,13 @@ export async function registerArtifact(deps: RegisterArtifactDeps, input: Regist
     ...(input.params !== undefined ? { params: input.params } : {}),
   };
   try {
+    if (artifact.format === 'lora-adapter' && artifact.sourceJobId && artifact.baseHfRepo) {
+      if (!deps.evals) return finish({ ok: false, code: 'register_failed', reason: 'optimization history unavailable' });
+      if (await deps.evals.hasOptimizationVeto(input.tenantId, artifact.id)) {
+        metrics.promotionPassed = false;
+        return finish({ ok: false, code: 'optimization_veto', reason: 'the optimization comparison vetoed this artifact' });
+      }
+    }
     if (input.liveProjectId) {
       metrics.live = true;
       const live = await deps.models.findLiveForProject(input.tenantId, input.liveProjectId);

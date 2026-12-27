@@ -145,3 +145,4 @@ export {
   type OwnModelStageEntry,
   type StageTimer,
 } from './telemetry.js';
+export { optimizationVerdict, type OptimizationComparison, type OptimizationMeasurements, type OptimizationVerdict } from './optimization.js';

@@ -42,3 +42,16 @@ it('regression: a page of verdicts leaves the row samples in the database; the t
   expect(one).toMatchObject({ artifactDigest: 'new', metrics: { rougeL: 0.9, rowScores: [0.8, 1] } });
   expect(await repo.latestFor(8, ARTIFACT, 'ds')).toBeNull();
 });
+
+it('keeps an adapter veto across a later ordinary eval and a different dataset in both query shapes', async () => {
+  const adapter = '00000000-0000-4000-8000-000000000002';
+  await pg.exec(`
+    INSERT INTO model_artifacts VALUES ('${adapter}', 'lora-adapter');
+    INSERT INTO model_evals (tenant_id, artifact_id, dataset_id, engine, source, scored, rows, metrics, artifact_digest) VALUES
+      (7, '${adapter}', 'ds', 'torch-notebook', 'client', true, 2, '{"optimizationVerdict":"tradeoff"}', 'digest'),
+      (7, '${adapter}', 'other', 'torch-notebook', 'client', true, 2, '{"rougeL":1}', 'digest');`);
+  expect(await repo.hasOptimizationVeto(7, adapter)).toBe(true);
+  expect(await repo.hasOptimizationVeto(8, adapter)).toBe(false);
+  expect(await repo.latestFor(7, adapter, 'other')).toBeNull();
+  expect((await repo.latestForMany(7, [{ artifactId: adapter, datasetId: 'other' }])).size).toBe(0);
+});

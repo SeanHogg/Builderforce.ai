@@ -185,6 +185,7 @@ def api(method, path, **kwargs):
         return {"artifact": {"id": "aid"}, "artifactDigest": "digest"}
     assert method == "POST" and path.endswith("/aid/evals")
     assert kwargs["json"]["rowScores"] == [1.0, 1.0]
+    assert kwargs["json"]["optimization"] == json.loads(optimization_json)
 with tempfile.TemporaryDirectory() as folder:
     initial = os.getcwd()
     os.chdir(folder)
