@@ -19,6 +19,7 @@ on:
     paths:
       - '.github/workflows/pipeline-bench.yml'
       - 'packages/agent-*/**'
+      - 'packages/code/src/scan/**'
       - 'packages/pipeline-bench/**'
       - 'packages/brain-embedded/**'
       - 'clients/**'
