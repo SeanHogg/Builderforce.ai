@@ -63,26 +63,32 @@ export async function runToolCatalog(input: RunToolCatalogInput): Promise<ToolDe
   const localAgentsRead = root && children && input.localAgents
     ? readOrDegrade<readonly LocalAgentOption[]>("local agents", input.localAgents, START_READ_BUDGET_MS, [], "delegation names workspace agents only")
     : Promise.resolve<readonly LocalAgentOption[]>([]);
-  const { cognitionTools, platformTools, projectWorkspaceTools, platformCacheHit } = await input.accountTools();
   // `read_compressed` stays only while Builderforce Desktop has its compressor — a run
   // never sees a tool whose only backing is a service that is not running. `semantic_search`
   // and `repo_map` always stay: without Desktop they are served from the workspace's own
   // local index (`localSemantic.ts`, `resolveLocalSemantic`). `local_research` stays only
   // while a model on this machine can answer it.
   const localHit = workspaceBase !== undefined;
-  const localTools = root
-    ? await withLocalResearch(await desktopBackedTools(
+  const workspaceTools = root
+    ? desktopBackedTools(
         workspaceBase ??= [...TOOL_DEFS, addAgentTeamToolDef(), launchAppToolDef()],
         { localRepoMap: true, localSemanticSearch: true },
-      ))
+      ).then(tools => withLocalResearch(tools))
     : [];
+  // The account, local capabilities and delegation settings are independent.
+  // Finish every read before filtering the roster or binding tools to this run.
+  const [account, localTools, everyAgent, flow] = await Promise.all([
+    input.accountTools(),
+    workspaceTools,
+    localAgentsRead,
+    root && children && input.agentFlow
+      ? readOrDegrade<AgentFlowRun | undefined>("agent flow", input.agentFlow, START_READ_BUDGET_MS, undefined, "delegation may name every ready local agent")
+      : undefined,
+  ]);
+  const { cognitionTools, platformTools, projectWorkspaceTools, platformCacheHit } = account;
   if (root || platformCacheHit !== undefined) input.onCatalogCache?.((!root || localHit) && platformCacheHit !== false);
   // Delegation needs a workspace AND a host that can run the child. Spawning stops at the
   // depth cap, but the collect / redirect / stop verbs stay while children may be live.
-  const everyAgent = await localAgentsRead;
-  const flow = root && children && input.agentFlow
-    ? await readOrDegrade<AgentFlowRun | undefined>("agent flow", input.agentFlow, START_READ_BUDGET_MS, undefined, "delegation may name every ready local agent")
-    : undefined;
   // The note names only the agents the person's Agent Flow allows; `resolveChildPersona` refuses the rest with a reason.
   const roster = flow ? everyAgent.filter((agent) => flow.spawnable.has(agent.id.toLowerCase())) : everyAgent;
   const deps = root && children
