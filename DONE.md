@@ -1,3 +1,84 @@
+## Resolved 2026-12-26 — Canvas outline test review recorded
+
+The protected-test record covers the hosted flat board fixture and the new World focus case. All existing assertions remain.
+
+## Resolved 2026-12-26 — Bonsai index preparation
+
+Memory 2026.10.114 separates native and browser revision histories. The local CLI seeds a separate database from a consistent snapshot, clears the copied vector cache and keeps the old database available. OWN-G052 tracks release verification and the later switch to Qwen.
+
+## Resolved 2026-12-26 — Canvas outline focus and page engine error messages (extension 2026.11.335)
+
+The Canvas tests cover both layouts. World focus returns to the board, while a hosted flat board keeps its outline beside the settings. The page engine preserves unknown refusal messages verbatim and keeps recognized codes in transcripts for translation.
+
+## Resolved 2026-12-26 — Agent CLI packaging and release jobs
+
+- The CLI bundles the embedder adapter and checks the imports of the packed package (`4aa8bdd53` and `3317b713c`).
+- Packaging, startup checks on Windows and Linux, and publication run in separate jobs (`70f5282ec`). REL-G031 tracks verification of the published replacement.
+
+## Resolved 2026-12-26 — Editor translations
+
+- Removed 100 unused messages per editor language. All 1,676 translation calls resolve and the five catalogs agree on placeholders.
+
+## Resolved 2026-12-26 — Account knowledge migration test uses the Node URL type
+
+The migration fixture passes a Node URL to readFileSync so the API type check uses matching filesystem and URL declarations.
+
+## Resolved 2026-12-26 — Model downloads and build checks
+
+- A repeat download of a verified pinned model uses the local file and reports completion without contacting the hub.
+- Release runs tests and TypeScript checks for nine kernel packages, including pipeline-bench. A missing local TypeScript parent now identifies the declaring file and the path it requested.
+
+## Resolved 2026-12-26 — Index rebuilds and dataset splits
+
+- OWN-G033. Exact and lexical search stay available during embedding rebuilds. Saved batches survive a restart. The runtime shares progress with callers joining a sync and honors follow-up requests for a full reindex.
+- OWN-G043. The host checks the stored index under a write lock before saving. It preserves newer vectors and reloads changed files.
+- User-supplied GGUF files have separate knowledge fingerprints. After replacing a loaded file, reload the host to use the new weights.
+- Model Studio warns when a requested split leaves either training or evaluation empty. Add independent groups and rebuild the dataset.
+
+## Resolved 2026-12-26 — Standalone run-policy tests resolve workspace packages
+
+The Release job uses the shared Vitest aliases to load agent-stall. A regression checks the default model failover budget against the workspace export.
+
+## Resolved 2026-12-26 — Account knowledge
+
+- Active account owners can replace documents for an agent without a project. Knowledge belongs to the account and follows owner transfers. Project agents keep their existing permissions.
+
+## Resolved 2026-12-26 — Model uploads and embedded chat
+
+- OWN-G027. Small model uploads use the same registration claim and cleanup process as chunked uploads. A delayed registration cannot delete a saved model’s files.
+- Embedded chat reports when the engine folds a conversation, once per completion. Malformed responses produce a warning without chat text.
+
+## Resolved 2026-12-26 — Chat usage, provider settings and local checks
+
+- IDE and agent chat count usage for paid and free BuilderForce routes. Free routes use no credits. Connected accounts and local models are excluded from this meter.
+- Provider settings keep the same manager and owner controls in separate connection panels.
+- Python and Rust finish checks use the host parser. Worker checks follow workspace imports. Code search reports a fallback without printing private source text.
+- OWN-G045 and OWN-G046. Offline Canvas edits and deletes now follow the board’s normal editing rules.
+
+## Resolved 2026-12-26 — Local knowledge and model recovery
+
+- OWN-G035. Memory vectors carry the engine revision. Separate database files keep model changes from replacing a previous index.
+- OWN-G042. Loading, searching, saving and rebuilding the index yield to the host. A rebuilt index can reuse lexical terms, and hosts read the revision from the header.
+- OWN-G036. A GPU tensor type refusal can fall back to CPU. The client remembers that choice for the model.
+- OWN-G041. The editor logs a native load failure and warns once. Only a build mismatch prompts a reinstall.
+
+## Resolved 2026-12-26 — Local model messages and Canvas focus
+
+- OWN-G048. Local engine errors use translated messages in web, VS Code and Chrome. The embedded engine keeps the original cause for retry decisions. Runtime packaging checks for missing native addons.
+- OWN-G049. Focus reveals the selected card and keeps keyboard focus on the board when the outline closes. The World toolbar clears the header. The earlier phone navigation fix keeps labels readable at 200% zoom.
+
+## Resolved 2026-12-26 — Access, uploads, models and datasets
+
+- OWN-G019. Role refusals identify the required role across clients.
+- OWN-G020. Multipart upload cleanup handles a completion that succeeded before reporting an error.
+- OWN-G025. The tokenizer handles long runs of letters and whitespace.
+- OWN-G030. Compatibility checks identify unsupported tenant models before download.
+- OWN-G044. Dataset splits keep each document in one partition. Rebuild affected older datasets to apply the split.
+
+## Resolved 2026-12-26 — Gateway provider definitions fit the existing code budget
+
+Providers with standard chat endpoints now share one URL builder. A Perplexity regression covers its unversioned endpoint, key, requested model and catalog order.
+
 ## Resolved 2026-12-26 — Downloaded models belong to the machine (OWN-G050)
 
 A downloaded model remains available after a workspace switch. The editor keeps the local selection.

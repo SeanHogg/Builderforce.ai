@@ -4,7 +4,7 @@
  */
 
 import { withinMsOrThrow } from '@builderforce/code/schedule';
-import type { EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import type { HostEmbedderPort } from './contract.js';
 
 /** A model that is just loading may take this long before its first vector. */
 const DEADLINE_MS = 60_000;
@@ -15,13 +15,16 @@ const DEADLINE_PER_TEXT_MS = 2_000;
 export const embedDeadlineMs = (texts: number): number => DEADLINE_MS + texts * DEADLINE_PER_TEXT_MS;
 
 /** `embedder`, whose calls reject once they take longer than `deadlineMs` allows. */
-export function withEmbedDeadline(embedder: EmbedderPort, deadlineMs: (texts: number) => number = embedDeadlineMs): EmbedderPort {
+export function withEmbedDeadline(embedder: HostEmbedderPort, deadlineMs: (texts: number) => number = embedDeadlineMs): HostEmbedderPort {
+    const within = <T>(work: Promise<T>, texts: number): Promise<T> => {
+        const ms = deadlineMs(texts);
+        return withinMsOrThrow(work, ms, () => new Error(`knowledge index: embedding ${texts} text(s) did not settle within ${ms} ms`));
+    };
     return {
         fingerprint: embedder.fingerprint,
         dims: embedder.dims,
-        embed: async (texts) => {
-            const ms = deadlineMs(texts.length);
-            return withinMsOrThrow(embedder.embed(texts), ms, () => new Error(`knowledge index: embedding ${texts.length} text(s) did not settle within ${ms} ms`));
-        },
+        ...(embedder.ranking ? { ranking: embedder.ranking } : {}),
+        embed: async (texts) => within(embedder.embed(texts), texts.length),
+        ...(embedder.embedCounted ? { embedCounted: async (texts: string[]) => within(embedder.embedCounted!(texts), texts.length) } : {}),
     };
 }

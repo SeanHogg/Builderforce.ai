@@ -9,10 +9,10 @@ import { fileURLToPath } from 'node:url';
 // workflow as text: it isolates each top-level job and parses only its `needs:` and `if:`.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const workflow = readFileSync(path.join(here, '..', 'workflows', 'release.yml'), 'utf8');
-const lines = workflow.split(/\r?\n/);
 
 /** Job id -> text of the job, from `  <id>:` to the next two-space-indented key. */
-function jobBlocks() {
+function jobBlocks(text) {
+  const lines = text.split(/\r?\n/);
   const jobsAt = lines.findIndex((l) => l === 'jobs:');
   assert.notEqual(jobsAt, -1, 'jobs: not found');
   const blocks = new Map();
@@ -27,7 +27,7 @@ function jobBlocks() {
   return blocks;
 }
 
-const blocks = jobBlocks();
+const blocks = jobBlocks(workflow);
 
 function jobBlock(id) {
   const block = blocks.get(id);
@@ -115,7 +115,9 @@ test('regression: a red kernel suite stops the VSIX publish, as it stops the dep
 
 test('regression: the kernel leg typechecks the packages whose tests vitest runs untyped', () => {
   const block = jobBlock('verify-kernel');
-  assert.match(block, /if: \$\{\{ matrix\.package == 'agent-run' \|\| matrix\.package == 'run-delta' \}\}\n +run: pnpm run typecheck/);
+  const matrix = /package: \[([^\]]+)\]/.exec(block)?.[1].split(', ');
+  for (const name of ['agent-run', 'run-delta']) assert.ok(matrix?.includes(name));
+  assert.ok(block.includes('tsc --noEmit -p ../${{ matrix.package }}/tsconfig.json'));
 });
 
 test('regression: publish-extension does not depend on the frontend build', () => {
@@ -273,6 +275,28 @@ test('regression: the agent-runtime jobs install its ui and extensions from ONE 
   assert.match(text, /pnpm --config\.ignore-scripts=true pack/, 'pnpm pack rewrites workspace:* specifiers');
 });
 
+test('regression: only the job that publishes the agent CLI can publish, and it publishes the file that was tried', () => {
+  const text = readGithub('workflows/agent-release.yml');
+  const jobs = jobBlocks(text);
+  // A comment may name them; a line of YAML may not.
+  const code = (block) => codeLines(block).join('\n');
+  assert.doesNotMatch(code(text.slice(0, text.indexOf('\njobs:\n'))), /id-token/);
+  for (const [id, block] of jobs) {
+    if (id !== 'publish-agents') assert.doesNotMatch(code(block), /id-token|secrets\.|npm publish|npm-publish/, id);
+  }
+  const publish = code(jobs.get('publish-agents'));
+  assert.match(publish, /^ {4}needs: \[package-agents, try-agents\]$/m);
+  assert.match(publish, /^ {4}if: inputs\.publish$/m);
+  assert.match(publish, /^ {6}id-token: write$/m);
+  assert.match(publish, /AGENT_TARBALL: \$\{\{ steps\.tarball\.outputs\.path \}\}/);
+  const tried = code(jobs.get('try-agents'));
+  assert.match(tried, /^ {4}permissions:\n {6}contents: read\n {4}\S/m);
+  assert.match(tried, /os: \[ubuntu-latest, windows-latest\]/);
+  for (const block of [publish, tried]) {
+    assert.match(block, /uses: \.\/\.github\/actions\/verified-artifact\n[\s\S]*?sha256: \$\{\{ needs\.package-agents\.outputs\.sha256 \}\}/);
+  }
+});
+
 test('post-deploy QA propagates Playwright failures independently of Release', () => {
   const qa = readGithub('workflows/qa-e2e.yml');
   assert.match(qa, /^  workflow_run:/m);
@@ -293,3 +317,10 @@ for (const file of readdirSync(captures).filter(name => name.endsWith('.json')))
     assert.deepEqual(failedJobs(run).map(job => job.name), run.expectedFailures);
   });
 }
+
+test('regression: every kernel package is tested and compiled, including standalone bench tests', () => {
+  const block = jobBlock('verify-kernel');
+  assert.match(block, /package: \[.*\bpipeline-bench\b.*\]/);
+  assert.match(block, /- run: pnpm run test/);
+  assert.match(block, /- run: pnpm --dir \.\.\/agent-tools exec tsc --noEmit -p \.\.\/\$\{\{ matrix\.package \}\}\/tsconfig\.json/);
+});

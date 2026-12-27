@@ -146,8 +146,8 @@ export type { TurnInterruption } from './finishReason';
 // Actionable chat errors: the gateway's structured entitlement fields survive the
 // fetch boundary, and ONE classifier turns any failure into the fix a user can take
 // (reconnect / upgrade / add a card). Consumed by the run store AND the banner UI.
-export { adapterBaseName, BrainRequestError, brainRequestError, chatErrorAction, FAILOVER_DISABLED,LOCAL_ENGINE_FAILURE_CODES, NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, NOT_SIGNED_IN, TOOLS_UNSUPPORTED } from './chatError';
-export type { ChatErrorAction, ChatErrorActionKind, LocalEngineFailureCode, PlatformRefusedCapability } from './chatError';
+export { adapterBaseName, BrainRequestError, brainRequestError, chatErrorAction, FAILOVER_DISABLED, LOCAL_ENGINE_FAILURE_CODES, LOCAL_UNSUPPORTED_LABEL, localEngineFailureText, NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, NOT_SIGNED_IN, TOOLS_UNSUPPORTED } from './chatError';
+export type { ChatErrorAction, ChatErrorActionKind, LocalEngineFailureCode, LocalEngineFailureField, LocalReasonField, PlatformRefusedCapability } from './chatError';
 
 // Composer Effort → real request params (max_tokens + vendor-neutral reasoning
 // intent) + the level's prose nudge. The ONE effort table: hosts render their

@@ -64,6 +64,7 @@ describe('importSyncedCanvasBoard — create', () => {
   });
 
   it('answers a replay from its mapping, and a different payload under the same id as a conflict', async () => {
+    access.resolve.mockResolvedValue(session('owner'));
     const same = { title: 'Roadmap', mode: 'work' };
     const mapped = mapping({ serverId: BOARD, serverVersion: 1, payloadHash: hashSyncPayload(same) });
     expect(await run(create(), { mapping: mapped })).toMatchObject({ status: 'applied', serverId: BOARD });

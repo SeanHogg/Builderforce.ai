@@ -13,7 +13,7 @@ WORKDIR /app
 COPY package.json ./
 
 # Install the playwright client and the web-container runtime (pinned EXACTLY in
-# package.json: @seanhogg/builderforce-webcontainers 2026.11.73, which ships `bfwc-launch`),
+# package.json: @seanhogg/builderforce-webcontainers 2026.11.74, which ships `bfwc-launch`),
 # then only the chromium browser + its system libraries (`--with-deps` runs apt-get; needs
 # root). Drop caches afterward.
 RUN npm install --no-audit --no-fund \

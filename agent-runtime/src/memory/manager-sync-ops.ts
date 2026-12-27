@@ -20,6 +20,7 @@ import {
   type EmbeddingIdentity,
 } from "./embedding-fingerprint.js";
 import { settleEmbeddingRevision, type SettledRevision } from "./embedding-revision.js";
+import { modelStorePath } from "./model-store.js";
 import { hostedDefaultModel } from "./embeddings-hosted.js";
 import {
   createEmbeddingProvider,
@@ -649,17 +650,23 @@ export abstract class MemoryManagerSyncOps {
     needsFullReindex: boolean;
     progress?: MemorySyncProgressState;
   }) {
-    if (!this.provider) {
-      log.debug("Skipping session file sync in FTS-only mode (no embedding provider)");
-      return;
+    // Consume a snapshot. Events arriving during the scan belong to the next sync.
+    const dirtyFiles = this.sessionsDirtyFiles;
+    this.sessionsDirtyFiles = new Set();
+    this.sessionsDirty = false;
+    try {
+      await syncSessionFiles({
+        ...this.syncSourceOptions(params),
+        agentId: this.agentId,
+        dirtyFiles,
+        resetDelta: (absPath, size) => this.resetSessionDelta(absPath, size),
+        indexFile: (entry) => this.indexFile(entry, { source: "sessions", content: entry.content }),
+      });
+    } catch (error) {
+      for (const file of dirtyFiles) this.sessionsDirtyFiles.add(file);
+      this.sessionsDirty = true;
+      throw error;
     }
-    await syncSessionFiles({
-      ...this.syncSourceOptions(params),
-      agentId: this.agentId,
-      dirtyFiles: this.sessionsDirtyFiles,
-      resetDelta: (absPath, size) => this.resetSessionDelta(absPath, size),
-      indexFile: (entry) => this.indexFile(entry, { source: "sessions", content: entry.content }),
-    });
   }
 
   private createSyncProgress(
@@ -694,7 +701,7 @@ export abstract class MemoryManagerSyncOps {
   }) {
     const progress = params?.progress ? this.createSyncProgress(params.progress) : undefined;
     if (!this.provider) {
-      await this.syncLexicalNotes(params?.force, progress);
+      await this.syncLexicalSources(params?.force, progress);
       return;
     }
     if (progress) {
@@ -754,12 +761,6 @@ export abstract class MemoryManagerSyncOps {
 
       if (shouldSyncSessions) {
         await this.syncSessionFiles({ needsFullReindex, progress: progress ?? undefined });
-        this.sessionsDirty = false;
-        this.sessionsDirtyFiles.clear();
-      } else if (this.sessionsDirtyFiles.size > 0) {
-        this.sessionsDirty = true;
-      } else {
-        this.sessionsDirty = false;
       }
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
@@ -767,7 +768,7 @@ export abstract class MemoryManagerSyncOps {
         this.shouldFallbackOnError(reason) && (await this.activateFallbackProvider(reason));
       if (activated) {
         if (!this.provider) {
-          await this.syncLexicalNotes(true, progress);
+          await this.syncLexicalSources(true, progress);
           return;
         }
         await this.runSafeReindex({
@@ -781,8 +782,8 @@ export abstract class MemoryManagerSyncOps {
     }
   }
 
-  private async syncLexicalNotes(force: boolean | undefined, progress?: MemorySyncProgressState) {
-    if (!this.fts.enabled || !this.sources.has("memory")) return;
+  private async syncLexicalSources(force: boolean | undefined, progress?: MemorySyncProgressState) {
+    if (!this.fts.enabled) return;
     const meta = this.readMeta();
     const needsFullReindex = Boolean(
       force ||
@@ -791,10 +792,13 @@ export abstract class MemoryManagerSyncOps {
       meta.chunkTokens !== this.settings.chunking.tokens ||
       meta.chunkOverlap !== this.settings.chunking.overlap,
     );
-    if (!needsFullReindex && !this.dirty) return;
-    // Refresh the Markdown source in place. Previously indexed session rows stay
-    // available when the configured embedding provider is temporarily missing.
-    await this.syncMemoryFiles({ needsFullReindex, progress });
+    if (!needsFullReindex && !this.dirty && !this.sessionsDirty) return;
+    if (this.sources.has("memory") && (needsFullReindex || this.dirty)) {
+      await this.syncMemoryFiles({ needsFullReindex, progress });
+    }
+    if (this.sources.has("sessions") && (needsFullReindex || this.sessionsDirty)) {
+      await this.syncSessionFiles({ needsFullReindex, progress });
+    }
     this.writeMeta({
       model: FTS_ONLY_MODEL,
       provider: "none",
@@ -859,6 +863,25 @@ export abstract class MemoryManagerSyncOps {
       local: this.settings.local,
     });
 
+    // Switching providers must not reindex the primary provider's file, even if
+    // the fallback itself has no credentials and can only index text.
+    const base = this.settings.store.path + ".fallback-" + this.scopeKey.slice(0, 24) + ".sqlite";
+    const target = modelStorePath(base, fallbackResult.provider);
+    const previous = this.db;
+    this.db = this.openDatabaseAtPath(resolveUserPath(target));
+    try {
+      this.ensureSchema();
+    } catch (error) {
+      this.db.close();
+      this.db = previous;
+      throw error;
+    }
+    previous.close();
+    this.settings.store.path = target;
+    this.vectorReady = null;
+    this.vector.available = null;
+    this.vector.loadError = undefined;
+    this.vector.dims = undefined;
     this.fallbackFrom = fallbackFrom;
     this.fallbackReason = reason;
     this.provider = fallbackResult.provider;
@@ -962,12 +985,6 @@ export abstract class MemoryManagerSyncOps {
 
       if (shouldSyncSessions) {
         await this.syncSessionFiles({ needsFullReindex: true, progress: params.progress });
-        this.sessionsDirty = false;
-        this.sessionsDirtyFiles.clear();
-      } else if (this.sessionsDirtyFiles.size > 0) {
-        this.sessionsDirty = true;
-      } else {
-        this.sessionsDirty = false;
       }
 
       const nextMeta = this.reindexedMeta();
@@ -1020,12 +1037,6 @@ export abstract class MemoryManagerSyncOps {
 
     if (shouldSyncSessions) {
       await this.syncSessionFiles({ needsFullReindex: true, progress: params.progress });
-      this.sessionsDirty = false;
-      this.sessionsDirtyFiles.clear();
-    } else if (this.sessionsDirtyFiles.size > 0) {
-      this.sessionsDirty = true;
-    } else {
-      this.sessionsDirty = false;
     }
 
     this.writeMeta(this.reindexedMeta());

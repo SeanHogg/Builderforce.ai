@@ -33,8 +33,10 @@ export {
 export {
   createHubLfsLookup,
   downloadDigestSourceOf,
+  hubFileOf,
   hubTreeUrl,
   type DownloadFileOf,
+  type HubFile,
   type HubLfsLookup,
 } from './hubLfsDigests.js';
 export { createLocalModelStore } from './localModelStore.js';

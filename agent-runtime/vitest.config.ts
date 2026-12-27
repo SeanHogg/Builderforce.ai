@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import { sourcePackageAliases } from "../scripts/sourcePackages.mjs";
+import { BFI_EMBEDDER_SOURCE } from "./scripts/bfiEmbedderSource.ts";
+import { BFI_EMBEDDER_MODULE } from "./src/agents/knowledge/index/bfiEmbedderModule.ts";
 
 const repoRoot = path.dirname(fileURLToPath(import.meta.url));
 /** `packages/` lives one level up — the source-package registry keys off the REPO root. */
@@ -120,6 +122,8 @@ export default defineConfig({
         find: "@builderforce/agent-tools/a2a.js",
         replacement: path.join(monorepoRoot, "packages", "agent-tools", "src", "a2a.ts"),
       },
+      // The embedder the build inlines (tsdown.config.ts), from the same source file.
+      { find: BFI_EMBEDDER_MODULE, replacement: BFI_EMBEDDER_SOURCE },
       // Every source-only package under `packages/`, derived from their manifests.
       // These were six hand-written entries and had already fallen behind the
       // registry: `canvas-widget-protocol`, `creation-canvas-contract`,

@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { reportedFallback } from '../observability/caughtErrorReporter';
 /**
  * Read-side use cases over the BYO auth-alert store that routing and the usage ledger call:
  * which of a tenant's accounts are known-broken (to demote), and clearing a stale warning
@@ -47,14 +47,9 @@ export async function loadAlertedConnectionIds(
 ): Promise<Set<number>> {
   const ids = [...new Set(connectionIds)];
   if (ids.length === 0) return new Set();
-  const alerted = await Promise.all(ids.map(async (id) => {
-    try {
-      return (await loadConnectionAuthAlert(env, tenantId, id)) ? [id] : [];
-    } catch (error) {
-      reportCaughtError(error, { source: 'application/llm/providerAuthAlerts.ts', operation: 'loadAlertedConnectionIds' });
-      return [];
-    }
-  }));
+  const alerted = await Promise.all(ids.map((id) => loadConnectionAuthAlert(env, tenantId, id)
+    .then((alert) => (alert ? [id] : []))
+    .catch(reportedFallback<number[]>([], { source: 'application/llm/providerAuthAlerts.ts', operation: 'loadAlertedConnectionIds', level: 'error' }))));
   return new Set(alerted.flat());
 }
 

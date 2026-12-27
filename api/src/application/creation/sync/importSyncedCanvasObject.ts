@@ -13,6 +13,9 @@
  * project, task, agent ...) is validated against the caller's workspace by the same gate
  * every graph write passes (`resourceAccess.ts`).
  *
+ * An object another person holds a lock on keeps its content and its place on the board
+ * (`syncedObjectLock.ts`, the board routes' rule); the change is a hold until the lease ends.
+ *
  * Updating an object a collaborator has since deleted is a CONFLICT (the device keeps its
  * value and offers a restore), never a silent re-insert. Deleting one that is already
  * gone is acknowledged.
@@ -25,6 +28,7 @@ import { validateResourceAccess } from '../resourceAccess';
 import { boardOfObject, countBoardObjects, objectsOnBoard } from './canvasGraphReads';
 import { optionalText, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';
 import { createBoardChildImporter } from './boardChildImporter';
+import { refuseHeldObject } from './syncedObjectLock';
 
 const SOURCE = 'importSyncedCanvasObject.ts';
 const INVALID = 'canvas_object_invalid';
@@ -89,13 +93,13 @@ export const importSyncedCanvasObject = createBoardChildImporter<ObjectFields>({
   parse: readObject,
   canonical,
   rowId: ({ object }) => object.id,
-  async read(db, { session, userId, mapping }, { object }) {
+  async read(db, { session, userId, ctx, mapping }, { object }) {
     const denied = await validateResourceAccess(db, [object], session.tenantId, session.segmentId, userId);
     if (denied) return rejected('canvas_resource_denied');
     const exists = (await objectsOnBoard(db, session.id, [object.id])).has(object.id);
     if (mapping && !exists) return conflict(mapping, 'canvas_object_deleted_remotely');
-    if (!exists && await countBoardObjects(db, session.id) >= MAX_CREATION_OBJECTS) return rejected('canvas_object_limit');
-    return null;
+    if (exists) return refuseHeldObject(db, ctx, session.id, object.id, object);
+    return await countBoardObjects(db, session.id) >= MAX_CREATION_OBJECTS ? rejected('canvas_object_limit') : null;
   },
   upsert: {
     createdEvent: 'object.created',
@@ -106,6 +110,7 @@ export const importSyncedCanvasObject = createBoardChildImporter<ObjectFields>({
   },
   remove: {
     boardOf: boardOfObject,
+    refuse: (db, ctx, boardId, id) => refuseHeldObject(db, ctx, boardId, id, null),
     eventType: 'object.deleted',
     eventPayload: (id) => ({ objectId: id }),
     content: (editDb, session, id, now) => objectDeleteStatements(editDb, session.tenantId, session.id, id, now),

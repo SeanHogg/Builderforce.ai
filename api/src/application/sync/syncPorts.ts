@@ -19,6 +19,11 @@ import type {
 } from '../../domain/sync/syncProtocol';
 import type { RecordUsageRow } from '../llm/usageLedger';
 
+/** The projection advanced while the chunk was deciding a write. Retry from the new version. */
+export class SyncRecordChanged extends Error {
+  constructor() { super('sync_record_changed'); }
+}
+
 /** The authenticated caller a sync request runs as. Tenant comes from auth only. */
 export interface SyncAuthContext {
   tenantId: number;
@@ -62,6 +67,8 @@ export interface SyncEntityMappingRow {
   destinationKey: string;
   /** The projection's tombstone, when the entity was deleted through sync. */
   deletedAt?: Date | null;
+  /** The payload the projection holds for the entity; absent (or null) when it holds no record. */
+  payload?: unknown;
 }
 
 /** The projection row a snapshot pull serves (already LocalRecord-shaped minus assembly). */
@@ -282,8 +289,12 @@ export interface SyncImportMapping {
  * stale base version into a generic rejection or a blind overwrite.
  */
 export type BoundedImportOutcome =
-  /** `detail`: why part of the event was not applied (e.g. the optional chat link was dropped). */
-  | ({ status: 'applied'; payload: unknown; detail?: string } & SyncImportMapping)
+  /**
+   * `detail`: why part of the event was not applied (e.g. the optional chat link was dropped).
+   * `unchanged`: the server already holds exactly this (a no-op, a repeated create or delete), so
+   * only the receipt is written: the record keeps its version, its time and its author.
+   */
+  | ({ status: 'applied'; payload: unknown; detail?: string; unchanged?: true } & SyncImportMapping)
   | ({ status: 'conflict'; detail: string } & SyncImportMapping)
   | { status: 'rejected'; detail: string }
   /**

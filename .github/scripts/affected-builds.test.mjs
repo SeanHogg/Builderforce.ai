@@ -140,7 +140,8 @@ test('regression: single root workspace (2026-12-16) — workspace: dependencies
 
 test('regression: libraries live under packages/', () => {
   // The Brain library selects exactly what it selected from the top level: its linked dependents,
-  // not the shared-source consumers (api, agent, kernel, documents) a `packages/*` change normally selects.
+  // not the shared-source consumers (api, kernel, documents) a `packages/*` change normally selects. The agent CLI is a
+  // dependent: its build inlines the Brain's embedder adapter (agent-runtime/scripts/bfiEmbedderSource.ts).
   const plan = affectedBuilds(['packages/brain-embedded/src/x.ts']);
   const selected = Object.fromEntries(Object.entries(plan).filter(([key]) => key !== 'npm'));
   assert.deepEqual(selected, {
@@ -149,7 +150,7 @@ test('regression: libraries live under packages/', () => {
     frontend: true,
     'verify-frontend': true,
     extension: true,
-    agent: false,
+    agent: true,
     kernel: false,
     webdit: false,
     distribution: false,

@@ -37,4 +37,16 @@ describe('CanvasWalkthrough', () => {
     act(() => screen.getByRole('button', { name: 'Show me round' }).click());
     expect(onReveal).toHaveBeenCalledWith('a');
   });
+
+  it.each(['left', 'unmounted'])('regression: says when the walk is over, once, so the board stops keeping its last stop in view (%s)', (how) => {
+    const ref = createRef<CanvasWalkthroughHandle>();
+    const onEnd = vi.fn();
+    const { unmount } = render(<CanvasWalkthrough ref={ref} boardId={`b3-${how}`} audienceId="u1" stops={STOPS} onReveal={vi.fn()} onEnd={onEnd} />);
+    act(() => ref.current?.open());
+    act(() => screen.getByRole('button', { name: 'Show me round' }).click());
+    expect(onEnd).not.toHaveBeenCalled();
+    if (how === 'left') act(() => screen.getByRole('button', { name: 'Close tour' }).click());
+    else unmount();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
 });

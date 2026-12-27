@@ -9,7 +9,7 @@
  */
 
 export type {
-    HitMeta, HostKnowledgeIndex, HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles, Recall, RecalledHit, WarmEmbedderSource,
+    CountedVectors, HitMeta, HostEmbedderPort, HostKnowledgeIndex, HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles, Recall, RecalledHit, WarmEmbedderSource,
 } from './contract.js';
 export { EMBEDDER_ORDER, idleLoadedEmbedder, resolveWarmEmbedder, type IdleLoadedEmbedderOptions } from './embedderChain.js';
 export {
@@ -21,7 +21,8 @@ export {
     configureHostEmbedder, hostEmbedder, hostEmbedderConfigured, hostEmbeddingRevision,
     type HostEmbedderConfig,
 } from './hostEmbedder.js';
-export { acceptedRevisions, engineVectorFingerprint, newerRevisions } from './embeddingRevisions.js';
+export { EMBEDDING_REFUSED, MODEL_FILE_REFUSED, isFileRefusal } from './embeddingRefused.js';
+export { acceptedRevisions, defaultModelInfixes, engineVectorFingerprint, newerRevisions } from './embeddingRevisions.js';
 export {
     KNOWLEDGE_INDEX_DIR, KNOWLEDGE_INDEX_EXT, indexFileName, rootFileStem, knowledgeIndexDir, knowledgeIndexPath, readStoredIndex, writeIndexAtomic,
 } from './persistence.js';

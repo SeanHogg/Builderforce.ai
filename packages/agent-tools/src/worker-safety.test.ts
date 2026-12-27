@@ -8,10 +8,11 @@
  * time someone reaches for `node:path`.
  */
 
+import { extractImports } from "@builderforce/code/importGraph/node";
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SRC = dirname(fileURLToPath(import.meta.url));
@@ -51,8 +52,7 @@ function isWithin(root: string, target: string): boolean {
 }
 
 function codeImports(file: string): string[] {
-  const source = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  return Array.from(source.matchAll(/\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)["']([^"']+)["']/g), ([, specifier]) => specifier!);
+  return extractImports(file, readFileSync(file, "utf8")).imports.map((item) => item.module);
 }
 
 describe("worker safety: @builderforce/code", () => {
@@ -99,9 +99,21 @@ describe("worker safety: @builderforce/code", () => {
   });
 });
 
-const DOCUMENT_CONTRACT_SRC = join(SRC, "..", "..", "document-contract", "src");
+const { sourcePackageAliasMap } = await import(new URL("../../../scripts/sourcePackages.mjs", import.meta.url).href);
+const workspace: Record<string, string> = sourcePackageAliasMap(resolve(SRC, "../../.."));
 
-/** Every file reachable from `entry` by relative import, plus the zod-free `document-contract/mediaTypes` subpath. */
+function relativeModule(file: string, specifier: string): string | undefined {
+  const path = resolve(dirname(file), specifier);
+  const ext = extname(path);
+  if (ext) {
+    const source = ext === ".mjs" ? [".mts"] : ext === ".js" ? [".ts", ".tsx"] : [];
+    return [...source.map((suffix) => path.slice(0, -ext.length) + suffix), path].find(existsSync);
+  }
+  return [".ts", ".tsx", ".mts", ".js", ".mjs"].flatMap((suffix) =>
+    [path + suffix, join(path, "index" + suffix)]).find(existsSync);
+}
+
+/** Follow relative imports and the same source package exports used by the hosts. */
 function reachableFiles(entry: string): Set<string> {
   const seen = new Set<string>();
   const queue = [entry];
@@ -110,13 +122,12 @@ function reachableFiles(entry: string): Set<string> {
     if (seen.has(file)) continue;
     seen.add(file);
     for (const specifier of codeImports(file)) {
-      if (specifier === "@builderforce/document-contract/mediaTypes") {
-        queue.push(join(DOCUMENT_CONTRACT_SRC, "mediaTypes.ts"));
+      if (!specifier.startsWith(".")) {
+        const alias = workspace[specifier.replace(/\.js$/, "")];
+        if (alias) queue.push(alias);
         continue;
       }
-      if (!specifier.startsWith(".")) continue;
-      const base = resolve(dirname(file), specifier.replace(/\.js$/, ""));
-      const target = [`${base}.ts`, join(base, "index.ts")].find((candidate) => existsSync(candidate));
+      const target = relativeModule(file, specifier);
       if (target) queue.push(target);
     }
   }
@@ -149,7 +160,7 @@ describe("worker safety: the package root's whole import graph", () => {
       if (/^node-/.test(path)) offenders.push(path);
       for (const specifier of codeImports(file)) {
         const nodeParser = specifier.startsWith("@builderforce/code/") && isNodeOnlySubpath(`.${specifier.slice("@builderforce/code".length)}`);
-        if (nodeParser || specifier.startsWith("#")) offenders.push(`${path}: ${specifier}`);
+        if (isBuiltin(specifier) || nodeParser || specifier.startsWith("#")) offenders.push(`${path}: ${specifier}`);
       }
     }
     expect(offenders).toEqual([]);
@@ -185,4 +196,15 @@ describe("worker safety", () => {
       expect(Object.values(pkg.exports)).toContain(`./src/${mod}`);
     }
   });
+});
+
+it("regression: the Worker graph follows workspace aliases into the shared code package", () => {
+  const graph = reachableFiles(join(SRC, "index.ts"));
+  expect(graph.has(join(CODE_SRC, "hash", "fnv.ts"))).toBe(true);
+});
+
+it("regression: the Worker graph resolves explicit TypeScript and module extensions", () => {
+  const entry = join(SRC, "index.ts");
+  expect(relativeModule(entry, "./index.ts")).toBe(entry);
+  expect(relativeModule(entry, "../../../scripts/sourcePackages.mjs")).toBe(resolve(SRC, "../../../scripts/sourcePackages.mjs"));
 });

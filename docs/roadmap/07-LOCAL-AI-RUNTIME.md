@@ -276,6 +276,8 @@ evidence:
 
 **Design.** Kernels are selected once per process into a table of function pointers per SIMD level (data, not branches). The scalar code stays the reference that every SIMD path is tested against. Speed claims are reported only as measured bench-kernel before → after numbers.
 
+**Next comparison.** Evaluate the combined CPU changes after the kernel checks. Compare bfi, llama.cpp and ik_llama.cpp in the same CI job, with speculative decoding off. Keep 512-token prompts for the 1.7B and 4B models. Report CPU, thread count, prompt reading and generation together. Require separate min–max ranges for a speed claim. Earlier measurements above describe the December 23 builds.
+
 ### AI-16 — Ship Synapse and bfi to users
 
 ```yaml roadmap
@@ -296,3 +298,24 @@ evidence:
   - 2026-12-23: tags `bfi-v2026.12.23` and `synapse-v2026.12.23` pushed at builderforce-inference d238ad6 after a passing Synapse verify run (51481381671) and Release dry run (51482412122).
   - 2026-12-24: both releases public, downloads live, launch post and release note live, macOS bf-teach-helper shipping (INF-G024); see DONE.md.
 ```
+
+#### Candidate and release checks
+
+The candidate shares a CPU loader between the Node addon and the browser. It supports Qwen3, Qwen3.5 and Bonsai 2 (`qwen35`), Llama and Mistral (`llama`), Gemma 3 and Phi-3. Each CPU family accepts LoRA adapters. WebGPU remains limited to `qwen3`. Verify the builds actually bundled in the apps under OWN-G031.
+
+The engine's `scripts/family-check.mjs` compares greedy answers from the Node addon and Chrome with `bfi serve`. Native parity against llama.cpp is a separate check. [Run 51971038960](https://github.com/SeanHogg/builderforce-inference/actions/runs/51971038960) also probed whether the template put the offered tool's name and description in the prompt. These results apply to the files and prompts tested.
+
+| Template probe | Fixtures |
+|---|---|
+| Rendered the offered tool | Qwen3, Qwen3.5, Bonsai 2 |
+| Tool absent in the probes | `llama`, `llama-spm`, `gemma3`, `phi3` |
+| No chat template in the file | `llama-mistral` |
+
+**Chat behaviour for the release notes.** Accepted conversations render unchanged. If the template explicitly refuses a conversation, the engine folds the turns once, preserving text order and tool calls, and retries within the original limits. A successful retry adds `prompt_folded: true` beside `usage`. If the template refuses again, the server returns HTTP 400 `prompt_refused` with the first reason. Verify both paths in agent chat before release.
+
+**Release order**
+
+1. Use `builderforce-memory` 2026.10.114 and keep Bonsai as the default through engine verification. Check manifest parity, families, LoRA, kernels, embedding parity and retrieval. [Run 51986434660](https://github.com/SeanHogg/builderforce-inference/actions/runs/51986434660) compared 28 Bonsai texts against `6205b6c`. The minimum cosine was 0.99990944 on x64 and 0.99985919 on ARM64. Both needed 0.9999 to retain `r2`. Rebuild separately for native `r4` and browser `r4-web`. Keep the old store available for rollback. Search by text until replacement vectors and the engine agree. The native addon caps Bonsai input at 1,024 tokens, so keep its index separate from hosts using the model context limit.
+2. Require a green release dry run, then publish the engine and verify the actual CLI binaries and npm packages (COM-G040). Update the app to the released builds.
+3. Verify Qwen3-Embedding 0.6B Q8_0 by file size and digest. Require `embeddingModels["qwen3-embedding-0.6b"]` with revision `r3` for native search. Browser vectors use `r3-web` and need a separate index. Check `cut_tokens` at the shared 1,024-token limit including the end token.
+4. Switch the native search default last. Keep existing indexes available until replacements are ready. If the model is missing or refused, show a notice and use keyword search.

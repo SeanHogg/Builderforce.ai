@@ -60,6 +60,7 @@ async function purgeExpiredImportedProjectFacts(env: Env, db: Db, now: Date, ten
       : scopedToTenant(projectFacts, tenantId, expired, projectedKey));
   const groups = new Map<string, { tenantId: number; projectId: number; keys: string[] }>();
   for (const candidate of candidates) {
+    if (candidate.projectId === null) continue;
     const id = `${candidate.tenantId}:${candidate.projectId}`;
     const group = groups.get(id) ?? { tenantId: candidate.tenantId, projectId: candidate.projectId, keys: [] };
     group.keys.push(candidate.key);
@@ -124,7 +125,7 @@ export async function purgeExpiredMemories(env: Env, db: Db, tenantId?: number):
       }),
     ]);
     const pf = [...ordinaryFacts, ...importedFacts];
-    await retireRelationsOfRemovedFacts(env, db, pf);
+    await retireRelationsOfRemovedFacts(env, db, pf.filter((row): row is typeof row & { projectId: number } => row.projectId !== null));
     if (tenantId != null && am.length + pf.length > 0) await bumpCacheVersion(env, memoryVersionKey(tenantId));
     return { agentMemory: am.length + importedAgentCount, projectFacts: pf.length };
   } catch {

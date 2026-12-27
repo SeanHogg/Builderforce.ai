@@ -167,6 +167,7 @@ import { boundedIntParam, limitParam, offsetParam } from '../../domain/shared/bo
 import { restrictedResourceContent, validateResourceAccess as validateCreationResourceAccess } from '../../application/creation/resourceAccess';
 import { readTimelineMessage, sanitizeClaimedTimelineMetadata, sanitizeTimelineMetadata } from '../../application/creation/timelineMetadata';
 import { appendTimelineMessage } from '../../application/creation/timelineWriter';
+import { heldByAnother, lockConflict, objectsHeldByOthers } from '../../application/creation/objectLocks';
 import { timelineAuthorName } from '../../application/creation/timelineAuthor';
 import {
   appendCreationEvent,
@@ -567,17 +568,6 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
           ORDER BY revision DESC LIMIT ${limit}
         )
     `);
-  }
-
-  async function canonicalLockConflict(sessionId: string, userId: string, incoming: GraphObjectInput[]) {
-    const active = await db.select({ id: creationSessionObjects.id, content: creationSessionObjects.content, lockedBy: creationSessionObjects.lockedBy, lockExpiresAt: creationSessionObjects.lockExpiresAt })
-      .from(creationSessionObjects).where(and(eq(creationSessionObjects.sessionId, sessionId), gte(creationSessionObjects.lockExpiresAt, new Date())));
-    for (const locked of active) {
-      if (!locked.lockedBy || locked.lockedBy === userId) continue;
-      const candidate = incoming.find((object) => object.id === locked.id);
-      if (!candidate || JSON.stringify(candidate.content ?? null) !== JSON.stringify(locked.content ?? null)) return locked;
-    }
-    return null;
   }
 
   async function notifyAttention(c: Context<HonoEnv>, session: SessionKey, input: { kind: string; title: string; body?: string; directUserIds?: string[]; allWatchers?: boolean }) {
@@ -1719,12 +1709,12 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       .from(creationSessionObjects).where(and(eq(creationSessionObjects.id, objectId), eq(creationSessionObjects.sessionId, access.session.id))).limit(1);
     if (!object) return c.json({ error: 'Object not found' }, 404);
     if (action === 'release') {
-      if (object.lockedBy && object.lockedBy !== userId && object.lockExpiresAt && object.lockExpiresAt > now) return c.json({ error: 'Object is locked by another collaborator', code: 'OBJECT_LOCKED' }, 409);
+      if (heldByAnother(object, userId, now)) return c.json({ error: 'Object is locked by another collaborator', code: 'OBJECT_LOCKED' }, 409);
       await db.update(creationSessionObjects).set({ lockedBy: null, lockExpiresAt: null }).where(eq(creationSessionObjects.id, objectId));
       return c.json({ objectId, lockedBy: null, lockExpiresAt: null });
     }
     if (action !== 'acquire' && action !== 'renew') return c.json({ error: 'Unsupported lock action' }, 400);
-    if (object.lockedBy && object.lockedBy !== userId && object.lockExpiresAt && object.lockExpiresAt > now) {
+    if (heldByAnother(object, userId, now)) {
       return c.json({ error: 'Object is locked by another collaborator', code: 'OBJECT_LOCKED', lockedBy: object.lockedBy, lockExpiresAt: object.lockExpiresAt }, 409);
     }
     const leaseSeconds = Math.min(120, Math.max(15, Math.floor(body.leaseSeconds ?? 60)));
@@ -1986,7 +1976,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (error) return c.json({ error }, 400);
     const resourceError = await validateResourceAccess(objects, access.session.tenantId, access.session.segmentId, c.get('userId') as string);
     if (resourceError) return c.json({ error: resourceError, code: 'RESOURCE_ACCESS_DENIED' }, 403);
-    const locked = await canonicalLockConflict(access.session.id, c.get('userId') as string, objects);
+    const locked = lockConflict(await objectsHeldByOthers(db, access.session.id, c.get('userId') as string, new Date()), objects);
     if (locked) return c.json({ error: 'An object is being edited by another collaborator', code: 'OBJECT_LOCKED', objectId: locked.id, lockedBy: locked.lockedBy, lockExpiresAt: locked.lockExpiresAt }, 409);
     if (body.expectedRevision != null && body.expectedRevision !== access.session.canvasRevision) {
       return c.json({ error: 'Session changed', code: 'REVISION_CONFLICT', revision: access.session.canvasRevision }, 409);
@@ -2087,7 +2077,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       db.select().from(creationSessionObjects).where(eq(creationSessionObjects.sessionId, access.session.id)),
       db.select().from(creationSessionConnections).where(eq(creationSessionConnections.sessionId, access.session.id)),
     ]);
-    const activeForeignLocks = new Map(storedObjects.filter((object) => object.lockedBy && object.lockedBy !== c.get('userId') && object.lockExpiresAt && object.lockExpiresAt > new Date()).map((object) => [object.id, object]));
+    const activeForeignLocks = new Map(storedObjects.filter((object) => heldByAnother(object, c.get('userId') as string, new Date())).map((object) => [object.id, object]));
     let objects: GraphObjectInput[] = storedObjects.map((object) => ({
       id: object.id, kind: object.kind, resourceType: object.resourceType, resourceId: object.resourceId,
       resourceRevision: object.resourceRevision, canvasData: object.canvasData, content: object.content,

@@ -177,8 +177,10 @@ function readChain(file, children) {
   for (const spec of [parsed.extends || []].flat()) {
     const { found, missing, reason } = resolveExtends(spec, dirname(file));
     if (!found) {
-      if (missing.length) config.missingConfigs.push(...missing);
-      else config.unresolvedExtends.push({ file, spec, reason });
+      if (missing.length) {
+        config.missingConfigs.push(...missing);
+        console.error(`[tsconfig] ${describeUnresolved({ file, spec })}`);
+      } else config.unresolvedExtends.push({ file, spec, reason });
       continue;
     }
     const parent = readChain(found, [...children, file]);

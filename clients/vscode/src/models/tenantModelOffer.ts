@@ -22,6 +22,8 @@ export interface TenantModelOfferDeps {
   /** Called after the files landed, so the rows read as downloaded. */
   onDownloaded?(ref: string): void | Promise<void>;
   log(line: string): void;
+  /** What the log lines start with; default `[route]`. */
+  tag?: string;
 }
 
 export interface TenantModelOffer {
@@ -32,6 +34,7 @@ export interface TenantModelOffer {
 export function createTenantModelOffer(deps: TenantModelOfferDeps): TenantModelOffer {
   /** Every ref already offered: answered, declined, failed or cancelled alike. */
   const offered = new Set<string>();
+  const tag = deps.tag ?? "[route]";
 
   const run = async (ref: string, name: string, stage: string): Promise<void> => {
     if (!(await deps.notify(name, stage))) return;
@@ -40,7 +43,7 @@ export function createTenantModelOffer(deps: TenantModelOfferDeps): TenantModelO
       await deps.onDownloaded?.(ref);
       return;
     }
-    deps.log(`[route] ${ref} was not downloaded (${outcome}); it is not offered again this session.`);
+    deps.log(`${tag} ${ref} was not downloaded (${outcome}); it is not offered again this session.`);
   };
 
   return {
@@ -48,7 +51,7 @@ export function createTenantModelOffer(deps: TenantModelOfferDeps): TenantModelO
       if (offered.has(ref)) return;
       offered.add(ref);
       run(ref, name, stage).catch((e: unknown) => {
-        deps.log(`[route] offer to download ${ref} failed: ${messageOf(e)}`);
+        deps.log(`${tag} offer to download ${ref} failed: ${messageOf(e)}`);
       });
     },
   };

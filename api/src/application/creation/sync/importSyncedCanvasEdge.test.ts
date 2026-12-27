@@ -89,3 +89,8 @@ describe('importSyncedCanvasEdge', () => {
     expect(seams.edit).not.toHaveBeenCalled();
   });
 });
+  it('regression: an update to a removed edge returns a conflict', async () => {
+    seams.boardOf.mockResolvedValue(null);
+    expect(await run(op('update'), mapped(payload()))).toMatchObject({ status: 'conflict', detail: 'canvas_edge_deleted_remotely' });
+    expect(seams.edit).not.toHaveBeenCalled();
+  });

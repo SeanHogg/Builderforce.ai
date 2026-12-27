@@ -1,9 +1,11 @@
 /**
  * The editor's face of model provisioning (`provision.ts`): one notification with a
  * progress bar while Bonsai downloads, then a line saying Hybrid now runs on this
- * machine first — or why it could not. Cancelling the notification stops the download.
+ * machine first — or why it could not. A model that is no chat model is the knowledge
+ * index's embedder. Cancelling the notification stops the download.
  */
 import * as vscode from "vscode";
+import { isLocalChatModel } from "@seanhogg/builderforce-local-inference";
 import type { ProvisionEvent } from "./provision";
 
 export function provisionProgressReporter(): (event: ProvisionEvent) => void {
@@ -16,7 +18,9 @@ export function provisionProgressReporter(): (event: ProvisionEvent) => void {
         void vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
-            title: vscode.l10n.t("Setting up {0} to run turns on this machine…", event.model.label),
+            title: isLocalChatModel(event.model)
+              ? vscode.l10n.t("Setting up {0} to run turns on this machine…", event.model.label)
+              : vscode.l10n.t("Downloading {0} for knowledge search…", event.model.label),
             cancellable: true,
           },
           (p, token) =>
@@ -48,7 +52,9 @@ export function provisionProgressReporter(): (event: ProvisionEvent) => void {
       case "failed":
         finish?.();
         void vscode.window.showWarningMessage(
-          vscode.l10n.t("Could not download {0} for on-device turns: {1}", event.model.label, event.error),
+          isLocalChatModel(event.model)
+            ? vscode.l10n.t("Could not download {0} for on-device turns: {1}", event.model.label, event.error)
+            : vscode.l10n.t("Could not download {0} for knowledge search: {1}", event.model.label, event.error),
         );
         return;
     }

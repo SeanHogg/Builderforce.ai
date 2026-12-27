@@ -5,10 +5,12 @@ import { canvasWalkthroughStops } from '@/lib/canvasWalkthrough';
 import type { CanvasWalkthroughHandle } from '../CanvasWalkthrough';
 import { navigableArtifactUrl } from '@/lib/creationDeliverables';
 import { type CanvasExportAction, defaultExportAction } from '@/lib/canvasExports';
-import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
+import { useRevealCard } from './useRevealCard';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 
-/** The board, the reveal ref and the surface/inspector doors are read from context; only the export seam (`exportArtifact`, a sibling hook's result) is carried. */
-export function useCanvasFiles({ exportArtifact }: { exportArtifact: (nodeId: string, action: CanvasExportAction) => Promise<string> }) {
+/** The board, the reveal ref and the surface/inspector doors are read from context; carried are the export seam (`exportArtifact`, a sibling hook's result) and whether the World draws the destination board. */
+export function useCanvasFiles({ exportArtifact, worldOnStage }: { exportArtifact: (nodeId: string, action: CanvasExportAction) => Promise<string>; worldOnStage: boolean }) {
   const { revealObjectRef } = useCanvasRefsSlice();
   const { setInspectorFocus } = useCanvasPanelsSlice();
   const { setSurface } = useCanvasSurfaceSlice();
@@ -16,7 +18,8 @@ export function useCanvasFiles({ exportArtifact }: { exportArtifact: (nodeId: st
   const { nodes, edges } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { flowRef } = useCanvasFlowRefs();
+  const { revealCard, endReveal } = useRevealCard();
+  const { clearOpenPanel } = useSessionDockSlice();
   /** Every file this session holds, derived from the objects themselves so a new
    * document, deck, diagram, or sheet appears in the library the moment Brain
    * authors it — no separate registration step to forget. */
@@ -32,12 +35,14 @@ export function useCanvasFiles({ exportArtifact }: { exportArtifact: (nodeId: st
    * changes nothing you can see, so "reveal" has to include leaving.
    */
   const revealObject = useCallback((nodeId: string) => {
+    // In the World the board is drawn in the side panel, under any card or dock open there. Beside a flat board a dock covers nothing.
+    if (worldOnStage) clearOpenPanel();
     setSurface('graph');
     setInspectorFocus(null);
     setSelectedId(nodeId);
     setSelectedIds([nodeId]);
-    void flowRef.current?.fitView({ nodes: [{ id: nodeId }], padding: .35, maxZoom: 1.1, duration: 320 });
-  }, [flowRef, setInspectorFocus, setSelectedId, setSelectedIds, setSurface]);
+    revealCard(nodeId);
+  }, [clearOpenPanel, revealCard, worldOnStage, setInspectorFocus, setSelectedId, setSelectedIds, setSurface]);
   // Mirrored after commit (the `useLatestRef` timing); only handlers read it.
   useInsertionEffect(() => { revealObjectRef.current = revealObject; });
 
@@ -74,5 +79,5 @@ export function useCanvasFiles({ exportArtifact }: { exportArtifact: (nodeId: st
     const target = nodes.find((node) => node.id === file.nodeId);
     if (target) void exportArtifact(file.nodeId, defaultExportAction(target.data.kind)).then(setNotice);
   }, [exportArtifact, nodes, setNotice, t]);
-  return { revealObject, walkthroughRef, walkthroughStops, sessionFiles, downloadCanvasFile };
+  return { worldOnStage, revealObject, endReveal, walkthroughRef, walkthroughStops, sessionFiles, downloadCanvasFile };
 }

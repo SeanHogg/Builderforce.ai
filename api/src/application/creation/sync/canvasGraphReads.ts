@@ -1,7 +1,6 @@
 /**
  * The few reads the object and edge importers decide on, in one place: which board an
- * object or connection is on (a delete carries no payload to say), which of a set of
- * objects exist on a board, and how many a board holds. Reads only — every write goes
+ * object or connection is on, which of a set of objects exist on a board, and how many a board holds. Reads only — every write goes
  * through `boardEditWriter` and the statement builders in `creationGraphWriter`.
  *
  * Every read is scoped through the board row's tenant, so an id belonging to another
@@ -17,7 +16,7 @@ import {
   users,
 } from '../../../infrastructure/database/schema';
 
-/** The caller's-tenant board an object lives on, or null (no such object, or not this tenant's). */
+/** Look up an object or connection within the board's tenant. */
 async function boardOfItem(db: Db, table: typeof creationSessionObjects | typeof creationSessionConnections, tenantId: number, itemId: string): Promise<string | null> {
   const [row] = await db
     .select({ sessionId: table.sessionId })
@@ -32,7 +31,7 @@ export async function boardOfObject(db: Db, tenantId: number, objectId: string):
   return boardOfItem(db, creationSessionObjects, tenantId, objectId);
 }
 
-/** The caller's-tenant board a connection lives on, or null. */
+/** The connection's board in this tenant, or null. */
 export async function boardOfConnection(db: Db, tenantId: number, connectionId: string): Promise<string | null> {
   return boardOfItem(db, creationSessionConnections, tenantId, connectionId);
 }

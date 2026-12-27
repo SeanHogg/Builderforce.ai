@@ -10,8 +10,8 @@
  * board it names (editor or above, the gate every board write passes).
  *
  * A manifest that says `uploaded` must name its `storageKey`; one that does not is invalid.
- * Deleting a manifest must name its board, because a tombstone has no row to look the board
- * up from — an unauthorised tombstone would otherwise reach the projection other devices pull.
+ * There is no row to look a manifest's board up from, so an update or delete is judged on the
+ * board the STORED manifest names; a payload naming another is refused.
  */
 
 import type { Tx } from '../../../infrastructure/database/connection';
@@ -24,9 +24,10 @@ import {
 } from '../../sync/importers';
 import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
 import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
+import { tombstonePayload } from '../../sync/tombstone';
 import { resolveBoardForSync } from './canvasSyncAccess';
 import { boundedText, canvasRowId, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';
-import { gateMutation, replayExistingCreate } from './syncedImportShared';
+import { gateBoardRecord, gateReplayedCreate, placeOfRecord } from './syncedImportShared';
 
 const INVALID = 'canvas_media_invalid';
 /** The largest single file the product accepts (a video); the upload endpoint's own limit is the tighter one. */
@@ -94,7 +95,7 @@ async function createMedia(
   if (!id) return rejected(INVALID);
   const parsed = readManifest(event.payload);
   if (!parsed.ok) return rejected(parsed.detail);
-  const replay = replayExistingCreate(ctx, mapping, parsed.value);
+  const replay = await gateReplayedCreate(tx, ctx, mapping, placeOfRecord(event, mapping), parsed.value);
   if (replay) return replay;
   const board = await resolveBoardForSync(tx, ctx, parsed.value.boardId, { minimum: 'editor' });
   if (board.kind === 'outcome') return board.outcome;
@@ -107,14 +108,13 @@ async function updateMedia(
   tx: Tx,
   mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
-  const target = gateMutation(event, ctx, mapping);
+  const target = await gateBoardRecord(event, ctx, tx, mapping, placeOfRecord(event, mapping));
   if (target.kind === 'outcome') return target.outcome;
-  const { current } = target;
+  const { current, session } = target;
   const parsed = readManifest(event.payload);
   if (!parsed.ok) return rejected(parsed.detail);
-  const board = await resolveBoardForSync(tx, ctx, parsed.value.boardId, { minimum: 'editor' });
-  if (board.kind === 'outcome') return board.outcome;
   if (sameCanonical(current, parsed.value)) return appliedExisting(current, parsed.value);
+  if (session.status === 'deleted') return rejected('canvas_board_deleted');
   return appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, parsed.value);
 }
 
@@ -124,15 +124,10 @@ async function deleteMedia(
   tx: Tx,
   mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
-  const tombstone = null;
-  const target = gateMutation(event, ctx, mapping, tombstone);
+  const tombstone = tombstonePayload(event.entityType, mapping?.payload);
+  const target = await gateBoardRecord(event, ctx, tx, mapping, placeOfRecord(event, mapping), tombstone);
   if (target.kind === 'outcome') return target.outcome;
   const { current } = target;
-  const raw = payloadRecord(event.payload);
-  const named = raw ? readBoardId(raw, INVALID) : null;
-  if (!named?.ok) return rejected(INVALID);
-  const board = await resolveBoardForSync(tx, ctx, named.value, { minimum: 'editor', allowDeleted: true });
-  if (board.kind === 'outcome') return board.outcome;
   return appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, tombstone);
 }
 

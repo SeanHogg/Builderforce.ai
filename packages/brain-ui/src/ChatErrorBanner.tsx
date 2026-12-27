@@ -1,7 +1,7 @@
 import React from 'react';
-import type { ChatErrorAction } from '@seanhogg/builderforce-brain-embedded';
+import type { ChatErrorAction, LocalReasonField } from '@seanhogg/builderforce-brain-embedded';
 import { chatErrorMessage } from './chatErrorMessage';
-import { DEFAULT_LOCAL_MODEL_LABELS } from './localModels/labels';
+import { DEFAULT_LOCAL_MODEL_LABELS, type LocalModelLabels } from './localModels/labels';
 import type { ComposerMenuSection } from './promptOptions/PromptOptionsMenu';
 
 /**
@@ -23,7 +23,10 @@ import type { ComposerMenuSection } from './promptOptions/PromptOptionsMenu';
  * the verdict — the host passes handlers, never a `canX` flag.
  */
 
-export interface ChatErrorBannerLabels {
+/** The `localReason*` fields are the model list's own strings for why a model does not run here, the chat's words for a
+ *  device that cannot hold it, `gpu_buffer_limit`, `cpu_memory_exceeded` and `architecture_unsupported`: a host passes
+ *  those strings, never a second copy. */
+export interface ChatErrorBannerLabels extends Pick<LocalModelLabels, LocalReasonField> {
   /** Re-exchange an expired session token. */
   reconnect: string;
   /** Upgrade CTA when the server named no specific plan. */
@@ -62,12 +65,17 @@ export interface ChatErrorBannerLabels {
   modelFormatUnsupported: string;
   /** The model's own chat template refuses this conversation - replaces `prompt_refused`. */
   promptRefused: string;
-  /** No local engine loads the model's family - replaces `architecture_unsupported`. The model list's own field and
-   *  string (`LocalModelLabels.localReasonArchitecture`): a host passes that one, never a second copy. */
-  localReasonArchitecture: string;
-  /** The GPU has too little memory for the model - replaces `gpu_out_of_memory` and `gpu_buffer_limit`. The model
-   *  list's own string too (`LocalModelLabels.localReasonVram`). */
-  localReasonVram: string;
+  /** A `localReason*` sentence and what to do next, which the model list has no room for. Must contain the literal
+   *  `{reason}` token. */
+  modelCannotRunHere: string;
+  /** The GPU had no memory for the model just now, which may pass - replaces `gpu_out_of_memory`. */
+  gpuMemoryShort: string;
+  /** The conversation is longer than the model reads - replaces `context_exceeded`. */
+  conversationTooLong: string;
+  /** The model's file or its adapter did not load - replaces `bfi_load_failed`, `adapter_refused`. */
+  modelLoadFailed: string;
+  /** The on-device model failed for a reason with no sentence of its own - replaces `bfi_engine_unavailable`. */
+  engineFailed: string;
   /** A continuation took too long - replaces `continuation_timed_out`; the words are kept and read with the next message. */
   continuationTimedOut: string;
   /** The selected model is not answering - replaces the raw interruption. Must contain the literal `{model}` token. */
@@ -107,6 +115,11 @@ export interface ChatErrorBannerLabels {
   dismiss: string;
 }
 
+const {
+  localReasonWebgpu, localReasonGpuRefused, localReasonF16, localReasonBuffer,
+  localReasonVram, localReasonMemory, localReasonEngine, localReasonArchitecture,
+} = DEFAULT_LOCAL_MODEL_LABELS;
+
 export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
   reconnect: 'Reconnect',
   upgrade: 'Upgrade',
@@ -126,8 +139,13 @@ export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
   gpuLost: "The GPU stopped working, and this model can't run without it. Restart the app to use the GPU again, or pick another model.",
   modelFormatUnsupported: "This model file uses a number format that can't run on this device. Pick another model.",
   promptRefused: "This model can't accept this conversation. Start a new chat, or pick another model.",
-  localReasonArchitecture: DEFAULT_LOCAL_MODEL_LABELS.localReasonArchitecture,
-  localReasonVram: DEFAULT_LOCAL_MODEL_LABELS.localReasonVram,
+  localReasonWebgpu, localReasonGpuRefused, localReasonF16, localReasonBuffer,
+  localReasonVram, localReasonMemory, localReasonEngine, localReasonArchitecture,
+  modelCannotRunHere: '{reason} Pick another model.',
+  gpuMemoryShort: "The GPU doesn't have enough free memory for this model right now. Close other apps that use the GPU and try again in a few minutes, or pick another model.",
+  conversationTooLong: 'This conversation is too long for this model. Start a new chat, or pick a model with a larger context.',
+  modelLoadFailed: "This model couldn't be loaded on this device. Remove it and download it again, or pick another model.",
+  engineFailed: "This model couldn't answer on this device. Send again, or pick another model.",
   continuationTimedOut: 'That took too long. Your message is kept and will be read with your next message.',
   modelUnresponsive: "{model} isn't responding. Choose another model to continue.",
   chooseAnotherModel: 'Choose model',

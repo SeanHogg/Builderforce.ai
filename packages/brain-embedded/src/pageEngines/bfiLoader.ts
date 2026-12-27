@@ -143,7 +143,7 @@ export function loadBfiWeb(
     if (threaded) return threaded;
     const module = await importer();
     await module.default({ module_or_path: wasmUrl });
-    return { BfiEngine: module.BfiEngine };
+    return { wasm: true, BfiEngine: module.BfiEngine };
   })();
   loaded = attempt;
   attempt.catch(() => {
@@ -165,7 +165,7 @@ async function loadThreaded(options: BfiLoadOptions): Promise<BfiModule | null> 
     await module.default({ module_or_path: threads.wasmUrl });
     const pool = module.initThreads?.(Math.max(1, options.threadCount ?? probeHardwareConcurrency() ?? 1));
     if (pool) await withTimeout(pool, options.threadsTimeoutMs ?? BFI_THREADS_START_TIMEOUT_MS, 'initThreads');
-    return { BfiEngine: module.BfiEngine };
+    return { wasm: true, BfiEngine: module.BfiEngine };
   } catch (e) {
     throw new BfiThreadsError(e instanceof Error ? e.message : String(e));
   }

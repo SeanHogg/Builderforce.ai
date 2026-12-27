@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 /**
  * Evermind teacher-distillation — turn ANY frontier LLM into a teacher whose
  * exemplar answers train a project's self-learning Evermind.
@@ -245,18 +245,10 @@ export async function noteTeacherFault(
 async function isTeacherCooling(env: Env, tenantId: number, model: string): Promise<boolean> {
   const kv = env.AUTH_CACHE_KV;
   if (!kv) return false;
-  try {
-    return (await kv.get(teacherFaultKey(tenantId, model))) !== null;
-  } catch (error) {
-    // Fail OPEN: a KV blip must not disable learning.
-    reportCaughtError(error, {
-      source: 'application/llm/evermindTeacher.ts',
-      operation: 'isTeacherCooling',
-      level: 'warning',
-      context: { tenantId, model },
-    });
-    return false;
-  }
+  // Fail OPEN: a KV blip must not disable learning.
+  return kv.get(teacherFaultKey(tenantId, model))
+    .then((fault) => fault !== null)
+    .catch(reportedFallback(false, { source: 'application/llm/evermindTeacher.ts', operation: 'isTeacherCooling', context: { tenantId, model } }));
 }
 
 /** The effective teacher for an alarm: the model to use, or WHY there isn't one. */

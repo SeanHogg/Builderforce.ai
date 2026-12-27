@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { CanvasBoardValue } from '../canvasBoardContext';
 import { CanvasBoardValueProvider } from '../canvasBoardSlices';
 import { CanvasHistoryValueProvider, type CanvasHistoryValue } from '../canvasHistoryContext';
@@ -41,6 +41,8 @@ export function CanvasTestValues({ board, boardState, session, sessionState, con
   inspector?: CanvasInspectorValue;
   children?: ReactNode;
 }) {
+  // The card open in the World's side panel really opens, unless a test fixes it.
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
   const boardFlat = {
     nodes: [], setNodes: noop, onNodesChange: noop, setNodesOnScreen: noop,
     edges: [], setEdges: noop, onEdgesChange: noop, setEdgesOnScreen: noop,
@@ -80,7 +82,7 @@ export function CanvasTestValues({ board, boardState, session, sessionState, con
     <CanvasHistoryValueProvider value={historyValue}>
       <CanvasSessionProvider value={sessionValue}>
         <CanvasSessionControlsProvider value={controlsValue}>
-          {sessionState ? <CanvasSessionStateProvider value={groupFlat(SESSION_GROUPS, sessionState) as unknown as CanvasSessionState}>{regions}</CanvasSessionStateProvider> : regions}
+          {sessionState ? <CanvasSessionStateProvider value={groupFlat(SESSION_GROUPS, { openCardId, setOpenCardId, ...sessionState }) as unknown as CanvasSessionState}>{regions}</CanvasSessionStateProvider> : regions}
         </CanvasSessionControlsProvider>
       </CanvasSessionProvider>
     </CanvasHistoryValueProvider>

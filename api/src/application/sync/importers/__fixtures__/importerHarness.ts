@@ -79,6 +79,7 @@ export function mapping(partial: Partial<SyncEntityMappingRow> = {}): SyncEntity
     serverVersion: 2,
     payloadHash: 'fnv1a:00000000',
     destinationKey: boundKey,
+    payload: { boardId: '22222222-2222-4222-8222-222222222222' },
     ...partial,
   };
 }

@@ -28,6 +28,19 @@ describe('the declared default link', () => {
 });
 
 describe('bonsaiPort', () => {
+    it('regression: the probe and all later answers must match native r4, including supplied labels', async () => {
+        const e = engine({ revision: 'r4' });
+        const port = await bonsaiPort(e, link, async () => 'r4');
+        expect(parseEmbeddingFingerprint(port.fingerprint)?.revision).toBe('r4');
+        for (const revision of ['r2', 'r4-web']) {
+            await expect(bonsaiPort(engine({ revision }), link, async () => 'r4')).rejects.toThrow(/changed its recipe/);
+            e.embed.mockResolvedValueOnce({ pooling: link.pooling, normalised: link.normalised, revision, dimensions: 4, vectors: [new Float32Array(4)] });
+            await expect(port.embed(['a'])).rejects.toThrow(/changed its recipe/);
+        }
+        await expect(bonsaiPort(engine({ revision: 'r4-web' }), link, async () => 'r4-web')).rejects.toThrow(/r4-web/);
+        await expect(bonsaiPort(engine({ revision: 'r4', wasm: true }))).rejects.toThrow(/wasm engine/);
+    });
+
     it('learns the width from the engine and fingerprints the declared model at that width', async () => {
         const port = await bonsaiPort(engine({}, 2560));
         expect(port.dims).toBe(2560);
@@ -109,4 +122,39 @@ describe('bonsaiEmbedderSource', () => {
         expect(source.warm()).toBe(false);
         expect(sched.pending()).toBe(false);
     });
+});
+
+it('regression: the host reports a cut query or card once and keeps the vectors usable', async () => {
+    const sched = manualIdle();
+    const onTruncated = vi.fn();
+    const result = { cutTokens: [0] };
+    const service = engine(result);
+    const source = bonsaiEmbedderSource({ engine: service, stamp: () => 'model@1', idle: sched, onTruncated });
+    source.warm();
+    await sched.run();
+    const port = await resolveWarmEmbedder([source]);
+    await port!.embed(['short']);
+    expect(onTruncated).not.toHaveBeenCalled();
+    result.cutTokens[0] = 48;
+    expect(await port!.embed(['long'])).toHaveLength(1);
+    await port!.embed(['again']);
+    expect(onTruncated).toHaveBeenCalledTimes(1);
+});
+
+it('regression: a failed truncation notice does not discard a valid vector', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+        const sched = manualIdle();
+        const source = bonsaiEmbedderSource({
+            engine: engine({ cutTokens: [2] }), stamp: () => 'model@1', idle: sched,
+            onTruncated: () => { throw new Error('no window'); },
+        });
+        source.warm();
+        await sched.run();
+        const port = await resolveWarmEmbedder([source]);
+        expect(await port!.embed(['long'])).toHaveLength(1);
+        expect(warn).toHaveBeenCalledOnce();
+    } finally {
+        warn.mockRestore();
+    }
 });

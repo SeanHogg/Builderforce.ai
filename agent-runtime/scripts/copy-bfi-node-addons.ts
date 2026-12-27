@@ -23,7 +23,7 @@ const from = path.resolve(projectRoot, "..", "packages", "bfi-node");
 const to = path.join(projectRoot, "dist", BFI_NODE_DIST_DIR);
 
 const target = process.env.BFI_NATIVE_TARGET;
-const addons = copyBfiAddons({ from, to, target, withFace: true });
+const addons = copyBfiAddons({ from, to, target, withFace: true, packaging: true });
 // The published package carries the engine, so it carries the licence notices of each addon in it.
 if (addons.length > 0) copyBfiNotices({ from, to, target });
 if (addons.length === 0) {

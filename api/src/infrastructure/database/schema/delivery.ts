@@ -57,6 +57,7 @@ import {
   agentMemory,
   executions,
   importRuns,
+  ideAgents,
   repoAnalysisRuns,
   telemetrySpans,
   ticketRuns,
@@ -815,7 +816,8 @@ export const teamProjects = pgTable('team_projects', {
 export const projectFacts = pgTable('project_facts', {
   id:         uuid('id').primaryKey().defaultRandom(),
   tenantId:   integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-  projectId:  bigint('project_id', { mode: 'number' }).notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  projectId:  bigint('project_id', { mode: 'number' }).references(() => projects.id, { onDelete: 'cascade' }),
+  accountAgentId: varchar('account_agent_id', { length: 64 }).references(() => ideAgents.id, { onDelete: 'cascade' }),
   key:        varchar('key', { length: 255 }).notNull(),
   content:    text('content').notNull(),
   source:     varchar('source', { length: 64 }).notNull().default('agent'),

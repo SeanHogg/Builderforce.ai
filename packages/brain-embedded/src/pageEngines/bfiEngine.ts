@@ -60,6 +60,7 @@ import { isWasmTrap } from './remote/engineWorker';
 import {
   PageEngineError,
   abortReason,
+  codedMessage,
   errorMessage,
   memoizedProbe,
   type ChatCompletionChunk,
@@ -197,7 +198,9 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
 
   const toEngineError = (e: unknown): PageEngineError => {
     const mapped = mapError(e);
-    return mapped instanceof PageEngineError ? mapped : new PageEngineError(503, 'bfi_engine_unavailable', errorMessage(e));
+    if (mapped instanceof PageEngineError) return mapped;
+    reportPageEngineFailure('bfi', 'load', e);
+    return new PageEngineError(503, 'bfi_engine_unavailable', errorMessage(e));
   };
 
   // The wasm reports the RAM it can read (`navigator.deviceMemory`) and otherwise plans
@@ -281,9 +284,12 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     if (info.fallback) {
       // The engine itself moved to the CPU: it is the CPU's engine now, and the next turn finds it there.
       const { code, detail } = info.fallback;
-      refusals.add(row.ref, code);
+      const why = `${code}: ${detail}`;
+      const refusal = bfiError(new Error(why));
+      // Only a code the chat words is kept for the later refusals: any other would hide the fit's own reason.
+      refusals.add(row.ref, code, refusal instanceof PageEngineError ? refusal.message : undefined);
       prober.invalidate();
-      reportCpuMove(code, `${code}: ${detail}`);
+      reportCpuMove(code, why);
       engines.delete(backend);
       const idle = engines.get('cpu');
       if (idle) freeBfiEngine(idle);
@@ -320,7 +326,7 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     signal?: AbortSignal,
   ): Promise<AsyncIterable<ChatCompletionChunk>> {
     const row = rowOf(formatLocalModelRef('bfi', typeof body.model === 'string' ? body.model : ''));
-    if (!row) throw new PageEngineError(404, 'model_not_found');
+    if (!row) throw new PageEngineError(404, 'local_model_not_found');
     if ((await options.store.status(row.ref)) !== 'ready') throw new PageEngineError(503, 'model_not_downloaded');
     if (signal?.aborted) throw abortReason(signal);
     // Held from the load through the last chunk (`engineQueue.ts`): a turn arriving
@@ -347,10 +353,17 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
         refusals.add(row.ref, gpuFailureCode(e), refused.message);
         dropGpuEngine();
         const cpu = restrictBackends(device, ['cpu']);
-        if (!localModelFit(row, cpu).fits) throw refused;
+        if (!localModelFit(row, cpu).fits) {
+          refusals.noCpuFor(row.ref);
+          throw refused;
+        }
 
         reportCpuMove(gpuFailureCode(e), errorMessage(e));
-        return residentEngine(row, 'cpu', cpu).catch((retry: unknown) => { throw toEngineError(retry); });
+        return residentEngine(row, 'cpu', cpu).catch((retry: unknown) => {
+          const failed = toEngineError(retry);
+          refusals.noCpuFor(row.ref, codedMessage(failed));
+          throw failed;
+        });
       });
       const chunks = bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes);
       // A turn that ended up on the CPU says nothing about the backend the advisor chose.

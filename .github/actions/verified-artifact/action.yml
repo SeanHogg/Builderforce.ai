@@ -1,0 +1,36 @@
+name: Download and check an artifact
+description: Download one file an earlier job of this run uploaded, and fail unless its SHA-256 is the one that job reported.
+inputs:
+  name:
+    description: The artifact's name.
+    required: true
+  file:
+    description: The file in it.
+    required: true
+  sha256:
+    description: The expected SHA-256, as an output of the job that made the file.
+    required: true
+outputs:
+  path:
+    description: The checked file.
+    value: ${{ steps.check.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ runner.temp }}/verified-artifact
+    - id: check
+      shell: bash
+      env:
+        FOLDER: ${{ runner.temp }}/verified-artifact
+        FILE: ${{ inputs.file }}
+        EXPECTED: ${{ inputs.sha256 }}
+      run: |
+        actual="$(sha256sum < "$FOLDER/$FILE" | cut -d' ' -f1)"
+        if [ -z "$EXPECTED" ] || [ "$actual" != "$EXPECTED" ]; then
+          echo "::error::$FILE has SHA-256 $actual, expected ${EXPECTED:-none}"
+          exit 1
+        fi
+        echo "path=$FOLDER/$FILE" >> "$GITHUB_OUTPUT"

@@ -28,6 +28,7 @@ import { bm25RankToScore, buildFtsQuery, mergeHybridResults } from "./hybrid.js"
 import { hashText, normalizeExtraMemoryPaths, readWorkspaceMemoryFile } from "./internal.js";
 import { MemoryManagerEmbeddingOps } from "./manager-embedding-ops.js";
 import { searchKeyword, searchVector } from "./manager-search.js";
+import { modelStorePath, startFromEarlierStore } from "./model-store.js";
 import { extractKeywords } from "./query-expansion.js";
 import {
   buildSessionEntry,
@@ -54,10 +55,11 @@ const log = createSubsystemLogger("memory");
 const INDEX_CACHE = new Map<string, MemoryIndexManager>();
 
 /** Isolate derived note corpora from one another in the runtime's existing private state directory. */
-function lexicalNotesPath(storePath: string, workspaceDir: string, extraPaths: string[]): string {
+function lexicalNotesPath(storePath: string, workspaceDir: string, extraPaths: string[], sessionAgent?: string): string {
   const { dir, name, ext } = path.parse(storePath);
   const grantedRoots = normalizeExtraMemoryPaths(workspaceDir, extraPaths).sort();
-  const scope = hashText(JSON.stringify([workspaceDir, grantedRoots])).slice(0, 24);
+  const roots = sessionAgent ? [workspaceDir, grantedRoots, sessionAgent] : [workspaceDir, grantedRoots];
+  const scope = hashText(JSON.stringify(roots)).slice(0, 24);
   return path.join(dir, `${name}.notes-${scope}${ext || ".sqlite"}`);
 }
 
@@ -121,6 +123,11 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
   >();
   private sessionWarm = new Set<string>();
   private syncing: Promise<void> | null = null;
+  private syncProgress: {
+    listeners: Set<(value: MemorySyncProgressUpdate) => void>;
+    latest: MemorySyncProgressUpdate | undefined;
+    forced: boolean;
+  } | undefined;
 
   static async get(params: {
     cfg: BuilderForceAgentsConfig;
@@ -154,20 +161,18 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       resolveAgentConfig(cfg, agentId)?.memorySearch,
     ];
     const verifySharedStore = configured.some((setting) => setting?.store?.path);
+    // A missing provider cannot identify its model database. Keep opted-in transcript
+    // search in an agent-scoped lexical store without modifying that database.
+    const sessions = settings.sources.includes("sessions");
     const isolatedNotes =
       !providerResult.provider &&
-      settings.query.hybrid.enabled &&
-      !settings.sources.includes("sessions") &&
-      !verifySharedStore;
-    const effectiveSettings = isolatedNotes
-      ? {
-          ...settings,
-          store: {
-            ...settings.store,
-            path: lexicalNotesPath(settings.store.path, workspaceDir, settings.extraPaths),
-          },
-        }
-      : settings;
+      (sessions || (settings.query.hybrid.enabled && !verifySharedStore));
+    const configuredPath = settings.store.path;
+    const storePath = isolatedNotes
+      ? lexicalNotesPath(configuredPath, workspaceDir, settings.extraPaths, sessions ? agentId : undefined)
+      : modelStorePath(configuredPath, providerResult.provider);
+    if (!isolatedNotes) startFromEarlierStore(configuredPath, storePath);
+    const effectiveSettings = { ...settings, store: { ...settings.store, path: storePath } };
     const manager = new MemoryIndexManager({
       cacheKey: key,
       cfg,
@@ -238,6 +243,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     this.ensureIntervalSync();
     const statusOnly = params.purpose === "status";
     this.dirty = this.sources.has("memory") && (!statusOnly || meta?.scopeKey !== this.scopeKey);
+    this.sessionsDirty = !this.provider && this.sources.has("sessions");
     this.batch = this.resolveBatchConfig();
   }
 
@@ -303,22 +309,27 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
 
     const scopeAtSearch = this.readMeta()?.scopeKey;
     // Vectors of another embedding revision wait for the sync that replaces them; until then the text matches answer.
-    const comparable = await queryComparable(
+    // A sync can replace either side while a query is awaiting its vector.
+    const { provider, db } = this;
+    const unchanged = () => this.provider === provider && this.db === db;
+    let comparable = await queryComparable(
       this.provider.engine,
       (revision) => this.computeProviderKey(revision),
       this.readMeta()?.providerKey,
     );
-    const keywordResults = hybrid.enabled
+    const keywordResults = hybrid.enabled && comparable && unchanged()
       ? await this.searchKeyword(cleaned, candidates).catch(() => [])
       : [];
-    const queryVec = comparable ? await this.embedQueryWithTimeout(cleaned) : [];
-    const hasVector = queryVec.some((v) => v !== 0);
+    const queryVec = comparable && unchanged() ? await this.embedQueryWithTimeout(cleaned) : [];
+    comparable = comparable && unchanged();
+    const hasVector = comparable && queryVec.some((v) => v !== 0);
     const vectorResults = hasVector
       ? await this.searchVector(queryVec, candidates).catch(() => [])
       : [];
 
-    if (!hybrid.enabled) {
-      // With hybrid search off there is no keyword index either: the stored texts are searched.
+    comparable = comparable && unchanged();
+    if (!hybrid.enabled || !comparable) {
+      // Texts alone are ranked as they are without a provider: the hybrid weights would push them under the minimum score.
       const found = comparable ? vectorResults : await this.searchText(cleaned, candidates);
       const scoped = await this.scopedMatches(found, scopeAtSearch);
       return scoped
@@ -506,8 +517,9 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       return [];
     }
     const sourceFilter = this.buildSourceFilter();
-    // In FTS-only mode (no provider), search all models; otherwise filter by current provider's model
-    const providerModel = this.provider?.model;
+    // FTS-only mode (no provider) searches all models. Otherwise the texts are the stored index's, which may be another
+    // model's until this one's vectors are made.
+    const providerModel = this.provider ? (this.readMeta()?.model ?? this.provider.model) : undefined;
     const results = await searchKeyword({
       db: this.db,
       ftsTable: FTS_TABLE,
@@ -562,13 +574,44 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     force?: boolean;
     progress?: (update: MemorySyncProgressUpdate) => void;
   }): Promise<void> {
+    const notify = (listener: (value: MemorySyncProgressUpdate) => void, value: MemorySyncProgressUpdate) => {
+      try {
+        listener({ ...value });
+      } catch (error) {
+        log.warn(`memory sync progress failed: ${String(error)}`);
+      }
+    };
     if (this.syncing) {
+      if (params?.reason === "session-delta") {
+        await this.syncing;
+        if (!this.closed && this.sessionsDirty) return this.sync(params);
+        return;
+      }
+      if (params?.force && !this.syncProgress?.forced) {
+        await this.syncing;
+        return this.sync(params);
+      }
+      const listener = params?.progress;
+      if (listener && this.syncProgress && !this.syncProgress.listeners.has(listener)) {
+        this.syncProgress.listeners.add(listener);
+        if (this.syncProgress.latest) notify(listener, this.syncProgress.latest);
+      }
       return this.syncing;
     }
-    this.syncing = this.runSync(params).finally(() => {
+    const listeners = new Set<(value: MemorySyncProgressUpdate) => void>();
+    if (params?.progress) listeners.add(params.progress);
+    const state = this.syncProgress = { listeners, forced: !!params?.force, latest: undefined as MemorySyncProgressUpdate | undefined };
+    this.syncing = Promise.resolve().then(() => this.runSync({
+      ...params,
+      progress: (value) => {
+        state.latest = value;
+        for (const listener of [...listeners]) notify(listener, value);
+      },
+    })).finally(() => {
       this.syncing = null;
+      this.syncProgress = undefined;
     });
-    return this.syncing ?? Promise.resolve();
+    return this.syncing;
   }
 
   async readFile(params: {

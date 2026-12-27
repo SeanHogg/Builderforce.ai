@@ -3,7 +3,7 @@
  * validated as finite non-negative numbers, the port built once per run state, and the tool offered by every run's registry (it is
  * not in agent-tools' core catalog).
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { freshTally, tallyTurn, tallyTurnAsked } from "../../src/telemetry/runTally.js";
 import { freshState } from "../../src/runState.js";
 import { registryOf } from "../../src/runCatalog.js";
@@ -113,4 +113,41 @@ it("uses language-aware comparisons on finish and rechecks only once", async () 
   expect(await performanceRepair(ctx)).toContain("predicate-function");
   expect(await performanceRepair(ctx)).toBeNull();
   expect(reads).toBe(2);
+});
+
+it.each([
+  ["query.py", "def f(xs):\n    pass", "def f(xs):\n    for x in xs:\n        db.execute(x)"],
+  ["query.rs", "fn f(xs: &[i32]) {}", "fn f(xs: &[i32]) { for x in xs { db.query(x); } }"],
+])("regression: finish checks use the host parser for %s", async (path, before, content) => {
+  const { duplicateSyntaxPort } = await import("@builderforce/code/parse/node");
+  const { rememberPerformanceRead, performanceRepair } = await import("../../src/policy/finish/performance.js");
+  const state = freshState(TEST_POLICY);
+  const capabilities = {
+    capabilities: new Set(["repo.read", "static-check"]),
+    sourceTreeParse: duplicateSyntaxPort(),
+    repoRead: { readFile: async () => ({ ok: true, content }) },
+  };
+  rememberPerformanceRead(state, { ok: true, path, content: before, offset: 1 });
+  state.writtenPaths = [path];
+  expect(await performanceRepair({ state, ports: { capabilities } } as never)).toContain("query-in-loop");
+}, 30_000);
+
+it("regression: the finish review reports a failed source read without revealing source text", async () => {
+  const { rememberPerformanceRead, performanceRepair } = await import("../../src/policy/finish/performance.js");
+  const state = freshState(TEST_POLICY);
+  const path = "module.py";
+  rememberPerformanceRead(state, { ok: true, path, content: "pass", offset: 1 });
+  state.writtenPaths = [path];
+  const capabilities = {
+    capabilities: new Set(["repo.read", "static-check"]),
+    repoRead: { readFile: async () => { throw new Error("private input"); } },
+  };
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  try {
+    expect(await performanceRepair({ state, ports: { capabilities } } as never)).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("performance"));
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("private input");
+  } finally {
+    warn.mockRestore();
+  }
 });

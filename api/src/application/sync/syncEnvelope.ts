@@ -40,6 +40,17 @@ export const MAX_PULL_BOARD_IDS = 50;
 const OPERATIONS = new Set(['create', 'update', 'delete', 'import']);
 const DESTINATION_FIELDS = ['platformInstance', 'accountId', 'tenantId', 'projectId', 'repository', 'ticketId'] as const;
 
+/** JSON strings and property names must be representable by the journal's JSONB column. */
+function validJournalText(value: unknown): boolean {
+  if (typeof value === 'string') return !/[\u0000\ud800-\udfff]/u.test(value);
+  if (Array.isArray(value)) return value.every(validJournalText);
+  if (!isPlainObject(value)) return true;
+  for (const key of Object.keys(value)) {
+    if (!validJournalText(key) || !validJournalText(value[key])) return false;
+  }
+  return true;
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -209,6 +220,7 @@ export function refuseBeforeInsert(
   if (!Number.isSafeInteger(event.localSequence)) return refuse('invalid_event');
   const clock = occurredAtError(event.occurredAt, now);
   if (clock) return refuse(clock);
+  if (!validJournalText(event.payload)) return refuse('payload_invalid');
   if (event.payloadHash !== hashSyncPayload(event.payload)) return refuse('payload_hash_mismatch');
   if (!event.destination || destinationKeyOf(event.destination) !== batchDestinationKey) {
     return refuse('destination_mismatch');

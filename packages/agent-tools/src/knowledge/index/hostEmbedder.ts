@@ -44,6 +44,10 @@ export interface HostEmbedderConfig {
     revision?(): Promise<string | undefined>;
     /** Told why there is no embedder, and why a model load failed. */
     report?(error: unknown): void;
+    /** A supplied model has its own identity even when it uses the catalog recipe. */
+    localModelId?(stamp: string): string;
+    /** First text over the engine limit in this load, including queries. */
+    onTruncated?(): void;
     /** The scheduler the load waits for; default the index's own debounce. Injected by tests. */
     idle?: IdleScheduler;
 }
@@ -66,7 +70,7 @@ export function hostEmbedderConfigured(): boolean {
 
 /** Hands `reason` to the host's `report` sink: the one place a user reads why vector search is off, or when it is back. */
 export function reportHostEmbedder(reason: Error): void {
-    try { config?.report?.(reason); } catch { /* a failing sink must not break a search */ }
+    try { config?.report?.(reason); } catch (error) { console.warn('[knowledge-index] report failed', error); }
 }
 
 function tell(code: string, message: string): void {
@@ -92,6 +96,8 @@ function bonsaiSource(): WarmEmbedderSource | undefined {
         },
         idle: config.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS),
         stated: async () => config?.revision?.(),
+        ...(config.localModelId ? { localModelId: config.localModelId } : {}),
+        ...(config.onTruncated ? { onTruncated: config.onTruncated } : {}),
         ...(config.report ? { report: config.report } : {}),
     });
     return source;

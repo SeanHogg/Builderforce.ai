@@ -38,7 +38,7 @@ export function packageNameOf(specifier) {
 }
 
 /** True for relative, absolute, `node:`/builtin, `data:`, `http(s):` and `#` specifiers. */
-function isNotAPackage(specifier) {
+export function isNotAPackage(specifier) {
   return (
     specifier.startsWith('.') ||
     specifier.startsWith('/') ||

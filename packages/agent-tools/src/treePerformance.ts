@@ -1,22 +1,9 @@
 import type { SourceReport } from "./sourcePerformance.js";
 
-/** The slice of a tree-sitter node these checks read. `@builderforce/code`'s nodes satisfy it. */
-export interface SourceTreeNode {
-  readonly type: string;
-  readonly text: string;
-  readonly startIndex: number;
-  readonly startPosition: { row: number };
-  readonly hasError: boolean;
-  readonly children: SourceTreeNode[];
-  readonly namedChildren: SourceTreeNode[];
-  childForFieldName(field: string): SourceTreeNode | null;
-}
-/**
- * The host's tree parser. Loading a grammar needs Node, so this package never imports one: a Node host passes
- * `duplicateSyntaxPort()` (`@builderforce/code/parse/node`). Undefined when the path has no grammar or it cannot load.
- */
-export type SourceTreeParse = <T>(path: string, source: string, read: (root: SourceTreeNode) => T) => Promise<T | undefined>;
-type Node = SourceTreeNode;
+import type { SyntaxNode as Node, SyntaxParse } from "@builderforce/code/duplicates";
+
+export type { Node as SourceTreeNode };
+export type SourceTreeParse = SyntaxParse;
 
 const scopes = new Set(["function_item","function_definition","method_definition","function_declaration","method_declaration","constructor_declaration"]);
 const loops = new Set(["for_statement","for_expression","foreach_statement","for_range_loop","enhanced_for_statement","while_statement","while_expression","loop_expression","do_statement","list_comprehension","set_comprehension","dictionary_comprehension","generator_expression"]);

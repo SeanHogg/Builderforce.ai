@@ -1,3 +1,4 @@
+import { canvasTimelineRecordId } from '@builderforce/local-first';
 /**
  * Studio local-first, slice 1 — `handleSyncPush` carries canvas entities end to end.
  *
@@ -129,7 +130,7 @@ function ev(
 const boardEvent = () => ev(1, 'canvas-board', BOARD, { title: 'Roadmap', mode: 'chat' });
 const cardEvent = (n: number, id: string) => ev(n, 'canvas-object', id, { boardId: BOARD, kind: 'note', canvasData: { x: 1, y: 2 }, content: { title: `card ${n}` } }, [uuid(101)]);
 const edgeEvent = () => ev(4, 'canvas-edge', EDGE, { boardId: BOARD, source: CARD_A, target: CARD_B, kind: 'reference', data: { label: 'blocks' } }, [uuid(102), uuid(103)]);
-const timelineEvent = () => ev(5, 'canvas-timeline', uuid(6), { boardId: BOARD, clientMessageId: 'm-1', role: 'user', body: 'hello', createdAt: '2026-01-31T08:00:00.000Z' }, [uuid(101)]);
+const timelineEvent = () => ev(5, 'canvas-timeline', canvasTimelineRecordId(BOARD, 'm-1'), { boardId: BOARD, clientMessageId: 'm-1', role: 'user', body: 'hello', createdAt: '2026-01-31T08:00:00.000Z' }, [uuid(101)]);
 const mediaEvent = () => ev(6, 'canvas-media', MEDIA, {
   boardId: BOARD, objectId: CARD_A, mimeType: 'image/png', bytes: 2048, sha256: 'a'.repeat(64), name: 'logo.png', status: 'local',
 }, [uuid(101)]);
@@ -244,4 +245,10 @@ describe('handleSyncPush — canvas entities', () => {
     expect(h.stores.state().mappings).toEqual([]);
     expect(h.stores.state().events).toEqual([]);
   });
+});
+it.each(['\u0000', '\ud800', '\udfff'])('regression: a text error affects one receipt (%j)', async (text) => {
+  const h = harness();
+  const result = await h.push([boardEvent(), ev(2, 'canvas-object', CARD_A, { boardId: BOARD, kind: 'note', content: { title: text } }), cardEvent(3, CARD_B)]);
+  expect(statuses(result)).toEqual(['accepted', 'rejected', 'accepted']);
+  expect(result.ok && result.receipts[1]?.detail).toBe('payload_invalid');
 });

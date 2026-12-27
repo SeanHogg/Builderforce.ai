@@ -40,7 +40,9 @@ export async function performanceRepair(ctx: PolicyContext): Promise<string | nu
         if (notes.length < 3 && ["repeated-scan","query-in-loop","queue","cross-join","leading-wildcard","predicate-function"].includes(finding.rule))
           notes.push(JSON.stringify(path) + " line " + finding.line + " " + finding.rule + ". " + finding.advice);
       }
-    } catch { /* An unreadable or unsupported source cannot justify a repair. */ }
+    } catch {
+      console.warn("[performance] source comparison failed, omitting this file from the finish review");
+    }
   }
   if (!notes.length || review.prompted) {
     review.done = true;

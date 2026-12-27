@@ -6,35 +6,8 @@
  * sentence of its own replaces the raw sentinel (`no_local_model`, `bfi_engine_crashed`,
  * `platform_send_disabled`, …); anything else keeps the server's own words.
  */
-import { adapterBaseName, type ChatErrorAction } from '@seanhogg/builderforce-brain-embedded';
+import { adapterBaseName, localEngineFailureText, type ChatErrorAction } from '@seanhogg/builderforce-brain-embedded';
 import type { ChatErrorBannerLabels } from './ChatErrorBanner';
-
-/** The sentence for an on-device engine failure, by its code. */
-function engineMessage(code: ChatErrorAction['engineCode'], labels: ChatErrorBannerLabels, fallback: string): string {
-  switch (code) {
-    case 'bfi_engine_crashed':
-      return labels.engineCrashed;
-    // The turn whose GPU went away is over; sent again, it runs without that GPU or says `gpu_lost`.
-    case 'page_engine_detached':
-    case 'webgpu_unavailable':
-      return labels.engineDetached;
-    case 'model_keeps_crashing':
-      return labels.modelKeepsCrashing;
-    case 'gpu_lost':
-      return labels.gpuLost;
-    case 'bfi_unsupported_type':
-      return labels.modelFormatUnsupported;
-    case 'architecture_unsupported':
-      return labels.localReasonArchitecture;
-    case 'gpu_out_of_memory':
-    case 'gpu_buffer_limit':
-      return labels.localReasonVram;
-    case 'prompt_refused':
-      return labels.promptRefused;
-    default:
-      return fallback;
-  }
-}
 
 /** The sentence for a refusal by the person's own platform policy, by the switch that
  *  governs it — the mode, account sync, or another advanced switch. */
@@ -55,7 +28,7 @@ export function chatErrorMessage(error: string, action: ChatErrorAction | null, 
     case 'model_lacks_tools':
       return labels.modelLacksTools;
     case 'local_engine_failed':
-      return engineMessage(action.engineCode, labels, error);
+      return (action.engineCode && localEngineFailureText(action.engineCode, (field) => labels[field], error)) || error;
     case 'platform_refused':
       return platformRefusedMessage(action.setting, labels);
     case 'continuation_timed_out':

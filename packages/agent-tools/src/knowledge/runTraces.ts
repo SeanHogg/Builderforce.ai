@@ -80,7 +80,7 @@ function isMissing(error: unknown): boolean {
 }
 
 const hasDrive = (p: string): boolean => /^[A-Za-z]:/.test(p);
-const isWindows = (): boolean => typeof process !== 'undefined' && process.platform === 'win32';
+const isWindows = (): boolean => (globalThis as { process?: { platform?: string } }).process?.platform === 'win32';
 
 /** `file` as a slash path; a `file://` URL is decoded to its path. */
 function plainPath(file: string): string {

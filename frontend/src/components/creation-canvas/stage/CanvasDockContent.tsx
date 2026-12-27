@@ -4,7 +4,7 @@ import { CanvasSocialPanel } from '../CanvasSocialPanel';
 import { CanvasAdsPanel } from '../CanvasAdsPanel';
 import { CanvasOutlinePanel } from '../CanvasOutlinePanel';
 import { EnvironmentsPanel } from '../canvasLazyPanels';
-import { useCanvasGraph, useCanvasPanelsSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasPanelsSlice } from '../canvasBoardSlices';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
@@ -15,7 +15,6 @@ export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
   const { boardPath } = useCanvasSessionFacts();
   const { connectedAccountGate } = useCanvasSessionControls();
   const { nodes, edges } = useCanvasGraph();
-  const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { openNodePanel } = useCanvasPanelsSlice();
   const { dockPanel, closeDockPanel, setOutlineHighlightIds } = useSessionDockSlice();
   const files = useCanvasActionGroup('files');
@@ -53,7 +52,8 @@ export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
         {dockPanel === 'outline' && <CanvasOutlinePanel
           nodes={nodes}
           edges={edges}
-          onFocus={(nodeId, rect) => { setSelectedId(nodeId); setSelectedIds([nodeId]); openNodePanel(nodeId, 'config', rect); }}
+          // In the World the board takes this panel's place: the card is what was asked for, and its settings would cover it.
+          onFocus={(nodeId, rect) => { files.revealObject(nodeId); if (!files.worldOnStage) openNodePanel(nodeId, 'config', rect); }}
           onClose={closeDockPanel}
           onVisibleChange={setOutlineHighlightIds}
         />}

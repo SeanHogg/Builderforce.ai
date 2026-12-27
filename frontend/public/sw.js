@@ -96,16 +96,16 @@ function isRscRequest(request, url) {
 function networkFirstWithCache(request, cacheName, fallback, cacheKey = request, onServerError = (res) => res) {
   // Opening the cache never gates the network fetch: the fetch starts first and the
   // cache is only consulted for a copy afterwards (bounded, a stall is a miss).
-  const opened = caches.open(cacheName);
-  // `opened` is only consumed on some paths; a failed open is a cache miss, never an unhandled rejection.
-  opened.catch(() => {});
-  const lookup = () => withinMs(opened.then((cache) => cache.match(cacheKey)), CACHE_LOOKUP_TIMEOUT_MS, undefined);
+  const notKept = (error) => reportNotKept(new URL(cacheKey.url ?? cacheKey, self.location.origin).pathname, error);
+  // A cache that cannot be opened is said once, here: after it there is no cache to read or to write.
+  const opened = caches.open(cacheName).catch(notKept);
+  const lookup = () => withinMs(opened.then((cache) => cache?.match(cacheKey)), CACHE_LOOKUP_TIMEOUT_MS, undefined);
   return fetch(request).then(
     (res) => {
       if (res.ok && !res.redirected) {
         const copy = res.clone();
         // Fire-and-forget; a failed write (quota, stalled storage) must not fail the response.
-        opened.then((cache) => cache.put(cacheKey, copy)).catch(() => {});
+        opened.then((cache) => cache?.put(cacheKey, copy)).catch(notKept);
         return res;
       }
       if (res.status >= 500) {
@@ -159,7 +159,7 @@ async function staticAsset(request, url) {
     if (isCacheableStatic(url, res)) {
       const copy = res.clone();
       // Fire-and-forget; a failed write must not fail the response.
-      staticCache.then((cache) => cache && cache.put(request, copy)).catch(() => {});
+      staticCache.then((cache) => cache && cache.put(request, copy)).catch((error) => reportNotKept(url.pathname, error));
     }
     return res;
   }).catch(() => null);
@@ -245,7 +245,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     Promise.all([
       caches.open(SHELL_CACHE)
-        .then((cache) => cache.addAll(PRECACHE_URLS).catch(() => { /* non-fatal */ })),
+        .then((cache) => cache.addAll(PRECACHE_URLS).catch((error) => reportNotKept(PRECACHE_URLS.join(', '), error))),
       // Best effort: a failed shell fetch must not fail the install (it is cached again on the first visit).
       // A device's first offline board open needs the shell's own route chunk as well as its HTML.
       precachePage(DEVICE_BOARD_SHELL).catch((error) => reportNotKept(DEVICE_BOARD_SHELL, error)),

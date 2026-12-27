@@ -13,7 +13,7 @@
  */
 
 import { isCreationConnectionKind } from '@builderforce/creation-canvas-contract';
-import { pending, rejected } from '../../sync/importers';
+import { conflict, pending, rejected } from '../../sync/importers';
 import {
   MAX_CREATION_CONNECTIONS,
   connectionDeleteStatement,
@@ -86,6 +86,9 @@ export const importSyncedCanvasEdge = createBoardChildImporter<EdgeFields>({
   canonical,
   rowId: ({ edge }) => edge.id,
   async read(db, { session, mapping }, { edge }) {
+    if (mapping && await boardOfConnection(db, session.tenantId, edge.id) !== session.id) {
+      return conflict(mapping, 'canvas_edge_deleted_remotely');
+    }
     const present = await objectsOnBoard(db, session.id, [edge.sourceObjectId, edge.targetObjectId]);
     if (!present.has(edge.sourceObjectId) || !present.has(edge.targetObjectId)) return pending('canvas_edge_endpoint_pending');
     if (!mapping && await countBoardConnections(db, session.id) >= MAX_CREATION_CONNECTIONS) return rejected('canvas_edge_limit');

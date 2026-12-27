@@ -18,8 +18,9 @@ import type { EmbedderPort, IndexDoc } from '@seanhogg/builderforce-memory/knowl
 import { createTimeBudget } from '../timeBudgetedYield.js';
 import { upsertBudget, upsertInSlices } from './cooperativeUpsert.js';
 import { withEmbedDeadline } from './embedDeadline.js';
+import { acceptsPort, indexChain } from './embeddingRevisions.js';
 import { EmbedderRebuild, lacksVectors, REBUILD_RETRY_MS } from './embedderRebuild.js';
-import { compactInSlices, loadInSlices, serializeInSlices } from './engineSlices.js';
+import { compactInSlices, loadInSlices, serializeInSlices, takeTerms } from './engineSlices.js';
 import { recordStoredSignatures, type GraphRecords } from './hostIndexGraph.js';
 import type { HostIndexOptions } from './hostIndexOptions.js';
 import type { PersistedIndexStore } from './hostIndexStore.js';
@@ -64,6 +65,7 @@ const neverCoded = (index: LoadedIndex): boolean => index.size() > 0 && !lacksVe
 
 export class HostIndexUpkeep {
     private readonly rebuild: EmbedderRebuild;
+    private refusedFingerprint: string | undefined;
     /** What this session changed since its last save: the card, or undefined for a removed one. */
     private readonly unsaved = new Map<string, IndexDoc | undefined>();
     /** When the last save failed; undefined once one succeeds. */
@@ -72,6 +74,7 @@ export class HostIndexUpkeep {
     constructor(private readonly o: HostIndexOptions, private readonly host: UpkeepHost) {
         const { live, gate } = host;
         this.rebuild = new EmbedderRebuild({
+            chain: indexChain(o.embeddingHost),
             rootId: o.rootId, onError: host.report,
             ...(o.files ? { files: o.files } : {}), ...(o.path ? { path: o.path } : {}), ...(o.notice ? { notice: o.notice } : {}),
             host: {
@@ -81,7 +84,10 @@ export class HostIndexUpkeep {
                 exclusive: (work) => host.exclusive(work),
                 takeIn: async () => { if (await host.store.changedOnDisk(createTimeBudget())) await this.takeIn(); },
                 swap: async (next) => {
-                    await gate.write(async () => { live.index = next; });
+                    await gate.write(async () => {
+                        takeTerms(next, live.index);
+                        live.index = next;
+                    });
                     live.churn = 0;
                     live.unembedded = false;
                 },
@@ -92,6 +98,14 @@ export class HostIndexUpkeep {
 
     async warmEmbedder(): Promise<EmbedderPort | undefined> {
         const warm = await this.o.embedder?.().catch(() => undefined);
+        if (warm && !acceptsPort(warm, this.o.embeddingHost)) {
+            if (this.refusedFingerprint !== warm.fingerprint) {
+                this.refusedFingerprint = warm.fingerprint;
+                this.host.report(new Error(`Incompatible embedding revision for this host: ${warm.fingerprint}`));
+            }
+            return undefined;
+        }
+        this.refusedFingerprint = undefined;
         return warm && withEmbedDeadline(warm, this.o.embedDeadlineMs);
     }
 
@@ -163,6 +177,7 @@ export class HostIndexUpkeep {
             // the rebuild lands. Loaded before the gate: no write can come in between (the exclusive section).
             const rebound = await loadInSlices(await serializeInSlices(live.index!, budget), embedder, budget);
             await gate.write(async () => {
+                takeTerms(rebound, live.index);
                 live.index = rebound;
                 live.bound = embedder?.fingerprint;
             });
@@ -226,6 +241,7 @@ export class HostIndexUpkeep {
         await recordStoredSignatures(records, theirs, upsertBudget(this.o.pause));
         store.follow(read);
         await gate.write(async () => {
+            takeTerms(theirs, live.index);
             live.index = theirs;
             live.bound = embedder?.fingerprint;
         });

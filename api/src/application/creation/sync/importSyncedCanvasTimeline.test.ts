@@ -1,3 +1,4 @@
+import { canvasTimelineRecordId } from '@builderforce/local-first';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
 import { ctx, dbOf, event, mapping, stores } from '../../sync/importers/__fixtures__/importerHarness';
@@ -18,7 +19,7 @@ const payload = (extra: Record<string, unknown> = {}) => ({
   createdAt: '2026-01-01T00:00:00.000Z', ...extra,
 });
 const op = (operation: 'create' | 'update' | 'delete', body: unknown = payload()) =>
-  event({ entityType: 'canvas-timeline', operation, payload: body, baseVersion: operation === 'create' ? undefined : 1 });
+  event({ clientEntityId: canvasTimelineRecordId(BOARD, 'm-1'), entityType: 'canvas-timeline', operation, payload: body, baseVersion: operation === 'create' ? undefined : 1 });
 const run = (e: ReturnType<typeof event>, found: ReturnType<typeof mapping> | null = null) =>
   importSyncedCanvasTimeline(e, ctx(), stores(found), dbOf());
 
@@ -29,6 +30,12 @@ beforeEach(() => {
 });
 
 describe('importSyncedCanvasTimeline', () => {
+  it('regression: a message uses the client record id for its board', async () => {
+    const result = await run({ ...op('create'), clientEntityId: canvasTimelineRecordId(BOARD, 'm-2') });
+    expect(result).toEqual({ status: 'rejected', detail: 'canvas_timeline_invalid' });
+    expect(seams.append).not.toHaveBeenCalled();
+  });
+
   it('appends the message through the transcript writer, attributed to the caller, metadata whitelisted', async () => {
     expect(await run(op('create'))).toMatchObject({ status: 'applied', serverId: '31', serverVersion: 1 });
     expect(seams.append).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
@@ -64,7 +71,7 @@ describe('importSyncedCanvasTimeline', () => {
 
   it('answers a replay from its mapping, and a different body under the same id as a conflict', async () => {
     const same = { boardId: BOARD, clientMessageId: 'm-1', role: 'user', body: 'hello' };
-    const mapped = mapping({ serverId: '31', payloadHash: hashSyncPayload(same) });
+    const mapped = mapping({ serverId: '31', payload: same, payloadHash: hashSyncPayload(same) });
     expect(await run(op('create'), mapped)).toMatchObject({ status: 'applied', serverId: '31' });
     expect(await run(op('create', payload({ body: 'else' })), mapped)).toMatchObject({ status: 'conflict' });
     expect(seams.append).not.toHaveBeenCalled();

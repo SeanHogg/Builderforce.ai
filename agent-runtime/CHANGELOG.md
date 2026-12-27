@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026.10.32
+
+- Local search keeps the previous database when rebuilding a Bonsai or custom model index. Keyword search remains available while the engine loads.
+
+## 2026.10.31
+
+- Reindexing reports progress even if another sync was already running. A full reindex request waits for that sync to finish.
+- Knowledge search tracks a custom GGUF separately. Reload the host after replacing a loaded file.
+
+## 2026.10.30
+
+- Memory search keeps a database per embedding provider and model. The first local default keeps the original filename. A new default can start from a consistent copy of its predecessor without replacing an existing database.
+
 ## 2026.10.27 — BREAKING (memory tool contract)
 
 ### BREAKING — one memory tool contract everywhere (MEM-G117)

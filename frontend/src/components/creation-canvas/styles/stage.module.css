@@ -55,6 +55,8 @@
 .presentExit { color:var(--canvas-muted)!important; font-size:10px!important; }
 
 .selectionToolbar { position:absolute; z-index:13; top:14px; left:calc(50% + (var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px)) / 2); transform:translateX(-50%); display:flex; align-items:center; gap:4px; padding:5px; border:1px solid var(--canvas-line); border-radius:var(--radius-lg); background:rgba(255,255,255,.98); box-shadow:0 9px 28px rgba(60,48,36,.13); }
+/* In the World's side panel (`BoardPanelFrame`) the frame is the board's own box, already clear of the header and the Brain. */
+[data-in-panel] .selectionToolbar { top:8px; left:50%; max-width:calc(100% - 16px); box-sizing:border-box; overflow-x:auto; }
 .selectionToolbar span { padding:0 7px; color:var(--canvas-muted); font-size:10px; white-space:nowrap; }
 .selectionToolbar button { border:0; border-radius:var(--radius-sm); padding:6px 8px; background:transparent; color:var(--canvas-ink); font:600 10px var(--font-sans); cursor:pointer; }
 .selectionToolbar button:hover { background:var(--canvas-panel-muted); }.selectionToolbar button:disabled { opacity:.4; cursor:not-allowed; }

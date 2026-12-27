@@ -265,6 +265,14 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
   router.post('/token', async (c) => {
     const body = await parseBody(c, ApiKeyTokenBody);
     const result = await authService.login(body.apiKey, body.tenantId);
+    // A token that was never recorded cannot be revoked, and is refused as if it had been.
+    await persistWebSessionToken(db, result.token, {
+      userId: result.userId,
+      tenantId: body.tenantId,
+      tokenType: 'tenant',
+      userAgent: getUserAgent(c),
+      ipAddress: getClientIp(c),
+    });
     return c.json({ token: result.token, expiresIn: result.expiresIn });
   });
 

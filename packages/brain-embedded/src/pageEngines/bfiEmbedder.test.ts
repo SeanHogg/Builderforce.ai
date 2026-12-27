@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { cpuRetryIsOurs } from './bfiCpuRetry';
 import type { BfiModule } from './bfiEngine';
 import { BFI_EMBED_BATCH, createBfiEmbedder, parseEmbeddings, type BfiEmbedEngine } from './bfiEmbedder';
+import { bfiError } from './bfiErrors';
 import type { HfModelStore } from './hfModelStore';
 
 /**
@@ -40,8 +42,9 @@ function fakeBfi(embed?: BfiEmbedEngine['embed']) {
     dispose: vi.fn(),
   };
   const create = vi.fn(async () => instance);
-  const module = { BfiEngine: { create, support: vi.fn(), contextFor: vi.fn() } } as unknown as BfiModule;
-  return { module, instance, create };
+  const support = vi.fn<() => Promise<object>>(async () => ({}));
+  const module = { BfiEngine: { create, support, contextFor: vi.fn() } } as unknown as BfiModule;
+  return { module, instance, create, support };
 }
 
 const answer: NonNullable<BfiEmbedEngine['embed']> = async (json) => response((JSON.parse(json) as { input: string[] }).input.length);
@@ -66,9 +69,10 @@ describe('createBfiEmbedder', () => {
   });
 
   it('reports the width and the recipe the ENGINE returned', async () => {
-    const { module } = fakeBfi(async (json) => response((JSON.parse(json) as { input: string[] }).input.length, 5, 'r7'));
+    const { module, support } = fakeBfi(async (json) => response((JSON.parse(json) as { input: string[] }).input.length, 5, 'r4'));
+    support.mockResolvedValue({ embedding: { revision: 'r4', pooling: 'last-token', normalised: true } });
     const out = await createBfiEmbedder({ loadBfi: async () => module, store: fakeStore([REF]), model: MODEL }).embed(['a']);
-    expect(out).toMatchObject({ dimensions: 5, pooling: 'last-token', normalised: true, revision: 'r7' });
+    expect(out).toMatchObject({ dimensions: 5, pooling: 'last-token', normalised: true, revision: 'r4' });
     expect(out.vectors[0]).toBeInstanceOf(Float32Array);
     expect(out.vectors[0]).toHaveLength(5);
   });
@@ -136,6 +140,22 @@ describe('createBfiEmbedder', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it('regression: a file the engine does not embed with is a 422 by its code, without a GPU retry within the request', async () => {
+    const refused = new Error('embedding_refused: this file states no pooling: see the docs');
+    expect(bfiError(refused)).toMatchObject({ status: 422, code: 'embedding_refused', message: refused.message });
+    for (const asked of ['auto', 'webgpu', 'cpu'] as const) expect(cpuRetryIsOurs(refused, asked, { supported: true, f16: false, maxBufferBytes: 1 }), asked).toBe(false);
+
+    const { module, instance, create } = fakeBfi(async () => Promise.reject(refused));
+    const embedder = createBfiEmbedder({ loadBfi: async () => module, store: fakeStore([REF]), model: MODEL });
+    await expect(embedder.embed(['a'])).rejects.toBe(refused);
+    expect(create.mock.calls).toHaveLength(1);
+    expect(instance.load).toHaveBeenCalledTimes(1);
+    // A later call opens the file again so a replacement can be used.
+    await expect(embedder.embed(['a'])).rejects.toBe(refused);
+    expect(create.mock.calls).toHaveLength(2);
+    expect(instance.load).toHaveBeenCalledTimes(2);
   });
 
   it('runs one call at a time', async () => {

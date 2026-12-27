@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 /**
  * Learned Model Routing (PRD 13, §4.1/§5.3) — the routing-table KV blob.
  *
@@ -120,12 +120,8 @@ export async function roleRoutingStats(
   args: { tenantId: number; projectId?: number | null; role: ModelRole; arcStage?: ArcStage },
 ): Promise<ActionModelStat[] | undefined> {
   if (!learnedRoutingEnabled(env) || !roleUsesLearnedRanking(args.role, args.arcStage)) return undefined;
-  try {
-    return await finestScopeStats(env, db, scopeLadder(args.tenantId, args.projectId), (t) => t.byRole?.[args.role]);
-  } catch (error) {
-    reportCaughtError(error, { source: 'application/llm/routingTable.ts', operation: 'roleRoutingStats' });
-    return undefined;
-  }
+  return finestScopeStats(env, db, scopeLadder(args.tenantId, args.projectId), (t) => t.byRole?.[args.role])
+    .catch(reportedFallback(undefined, { source: 'application/llm/routingTable.ts', operation: 'roleRoutingStats', level: 'error' }));
 }
 
 /** Apply `fold` to every scope blob one observation touches (project → tenant → global), each on its own. */

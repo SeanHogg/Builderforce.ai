@@ -17,6 +17,7 @@ import { buildCandidateChain } from './candidateChain';
 import { applyExcludedModels } from './requestFit';
 import type { ChatCompletionRequest, ProxyResult } from './proxyTypes';
 import type { ProxyRuntime } from './proxyConfig';
+import type { RoutePlan } from './proxyRoutePlan';
 
 /**
  * How many models the last-chance probe may try when EVERY candidate is cooled.
@@ -30,17 +31,12 @@ import type { ProxyRuntime } from './proxyConfig';
  */
 const ALL_COOLED_PROBE_LIMIT = 3;
 
-interface EmptyChainContext {
+interface EmptyChainContext extends Pick<RoutePlan, 'seed' | 'seedHead' | 'pinnedHint' | 'cooledSet' | 'cooledVendors'> {
   body: ChatCompletionRequest;
   requestHeaders?: Record<string, string>;
   signal?: AbortSignal;
   traceId: string;
   startedAt: number;
-  seed: readonly string[];
-  seedHead: readonly string[];
-  pinnedHint: string | undefined;
-  cooledSet: Set<string>;
-  cooledVendors: Set<VendorId>;
   cacheKey: string | null;
   /** PRD 51 D3: the first-account gate applies — the probe may try ONE account, never a cascade. */
   byoNoRotation?: boolean;
