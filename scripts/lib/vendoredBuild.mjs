@@ -13,7 +13,6 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 import { NOTICES, vendoredNotices } from './bfiNotices.mjs';
 import { foldLineEndings, textSha256 } from './textHash.mjs';
 
@@ -221,66 +220,16 @@ export function vendorNotices({ vendorDir, license, notices }) {
   };
 }
 
-const OLD_NOTICES = {
-  LICENSE: '15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8',
-  [NOTICES]: '2f7771478ea2dd39d126cbadfab785e6e7fc4648ecbd2f5bce53c57b6db35d16',
-};
-const NODE_RUN_COMMIT = '2b4378558bff0265ce2ca205af8513d70fd26ca0';
-
-/**
- * TEMPORARY, OWN-G037: the builds vendored before CI added the standard library notices. Their notices have no marked
- * section and are older than the sibling's, and `--check` accepts that for exactly these binaries with exactly these
- * notices: each entry is what SOURCE.json records, word for word. `run` is the CI run an addon is byte-identical to. The
- * win32-x64 addon and the wasm have none: they were built locally, so their origin has no CI run and only their hash
- * names them.
- * The next vendoring records its run: `--check` and vendoredBuild.test.mjs then fail until the package's entry is deleted.
- */
-export const BEFORE_STD_NOTICES = {
-  'bfi-node': {
-    commit: '31c465b15065f2d049bc2220493f0dc1711b6dcf',
-    files: {
-      'index.js': 'c4aafadf908067dccb8da029603032c396f1d08cb1e7ded51c961f8c117d7484',
-      'index.d.ts': '0f2bacab39c6936d59720b97369845ea087d65fb138a4182b8c351c51dc8885e',
-    },
-    notices: OLD_NOTICES,
-    platforms: {
-      'darwin-arm64': { commit: NODE_RUN_COMMIT, run: 40118382379, sha256: 'a138628a8022aaa8e4cc120ee6fc1ba0d80678b0ac68350ef9b3a633c2142a2f' },
-      'darwin-x64': { commit: NODE_RUN_COMMIT, run: 40118382379, sha256: '7eb40ff43965e37b10845f42b151b354e64695f459d542d2c481c516d290b763' },
-      'linux-x64': { commit: NODE_RUN_COMMIT, run: 40118382379, sha256: 'bc7b6908328f64bb2d191e5b612aeee817d7e61e417396a7a0b9e1a7e61a2345' },
-      'win32-x64': { commit: '31c465b15065f2d049bc2220493f0dc1711b6dcf', sha256: 'a0208f22a297e710690a1a293e1e22f0b9292bf959869fef7030b3578c2d36af' },
-    },
-  },
-  'bfi-web': {
-    commit: 'e88f94a4ad9047a6377c5d6a503280b5297db0e2',
-    threadsCommit: 'e88f94a4ad9047a6377c5d6a503280b5297db0e2',
-    files: {
-      'bfi_web.js': 'e66c815d36de3edb65e23be61733c1567d9f8d9830425e91be2735c6e42f0508',
-      'bfi_web.d.ts': 'df6a19ef9d2a7d3dc67daedc3755deaad5aac449c52a14b68c63fa731f6255e6',
-      'bfi_web_bg.wasm': 'cc6200f3210d37462ae881081238fa8943f78152fccaa50141d911ebdf7934cd',
-      'threads/bfi_web.d.ts': '52b634d7e1a0afb2b5a30e37c9cb0ac94d1f8c72ffcdefbfe612cf41d3912ecd',
-      'threads/bfi_web.js': '7643da45980e1f5a1686bf5fd75a080c4db0c4b9424c970fec2e990b793d42f0',
-      'threads/bfi_web_bg.wasm': '2d20dde0dbea4e6f7ce78cf3d379acd93d62fd0b7386bf5d593be95ed6428209',
-      'threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.js': 'ea9b3e16cef0500d99d5aed177f72e7dc84762e78fa915c628f7aa460cd26ea0',
-      'threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.no-bundler.js': '91c38c810291e74887036a1eb1a0d599c3af5cb2cb28b62e396e27e661e21228',
-    },
-    notices: OLD_NOTICES,
-  },
-};
-
-/** Whether `record` is exactly the build that `entry` accepts: every part that `entry` names is equal, and it has no run of its own. */
-export const isExcepted = (record, entry) => Boolean(entry) && !('run' in record) && Object.keys(entry).every((key) => isDeepStrictEqual(record[key], entry[key]));
-
 /**
  * `--check`: problems with the vendored notices. Every file has its recorded hash and its marked section the hash of
  * the section the run made; what is around the section is compared with the sibling checkout, when there is one.
  *
  * @param {object} options
- * @param {string} options.name       The package (`bfi-node`), which picks the entry of `exceptions`.
  * @param {string} options.vendorDir
  * @param {object} options.record     SOURCE.json.
  * @param {{ committed: (name: string) => string | null }} options.source
  */
-export function noticeProblems({ name, vendorDir, record, source }, exceptions = BEFORE_STD_NOTICES) {
+export function noticeProblems({ vendorDir, record, source }) {
   const recorded = record.notices ?? {};
   const present = vendoredNotices(vendorDir);
   const problems = diffAgainst(vendorDir, recorded, [...new Set(['LICENSE', ...(present.length ? present : [NOTICES]), ...Object.keys(recorded)])]);
@@ -290,10 +239,7 @@ export function noticeProblems({ name, vendorDir, record, source }, exceptions =
   };
   if (existsSync(join(vendorDir, 'LICENSE'))) compare('LICENSE', readFileSync(join(vendorDir, 'LICENSE'), 'utf8'), upstream('LICENSE'));
 
-  const entry = exceptions[name];
-  if (isExcepted(record, entry)) return problems;
-  if (entry) problems.push(`SOURCE.json is no longer the build that BEFORE_STD_NOTICES accepts: delete its ${name} entry in scripts/lib/vendoredBuild.mjs (OWN-G037)`);
-  if (!Number.isInteger(record.run)) problems.push('SOURCE.json records no CI run');
+  if (!Number.isSafeInteger(record.run) || record.run <= 0) problems.push('SOURCE.json records no CI run');
   for (const file of present) {
     try {
       const { rest, section } = splitStd(readFileSync(join(vendorDir, file), 'utf8'));
@@ -315,8 +261,7 @@ export function requireStamp(name, stamp, { run, commit }) {
 }
 
 /** `--check`: the addons of a SOURCE.json that are not from the run and commit of its JS face. */
-export function mixedBuildProblems(record, exception = BEFORE_STD_NOTICES['bfi-node']) {
-  if (isExcepted(record, exception)) return [];
+export function mixedBuildProblems(record) {
   return Object.entries(record.platforms ?? {})
     .filter(([, build]) => build.commit !== record.commit || build.run !== record.run)
     .map(([platform, build]) => `the ${platform} addon is from run ${build.run} (${build.commit}), but index.js is from run ${record.run} (${record.commit}): vendor both from one run`);

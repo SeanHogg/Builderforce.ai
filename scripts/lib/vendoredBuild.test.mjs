@@ -2,13 +2,11 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { NOTICES } from './bfiNotices.mjs';
-import { artifactKeys, BEFORE_STD_NOTICES, isExcepted, mixedBuildProblems, noticeProblems, replaceVendored, requireStamp, runNotices, splitStd, STD_BEGIN, STD_END, vendorNotices, withCiRun } from './vendoredBuild.mjs';
+import { artifactKeys, mixedBuildProblems, noticeProblems, replaceVendored, requireStamp, runNotices, splitStd, STD_BEGIN, STD_END, vendorNotices, withCiRun } from './vendoredBuild.mjs';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const COMMIT = 'a'.repeat(40);
 /** A notices file as a build makes it: the committed text, then the marked section of its toolchain. */
 const built = (section, rest = 'ggml\ncrates\n') => `${rest}\n\n${STD_BEGIN}\n${section}\n${STD_END}\n`;
@@ -43,7 +41,7 @@ function withVendored({ notices = { [NOTICES]: built('std') }, committed = 'ggml
   withDir((vendorDir) => {
     const record = { run: 7, commit: COMMIT, ...vendorNotices({ vendorDir, license: 'MIT\n', notices }) };
     const source = { committed: (name) => (committed === null ? null : name === 'LICENSE' ? 'MIT\n' : committed) };
-    const check = (over = {}) => noticeProblems({ name: 'p', vendorDir, record: { ...record, ...over }, source }, {}).join('\n');
+    const check = (over = {}) => noticeProblems({ vendorDir, record: { ...record, ...over }, source }).join('\n');
     use({ vendorDir, record, source, check });
   });
 }
@@ -148,7 +146,7 @@ test('regression: a changed standard library section fails, also when its file h
 
 test('--check: an edited or missing file, an unrecorded one and a record without its run', () => {
   withVendored({}, ({ vendorDir, check }) => {
-    assert.match(check({ run: undefined }), /SOURCE\.json records no CI run/);
+    for (const run of [undefined, 0, -1, 1.5, '7', Number.MAX_SAFE_INTEGER + 1]) assert.match(check({ run }), /SOURCE\.json records no CI run/);
     writeFileSync(join(vendorDir, `${NOTICES}.linux-x64`), built('std'));
     assert.match(check(), /THIRD_PARTY_NOTICES\.linux-x64: not recorded/);
     writeFileSync(join(vendorDir, 'LICENSE'), 'edited');
@@ -169,41 +167,59 @@ test('vendorNotices: replaces the files of an earlier vendoring, with LF endings
   });
 });
 
-/** The committed SOURCE.json of a vendored package. */
-const recordOf = (name) => JSON.parse(readFileSync(join(repoRoot, 'packages', name, 'SOURCE.json'), 'utf8'));
+// Exact fields of the two historical records. A different hash would never have exercised the old bypass.
+const OLD_NOTICES = {
+  LICENSE: '15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8',
+  [NOTICES]: '2f7771478ea2dd39d126cbadfab785e6e7fc4648ecbd2f5bce53c57b6db35d16',
+};
+const NODE_RUN_COMMIT = '2b4378558bff0265ce2ca205af8513d70fd26ca0';
 
-test('regression: OWN-G037, the exception for the builds before the section ends with the next vendoring', () => {
-  // Fails when a package was vendored again and its entry in BEFORE_STD_NOTICES is still there: delete the entry.
-  for (const [name, entry] of Object.entries(BEFORE_STD_NOTICES)) {
-    assert.ok(isExcepted(recordOf(name), entry), `packages/${name} is no longer the excepted build: delete ${name} from BEFORE_STD_NOTICES`);
-  }
-});
+const legacyRecords = {
+  'bfi-node': {
+    commit: '31c465b15065f2d049bc2220493f0dc1711b6dcf',
+    files: {
+      'index.js': 'c4aafadf908067dccb8da029603032c396f1d08cb1e7ded51c961f8c117d7484',
+      'index.d.ts': '0f2bacab39c6936d59720b97369845ea087d65fb138a4182b8c351c51dc8885e',
+    },
+    notices: OLD_NOTICES,
+    platforms: {
+      'darwin-arm64': { commit: NODE_RUN_COMMIT, run: 40118382379, sha256: 'a138628a8022aaa8e4cc120ee6fc1ba0d80678b0ac68350ef9b3a633c2142a2f' },
+      'darwin-x64': { commit: NODE_RUN_COMMIT, run: 40118382379, sha256: '7eb40ff43965e37b10845f42b151b354e64695f459d542d2c481c516d290b763' },
+      'linux-x64': { commit: NODE_RUN_COMMIT, run: 40118382379, sha256: 'bc7b6908328f64bb2d191e5b612aeee817d7e61e417396a7a0b9e1a7e61a2345' },
+      'win32-x64': { commit: '31c465b15065f2d049bc2220493f0dc1711b6dcf', sha256: 'a0208f22a297e710690a1a293e1e22f0b9292bf959869fef7030b3578c2d36af' },
+    },
+  },
+  'bfi-web': {
+    commit: 'e88f94a4ad9047a6377c5d6a503280b5297db0e2',
+    threadsCommit: 'e88f94a4ad9047a6377c5d6a503280b5297db0e2',
+    files: {
+      'bfi_web.js': 'e66c815d36de3edb65e23be61733c1567d9f8d9830425e91be2735c6e42f0508',
+      'bfi_web.d.ts': 'df6a19ef9d2a7d3dc67daedc3755deaad5aac449c52a14b68c63fa731f6255e6',
+      'bfi_web_bg.wasm': 'cc6200f3210d37462ae881081238fa8943f78152fccaa50141d911ebdf7934cd',
+      'threads/bfi_web.d.ts': '52b634d7e1a0afb2b5a30e37c9cb0ac94d1f8c72ffcdefbfe612cf41d3912ecd',
+      'threads/bfi_web.js': '7643da45980e1f5a1686bf5fd75a080c4db0c4b9424c970fec2e990b793d42f0',
+      'threads/bfi_web_bg.wasm': '2d20dde0dbea4e6f7ce78cf3d379acd93d62fd0b7386bf5d593be95ed6428209',
+      'threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.js': 'ea9b3e16cef0500d99d5aed177f72e7dc84762e78fa915c628f7aa460cd26ea0',
+      'threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.no-bundler.js': '91c38c810291e74887036a1eb1a0d599c3af5cb2cb28b62e396e27e661e21228',
+    },
+    notices: OLD_NOTICES,
+  },
+};
 
-const OLD = { commit: 'c', files: { 'index.js': 'i' }, notices: { [NOTICES]: 'n' }, platforms: { x: { commit: 'c', run: 5, sha256: 'x5' }, y: { commit: 'c', sha256: 'y0' } } };
-const oldRecord = (over = {}) => ({ version: '1', ...structuredClone(OLD), ...over });
-
-test('regression: the exception covers one exact build, every file and commit of it, never "no section"', () => {
-  // regression: only the binaries and the notices were pinned, so another index.js or commit was still accepted.
-  assert.equal(isExcepted(oldRecord(), OLD), true);
-  const { x, y } = OLD.platforms;
-  const others = {
-    'another commit': oldRecord({ commit: 'd' }),
-    'another index.js': oldRecord({ files: { 'index.js': 'j' } }),
-    'one more file': oldRecord({ files: { ...OLD.files, 'index.d.ts': 'd' } }),
-    'another run': oldRecord({ platforms: { x: { ...x, run: 6 }, y } }),
-    'another binary': oldRecord({ platforms: { x, y: { ...y, sha256: 'y1' } } }),
-    'one more binary': oldRecord({ platforms: { x, y, z: { sha256: 'z' } } }),
-    'other notices': oldRecord({ notices: { [NOTICES]: 'm' } }),
-    'a vendored run': oldRecord({ run: 5 }),
-  };
-  for (const [name, record] of Object.entries(others)) assert.equal(isExcepted(record, OLD), false, name);
-  assert.equal(isExcepted(oldRecord(), undefined), false);
-  for (const [name, entry] of Object.entries(BEFORE_STD_NOTICES)) {
-    const record = recordOf(name);
-    for (const file of Object.keys(record.files)) assert.equal(isExcepted({ ...record, files: { ...record.files, [file]: 'edited' } }, entry), false, file);
-    assert.equal(isExcepted({ ...record, commit: COMMIT }, entry), false, `${name}: another commit`);
-  }
-});
+for (const [name, record] of Object.entries(legacyRecords)) {
+  test(`regression: OWN-G037 rejects the original ${name} record without run or standard library notices`, () => {
+    withDir((vendorDir) => {
+      writeFileSync(join(vendorDir, 'LICENSE'), 'MIT\n');
+      writeFileSync(join(vendorDir, NOTICES), 'ggml\ncrates\n');
+      const source = { committed: () => null };
+      const problems = noticeProblems({ name, vendorDir, record, source }).join('\n');
+      // Neither a mismatched file hash nor an absent sibling checkout can stand in for these checks.
+      assert.match(problems, /SOURCE\.json records no CI run/);
+      assert.match(problems, /THIRD_PARTY_NOTICES: needs one begin and one end marker/);
+      if (name === 'bfi-node') assert.match(mixedBuildProblems(record).join('\n'), /linux-x64 addon is from run 40118382379/);
+    });
+  });
+}
 
 /** A package `pkg` with two files and a generated file beside it; `use` gets their paths and a reader of all of them. */
 function withPackage(use) {
@@ -275,13 +291,5 @@ test('regression: the folder of an interrupted vendoring is named and kept, and 
     assert.deepEqual(contents(), ['old', 'old', 'old']);
     assert.deepEqual(readdirSync(dir).sort(), ['.vendoring-Ab12', 'limits.ts', 'pkg']);
     assert.ok(existsSync(join(left, 'old')));
-  });
-});
-
-test('regression: --check fails while an exception outlives its build', () => {
-  withVendored({}, ({ vendorDir, record, source }) => {
-    const problems = noticeProblems({ name: 'p', vendorDir, record, source }, { p: OLD });
-    assert.equal(problems.length, 1);
-    assert.match(problems[0], /delete its p entry .*OWN-G037/);
   });
 });
