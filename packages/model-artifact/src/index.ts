@@ -20,6 +20,7 @@ export {
 } from './formats.js';
 export {
   LOADABLE_GGUF_ARCHITECTURES,
+  LEGACY_GGUF_ARCHITECTURES,
   MODEL_ARCHITECTURE_UNSUPPORTED,
   isLoadableArchitecture,
   localEngineRefusal,

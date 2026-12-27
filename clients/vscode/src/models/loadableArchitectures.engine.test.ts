@@ -2,10 +2,8 @@
  * `LOADABLE_GGUF_ARCHITECTURES` against the REAL vendored engine (`packages/bfi-node`), asked with
  * the `support()` call the extension host makes. It fails when the list and the engine disagree.
  *
- * It never passes without having compared. SKIPPED, with the reason printed: no addon is vendored for
- * this platform; the addon does not load on a developer's machine; the engine lists no families yet.
- * FAILED: in CI, an addon that is there and does not load or throws from `support()`.
- * `packages/bfi-web` (the wasm) needs a browser and is not asked here.
+ * CI must load the addon and compare both backend lists. A developer without a working
+ * addon may skip, but a loaded addon must always report its supported families.
  */
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -13,9 +11,6 @@ import * as path from "node:path";
 import { expect, it } from "vitest";
 import { LOADABLE_GGUF_ARCHITECTURES } from "@builderforce/model-artifact";
 import { addonFileName, loadBfiNode, type BfiSupport } from "@seanhogg/bfi-node";
-
-/** `architectures` is newer than the vendored `index.d.ts`. */
-type Backend = { supported: boolean; architectures?: readonly string[] };
 
 const addon = path.join(path.dirname(createRequire(import.meta.url).resolve("@seanhogg/bfi-node")), addonFileName());
 
@@ -25,7 +20,11 @@ async function askEngine(
   inCi = !!process.env["CI"],
   ask: (path: string) => Promise<BfiSupport> = (path) => loadBfiNode(path).BfiEngine.support(),
 ): Promise<BfiSupport | string> {
-  if (!existsSync(file)) return `no vendored addon for this platform (${addonFileName()})`;
+  if (!existsSync(file)) {
+    const reason = `no vendored addon for this platform (${addonFileName()})`;
+    if (inCi) throw new Error(reason);
+    return reason;
+  }
   try {
     return await ask(file);
   } catch (error) {
@@ -34,29 +33,28 @@ async function askEngine(
   }
 }
 
-it("regression: in CI an addon that is there but does not answer fails; a missing one, or a developer's machine, is a reason to skip", async () => {
+it("regression: missing or broken addons fail CI and explain local skips", async () => {
   const broken = async (): Promise<BfiSupport> => { throw new Error("bad image"); };
   const present = import.meta.filename;
   await expect(askEngine(present, true, broken)).rejects.toThrow("does not answer support()");
   expect(await askEngine(present, false, broken)).toContain("bad image");
-  expect(await askEngine(`${present}.absent`, true, broken)).toContain("no vendored addon");
+  await expect(askEngine(`${present}.absent`, true, broken)).rejects.toThrow("no vendored addon");
+  expect(await askEngine(`${present}.absent`, false, broken)).toContain("no vendored addon");
 });
 
-it("the shared list is exactly what the vendored engine reports it loads", async (ctx) => {
+it("the vendored addon reports the shared CPU families and only Qwen3 on supported WebGPU", async (ctx) => {
   const notCompared = (reason: string): never => {
+    if (process.env["CI"]) throw new Error(reason);
     console.warn(`[loadable architectures] NOT COMPARED: ${reason}`);
     return ctx.skip(`NOT COMPARED: ${reason}`);
   };
   const support = await askEngine();
   if (typeof support === "string") return notCompared(support);
 
-  const backends: Record<string, Backend> = support.backends;
-  const usable = Object.entries(backends).filter(([, backend]) => backend.supported);
-  // TEMPORARY: the vendored addon predates `architectures`. Once packages/bfi-node is re-vendored with an
-  // engine that reports it, a missing list must FAIL: delete this skip, and the comparison below does it.
-  if (!usable.some(([, backend]) => backend.architectures)) {
-    return notCompared("the vendored build does not report support().backends.*.architectures yet; re-vendor packages/bfi-node");
-  }
-  const expected = [...LOADABLE_GGUF_ARCHITECTURES].sort();
-  for (const [name, { architectures }] of usable) expect([...(architectures ?? [])].sort(), name).toEqual(expected);
+  const { cpu, webgpu } = support.backends;
+  expect(cpu.supported).toBe(true);
+  expect(Array.isArray(cpu.architectures)).toBe(true);
+  expect([...cpu.architectures].sort()).toEqual([...LOADABLE_GGUF_ARCHITECTURES].sort());
+  expect(webgpu.supported).toBe(support.supported);
+  expect(webgpu.architectures).toEqual(webgpu.supported ? ["qwen3"] : []);
 }, 60_000);
