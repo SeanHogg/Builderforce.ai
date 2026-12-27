@@ -67,7 +67,7 @@
     "@seanhogg/builderforce-brain-embedded": "workspace:*",
     "@seanhogg/builderforce-brain-ui": "workspace:*",
     "@seanhogg/builderforce-embedded": "workspace:*",
-    "@seanhogg/builderforce-insights": "^2026.11.30",
+    "@seanhogg/builderforce-insights": "^2026.11.32",
     "@seanhogg/builderforce-mcp": "workspace:*",
     "@seanhogg/builderforce-memory": "^2026.10.114",
     "@seanhogg/builderforce-memory-engine": "^2026.10.68",
