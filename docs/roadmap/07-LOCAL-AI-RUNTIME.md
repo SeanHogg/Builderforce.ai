@@ -258,25 +258,34 @@ source: user-2026-12-22
 dependencies: []
 objective: Make bfi's native CPU decode and prefill competitive with ik_llama.cpp by porting its techniques (not its code) into builderforce-inference.
 acceptance:
-  - A quiet-machine re-run of the three-engine comparison (bfi, llama.cpp b13628, ik_llama.cpp 4b410dc), pp512 and tg128 on Qwen3-0.6B Q4_K_M, Q8_0 and Bonsai-1.7B Q1_0, plus the physical-core thread default and spec-decode on Qwen3-4B. Every run so far was on a machine loaded at 8–100 % by other sessions.
-  - Decode parity confirmed on that quiet machine. In loaded interleaved rounds, bfi's tg128 median is at or above both engines on all three models (Q4_K_M 18.5, Q8_0 12.2, Bonsai 11.1 tok/s), but the references ran far below their own quiet baselines.
-  - Prefill (pp512) reaches parity with ik_llama.cpp. Q4_K_M is at about 86 % of llama.cpp and 96 % of ik; Q8_0 matches llama.cpp but is about 54 % of ik. The remaining gap is mostly outside the matmuls (attention, rope, norms, element-wise).
-  - A load-time row-interleaved repack is decided on measured data: the per-call repack is at most 17–27 % of a pp512 call (an upper bound under load). Isolate it on a quiet machine first.
-  - Q1_0 matmul at one token reaches K-quant bandwidth (about 3 GB/s today against about 19 GB/s for Q4_K). This is Bonsai's decode gap.
-  - KV cache follow-ups:
-    - q8_0 KV passes the greedy floor (5/20 today, as llama.cpp's q8_0 cache does); a per-head f32 scale or Q8_1-style sums may recover it.
-    - f16 KV gets an F16C widening path on x86.
-  - `Engine::masked` stops copying the logits once per token.
-  - In-model `attention_cached` at one token is no slower than 25dfd57. It is about 1.7 % slower in 16–18 of 45 rounds, inside the identical-code spread; the forward pass is not slower (24/45, median 0.996).
-  - The NEON `vmull` table (ARM without dotprod) is timed on hardware without dotprod. The CI ARM runner has dotprod, so only the sdot table was measured.
-  - A workload-level advantage over both engines is shown, or the claim is dropped. Today bfi does not have one: llama.cpp and ik_llama.cpp have prefix reuse and speculative decoding too, and are faster in absolute terms.
+  - Compare prompt reading and generation on the same quiet CPU with identical thread counts, exact prompt lengths and speculative decoding disabled. Measure speculative decoding separately on Qwen3 4B.
+  - Check the original December 23 kernel targets on current hardware, including Q1_0 bandwidth relative to Q4_K, repacking cost, single-token attention against 25dfd57, logits copying and ARM without dot-product instructions.
+  - Recheck the q8_0 KV cache against the greedy quality floor and measure f16 widening on x86.
+  - Require separate measurements on a real workload before drawing conclusions about end-to-end speed.
 evidence:
-  - Phases 1, 2 and 3 shipped; see DONE.md. The measurements are in builderforce-inference `docs/bench/cpu-kernels-phase3-2026-12-23.md`, `cpu-decode-2026-12-23.md` and `workload-agent-loop-2026-12-23.md`.
+  - The December 23 builds measured about 3 GB/s for Q1_0 against 19 GB/s for Q4_K and scored 5/20 with the q8_0 KV cache. See builderforce-inference docs/bench/cpu-kernels-phase3-2026-12-23.md, cpu-decode-2026-12-23.md and workload-agent-loop-2026-12-23.md.
+  - Run 52046840864 measured the December 26 release on x64 and ARM64. INF-G026 tracks the remaining checks.
 ```
 
 **Design.** Kernels are selected once per process into a table of function pointers per SIMD level (data, not branches). The scalar code stays the reference that every SIMD path is tested against. Speed claims are reported only as measured bench-kernel before → after numbers.
 
-**Next comparison.** Evaluate the combined CPU changes after the kernel checks. Compare bfi, llama.cpp and ik_llama.cpp in the same CI job, with speculative decoding off. Keep 512-token prompts for the 1.7B and 4B models. Report CPU, thread count, prompt reading and generation together. Require separate min–max ranges for a speed claim. Earlier measurements above describe the December 23 builds.
+#### CPU comparison for the December 26 release
+
+[Run 52046840864](https://github.com/SeanHogg/builderforce-inference/actions/runs/52046840864) compared bfi `194ced52`, official and source builds of llama.cpp b13628 and ik_llama.cpp `4b410dc` without speculative decoding. Each job retained all 210 main samples across six builds, five models and seven interleaved rounds. With `--pp 512`, bfi read **513 tokens** on every model. The references read **512**. [Run 52056710316](https://github.com/SeanHogg/builderforce-inference/actions/runs/52056710316) is pending for equal prompt lengths.
+
+Each cell gives bfi median tokens/s for **prompt reading / generation / fixed-token decode**. Generation includes greedy sampling. The last measure uses 128 fixed-token steps from an empty cache, matching the llama-bench method.
+
+| Model | Xeon 6975P-C, x64, 2 threads | Neoverse N2, ARM64, 4 threads |
+|---|---:|---:|
+| Qwen3 0.6B Q4_K_M | 554.44 / 65.14 / 65.77 | 463.31 / 107.75 / 107.16 |
+| Qwen3 0.6B Q8_0 | 623.97 / 49.69 / 49.64 | 472.90 / 97.11 / 96.70 |
+| Qwen3 1.7B Q4_K_M | 251.46 / 25.03 / 25.21 | 190.23 / 44.61 / 44.62 |
+| Qwen3 4B Q4_K_M | 103.50 / 11.26 / 11.28 | 74.00 / 20.19 / 20.19 |
+| Bonsai 1.7B Q1_0 | 332.99 / 51.32 / 51.53 | 200.65 / 45.75 / 45.97 |
+
+On the Xeon, Qwen3 0.6B Q8_0 fixed-token decode overlapped both llama.cpp builds. The ranges in tokens/s were 48.24–50.44 for bfi, 45.78–48.55 for the official build and 44.48–49.23 for the source build.
+
+In the separate 2,048-token setting on that Xeon, ik_llama.cpp read prompts faster on Qwen3 0.6B. For Q4_K_M its range was 338.9–345.1 tokens/s against bfi’s 311.4–319.6. For Q8_0 it was 379.5–386.0 against 328.4–346.5. The older bfi baseline `cd67a87` lacked `--metrics-json`, so only its length sweep is missing. The later CPU prefill and AVX2 Q1 decode experiments are separate from `194ced52`.
 
 ### AI-16 — Ship Synapse and bfi to users
 
