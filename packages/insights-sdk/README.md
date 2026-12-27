@@ -60,7 +60,7 @@ const quality = init({
 - The client sends batches of up to 20 events (`maxBatch`) or flushes after five seconds (`flushIntervalMs`). It retries transient failures with backoff and respects throttling. It attempts a final send on page hide using keepalive or a beacon. The queue is bounded and delivery can fail.
 - Call `await quality.flush()` before `quality.close()` when tearing down the client. Calling `init()` again replaces the previous client.
 - Reports can include the page URL, error text, stack frames and tags. Keep sensitive data out of these fields. For manual reports you can pass a sanitized `url` in the capture context.
-- **Framed pages** have preview reporting enabled by default. Console output, errors, failed resources and request failures can reach the parent frame as short diagnostic messages. Any site that frames your page could receive them. Use `framePreview: false` to opt out, independently of `autoCapture`. The separate `installCanvasPreviewReporter()` export enables preview reporting on its own.
+- **Framed pages** have preview reporting enabled by default. Any parent frame can receive console output, errors, failed resource URLs and the method and URL of every `fetch` call, including successful requests. Query strings can be visible. Use `framePreview: false` to opt out, independently of `autoCapture`. The separate `installCanvasPreviewReporter()` export enables preview reporting on its own.
 
 ## Report a server error
 
@@ -97,7 +97,7 @@ The browser downloads the loader first. The loader checks Do Not Track and Globa
 
 When the site requires consent, recording waits for `window.BFReplay.consent(true)`. Pass the visitor's decision after the loader has installed `window.BFReplay`. An immediate call after `startReplay()` can be too early. For example, when using the script tag below, apply a previously saved decision from its `load` handler. Forward later changes from your consent controls. Calling `consent(false)` stops an active recording and ends the visit. It does not delete data already sent. Replay consent controls only replay. Gate error capture and feedback separately.
 
-The recorder masks input values and excludes password and payment-card fields marked with `autocomplete="cc-*"`. Other page text may be recorded. Mark sensitive content before recording begins and check the result on a test page.
+The recorder masks input values. It blanks values in password inputs and fields whose `autocomplete` starts with `cc-`. The elements themselves and other page text may still appear. Mark sensitive content before recording begins and check the result on a test page.
 
 ```html
 <span data-bf-mask>Private account name</span>
@@ -108,7 +108,7 @@ The recorder masks input values and excludes password and payment-card fields ma
 
 ### What gets recorded
 
-The recorder sends activity summaries such as page views, clicks, scroll depth, errors and Web Vitals. Full recordings depend on sampling (`keepRate`) and triggers such as an error, frustration, a tag or a manual request. A rolling 60-second memory buffer can include activity before a trigger. Seeing activity without a full recording is expected.
+The recorder sends activity summaries such as page views, clicks, scroll depth, errors and Web Vitals. Full recordings depend on sampling (`keepRate`) and triggers such as an error, frustration, a tag or a manual request. Before a trigger, the recorder buffers up to two snapshot segments in memory. It requests snapshots at 60-second intervals, so a recording can include more than a minute of earlier activity. Seeing activity without a full recording is expected.
 
 Chunks are sent to `/api/replay-ingest/v1/chunks` every five seconds while visible and on page hide, with gzip when available. The recorder uses visitor and visit IDs (`bfr_visitor_id`, `bfr_visit_id` on external sites and `bf_visitor_id`, `bf_visit_id` on builderforce.ai). A visit rotates after 30 minutes of inactivity.
 
