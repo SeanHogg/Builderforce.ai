@@ -24,7 +24,7 @@ it('regression: rejects incomplete, mismatched and malformed retrieval reports a
 });
 
 it('regression: reassembles a split report and exports the bound comparison without registering an adapter', async () => {
-  const json = JSON.stringify({ ...result, device: 'a'.repeat(256) });
+  const json = JSON.stringify({ ...result, baseline: { ...result.baseline, latencyMs: 300.1234567890123, loadMs: 500.1234567890123 }, device: 'a'.repeat(256) });
   const registerArtifact = vi.fn();
   const host = makeTestHost({ client: {
     listDatasets: async () => [dataset], listTrainingJobs: async () => [run], registerArtifact,
