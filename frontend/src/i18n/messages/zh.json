@@ -123,7 +123,7 @@
       "insufficient": "至少评估 30 个留出样本之前，请保留当前模型。",
       "knowledgeHash": "训练数据 SHA-256",
       "evalHash": "留出数据 SHA-256",
-      "adapterHash": "适配器 SHA-256",
+      "adapterHash": "适配器文件列表 SHA-256",
       "feedback": "保留原模型以便回滚。检查失败案例，加入独立的训练样本并用相同的留出集重新评估。在目标设备上验证导出的模型。",
       "exportModel": "打开导出",
       "qualityDrop": "质量有所下降。请检查示例和训练设置。",

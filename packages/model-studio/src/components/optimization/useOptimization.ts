@@ -66,6 +66,17 @@ export function useOptimization(projectId: string | number, datasetsVersion: num
   const canRun = role.allowed && notebookAvailable && permitted && baseReady && validSettings(config);
   const blocked = loading || busy;
 
+  useEffect(() => {
+    if (!report || !job) return;
+    if (job.status !== 'completed' || job.id !== report.jobId || job.dataset_id !== report.datasetId ||
+        job.base_model !== report.baseRepo + '@' + report.baseRevision ||
+        (report.evidence && job.output_artifact_id !== report.evidence.artifactId)) {
+      setReport(null);
+      setPhase('run');
+      setError(t('unavailable'));
+    }
+  }, [job, report, t]);
+
   function choose(next?: TrainingJob) {
     setError('');
     setReport(null);

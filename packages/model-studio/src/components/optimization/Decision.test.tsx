@@ -25,9 +25,10 @@ it('regression: rejects incomplete, mismatched and malformed retrieval reports a
 
 it('regression: reassembles a split report and exports the bound comparison without registering an adapter', async () => {
   const json = JSON.stringify({ ...result, baseline: { ...result.baseline, latencyMs: 300.1234567890123, loadMs: 500.1234567890123 }, device: 'a'.repeat(256) });
+  let current = run;
   const registerArtifact = vi.fn();
   const host = makeTestHost({ client: {
-    listDatasets: async () => [dataset], listTrainingJobs: async () => [run], registerArtifact,
+    listDatasets: async () => [dataset], listTrainingJobs: async () => [current], registerArtifact,
     journeySpans: async () => [{ traceId: 'trace', kind: 'own_model.train', ts: '', durationMs: 5, error: null,
       attributes: { optimizationV1: json.slice(0, 1024), optimizationV1Tail: json.slice(1024) } }],
   } });
@@ -43,6 +44,11 @@ it('regression: reassembles a split report and exports the bound comparison with
   fireEvent.click(screen.getByRole('button', { name: key('save') }));
   await waitFor(() => expect(save).toHaveBeenCalledWith(expect.any(Blob), 'optimization.json'));
   expect(registerArtifact).not.toHaveBeenCalled();
+  current = { ...run, output_artifact_id: 'replacement' };
+  fireEvent.click(screen.getByRole('button', { name: key('refresh') }));
+  await screen.findByText(key('unavailable'));
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(screen.queryByText(result.artifactDigest)).toBeNull();
 });
 
 it.each(['en', 'de', 'es', 'fr', 'zh'])('resolves all decision labels in %s', locale => {

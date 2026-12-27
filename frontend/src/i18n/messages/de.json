@@ -123,7 +123,7 @@
       "insufficient": "Aktuelles Modell behalten, bis mindestens 30 Testbeispiele ausgewertet wurden.",
       "knowledgeHash": "Trainingsdaten SHA-256",
       "evalHash": "Testdaten SHA-256",
-      "adapterHash": "Adapter SHA-256",
+      "adapterHash": "SHA-256 der Adapterdateiliste",
       "feedback": "Originalmodell zur Wiederherstellung behalten. Fehler prüfen, unabhängige Trainingsbeispiele ergänzen und mit denselben Testdaten wiederholen. Export auf dem Zielgerät prüfen.",
       "exportModel": "Export öffnen",
       "qualityDrop": "Die Qualität ist gesunken. Prüfen Sie die Beispiele und die Trainingseinstellungen.",
