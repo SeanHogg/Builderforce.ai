@@ -2,13 +2,13 @@
  * The memory fingerprint of an agent-runtime memory index: ONE policy
  * (`@seanhogg/builderforce-memory/knowledge`), recorded with the index and checked on open.
  * A hosted provider's is its chain link's (`hostedEmbedderFingerprint`); `provider: "local"` on
- * the chain's own model is the declared Bonsai fingerprint; a user-supplied GGUF
+ * the chain's own model is the declared native fingerprint; a user-supplied GGUF
  * (`modelPath`) has no declared link, so its fingerprint names the path the user chose. Both run on this machine's
  * engine, so both carry the revision that engine STATED (`embedding-revision.ts`), never one written here. A stored
  * fingerprint that is missing or not current is stale: the index is re-embedded, never compared.
  */
 
-import { defaultEmbedderLink, engineVectorFingerprint } from "@builderforce/agent-tools/knowledge-index.js";
+import { nativeEmbedderChain, engineVectorFingerprint } from "@builderforce/agent-tools/knowledge-index.js";
 import {
   formatEmbeddingFingerprint,
   isFingerprintCurrent,
@@ -27,9 +27,9 @@ export function memoryEmbeddingFingerprint(provider: EmbeddingIdentity, dimensio
   if (provider.id === "openai" || provider.id === "gemini" || provider.id === "voyage") {
     return hostedEmbedderFingerprint(provider.id, provider.model, dimension);
   }
-  if (provider.id === "local" && provider.model === defaultEmbedderLink().model) {
-    // The chain's own model (Bonsai on bfi): the fingerprint every bfi host on this engine revision shares.
-    return engineVectorFingerprint(defaultEmbedderLink(), dimension, revision);
+  if (provider.id === "local") {
+    const link = nativeEmbedderChain().find((item) => item.engine === "bfi" && item.model === provider.model);
+    if (link) return engineVectorFingerprint(link, dimension, revision);
   }
   return formatEmbeddingFingerprint({
     vendor: provider.id,

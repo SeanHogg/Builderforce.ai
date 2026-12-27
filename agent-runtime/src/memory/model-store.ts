@@ -13,8 +13,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { EMBEDDER_CHAIN, QWEN3_EMBEDDING } from "@seanhogg/builderforce-memory/knowledge";
-import { acceptedRevisions, defaultModelInfixes } from "@builderforce/agent-tools/knowledge-index.js";
+import { QWEN3_EMBEDDING } from "@seanhogg/builderforce-memory/knowledge";
+import { acceptedRevisions, defaultModelInfixes, nativeEmbedderChain } from "@builderforce/agent-tools/knowledge-index.js";
 import { openLocalSqlite } from "@builderforce/agent-tools/node-local-sqlite.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import type { EmbeddingProvider } from "./embeddings.js";
@@ -27,7 +27,7 @@ const COPY_BUSY_TIMEOUT_MS = 2_000;
 /** The files of the default models at `storePath`, oldest first; the last one is this build's. */
 function modelStorePaths(storePath: string): string[] {
   const { dir, name, ext } = path.parse(storePath);
-  return defaultModelInfixes().map((infix) => path.join(dir, `${name}${infix}${ext}`));
+  return defaultModelInfixes(nativeEmbedderChain()).map((infix) => path.join(dir, `${name}${infix}${ext}`));
 }
 
 // The build chooses the database generation even when the addon is cold. The engine
@@ -37,7 +37,7 @@ function modelStorePaths(storePath: string): string[] {
 const GENERAL_SUFFIX = ".r4";
 
 function generalStore(file: string, ext: string): string {
-  const general = EMBEDDER_CHAIN.find((link) => link.id === "bonsai");
+  const general = nativeEmbedderChain().find((link) => link.id === "bonsai");
   if (!general || !acceptedRevisions(general).includes("r4")) return file;
   // Parse the configured extension once. A model hash can look like an extension.
   return file.slice(0, file.length - ext.length) + GENERAL_SUFFIX + ext;
@@ -51,7 +51,7 @@ export function modelStorePath(
   if (!provider) return storePath;
   const { dir, name, ext } = path.parse(storePath);
   if (provider.id === "local") {
-    const declared = EMBEDDER_CHAIN.filter((link) => link.engine === "bfi").reverse();
+    const declared = nativeEmbedderChain().filter((link) => link.engine === "bfi").reverse();
     const index = declared.findIndex((link) => link.model === provider.model);
     if (index >= 0) {
       const file = modelStorePaths(storePath)[index]!;

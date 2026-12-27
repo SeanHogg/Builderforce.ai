@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
+import { defaultEmbedderLink, generalEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
 import { declaredEmbedderFingerprint } from "@seanhogg/builderforce-memory/knowledge";
 import { memoryEmbeddingFingerprint, memoryIndexFingerprintStale } from "./embedding-fingerprint.js";
 
@@ -15,8 +15,15 @@ describe("memory embedding fingerprint", () => {
   });
 
   it("regression: provider local on the chain's own model is the declared Bonsai fingerprint", () => {
-    const link = defaultEmbedderLink();
+    const link = generalEmbedderLink();
     expect(memoryEmbeddingFingerprint({ id: "local", model: link.model }, 2560)).toBe(declaredEmbedderFingerprint(link, 2560));
+  });
+
+  it("regression: the selected native default uses its own declared width and recipe", () => {
+    const link = defaultEmbedderLink();
+    const width = link.dimension ?? 2560;
+    const provider = { id: "local", model: link.model, revision: link.revision };
+    expect(memoryEmbeddingFingerprint(provider, width)).toBe(declaredEmbedderFingerprint(link, width));
   });
 
   it("regression: an index with no recorded fingerprint is stale and re-embeds", () => {

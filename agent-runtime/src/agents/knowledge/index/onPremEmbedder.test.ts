@@ -2,13 +2,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { configureHostEmbedder, defaultEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
+import { configureHostEmbedder, defaultEmbedderLink, generalEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
 import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import { formatLocalModelRef, localCatalogModel } from "@seanhogg/builderforce-local-inference";
-import { EMBEDDER_CHAIN } from "@seanhogg/builderforce-memory/knowledge";
 import { BFI_EMBEDDER_MODULE, installOnPremEmbedder, onPremEmbedder, type OnPremEmbedderDeps } from "./onPremEmbedder.js";
 
-const link = EMBEDDER_CHAIN[0]!;
+const link = defaultEmbedderLink();
 const dirs: string[] = [];
 const tempDir = (): string => {
   const dir = mkdtempSync(path.join(tmpdir(), "bf-onprem-embed-"));
@@ -21,10 +20,16 @@ afterEach(() => {
 });
 
 const addonFileName = (platform = process.platform, arch = process.arch): string => `bfi_node.${platform}-${arch}.node`;
-const module = { BfiEngine: class {} };
+const general = generalEmbedderLink();
+const module = { BfiEngine: { support: async () => ({
+  embedding: general,
+  embeddingModels: link.engineKey ? { [link.engineKey]: link } : {},
+}) } };
 
 /** A host with this platform's addon on disk, the model file cached or not. */
-function host(options: { addon?: boolean; model?: boolean } = {}) {
+function host(options: { addon?: boolean; model?: boolean; custom?: boolean } = {}) {
+  const link = options.custom ? general : defaultEmbedderLink();
+  const dimensions = link.dimension ?? 4;
   const addonDir = tempDir();
   const modelDir = tempDir();
   if (options.addon !== false) writeFileSync(path.join(addonDir, addonFileName()), "");
@@ -33,8 +38,8 @@ function host(options: { addon?: boolean; model?: boolean } = {}) {
   const store = { status: vi.fn(async () => "ready" as const), open: vi.fn(), download: vi.fn(async () => undefined) } as unknown as FileModelStore;
   const embedder = {
     embed: vi.fn(async (texts: readonly string[]) => ({
-      vectors: texts.map(() => new Float32Array(4)),
-      dimensions: 4,
+      vectors: texts.map(() => new Float32Array(dimensions)),
+      dimensions,
       pooling: link.pooling,
       normalised: link.normalised,
       revision: link.revision,
@@ -65,8 +70,8 @@ describe("on-prem embedder: the declared chain on the agent-runtime surface", ()
     expect(await onPremEmbedder()).toBeUndefined();
     await h.runIdle();
     const port = await onPremEmbedder();
-    expect(port?.dims).toBe(4);
-    expect(port?.fingerprint).toBe(`emb1|${link.vendor}|${link.model}|${link.revision}|4|${link.pooling}|l2`);
+    expect(port?.dims).toBe(link.dimension ?? 4);
+    expect(port?.fingerprint).toBe(`emb1|${link.vendor}|${link.model}|${link.revision}|${link.dimension ?? 4}|${link.pooling}|l2`);
     expect(h.report).not.toHaveBeenCalled();
   });
 
@@ -147,7 +152,7 @@ describe("regression: the Bfi embedder specifier", () => {
 });
 
 it("regression: custom GGUF knowledge vectors never use a catalog name or expose a local path", async () => {
-  const h = host({ model: false });
+  const h = host({ model: false, custom: true });
   const fingerprints = new Set<string>();
   for (const name of ["first.gguf", "second.gguf"]) {
     const modelFile = path.join(h.deps.modelDir!, name);
@@ -165,7 +170,7 @@ it("regression: custom GGUF knowledge vectors never use a catalog name or expose
 });
 
 it("regression: a replaced GGUF cannot label resident vectors with a new file identity", async () => {
-  const h = host({ model: false });
+  const h = host({ model: false, custom: true });
   const modelFile = path.join(h.deps.modelDir!, "replace.gguf");
   writeFileSync(modelFile, "one");
   installOnPremEmbedder({ ...h.deps, modelFile });
@@ -178,4 +183,42 @@ it("regression: a replaced GGUF cannot label resident vectors with a new file id
   await onPremEmbedder(modelFile);
   await h.runIdle();
   expect(await onPremEmbedder(modelFile)).toBeUndefined();
+});
+
+it("regression: a supplied model never replaces the catalog host or its resident port", async () => {
+  const catalog = host();
+  installOnPremEmbedder(catalog.deps);
+  await onPremEmbedder();
+  await catalog.runIdle();
+  const original = await onPremEmbedder();
+  expect(original).toBeDefined();
+  const h = host({ model: false, custom: true });
+  const modelFile = path.join(h.deps.modelDir!, "custom");
+  writeFileSync(modelFile, "mine");
+  installOnPremEmbedder({ ...h.deps, modelFile });
+  expect(await onPremEmbedder(modelFile)).toBeUndefined();
+  expect(await onPremEmbedder()).toBe(original);
+  await h.runIdle();
+  expect((await onPremEmbedder(modelFile))?.fingerprint).toMatch(/^emb1[|]local[|]gguf-/);
+  expect(await onPremEmbedder()).toBe(original);
+  expect(catalog.embedder.dispose).not.toHaveBeenCalled();
+});
+
+it("regression: a missing supplied file reports keyword search without a catalog download", async () => {
+  const h = host({ model: false, custom: true });
+  const modelFile = path.join(h.deps.modelDir!, "missing");
+  installOnPremEmbedder({ ...h.deps, modelFile });
+  expect(await onPremEmbedder(modelFile)).toBeUndefined();
+  expect(await onPremEmbedder(modelFile)).toBeUndefined();
+  expect(h.report).toHaveBeenCalledTimes(1);
+  expect(h.store.download).not.toHaveBeenCalled();
+});
+
+it.runIf(Boolean(link.engineKey))("a model-specific default needs native support before downloading", async () => {
+  const h = host({ model: false });
+  installOnPremEmbedder({ ...h.deps, face: () => ({ addonFileName, loadBfiNode: () => ({ BfiEngine: class {} }) }) });
+  expect(await onPremEmbedder()).toBeUndefined();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(h.store.download).not.toHaveBeenCalled();
+  expect(h.report.mock.calls.some((call) => /does not declare/.test(messageOf(call)))).toBe(true);
 });

@@ -1,7 +1,8 @@
 import fsSync from "node:fs";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { defaultEmbedderLink, hostEmbeddingRevision } from "@builderforce/agent-tools/knowledge-index.js";
-import { onPremEmbedder } from "../agents/knowledge/index/onPremEmbedder.js";
+import { suppliedFileStamp } from "@builderforce/agent-tools/node-bfi-host";
+import { customEmbeddingRevision, onPremEmbedder } from "../agents/knowledge/index/onPremEmbedder.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { resolveUserPath } from "../utils.js";
 import type { EmbeddingEngine } from "./embedding-revision.js";
@@ -89,7 +90,7 @@ function isMissingApiKeyError(err: unknown): boolean {
   return message.includes("No API key found for provider");
 }
 
-/** The user-supplied GGUF `local.modelPath` names, or undefined for the chain's own model (Bonsai). */
+/** The user-supplied GGUF `local.modelPath` names, or undefined for the chain's own model. */
 function userModelFile(options: EmbeddingProviderOptions): string | undefined {
   const modelPath = options.local?.modelPath?.trim();
   if (!modelPath || /^(hf:|https?:)/i.test(modelPath)) {
@@ -99,14 +100,21 @@ function userModelFile(options: EmbeddingProviderOptions): string | undefined {
 }
 
 /**
- * `provider: "local"` is the ONE on-prem chain: Bonsai on `bfi`, through the shared host
+ * `provider: "local"` is the ONE on-prem chain: the native default on `bfi`, through the shared host
  * (`onPremEmbedder`). A user-supplied GGUF is the model file that host loads. The model is warm
  * only after the host's idle pass has loaded it, so a request before then fails with the reason
  * (the caller falls back or serves FTS-only) instead of loading a model on its path.
  */
 function createLocalEmbeddingProvider(options: EmbeddingProviderOptions): EmbeddingProvider {
   const modelFile = userModelFile(options);
+  const fileStamp = modelFile ? suppliedFileStamp(modelFile) : undefined;
+  const checkFile = () => {
+    if (modelFile && suppliedFileStamp(modelFile) !== fileStamp) {
+      throw new Error("Local embedding file changed. Reload the host to use the new model.");
+    }
+  };
   const embed = async (texts: string[]): Promise<number[][]> => {
+    checkFile();
     const port = await onPremEmbedder(modelFile);
     if (!port) {
       throw new Error(
@@ -114,6 +122,7 @@ function createLocalEmbeddingProvider(options: EmbeddingProviderOptions): Embedd
       );
     }
     const vectors = await port.embed(texts);
+    checkFile();
     return vectors.map((vector) => sanitizeAndNormalizeEmbedding(Array.from(vector)));
   };
   return {
@@ -122,12 +131,13 @@ function createLocalEmbeddingProvider(options: EmbeddingProviderOptions): Embedd
     embedQuery: async (text) => (await embed([text]))[0] ?? [],
     embedBatch: embed,
     engine: {
-      // Asking for the embedder configures the host onto this model file; it never loads the model on this path.
+      ...(modelFile ? { fileStamp: fileStamp ?? "missing" } : {}),
       revision: async () => {
         await onPremEmbedder(modelFile);
-        return hostEmbeddingRevision();
+        return modelFile ? customEmbeddingRevision(modelFile) : hostEmbeddingRevision();
       },
-      warm: async () => (await onPremEmbedder(modelFile)) !== undefined,
+      warm: async () => (!modelFile || suppliedFileStamp(modelFile) === fileStamp)
+        && (await onPremEmbedder(modelFile)) !== undefined,
     },
   };
 }

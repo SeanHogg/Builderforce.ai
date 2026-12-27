@@ -312,15 +312,25 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     // A sync can replace either side while a query is awaiting its vector.
     const { provider, db } = this;
     const unchanged = () => this.provider === provider && this.db === db;
-    let comparable = await queryComparable(
+    const stored = this.readMeta();
+    let comparable = stored?.provider !== "none" && await queryComparable(
       this.provider.engine,
       (revision) => this.computeProviderKey(revision),
-      this.readMeta()?.providerKey,
+      stored?.providerKey,
     );
     const keywordResults = hybrid.enabled && comparable && unchanged()
       ? await this.searchKeyword(cleaned, candidates).catch(() => [])
       : [];
-    const queryVec = comparable && unchanged() ? await this.embedQueryWithTimeout(cleaned) : [];
+    let queryVec: number[] = [];
+    if (comparable && unchanged()) {
+      try {
+        queryVec = await this.embedQueryWithTimeout(cleaned);
+      } catch (error) {
+        if (!provider.engine || provider.id !== "local") throw error;
+        log.warn("local query embedding unavailable, using keyword search", { reason: String(error) });
+        comparable = false;
+      }
+    }
     comparable = comparable && unchanged();
     const hasVector = comparable && queryVec.some((v) => v !== 0);
     const vectorResults = hasVector
