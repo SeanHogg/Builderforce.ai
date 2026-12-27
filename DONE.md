@@ -1,3 +1,7 @@
+## 2026-12-27  Reduce World layout and animation work
+
+Stop scanning graph marks once agent focus is resolved. Index questions once, cache plate elements and projection buffers across frames, skip unchanged position writes and prune packing state on roster changes. Added regression tests for key reads, element lookup reuse, roster replacement and question order.
+
 ## 2026-12-27  Brain planning prompt approval
 
 Bound the two existing snapshot approvals to their exact new file hashes following operator approval for the system prompt text alone in 066c7a630. All count, trace and comparison rules remain intact.
