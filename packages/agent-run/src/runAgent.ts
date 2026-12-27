@@ -98,7 +98,7 @@ export function prepareAgent(raw: RunAgentInput, spans: SpanCollection = collect
 
 /** Whether an opening answer may settle the run before turn 1: not stopped, no assigned work, no spec to validate. */
 function mayAnswerOpening(input: RunAgentInput, state: RunState): boolean {
-  return !input.signal?.aborted && !state.work?.length && !state.specValidation;
+  return !input.signal?.aborted && !state.work?.length && !state.specValidation && !state.improvement;
 }
 
 /** What {@link prepareAgent} hands {@link runTick}: the live state (its transcript read as rows, its tally present). */

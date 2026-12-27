@@ -119,6 +119,7 @@ export interface StallState {
 
 /** Plain JSON. Everything any policy needs across a step boundary. */
 export interface RunState {
+  improvement?: import("./policy/verify/improvement.js").ImprovementState;
   specValidation?: import("./policy/verify/specValidation.js").SpecValidationState;
   /** Latest completed native package checks for the current workspace revision. */
   nativeChecks?: Partial<Record<"test" | "typecheck", number>>;

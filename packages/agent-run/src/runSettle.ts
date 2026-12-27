@@ -13,6 +13,7 @@ import { tallyVerify } from "./telemetry/runTally.js";
 import { failedEfficiencyRules, runEvidenceOf, type RunTraceEvidence } from "./telemetry/runTrace.js";
 import { closeSettle, decideSettle, openSettle } from "./telemetry/spanCollector.js";
 import { measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
+import { improvementBlock } from "./policy/verify/improvement.js";
 import { missingSpecEvidence, specUnverifiedReason, unverifiedSpecCheckCount } from "./policy/verify/specValidation.js";
 
 /** The kernel retains its resumable outcome contract. Hosts expose a confirmed
@@ -76,6 +77,7 @@ async function settleCore(input: RunAgentInput, hooks: PolicyHooks, state: RunSt
   // Forced closing turns can bypass the interactive finish gate. They must still report outstanding assigned work.
   const unfinished = kind === "finished"
     ? hooks.finish.unfinishedWork(state)
+      ?? improvementBlock(state)
       ?? (missingSpecEvidence(state) ? specUnverifiedReason(state) : null)
       ?? (failedChecks ? `PRD validation recorded ${failedChecks} failing acceptance check(s). See the run trace for their exit results.` : null)
     : null;

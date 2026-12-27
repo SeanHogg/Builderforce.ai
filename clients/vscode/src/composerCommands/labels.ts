@@ -16,6 +16,7 @@ export function composerCommandText() {
     scan: t("Scan this folder with the Visualizer and configured ESLint rules."),
     "scan-fix": t("Apply available ESLint fixes and scan the folder again."),
     loc: locLabels().locDescription,
+    improve: t("Measure performance with tools, improve one bottleneck and verify the result."),
     launch: t("Run this workspace's app with the local launcher in VS Code's built-in browser. /launch external opens it in your browser; /launch stop stops it."),
   };
   return {

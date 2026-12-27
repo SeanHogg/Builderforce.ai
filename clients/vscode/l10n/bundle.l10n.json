@@ -1763,6 +1763,7 @@
   "Code {0} lines ({1}) · Tests {2} lines · Files over 400 lines {3}": "Code {0} lines ({1}) · Tests {2} lines · Files over 400 lines {3}",
   "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.",
   "Scan this folder with the Visualizer and configured ESLint rules.": "Scan this folder with the Visualizer and configured ESLint rules.",
+  "Measure performance with tools, improve one bottleneck and verify the result.": "Measure performance with tools, improve one bottleneck and verify the result.",
   "Apply available ESLint fixes and scan the folder again.": "Apply available ESLint fixes and scan the folder again.",
   "{0} · covered branches {1}/{2}": "{0} · covered branches {1}/{2}",
   "Unavailable: {0}": "Unavailable: {0}",

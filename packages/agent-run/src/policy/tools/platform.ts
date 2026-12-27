@@ -15,6 +15,7 @@
  * This module decides which of them the model is shown.
  */
 
+import { IMPROVEMENT_TOOLS } from "../verify/improvement.js";
 import type { ToolSchema } from "@builderforce/agent-tools";
 import type { PolicyContext } from "../hooks.js";
 import { blocksChildSpawn } from "../subagents/child.js";
@@ -32,11 +33,12 @@ export function selectPlatformCatalog(ctx: PolicyContext, pinned: readonly strin
   const { query } = selection;
   // A code or verify turn is capped to the surface's required set (always kept), its role's tool set and what matches the request
   // (`roleCap.ts`); every other turn keeps the surface's own limit and required set.
+  const requested = ctx.state.improvement ? [...selection.required, ...IMPROVEMENT_TOOLS] : selection.required;
   const capped = isCappedToolRole(selection.role)
-    ? roleCappedSelection(selection.role, catalog.map((t) => t.function?.name ?? ""), selection.roleKeep ?? [], selection.required)
+    ? roleCappedSelection(selection.role, catalog.map((t) => t.function?.name ?? ""), selection.roleKeep ?? [], requested)
     : undefined;
   const limit = capped?.limit ?? selection.limit;
-  const required = capped?.required ?? [...selection.required];
+  const required = capped?.required ?? [...requested];
   // The surface knows what it ran: its own pins (a call through its router counts as the tool it reached; a compaction that dropped the
   // call keeps the pin; an earlier run pins nothing) replace the ones read off the transcript.
   const selected = selectToolsForTurn(catalog, { query, limit, pinned: selection.pinned ? [...selection.pinned] : pinned, required, ...(capped ? { backfill: false } : {}) }).tools;

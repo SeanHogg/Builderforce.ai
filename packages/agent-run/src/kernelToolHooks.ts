@@ -8,6 +8,7 @@
  * it - the calls ran, a call was refused or skipped, the turn stopped before dispatch, a Stop cut the batch, or the run failed.
  */
 
+import { improvementWriteBlock } from "./policy/verify/improvement.js";
 import type { LoopDispatchResult, LoopHooks, ParsedToolCall } from "@builderforce/agent-loop";
 import { isReviewRole, requiredDelegationRole, resolveToolAlias, roleMayEdit, SPAWN_AGENTS_TOOL, spawnAgentTool } from "@builderforce/agent-tools";
 
@@ -183,6 +184,8 @@ export function toolCallHooks(run: KernelRun, shared: ToolHookShared): Pick<Loop
         if (gated.control) held.add(refused);
         return { result: refused };
       }
+      const missing = improvementWriteBlock(pctx.state, pcall);
+      if (missing) return { result: { data: { ok: false, error: missing }, isError: true } };
       // A guard's skip answers the call; one carrying a control parks the run on a person.
       const decision = hooks.guards.beforeDispatch && await measureWorkflow(ports.events, { ...scope, operation: 'guard_check' }, 'dispatch',
         () => hooks.guards.beforeDispatch!(pctx, pcall), (result) => result?.skip ? 'blocked' : 'completed', input.signal);

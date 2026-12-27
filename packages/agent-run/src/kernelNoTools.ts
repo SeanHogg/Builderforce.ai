@@ -15,6 +15,7 @@ import type { StallDecision } from "./policy/hooks.js";
 import type { PolicyContext } from "./policy/index.js";
 import { emit } from "./runContext.js";
 import { LINKED_WORK_OPEN } from "./policy/finish/index.js";
+import { improvementBlock } from "./policy/verify/improvement.js";
 import { missingSpecEvidence, specUnverifiedReason } from "./policy/verify/specValidation.js";
 import type { KernelRun } from "./kernelHooks.js";
 import { continuesTruncated, TRUNCATED_CONTINUE_DIRECTIVE, TRUNCATED_FINAL_CONTINUE_DIRECTIVE } from "./runRetry.js";
@@ -172,6 +173,11 @@ export function noToolCallsHook(run: KernelRun, deps: NoToolCallsDeps): NonNulla
       await requeue(pctx, ctx.step, turn.content, block);
       return { action: "continue" };
     }
+    const missing = improvementBlock(pctx.state);
+    if (missing && (finalTurn || pctx.state.improvement?.prompted)) {
+      return { action: "stop", ok: false, output: missing, finished: true };
+    }
+    if (missing) pctx.state.improvement = { ...pctx.state.improvement, prompted: true };
     if (missingSpecEvidence(pctx.state) && (finalTurn || pctx.state.specValidation?.prompted)) {
       return { action: "stop", ok: false, output: specUnverifiedReason(pctx.state), finished: true };
     }

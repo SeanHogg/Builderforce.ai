@@ -26,6 +26,12 @@ function setup(hasWorkspace = true) {
 }
 
 describe("classifyComposerLine", () => {
+  it("routes a scoped /improve to the agent and keeps its escaped form literal", () => {
+    const { deps } = setup();
+    expect(classifyComposerLine("/improve search", deps.registry)).toEqual({ handled: false });
+    expect(classifyComposerLine("//improve search", deps.registry)).toEqual({ handled: false, text: "//improve search" });
+    expect(classifyComposerLine("/improve", deps.registry)).toMatchObject({ handled: true, input: { kind: "invalid" } });
+  });
   it("answers text, an escape and a command from the registry alone, running nothing", () => {
     const { deps, ranAny } = setup();
     expect(classifyComposerLine("make the button blue", deps.registry)).toEqual({ handled: false });
@@ -59,7 +65,7 @@ describe("handleComposerInput", () => {
     const { deps, ranAny } = setup();
     const result = await handleComposerInput("/help", deps);
     expect(result.handled && result.reply.kind === "help" ? result.reply.help.entries.map((entry) => entry.id) : null)
-      .toEqual(["help", "starter-kit", "manifest", "launch", "scan", "scan-fix", "loc"]);
+      .toEqual(["help", "starter-kit", "manifest", "launch", "scan", "scan-fix", "loc", "improve"]);
     expect(ranAny()).toBe(false);
   });
 

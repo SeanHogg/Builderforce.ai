@@ -43971,6 +43971,7 @@
       "starterKit": "Schreibt eine Starter-App (Frontend, Backend und Extras) samt Manifest {manifest} in diesen Arbeitsbereich.",
       "manifest": "Erkennt diese App und schreibt ihr Manifest {manifest}, nachdem Ihnen der Unterschied gezeigt wurde. /manifest move verschiebt eine builderforce.json aus dem Stammverzeichnis dorthin.",
       "scan": "Durchsucht diesen Ordner mit dem Visualizer und den konfigurierten ESLint-Regeln.",
+      "improve": "Leistung mit Werkzeugen messen, einen Engpass beheben und das Ergebnis prüfen.",
       "scanFix": "Wendet verfügbare ESLint-Korrekturen an und durchsucht den Ordner erneut.",
       "loc": "Misst den Code ohne Modell: Codezeilen, Testzeilen, Dateien über 400 Zeilen, die größten Dateien und eine Tabelle nach Ordnern. /loc mit einem Pfad misst einen einzelnen Ordner.",
       "launch": "Führt diese App aus und startet ihre Agenten: im Web in der Vorschau, in der Desktop-App mit dem lokalen Launcher. /launch stop beendet sie."

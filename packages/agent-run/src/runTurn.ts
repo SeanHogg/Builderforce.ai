@@ -323,7 +323,7 @@ async function dispatchCallCore(input: RunAgentInput, state: RunState, call: Par
     const failed = box.failed === true || (!own && !!capped && (capped as { ok?: unknown }).ok === false && (capped as { skipped?: unknown }).skipped !== true);
     const dispatched: LoopDispatchResult = { data: capped, ...(box.control ? { control: box.control } : {}), ...(failed ? { isError: true } : {}) };
     if (box.kind) callKinds.set(dispatched, box.kind);
-    if (state.specValidation && !box.killed) observedToolData.set(dispatched, box.observedData ?? data);
+    if ((state.specValidation || state.improvement) && !box.killed) observedToolData.set(dispatched, box.observedData ?? data);
     if (box.native) nativeResults.set(dispatched, box.native);
     if (box.killed) killedResults.add(dispatched);
     return dispatched;

@@ -95,6 +95,7 @@ export type ComposerLine = { handled: false; text?: string } | { handled: true; 
 /** The ONE parse step: registry only, no execution. `handleComposerInput` and the host's acknowledged job both start here. */
 export function classifyComposerLine(text: string, registry: Pick<ComposerCommandRegistry, "get">): ComposerLine {
   const input = parseComposerInput(text, registry);
+  if (input.kind === "command" && input.id === "improve") return { handled: false };
   switch (input.kind) {
     case "message":
       return { handled: false };

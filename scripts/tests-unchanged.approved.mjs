@@ -16,6 +16,13 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'clients/vscode/src/composerCommands/dispatch.test.ts',
+    blob: '95066bc36af84ee9ead3f1b2eb9e0453432e4d93',
+    changed: 'Extend the complete help listing and cover scoped, escaped and bare /improve.',
+    reason: 'The requested shared agent action adds a command to the VSIX registry. Preserve all existing assertions.',
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'packages/run-delta/src/rules/scalingWork.test.ts',
     blob: '4a5125f9ad39595cd20b7c72ec2a0dca1538f829',
     changed: 'Count unclosed fetch, select, SQL tail and nested rejection-handler scans at the existing sizes and limit.',

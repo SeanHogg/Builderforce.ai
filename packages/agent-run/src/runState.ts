@@ -16,6 +16,7 @@ import { planSpecValidation } from "./policy/verify/specValidation.js";
 /** Admission sizing and execution must plan the same work before the first model call. */
 export function planOpeningWork(state: RunState, task: RunTask) {
   if (task.assignedWork?.length) state.work = planWork(task.assignedWork);
+  if (/^\s*\/improve\s+\S/.test(task.request ?? task.prompt)) state.improvement ??= {};
   const validation = planSpecValidation(task);
   if (validation) state.specValidation = validation;
   return state.work ?? [];

@@ -1763,6 +1763,7 @@
   "Code {0} lines ({1}) · Tests {2} lines · Files over 400 lines {3}": "Código {0} líneas ({1}) · Pruebas {2} líneas · Archivos de más de 400 líneas {3}",
   "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "Mide el código sin un modelo: líneas de código, líneas de prueba, archivos de más de 400 líneas, los archivos más grandes y una tabla por carpeta. /loc <ruta> mide una carpeta.",
   "Scan this folder with the Visualizer and configured ESLint rules.": "Analizar esta carpeta con el visualizador y las reglas ESLint configuradas.",
+  "Measure performance with tools, improve one bottleneck and verify the result.": "Mide el rendimiento con herramientas, corrige un cuello de botella y verifica el resultado.",
   "Apply available ESLint fixes and scan the folder again.": "Aplicar las correcciones disponibles de ESLint y volver a analizar la carpeta.",
   "{0} · covered branches {1}/{2}": "{0} · ramas cubiertas {1}/{2}",
   "Unavailable: {0}": "No disponible: {0}",

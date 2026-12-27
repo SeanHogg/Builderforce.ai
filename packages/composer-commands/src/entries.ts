@@ -159,5 +159,12 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
       example: "/loc api/src",
       availability: availabilityOf(LOC_COMMAND_ID, availability),
     },
+    {
+      id: "improve",
+      syntax: "/improve <scope>",
+      args: [{ name: "scope", required: true }],
+      example: "/improve src/search.ts",
+      availability: availabilityOf("improve", availability),
+    },
   ];
 }

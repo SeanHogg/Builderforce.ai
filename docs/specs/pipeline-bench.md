@@ -6,6 +6,20 @@
 
 Replay improved **21.7% at p50 and 22.6% at p95** from the original baseline. VSIX planning fell from 31 / 69 to 18 / 36 ms and Web planning from 47 / 95 to 28 / 60 ms. Since the previous replay, overall p50 fell from 10 to 9 ms and p95 rose from 31.5 to 32.5 ms. In the [live comparison](#live-vsix-and-web), total elapsed time fell **16.7%**, but all four cases still exceeded their turn limits.
 
+## Run a measured improvement
+
+Use `/improve <scope>` in Web or VSIX, for example `/improve reduce cold search latency while keeping the same matches`. This opts one shared agent run into the following workflow. Normal host permissions, spend limits and verification still apply.
+
+1. Reproduce the workload. Inspect source, rank repeated work by measured cost, and use `analyze_run_efficiency` when offered. Use `analyze_codebase` and `measure_code_size` where available. Check growth at three or more input sizes spanning at least 10×. Treat complexity as a lead, separate from elapsed time.
+2. Run a fresh foreground benchmark with `run_command` before editing. For a repeatable Node workload, `node scripts/measure-improvement.mjs path/to/bench.mjs` measures seven cold processes including startup. An instrumented benchmark can instead end stdout with `BF_METRICS {"latencyMs":[12,11,13,11,12],"peakBytes":[4096]}` using actual samples. Timing arrays need at least five values. Run only trusted benchmarks.
+3. Change one cause. Repeat the same command in the same directory and repository with matching metrics and sample counts. Check output equivalence and run independent tests. Report end-to-end and phase costs separately, including memory and variability where measured. Repeat for the next priority.
+
+The shared verifier requires an observed change, at least one lower p50 or p95, no increase in either statistic for any reported metric, and a passing check after the change. Unsupported hosts and missing evidence leave the run unverified. The verifier trusts the workload's instrumentation. Small timing deltas need further repetitions before drawing conclusions.
+
+An offline scripted agent test ran the registered analyzer and executed a local lookup fixture. Direct indexing of a dense zero-based sequence took 1,000 probes versus 500,500 for a linear search across all 1,000 keys. Results matched at sizes 0, 10, 100 and 1,000. This validates the workflow only. The pipeline timings below come from separate runs.
+
+The complexity tool also checked the verifier itself. Refactoring reduced peak function scores from 43 to 20 in the observer and 25 to 13 in the metrics parser. Combined file scores increased from 109 to 115. With identical launcher build settings, the VSIX agents plugin grew from 1,421,449 bytes at `6f88afef0` to 1,429,041 bytes (+0.53%). Both exceed the 614,400-byte budget. The largest single dependency was the Babel parser at 318,099 bytes. Investigate loading analysis dependencies on demand.
+
 ## Next improvements
 
 | Priority | Evidence | Change to test | Success measure |

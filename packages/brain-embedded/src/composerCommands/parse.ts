@@ -19,6 +19,12 @@ import type {
 
 const COMMAND = /^\/([a-z][a-z-]*)(?:\s|$)/;
 
+/** A scoped /improve is an agent turn. Bare /improve still gets argument help. */
+function commandMatch(text: string) {
+  const match = COMMAND.exec(text);
+  return match?.[1] === 'improve' && text.length > match[0].length ? null : match;
+}
+
 /**
  * The command name a composer line addresses (`/launch x` → `launch`), or undefined when it is not
  * command-shaped (`/api/users returns 500`, the `//` escape, prose). This is the ONE grammar:
@@ -28,7 +34,7 @@ const COMMAND = /^\/([a-z][a-z-]*)(?:\s|$)/;
 export function composerCommandName(text: string): string | undefined {
   const trimmed = text.trim();
   if (trimmed.startsWith('//')) return undefined;
-  return COMMAND.exec(trimmed)?.[1];
+  return commandMatch(trimmed)?.[1];
 }
 
 /** Split on whitespace, keeping `"quoted words"` / `'quoted words'` together. */
@@ -136,7 +142,11 @@ function parseArguments(command: ComposerCommand, tokens: string[]): { args: Rec
 /** Classify a composer's input. Deterministic; never calls a model. */
 export function parseComposerInput(text: string, registry: Pick<ComposerCommandRegistry, 'get'>): ComposerInput {
   const trimmed = text.trim();
-  if (trimmed.startsWith('//')) return { kind: 'escaped', text: text.trimStart().slice(1) };
+  if (trimmed.startsWith('//')) {
+    const literal = text.trimStart().slice(1);
+    // Preserve the escape across the agent boundary for commands that would activate a workflow.
+    return { kind: 'escaped', text: /^\/improve\s+\S/.test(literal) ? '/' + literal : literal };
+  }
   const match = COMMAND.exec(trimmed);
   if (!match) return { kind: 'message' };
 
@@ -146,6 +156,9 @@ export function parseComposerInput(text: string, registry: Pick<ComposerCommandR
 
   // Unavailable wins over a typo: the person learns it cannot run here before fixing its arguments.
   if (command.availability && !command.availability.ok) return { kind: 'unavailable', id: command.id, reason: command.availability.reason };
+  if (name === 'improve' && trimmed.length > match[0].length) {
+    return { kind: 'command', id: name, args: { scope: trimmed.slice(match[0].length).trim() }, raw: trimmed };
+  }
   const { args, problems } = parseArguments(command, tokenize(trimmed.slice(match[0].length)));
   if (problems.length > 0) return { kind: 'invalid', id: command.id, problems };
   return { kind: 'command', id: command.id, args, raw: trimmed };

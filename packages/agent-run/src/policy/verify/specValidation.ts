@@ -30,7 +30,7 @@ export function planSpecValidation(task: RunTask): SpecValidationState | undefin
   return target ? { target } : {};
 }
 
-function checkCommand(command: string): boolean {
+export function checkCommand(command: string): boolean {
   // A single command gives the exit code an unambiguous owner.
   if (/[|;&<>\r\n]/.test(command)) return false;
   const [exe, script] = executableTokensOf(command);

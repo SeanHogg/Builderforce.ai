@@ -6,6 +6,7 @@
  * No `node:*` imports, no DOM: this file is compiled into the Worker, the browser and Node.
  */
 
+import { IMPROVEMENT_TOOLS } from "../verify/improvement.js";
 import type { Capability, ToolSchema } from "@builderforce/agent-tools";
 import type { RunMessage, RunState } from "../../contract.js";
 import { transcriptEpoch } from "../../transcriptEpoch.js";
@@ -77,6 +78,7 @@ export interface CatalogRequest {
 /** The catalog request of this context: a run owing a sign-off cannot finish without the tool that records it, so it is always advertised. */
 export function catalogRequest(ctx: PolicyContext): CatalogRequest {
   const required = ctx.policy.signoff ? [SIGNOFF_TOOL] : [];
+  if (ctx.state.improvement) required.push(...IMPROVEMENT_TOOLS);
   return {
     pinned: [...pinnedNames(ctx), ...required],
     required,

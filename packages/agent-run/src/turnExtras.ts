@@ -8,9 +8,15 @@ import type { ContextPack, RunPorts, RunState } from "./contract.js";
 import { defaultEstimateTokens } from "./policy/compaction/pack.js";
 import type { PolicyContext, PolicyHooks } from "./policy/index.js";
 import type { RunAgentInput } from "./runContext.js";
+import { improvementSection } from "./policy/verify/improvement.js";
 import { specValidationSection } from "./policy/verify/specValidation.js";
 import { turnContextBlock, type RenderedTail } from "./turnContext.js";
 import { assignedWorkSection } from "./workPlan.js";
+
+function validationSection(state: RunState) {
+  const spec = specValidationSection(state);
+  return state.improvement ? [spec, improvementSection(state)].filter(Boolean).join("\n") : spec;
+}
 
 export interface TurnExtras {
   brief: string | null;
@@ -26,7 +32,7 @@ export interface TurnExtras {
 /** The sections riding a turn's volatile tail: the surface's own, the assigned work, the spec validation, then a forced menu's. ONE assembly for the kernel's turn and for a host's admission of its first turn. */
 export function tailSections(ports: RunPorts, state: RunState, menuTail: readonly string[] = []): string[] {
   const work = assignedWorkSection(state.work ?? []);
-  const validation = specValidationSection(state);
+  const validation = validationSection(state);
   return [...(ports.context.turnSections?.() ?? []), ...(work ? [`### Assigned work\n${work}`] : []), ...(validation ? [validation] : []), ...menuTail];
 }
 
@@ -37,7 +43,7 @@ export async function turnExtras(input: RunAgentInput, state: RunState, hooks: P
 
 /** The sections the forced closing turn's tail carries: the surface's own and the spec validation (no brief, no assigned work). */
 export function closingSections(input: RunAgentInput, state: RunState): string[] {
-  const validation = specValidationSection(state);
+  const validation = validationSection(state);
   return [...(input.ports.context.turnSections?.() ?? []), ...(validation ? [validation] : [])];
 }
 

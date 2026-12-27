@@ -43026,6 +43026,7 @@
       "starterKit": "Write a starter app (frontend, backend and extras) and its manifest, {manifest}, into this workspace.",
       "manifest": "Detect this app and write its manifest, {manifest}, after showing you the diff. /manifest move moves a root builderforce.json there.",
       "scan": "Scan this folder with the Visualizer and configured ESLint rules.",
+      "improve": "Measure performance with tools, improve one bottleneck and verify the result.",
       "scanFix": "Apply available ESLint fixes and scan the folder again.",
       "loc": "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc followed by a path measures one folder.",
       "launch": "Run this app and launch its agents: in the preview on the web, with the local launcher in the desktop app. /launch stop stops it."

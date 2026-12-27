@@ -1763,6 +1763,7 @@
   "Code {0} lines ({1}) · Tests {2} lines · Files over 400 lines {3}": "代码 {0} 行（{1}）· 测试 {2} 行 · 超过 400 行的文件 {3}",
   "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "无需模型即可测量代码：代码行数、测试行数、超过 400 行的文件、最大的文件以及按文件夹的表格。/loc <路径> 测量一个文件夹。",
   "Scan this folder with the Visualizer and configured ESLint rules.": "使用可视化工具和已配置的 ESLint 规则扫描此文件夹。",
+  "Measure performance with tools, improve one bottleneck and verify the result.": "使用工具测量性能，优化一个瓶颈并验证结果。",
   "Apply available ESLint fixes and scan the folder again.": "应用可用的 ESLint 修复并重新扫描文件夹。",
   "{0} · covered branches {1}/{2}": "{0} · 已覆盖分支 {1}/{2}",
   "Unavailable: {0}": "不可用：{0}",

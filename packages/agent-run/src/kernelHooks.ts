@@ -29,6 +29,7 @@ import type { CacheServedStreak } from "./policy/tools/cacheServedStreak.js";
 import { LINKED_WORK_OPEN, lastFinishReason } from "./policy/finish/index.js";
 import { settleRequested, toolCallHooks } from "./kernelToolHooks.js";
 import { crossStep } from "./stepBoundary.js";
+import { improvementBlock, observeImprovement } from "./policy/verify/improvement.js";
 import { observeSpecCheck, specValidationRetry } from "./policy/verify/specValidation.js";
 import { bumpMutations, tallyCall, tallyTurn, tallyVerify, type RunTally } from "./telemetry/runTally.js";
 import { isReadOnlyShellCall, isWorkingTreeWriteTool, resolveToolAlias, type ToolSchema } from "@builderforce/agent-tools";
@@ -84,7 +85,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
 
   /** The verify a finish waits on (`RunPolicy.verify`): a failing verdict refuses it. */
   const verifyBlock = async (pctx: PolicyContext): Promise<string | null> => {
-    const validation = specValidationRetry(state);
+    const validation = specValidationRetry(state) ?? improvementBlock(state);
     if (validation) return validation;
     if (policy.verify === "none") return null;
     const verdict = await hooks.verify.verify(pctx);
@@ -271,13 +272,14 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
         hooks.tools.observe?.(pctx, pcall, data, result.isError === true);
         if (!kind) {
           hooks.verify.observe?.(pctx, pcall, result.data, message.meta, ok);
+          if (state.improvement && observedToolData.has(result)) await observeImprovement(pctx, pcall, observedToolData.get(result), message.meta?.details, ok);
           if (state.specValidation) observeSpecCheck(state, { ...pcall, name: resolveToolAlias(pcall.name) }, observedToolData.get(result), message.meta?.details, ok);
         }
         // The run's memory is the WORKSPACE's (files read and written, searches made); a
         // call on the surface's own tools acted on its board, not on this work.
         if (!ownsCall(ports, call.name)) await hooks.memory.observe?.(pctx, pcall, result.data, result.isError);
         rememberChange(state, call, ok, result.data);
-        if (!kind && ok && call.name === "run_command") {
+        if (!state.improvement && !kind && ok && call.name === "run_command") {
           state.verifiedReply = verifiedEditReply(pctx, pcall, result.data, message.meta?.details);
         }
       }

@@ -24,6 +24,7 @@ const DESCRIPTION_KEYS: Readonly<Record<string, string>> = {
   scan: 'describe.scan',
   'scan-fix': 'describe.scanFix',
   loc: 'describe.loc',
+  improve: 'describe.improve',
   launch: 'describe.launch',
 };
 
