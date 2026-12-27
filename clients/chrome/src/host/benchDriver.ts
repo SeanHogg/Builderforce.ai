@@ -20,7 +20,7 @@
  */
 
 import {
-  bindConversationContinuation, buildConversationRequest, getRunDeliveredTrace, getRunSnapshot, getRunWorkflow, launchConversationRun, releaseContinuation, stopRun,
+  bindConversationContinuation, buildConversationRequest, dropRun, getRunDeliveredTrace, getRunSnapshot, getRunWorkflow, launchConversationRun, releaseContinuation, stopRun,
   type BrainStreamFn,
 } from '@seanhogg/builderforce-brain-embedded';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
@@ -105,7 +105,10 @@ export const rovrBenchDriver: BenchDriver = {
         // The cell's spans, and the kernel's settled trace for the efficiency rules.
         recorder.readBrainRun({ workflow: getRunWorkflow(chatId), trace: getRunDeliveredTrace(chatId) });
       },
-      dispose: () => { if (continuation) releaseContinuation(chatId, continuation); },
+      dispose: () => {
+        if (continuation) releaseContinuation(chatId, continuation);
+        dropRun(chatId);
+      },
     };
   }, { prepare: prepareBrowserWorkspace, workdir: true }),
 };

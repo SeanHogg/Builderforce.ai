@@ -14,7 +14,7 @@
  * board here. Attached fixtures use the shared read-only tools. The suite still excludes file edits here.
  */
 
-import { getRunDeliveredTrace, getRunWorkflow, stopRun, type BrainAction, type BrainStreamFn } from '@seanhogg/builderforce-brain-embedded';
+import { dropRun, getRunDeliveredTrace, getRunWorkflow, stopRun, type BrainAction, type BrainStreamFn } from '@seanhogg/builderforce-brain-embedded';
 import { canvasToolRequiresAccount } from '@builderforce/creation-canvas-contract';
 import type { Edge } from '@xyflow/react';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
@@ -114,6 +114,7 @@ export const canvasBenchDriver: BenchDriver = {
         // The cell's spans, and the kernel's settled trace for the efficiency rules.
         recorder.readBrainRun({ workflow: getRunWorkflow(runKey), trace: getRunDeliveredTrace(runKey) });
       },
+      dispose: () => { dropRun(runKey); },
     };
   }, { prepare: prepareBrowserWorkspace, workdir: true }),
 };

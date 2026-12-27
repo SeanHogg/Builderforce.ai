@@ -175,7 +175,11 @@ export const waitAgentsTool: ToolDefinition = defineTool({
     const controls = live(ctx);
     if (!controls) return unavailable();
     const seconds = Math.min(MAX_WAIT_SECONDS, Math.max(1, Number(args.timeout_seconds) || DEFAULT_WAIT_SECONDS));
-    const { reports, running, note } = await controls.wait(handlesOf(args.agents), seconds * 1000, ctx.signal);
+    const result = await controls.wait(handlesOf(args.agents), seconds * 1000, ctx.signal);
+    // Completion timing must not decide the owner's prompt or the order of changed files.
+    const reports = result.reports.slice().sort((a, b) => a.handle < b.handle ? -1 : a.handle > b.handle ? 1 : 0);
+    const running = result.running.slice().sort();
+    const { note } = result;
     const changedFiles = [...new Set(reports.flatMap((r) => r.changedFiles ?? []))];
     return {
       data: {
