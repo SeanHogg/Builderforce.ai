@@ -113,7 +113,7 @@
     "pipelineRoute": "quick",
     "routeScore": 0.12,
     "memory": {
-     "trimmedTokens": 24655,
+     "trimmedTokens": 24509,
      "recallTokens": 0
     }
    },

@@ -5253,7 +5253,7 @@
     "pipelineRoute": "full",
     "routeScore": 0.4,
     "memory": {
-     "trimmedTokens": 22679,
+     "trimmedTokens": 22533,
      "recallTokens": 0
     }
    },
@@ -5617,7 +5617,7 @@
     "pipelineRoute": "full",
     "routeScore": 0.4,
     "memory": {
-     "trimmedTokens": 18720,
+     "trimmedTokens": 18574,
      "recallTokens": 0
     }
    },
@@ -6000,7 +6000,7 @@
     "pipelineRoute": "full",
     "routeScore": 0.4,
     "memory": {
-     "trimmedTokens": 14761,
+     "trimmedTokens": 14615,
      "recallTokens": 0
     }
    },
@@ -6345,7 +6345,7 @@
     "pipelineRoute": "full",
     "routeScore": 0.4,
     "memory": {
-     "trimmedTokens": 10802,
+     "trimmedTokens": 10656,
      "recallTokens": 0
     }
    },
@@ -6709,7 +6709,7 @@
     "pipelineRoute": "full",
     "routeScore": 0.4,
     "memory": {
-     "trimmedTokens": 6843,
+     "trimmedTokens": 6697,
      "recallTokens": 0
     }
    },
@@ -7092,7 +7092,7 @@
     "pipelineRoute": "full",
     "routeScore": 0.4,
     "memory": {
-     "trimmedTokens": 2884,
+     "trimmedTokens": 2738,
      "recallTokens": 0
     }
    },
@@ -7792,7 +7792,7 @@
     "pipelineRoute": "full",
     "routeScore": 0.4,
     "memory": {
-     "trimmedTokens": 22617,
+     "trimmedTokens": 22471,
      "recallTokens": 0
     }
    },

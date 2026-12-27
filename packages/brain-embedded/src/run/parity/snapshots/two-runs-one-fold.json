@@ -113,7 +113,7 @@
     "pipelineRoute": "full",
     "routeScore": 0.12,
     "memory": {
-     "trimmedTokens": 24653,
+     "trimmedTokens": 24507,
      "recallTokens": 0
     }
    },
@@ -213,7 +213,7 @@
     "pipelineRoute": "full",
     "routeScore": 0.12,
     "memory": {
-     "trimmedTokens": 24632,
+     "trimmedTokens": 24486,
      "recallTokens": 0
     }
    },

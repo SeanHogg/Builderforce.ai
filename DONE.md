@@ -1,3 +1,7 @@
+## 2026-12-27  Brain planning prompt token accounting
+
+Applied the 146-token prompt delta from 5d14bd12ca to five parity records after operator approval. CI job 161040323725 identified eleven trimmed counts, six estimates and six corresponding messages. No assertions or comparison logic changed.
+
 ## 2026-12-27  Model optimization projects
 
 Open [Optimize a model](packages/model-studio/README.md) from Synapse or the web. Pin a base revision, check dataset splits, train a LoRA adapter in a notebook and compare quality, load time, memory, latency and throughput before choosing what to use.

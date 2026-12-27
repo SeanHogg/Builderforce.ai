@@ -470,10 +470,10 @@
      "dropped": 12,
      "summarized": false,
      "recalled": false,
-     "estimatedTokens": 1685,
+     "estimatedTokens": 1831,
      "fits": false
     },
-    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b: 12 earlier message(s) elided, ~1685 tokens — still over its window.",
+    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b: 12 earlier message(s) elided, ~1831 tokens — still over its window.",
     "isError": false,
     "ts": "<iso>"
    },
@@ -573,10 +573,10 @@
      "dropped": 14,
      "summarized": false,
      "recalled": false,
-     "estimatedTokens": 1685,
+     "estimatedTokens": 1831,
      "fits": false
     },
-    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b (from fake-model): 14 earlier message(s) elided, ~1685 tokens — still over its window.",
+    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b (from fake-model): 14 earlier message(s) elided, ~1831 tokens — still over its window.",
     "isError": false,
     "ts": "<iso>"
    },
@@ -676,10 +676,10 @@
      "dropped": 16,
      "summarized": false,
      "recalled": false,
-     "estimatedTokens": 1685,
+     "estimatedTokens": 1831,
      "fits": false
     },
-    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b (from fake-model): 16 earlier message(s) elided, ~1685 tokens — still over its window.",
+    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b (from fake-model): 16 earlier message(s) elided, ~1831 tokens — still over its window.",
     "isError": false,
     "ts": "<iso>"
    },
@@ -792,10 +792,10 @@
      "dropped": 12,
      "summarized": false,
      "recalled": false,
-     "estimatedTokens": 1685,
+     "estimatedTokens": 1831,
      "fits": false
     },
-    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b: 12 earlier message(s) elided, ~1685 tokens — still over its window."
+    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b: 12 earlier message(s) elided, ~1831 tokens — still over its window."
    },
    {
     "ts": "<iso>",
@@ -861,10 +861,10 @@
      "dropped": 14,
      "summarized": false,
      "recalled": false,
-     "estimatedTokens": 1685,
+     "estimatedTokens": 1831,
      "fits": false
     },
-    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b (from fake-model): 14 earlier message(s) elided, ~1685 tokens — still over its window."
+    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b (from fake-model): 14 earlier message(s) elided, ~1831 tokens — still over its window."
    },
    {
     "ts": "<iso>",
@@ -930,10 +930,10 @@
      "dropped": 16,
      "summarized": false,
      "recalled": false,
-     "estimatedTokens": 1685,
+     "estimatedTokens": 1831,
      "fits": false
     },
-    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b (from fake-model): 16 earlier message(s) elided, ~1685 tokens — still over its window."
+    "result": "Packed the transcript for direct/cloudflare/@cf/meta/llama-3.3-70b (from fake-model): 16 earlier message(s) elided, ~1831 tokens — still over its window."
    },
    {
     "ts": "<iso>",
