@@ -110,7 +110,7 @@ export function globMatcherWith(pattern: string, options: GlobToRegExpOptions): 
 
 /** Filter a list of repo-relative paths to those matching the pattern. */
 export function filterByGlob(paths: readonly string[], pattern: string): string[] {
-  return paths.filter((p) => matchGlob(p, pattern));
+  return paths.filter(globMatcher(pattern));
 }
 
 /**
@@ -131,12 +131,18 @@ export function filterByGlob(paths: readonly string[], pattern: string): string[
  * scope at any depth), and a path outside the scope never matches.
  */
 export function matchGlobInScope(pathPosix: string, pattern: string, scopeDir: string | null | undefined): boolean {
-  const p = toPosixPath(pathPosix);
+  return globMatcherInScope(pattern, scopeDir)(pathPosix);
+}
+
+/** Compile once per listing, sharing the same matcher for root and scope-relative paths. */
+export function globMatcherInScope(pattern: string, scopeDir?: string | null): (path: string) => boolean {
+  const matches = globMatcher(pattern);
   const scope = normalizeScopeDir(scopeDir);
-  if (!scope) return matchGlob(p, pattern);
-  if (!isUnderScopeDir(p, scope)) return false;
-  if (matchGlob(p, pattern)) return true; // pattern already written repo-root relative
-  return matchGlob(p.slice(scope.length + 1), pattern); // pattern written relative to the scope
+  if (!scope) return path => matches(toPosixPath(path));
+  return path => {
+    const p = toPosixPath(path);
+    return isUnderScopeDir(p, scope) && (matches(p) || matches(p.slice(scope.length + 1)));
+  };
 }
 
 /** `filterByGlob`, scoped: see {@link matchGlobInScope}. */
@@ -145,7 +151,7 @@ export function filterByGlobInScope(
   pattern: string,
   scopeDir: string | null | undefined,
 ): string[] {
-  return paths.filter((p) => matchGlobInScope(p, pattern, scopeDir));
+  return paths.filter(globMatcherInScope(pattern, scopeDir));
 }
 
 /** Code-unit order of two paths (or names): the same in every host and locale, never `localeCompare`. ONE order for every index that sorts paths. */
@@ -155,7 +161,7 @@ export function comparePaths(left: string, right: string): number {
 
 /** THE separator rule: back-slashes become forward slashes and nothing else changes (no trim, no `..`, no case). */
 export function toPosixPath(p: string): string {
-  return p.split("\\").join("/");
+  return p.replace(/\\/g, "/");
 }
 
 /** Drop any leading `./` (or `.//`) segments: `./a`, `././a` and `a` are one path. The caller has already settled the separators ({@link toPosixPath}). */
@@ -295,23 +301,18 @@ function prefixCanReach(dir: string, prefix: string): boolean {
  * descends into `frontend/src/lib`.
  */
 export function dirMayContainGlobMatch(dirPosix: string, pattern: string, scopeDir?: string | null): boolean {
-  const dir = normalizeScopeDir(dirPosix);
+  return globDirectoryFilter(pattern, scopeDir)(dirPosix);
+}
+
+/** Precompute both possible prefixes before walking the directory tree. */
+export function globDirectoryFilter(pattern: string, scopeDir?: string | null): (dir: string) => boolean {
   const scope = normalizeScopeDir(scopeDir);
-  const pat = toPosixPath(pattern);
-  if (scope && dir && dir !== scope && !dir.startsWith(`${scope}/`) && !scope.startsWith(`${dir}/`)) {
-    return false;
-  }
-  const readings: Array<string | null> = [literalGlobDirPrefix(pat)];
-  if (scope) {
-    const rel = literalGlobDirPrefix(pat);
-    readings.push(rel == null ? `${scope}/` : `${scope}/${rel}`);
-  }
-  for (const prefix of readings) {
-    if (prefix == null) {
-      if (!scope || dir === "" || dir === scope || dir.startsWith(`${scope}/`) || scope.startsWith(`${dir}/`)) return true;
-      continue;
-    }
-    if (prefixCanReach(dir, prefix)) return true;
-  }
-  return false;
+  const prefix = literalGlobDirPrefix(pattern);
+  const scopePrefix = scope && `${scope}/`;
+  const relative = scopePrefix && prefix ? scopePrefix + prefix : null;
+  return path => {
+    const dir = normalizeScopeDir(path);
+    if (scopePrefix && !prefixCanReach(dir, scopePrefix)) return false;
+    return prefix === null || prefixCanReach(dir, prefix) || (relative !== null && prefixCanReach(dir, relative));
+  };
 }

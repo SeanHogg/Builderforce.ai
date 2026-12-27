@@ -8,9 +8,10 @@
  * and the next turn's stream cannot erase it.
  */
 
-import type { LoopHooks } from "@builderforce/agent-loop";
+import type { LoopHooks, LoopTurn, NoToolCallsDecision } from "@builderforce/agent-loop";
 
 import type { RunMessage, RunPart } from "./contract.js";
+import type { StallDecision } from "./policy/hooks.js";
 import type { PolicyContext } from "./policy/index.js";
 import { emit } from "./runContext.js";
 import { LINKED_WORK_OPEN } from "./policy/finish/index.js";
@@ -19,6 +20,7 @@ import type { KernelRun } from "./kernelHooks.js";
 import { continuesTruncated, TRUNCATED_CONTINUE_DIRECTIVE, TRUNCATED_FINAL_CONTINUE_DIRECTIVE } from "./runRetry.js";
 import { INVALID_BLOCKER_TURN, REPORT_BLOCKER_TOOL } from "./policy/guards/forced/blocker.js";
 
+type JoinedSteer = { text: string; parts: RunPart[] };
 type StepAt = { step: number; stepInCall: number };
 
 /** What the hook reads of the kernel's other parts: the policy context at a step, the transcript, and the steering takers. */
@@ -26,7 +28,7 @@ export interface NoToolCallsDeps {
   contextAt(step: number, turn: number): PolicyContext;
   append(...rows: RunMessage[]): void;
   takeSteers(ctx: StepAt): Promise<"none" | "stop" | "applied">;
-  takeJoined(ctx: { step: number }): Promise<"none" | "stop" | { text: string; parts: RunPart[] }>;
+  takeJoined(ctx: { step: number }): Promise<"none" | "stop" | JoinedSteer>;
   takeFollowUps(ctx: { step: number }): Promise<boolean>;
   verifyBlock(ctx: PolicyContext): Promise<string | null>;
 }
@@ -63,54 +65,13 @@ export function noToolCallsHook(run: KernelRun, deps: NoToolCallsDeps): NonNulla
     append({ role: "user", content: note, ...(parts.length > 0 ? { parts: [...parts] } : {}) });
   };
 
-  return async (ctx, turn) => {
-    // A turn with no tool calls is the model's answer — unless the stall policy says it
-    // is narration, or the run may not settle yet.
-    const pctx = deps.contextAt(ctx.step, ctx.stepInCall);
-    pctx.content = turn.content;
-    pctx.served = { ...(run.facts.model ? { model: run.facts.model } : {}), ...(run.facts.interruption ? { interruption: run.facts.interruption } : {}) };
-    const judged = ports.delivery?.judged?.(turn.content);
-    if (judged !== undefined) pctx.judged = judged;
-    // A surface that judges a stall against the menu the turn advertised, not everything it could run, says so (`DeliveryLedger.stall.menu`).
-    if (ports.delivery?.stall?.menu && run.selection?.tools) pctx.tools = [...run.selection.tools];
-    // A3's final turn offered NO tools on purpose: it is judged against that empty menu, and never as a stall — a nudge or a forced
-    // tool choice would hand the tools back to a run whose work is done and verified. A surface's own final menu (`TurnMenu.final`) is
-    // judged the same way: no delivery rung sends its report back to a turn that offered nothing to act with.
-    const finalTurn = run.selection?.final === true;
-    if (finalTurn) pctx.tools = [];
-    // A FINISHING run ("make no more changes and run nothing") is never sent back for more work by a delivery rung: its record turns
-    // and its final report alike are judged by narration alone, and the surface is told what the rungs skipped when it is accepted.
-    const finishing = hooks.guards.isFinishing?.(pctx) === true;
-    if (finishing) pctx.finishing = true;
-    // What the person (or a child) steered in while this turn was written comes first, before any judgement of the turn: a surface that
-    // says so (`stall.steersFirst`) never spends a gate or a re-prompt on a turn a steer has already outdated, nor strands the steer.
-    const steersFirst = ports.delivery?.stall?.steersFirst === true;
-    if (steersFirst) {
-      const steered = await deps.takeJoined(ctx);
-      if (steered === "stop") return { action: "stop", ok: false, output: "cancelled", finished: true };
-      if (steered !== "none") {
-        await requeue(pctx, ctx.step, turn.content, steered.text, "block", steered.parts);
-        return { action: "continue" };
-      }
-    }
-    // An owner never ends with children still working: their reports would strand.
-    const children = await hooks.finish.liveChildren?.(pctx);
-    if (children) {
-      await requeue(pctx, ctx.step, turn.content, children);
-      return { action: "continue" };
-    }
-    if (run.selection?.tools?.includes(REPORT_BLOCKER_TOOL)) {
-      return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
-    }
-    // A turn the person interrupted is not judged: what they steered in is taken first (below), so a steer is never lost to a stall
-    // that ends the run, and never spends a re-prompt.
-    const stalled = run.watch.hasInterrupt() || finalTurn ? undefined : await (hooks.stall.recoverAsync ? hooks.stall.recoverAsync(pctx) : hooks.stall.recover(pctx));
+  async function handleStall(stalled: StallDecision, pctx: PolicyContext, ctx: StepAt, turn: LoopTurn): Promise<NoToolCallsDecision> {
     // The surface keeps what the model said BEFORE the stall is recorded: the step that says the turn was sent back follows the turn it is
     // about in the chat (a re-prompt or a failover keeps it; a stall with nothing left to try settles the run on it).
-    if (stalled?.action === "steer" || stalled?.action === "escalate") await sentBack(ctx.step, turn.content, stalled.action === "escalate" ? "reply" : "block");
-    else if (stalled?.action === "pause" && policy.stallExhausted === "settle") await sentBack(ctx.step, turn.content, "settled");
-    if (stalled) await emit(ports.events, { kind: "stall.recovered", step: ctx.step, action: stalled.action, ...(stalled.note ? { note: stalled.note } : {}), ...(stalled.detail ? { detail: stalled.detail } : {}) });
-    if (stalled && stalled.action === "pause") {
+    if (stalled.action === "steer" || stalled.action === "escalate") await sentBack(ctx.step, turn.content, stalled.action === "escalate" ? "reply" : "block");
+    else if (stalled.action === "pause" && policy.stallExhausted === "settle") await sentBack(ctx.step, turn.content, "settled");
+    await emit(ports.events, { kind: "stall.recovered", step: ctx.step, action: stalled.action, ...(stalled.note ? { note: stalled.note } : {}), ...(stalled.detail ? { detail: stalled.detail } : {}) });
+    if (stalled.action === "pause") {
       const notice = stalled.note ?? "paused";
       // A surface that lands runs ends it with what it said and why it stopped (a finish, not a failure — whatever it
       // committed still ships); any other stops it unfinished.
@@ -126,22 +87,69 @@ export function noToolCallsHook(run: KernelRun, deps: NoToolCallsDeps): NonNulla
       if (policy.stallExhausted === "note") await requeue(pctx, ctx.step, turn.content, notice);
       return { action: "stop", ok: false, output: notice, finished: true };
     }
-    if (stalled && stalled.action === "fail") {
+    if (stalled.action === "fail") {
       return { action: "stop", ok: false, output: stalled.note ?? "failed", finished: true };
     }
-    if (stalled && stalled.action === "settle") {
+    if (stalled.action === "settle") {
       // The ladder ended the run on an answer of its own (a shortfall, a build never written).
       const answer = stalled.note ?? "";
       if (answer.trim()) append({ role: "assistant", content: answer });
       return { action: "finish", output: answer };
     }
-    if (stalled) {
-      // A model that stalled out and was handed over is a reply the person read; any other correction keeps what it said as a block.
-      const kept = stalled.action === "escalate" ? "reply" : "block";
-      if (stalled.rows) append(...stalled.rows);
-      else await requeue(pctx, ctx.step, turn.content, stalled.note ?? "Continue: do the work, do not describe it.", kept, [], false);
+    // A model that stalled out and was handed over is a reply the person read; any other correction keeps what it said as a block.
+    const kept = stalled.action === "escalate" ? "reply" : "block";
+    if (stalled.rows) append(...stalled.rows);
+    else await requeue(pctx, ctx.step, turn.content, stalled.note ?? "Continue: do the work, do not describe it.", kept, [], false);
+    return { action: "continue" };
+  }
+
+  // The same rule applies before judgment and after a potentially asynchronous verdict.
+  async function joinedReply(joined: "stop" | JoinedSteer,
+    pctx: PolicyContext, step: number, content: string): Promise<NoToolCallsDecision> {
+    if (joined === "stop") return { action: "stop", ok: false, output: "cancelled", finished: true };
+    await requeue(pctx, step, content, joined.text, "block", joined.parts);
+    return { action: "continue" };
+  }
+
+  return async (ctx, turn) => {
+    // A turn with no tool calls is the model's answer — unless the stall policy says it
+    // is narration, or the run may not settle yet.
+    const pctx = deps.contextAt(ctx.step, ctx.stepInCall);
+    pctx.content = turn.content;
+    pctx.served = { ...(run.facts.model ? { model: run.facts.model } : {}), ...(run.facts.interruption ? { interruption: run.facts.interruption } : {}) };
+    const judged = ports.delivery?.judged?.(turn.content);
+    if (judged !== undefined) pctx.judged = judged;
+    // A surface that judges a stall against the menu the turn advertised, not everything it could run, says so (`DeliveryLedger.stall.menu`).
+    // A3's final turn offered NO tools on purpose: it is judged against that empty menu, and never as a stall — a nudge or a forced
+    // tool choice would hand the tools back to a run whose work is done and verified. A surface's own final menu (`TurnMenu.final`) is
+    // judged the same way: no delivery rung sends its report back to a turn that offered nothing to act with.
+    const finalTurn = run.selection?.final === true;
+    if (finalTurn) pctx.tools = [];
+    else if (ports.delivery?.stall?.menu && run.selection?.tools) pctx.tools = [...run.selection.tools];
+    // A FINISHING run ("make no more changes and run nothing") is never sent back for more work by a delivery rung: its record turns
+    // and its final report alike are judged by narration alone, and the surface is told what the rungs skipped when it is accepted.
+    const finishing = hooks.guards.isFinishing?.(pctx) === true;
+    if (finishing) pctx.finishing = true;
+    // What the person (or a child) steered in while this turn was written comes first, before any judgement of the turn: a surface that
+    // says so (`stall.steersFirst`) never spends a gate or a re-prompt on a turn a steer has already outdated, nor strands the steer.
+    const steersFirst = ports.delivery?.stall?.steersFirst === true;
+    if (steersFirst) {
+      const joined = await deps.takeJoined(ctx);
+      if (joined !== "none") return joinedReply(joined, pctx, ctx.step, turn.content);
+    }
+    // An owner never ends with children still working: their reports would strand.
+    const children = await hooks.finish.liveChildren?.(pctx);
+    if (children) {
+      await requeue(pctx, ctx.step, turn.content, children);
       return { action: "continue" };
     }
+    if (run.selection?.tools?.includes(REPORT_BLOCKER_TOOL)) {
+      return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
+    }
+    // A turn the person interrupted is not judged: what they steered in is taken first (below), so a steer is never lost to a stall
+    // that ends the run, and never spends a re-prompt.
+    const stalled = run.watch.hasInterrupt() || finalTurn ? undefined : await (hooks.stall.recoverAsync ? hooks.stall.recoverAsync(pctx) : hooks.stall.recover(pctx));
+    if (stalled) return handleStall(stalled, pctx, ctx, turn);
     // A text reply the output limit cut short (PRD 51) is recovered by the kernel for EVERY surface: a surface whose ladder has its own
     // truncation rung acted above; for the rest the partial reply is kept as a block and the model is sent one directive per recovery, up to
     // `MAX_INTERRUPTED_RETRIES`; past that it settles exactly as before. Never while a person's steer is pending (the steer path takes
@@ -184,24 +192,16 @@ export function noToolCallsHook(run: KernelRun, deps: NoToolCallsDeps): NonNulla
     const output = hooks.stall.settle ? hooks.stall.settle(pctx, turn.content) : turn.content;
     // Words that arrived while the verdict was being given: the turn is sent back with them, as the model wrote it (not as it was settled).
     if (steersFirst) {
-      const late = await deps.takeJoined(ctx);
-      if (late === "stop") return { action: "stop", ok: false, output: "cancelled", finished: true };
-      if (late !== "none") {
-        await requeue(pctx, ctx.step, turn.content, late.text, "block", late.parts);
-        return { action: "continue" };
-      }
+      const joined = await deps.takeJoined(ctx);
+      if (joined !== "none") return joinedReply(joined, pctx, ctx.step, turn.content);
     }
     if (output.trim()) append({ role: "assistant", content: output, ...run.turnNative });
     // A message steered in while this last turn was in flight is never lost (§6.3): the
     // run takes one more turn for it instead of finishing past it. What the model said stays as its own block.
     const late = await deps.takeSteers(ctx);
     if (late === "stop") return { action: "stop", ok: false, output: "cancelled", finished: true };
-    if (late === "applied") {
-      await sentBack(ctx.step, turn.content);
-      return { action: "continue" };
-    }
-    // What the person queued to be taken once the run would stop: the run continues on it instead of finishing.
-    if (await deps.takeFollowUps(ctx)) {
+    // Follow-ups are consumed only when a steer hasn't already continued the run.
+    if (late === "applied" || await deps.takeFollowUps(ctx)) {
       await sentBack(ctx.step, turn.content);
       return { action: "continue" };
     }

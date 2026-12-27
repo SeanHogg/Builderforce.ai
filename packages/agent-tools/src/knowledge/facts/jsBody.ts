@@ -17,6 +17,7 @@ export const LOOP_METHODS: ReadonlySet<string> = new Set(['map', 'forEach', 'red
 const LOOPS = new Set(['for_statement', 'for_in_statement', 'while_statement', 'do_statement']);
 const DECISIONS = new Set(['if_statement', 'for_statement', 'for_in_statement', 'while_statement', 'do_statement', 'switch_case', 'catch_clause', 'ternary_expression']);
 const LOGICAL = new Set(['&&', '||', '??']);
+const NAMED_BODIES = new Set(['function_declaration', 'generator_function_declaration', 'method_definition', 'variable_declarator', ...FIELD_TYPES]);
 const FUNCTIONS = new Set(['function_declaration', 'generator_function_declaration', 'function_expression', 'function', 'generator_function', 'arrow_function', 'method_definition']);
 
 interface Ctx { enclosing: string; inLoop: boolean; className?: string }
@@ -43,67 +44,73 @@ export function jsBody(root: FactNode): JsBody {
         return { enclosing, inLoop: false }; // a named function's body runs when called, not per iteration of an outer loop
     };
 
+    // The children of a bound function belong to its own named scope.
+    const namedBody = (n: FactNode, type: string, ctx: Ctx): boolean => {
+        let body = n;
+        let name: string;
+        if (type === 'method_definition') {
+            name = n.childForFieldName('name')?.text ?? '';
+        } else if (type === 'function_declaration' || type === 'generator_function_declaration') {
+            const id = n.childForFieldName('name');
+            if (!id) return false;
+            name = id.text;
+        } else {
+            const value = n.childForFieldName('value');
+            if (!value || !FUNCTIONS.has(value.type)) return false;
+            body = value;
+            if (type === 'variable_declarator') {
+                const id = n.childForFieldName('name');
+                if (id?.type !== 'identifier') return false;
+                name = id.text;
+            } else {
+                const field = fieldName(n);
+                if (!field) return false;
+                name = field;
+            }
+        }
+        const member = type === 'method_definition' || FIELD_TYPES.has(type);
+        const scoped = enter(name, member ? { ...ctx, enclosing: ctx.className ?? ctx.enclosing } : ctx);
+        for (const child of body.children) visit(child, scoped);
+        return true;
+    };
+
+    const visitCall = (n: FactNode, construct: boolean, ctx: Ctx, awaited: boolean): void => {
+        const fn = n.childForFieldName(construct ? 'constructor' : 'function');
+        const callee = calleeText(fn);
+        if (fn?.type !== 'import') call(construct ? `new ${callee}` : callee, ctx, awaited);
+        const loopCallback = !construct && fn?.type === 'member_expression' && LOOP_METHODS.has(lastSegment(callee));
+        for (const child of n.children) {
+            if (loopCallback && child.type === 'arguments') {
+                for (const arg of child.children) visit(arg, FUNCTIONS.has(arg.type) ? { ...ctx, inLoop: true } : ctx);
+            } else visit(child, ctx);
+        }
+    };
+
     const visit = (n: FactNode, ctx: Ctx, awaited = false): void => {
-        // Named scopes.
-        if (n.type === 'class_declaration' || n.type === 'abstract_class_declaration' || n.type === 'class') {
+        // Reading type crosses the tree-sitter boundary. Read it once per node.
+        const type = n.type;
+        if (type === 'class_declaration' || type === 'abstract_class_declaration' || type === 'class') {
             const name = n.childForFieldName('name')?.text;
             const inner = name ? { ...ctx, className: join(ctx.enclosing, name) } : ctx;
             for (const c of n.children) visit(c, inner);
             return;
         }
-        if (n.type === 'method_definition') {
-            const name = n.childForFieldName('name')?.text ?? '';
-            const scoped = enter(name, { ...ctx, enclosing: ctx.className ?? ctx.enclosing });
-            for (const c of n.children) visit(c, scoped);
-            return;
-        }
-        // A class field bound to a function (`h = async () => …`) is the member `Class.h`.
-        const fieldValue = FIELD_TYPES.has(n.type) ? n.childForFieldName('value') : null;
-        if (fieldValue && FUNCTIONS.has(fieldValue.type) && fieldName(n)) {
-            const scoped = enter(fieldName(n)!, { ...ctx, enclosing: ctx.className ?? ctx.enclosing });
-            for (const c of fieldValue.children) visit(c, scoped);
-            return;
-        }
-        if ((n.type === 'function_declaration' || n.type === 'generator_function_declaration') && n.childForFieldName('name')) {
-            const scoped = enter(n.childForFieldName('name')!.text, ctx);
-            for (const c of n.children) visit(c, scoped);
-            return;
-        }
-        if (n.type === 'variable_declarator') {
-            const value = n.childForFieldName('value');
-            const name = n.childForFieldName('name');
-            if (value && FUNCTIONS.has(value.type) && name?.type === 'identifier') {
-                const scoped = enter(name.text, ctx);
-                for (const c of value.children) visit(c, scoped);
-                return;
-            }
-        }
-        // Calls.
-        if (n.type === 'await_expression') {
+        if (NAMED_BODIES.has(type) && namedBody(n, type, ctx)) return;
+        if (type === 'await_expression' || (type === 'parenthesized_expression' && awaited)) {
             for (const c of n.namedChildren) visit(c, ctx, true);
             return;
         }
-        if (n.type === 'call_expression' || n.type === 'new_expression') {
-            const fn = n.childForFieldName(n.type === 'call_expression' ? 'function' : 'constructor');
-            if (fn?.type !== 'import') call(n.type === 'new_expression' ? `new ${calleeText(fn)}` : calleeText(fn), ctx, awaited);
-            const loopCallback = n.type === 'call_expression' && fn?.type === 'member_expression' && LOOP_METHODS.has(lastSegment(calleeText(fn)));
-            for (const c of n.children) {
-                if (c.type === 'arguments' && loopCallback) {
-                    for (const a of c.children) visit(a, FUNCTIONS.has(a.type) ? { ...ctx, inLoop: true } : ctx);
-                    continue;
-                }
-                visit(c, ctx);
-            }
+        if (type === 'call_expression' || type === 'new_expression') {
+            visitCall(n, type === 'new_expression', ctx, awaited);
             return;
         }
-        if (n.type === 'parenthesized_expression' && awaited) { for (const c of n.namedChildren) visit(c, ctx, true); return; }
         // Decisions and loops.
-        if (DECISIONS.has(n.type)) decide(ctx);
-        if (n.type === 'binary_expression' && LOGICAL.has(n.childForFieldName('operator')?.text ?? '')) decide(ctx);
-        if (LOOPS.has(n.type)) {
+        if (DECISIONS.has(type)) decide(ctx);
+        if (type === 'binary_expression' && LOGICAL.has(n.childForFieldName('operator')?.text ?? '')) decide(ctx);
+        if (LOOPS.has(type)) {
             // Everything of a loop runs per iteration (its body, a `while` / `for` condition and update) except a `for`
             // initializer and a `for…of`/`for…in` iterable, which run once.
-            const once = [n.childForFieldName('initializer'), n.type === 'for_in_statement' ? n.childForFieldName('right') : null];
+            const once = [n.childForFieldName('initializer'), type === 'for_in_statement' ? n.childForFieldName('right') : null];
             for (const c of n.children) visit(c, once.some((o) => sameNode(c, o)) ? ctx : { ...ctx, inLoop: true });
             return;
         }

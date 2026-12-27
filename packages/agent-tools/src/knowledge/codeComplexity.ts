@@ -28,12 +28,13 @@ export interface ComplexityResult {
 }
 
 interface Range { start: number; end: number; }
+interface Opener extends Range { typed?: boolean; }
 
 interface FamilyRule {
     /** Decision tokens; matched globally on masked text. */
     decisions: RegExp;
     /** Finds the brace-bodied functions of a masked source (each range starts just after its `{`). */
-    braces?(masked: string): Range[];
+    braces?(masked: string): Opener[];
     /** Indentation-bodied functions (Python). */
     indented?: boolean;
 }
@@ -77,8 +78,8 @@ const BEFORE_BODY = /\s*(?::[^{;=()]*|throws[^{;=()]*)?\{/y;
 const CALL_HEAD = /(?:^|[^\w$.])([A-Za-z_$][\w$]*)\s*(?:<[^<>()]*>)?\s*\(/g;
 const FUNCTION_HEAD = /\bfunction\b\s*\*?\s*(?:[A-Za-z_$][\w$]*)?\s*(?:<[^<>()]*>)?\s*\(/g;
 
-function parenBodies(masked: string, head: RegExp, skipKeywords: boolean): Range[] {
-    const out: Range[] = [];
+function parenBodies(masked: string, head: RegExp, skipKeywords: boolean): Opener[] {
+    const out: Opener[] = [];
     for (const m of masked.matchAll(head)) {
         if (skipKeywords && m[1] !== undefined && NOT_FUNCTION_NAMES.has(m[1])) continue;
         const open = m.index! + m[0].length - 1;
@@ -86,7 +87,7 @@ function parenBodies(masked: string, head: RegExp, skipKeywords: boolean): Range
         if (close < 0) continue;
         BEFORE_BODY.lastIndex = close;
         const body = BEFORE_BODY.exec(masked);
-        if (body) out.push({ start: close + body[0].length, end: -1 });
+        if (body) out.push({ start: close + body[0].length, end: -1, typed: /[:<|&]\s*\{$/.test(body[0]) });
     }
     return out;
 }
@@ -118,73 +119,116 @@ const RULES: Record<string, FamilyRule> = {
 };
 
 /** Close each opener's range and drop duplicates (two heads can name the same `{`). */
-function closeRanges(masked: string, openers: Range[]): Range[] {
+function closeRanges(masked: string, openers: Opener[]): Range[] {
     const closes = braceMatches(masked);
     const byStart = new Map<number, Range>();
-    for (const r of openers) if (!byStart.has(r.start)) byStart.set(r.start, { start: r.start, end: closes.get(r.start - 1) ?? masked.length });
+    // A TypeScript return type can itself be a braced object, including Promise<{...}>.
+    // Skip that balanced type only if a second body follows it immediately.
+    const afterType = /[\s>]*\{/y;
+    for (const r of openers) {
+        let start = r.start;
+        if (r.typed) {
+            afterType.lastIndex = (closes.get(start - 1) ?? masked.length) + 1;
+            if (afterType.test(masked)) start = afterType.lastIndex;
+        }
+        if (!byStart.has(start)) byStart.set(start, { start, end: closes.get(start - 1) ?? masked.length });
+    }
     return [...byStart.values()];
 }
 
+/** End each Python body on the next nonblank line at the same or lower
+ * indentation. Each nested definition enters and leaves the stack once. */
 function pythonRanges(masked: string): Range[] {
-    const lines = masked.split('\n');
-    const offsets: number[] = [];
-    let at = 0;
-    for (const line of lines) { offsets.push(at); at += line.length + 1; }
     const ranges: Range[] = [];
-    lines.forEach((line, i) => {
-        const m = /^([ \t]*)(?:async\s+)?def\s+\w+\s*\(/.exec(line);
-        if (!m) return;
-        const indent = m[1]!.length;
-        let last = i;
-        for (let j = i + 1; j < lines.length; j++) {
-            if (!lines[j]!.trim()) continue;
-            if (/^[ \t]*/.exec(lines[j]!)![0].length <= indent) break;
-            last = j;
+    const open: Array<{ indent: number; range: Range }> = [];
+    let offset = 0;
+    for (const line of masked.split('\n')) {
+        const start = offset;
+        offset += line.length + 1;
+        const indent = line.search(/\S/);
+        if (indent < 0) continue;
+        while (open.length && open[open.length - 1]!.indent >= indent) open.pop()!.range.end = start;
+        if (/^[ \t]*(?:async\s+)?def\s+\w+\s*\(/.test(line)) {
+            const range = { start, end: masked.length };
+            ranges.push(range);
+            open.push({ indent, range });
         }
-        ranges.push({ start: offsets[i]!, end: offsets[last]! + lines[last]!.length });
-    });
+    }
     return ranges;
 }
 
-/** Where each decision token starts. */
-function decisionPositions(masked: string, re: RegExp): number[] {
-    return [...masked.matchAll(re)].map((m) => m.index!);
-}
-
-/**
- * Scores per range, by one sweep: ranges sorted by start (a nested one after its parent),
- * positions ascending, a stack of the ranges still open at the position.
- */
-function scoreRanges(ranges: Range[], positions: number[]): { scores: number[]; moduleLevel: number } {
-    const order = ranges.map((r, idx) => ({ r, idx })).sort((a, b) => a.r.start - b.r.start || b.r.end - a.r.end);
-    const scores = ranges.map(() => 1);
-    const stack: Array<{ r: Range; idx: number }> = [];
-    let next = 0, moduleLevel = 0;
-    for (const pos of positions) {
-        while (next < order.length && order[next]!.r.start <= pos) {
+/** Attribute each decision to the innermost open body. Count module decisions
+ * only in the total. Iterate matches directly so large files need neither an
+ * array of token offsets nor one call argument per function. */
+function scoreRanges(ranges: Range[], masked: string, decisions: RegExp): Analysis {
+    if (!ranges.length) return fileScore(masked, decisions);
+    const order = ranges.sort((a, b) => a.start - b.start);
+    const stack: Array<{ end: number; score: number; start: number }> = [];
+    let next = 0, total = order.length;
+    let max = 1, start = order[0]!.start;
+    for (const match of masked.matchAll(decisions)) {
+        const pos = match.index!;
+        total++;
+        while (stack.length && stack[stack.length - 1]!.end <= pos) stack.pop();
+        while (next < order.length && order[next]!.start <= pos) {
             const entering = order[next++]!;
-            while (stack.length > 0 && stack[stack.length - 1]!.r.end <= entering.r.start) stack.pop();
-            stack.push(entering);
+            if (entering.end > pos) stack.push({ start: entering.start, end: entering.end, score: 1 });
         }
-        while (stack.length > 0 && stack[stack.length - 1]!.r.end <= pos) stack.pop();
-        const top = stack[stack.length - 1];
-        if (top) scores[top.idx]!++;
-        else moduleLevel++;
+        const body = stack[stack.length - 1];
+        if (!body) continue;
+        body.score++;
+        if (body.score > max) {
+            max = body.score;
+            start = body.start;
+        }
     }
-    return { scores, moduleLevel };
+    return { total, max, functions: order.length, start };
 }
 
-/** `bare` is the source with comments AND strings masked ({@link maskSource}); omit it to have it computed. */
-export function cyclomaticComplexity(path: string, text: string, bare?: string): ComplexityResult {
+interface Analysis extends ComplexityResult { start: number }
+
+/** With no identified bodies, a decision-bearing file counts as one unit. */
+function fileScore(masked: string, decisions: RegExp): Analysis {
+    let count = 0;
+    for (const _ of masked.matchAll(decisions)) count++;
+    const functions = count ? 1 : 0;
+    return { total: count + functions, max: count + functions, functions, start: 0 };
+}
+
+/** Share the lexical pass with the other file badges. A regex can contain
+ * unmatched braces, decision words and question marks that aren't code. */
+export function complexitySource(text: string, language?: string) {
+    const { code, bare, regexes } = maskSource(text, language, { regexes: language === 'js' });
+    if (!regexes?.length) return { code, bare, structural: bare };
+    const chunks: string[] = [];
+    let from = 0;
+    for (const [start, end] of regexes) {
+        chunks.push(bare.slice(from, start), ' '.repeat(end - start));
+        from = end;
+    }
+    chunks.push(bare.slice(from));
+    return { code, bare, structural: chunks.join('') };
+}
+
+function analyze(path: string, text: string, bare?: string): Analysis {
     const language = codeLanguageOf(path);
     const rule = language ? RULES[language] : undefined;
-    if (!language || !rule) return { total: 0, max: 0, functions: 0 };
-    const masked = bare ?? maskSource(text, language).bare;
+    if (!language || !rule) return { total: 0, max: 0, functions: 0, start: 0 };
+    const masked = bare ?? complexitySource(text, language).structural;
     const ranges = rule.indented ? pythonRanges(masked) : rule.braces ? closeRanges(masked, rule.braces(masked)) : [];
-    const positions = decisionPositions(masked, rule.decisions);
-    if (ranges.length === 0) {
-        return positions.length === 0 ? { total: 0, max: 0, functions: 0 } : { total: 1 + positions.length, max: 1 + positions.length, functions: 1 };
-    }
-    const { scores, moduleLevel } = scoreRanges(ranges, positions);
-    return { total: scores.reduce((a, b) => a + b, 0) + moduleLevel, max: Math.max(...scores), functions: ranges.length };
+    return scoreRanges(ranges, masked, rule.decisions);
+}
+
+/** Pass the structural text from {@link complexitySource} to reuse a lexical pass. */
+export function cyclomaticComplexity(path: string, text: string, bare?: string): ComplexityResult {
+    const { total, max, functions } = analyze(path, text, bare);
+    return { total, max, functions };
+}
+
+/** One-based opening line of a highest-scoring body. Whole-file scores start on line one. */
+export function complexityReport(path: string, text: string): ComplexityResult & { line: number | null } {
+    const { total, max, functions, start } = analyze(path, text);
+    let line = 1;
+    for (let i = 0; i < start; i++) if (text[i] === '\n') line++;
+    return { total, max, functions, line: functions ? line : null };
 }

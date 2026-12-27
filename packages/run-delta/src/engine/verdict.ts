@@ -77,28 +77,31 @@ export function metricLevels(m: MetricDelta): { regression: Level; improvement: 
     return { regression: level(worseBy), improvement: level(-worseBy) };
 }
 
-export function dimensionVerdict(ev: DimensionEvaluation): { verdict: Verdict; reasons: string[] } {
-    const policy = VERDICT_POLICIES[ev.id] ?? DEFAULT_POLICY;
-    const reasons: string[] = policy === 'static-tier' ? ['static-only'] : [];
-    if (ev.failed.length > 0) reasons.push('rule-failed');
-    if (ev.ran === 0 && ev.failed.length === 0) return { verdict: 'not_measured', reasons: sortedUnique([...reasons, 'rule-not-built']) };
-
+function findingSignals(ev: DimensionEvaluation, reasons: string[]) {
     const open = ev.findings.filter(isOpen);
-    const rawErrors = ev.findings.filter((f) => isFresh(f) && f.severity === 'error');
+    const rawErrors = open.filter((f) => isFresh(f) && f.severity === 'error');
     // C4 / C5 verdict: in the SECURITY dimension a heuristic finding never alone sets `worse` at error. A
     // heuristic error counts as a warn unless a measured error in the dimension corroborates it — except a
     // §12.5 blocking rule or a C8.2 integrity rule, whose error is the gate itself. (Other dimensions keep
     // their §8 done-checks: e.g. a text-detected `api-breaking` makes compatibility `worse`.)
     const corroborated = ev.id !== 'security' || rawErrors.some((f) => f.confidence === 'measured');
-    const keepsError = (f: DeltaFinding) => f.confidence === 'measured' || corroborated
+    const keepsError = (f: DeltaFinding) => corroborated
         || (ev.blockingRules?.has(f.ruleId) ?? false) || ev.integrityRules.has(f.ruleId);
-    const errors = rawErrors.filter(keepsError);
-    const demoted = rawErrors.filter((f) => !keepsError(f));
-    const introduced = open.filter((f) => f.lineage === 'introduced');
-    const introducedWarns = introduced.filter((f) => f.severity === 'warn' || demoted.includes(f)).length;
-    if (demoted.length > 0) reasons.push('heuristic');
-    const resolved = open.filter((f) => f.lineage === 'resolved');
+    const errors: DeltaFinding[] = [];
+    let introducedWarns = 0;
+    for (const f of rawErrors) {
+        if (keepsError(f)) errors.push(f);
+        else if (f.lineage === 'introduced') introducedWarns++;
+    }
+    // Count each demoted introduction once, without searching the demoted list for every finding.
+    if (errors.length < rawErrors.length) reasons.push('heuristic');
+    const introduced = open.filter(f => f.lineage === 'introduced');
+    for (const f of introduced) if (f.severity === 'warn') introducedWarns++;
+    const resolved = open.filter(f => f.lineage === 'resolved');
+    return { errors, introduced, introducedWarns, resolved };
+}
 
+function metricSignals(ev: DimensionEvaluation, reasons: string[]) {
     let metricError = false, metricWarns = 0, metricImproved: Level;
     for (const m of ev.metrics) {
         if (ev.metricsNotComparable.has(m.metricId)) continue;
@@ -108,6 +111,17 @@ export function dimensionVerdict(ev: DimensionEvaluation): { verdict: Verdict; r
         else if (regression === 'warn') metricWarns++;
         if (improvement === 'error' || (improvement === 'warn' && metricImproved !== 'error')) metricImproved = improvement;
     }
+    return { metricError, metricWarns, metricImproved };
+}
+
+export function dimensionVerdict(ev: DimensionEvaluation): { verdict: Verdict; reasons: string[] } {
+    const policy = VERDICT_POLICIES[ev.id] ?? DEFAULT_POLICY;
+    const reasons: string[] = policy === 'static-tier' ? ['static-only'] : [];
+    if (ev.failed.length > 0) reasons.push('rule-failed');
+    if (ev.ran === 0 && ev.failed.length === 0) return { verdict: 'not_measured', reasons: sortedUnique([...reasons, 'rule-not-built']) };
+
+    const { errors, introduced, introducedWarns, resolved } = findingSignals(ev, reasons);
+    const { metricError, metricWarns, metricImproved } = metricSignals(ev, reasons);
 
     let verdict: Verdict = 'same';
     if (policy === 'static-tier') {

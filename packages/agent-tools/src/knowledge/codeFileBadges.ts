@@ -2,14 +2,14 @@
  * knowledge/codeFileBadges.ts — the content-derived badges of ONE code file: complexity,
  * routes and patterns (PRD 38, Option B+ Contract 1). The per-file parser calls this once
  * per file; everything here is a pure function of the path and text, and the text is masked
- * ONCE ({@link maskSource}) for all three scans. Root-level signals (coverage, churn, owner,
+ * ONCE ({@link complexitySource}) for all three scans. Root-level signals (coverage, churn, owner,
  * entry) and the layer rule come from `codeRootSignals` / `codeGraph`.
  */
 
 import { riskScore, scanText } from '@builderforce/code-shield';
-import { extractSymbols, MAX_SYMBOLS_PER_FILE, type CodeSymbol, codeLanguageOf, maskSource } from '@builderforce/code/parse';
+import { extractSymbols, MAX_SYMBOLS_PER_FILE, type CodeSymbol, codeLanguageOf } from '@builderforce/code/parse';
 import { physicalLineCount } from '@builderforce/code/measure';
-import { cyclomaticComplexity } from './codeComplexity.js';
+import { complexitySource, cyclomaticComplexity } from './codeComplexity.js';
 import { concurrencyBadge } from './codeConcurrency.js';
 import { CODE_BADGES } from './codeNodes.js';
 import { baseOf } from './systemPaths.js';
@@ -44,8 +44,8 @@ function securityBadges(path: string, text: string): Record<string, number | str
 export function contentBadges(path: string, text: string, symbols: readonly CodeSymbol[]): Record<string, number | string> {
     const language = codeLanguageOf(path);
     const badges: Record<string, number | string> = {};
-    const { code, bare } = maskSource(text, language);
-    const complexity = cyclomaticComplexity(path, text, bare);
+    const { code, bare, structural } = complexitySource(text, language);
+    const complexity = cyclomaticComplexity(path, text, structural);
     if (complexity.functions > 0) {
         badges[CODE_BADGES.complexity] = complexity.total;
         badges[CODE_BADGES.maxComplexity] = complexity.max;

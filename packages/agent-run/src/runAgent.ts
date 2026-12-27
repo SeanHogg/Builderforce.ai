@@ -213,6 +213,7 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
   const isReadOnly = readOnlyPort(run);
 
   let loopResult: LoopResult;
+  let needsClosing: boolean;
   const kernelDone = beginWorkflowStage(ports.events, scope, 'kernel');
   const kernelEnds = (): void => kernelDone(loopResult.cancelled || signal?.aborted ? 'cancelled' : loopResult.finished && !loopResult.ok ? 'failed' : 'completed', { steps: loopResult.step - startStep, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
   try {
@@ -242,7 +243,8 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
       ...(input.pause ? { pause: input.pause } : {}),
     });
     // The closing turn is a kernel operation (`model_synthesis`): a run that is due one keeps the stage open until it is over.
-    if (!closingTurnDue(run, loopResult)) kernelEnds();
+    needsClosing = closingTurnDue(run, loopResult);
+    if (!needsClosing) kernelEnds();
     // A Stop mid-batch ends the loop without `afterToolCalls`: what the step's calls claimed is settled here.
     await settleRequested(run, loopResult.step);
   } catch (err) {
@@ -259,11 +261,14 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
   try {
     endStep(run, loopResult.step, loopResult.failureStreak);
   } catch (err) {
-    kernelEnds();
+    if (needsClosing) kernelEnds();
     throw err;
   }
-  // Stopped since the loop ended: the closing turn that was due is not made.
-  if (!closingTurnDue(run, loopResult)) kernelEnds();
+  // Only an outstanding closing turn can be cancelled during settlement.
+  if (needsClosing && !closingTurnDue(run, loopResult)) {
+    needsClosing = false;
+    kernelEnds();
+  }
 
   // A Stop, or a steered stop command: the run settles cancelled, with no further turn.
   if (run.stopped || loopResult.cancelled || signal?.aborted) {
@@ -277,12 +282,23 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
   }
   // A run that ended without an answer — a budget spent, a breaker tripped, a finish
   // with nothing to say — gets the ONE forced no-tools turn before it settles (§6.2).
-  if (closingTurnDue(run, loopResult)) {
+  if (needsClosing) {
     const closed = await closingTurn(run, loopResult).finally(kernelEnds);
     if (closed) return settle(input, hooks, state, transcript, closed.kind, closed.extra);
   }
+  return settleLoopResult(run, loopResult);
+}
+
+/** Translate a completed loop or checkpoint into its durable outcome. */
+function settleLoopResult(run: KernelRun, loopResult: LoopResult): Promise<RunOutcome> {
+  const { input, hooks, state, transcript } = run;
   if (loopResult.exhausted) {
-    return settle(input, hooks, state, transcript, "failed", { reason: loopResult.exhaustedBy === "failures" ? "tool calls kept failing" : "step budget spent", exhausted: true, ...(loopResult.exhaustedBy === "failures" ? { failureStreak: loopResult.failureStreak } : {}) });
+    const failedTools = loopResult.exhaustedBy === "failures";
+    return settle(input, hooks, state, transcript, "failed", {
+      reason: failedTools ? "tool calls kept failing" : "step budget spent",
+      exhausted: true,
+      ...(failedTools ? { failureStreak: loopResult.failureStreak } : {}),
+    });
   }
   if (!loopResult.finished) {
     // The invocation's step budget yielded. The state is saved; the next tick resumes.

@@ -7,7 +7,7 @@
  * and the read de-duplication / covered-read / derived-search / repeated-write guards.
  */
 
-import { ASK_USER_TOOL, MID_TURN_META_KEY, type LoopHooks } from '@builderforce/agent-loop';
+import { ASK_USER_TOOL, MID_TURN_META_KEY, type LoopHooks, type ParsedToolCall, type DispatchDecision } from '@builderforce/agent-loop';
 import { offersHandOff } from '@builderforce/run-policy';
 import { resolveCallName, toolNameSet } from '@builderforce/agent-tools';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
@@ -49,8 +49,8 @@ export function traceRouted(c: BrainRunContext['c'], step: number, via: string, 
 }
 
 export function callPreflight(run: BrainRunContext): NonNullable<LoopHooks<ChatCompletionMessage>['beforeDispatch']> {
-  const { c, chatId, runKey, req, allTools, catalogToolNames, usedTools, readCoverage, writeLedger, placeholderLedger } = run;
-  const { runTool, needsConfirm, persistence } = req;
+  const { c, runKey, req, allTools, catalogToolNames, readCoverage, writeLedger } = run;
+  const { needsConfirm } = req;
   return async (rawCall, ctx) => {
     const iter = ctx.step;
     // This call starts clean: only ITS entry, never a sibling's still in flight (D8 batches run concurrently).
@@ -60,13 +60,14 @@ export function callPreflight(run: BrainRunContext): NonNullable<LoopHooks<ChatC
     // real tool and then falls through to the normal path below — so a routed call
     // still passes the confirm gate, the read-dedupe, the audit step and the
     // chat stamp, exactly like a directly-advertised one.
+    const toolNames = toolNameSet(catalogToolNames, n => n);
     let call = rawCall;
     // Common hallucinations (list_dir → list_files, …) remapped once here so every
     // host's runTool sees the catalog name — confirm, dedupe, activity and dispatch
     // all agree.
     {
       // …and a catalog id written as the call name (`tasks.archive_many`) reaches its advertised tool (`resolveCallName`).
-      const aliased = resolveCallName(call.name, toolNameSet(catalogToolNames, (n) => n));
+      const aliased = resolveCallName(call.name, toolNames);
       if (aliased !== call.name) call = { ...call, name: aliased };
     }
     if (isRouterTool(call.name)) {
@@ -109,82 +110,7 @@ export function callPreflight(run: BrainRunContext): NonNullable<LoopHooks<ChatC
     // are handed to the coding model — side by side, one coding child per task, where
     // the host can fan out and the tasks own disjoint paths; otherwise in order, by the
     // coder this run becomes. The result tells the coder which (see `planHandoff.ts`).
-    if (call.name === HAND_OFF_TOOL) {
-      if (!offersHandOff(run.policy)) {
-        // Two ways planning is over: a real hand-off already ran, or the run started
-        // editing (a pinned/locked model's edit in this same batch). Only the first filed tickets.
-        const error = usedTools.has(HAND_OFF_TOOL)
-          ? 'The plan was already handed off — you are the coding model now. Implement the tasks; do not re-plan.'
-          : 'This run has already started editing, so it is coding now and hand_off is closed. Implement the work directly; use spawn_agents for separate slices that own disjoint files.';
-        return { result: { data: { ok: false, error } } };
-      }
-      const plan = parseHandOff(call.args);
-      if (typeof plan === 'string') return { result: { data: { ok: false, error: plan } } };
-      // Overlapping slices cannot run side by side. Where the host can fan out, the planner is
-      // told ONCE which two tasks clash and on what path, so it can narrow them (chat #70776: a
-      // parent directory sent four tasks inline). Nothing is filed and the role stays; a second
-      // overlapping plan is carried out as is. Never on a FORCED hand-off turn: the run gets one,
-      // and a refusal there would end planning with nothing filed (`planBudgetTurn`).
-      const clash = !run.handOffClashRefused && !run.policy.handOffForced && new Set(catalogToolNames).has(FAN_OUT_TOOL)
-        ? planScopeClash(plan.tasks)
-        : null;
-      if (clash) {
-        run.handOffClashRefused = true;
-        const error = scopeClashCorrective(clash);
-        pushTrace(c, { ts: nowIso(), category: 'message', label: HAND_OFF_CLASH_LABEL, args: { step: iter, ...clash }, result: error });
-        return { result: { data: { ok: false, error } } };
-      }
-      // The role flips BEFORE the children start: they and every later turn are code.
-      reportToPolicy(run, { type: 'hand_off' });
-      pushTrace(c, handOffTrace(nowIso(), ctx.step, plan.tasks.length, HAND_OFF_TOOL));
-      const outcome = await executeHandOff(plan, {
-        // A hand-off ticket links to this chat in its create call, stamped like a model's.
-        runTool: (name, args) => {
-          stampRunChat(name, args, run.serverChatId);
-          return runTool!(name, args);
-        },
-        toolNames: new Set(catalogToolNames),
-        // The research the coders inherit: what this planning run read and searched.
-        knowledge: run.knowledge.brief(),
-        // …and the goal, in the user's words: a child sees none of this conversation.
-        request: run.goal,
-        ...(req.projectId != null ? { projectId: req.projectId } : {}),
-        // The host's package.json probe: a task consuming another's package is staged after it.
-        ...(req.isPackageDir ? { isPackageDir: req.isPackageDir } : {}),
-        afterCreate: async (toolName, out) => {
-          // A hand-off ticket filed with the editor's own create tool, or a server create
-          // linked to this chat in its own call, is recorded work too.
-          if (isTicketRecordingTool(toolName) || createLinkedToChat(toolName, out)) c.ticketRecorded = true;
-        },
-        step: (label, args, out, durationMs) => pushTrace(c, {
-          ts: nowIso(), category: 'tool', label, durationMs, args, result: out ?? null, isError: isFailedToolResult(out),
-        }),
-        // How the plan ran — side by side, inline or mixed, and the overlap that decided it —
-        // so the diagnostics report can say why tasks did not run as sub-agents.
-        decided: (decision) => pushTrace(c, {
-          ts: nowIso(), category: 'message', label: HAND_OFF_MODE_LABEL, args: { step: iter, ...decision }, result: handOffModeSentence(decision),
-        }),
-        postPlan: async (text) => {
-          const [msg] = await persistence.sendMessages(chatId, [{ role: 'assistant', content: text, metadata: JSON.stringify({ [MID_TURN_META_KEY]: true }) }]);
-          if (!msg) return;
-          recordAppended(c, msg);
-          emit(c);
-        },
-        now: nowMs,
-      });
-      // The children's writes happened inside their own loops; the code-change backstop
-      // reads them off the result, exactly as it does for `spawn_agents`.
-      const changed = codeChangesOf(HAND_OFF_TOOL, call.args, outcome);
-      if (changed) {
-        c.codeChanged = true;
-        for (const f of changed) if (!c.touchedFiles.includes(f)) c.touchedFiles.push(f);
-      }
-      usedTools.add(HAND_OFF_TOOL);
-      // No coder was started: the run IS the coder, so the hand-off is not progress on the change (chat #165961).
-      run.handOffInline = outcome.mode === 'inline';
-      placeholderLedger.add(delegationPlaceholders(outcome));
-      return { result: { data: outcome as unknown as Record<string, unknown> } };
-    }
+    if (call.name === HAND_OFF_TOOL) return handOff(run, call, iter, toolNames);
     const args = call.args;
     // ONE ticket per run. The run opens its own delta ticket on the first edit
     // (see below), and the model — following the same directive, from the other
@@ -260,9 +186,7 @@ export function callPreflight(run: BrainRunContext): NonNullable<LoopHooks<ChatC
           const replayNote = `Replayed from this run's read cache: this exact ${call.name} call succeeded earlier in the run, but its result was compressed out of the working context, so here it is again — served from memory, not re-read. Act on it now; do not request it again.`;
           // A replay is still the model going back to the same target, so it
           // counts as a visit and carries the circling advisory when it earns one.
-          const visit = readCoverage.record(call.name, args);
-          const target = visit ? visitTarget(args) : undefined;
-          const revisit = visit && target ? revisitAdvisory(call.name, target, visit) : null;
+          const revisit = recordReadVisit(readCoverage, call);
           const replayed = trimToolResult(call.name, cached.result ?? null, {
             advisory: revisit ? `${replayNote}\n\n${revisit}` : replayNote,
             contextWindowTokens: await run.windowFit.contextWindow?.(),
@@ -294,9 +218,7 @@ export function callPreflight(run: BrainRunContext): NonNullable<LoopHooks<ChatC
       // `ReadCoverage.coveredRead`. A jump to uncovered lines still runs.
       const covered = readCoverage.coveredRead(call.name, args);
       if (covered) {
-        const visit = readCoverage.record(call.name, args);
-        const target = visit ? visitTarget(args) : undefined;
-        const revisit = visit && target ? revisitAdvisory(call.name, target, visit) : null;
+        const revisit = recordReadVisit(readCoverage, call);
         const note = revisit ? `${covered.note}\n\n${revisit}` : covered.note;
         if (covered.cached && !stillInWorkingContext(c, covered.cached.anchor)) {
           // The REQUESTED window, cut from the covering read's full result — not that
@@ -327,9 +249,7 @@ export function callPreflight(run: BrainRunContext): NonNullable<LoopHooks<ChatC
       // is an exact repeat. See `ReadCoverage.derivedSearch`.
       const derived = readCoverage.derivedSearch(call.name, args);
       if (derived) {
-        const visit = readCoverage.record(call.name, args);
-        const target = visit ? visitTarget(args) : undefined;
-        const revisit = visit && target ? revisitAdvisory(call.name, target, visit) : null;
+        const revisit = recordReadVisit(readCoverage, call);
         const served = trimToolResult(call.name, derived, { advisory: revisit, contextWindowTokens: await run.windowFit.contextWindow?.() });
         run.pending.replayed(call.id, { name: call.name, args, result: derived });
         pushTrace(c, {
@@ -355,4 +275,89 @@ export function callPreflight(run: BrainRunContext): NonNullable<LoopHooks<ChatC
     }
     return call === rawCall ? undefined : { rewrite: call };
   };
+}
+
+function recordReadVisit(coverage: BrainRunContext['readCoverage'], call: ParsedToolCall) {
+  const visit = coverage.record(call.name, call.args);
+  const target = visit ? visitTarget(call.args) : undefined;
+  return visit && target ? revisitAdvisory(call.name, target, visit) : null;
+}
+
+async function handOff(run: BrainRunContext, call: ParsedToolCall, iter: number, toolNames: ReadonlySet<string>): Promise<DispatchDecision> {
+  const { c, chatId, req, usedTools, placeholderLedger } = run;
+  const { runTool, persistence } = req;
+  if (!offersHandOff(run.policy)) {
+    // Two ways planning is over: a real hand-off already ran, or the run started
+    // editing (a pinned/locked model's edit in this same batch). Only the first filed tickets.
+    const error = usedTools.has(HAND_OFF_TOOL)
+      ? 'The plan was already handed off — you are the coding model now. Implement the tasks; do not re-plan.'
+      : 'This run has already started editing, so it is coding now and hand_off is closed. Implement the work directly; use spawn_agents for separate slices that own disjoint files.';
+    return { result: { data: { ok: false, error } } };
+  }
+  const plan = parseHandOff(call.args);
+  if (typeof plan === 'string') return { result: { data: { ok: false, error: plan } } };
+  // Overlapping slices cannot run side by side. Where the host can fan out, the planner is
+  // told ONCE which two tasks clash and on what path, so it can narrow them (chat #70776: a
+  // parent directory sent four tasks inline). Nothing is filed and the role stays; a second
+  // overlapping plan is carried out as is. Never on a FORCED hand-off turn: the run gets one,
+  // and a refusal there would end planning with nothing filed (`planBudgetTurn`).
+  const clash = !run.handOffClashRefused && !run.policy.handOffForced && toolNames.has(FAN_OUT_TOOL)
+    ? planScopeClash(plan.tasks)
+    : null;
+  if (clash) {
+    run.handOffClashRefused = true;
+    const error = scopeClashCorrective(clash);
+    pushTrace(c, { ts: nowIso(), category: 'message', label: HAND_OFF_CLASH_LABEL, args: { step: iter, ...clash }, result: error });
+    return { result: { data: { ok: false, error } } };
+  }
+  // The role flips BEFORE the children start: they and every later turn are code.
+  reportToPolicy(run, { type: 'hand_off' });
+  pushTrace(c, handOffTrace(nowIso(), iter, plan.tasks.length, HAND_OFF_TOOL));
+  const outcome = await executeHandOff(plan, {
+    // A hand-off ticket links to this chat in its create call, stamped like a model's.
+    runTool: (name, args) => {
+      stampRunChat(name, args, run.serverChatId);
+      return runTool!(name, args);
+    },
+    toolNames,
+    // The research the coders inherit: what this planning run read and searched.
+    knowledge: run.knowledge.brief(),
+    // …and the goal, in the user's words: a child sees none of this conversation.
+    request: run.goal,
+    ...(req.projectId != null ? { projectId: req.projectId } : {}),
+    // The host's package.json probe: a task consuming another's package is staged after it.
+    ...(req.isPackageDir ? { isPackageDir: req.isPackageDir } : {}),
+    afterCreate: async (toolName, out) => {
+      // A hand-off ticket filed with the editor's own create tool, or a server create
+      // linked to this chat in its own call, is recorded work too.
+      if (isTicketRecordingTool(toolName) || createLinkedToChat(toolName, out)) c.ticketRecorded = true;
+    },
+    step: (label, args, out, durationMs) => pushTrace(c, {
+      ts: nowIso(), category: 'tool', label, durationMs, args, result: out ?? null, isError: isFailedToolResult(out),
+    }),
+    // How the plan ran — side by side, inline or mixed, and the overlap that decided it —
+    // so the diagnostics report can say why tasks did not run as sub-agents.
+    decided: (decision) => pushTrace(c, {
+      ts: nowIso(), category: 'message', label: HAND_OFF_MODE_LABEL, args: { step: iter, ...decision }, result: handOffModeSentence(decision),
+    }),
+    postPlan: async (text) => {
+      const [msg] = await persistence.sendMessages(chatId, [{ role: 'assistant', content: text, metadata: JSON.stringify({ [MID_TURN_META_KEY]: true }) }]);
+      if (!msg) return;
+      recordAppended(c, msg);
+      emit(c);
+    },
+    now: nowMs,
+  });
+  // The children's writes happened inside their own loops; the code-change backstop
+  // reads them off the result, exactly as it does for `spawn_agents`.
+  const changed = codeChangesOf(HAND_OFF_TOOL, call.args, outcome);
+  if (changed) {
+    c.codeChanged = true;
+    for (const f of changed) if (!c.touchedFiles.includes(f)) c.touchedFiles.push(f);
+  }
+  usedTools.add(HAND_OFF_TOOL);
+  // No coder was started: the run IS the coder, so the hand-off is not progress on the change (chat #165961).
+  run.handOffInline = outcome.mode === 'inline';
+  placeholderLedger.add(delegationPlaceholders(outcome));
+  return { result: { data: outcome as unknown as Record<string, unknown> } };
 }

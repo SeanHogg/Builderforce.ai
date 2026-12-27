@@ -8,7 +8,7 @@
 
 import { LIST_MAX_FILES, LIST_RETURN_MAX } from "@builderforce/tool-output-policy";
 import type { RepoListResult } from "./capabilities.js";
-import { comparePaths, dirMayContainGlobMatch, isMarkedSkipDir, matchGlobInScope } from "@builderforce/code/walk";
+import { comparePaths, globDirectoryFilter, globMatcherInScope, isMarkedSkipDir } from "@builderforce/code/walk";
 import { listScanDirectory } from "@builderforce/code/scan";
 import type { WorkspaceEntry, WorkspaceFs } from "./workspace.js";
 
@@ -62,10 +62,29 @@ export function withoutMarkedSkipDirs(_dir: string, entries: WorkspaceEntry[]): 
 export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<WalkResult> {
   const cap = o.unbounded ? Number.POSITIVE_INFINITY : (o.maxFiles ?? LIST_MAX_FILES);
   const maxDirs = o.maxDirs ?? Number.POSITIVE_INFINITY;
-  const startDepth = depthOf(o.start);
+  const maxDepth = o.maxDepth === undefined ? undefined : depthOf(o.start) + o.maxDepth;
+  const matchesFile = o.glob && globMatcherInScope(o.glob, o.scope);
+  const reachable = o.glob && globDirectoryFilter(o.glob, o.scope);
   const out: string[] = [];
   const dirs: string[] = [];
   const queue: string[] = [o.start];
+  // Keep depth, marker reporting and glob pruning independent of listing batches.
+  function visitDirectory(path: string): void {
+    const name = baseName(path);
+    if (!o.dirFilter(name, path)) return;
+    if (maxDepth !== undefined) {
+      const depth = depthOf(path);
+      if (depth > maxDepth) {
+        // Report a repository marker at the boundary without entering it.
+        if (name === ".git" && depth === maxDepth + 1) dirs.push(path);
+        return;
+      }
+    }
+    if (reachable && !reachable(path)) return;
+    dirs.push(path);
+    queue.push(path);
+  }
+
   let truncated = false;
   let listed = 0;
   const width = fs.parallelList ? 4 : 1;
@@ -74,7 +93,7 @@ export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<Wa
   // A read index, not `shift()`: shifting an array of thousands of queued folders is O(n) each, O(n²) over a large tree.
   for (let head = 0; head < queue.length; head++) {
     if (out.length >= cap || listed >= maxDirs) { truncated = true; break; }
-    const dir = queue[head] ?? "";
+    const dir = queue[head]!;
     if (head === batchStart + batch.length) {
       batchStart = head;
       const count = Math.min(width, maxDirs - listed, queue.length - head);
@@ -88,24 +107,13 @@ export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<Wa
       o.onError?.(dir, result.error);
       continue;
     }
-    let entries = result.entries;
     listed++;
-    if (o.filterEntries) entries = o.filterEntries(dir, entries);
+    const entries = o.filterEntries?.(dir, result.entries) ?? result.entries;
     for (const entry of entries) {
       if (entry.kind === "dir") {
-        const name = entry.path.split("/").pop() ?? entry.path;
-        if (!o.dirFilter(name, entry.path)) continue;
-        if (o.maxDepth !== undefined && depthOf(entry.path) - startDepth > o.maxDepth) {
-          // A directory at the depth limit still reports its immediate `.git` as a repo marker: noted, never entered.
-          if (name === ".git" && depthOf(entry.path) - startDepth === o.maxDepth + 1) dirs.push(entry.path);
-          continue;
-        }
-        // Prune directories the glob cannot reach so the match budget is not spent on unrelated trees.
-        if (o.glob && !dirMayContainGlobMatch(entry.path, o.glob, o.scope)) continue;
-        dirs.push(entry.path);
-        queue.push(entry.path);
+        visitDirectory(entry.path);
       } else {
-        if (o.glob && !matchGlobInScope(entry.path, o.glob, o.scope)) continue;
+        if (matchesFile && !matchesFile(entry.path)) continue;
         if (o.fileFilter && !o.fileFilter(entry.path)) continue;
         if (out.length >= cap) { truncated = true; break; }
         out.push(entry.path);
