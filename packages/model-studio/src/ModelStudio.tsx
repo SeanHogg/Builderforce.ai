@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import type { PublishedEvermindResult } from './client';
 import { useStudioT } from './host/ModelStudioHost';
 import type { StudioProjectFile, TrainingJob } from './types';
+import { OptimizationPanel } from './components/optimization/OptimizationPanel';
 import { AITrainingPanel } from './components/training/AITrainingPanel';
 import { BenchmarkPanel } from './components/finetune/BenchmarkPanel';
 import { FinetuneStudioPanel, type FinetuneDestination } from './components/finetune/FinetuneStudioPanel';
@@ -16,7 +17,7 @@ import { BuildDatasetPanel } from './components/dataset/BuildDatasetPanel';
 import { MyModelsList } from './components/models/MyModelsList';
 import { PipelineTimeline } from './components/timeline/PipelineTimeline';
 
-export const MODEL_STUDIO_TABS = ['overview', 'train', 'datasets', 'models', 'evaluate', 'export', 'timeline'] as const;
+export const MODEL_STUDIO_TABS = ['overview', 'train', 'datasets', 'optimize', 'models', 'evaluate', 'export', 'timeline'] as const;
 export type ModelStudioTab = (typeof MODEL_STUDIO_TABS)[number];
 
 export function isModelStudioTab(value: unknown): value is ModelStudioTab {
@@ -48,6 +49,7 @@ interface TabContext {
   props: ModelStudioProps;
   traceId: string | null;
   datasetsVersion: number;
+  switchTo(tab: ModelStudioTab): void;
   goTo(destination: FinetuneDestination): void;
   openJourney(traceId: string): void;
   datasetBuilt(): void;
@@ -65,6 +67,12 @@ const TABS: ReadonlyArray<{ id: ModelStudioTab; render(ctx: TabContext): ReactNo
     ),
   },
   { id: 'datasets', render: (c) => <BuildDatasetPanel projectId={c.props.projectId} onBuilt={c.datasetBuilt} onOpenJourney={c.openJourney} /> },
+  {
+    id: 'optimize', render: (c) => (
+      <OptimizationPanel key={c.props.projectId} projectId={c.props.projectId} datasetsVersion={c.datasetsVersion}
+        openDatasets={() => c.switchTo('datasets')} openModels={() => c.switchTo('models')} openJourney={c.openJourney} />
+    ),
+  },
   { id: 'models', render: (c) => <MyModelsList onOpenJourney={c.openJourney} /> },
   { id: 'evaluate', render: () => <BenchmarkPanel /> },
   { id: 'export', render: () => <ModelExportPanel /> },
@@ -74,11 +82,18 @@ const TABS: ReadonlyArray<{ id: ModelStudioTab; render(ctx: TabContext): ReactNo
 export function ModelStudio(props: ModelStudioProps) {
   const t = useStudioT('modelStudio');
   const [tab, setTab] = useState<ModelStudioTab>(props.initialTab ?? 'overview');
+  // Keep an in-progress plan while building a dataset or visiting its pipeline.
+  const [visitedOptimizer, setVisitedOptimizer] = useState(tab === 'optimize');
+  const switchTo = (next: ModelStudioTab) => {
+    if (next === 'optimize') setVisitedOptimizer(true);
+    setTab(next);
+  };
   const [traceId, setTraceId] = useState<string | null>(null);
   const [builtCount, setBuiltCount] = useState(0);
 
   const ctx: TabContext = {
     props,
+    switchTo,
     traceId,
     datasetsVersion: (props.datasetsVersion ?? 0) + builtCount,
     goTo: (destination) => (props.onGoToTab ? props.onGoToTab(destination) : setTab(DESTINATION_TABS[destination])),
@@ -101,7 +116,7 @@ export function ModelStudio(props: ModelStudioProps) {
           return (
             <button
               key={entry.id} type="button" role="tab" id={`ms-tab-${entry.id}`} aria-selected={selected} aria-controls="ms-tabpanel"
-              tabIndex={selected ? 0 : -1} onClick={() => setTab(entry.id)}
+              tabIndex={selected ? 0 : -1} onClick={() => switchTo(entry.id)}
               style={{
                 background: 'transparent', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap', padding: '10px 12px', fontSize: '0.8rem',
                 color: selected ? 'var(--text-primary)' : 'var(--text-secondary)', fontWeight: selected ? 600 : 500,
@@ -114,7 +129,8 @@ export function ModelStudio(props: ModelStudioProps) {
         })}
       </div>
       <div role="tabpanel" id="ms-tabpanel" aria-labelledby={`ms-tab-${active.id}`} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        {active.render(ctx)}
+        {visitedOptimizer && <div hidden={tab !== 'optimize'}>{TABS.find(entry => entry.id === 'optimize')!.render(ctx)}</div>}
+        {tab !== 'optimize' && active.render(ctx)}
       </div>
     </div>
   );

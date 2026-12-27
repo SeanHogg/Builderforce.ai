@@ -81,6 +81,7 @@ export interface TrainingJob {
   method?: string | null;
   executor?: string | null;
   base_artifact_id?: string | null;
+  output_format?: string | null;
   output_artifact_id?: string | null;
   trace_id?: string | null;
   error_message?: string;

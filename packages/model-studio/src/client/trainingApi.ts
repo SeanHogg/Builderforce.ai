@@ -110,8 +110,11 @@ export function createTrainingApi(transport: StudioTransport) {
     },
 
     /** The Kaggle/Colab `.ipynb` the server generates for a notebook-executor job; throws on a refusal (a 403 as `roleRequired`). */
-    trainingNotebook(jobId: string, outputs: readonly NotebookOutput[]): Promise<Response> {
-      const query = outputs.length > 0 ? `?${new URLSearchParams({ outputs: outputs.join(',') }).toString()}` : '';
+    trainingNotebook(jobId: string, outputs: readonly NotebookOutput[], options?: { optimization: boolean }): Promise<Response> {
+      const params = new URLSearchParams();
+      if (outputs.length) params.set('outputs', outputs.join(','));
+      if (options?.optimization) params.set('optimization', '1');
+      const query = params.size ? `?${params.toString()}` : '';
       return refusingRole(transport.stream(`${IDE}/training/${jobId}/notebook${query}`).then(async (res) => {
         // The status rides on the error, so `refusingRole` reads a 403 the same way as a thrown transport error.
         if (!res.ok) throw await streamFailure('trainingNotebookFailed', res);

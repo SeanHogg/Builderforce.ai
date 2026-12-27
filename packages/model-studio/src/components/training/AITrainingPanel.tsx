@@ -5,7 +5,7 @@
  * browser-runtime Python training import is the host's `slots.PythonTrainingImport`.
  */
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import { evaluateDatasetUse, normalizeClassifications, normalizeUsePolicy } from '@builderforce/creation-canvas-contract';
+import { DEFAULT_CONFIG, trainingPermission } from './trainingDefaults';
 import { hasWebGpu } from '@seanhogg/builderforce-memory-engine/device';
 import type { HuggingFaceTokenizerSpec } from '@seanhogg/builderforce-memory-engine';
 import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
@@ -49,15 +49,6 @@ export interface AITrainingPanelProps {
 }
 
 type PanelTab = 'configure' | 'datasets' | 'jobs';
-
-const DEFAULT_CONFIG: TrainingConfig = {
-  baseModel: 'evermind-browser-500k',
-  capabilityPrompt: '',
-  loraRank: 8,
-  epochs: 3,
-  batchSize: 4,
-  learningRate: 0.0002,
-};
 
 const TABS: ReadonlyArray<[PanelTab, string]> = [['configure', 'tabConfigure'], ['datasets', 'tabDatasets'], ['jobs', 'tabJobs']];
 
@@ -112,7 +103,7 @@ export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataM
   const corpusGate = useMemo(() => {
     const dataset = datasets.find(d => d.id === selectedDatasetId);
     if (!dataset) return null;
-    return evaluateDatasetUse('training', normalizeClassifications(dataset.classifications), normalizeUsePolicy(dataset.use_policy));
+    return trainingPermission(dataset);
   }, [datasets, selectedDatasetId]);
   const corpusRefused = dataMode === 'workspace' && !!corpusGate && !corpusGate.allowed;
 

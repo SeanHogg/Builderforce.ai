@@ -9,6 +9,7 @@ import type { ArtifactFormat, TrainExecutorId } from '@builderforce/model-artifa
 import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
 import type { NotebookOutput } from '../../client';
 import type { TrainingJob } from '../../types';
+import { saveTrainingNotebook } from './saveTrainingNotebook';
 import { StudioError } from '../../studioError';
 import { DEFAULT_BROWSER_METHOD, type BrowserTrainMethod } from '../../engine/browserRungs';
 import { checkTarget, executorChoices, resolveExecutor, resolveFormat, type ExecutorChoice, type TargetRefusal } from '../../engine/trainTargets';
@@ -91,8 +92,7 @@ export function useTrainingJobSetup({ browserFits }: { browserFits: boolean }) {
   /** The notebook executor: create the job, then save its generated Kaggle/Colab notebook under the server name. */
   const exportNotebook = useCallback(async (basics: TrainingJobBasics, outputs: readonly NotebookOutput[]): Promise<TrainingJob> => {
     const job = await createJob(basics);
-    const res = await client.trainingNotebook(job.id, outputs);
-    await files.saveBlob(await res.blob(), files.filenameFromResponse(res, `training-${job.id}.ipynb`));
+    await saveTrainingNotebook(client, files, job.id, outputs);
     return job;
   }, [client, createJob, files]);
 
