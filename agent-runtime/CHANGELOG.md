@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.10.34
+
+- Local search now defaults to Qwen3-Embedding 0.6B (about 639 MB). Set `BUILDERFORCE_EMBED_MODEL_DOWNLOAD=0` to disable automatic downloads. Keyword search remains available without the model.
+
 ## 2026.10.33
 
 - The bundled bfi 2026.12.26 engine uses the `r4` embedding recipe for Bonsai and custom GGUFs. Local memory search rebuilds those vectors from the original text.
