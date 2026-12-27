@@ -1619,6 +1619,8 @@
   "Could not get a BuilderForce session for the requested scope.": "Could not get a BuilderForce session for the requested scope.",
   "Start from scratch": "Start from scratch",
   "Grow a new model that learns from your project, in the Model Studio.": "Grow a new model that learns from your project, in the Model Studio.",
+  "Optimize a model": "Optimize a model",
+  "Compare a base model and a trained adapter on the same examples. Review quality, time and memory before export.": "Compare a base model and a trained adapter on the same examples. Review quality, time and memory before export.",
   "Improve an existing model": "Improve an existing model",
   "Pick a local or your own model, then fine-tune it in the Model Studio.": "Pick a local or your own model, then fine-tune it in the Model Studio.",
   "Knowledge pack": "Knowledge pack",

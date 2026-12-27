@@ -33,6 +33,10 @@
       "label": "改进现有模型",
       "description": "选择本地模型或你自己的模型，然后在模型工作室中微调。"
     },
+    "aiOptimization": {
+      "label": "优化模型",
+      "description": "使用相同的示例比较基础模型和训练后的适配器。导出前，请检查质量、耗时和内存占用。"
+    },
     "aiKnowledgePack": {
       "label": "知识包",
       "description": "把你的代码和文档变成用于训练模型的数据集。"

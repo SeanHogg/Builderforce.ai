@@ -1619,6 +1619,8 @@
   "Could not get a BuilderForce session for the requested scope.": "Impossible d'obtenir une session BuilderForce pour la portée demandée.",
   "Start from scratch": "Partir de zéro",
   "Grow a new model that learns from your project, in the Model Studio.": "Faites grandir dans le Model Studio un nouveau modèle qui apprend de votre projet.",
+  "Optimize a model": "Optimiser un modèle",
+  "Compare a base model and a trained adapter on the same examples. Review quality, time and memory before export.": "Comparez un modèle de base et un adaptateur entraîné sur les mêmes exemples. Vérifiez la qualité, le temps d’exécution et la mémoire utilisée avant l’exportation.",
   "Improve an existing model": "Améliorer un modèle existant",
   "Pick a local or your own model, then fine-tune it in the Model Studio.": "Choisissez un modèle local ou le vôtre, puis affinez-le dans le Model Studio.",
   "Knowledge pack": "Pack de connaissances",

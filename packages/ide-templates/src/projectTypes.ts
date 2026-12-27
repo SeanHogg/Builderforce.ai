@@ -39,7 +39,7 @@ export interface DeviceSteps {
   tryAfterPick?: { continueLabelKey: string };
 }
 
-export type ProjectTypeId = 'ai-scratch' | 'ai-existing' | 'ai-knowledge-pack' | 'roblox' | 'movie';
+export type ProjectTypeId = 'ai-scratch' | 'ai-existing' | 'ai-knowledge-pack' | 'ai-optimization' | 'roblox' | 'movie';
 
 export type ProjectTypeModality = 'evermind' | 'finetune' | 'roblox' | 'video';
 
@@ -140,6 +140,14 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
     ],
     // A pack is embedded on this machine by the local engine's Bonsai.
     deviceSteps: { prepare: true },
+  },
+  {
+    id: 'ai-optimization',
+    labelKey: 'projectType.aiOptimization.label',
+    descriptionKey: 'projectType.aiOptimization.description',
+    modality: 'finetune',
+    canvasStarter: modelStudioStarter('ai-optimization', 'optimize'),
+    firstRun: [openModelStudio('optimize')],
   },
 ];
 

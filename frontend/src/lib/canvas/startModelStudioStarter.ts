@@ -2,7 +2,7 @@ import { createProject } from '@/lib/api';
 import type { CanvasModelStudioStarter, ProjectTypeEntry } from '@builderforce/ide-templates/project-types';
 
 /**
- * The project a Model Studio starter (`ai-existing`, `ai-scratch`, `ai-knowledge-pack`) opens:
+ * The project a Model Studio starter opens:
  * the one the link names, else a new project of the type's modality, created in the workspace.
  */
 export async function modelStudioStarterProject(

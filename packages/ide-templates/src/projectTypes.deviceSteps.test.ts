@@ -30,7 +30,7 @@ describe('firstRunSteps', () => {
   });
 
   it('regression: a type without on-device steps runs its firstRun unchanged (the same array)', () => {
-    for (const id of ['roblox', 'movie', 'ai-scratch']) {
+    for (const id of ['roblox', 'movie', 'ai-scratch', 'ai-optimization']) {
       const type = projectTypeById(id)!;
       expect(firstRunSteps(type)).toBe(type.firstRun);
     }

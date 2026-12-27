@@ -64,6 +64,16 @@ describe("newAiProject", () => {
     expect(runProjectTypeActions).toHaveBeenCalledWith(expect.arrayContaining([{ kind: "command", command: "spawn.open" }]), expect.anything());
   });
 
+  it("links an optimization project and opens the comparison directly, without device setup", async () => {
+    await newAiProject(context, signedIn, "ai-optimization");
+    expect(createProjectInteractive).toHaveBeenCalledWith(context, { modality: "finetune", title: "Optimize a model" });
+    expect(JSON.parse(files.get(file)!)).toMatchObject({ projectId: 5, projectType: "ai-optimization" });
+    expect(runProjectTypeActions).toHaveBeenCalledWith(
+      [{ kind: "command", command: "builderforce.openModelStudio", args: { tab: "optimize" } }],
+      expect.objectContaining({ projectId: 5 }),
+    );
+  });
+
   it("creates nothing when the existing link file is unreadable", async () => {
     files.set(file, "{ broken");
     await newAiProject(context, signedIn, "ai-scratch");

@@ -23,6 +23,18 @@ describe('modelStudioStarterProject', () => {
     expect(createProject).toHaveBeenCalledWith({ name: 'Improve an existing model', modality: 'finetune' });
   });
 
+  it('creates a fine-tuning project on the Optimize tab and reopens the same project', async () => {
+    const type = projectTypeById('ai-optimization')!;
+    const starter = type.canvasStarter as CanvasModelStudioStarter;
+    expect(starter).toMatchObject({ kind: 'modelStudio', tab: 'optimize' });
+    createProject.mockResolvedValue({ id: 17 });
+    const id = await modelStudioStarterProject(type, 'Optimize a model');
+    expect(createProject).toHaveBeenCalledWith({ name: 'Optimize a model', modality: 'finetune' });
+    expect(modelStudioStarterHref(starter, id)).toBe('/create/new?starter=ai-optimization&projectId=17');
+    await expect(modelStudioStarterProject(type, 'Optimize a model', id)).resolves.toBe(17);
+    expect(createProject).toHaveBeenCalledTimes(1);
+  });
+
   it('reports a refused create to the caller instead of opening an empty Studio', async () => {
     createProject.mockRejectedValue(new Error('no workspace'));
     await expect(modelStudioStarterProject({ modality: 'evermind' }, 'Scratch')).rejects.toThrow('no workspace');

@@ -55,7 +55,7 @@ describe('"Get this machine ready"', () => {
   });
 
   it("does not run for the types without a local model", async () => {
-    for (const id of ["roblox", "movie", "ai-scratch"]) {
+    for (const id of ["roblox", "movie", "ai-scratch", "ai-optimization"]) {
       await runProjectTypeActions(firstRunSteps(projectTypeById(id)!), context);
     }
     expect(prepare).not.toHaveBeenCalled();

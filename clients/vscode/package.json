@@ -196,6 +196,13 @@
             "completionEvents": ["onCommand:builderforce.newAiProject"]
           },
           {
+            "id": "builderforce.aiProject.optimization",
+            "title": "%walkthrough.aiProject.optimization.title%",
+            "description": "%walkthrough.aiProject.optimization.description%",
+            "media": { "image": "media/walkthrough/ai-optimization.svg", "altText": "%walkthrough.aiProject.optimization.alt%" },
+            "completionEvents": ["onCommand:builderforce.newAiProject"]
+          },
+          {
             "id": "builderforce.aiProject.knowledgePack",
             "title": "%walkthrough.aiProject.knowledgePack.title%",
             "description": "%walkthrough.aiProject.knowledgePack.description%",

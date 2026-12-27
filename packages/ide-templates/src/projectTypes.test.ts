@@ -10,7 +10,7 @@ function walk(actions: readonly ProjectTypeAction[]): ProjectTypeAction[] {
 describe('PROJECT_TYPES', () => {
   it('has the AI, Roblox and movie types with unique ids', () => {
     const ids = PROJECT_TYPES.map((t) => t.id);
-    expect(ids).toEqual(['roblox', 'movie', 'ai-scratch', 'ai-existing', 'ai-knowledge-pack']);
+    expect(ids).toEqual(['roblox', 'movie', 'ai-scratch', 'ai-existing', 'ai-knowledge-pack', 'ai-optimization']);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -46,7 +46,7 @@ describe('PROJECT_TYPES', () => {
   });
 });
 
-const AI_TYPES = { 'ai-existing': 'train', 'ai-scratch': 'overview', 'ai-knowledge-pack': 'datasets' } as const;
+const AI_TYPES = { 'ai-existing': 'train', 'ai-scratch': 'overview', 'ai-knowledge-pack': 'datasets', 'ai-optimization': 'optimize' } as const;
 
 describe('the AI types open the Model Studio', () => {
   it.each(Object.entries(AI_TYPES))('%s opens the Model Studio in the editor on the %s tab', (id, tab) => {

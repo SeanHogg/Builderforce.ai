@@ -36,6 +36,28 @@ describe("projectTypeText", () => {
     }
   });
 
+  it("resolves every registry key and the optimization walkthrough in each editor locale", () => {
+    const extension = join(__dirname, "..", "..");
+    const manifest = JSON.parse(readFileSync(join(extension, "package.json"), "utf8"));
+    const guide = manifest.contributes.walkthroughs.find((g: { id: string }) => g.id === "builderforce.aiProject");
+    const step = guide.steps.find((s: { id: string }) => s.id === "builderforce.aiProject.optimization");
+    expect(step.title).toBe("%walkthrough.aiProject.optimization.title%");
+    expect(step.description).toBe("%walkthrough.aiProject.optimization.description%");
+    expect(readFileSync(join(extension, step.media.image), "utf8")).toContain("<svg");
+    for (const name of bundleNames) {
+      const bundle = JSON.parse(readFileSync(join(extension, "l10n", `bundle.l10n${name}.json`), "utf8")) as Record<string, string>;
+      for (const key of PROJECT_TYPE_TEXT_KEYS) expect(bundle[projectTypeText(key)], `${name} ${key}`).toBeTruthy();
+      const nls = JSON.parse(readFileSync(join(extension, `package.nls${name}.json`), "utf8")) as Record<string, string>;
+      const label = bundle[projectTypeText("projectType.aiOptimization.label")];
+      const description = bundle[projectTypeText("projectType.aiOptimization.description")];
+      expect(nls["walkthrough.aiProject.optimization.title"]).toBe(label);
+      expect(nls["walkthrough.aiProject.optimization.description"]).toBe(
+        `${description}\n[${label}](command:builderforce.newAiProject?%5B%22ai-optimization%22%5D)`,
+      );
+      expect(nls[step.media.altText.slice(1, -1)]).toBeTruthy();
+    }
+  });
+
   it("returns an unknown key unchanged", () => {
     expect(projectTypeText("projectType.nope")).toBe("projectType.nope");
   });

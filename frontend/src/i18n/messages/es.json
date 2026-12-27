@@ -33,6 +33,10 @@
       "label": "Mejorar un modelo existente",
       "description": "Elige un modelo local o propio y ajústalo en Model Studio."
     },
+    "aiOptimization": {
+      "label": "Optimizar un modelo",
+      "description": "Compara un modelo base y un adaptador entrenado con los mismos ejemplos. Revisa la calidad, el tiempo y el uso de memoria antes de exportar."
+    },
     "aiKnowledgePack": {
       "label": "Paquete de conocimiento",
       "description": "Convierte tu código y tus documentos en un conjunto de datos con el que se entrena tu modelo."

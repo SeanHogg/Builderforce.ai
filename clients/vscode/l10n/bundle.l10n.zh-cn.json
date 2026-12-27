@@ -1619,6 +1619,8 @@
   "Could not get a BuilderForce session for the requested scope.": "无法获取所请求范围的 BuilderForce 会话。",
   "Start from scratch": "从零开始",
   "Grow a new model that learns from your project, in the Model Studio.": "在 Model Studio 中培育一个从您的项目中学习的全新模型。",
+  "Optimize a model": "优化模型",
+  "Compare a base model and a trained adapter on the same examples. Review quality, time and memory before export.": "使用相同的示例比较基础模型和训练后的适配器。导出前，请检查质量、耗时和内存占用。",
   "Improve an existing model": "改进已有模型",
   "Pick a local or your own model, then fine-tune it in the Model Studio.": "选择本地模型或您自己的模型，然后在 Model Studio 中对其进行微调。",
   "Knowledge pack": "知识包",
