@@ -15,6 +15,8 @@ import { openSearch, pickQuestion } from './testPicks';
 import type { KnowledgeGraphSource, SyncStatus } from './types';
 import { StageFactoryContext } from './stage/host/StageFactoryContext';
 import { createNoopStage } from './stage/renderer';
+// Load the real lazy module during test collection so the first header assertion waits only for the render.
+import './stage/host/StageHost';
 
 // The view draws every placement camera through the lazy three.js StageHost (PRD 43 B1a). In jsdom the
 // real WebGL factory declines and the scene falls back to the List, so the header chrome these tests

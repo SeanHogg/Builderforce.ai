@@ -1,3 +1,7 @@
+## 2026-12-27  World header test startup
+
+Load StageHost at collection in the header suite so the cold module transform finishes before the first timed render check. The real stage host, original assertions and timeouts are unchanged.
+
 ## 2026-12-27  Brain planning prompt token accounting
 
 Applied the 146-token prompt delta from 5d14bd12ca to five parity records after operator approval. CI job 161040323725 identified eleven trimmed counts, six estimates and six corresponding messages. No assertions or comparison logic changed.
