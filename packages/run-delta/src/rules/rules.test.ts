@@ -44,6 +44,14 @@ describe('security rules', () => {
 });
 
 describe('performance rules', () => {
+    it('distinguishes typed filesystem signatures from runtime calls in conditional expressions', async () => {
+        const types = 'interface IO { readFileSync(\n path: string, enc: "utf8"\n): string; }\n'
+            + 'type FS = { statSync(path: string): Stats; statSync(path: string, opts: Options): Stats | undefined };\n';
+        const d = await run({}, { 'src/fs.ts': types });
+        expect(introduced(d, 'performance')).not.toContain('sync-io');
+        const calls = await run({}, { 'src/fs.ts': types + 'const data = ok ? readFileSync(path) : fs.statSync(path);\n' });
+        expect(introduced(calls, 'performance').filter(id => id === 'sync-io')).toHaveLength(2);
+    });
     it('sync-io in non-test code; an await outside a loop is not io-in-loop', async () => {
         const d = await run(
             { 'src/p.ts': 'export async function p() { return 1; }\n' },

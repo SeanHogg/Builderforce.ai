@@ -8,7 +8,8 @@
  */
 
 import type { DeltaRule } from '../contract.js';
-import { isJsPath, isTestPath } from './support/files.js';
+import { isJsPath, isTestPath, type TextView } from './support/files.js';
+import { bracketsOf } from './support/brackets.js';
 import { regexHits, stateSides } from './support/stateRule.js';
 
 /** The blocking fs / child_process calls (rule data). */
@@ -21,15 +22,26 @@ export const SYNC_IO_CALLS: readonly string[] = [
 
 const CALL = new RegExp(`(?<![\\w$])(${SYNC_IO_CALLS.join('|')})\\s*\\(`, 'g');
 
+// A return annotation alone could be the colon in a ternary. Require a
+// typed first parameter as well, including on multiline overload signatures.
+function isSignature(view: TextView, open: number): boolean {
+    if (!/\.[cm]?tsx?$/i.test(view.sidePath)) return false;
+    const close = bracketsOf(view)[open] ?? -1;
+    if (close < 0 || !/^\s*:/.test(view.structure.slice(close + 1))) return false;
+    return /^\s*(?:\.\.\.)?[\w$]+\s*\??\s*:/.test(view.structure.slice(open + 1, close));
+}
+
 export const syncIo: DeltaRule = {
     id: 'sync-io',
-    version: 1,
+    version: 2,
     dimension: 'performance',
     reads: ['content'],
     derive(input) {
         return stateSides(syncIo, {
             files: (p) => isJsPath(p) && !isTestPath(p),
-            hits: (view) => regexHits(CALL, view.bare).map(({ offset, match }) => ({ offset, length: match[0].length, key: match[1]! })),
+            hits: (view) => !view.text.includes('Sync') ? [] : regexHits(CALL, view.structure)
+                .filter(({ offset, match }) => !isSignature(view, offset + match[0].length - 1))
+                .map(({ offset, match }) => ({ offset, length: match[0].length, key: match[1]! })),
             severity: 'warn',
         }, input);
     },
