@@ -70,7 +70,7 @@ const TABS: ReadonlyArray<{ id: ModelStudioTab; render(ctx: TabContext): ReactNo
   {
     id: 'optimize', render: (c) => (
       <OptimizationPanel key={c.props.projectId} projectId={c.props.projectId} datasetsVersion={c.datasetsVersion}
-        openDatasets={() => c.switchTo('datasets')} openModels={() => c.switchTo('models')} openJourney={c.openJourney} />
+        openDatasets={() => c.switchTo('datasets')} openModels={() => c.switchTo('models')} openExport={() => c.switchTo('export')} openJourney={c.openJourney} />
     ),
   },
   { id: 'models', render: (c) => <MyModelsList onOpenJourney={c.openJourney} /> },
