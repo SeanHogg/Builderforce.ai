@@ -18,7 +18,18 @@ The shared verifier requires an observed change, at least one lower p50 or p95, 
 
 An offline scripted agent test ran the registered analyzer and executed a local lookup fixture. Direct indexing of a dense zero-based sequence took 1,000 probes versus 500,500 for a linear search across all 1,000 keys. Results matched at sizes 0, 10, 100 and 1,000. This validates the workflow only. The pipeline timings below come from separate runs.
 
-The complexity tool also checked the verifier itself. Refactoring reduced peak function scores from 43 to 20 in the observer and 25 to 13 in the metrics parser. Combined file scores increased from 109 to 115. With identical launcher build settings, the VSIX agents plugin grew from 1,421,449 bytes at `6f88afef0` to 1,429,041 bytes (+0.53%). Both exceed the 614,400-byte budget. The largest single dependency was the Babel parser at 318,099 bytes. Investigate loading analysis dependencies on demand.
+The complexity tool also checked the verifier itself. Refactoring reduced peak function scores from 43 to 20 in the observer and 25 to 13 in the metrics parser. Combined file scores increased from 109 to 115. The VSIX launcher now loads the workforce and source analyzers on demand.
+
+### VSIX launcher module loading
+
+Nine alternating pairs in fresh Chromium contexts measured the plugin import through activation on a local HTTP launcher. The baseline used the single-file build. The agent fixture declared one agent without a model relay. Neither fixture called a model. These timings exclude the rest of the page and the editor startup.
+
+| Manifest | JavaScript before → after | Activation p50 before → after | Activation p95 before → after |
+| --- | ---: | ---: | ---: |
+| No agents | 1,429,305 → 1,078 B | 560.9 → 272.2 ms | 632.4 → 296.8 ms |
+| One agent | 1,429,305 → 1,104,080 B | 599.0 → 599.4 ms | 668.0 → 651.9 ms |
+
+The static entry and its dependencies fit the 614,400-byte budget. Agent activation still exceeds that amount and showed no median speedup. Chromium fetched the 317,770-byte Babel module only on the explicit parser request and successfully parsed TypeScript. The next measurement should separate workforce initialization from first assignment and test deferring the execution engine until grants are accepted.
 
 ## Next improvements
 

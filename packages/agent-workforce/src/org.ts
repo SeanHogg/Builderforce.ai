@@ -8,6 +8,8 @@
  * them loosely: a field of the wrong shape is skipped, never trusted. The defaults are core's: autonomy `supervised`,
  * world preview `auto`, and a source's usage kept 30 days, never commercial, never for training.
  */
+import { isRecord } from "./agentPresence.js";
+export { declaresAgents } from "./agentPresence.js";
 import { stringList as strings, type ManifestAgentTrigger } from "@builderforce/creation-canvas-contract";
 
 export type AutonomyMode = "advisory" | "supervised" | "autonomous";
@@ -94,7 +96,6 @@ export const SOURCE_USAGE_DEFAULTS: Readonly<SourceUsage> = Object.freeze({ stor
 const AUTONOMY_MODES: readonly AutonomyMode[] = ["advisory", "supervised", "autonomous"];
 const WORLD_PREVIEWS: readonly WorldPreview[] = ["auto", "agents", "app"];
 
-const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim() : undefined);
 const positive = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined);
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback);
@@ -156,11 +157,6 @@ function sourcesOf(config: Record<string, unknown>): WorkforceSource[] {
       },
     }];
   });
-}
-
-/** Whether the manifest declares any agent: the launcher's plugin shows the world only then. */
-export function declaresAgents(manifest: WorkforceManifest): boolean {
-  return isRecord(manifest.agents) && Object.values(manifest.agents).some(isRecord);
 }
 
 /** The manifest's organisation. A manifest without `capabilities.workforce` is one department-less team under `supervised`. */

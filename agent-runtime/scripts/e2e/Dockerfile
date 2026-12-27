@@ -14,6 +14,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY packages/agent-tools/patches packages/agent-tools/patches
 COPY agent-runtime/patches agent-runtime/patches
 COPY frontend/patches frontend/patches
+COPY clients/vscode/patches clients/vscode/patches
 RUN pnpm fetch --frozen-lockfile
 
 COPY . .

@@ -14,6 +14,7 @@ import { computeBuildId } from "./buildId.mjs";
 import { writeIdeLauncherAssets } from "./scripts/launcher-assets.mjs";
 import { manifestEditorSchema } from "./scripts/manifest-editor-schema.mjs";
 import { analyzerBindingSpecs, bindingMismatches } from "./scripts/analyzer-bindings.mjs";
+import { launcherAgentsBuild } from "./scripts/launcherAgentsBuild.mjs";
 import { bundleResolution } from "./scripts/bundleResolution.mjs";
 import { hostChunkOptions, hostChunkFiles } from "./scripts/hostChunks.mjs";
 import { copyBfiAddons } from "../../scripts/lib/copyBfiAddons.mjs";
@@ -251,28 +252,12 @@ function traceRecorderBuild(outdir = "out") {
 const traceRecorder = harness || integration ? null : traceRecorderBuild();
 
 /**
- * The launcher page's `agents` plugin (`src/composerCommands/launcherAgents/plugin.ts`): a BROWSER ES module the
+ * The launcher page's `agents` plugin (`src/composerCommands/launcherAgents/launcherEntry.ts`): a BROWSER ES module the
  * launch page imports from its own origin (`createLocalLauncher({ plugins })` serves it), so it is built for the
  * browser, not the extension host, and lands beside the launcher's assets in `out/bfwc/plugins/agents.js`, which
  * `launcherPlugins.ts` reads. Built after `copyLauncherAssets`, which empties `out/bfwc`.
  */
-const launcherAgentsPlugin = harness || integration ? null : {
-  entryPoints: ["src/composerCommands/launcherAgents/plugin.ts"],
-  bundle: true,
-  outfile: path.join("out", "bfwc", "plugins", "agents.js"),
-  platform: "browser",
-  format: "esm",
-  target: "es2022",
-  ...resolution.launcher,
-  sourcemap: !production,
-  // Always minified, not only in a production build: the page downloads this module on every `/launch`, so it is held to a
-  // size budget (`launcherAgents/pluginBundleBudget.test.ts`, target 600 KB) in the build a person runs too. A dev build
-  // keeps its sourcemap, which is what debugging reads.
-  minify: true,
-  treeShaking: true,
-  legalComments: "none",
-  logLevel: "warning",
-};
+const launcherAgentsPlugin = harness || integration ? null : launcherAgentsBuild(resolution.launcher, production);
 
 async function copyBfiWasm() {
   const wasm = createRequire(import.meta.url).resolve("@seanhogg/bfi-web/bfi_web_bg.wasm");

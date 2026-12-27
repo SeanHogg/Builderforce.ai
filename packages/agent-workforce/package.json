@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
     "./grant-approval": "./src/grantApproval.ts",
+    "./agent-presence": "./src/agentPresence.ts",
     "./org": "./src/org.ts",
     "./fetch-json": "./src/fetchJson.ts",
     "./grants": "./src/grants.ts",

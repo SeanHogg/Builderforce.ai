@@ -17,7 +17,7 @@ function growth(power: number, sort = false) {
 
 export async function inspectSource(source: string) {
   if (typeof source !== "string" || source.length > limit) throw new Error("Expected at most 64000 source characters");
-  const { parse } = await import("@babel/parser");
+  const { parse } = await import("./babelParser.js");
   const ast = () => {
     try { return parse(source, { sourceType: "unambiguous", plugins: ["typescript","jsx"] }); }
     catch { return parse(source, { sourceType: "unambiguous", plugins: ["typescript"] }); }
