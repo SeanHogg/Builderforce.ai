@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { rowsBuildRequest } from '../../client';
 import { isRoleRequiredError } from '../../studioError';
 import { useStudioHost, useStudioRoleGate, useStudioT, type StudioTranslate } from '../../host/ModelStudioHost';
@@ -21,8 +21,8 @@ function preview(row: Evidence, t: StudioTranslate) {
 function Review({ row, approved, onReview, onRemove }: {
   row: Evidence;
   approved?: ReviewedExample;
-  onReview(value?: ReviewedExample): void;
-  onRemove(): void;
+  onReview(digest: string, value?: ReviewedExample): void;
+  onRemove(digest: string): void;
 }) {
   const t = useStudioT('modelStudio.evidence');
   const { ui: { Button } } = useStudioHost();
@@ -35,10 +35,10 @@ function Review({ row, approved, onReview, onRemove }: {
       <p>{example.output}</p>
       <label>
         <input type="checkbox" checked={!!approved}
-          onChange={event => onReview(event.target.checked ? { evidence: row, example } : undefined)} />
+          onChange={event => onReview(row.digest, event.target.checked ? { evidence: row, example } : undefined)} />
         {' '}{t('approve')}
       </label>
-      <Button size="sm" variant="ghost" onClick={onRemove}>{t('remove')}</Button>
+      <Button size="sm" variant="ghost" onClick={() => onRemove(row.digest)}>{t('remove')}</Button>
     </li>
   );
 }
@@ -128,14 +128,19 @@ function EvidenceReview({ projectId, onBuilt }: Props) {
     }
   }
 
-  function mark(digest: string, entry?: ReviewedExample) {
+  const mark = useCallback((digest: string, entry?: ReviewedExample) => {
     setReviews(current => {
       const next = new Map(current);
       if (entry) next.set(digest, entry);
       else next.delete(digest);
       return next;
     });
-  }
+  }, []);
+
+  const remove = useCallback((digest: string) => {
+    mark(digest);
+    setRows(list => list.filter(row => row.digest !== digest));
+  }, [mark]);
 
   const approved = rows.flatMap(row => reviews.get(row.digest) ?? []);
 
@@ -173,11 +178,7 @@ function EvidenceReview({ projectId, onBuilt }: Props) {
         {!!rows.length && <>
           <ol style={{ paddingInlineStart: 22 }}>
             {rows.map(row => <Review key={row.digest} row={row} approved={reviews.get(row.digest)}
-              onReview={entry => mark(row.digest, entry)}
-              onRemove={() => {
-                mark(row.digest);
-                setRows(list => list.filter(r => r.digest !== row.digest));
-              }} />)}
+              onReview={mark} onRemove={remove} />)}
           </ol>
           <p role="status">{t('reviewed', { count: reviews.size, total: rows.length })}</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

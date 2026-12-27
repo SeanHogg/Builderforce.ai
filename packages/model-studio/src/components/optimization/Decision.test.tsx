@@ -57,3 +57,31 @@ it.each(['en', 'de', 'es', 'fr', 'zh'])('resolves all decision labels in %s', lo
   for (const id of ['decision', 'retrieval', 'grounded', 'policy', 'noGain', 'insufficient',
     'knowledgeHash', 'evalHash', 'adapterHash', 'feedback', 'exportModel']) expect(labels[id], id).toBeTruthy();
 });
+
+it('regression: a newly built dataset is selected on refresh inside the optimization stepper', async () => {
+  let built = false;
+  const host = makeTestHost({ role: 'developer', client: {
+    listTrainingJobs: async () => [],
+    listDatasets: async () => built ? [dataset] : [],
+    buildDataset: vi.fn().mockImplementation(async () => { built = true; return dataset; }),
+  }, t: (id, params) => id.endsWith('.complexity') ? id + params?.maxBefore : id });
+  renderWithHost(<ModelStudio initialTab="optimize" projectId={7} />, host);
+  const next = () => screen.getByRole('button', { name: key('next') }) as HTMLButtonElement;
+  for (const [id, value] of [['repo', report.baseRepo], ['revision', report.baseRevision]] as const) {
+    fireEvent.change(screen.getByLabelText(key(id)), { target: { value } });
+  }
+  await waitFor(() => expect(next().disabled).toBe(false));
+  fireEvent.click(next());
+  const label = (id: string) => 'modelStudio.evidence.' + id;
+  fireEvent.click(screen.getByText(label('title')));
+  const text = JSON.stringify({ kind: 'builderforce-evidence-v1', project: '7', records: [1, 2].map(maxBefore => ({
+    digest: String(maxBefore).repeat(64), revision: report.baseRevision, maxBefore, maxAfter: 1,
+    totalBefore: 4, totalAfter: 2, loopWarnings: null,
+  })) });
+  fireEvent.change(screen.getByLabelText(label('choose')), { target: { files: [{ size: text.length, text: async () => text }] } });
+  for (const box of await screen.findAllByRole('checkbox')) fireEvent.click(box);
+  fireEvent.change(screen.getByLabelText(label('datasetName')), { target: { value: dataset.name } });
+  fireEvent.click(screen.getByRole('button', { name: label('build') }));
+  await waitFor(() => expect((screen.getByLabelText(key('dataset')) as HTMLSelectElement).value).toBe(dataset.id));
+  expect(next().disabled).toBe(false);
+});

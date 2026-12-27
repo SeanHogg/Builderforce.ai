@@ -1,5 +1,5 @@
 import { EvidencePanel } from './EvidencePanel';
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
 import { notebookAvailable, phases, statusKeys, validSettings, type Phase } from '../../engine/optimization';
 import { TrainingParamsGrid } from '../training/TrainingParamsGrid';
@@ -116,6 +116,12 @@ export function OptimizationPanel(props: Props) {
   const { ui: { Button, Select } } = useStudioHost();
   const state = useOptimization(props.projectId, props.datasetsVersion);
   const { phase, setPhase, job, blocked, report, role } = state;
+  const currentPhase = useRef(phase);
+  currentPhase.current = phase;
+  function datasetBuilt(id: string) {
+    if (currentPhase.current === 'data') state.setDatasetId(id);
+    state.reload();
+  }
   const next = (to: Phase, enabled: boolean) => (
     <Button size="sm" variant="primary" disabled={blocked || !enabled} onClick={() => setPhase(to)}>{t('next')}</Button>
   );
@@ -146,7 +152,7 @@ export function OptimizationPanel(props: Props) {
       <div style={{ display: 'grid', gap: 14, minWidth: 0, padding: 16, border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', background: 'var(--surface-raised)' }}>
         <h3 style={{ fontSize: '1rem', fontWeight: 600 }}>{t(phase)}</h3>
         <Setup state={state} openDatasets={props.openDatasets} />
-        <div hidden={phase !== 'data'}><EvidencePanel projectId={props.projectId} /></div>
+        <div hidden={phase !== 'data'}><EvidencePanel projectId={props.projectId} onBuilt={datasetBuilt} /></div>
         {phase === 'run' && <Run state={state} />}
         {phase === 'compare' && report && <OptimizationResults report={report} source={state.source} />}
         {phase === 'compare' && report?.evidence && next('decision', true)}
