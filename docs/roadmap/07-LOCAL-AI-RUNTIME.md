@@ -292,7 +292,7 @@ In the separate 2,048-token setting on that Xeon, ik_llama.cpp read prompts fast
 **Separate Node addon experiments.** Both used Bonsai 1.7B Q1_0, two CPU threads, a 125-token prompt and five alternating pairs without prefix reuse or speculative decoding. Neither change was in `194ced52`.
 
 - [Run 52051926275](https://github.com/SeanHogg/builderforce-inference/actions/runs/52051926275) tested `af60334` on a Xeon 6975P-C with 32 output tokens. Skipping 31 unused output projections reduced median time to first text from 4,240 to 4,134 ms. The timing ranges were separate and decode rates overlapped.
-- [Run 52052750382](https://github.com/SeanHogg/builderforce-inference/actions/runs/52052750382) tested `fd7ceb3` against `af60334` on an EPYC 9V74 with 64 output tokens. Both builds forced the AVX2 Q1 kernel. Median decode rose from 26.09 (25.73–26.70) to 28.66 (28.57–28.84) tokens/s. Times to first text overlapped. Normal CPU dispatch remains a separate check.
+- [Run 52052750382](https://github.com/SeanHogg/builderforce-inference/actions/runs/52052750382) tested `fd7ceb3` against `af60334` on an EPYC 9V74 with 64 output tokens. Both builds forced the AVX2 Q1 kernel. Median decode rose from 26.09 (25.73–26.70) to 28.66 (28.57–28.84) tokens/s. Median time to first text went from 4,099.50 to 4,108.76 ms with overlapping ranges. Normal CPU dispatch remains a separate check.
 
 ### AI-16 — Ship Synapse and bfi to users
 
