@@ -13,12 +13,17 @@ const HEADER_LOOKAROUND = 200;
 function hits(view: TextView, maxParams: number): Hit[] {
     const out: Hit[] = [];
     const opens: number[] = [];
+    // Each parameter after the first needs a comma. Count even nested commas
+    // for a cheap upper bound before inspecting headers and type arguments.
+    let commas = 0;
     const bare = view.bare;
     for (let at = 0; at < bare.length; at++) {
-        if (bare[at] === '(') opens.push(at);
+        if (bare[at] === ',') commas++;
+        if (bare[at] === '(') opens.push(at, commas);
         if (bare[at] !== ')') continue;
+        const startCount = opens.pop();
         const open = opens.pop();
-        if (open === undefined) continue;
+        if (open === undefined || startCount === undefined || commas - startCount + 1 <= maxParams) continue;
         const prefix = bare.slice(Math.max(0, open - HEADER_LOOKAROUND), open).replace(TYPE_PARAMETERS, '');
         const suffix = bare.slice(at + 1, at + 1 + HEADER_LOOKAROUND).trimStart();
         const ending = RETURN_TYPE.test(suffix) ? /^(?:[^;{}\n]*?)(=>|\{)/.exec(suffix)?.[1] : suffix.slice(0, 2);
