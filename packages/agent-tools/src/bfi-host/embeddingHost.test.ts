@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatLocalModelRef, localCatalogModel } from "@seanhogg/builderforce-local-inference";
-import { EMBEDDER_CHAIN } from "@seanhogg/builderforce-memory/knowledge";
+import { QWEN3_EMBEDDING } from "@seanhogg/builderforce-memory/knowledge";
 import type { BfiTextEmbedder } from "../knowledge/index/bonsaiEmbedder.js";
 import { createEmbeddingHost } from "./embeddingHost.js";
 
-const link = EMBEDDER_CHAIN[0]!;
+const link = QWEN3_EMBEDDING;
 const dirs: string[] = [];
 const tempDir = (): string => {
   const dir = mkdtempSync(path.join(tmpdir(), "bf-embed-host-"));
@@ -26,6 +26,13 @@ function fakeEmbedder() {
 }
 
 describe("createEmbeddingHost", () => {
+  it("regression: a user-supplied GGUF keeps the general recipe and never requests Qwen weights", () => {
+    const createEmbedder = vi.fn((_options: { model: string }) => fakeEmbedder());
+    const host = createEmbeddingHost({ native: () => ({}), store, modelDir: tempDir(), modelFile: "/custom.gguf", createEmbedder });
+    host.embedder();
+    expect(createEmbedder.mock.calls[0]![0].model).toBe("bonsai-4b-q1_0");
+  });
+
   it("has no embedder where the host has no native engine, and never builds one", () => {
     const createEmbedder = vi.fn();
     const host = createEmbeddingHost({ native: () => null, store, modelDir: tempDir(), createEmbedder });

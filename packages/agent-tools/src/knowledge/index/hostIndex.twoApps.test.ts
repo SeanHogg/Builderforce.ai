@@ -2,6 +2,7 @@
  * Two apps on one index file (OWN-G035): a save never writes over what the other app saved, only one of them re-embeds the
  * index at a time, and what an interrupted rebuild left goes away without touching the other's files.
  */
+import './historicalChain.test-util.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMBEDDER_CHAIN, formatEmbeddingFingerprint, loadKnowledgeIndex, srcRef, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
 import { LOCK_STALE_MS } from '../replicaLock.js';

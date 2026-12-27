@@ -18,19 +18,21 @@ const QWEN = "qwen3-embedding-0.6b-q8_0";
 /** The runtime that is running: its default model (first of the chain), and what its engine does. */
 const runtime = vi.hoisted(() => ({
   chain: [] as Array<{ engine: string; model: string }>,
-  known: [] as Array<{ engine: string; model: string }>,
+  known: [] as Array<{ engine: string; model: string; acceptedRevisions?: string[] }>,
   warm: true,
   id: "local",
   texts: [] as string[],
   /** What the engine rejects with; `asked` counts the tries. */
   refusal: "",
   asked: 0,
+  providers: [] as string[],
 }));
 
 const REFUSAL = "embedding_refused: this file names end token 151645, and qwen3-embedding-0.6b is embedded with end token 151643";
 
 vi.mock("./embeddings.js", () => ({
-  createEmbeddingProvider: async () => {
+  createEmbeddingProvider: async ({ provider }: { provider: string }) => {
+    runtime.providers.push(provider);
     const { model } = runtime.chain[0]!;
     const embedBatch = async (texts: string[]) => {
       runtime.asked++;
@@ -60,6 +62,11 @@ vi.mock("@seanhogg/builderforce-memory/knowledge", async (original) => {
   return { ...real, EMBEDDER_CHAIN: runtime.chain };
 });
 
+vi.mock("@builderforce/agent-tools/knowledge-index.js", async (original) => ({
+  ...await original<typeof import("@builderforce/agent-tools/knowledge-index.js")>(),
+  nativeEmbedderChain: () => runtime.chain,
+}));
+
 type Internals = { db: { prepare(sql: string): { all(): Array<Record<string, unknown>> } } };
 
 describe("two default embedding models on one memory database", () => {
@@ -70,7 +77,7 @@ describe("two default embedding models on one memory database", () => {
 
   beforeEach(async () => {
     vi.stubEnv("BUILDERFORCE_AGENTS_TEST_MEMORY_UNSAFE_REINDEX", "0");
-    Object.assign(runtime, { warm: true, id: "local", refusal: "" });
+    Object.assign(runtime, { warm: true, id: "local", refusal: "", providers: [] });
     workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), "builderforce-mem-models-"));
     configured = path.join(workspaceDir, "index.sqlite");
     later = path.join(workspaceDir, `index.${QWEN}.sqlite`);
@@ -92,7 +99,7 @@ describe("two default embedding models on one memory database", () => {
   });
 
   /** One start of the runtime whose default is Bonsai (`old`) or Qwen (`new`), up to its first sync. */
-  async function start(build: "old" | "new", sync = true, query: object = {}): Promise<Internals> {
+  async function start(build: "old" | "new", sync = true, query: object = {}, fallback = "none"): Promise<Internals> {
     await close();
     const [bonsai, qwen] = runtime.known;
     runtime.chain.splice(0, runtime.chain.length, ...(build === "old" ? [bonsai!] : [qwen!, bonsai!]));
@@ -101,7 +108,7 @@ describe("two default embedding models on one memory database", () => {
         defaults: {
           workspace: workspaceDir,
           memorySearch: {
-            provider: "local", fallback: "none", store: { path: configured }, cache: { enabled: true },
+            provider: "local", fallback, store: { path: configured }, cache: { enabled: true },
             chunking: { tokens: 4000, overlap: 0 },
             sync: { watch: false, onSessionStart: false, onSearch: false },
             query,
@@ -172,6 +179,56 @@ describe("two default embedding models on one memory database", () => {
       await expect(manager!.sync({ force: true })).rejects.toThrow(/embedding_refused/);
       // Once for each of the two notes, which are indexed side by side.
       expect(runtime.asked).toBe(2);
+      expect((await manager!.search("lease")).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("regression: cold and refused local models keep keyword search even with a hosted fallback", async () => {
+    await start("old");
+    await start("new", false, {}, "openai");
+    runtime.warm = false;
+    await expect(manager!.sync()).rejects.toThrow(/not loaded/);
+    expect((await manager!.search("lease")).length).toBeGreaterThan(0);
+    Object.assign(runtime, { warm: true, refusal: REFUSAL });
+    await expect(manager!.sync()).rejects.toThrow(/embedding_refused/);
+    expect(runtime.providers).not.toContain("openai");
+  });
+
+  it("regression: fresh local stores without hybrid search keep text until the model is warm", async () => {
+    const index = await start("new", false, { hybrid: { enabled: false } }, "openai");
+    runtime.warm = false;
+    await expect(manager!.sync()).rejects.toThrow(/not loaded/);
+    expect((await manager!.search("lease")).map((hit) => path.basename(hit.path))).toContain("MEMORY.md");
+    runtime.warm = true;
+    for (const refusal of ["model_file_refused: expected 503 bytes", "Local embedding file changed.", REFUSAL]) {
+      Object.assign(runtime, { refusal, asked: 0 });
+      await expect(manager!.sync()).rejects.toThrow(refusal);
+      expect(runtime.asked).toBe(2);
+      expect((await manager!.search("lease")).length).toBeGreaterThan(0);
+    }
+    expect(runtime.providers).not.toContain("openai");
+    runtime.refusal = "";
+    await manager!.sync();
+    expect(vectorsOf(index)).toEqual(["[0,1,0]", "[0,1,0]"]);
+    expect(runtime.texts).toHaveLength(2);
+  });
+
+  it("regression: Qwen starts from the newest Bonsai r4 sibling and leaves it unchanged", async () => {
+    await start("old");
+    await close();
+    const r4 = path.join(workspaceDir, "index.r4.sqlite");
+    await fs.rename(configured, r4);
+    const before = await fs.readFile(r4);
+    const general = runtime.known[0]!;
+    runtime.known[0] = { ...general, acceptedRevisions: ["r1", "r2", "r4"] };
+    try {
+      runtime.warm = false;
+      await start("new", false);
+      expect((await manager!.search("lease")).length).toBeGreaterThan(0);
+      expect((await fs.readFile(r4)).equals(before)).toBe(true);
+      expect(manager!.status().dbPath).toBe(later);
+    } finally {
+      runtime.known[0] = general;
     }
   });
 

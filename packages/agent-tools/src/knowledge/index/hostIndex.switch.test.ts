@@ -2,6 +2,7 @@
  * The default embedder becomes another model (the declared chain with Qwen before Bonsai): a workspace indexed under the old
  * default is embedded again in a file of its own, and an app of the old build keeps its file.
  */
+import './historicalChain.test-util.js';
 import { describe, expect, it, vi } from 'vitest';
 import { EMBEDDER_CHAIN, loadKnowledgeIndex, parseEmbeddingFingerprint } from '@seanhogg/builderforce-memory/knowledge';
 import { createHostKnowledgeIndex } from './hostIndex.js';

@@ -30,7 +30,7 @@ function engine(revision: string) {
 afterEach(() => configureHostEmbedder(undefined));
 
 describe('the revision an engine states in support()', () => {
-    it('regression: a supplied Qwen port outside the default chain must be native r3 and 1024 wide', () => {
+    it('regression: a supplied Qwen port must be native r3 and 1024 wide', () => {
         const port = (revision: string, dims = 1024, label = dims, link = QWEN3_EMBEDDING) => ({
             fingerprint: fingerprintOf(link, revision, label), dims, embed: async (texts: string[]) => texts.map(() => new Float32Array(dims)),
         });
@@ -48,7 +48,7 @@ describe('the revision an engine states in support()', () => {
         for (const [host, own, other] of [['native', 'r4', 'r4-web'], ['web', 'r4-web', 'r4']] as const) {
             const chain = indexChain(host);
             const link = chain.find(l => l.id === 'bonsai')!;
-            expect(embeddingGenerations(chain)).toEqual(['r1', 'r2', own]);
+            expect(embeddingGenerations(chain)).toEqual(['r1', 'r2', own, ...(host === 'native' ? ['qwen3-embedding-0.6b-q8_0.r3'] : [])]);
             expect(newerFingerprints(engineVectorFingerprint(link, 4, 'r2'), chain)).toEqual([engineVectorFingerprint(link, 4, own)]);
             expect(() => engineVectorFingerprint(link, 4, other)).toThrow(/not accepted/);
             expect(() => engineEmbeddingRevision({ embedding: recipe(other) }, link)).toThrow(/not the declared one/);

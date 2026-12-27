@@ -12,10 +12,12 @@
  * A hosted provider has no engine here: its key and label are what they were.
  */
 
-import { acceptedRevisions, defaultEmbedderLink, newerRevisions } from "@builderforce/agent-tools/knowledge-index.js";
+import { acceptedRevisions, generalEmbedderLink, nativeEmbedderChain, newerRevisions } from "@builderforce/agent-tools/knowledge-index.js";
 
 /** The local engine behind a provider. */
 export interface EmbeddingEngine {
+  /** A supplied file can change weights without changing path or recipe. */
+  readonly fileStamp?: string;
   /** The embedding revision it states; undefined when it cannot be asked. */
   revision(): Promise<string | undefined>;
   /** Whether it can embed right now. */
@@ -43,6 +45,7 @@ export async function settleEmbeddingRevision(
   engine: EmbeddingEngine | undefined,
   keyFor: KeyFor,
   storedKey: string | undefined,
+  model?: string,
 ): Promise<SettledRevision> {
   if (!engine) {
     return { revision: undefined, providerKey: keyFor(undefined), held: false };
@@ -50,7 +53,8 @@ export async function settleEmbeddingRevision(
   const stated = await engine.revision();
   const revision = stated ?? UNKNOWN_REVISION;
   const providerKey = keyFor(revision);
-  const link = defaultEmbedderLink();
+  const link = nativeEmbedderChain().find((item) => item.engine === "bfi" && item.model === model)
+    ?? generalEmbedderLink();
   const other =
     storedKey === providerKey
       ? undefined

@@ -1,20 +1,20 @@
 /**
- * The ONE embedder source for every host that runs `bfi`: the declared default link of the
- * chain (Bonsai 4B), over a host's embedding engine.
+ * The shared source for native knowledge indexes. Upgraded hosts select Qwen3-Embedding
+ * by default and use the general recipe for a supplied model.
  *
  * The engine is brain-embedded's `createBfiEmbedder` (the native addon in the editor and the
  * agent runtime, the wasm in a page); it is taken structurally so this package imports
- * neither. The port's fingerprint is built from the declaration (`EMBEDDER_CHAIN`) and the
+ * neither. The port's fingerprint is built from the selected declaration and the
  * width and recipe REVISION the ENGINE returned — never from a constant here — so a store written
  * by another model, another recipe revision or another width is another fingerprint and is
  * re-embedded, not mixed. A recipe the declaration does not accept is refused
  * (`embeddingRevisions.ts`), and so is any answer whose revision is not the one the engine
- * stated in its support record and gave at first. So are the vectors of the wasm engine: they are
- * close to the native ones but not the same, and for Bonsai both state one revision, so nothing else
- * would keep them out of an index the native engine made.
+ * stated in its support record and gave at first. Browser vectors are refused here,
+ * including those from older builds that shared a revision with the native engine.
  */
 
-import { EMBEDDER_CHAIN, type EmbedderDeclaration, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import type { EmbedderDeclaration, EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import { generalEmbedderLink, nativeEmbedderChain } from './nativeEmbedders.js';
 import type { CountedVectors, HostEmbedderPort, IdleScheduler, WarmEmbedderSource } from './contract.js';
 import { idleLoadedEmbedder } from './embedderChain.js';
 import { isFileRefusal, toldRefusal } from './embeddingRefused.js';
@@ -41,9 +41,9 @@ export interface BfiTextEmbedder {
 /** A fixed text whose embedding's length is the model's width. */
 const DIMS_PROBE = 'dimensions';
 
-/** The default link of the chain: the one model every `bfi` host embeds with. */
+/** The opted-in native default. Browser hosts use memory's surface-specific chain. */
 export function defaultEmbedderLink(): EmbedderDeclaration {
-    return EMBEDDER_CHAIN[0]!;
+    return nativeEmbedderChain()[0]!;
 }
 
 /**
@@ -57,6 +57,9 @@ export async function bonsaiPort(
     onTruncated?: () => void,
 ): Promise<HostEmbedderPort> {
     const expected = await stated?.();
+    if (stated && link.engineKey && !expected) {
+        throw new Error(`embedder ${link.id}: the engine did not state its recipe for ${link.engineKey}; knowledge search serves exact + lexical only`);
+    }
     const ask = async (texts: readonly string[]): Promise<BfiEmbedResult> => {
         const out = await engine.embed(texts).catch((e: unknown) => { throw toldRefusal(e); });
         if (out.wasm) throw new Error(`embedder ${link.id}: the wasm engine's vectors are not the native engine's, so they are not used in an index`);
@@ -114,7 +117,7 @@ export interface BonsaiEmbedderSourceOptions {
  * was replaced) reloads it. A file the engine refuses leaves it cold for that stamp.
  */
 export function bonsaiEmbedderSource(options: BonsaiEmbedderSourceOptions): WarmEmbedderSource {
-    const link = options.link ?? defaultEmbedderLink();
+    const link = options.link ?? (options.localModelId ? generalEmbedderLink() : defaultEmbedderLink());
     let refusedStamp: string | undefined;
     let resident: string | undefined;
     const source = idleLoadedEmbedder({

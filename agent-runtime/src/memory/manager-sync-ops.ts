@@ -79,6 +79,7 @@ export abstract class MemoryManagerSyncOps {
   protected abstract readonly settings: ResolvedMemorySearchConfig;
   protected abstract readonly scopeKey: string;
   protected provider: EmbeddingProvider | null = null;
+  protected indexingTextOnly = false;
   protected fallbackFrom?: "openai" | "local" | "gemini" | "voyage";
   protected openAi?: BearerEmbeddingClient;
   protected gemini?: GeminiEmbeddingClient;
@@ -764,6 +765,22 @@ export abstract class MemoryManagerSyncOps {
       }
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
+      if (this.provider?.id === "local" && this.provider.engine && /embedding|batch|model_file_refused/i.test(reason)) {
+        // Never send local notes to another provider when the engine is cold or
+        // refuses the file. Keep a predecessor's index intact. On a fresh store
+        // index text until a later sync can safely replace it with vectors.
+        log.warn("local embeddings unavailable, using keyword search", { reason });
+        if (!meta || meta.model === FTS_ONLY_MODEL) {
+          this.indexingTextOnly = true;
+          try {
+            await this.syncLexicalSources(true, progress);
+          } finally {
+            this.indexingTextOnly = false;
+            this.dirty = true;
+          }
+        }
+        throw err;
+      }
       const activated =
         this.shouldFallbackOnError(reason) && (await this.activateFallbackProvider(reason));
       if (activated) {
@@ -783,7 +800,8 @@ export abstract class MemoryManagerSyncOps {
   }
 
   private async syncLexicalSources(force: boolean | undefined, progress?: MemorySyncProgressState) {
-    if (!this.fts.enabled) return;
+    // Local search can rank stored chunks directly even without a full-text table.
+    if (!this.fts.enabled && !this.indexingTextOnly) return;
     const meta = this.readMeta();
     const needsFullReindex = Boolean(
       force ||
@@ -900,6 +918,7 @@ export abstract class MemoryManagerSyncOps {
       this.provider?.engine,
       (revision) => this.computeProviderKey(revision),
       storedKey,
+      this.provider?.model,
     );
     this.providerKey = providerKey;
     this.embeddingRevision = settled;

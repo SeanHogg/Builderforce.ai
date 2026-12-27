@@ -12,6 +12,7 @@ export type {
     CountedVectors, HitMeta, HostEmbedderPort, HostKnowledgeIndex, HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles, Recall, RecalledHit, WarmEmbedderSource,
 } from './contract.js';
 export { EMBEDDER_ORDER, idleLoadedEmbedder, resolveWarmEmbedder, type IdleLoadedEmbedderOptions } from './embedderChain.js';
+export { nativeEmbedderChain, generalEmbedderLink } from './nativeEmbedders.js';
 export {
     bonsaiEmbedderSource, bonsaiPort, defaultEmbedderLink,
     type BfiEmbedResult, type BfiTextEmbedder, type BonsaiEmbedderSourceOptions,

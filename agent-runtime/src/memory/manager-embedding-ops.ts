@@ -258,6 +258,7 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
         provider: this.provider.id,
         model: this.provider.model,
         ...(headerNames.length > 0 ? { headerNames } : {}),
+        ...(this.provider.engine?.fileStamp ? { fileStamp: this.provider.engine.fileStamp } : {}),
         ...(revision && revision !== FIRST_EMBEDDING_REVISION ? { revision } : {}),
       }),
     );
@@ -536,7 +537,8 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
         );
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        if (!this.isRetryableEmbeddingError(message) || attempt >= EMBEDDING_RETRY_MAX_ATTEMPTS) {
+        // Local refusal messages can contain token IDs and file sizes that look like HTTP status codes.
+        if (this.provider.engine || !this.isRetryableEmbeddingError(message) || attempt >= EMBEDDING_RETRY_MAX_ATTEMPTS) {
           throw err;
         }
         const waitMs = Math.min(
@@ -715,7 +717,7 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
     entry: MemoryFileEntry | SessionFileEntry,
     options: { source: MemorySource; content?: string },
   ) {
-    const provider = this.provider;
+    const provider = this.indexingTextOnly ? null : this.provider;
 
     const content = options.content ?? (await fs.readFile(entry.absPath, "utf-8"));
     const markdownChunks = chunkMarkdown(content, this.settings.chunking).filter(

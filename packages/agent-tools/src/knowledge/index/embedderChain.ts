@@ -10,11 +10,12 @@
  * ({@link idleLoadedEmbedder}) and reads cold until it is.
  */
 
-import { EMBEDDER_CHAIN, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import type { EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import { nativeEmbedderChain } from './nativeEmbedders.js';
 import type { IdleScheduler, WarmEmbedderSource } from './contract.js';
 
 /** The chain's link ids, in the order the declaration fixes. */
-export const EMBEDDER_ORDER: ReadonlyArray<string> = EMBEDDER_CHAIN.map((link) => link.id);
+export const EMBEDDER_ORDER: ReadonlyArray<string> = nativeEmbedderChain().map((link) => link.id);
 
 /** The first warm source's port, in {@link EMBEDDER_ORDER}; undefined when none is warm. */
 export async function resolveWarmEmbedder(sources: readonly WarmEmbedderSource[]): Promise<EmbedderPort | undefined> {

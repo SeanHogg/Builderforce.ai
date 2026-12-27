@@ -1,4 +1,5 @@
 /** Real declarations from memory. Historical two-generation tests use an older, mocked declaration. */
+import './historicalChain.test-util.js';
 import { describe, expect, it } from 'vitest';
 import { EMBEDDER_CHAIN, loadKnowledgeIndex, srcRef, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
 import { createHostKnowledgeIndex } from './hostIndex.js';

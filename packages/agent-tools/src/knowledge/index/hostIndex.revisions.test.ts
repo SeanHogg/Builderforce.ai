@@ -2,6 +2,7 @@
  * OWN-G035: two embedding revisions of one model (r1, r2) on the same workspace. The accepted list is mocked in, so these hold
  * whether or not the installed memory package declares it yet; `embeddingRevisions.test.ts` covers a package without it.
  */
+import './historicalChain.test-util.js';
 import { describe, expect, it, vi } from 'vitest';
 import { EMBEDDER_CHAIN, formatEmbeddingFingerprint, loadKnowledgeIndex, type KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { HOST_EMBEDDER_OLDER_ENGINE } from './hostEmbedder.js';
