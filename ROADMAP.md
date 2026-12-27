@@ -507,7 +507,7 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 
 ### CI and release `[platform]`
 
-- `REL-G031` **Verify · ≤1d** Install the corrected `@seanhogg/builderforce-agents` from npm on Windows and Linux and confirm that it starts. Deprecate 2026.10.27 and 2026.10.28 only after verifying the replacement.
+- `REL-G031` **Open · ≤1d** The published agent CLI 2026.10.33 passed installation and startup checks on Windows and Linux. npm returned HTTP 404 for the [deprecation PUT request](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52057939558/job/160965621700). Versions 2026.10.27 and 2026.10.28 remain undeprecated. Have an authorized npm maintainer deprecate only those two exact versions of `@seanhogg/builderforce-agents` and verify both notices. Leave all other versions unchanged.
 - `REL-G032` **Partial · 6–15d** Check the notices in published packages against their packed contents. Include rrweb and postcss in the successor to `@seanhogg/builderforce-insights` 2026.11.31. Match the Teach helper notices to the downloaded binary's release. Keep the three functions derived from Christer Ericson's book in `three` 0.185.1 unresolved until their terms are established or replacements ship.
   - Review copied code without source maps or comments, bundler helpers, Next polyfills, Rust crates in native oxc bindings, docs framework assets and Swift and Android dependencies. Pin upstream notice texts and record which sources were inspected for each package version.
   - Check the installed contents of deployed container images. Include libvips notices before distributing either frontend Docker image with sharp.

@@ -23,7 +23,7 @@ The Canvas tests cover both layouts. World focus returns to the board, while a h
 ## Resolved 2026-12-26 — Agent CLI packaging and release jobs
 
 - The CLI bundles the embedder adapter and checks the imports of the packed package (`4aa8bdd53` and `3317b713c`).
-- Packaging, startup checks on Windows and Linux, and publication run in separate jobs (`70f5282ec`). REL-G031 tracks verification of the published replacement.
+- Packaging, startup checks on Windows and Linux, and publication run in separate jobs (`70f5282ec`). [Run 52057939558](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52057939558) installed `@seanhogg/builderforce-agents@2026.10.33` from npm and verified startup on Windows and Linux. REL-G031 remains open for the two older versions.
 
 ## Resolved 2026-12-26 — Editor translations
 
