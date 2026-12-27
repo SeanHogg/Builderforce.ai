@@ -57,7 +57,10 @@ export const LEXICAL_WEIGHTS = { name: 10, description: 1, body: 0.25 } as const
 export function lexicalScore(queryStems: ReadonlySet<string>, fields: readonly LexicalField[]): number {
   let score = 0;
   for (const field of fields) {
-    for (const s of field.stems ?? lexicalStems(field.text)) if (queryStems.has(s)) score += field.weight;
+    const stems = field.stems ?? lexicalStems(field.text);
+    const small = stems.size <= queryStems.size ? stems : queryStems;
+    const large = small === stems ? queryStems : stems;
+    for (const stem of small) if (large.has(stem)) score += field.weight;
   }
   return score;
 }
@@ -74,12 +77,14 @@ export function rankLexically<T>(
 ): T[] {
   const queryStems = lexicalStems(query);
   if (queryStems.size === 0 || limit <= 0) return [];
-  return items
-    .map((item, index) => ({ item, index, score: lexicalScore(queryStems, fieldsOf(item)) }))
-    .filter((e) => e.score > 0)
-    .sort((a, b) => (b.score - a.score) || (a.index - b.index))
-    .slice(0, limit)
-    .map((e) => e.item);
+  // Stable sorting keeps catalog order for ties. Only matches need score records.
+  const matches: { item: T; score: number }[] = [];
+  for (const item of items) {
+    const score = lexicalScore(queryStems, fieldsOf(item));
+    if (score > 0) matches.push({ item, score });
+  }
+  matches.sort((a, b) => b.score - a.score);
+  return matches.slice(0, limit).map((entry) => entry.item);
 }
 
 /** The fields a tool schema is scored on. */

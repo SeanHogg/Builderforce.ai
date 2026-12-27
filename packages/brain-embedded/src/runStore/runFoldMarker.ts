@@ -33,21 +33,29 @@ function entryKey(m: ChatCompletionMessage): string {
  * order: a match is anchored (its id is now known), a miss sets `unseenFromId`.
  */
 function anchorPersistedHistory(c: RunCell, seed: readonly ChatCompletionMessage[], seedIds: readonly number[]): void {
-  const at = new Map<string, number[]>();
-  c.transcript.forEach((m, i) => {
-    const key = entryKey(m);
-    const list = at.get(key);
-    if (list) list.push(i); else at.set(key, [i]);
-  });
+  // Link equal entries in transcript order. Each position is consumed at most once.
+  const first = new Map<string, number>();
+  const next = new Int32Array(c.transcript.length);
+  for (let i = c.transcript.length - 1; i >= 0; i--) {
+    const key = entryKey(c.transcript[i]!);
+    next[i] = first.get(key) ?? -1;
+    first.set(key, i);
+  }
+  const anchored = new Uint8Array(c.transcript.length);
+  for (const { index } of c.transcriptAnchors) anchored[index] = 1;
   let from = 0;
   seed.forEach((m, k) => {
     const id = seedIds[k]!;
-    const index = at.get(entryKey(m))?.find((i) => i >= from);
-    if (index === undefined) {
+    const key = entryKey(m);
+    let index = first.get(key) ?? -1;
+    while (index >= 0 && index < from) index = next[index]!;
+    if (index < 0) {
+      first.delete(key);
       c.unseenFromId = c.unseenFromId === undefined ? id : Math.min(c.unseenFromId, id);
       return;
     }
-    if (!c.transcriptAnchors.some((a) => a.index === index)) c.transcriptAnchors.push({ index, id });
+    first.set(key, next[index]!);
+    if (!anchored[index]) c.transcriptAnchors.push({ index, id });
     from = index + 1;
   });
 }

@@ -339,18 +339,21 @@ function promoteSwallowedAnswer(segments: ReasoningSegment[]): ReasoningSegment[
   const answerText = answers.map((s) => s.content).join(" ").trim();
   if (!isFragment(answerText)) return segments;
 
-  const thoughts = segments.filter((s) => s.kind === "thought");
-  const richest = thoughts.reduce<ReasoningSegment | null>(
-    (best, s) => (!best || s.content.length > best.content.length ? s : best),
-    null,
-  );
+  let richest: ReasoningSegment | undefined;
+  for (const segment of segments) {
+    if (segment.kind === "thought" && (!richest || segment.content.length > richest.content.length)) richest = segment;
+  }
   // Nothing worth promoting: leave the fragment as the answer rather than replacing it
   // with something even thinner.
   if (!richest || richest.content.length <= answerText.length) return segments;
 
-  const promoted: ReasoningSegment[] = [{ kind: "answer", content: `${richest.content} ${answerText}`.trim() }];
-  // Any OTHER thought blocks stay thoughts — only the one carrying the reply moves.
-  for (const s of thoughts) if (s !== richest) promoted.unshift(s);
+  // Preserve the existing reverse order without shifting every prior block on each insert.
+  const promoted: ReasoningSegment[] = [];
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const segment = segments[i]!;
+    if (segment.kind === "thought" && segment !== richest) promoted.push(segment);
+  }
+  promoted.push({ kind: "answer", content: `${richest.content} ${answerText}`.trim() });
   return promoted;
 }
 

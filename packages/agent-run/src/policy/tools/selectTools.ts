@@ -71,63 +71,47 @@ export function selectToolsForTurn<T extends ToolSchemaLike>(
     return { tools: [...catalog], trimmed: false, available };
   }
 
-  const byName = new Map<string, T>();
-  for (const tool of catalog) {
-    const name = tool.function?.name;
-    if (name && !byName.has(name)) byName.set(name, tool);
-  }
-
-  const wanted: T[] = [];
-  const seen = new Set<string>();
-  const push = (tool: T | undefined) => {
-    const name = tool?.function?.name;
-    if (!tool || !name || seen.has(name)) return;
-    seen.add(name);
-    wanted.push(tool);
-  };
+  const selected = new Set<string>();
 
   // Required outranks relevance — a tool the prompt names takes a slot before any ranked one — and is held to the limit, the
   // first `limit` of them in catalog order (one rule on every surface; a role cap widens its limit to fit its required set).
   const required = new Set(options.required ?? []);
   for (const tool of catalog) {
-    if (wanted.length >= limit) break;
-    if (required.has(tool.function?.name ?? "")) push(tool);
+    if (selected.size >= limit) break;
+    const name = tool.function?.name;
+    if (name && required.has(name)) selected.add(name);
   }
-  const roomAfterRequired = Math.max(0, limit - wanted.length);
+  const roomAfterRequired = Math.max(0, limit - selected.size);
 
   // Lexical rank over the rest (the ONE ranker: only the tools that MATCH, best first), then the catalog backfill to a full fixed
   // set, restored to catalog order so the advertised bytes are stable across turns. Without the backfill only a matching tool may
   // fill a slot.
-  const rest = catalog.filter((t) => t.function?.name && !seen.has(t.function.name));
-  for (const tool of relevantTools(rest, options.query ?? "").slice(0, roomAfterRequired)) push(tool);
+  const rest = catalog.filter((t) => t.function?.name && !selected.has(t.function.name));
+  for (const tool of relevantTools(rest, options.query ?? "").slice(0, roomAfterRequired)) selected.add(tool.function!.name!);
 
-  const inFixed = new Set(wanted.map((t) => t.function?.name));
   if (options.backfill !== false) {
     for (const tool of catalog) {
       const name = tool.function?.name;
-      if (name && !inFixed.has(name) && wanted.length < limit) push(tool);
+      if (selected.size >= limit) break;
+      if (name) selected.add(name);
     }
   }
 
-  const fixed: T[] = [];
-  const fixedNames = new Set(wanted.map((t) => t.function?.name));
+  const toolsOut: T[] = [];
+  const pins = new Map<string, T | undefined>();
+  for (const name of options.pinned ?? []) pins.set(name, undefined);
   for (const tool of catalog) {
     const name = tool.function?.name;
-    if (name && fixedNames.has(name)) fixed.push(tool);
+    if (!name) continue;
+    if (selected.has(name)) toolsOut.push(tool);
+    else if (pins.has(name) && !pins.get(name)) pins.set(name, tool);
   }
 
-  // Pinned (already-called) tools append BEYOND the cap, first-called order, up to the
-  // hard ceiling — the advertised list only ever grows at its end.
-  const overflowCap = limit + PINNED_OVERFLOW;
-  const pinnedOut: T[] = [];
-  for (const name of options.pinned ?? []) {
-    if (pinnedOut.length >= Math.max(0, overflowCap - fixed.length)) break;
-    const tool = byName.get(name);
-    const toolName = tool?.function?.name;
-    if (!tool || !toolName || fixedNames.has(toolName)) continue;
-    if (pinnedOut.some((t) => t.function?.name === toolName)) continue;
-    pinnedOut.push(tool);
+  // Map insertion order preserves first-call order even when names repeat.
+  for (const tool of pins.values()) {
+    if (toolsOut.length >= limit + PINNED_OVERFLOW) break;
+    if (tool) toolsOut.push(tool);
   }
 
-  return { tools: [...fixed, ...pinnedOut], trimmed: true, available };
+  return { tools: toolsOut, trimmed: true, available };
 }

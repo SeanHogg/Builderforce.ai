@@ -30,8 +30,12 @@ export function stableStringify(value: unknown): string {
   }
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
   const record = value as Record<string, unknown>;
-  const keys = Object.keys(record)
-    .filter((k) => record[k] !== undefined)
-    .sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(record[k])}`).join(",")}}`;
+  const keys = Object.keys(record).filter((key) => record[key] !== undefined).sort();
+  let result = "{";
+  for (const key of keys) {
+    const field = record[key];
+    if (result.length > 1) result += ",";
+    result += JSON.stringify(key) + ":" + stableStringify(field);
+  }
+  return result + "}";
 }
