@@ -14,7 +14,7 @@ function generate(optimization: boolean, method: 'lora' | 'cpt' = 'lora', revisi
 // Exercise the actual worker in fresh interpreters. Only the model libraries and external callbacks
 // are fakes. No pip, model download, accelerator, credentials or network are involved.
 const harness = String.raw`
-import contextlib, json, os, subprocess, sys, tempfile, time
+import ast, contextlib, hashlib, json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -67,8 +67,42 @@ try:
 except PermissionError:
     assert statuses.pop() == "failed"
 
-TRAIN_ROWS, EVAL_ROWS = [a], [b, c, dict(a, input="two")]
+# A tie must select the first training row. The unseen third evaluation row is beyond the score cap.
+a = dict(a, output="first teaching example")
+b = dict(b, input="Alpha")
+c = dict(c, input="")
+TRAIN_ROWS = [a, dict(a, input="different", output="second teaching example")]
+EVAL_ROWS = [b, c, dict(a, input="two")]
 exec(cells["bf-check-splits"])
+
+# Exercise the generated training transformations without importing model libraries.
+for node in ast.parse(cells["bf-train"]).body:
+    if isinstance(node, ast.FunctionDef):
+        exec(compile(ast.Module(body=[node], type_ignores=[]), "training-functions", "exec"))
+class TrainingTokenizer:
+    eos_token_id = 9
+    chat_template = "enabled"
+    def apply_chat_template(self, messages, **options):
+        assert options == dict(tokenize=False, add_generation_prompt=True, enable_thinking=False)
+        return "chat:" + messages[0]["content"]
+    def __call__(self, text, add_special_tokens):
+        if text == a["output"]:
+            assert not add_special_tokens
+            return {"input_ids": [7]}
+        if text == "empty": return {"input_ids": []}
+        if text == "too long": return {"input_ids": [7] * CONFIG["maxLength"]}
+        assert text == ("chat:" + row_prompt(a) if self.chat_template else row_prompt(a) + NL)
+        assert add_special_tokens == (not self.chat_template)
+        return {"input_ids": [1, 2]}
+tok = TrainingTokenizer()
+for tok.chat_template in ("enabled", None):
+    assert supervised_example(a) == {"input_ids": [1, 2, 7, 9], "labels": [-100, -100, 7, 9], "attention_mask": [1] * 4}
+    for bad in ("empty", "too long"):
+        try:
+            supervised_example(dict(a, output=bad))
+            raise AssertionError("invalid target accepted")
+        except ValueError:
+            pass
 
 stubs = """
 import contextlib, sys, io
@@ -93,7 +127,18 @@ class Fake:
     def from_pretrained(repo, **kwargs):
         assert repo == "Qwen/fixture" and kwargs["revision"] == "b" * 40 and kwargs["local_files_only"]
         return Fake()
-    def __call__(self, text, **kwargs): return Ids(input_ids=Tokens())
+    chat_template = "test"
+    def apply_chat_template(self, messages, **options):
+        assert options == dict(tokenize=False, add_generation_prompt=True, enable_thinking=False)
+        return "chat:" + messages[0]["content"]
+    def __call__(self, text, **kwargs):
+        if "max_length" not in kwargs:
+            assert not kwargs["add_special_tokens"]
+            if "return_tensors" not in kwargs: return {"input_ids": [9]}
+            assert text.startswith("chat:") and "secret gold" not in text
+            hit = arm != "baseline" and "Beta" in text
+            assert ("first teaching example" in text) == hit and "second teaching example" not in text
+        return Ids(input_ids=Tokens())
     def eval(self): pass
     def generate(self, **kwargs):
         assert not kwargs["do_sample"]
@@ -145,22 +190,29 @@ with tempfile.TemporaryDirectory() as folder:
     os.chdir(folder)
     exec(cells["bf-export"])
     assert merged is None and not Path("bf-merged").exists()
+    CONFIG["jobId"] = "job" * 200
     exec(cells["bf-compare"])
-    assert requests[0][:2] == requests[1][:2] and requests[0][1] == [b, c]
-    assert [r[2] for r in requests] == [False, True]
+    assert requests[0][:2] == requests[1][:2] == requests[2][:2] and requests[0][1] == [b, c]
+    assert [r[2] for r in requests] == ["baseline", "retrieval", "candidate"]
+    assert requests[0][3] == [] and requests[1][3] == requests[2][3] == TRAIN_ROWS
     assert not Path("optimization.json").exists()
     exec(cells["bf-report"])
     assert statuses == ["completed"]
     exec(cells["bf-optimization-report"])
     text = Path("optimization.json").read_text()
     os.chdir(initial)
-    assert len(spans) == 1 and spans[0][3]["optimizationV1"] == text
+    assert len(spans) == 1 and spans[0][3]["optimizationV1"] + spans[0][3]["optimizationV1Tail"] == text
+    assert len(spans[0][3]["optimizationV1"]) == 1024 and len(spans[0][3]["optimizationV1Tail"]) <= 1024
     assert "SECRET.JOB.TOKEN" not in text and "secret gold" not in text and "Beta" not in text
     report = json.loads(text)
-    assert report["evalRows"] == 2 and report["trainRows"] == 1 and report["memoryKind"] == "rss"
+    assert report["evalRows"] == 2 and report["trainRows"] == 2 and report["memoryKind"] == "rss"
+    assert report["artifactId"] == "aid" and report["artifactDigest"] == "digest"
+    assert report["retrieval"]["rougeL"] == 0 and "teaching example" not in text
+    for field, data in [("knowledgeDigest", TRAIN_ROWS), ("evalDigest", [b, c])]:
+        assert report[field] == hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     assert report["baseline"]["rougeL"] == 0 and report["candidate"]["rougeL"] == 1
     for key in ("loadMs", "peakBytes", "latencyMs", "tokensPerSec"):
-        assert report["baseline"][key] > 0 and report["candidate"][key] > 0
+        assert report["baseline"][key] > 0 and report["candidate"][key] > 0 and report["retrieval"][key] > 0
 `;
 
 describe('optimization notebook', () => {

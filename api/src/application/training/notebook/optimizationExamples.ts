@@ -1,0 +1,56 @@
+/** Fixed Python shared by the optimization trainer and its isolated evaluation workers. */
+export const MODEL_PROMPT = [
+  'def model_prompt(question):',
+  '    if getattr(tok, "chat_template", None):',
+  '        return tok.apply_chat_template([{"role": "user", "content": question}], tokenize=False,',
+  '                                       add_generation_prompt=True, enable_thinking=False)',
+  '    return question + NL',
+  '',
+  'def prompt_inputs(prompt, **options):',
+  '    return tok(prompt, add_special_tokens=not bool(getattr(tok, "chat_template", None)), **options)',
+  '',
+];
+
+export const SUPERVISED_EXAMPLE = [
+  ...MODEL_PROMPT,
+  'def supervised_example(row):',
+  '    prefix = prompt_inputs(model_prompt(row_prompt(row)))["input_ids"]',
+  '    answer = tok(row["output"], add_special_tokens=False)["input_ids"]',
+  '    if not prefix or not answer:',
+  '        raise ValueError("An optimization example has an empty prompt or target after tokenization")',
+  '    if tok.eos_token_id is not None and answer[-1] != tok.eos_token_id:',
+  '        answer = answer + [tok.eos_token_id]',
+  '    ids = prefix + answer',
+  '    if len(ids) > CONFIG["maxLength"]:',
+  '        raise ValueError("Shorten the training example to fit the token limit including the answer")',
+  '    return {"input_ids": ids, "attention_mask": [1] * len(ids), "labels": [-100] * len(prefix) + answer}',
+  '',
+];
+
+/** Index only training instructions and inputs. Never use held-out answers for ranking. */
+export const EVIDENCE = [
+  ...MODEL_PROMPT,
+  'from collections import Counter, defaultdict',
+  'postings = defaultdict(list)',
+  'for index, example in enumerate(knowledge):',
+  '    for term in set(eval_tokens(row_prompt(example))):',
+  '        postings[term].append(index)',
+  '',
+  'def evidence_for(question):',
+  '    counts = Counter(i for term in set(eval_tokens(question)) for i in postings.get(term, ()))',
+  '    if not counts:',
+  '        return None',
+  '    best = min(counts, key=lambda i: (-counts[i], i))',
+  '    return knowledge[best]',
+  '',
+  'def evaluation_inputs(question):',
+  '    prompt = model_prompt(question)',
+  '    example = evidence_for(question)',
+  '    if example is not None:',
+  '        reference = row_prompt(example) + NL + example["output"]',
+  '        enhanced = model_prompt("Example:" + NL + reference + NL + NL + "Question:" + NL + question)',
+  '        if len(prompt_inputs(enhanced)["input_ids"]) <= CONFIG["maxLength"]:',
+  '            prompt = enhanced',
+  '    return prompt, prompt_inputs(prompt, return_tensors="pt").to(model.device)',
+  '',
+];
