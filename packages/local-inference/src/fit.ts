@@ -16,7 +16,7 @@
  * a family no supported backend loads fits none, whatever the memory.
  */
 
-import { LOADABLE_GGUF_ARCHITECTURES, MODEL_ARCHITECTURE_UNSUPPORTED, isLoadableArchitecture } from '@builderforce/model-artifact';
+import { LEGACY_GGUF_ARCHITECTURES, MODEL_ARCHITECTURE_UNSUPPORTED, isLoadableArchitecture } from '@builderforce/model-artifact';
 import { BFI_CPU_LIMITS } from './bfiLimits.generated.js';
 import type { LocalCatalogModel } from './catalog.js';
 
@@ -37,7 +37,7 @@ export interface LocalCpuSupport {
   /** The device's RAM, when the host can read it (`navigator.deviceMemory`, `os.totalmem()`). */
   deviceMemoryBytes?: number;
   /** The GGUF families (`general.architecture`) this backend loads; absent from engines that
-   *  predate the field, which load the default list. Empty when the backend is not supported. */
+   *  predate the field, which load only qwen3. Empty when the backend is not supported. */
   architectures?: readonly string[];
   /** The weight types this backend runs, as the engine names them (`Q4_K`); absent = unknown, from an
    *  engine that predates the field, never "none". */
@@ -199,9 +199,9 @@ export function localArchitectureRefusal(
   return isLoadableArchitecture(model.requires.architecture, loadable) ? undefined : MODEL_ARCHITECTURE_UNSUPPORTED;
 }
 
-/** The families a SUPPORTED backend loads: its own list, or the default for an engine that sends none. */
+/** The families a SUPPORTED backend loads: its own list, or the legacy list for engines predating this field. */
 const backendArchitectures = (backend: { architectures?: readonly string[] } | undefined): readonly string[] =>
-  backend?.architectures ?? LOADABLE_GGUF_ARCHITECTURES;
+  backend?.architectures ?? LEGACY_GGUF_ARCHITECTURES;
 
 /**
  * The GGUF families THIS device loads: every supported backend's list together. An unsupported

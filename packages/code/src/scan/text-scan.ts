@@ -167,7 +167,7 @@ export interface ScanOptions {
   /** True skips a file before it is read or counted against `maxFiles` (a host's binary-extension rule). */
   skipFile?: (path: string, size: number | undefined) => boolean;
   /** Replaces the built-in per-line matcher: given a line's full text, returns that line's hits (a panel wants columns and every occurrence). */
-  lineMatcher?: (path: string, text: string, line: number) => SearchMatch[];
+  lineMatcher?: (path: string, text: string, line: number, remaining: number) => SearchMatch[];
   /** Files read in parallel (a remote store where each read is a round trip). Default 1: sequential. Results keep file order. */
   concurrency?: number;
 }
@@ -175,16 +175,23 @@ export interface ScanOptions {
 /** The matching lines of one file's text. */
 function scanText(rel: string, content: string, re: RegExp, limit: number, lineMatcher?: ScanOptions["lineMatcher"]): SearchMatch[] {
   const out: SearchMatch[] = [];
-  const lines = content.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const lineText = lines[i] ?? "";
+  // A literal missing from the entire file cannot occur on any line. Anchors,
+  // lookarounds and custom matchers must still see individual lines.
+  if (!lineMatcher && /^[\w /:-]+$/.test(re.source) && !re.test(content)) return out;
+  let start = 0;
+  for (let line = 1; out.length < limit; line++) {
+    const end = content.indexOf("\n", start);
+    const lineText = end < 0 ? content.slice(start) : content.slice(start, end);
     if (lineMatcher) {
-      out.push(...lineMatcher(rel, lineText, i + 1));
-      if (out.length >= limit) break;
+      for (const hit of lineMatcher(rel, lineText, line, limit - out.length)) {
+        out.push(hit);
+        if (out.length >= limit) break;
+      }
     } else if (re.test(lineText)) {
-      out.push({ path: rel, line: i + 1, text: lineText.trim().slice(0, MATCH_TEXT_MAX) });
-      if (out.length >= limit) break;
+      out.push({ path: rel, line, text: lineText.trim().slice(0, MATCH_TEXT_MAX) });
     }
+    if (end < 0) break;
+    start = end + 1;
   }
   return out;
 }

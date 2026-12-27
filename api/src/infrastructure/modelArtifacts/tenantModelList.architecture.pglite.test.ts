@@ -16,15 +16,17 @@ vi.setConfig({ hookTimeout: 120_000, testTimeout: 120_000 });
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 /** slug, tenant of the artifact, format, declared family, base (null = none recorded), expected reason */
 const ROWS: ReadonlyArray<readonly [slug: string, tenant: number, format: string, family: string | null, base: number | null, reason: string | null]> = [
-  ['llama', 7, 'gguf', 'llama', null, 'architecture_unsupported'],
+  ['gemma2', 7, 'gguf', 'gemma2', null, 'architecture_unsupported'],
   ['qwen3', 7, 'gguf', 'qwen3', null, null],
   ['unrecorded', 7, 'gguf', null, null, null],
-  ['adapter-over-llama', 7, 'lora-adapter', 'Qwen3ForCausalLM', 1, 'architecture_unsupported'],
+  ['adapter-over-gemma2', 7, 'lora-adapter', 'Qwen3ForCausalLM', 1, 'architecture_unsupported'],
   ['adapter-over-qwen3', 7, 'lora-adapter', 'Qwen3ForCausalLM', 2, null],
   ['adapter-catalog-base', 7, 'lora-adapter', 'Qwen3ForCausalLM', null, null],
   ['adapter-unrecorded-base', 7, 'lora-adapter', 'LlamaForCausalLM', 3, null],
-  ['onnx', 7, 'onnx', 'llama', null, null],
-  ['other-tenant', 8, 'gguf', 'llama', null, null],
+  ['onnx', 7, 'onnx', 'gemma2', null, null],
+  ['other-tenant', 8, 'gguf', 'gemma2', null, null],
+  ['llama', 7, 'gguf', 'llama', null, null],
+  ['adapter-over-llama', 7, 'lora-adapter', 'LlamaForCausalLM', 10, null],
 ];
 
 let pg: PGlite;
@@ -77,6 +79,7 @@ it("regression: an adapter's family is its base's, never the class name the adap
   const family = async (slug: string) => (await findTenantModelWithArtifact(db, 7, slug))?.artifact?.architecture;
   expect(await family('adapter-over-qwen3')).toBe('qwen3');
   expect(await family('adapter-over-llama')).toBe('llama');
+  expect(await family('adapter-over-gemma2')).toBe('gemma2');
   expect(await family('adapter-catalog-base')).toBeNull();
   expect(await family('adapter-unrecorded-base')).toBeNull();
 });

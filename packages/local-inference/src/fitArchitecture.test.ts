@@ -40,19 +40,28 @@ describe('deviceArchitectures', () => {
     expect(deviceArchitectures(device(false, false))).toEqual([]);
   });
 
-  it('regression: a supported backend without the field loads the default list, as does a record without backends', () => {
+  it('regression: a supported backend without the field loads only qwen3, as does a record without backends', () => {
     expect(deviceArchitectures(device(undefined, undefined))).toEqual(['qwen3']);
     expect(deviceArchitectures({ supported: true, f16: true, maxBufferBytes: GIB })).toEqual(['qwen3']);
   });
 });
 
 describe('localModelFit: the GGUF family', () => {
-  it.each(['llama', 'qwen35'])('regression: a tenant %s gguf is listed, and never fits, with the typed reason', (family) => {
+  it.each(['gemma2', 'qwen2'])('regression: a tenant %s gguf is listed, and never fits, with the typed reason', (family) => {
     const row = ggufRow(family);
     expect(row.model).toBe('tenant-a1');
     expect(localArchitectureRefusal(row)).toBe('architecture_unsupported');
     expect(localModelFit(row, device(['qwen3'], ['qwen3']))).toEqual(REFUSED(family));
     expect(localModelFit(row, device(undefined, undefined))).toEqual(REFUSED(family));
+  });
+
+  it.each(['llama', 'qwen35', 'gemma3', 'phi3'])('regression: %s fits only on a backend that lists it', (family) => {
+    const row = ggufRow(family);
+    expect(localArchitectureRefusal(row)).toBeUndefined();
+    expect(localModelFit(row, device(undefined, ['qwen3', family]))).toEqual({ fits: true, backend: 'cpu' });
+    expect(localModelFit(row, device(['qwen3'], ['qwen3']))).toEqual(REFUSED(family));
+    expect(localModelFit(row, device(false, undefined))).toEqual(REFUSED(family));
+    expect(localModelFit(row, device(undefined, false))).toEqual(REFUSED(family));
   });
 
   it('regression: a qwen3 row and a row that records no family still run', () => {
@@ -66,9 +75,13 @@ describe('localModelFit: the GGUF family', () => {
     expect(localModelFit(ggufRow('qwen3'), device(false, ['qwen3']))).toEqual({ fits: true, backend: 'cpu' });
   });
 
-  it('regression: an engine that sends no list is judged by the default', () => {
+  it('regression: an engine that sends no list still loads qwen3', () => {
     expect(localModelFit(ggufRow('qwen3'), device(undefined, undefined))).toEqual({ fits: true, backend: 'webgpu' });
     expect(localModelFit(ggufRow('qwen3'), device(false, undefined))).toEqual({ fits: true, backend: 'cpu' });
+  });
+
+  it('regression: explicitly empty backend lists do not fall back to qwen3', () => {
+    expect(localModelFit(ggufRow('qwen3'), device([], []))).toEqual(REFUSED('qwen3'));
   });
 
   it('regression: with no backend at all the reason is the device, never the family', () => {
@@ -100,6 +113,7 @@ describe('tenant rows: a LoRA adapter is judged by its base', () => {
     ]).find((row) => row.model === 'tenant-l1')!;
 
   it('regression: an adapter over an unsupported base is refused; over qwen3 or an unknown base it runs', () => {
+    expect(localModelFit(adapterOver('llama'), device(['qwen3'], ['qwen3', 'llama']))).toEqual({ fits: true, backend: 'cpu' });
     expect(localModelFit(adapterOver('llama'), device(['qwen3'], ['qwen3']))).toEqual(REFUSED('llama'));
     expect(localModelFit(adapterOver('qwen3'), device(['qwen3'], ['qwen3'])).fits).toBe(true);
     expect(localModelFit(adapterOver(), device(['qwen3'], ['qwen3'])).fits).toBe(true);

@@ -8,7 +8,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { BUNDLES, missingSiblingImports, OUTPUTS as CONTAINER_OUTPUTS } from './gen-container-shared.mjs';
+import { BUNDLES, missingSiblingImports, stripBundledImports, OUTPUTS as CONTAINER_OUTPUTS } from './gen-container-shared.mjs';
 import { OUTPUTS as SANDBOX_OUTPUTS } from './gen-sandbox-core-source.mjs';
 
 const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,4 +77,18 @@ test('missingSiblingImports reports a relative value import whose module is not 
   assert.equal(missing.length, 1);
   assert.equal(missing[0].resolved, 'a/c.ts');
   assert.deepEqual(missing[0], { file: 'a/b.ts', specifier: './c.js', resolved: 'a/c.ts' });
+});
+
+test('regression: workspace listings include the shared directory scanner and its policy limits', () => {
+  const workspace = BUNDLES.find(({ out }) => out.endsWith('workspaceGlob.mjs'));
+  const policy = BUNDLES.find(({ out }) => out.endsWith('toolOutputPolicy.mjs'));
+  const scanner = 'code/src/scan/text-scan.ts';
+  assert.ok(workspace.files.includes(scanner));
+  // The container ships no packages/code tree beside workspaceGlob.mjs.
+  const source = readFileSync(join(workspace.srcDir, scanner), 'utf8');
+  assert.doesNotMatch(stripBundledImports(source), /^import\s/m);
+  for (const limit of ['READ_MAX_BYTES', 'SEARCH_MAX_MATCHES']) {
+    assert.ok(policy.exports.includes(limit));
+    assert.ok(workspace.imports.includes(limit));
+  }
 });

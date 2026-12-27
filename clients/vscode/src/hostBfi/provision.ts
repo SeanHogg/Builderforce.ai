@@ -18,6 +18,8 @@
  * `vscode`-free (the progress UI is injected), so it is unit tested in the harness.
  */
 import {
+  deviceArchitectures,
+  localArchitectureRefusal,
   localCatalogFor,
   localModelFit,
   type LocalCatalogModel,
@@ -80,7 +82,7 @@ export interface ModelProvisioner {
   /**
    * ONE named model, downloaded before its first decode (a tenant model a route or the picker
    * selected while it was only `downloadable`): the same store transfer and progress UI, awaited.
-   * "cached" when it is already here, "no-fit" when the ref names no row this host knows.
+   * "cached" when it is already here, "no-fit" when the ref or tenant family is unsupported.
    * Concurrent asks for one ref share one download (the store joins transfers).
    */
   ensureModel(ref: string): Promise<ProvisionOutcome>;
@@ -142,6 +144,16 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
   const ensureModel = async (ref: string): Promise<ProvisionOutcome> => {
     const model = localCatalogFor("bfi").find((row) => row.ref === ref) ?? deps.rowOf?.(ref);
     if (!model) return "no-fit";
+    // Tenant listings use the shipped CPU families. Before fetching a named file,
+    // check the installed engine as well, including an adapter’s base family.
+    if (model.source.kind === "tenant" && model.requires.architecture) {
+      try {
+        if (localArchitectureRefusal(model, deviceArchitectures(await deps.support()))) return "no-fit";
+      } catch (error) {
+        deps.report({ kind: "failed", model, error: messageOf(error) });
+        return "failed";
+      }
+    }
     if ((await deps.store.status(ref)) === "ready") return "cached";
     let pending = named.get(ref);
     if (!pending) {

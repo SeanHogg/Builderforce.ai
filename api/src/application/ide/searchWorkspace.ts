@@ -62,7 +62,7 @@ export async function searchWorkspace(bucket: R2Bucket, projectId: number, query
     maxFileBytes: SNAPSHOT_FILE_MAX_BYTES,
     dirFilter: () => true,
     skipFile: (path, size) => (size !== undefined && (size === 0 || size > SNAPSHOT_FILE_MAX_BYTES)) || BINARY_EXTENSION.test(path),
-    lineMatcher: (path, text, line) => findMatches(path, text, query).map((m) => ({ ...m, line, text: m.preview })),
+    lineMatcher: (path, text, line, remaining) => findMatches(path, text, query, remaining).map((m) => ({ ...m, line, text: m.preview })),
   });
   const hits = (found.matches ?? []) as unknown as WorkspaceSearchMatch[];
   const matches = hits.slice(0, MAX_MATCHES).map(({ path, line, column, preview }) => ({ path, line, column, preview }));

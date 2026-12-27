@@ -12,18 +12,15 @@
 import { artifactFormat, isArtifactFormat } from './formats.js';
 
 /**
- * The families (`general.architecture`) the shipped engine loads: the ONE list, read by the API
- * (which cannot ask an engine), by a listing made before an engine runs, and for an installed
- * engine whose `support()` does not list its own (`backends.<name>.architectures`).
- *
- * A family is added here only when the VENDORED engine builds (`packages/bfi-node`,
- * `packages/bfi-web`) load a real file of it; the engine registering the name is not enough.
- * `qwen35` is registered, but real files of it were tested to fail with a missing tensor on
- * release bfi-v2026.12.23. The bundled builds register the same families and are only ASSUMED
- * to fail on it too. Being listed does not promise that every file of the family loads: a load
- * error is still handled where the load happens.
+ * CPU families verified with real GGUFs on bfi 2026.12.26 (release probe 52047687293).
+ * The API and preflight listings use this set because CPU is always available in the
+ * shipped engine. An installed engine supplies its own list for each supported backend.
+ * A supported family can still have individual files the loader refuses.
  */
-export const LOADABLE_GGUF_ARCHITECTURES: readonly string[] = ['qwen3'];
+export const LOADABLE_GGUF_ARCHITECTURES: readonly string[] = ['qwen3', 'qwen35', 'llama', 'phi3', 'gemma3'];
+
+/** Engines predating per-backend lists were only verified with Qwen3. */
+export const LEGACY_GGUF_ARCHITECTURES: readonly string[] = ['qwen3'];
 
 /** The typed reason a model is refused for its family: the code a picker, a route and the API share. */
 export const MODEL_ARCHITECTURE_UNSUPPORTED = 'architecture_unsupported';
