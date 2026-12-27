@@ -69,18 +69,25 @@ function complexity(metrics: ObjectMap[], id: 'complexity.max' | 'complexity.sum
   return row;
 }
 
+const liveLineages = new Set(['introduced', 'persisting', 'changed', 'present']);
+const loopCalls = new Set(['copy', 'rebuild', 'sort', 'drain', 'prepend']);
+
 /** Count candidate-side copy/rebuild warnings only, never infer bytes or time from static rules. */
-function loopWarnings(dimensions: ObjectMap[]): number | null {
+function loopWarnings(dimensions: ObjectMap[], files: string[]): number | null {
+  if (!files.some(path => /\.[cm]?[jt]sx?$/.test(path))) return null;
   const rule = 'superlinear-in-loop';
   const perf = dimensions.find(d => d.id === 'performance');
   if (!perf || !objects(perf.measuredBy).some(m => m.tool === rule) || !measured(perf, rule)) return null;
-  let warnings = 0;
+  // A successful v1 rule run may have skipped every changed file (tests, generated code,
+  // excluded directories). Only a live finding demonstrates any candidate-side coverage.
+  let warnings: number | null = null;
   for (const finding of objects(perf.findings)) {
     if (finding.ruleId !== rule || finding.lineage === 'resolved') continue;
     if (finding.ruleVersion !== 1 || typeof finding.lineage !== 'string' ||
-        !['introduced', 'persisting', 'changed', 'present'].includes(finding.lineage)) throw Error();
+        !liveLineages.has(finding.lineage)) throw Error();
     const { call } = object(finding.params);
-    if (typeof call !== 'string' || !['copy', 'rebuild', 'sort', 'drain', 'prepend'].includes(call)) throw Error();
+    if (typeof call !== 'string' || !loopCalls.has(call)) throw Error();
+    warnings ??= 0;
     if (call === 'copy' || call === 'rebuild') warnings++;
   }
   return warnings;
@@ -103,7 +110,7 @@ function fromDelta(delta: ObjectMap): Evidence {
   return readRecord({
     digest: delta.digest, revision: before.baseCommit ?? before.merkleRoot,
     maxBefore: max.before, maxAfter: max.after, totalBefore: total.before, totalAfter: total.after,
-    loopWarnings: loopWarnings(dimensions),
+    loopWarnings: loopWarnings(dimensions, files),
   });
 }
 

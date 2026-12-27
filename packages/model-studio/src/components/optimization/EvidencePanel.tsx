@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
-import { useStudioHost, useStudioT, type StudioTranslate } from '../../host/ModelStudioHost';
+import { useEffect, useRef, useState } from 'react';
+import { rowsBuildRequest } from '../../client';
+import { isRoleRequiredError } from '../../studioError';
+import { useStudioHost, useStudioRoleGate, useStudioT, type StudioTranslate } from '../../host/ModelStudioHost';
 import {
   evidenceBytes, evidenceLimit, evidenceNotices, exportEvidence, mergeEvidence, readEvidence, recommendation,
   type Evidence, type ReviewedExample,
 } from '../../engine/engineeringEvidence';
 
-type Props = { projectId: string | number };
+type Props = { projectId: string | number; onBuilt?(id: string): void };
 
 function preview(row: Evidence, t: StudioTranslate) {
   const { maxBefore, maxAfter, totalBefore, totalAfter, loopWarnings } = row;
@@ -41,7 +43,64 @@ function Review({ row, approved, onReview, onRemove }: {
   );
 }
 
-function EvidenceReview({ projectId }: Props) {
+function DatasetUpload({ projectId, onBuilt, approved, setBusy }: Props & {
+  approved: ReviewedExample[];
+  setBusy(value: boolean): void;
+}) {
+  const t = useStudioT('modelStudio.evidence');
+  const { client, errorText, ui: { Button } } = useStudioHost();
+  const gate = useStudioRoleGate('developer');
+  const [name, setName] = useState('');
+  const [failure, setFailure] = useState('');
+  const [built, setBuilt] = useState(new Set<string>());
+  const pending = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  const rows = approved.map(item => item.example);
+  // JSON strings escape embedded newlines. The same selection in a different order still matches.
+  const key = rows.map(row => JSON.stringify(row)).sort().join('\n');
+  const disabled = !gate.allowed || !name.trim() || rows.length < 2 || built.has(key);
+
+  async function upload() {
+    if (disabled || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setFailure('');
+    let id: string;
+    try {
+      const dataset = await client.buildDataset(rowsBuildRequest(projectId, name.trim(), rows));
+      if (!dataset.id || String(dataset.project_id) !== String(projectId)) throw Error();
+      id = dataset.id;
+      setBuilt(previous => new Set(previous).add(key));
+    } catch (error) {
+      setFailure(isRoleRequiredError(error) ? errorText(error) : t('buildFailed'));
+      return;
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+    if (mounted.current) onBuilt?.(id);
+  }
+
+  return (
+    <div>
+      <p>{t('disclosure')}</p>
+      <label>{t('datasetName')}{' '}
+        <input value={name} maxLength={200} disabled={!gate.allowed} onChange={event => setName(event.target.value)} />
+      </label>{' '}
+      <Button type="button" size="sm" disabled={disabled} title={gate.hint} onClick={upload}>{t('build')}</Button>
+      {gate.hint && <p>{gate.hint}</p>}
+      {failure && <p role="alert">{failure}</p>}
+      {built.has(key) && <p role="status">{t('built')}</p>}
+    </div>
+  );
+}
+
+function EvidenceReview({ projectId, onBuilt }: Props) {
   const t = useStudioT('modelStudio.evidence');
   const { files, ui: { Button } } = useStudioHost();
   const [rows, setRows] = useState<Evidence[]>([]);
@@ -78,13 +137,14 @@ function EvidenceReview({ projectId }: Props) {
     });
   }
 
+  const approved = rows.flatMap(row => reviews.get(row.digest) ?? []);
+
   async function save(archive: boolean) {
     if (lock.current || !reviews.size) return;
     lock.current = true;
     setBusy(true);
     setNotice(undefined);
     try {
-      const approved = rows.flatMap(row => reviews.get(row.digest) ?? []);
       const text = exportEvidence(approved, projectId, archive);
       const blob = new Blob([text], { type: archive ? 'application/json' : 'application/x-ndjson' });
       await files.saveBlob(blob, archive ? 'engineering-evidence.json' : 'engineering-examples.jsonl');
@@ -126,12 +186,15 @@ function EvidenceReview({ projectId }: Props) {
           </div>
           <p>{t('next')}</p>
         </>}
+        <div hidden={!rows.length}>
+          <DatasetUpload projectId={projectId} approved={approved} setBusy={setBusy} onBuilt={onBuilt} />
+        </div>
       </fieldset>
     </details>
   );
 }
 
 /** No origin-wide cache. Only a deliberate file import can restore records to a fresh project session. */
-export function EvidencePanel({ projectId }: Props) {
-  return <EvidenceReview key={projectId} projectId={projectId} />;
+export function EvidencePanel(props: Props) {
+  return <EvidenceReview key={props.projectId} {...props} />;
 }

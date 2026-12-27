@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { makeTestHost, renderWithHost } from '../../testing/testHost.test-util';
 import { ModelStudioHostProvider } from '../../host/ModelStudioHost';
@@ -36,4 +36,74 @@ it('regression: explicit approval precedes local export and never follows a proj
   choose(packet);
   expect((await screen.findByRole('alert')).textContent).toBe(name('invalid'));
   expect(save).toHaveBeenCalledOnce();
+});
+
+async function prepareUpload(role: 'developer' | 'viewer', buildDataset = vi.fn()) {
+  const onBuilt = vi.fn();
+  const host = makeTestHost({
+    role, client: { buildDataset },
+    t: (key, values) => key === name('complexity') ? key + values?.maxBefore : key,
+  });
+  const view = renderWithHost(<EvidencePanel projectId={8} onBuilt={onBuilt} />, host);
+  fireEvent.click(screen.getByText(name('title')));
+  const archive = JSON.parse(packet);
+  archive.records = [1, 2, 3].map(maxBefore => ({
+    ...archive.records[0], digest: String(maxBefore).repeat(64), maxBefore,
+  }));
+  choose(JSON.stringify(archive));
+  const approvals = await screen.findAllByRole('checkbox');
+  const button = screen.getByRole('button', { name: name('build') }) as HTMLButtonElement;
+  const field = screen.getByLabelText(name('datasetName'));
+  expect(screen.getByText(name('disclosure'))).toBeTruthy();
+  fireEvent.click(approvals[0]!);
+  fireEvent.change(field, { target: { value: '  Evaluation  ' } });
+  expect(button.disabled).toBe(true);
+  fireEvent.click(approvals[2]!);
+  expect(buildDataset).not.toHaveBeenCalled();
+  return { ...view, onBuilt, button, field, buildDataset };
+}
+
+it('regression: a viewer can export locally but cannot upload approved examples', async () => {
+  const { button, buildDataset } = await prepareUpload('viewer');
+  expect(button.disabled).toBe(true);
+  expect(button.title).toBe('common.requiresDeveloperRole');
+  fireEvent.click(button);
+  expect(buildDataset).not.toHaveBeenCalled();
+  expect((screen.getByRole('button', { name: name('export') }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it('regression: an explicit named build sends only the approved examples once', async () => {
+  let complete!: () => void;
+  const response = new Promise(resolve => { complete = () => resolve({ id: 'ds-id', project_id: 8 }); });
+  const { button, field, onBuilt, buildDataset } = await prepareUpload('developer', vi.fn().mockReturnValue(response));
+  fireEvent.change(field, { target: { value: '  ' } });
+  expect(button.disabled).toBe(true);
+  fireEvent.change(field, { target: { value: '  Evaluation  ' } });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(buildDataset).toHaveBeenCalledOnce();
+  expect(buildDataset).toHaveBeenCalledWith({
+    projectId: 8, source: 'canvas-import', name: 'Evaluation',
+    options: { examples: [1, 3].map(maxBefore => ({
+      instruction: name('question'), input: name('complexity') + maxBefore + ' ' + name('copies'), output: name('profile'),
+    })) },
+  });
+  expect(onBuilt).not.toHaveBeenCalled();
+  await act(async () => { complete(); await response; });
+  expect(onBuilt).toHaveBeenCalledOnce();
+  expect(onBuilt).toHaveBeenCalledWith('ds-id');
+  expect(button.disabled).toBe(true);
+  expect(screen.getByText(name('built'))).toBeTruthy();
+});
+
+it('regression: a failed build can retry and a late response cannot select a dataset in another project', async () => {
+  const build = vi.fn().mockRejectedValueOnce(new Error('private detail')).mockResolvedValueOnce({ id: 'ds-id', project_id: 8 });
+  const { button, host, rerender, onBuilt } = await prepareUpload('developer', build);
+  fireEvent.click(button);
+  expect((await screen.findByRole('alert')).textContent).toBe(name('buildFailed'));
+  fireEvent.click(button);
+  rerender(<ModelStudioHostProvider host={host}><EvidencePanel projectId={9} onBuilt={onBuilt} /></ModelStudioHostProvider>);
+  await act(async () => { await Promise.resolve(); });
+  expect(build).toHaveBeenCalledTimes(2);
+  expect(onBuilt).not.toHaveBeenCalled();
 });

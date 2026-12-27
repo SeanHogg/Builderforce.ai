@@ -51,8 +51,8 @@
       "origin": "RunDelta v1 · Base {revision} · Report {digest}",
       "question": "What should we check before accepting this code change?",
       "complexity": "Cyclomatic complexity across changed files, before → after. Maximum {maxBefore} → {maxAfter}, total {totalBefore} → {totalAfter}.",
-      "unknown": "No comparable loop analysis.",
-      "copies": "Possible repeated copies or collection rebuilds in loops after the change · {count}",
+      "unknown": "JS/TS · No comparable loop analysis.",
+      "copies": "JS/TS · Possible repeated copies or collection rebuilds in loops after the change · {count}",
       "profile": "Check whether the loop copies or rebuilds a growing collection. Compare allocated bytes and runtime at several input sizes, and verify identical outputs.",
       "branches": "Review the added branches and test boundary cases. Compare branch coverage, runtime and peak memory on identical inputs before judging the tradeoff.",
       "verify": "Complexity alone cannot establish a speedup. Verify matching outputs and compare repeated runtime and peak memory measurements on the same machine.",
@@ -64,7 +64,12 @@
       "next": "JSONL contains only approved questions, measurements and answers. Review the dataset before importing it. Keep the project archive private.",
       "invalid": "Check the format, size, project, revision and measurements. Remove private data before importing.",
       "duplicate": "Skipped duplicate reports or examples.",
-      "saveFailed": "Could not save this file."
+      "saveFailed": "Could not save this file.",
+      "disclosure": "Approve at least two examples. Building uploads the dataset name and approved questions, measurements and answers to this project. The report and archive stay local.",
+      "datasetName": "Dataset name",
+      "build": "Upload and build dataset",
+      "built": "A dataset already exists for these approved examples.",
+      "buildFailed": "Could not confirm creation. Check the project datasets before trying again."
     },
     "optimize": {
       "title": "Optimize a model",

@@ -51,8 +51,8 @@
       "origin": "RunDelta v1 · Base {revision} · Rapport {digest}",
       "question": "Que faut-il vérifier avant d’accepter cette modification du code ?",
       "complexity": "Complexité cyclomatique des fichiers modifiés, avant → après. Maximum {maxBefore} → {maxAfter}, total {totalBefore} → {totalAfter}.",
-      "unknown": "Aucune analyse comparable des boucles.",
-      "copies": "Copies ou reconstructions de collections possibles dans les boucles après modification · {count}",
+      "unknown": "JS/TS · Aucune analyse comparable des boucles.",
+      "copies": "JS/TS · Copies ou reconstructions de collections possibles dans les boucles après modification · {count}",
       "profile": "Vérifiez si la boucle copie ou reconstruit une collection qui grandit. Comparez les octets alloués et le temps d’exécution pour plusieurs tailles d’entrée, puis vérifiez que les résultats sont identiques.",
       "branches": "Examinez les branches ajoutées et testez les cas limites. Comparez la couverture des branches, le temps et le pic mémoire sur les mêmes entrées avant de juger le compromis.",
       "verify": "La complexité seule ne prouve aucun gain de vitesse. Vérifiez que les sorties sont identiques et comparez plusieurs mesures de temps et de pic mémoire sur la même machine.",
@@ -64,7 +64,12 @@
       "next": "Le JSONL contient uniquement les questions, mesures et réponses approuvées. Vérifiez le jeu de données avant importation. Gardez l’archive du projet privée.",
       "invalid": "Vérifiez le format, la taille, le projet, la révision et les mesures. Retirez les données privées avant l’importation.",
       "duplicate": "Rapports ou exemples en double ignorés.",
-      "saveFailed": "Impossible d’enregistrer le fichier."
+      "saveFailed": "Impossible d’enregistrer le fichier.",
+      "disclosure": "Approuvez au moins deux exemples. La création envoie à ce projet le nom du jeu de données ainsi que les questions, mesures et réponses approuvées. Le rapport et l’archive restent sur votre appareil.",
+      "datasetName": "Nom du jeu de données",
+      "build": "Envoyer et créer le jeu de données",
+      "built": "Un jeu de données a déjà été créé avec ces exemples approuvés.",
+      "buildFailed": "Création non confirmée. Vérifiez les jeux de données du projet avant de réessayer."
     },
     "optimize": {
       "title": "Optimiser un modèle",

@@ -51,8 +51,8 @@
       "origin": "RunDelta v1 · Basis {revision} · Bericht {digest}",
       "question": "Was sollten wir vor der Übernahme dieser Codeänderung prüfen?",
       "complexity": "Zyklomatische Komplexität der geänderten Dateien, vorher → nachher. Maximum {maxBefore} → {maxAfter}, Summe {totalBefore} → {totalAfter}.",
-      "unknown": "Keine vergleichbare Schleifenanalyse.",
-      "copies": "Mögliche wiederholte Kopien oder Neuaufbauten von Sammlungen in Schleifen nach der Änderung · {count}",
+      "unknown": "JS/TS · Keine vergleichbare Schleifenanalyse.",
+      "copies": "JS/TS · Mögliche wiederholte Kopien oder Neuaufbauten von Sammlungen in Schleifen nach der Änderung · {count}",
       "profile": "Prüfe, ob die Schleife eine wachsende Sammlung kopiert oder neu aufbaut. Vergleiche die zugewiesenen Bytes und die Laufzeit für verschiedene Eingabegrößen und prüfe, ob die Ausgaben identisch sind.",
       "branches": "Prüfe die zusätzlichen Verzweigungen und teste Grenzfälle. Vergleiche Zweigabdeckung, Laufzeit und maximalen Speicherbedarf bei gleichen Eingaben, bevor du die Änderung bewertest.",
       "verify": "Die Komplexität allein belegt keine Beschleunigung. Prüfe die Ausgaben auf Übereinstimmung und vergleiche wiederholte Messungen von Laufzeit und maximalem Speicherbedarf auf demselben Gerät.",
@@ -64,7 +64,12 @@
       "next": "Die JSONL-Datei enthält nur freigegebene Fragen, Messwerte und Antworten. Prüfe den Datensatz vor dem Import und behandle das Projektarchiv vertraulich.",
       "invalid": "Prüfe Format, Größe, Projekt, Revision und Messwerte. Entferne private Daten vor dem Import.",
       "duplicate": "Doppelte Berichte oder Beispiele übersprungen.",
-      "saveFailed": "Datei konnte nicht gespeichert werden."
+      "saveFailed": "Datei konnte nicht gespeichert werden.",
+      "disclosure": "Gib mindestens zwei Beispiele frei. Beim Erstellen werden der Datensatzname und die freigegebenen Fragen, Messwerte und Antworten in dieses Projekt hochgeladen. Bericht und Archiv bleiben lokal.",
+      "datasetName": "Name des Datensatzes",
+      "build": "Hochladen und Datensatz erstellen",
+      "built": "Für diese freigegebenen Beispiele wurde bereits ein Datensatz erstellt.",
+      "buildFailed": "Die Erstellung konnte nicht bestätigt werden. Prüfe vor einem erneuten Versuch die Datensätze des Projekts."
     },
     "optimize": {
       "title": "Ein Modell optimieren",

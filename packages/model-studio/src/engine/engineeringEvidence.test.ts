@@ -38,8 +38,19 @@ describe('engineering evidence', () => {
     expect(partial.loopWarnings).toBeNull();
     expect(recommendation(partial)).toBe('branches');
     expect(recommendation({ ...partial, maxAfter: 6, totalAfter: 18 })).toBe('verify');
-    const clear = parse({ dimensions: [quality, { ...performance, findings: [] }] });
+    const clear = parse({ dimensions: [quality, { ...performance, findings: [finding('sort')] }] });
     expect(clear.loopWarnings).toBe(0);
+  });
+
+  it('regression: no JS/TS coverage is unknown even if the rule reports success', () => {
+    const dimensions = [quality, { ...performance, findings: [] }];
+    for (const path of ['src/runtime.rs', 'src/impl.test.ts', 'src/schema.generated.js', 'src/module.ts']) {
+      const row = parse({ impact: { changedFiles: [path] }, dimensions });
+      expect(row.loopWarnings).toBeNull();
+      expect(JSON.stringify(row)).not.toContain(path);
+    }
+    expect(parse({ impact: { changedFiles: ['src/lib.rs'] } }).loopWarnings).toBeNull();
+    expect(parse({ dimensions: [quality, { ...performance, findings: [finding('copy', 'resolved')] }] }).loopWarnings).toBeNull();
   });
 
   it('regression: refuses incomplete, private or non-comparable reports', () => {
