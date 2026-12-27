@@ -219,6 +219,7 @@ jobs:
           test "${#archives[@]}" -eq 1
           archive=${archives[0]}
           key=$(node --input-type=module -e "import { NOTICES_KEY } from './scripts/license-banner.mjs'; console.log(NOTICES_KEY)")
+          tar -xOzf "$archive" package/README.md | cmp - README.md
           tar -xOzf "$archive" package/LICENSE | cmp - "$GITHUB_WORKSPACE/LICENSE"
           tar -xOzf "$archive" package/THIRD_PARTY_NOTICES | cmp - THIRD_PARTY_NOTICES
           tar -xOzf "$archive" "package/dist/assets/$key" | cmp - THIRD_PARTY_NOTICES

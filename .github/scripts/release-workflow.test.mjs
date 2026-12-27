@@ -263,12 +263,13 @@ test('regression: pipeline-bench rebuilds the allowed native dependencies its sc
   assert.match(text, /--filter "\{\.\/agent-runtime\}\.\.\." --filter "\{\.\/api\}\.\.\." rebuild/);
 });
 
-test('regression: publish the Insights archive whose licence and pinned replay notices passed inspection', () => {
+test('regression: publish the Insights archive whose README, licence and pinned replay notices passed inspection', () => {
   const block = jobBlock('package-npm');
   const check = block.slice(block.indexOf('if: matrix.package == \'@seanhogg/builderforce-insights\''), block.indexOf('- name: Publish if the version is new'));
   assert.match(check, /id: insights[\s\S]*set -euo pipefail[\s\S]*npm run build\s+npm run size\s+[\s\S]*npm pack --ignore-scripts/);
   assert.match(check, /import \{ NOTICES_KEY \} from '\.\/scripts\/license-banner\.mjs'/);
   for (const [file, expected] of [
+    ['package/README.md', 'README.md'],
     ['package/LICENSE', '"$GITHUB_WORKSPACE/LICENSE"'],
     ['package/THIRD_PARTY_NOTICES', 'THIRD_PARTY_NOTICES'],
     ['"package/dist/assets/$key"', 'THIRD_PARTY_NOTICES'],
