@@ -299,9 +299,11 @@ evidence:
   - 2026-12-24: both releases public, downloads live, launch post and release note live, macOS bf-teach-helper shipping (INF-G024); see DONE.md.
 ```
 
-#### Candidate and release checks
+#### Engine 2026.12.26
 
-The candidate shares a CPU loader between the Node addon and the browser. It supports Qwen3, Qwen3.5 and Bonsai 2 (`qwen35`), Llama and Mistral (`llama`), Gemma 3 and Phi-3. Each CPU family accepts LoRA adapters. WebGPU remains limited to `qwen3`. Verify the builds actually bundled in the apps under OWN-G031.
+The [CLI release](https://github.com/SeanHogg/builderforce-inference/releases/tag/bfi-v2026.12.26) and npm packages `@seanhogg/bfi-node` and `@seanhogg/bfi-web` came from engine commit `194ced52`. [Windows and Linux checks](https://github.com/SeanHogg/builderforce-inference/actions/runs/52046626863) verified the public downloads. App commit `a0362a23` adopted those builds. OWN-G031 tracks verification inside the packaged apps, including Synapse, the desktop app.
+
+The Node addon and browser share a CPU loader for Qwen3, Qwen3.5 and Bonsai 2 (`qwen35`), Llama and Mistral (`llama`), Gemma 3 and Phi-3. WebGPU remains limited to `qwen3`. The CPU engine accepts compatible LoRA adapters for Qwen3, Qwen3.5, Llama, Gemma 3 and Phi-3. The server returns HTTP 422 when it rejects an adapter. The candidate passed the [family checks](https://github.com/SeanHogg/builderforce-inference/actions/runs/51994156488) and [LoRA checks](https://github.com/SeanHogg/builderforce-inference/actions/runs/51994160132). COM-G042 tracks remaining adapter cases.
 
 The engine's `scripts/family-check.mjs` compares greedy answers from the Node addon and Chrome with `bfi serve`. Native parity against llama.cpp is a separate check. [Run 51971038960](https://github.com/SeanHogg/builderforce-inference/actions/runs/51971038960) also probed whether the template put the offered tool's name and description in the prompt. These results apply to the files and prompts tested.
 
@@ -311,11 +313,16 @@ The engine's `scripts/family-check.mjs` compares greedy answers from the Node ad
 | Tool absent in the probes | `llama`, `llama-spm`, `gemma3`, `phi3` |
 | No chat template in the file | `llama-mistral` |
 
-**Chat behaviour for the release notes.** Accepted conversations render unchanged. If the template explicitly refuses a conversation, the engine folds the turns once, preserving text order and tool calls, and retries within the original limits. A successful retry adds `prompt_folded: true` beside `usage`. If the template refuses again, the server returns HTTP 400 `prompt_refused` with the first reason. Verify both paths in agent chat before release.
+**Chat behaviour.** Accepted conversations render unchanged. When the template explicitly refuses a conversation, the engine folds turns once, preserves text order and tool calls, and retries within the original limits. A successful retry adds `prompt_folded: true` beside `usage`. A second refusal returns HTTP 400 `prompt_refused` with the first reason.
 
-**Release order**
+#### Search quality and index migration
 
-1. Use `builderforce-memory` 2026.10.114 and keep Bonsai as the default through engine verification. Check manifest parity, families, LoRA, kernels, embedding parity and retrieval. [Run 51986434660](https://github.com/SeanHogg/builderforce-inference/actions/runs/51986434660) compared 28 Bonsai texts against `6205b6c`. The minimum cosine was 0.99990944 on x64 and 0.99985919 on ARM64. Both needed 0.9999 to retain `r2`. Rebuild separately for native `r4` and browser `r4-web`. Keep the old store available for rollback. Search by text until replacement vectors and the engine agree. The native addon caps Bonsai input at 1,024 tokens, so keep its index separate from hosts using the model context limit.
-2. Require a green release dry run, then publish the engine and verify the actual CLI binaries and npm packages (COM-G040). Update the app to the released builds.
-3. Verify Qwen3-Embedding 0.6B Q8_0 by file size and digest. Require `embeddingModels["qwen3-embedding-0.6b"]` with revision `r3` for native search. Browser vectors use `r3-web` and need a separate index. Check `cut_tokens` at the shared 1,024-token limit including the end token.
-4. Switch the native search default last. Keep existing indexes available until replacements are ready. If the model is missing or refused, show a notice and use keyword search.
+[Qwen3-Embedding parity](https://github.com/SeanHogg/builderforce-inference/actions/runs/51986781574) covered 28 texts with the 0.6B Q8_0 model. Against llama.cpp, minimum cosine was 0.999251 and mean cosine was 0.999638. The distance from the float reference was 1.01 times llama.cpp’s distance, or 1.06 excluding the empty text. The Node addon matched the native engine at a minimum cosine of 1.000000. The browser reached 0.999366, below the 0.9999 sharing threshold. Keep native `r3` and browser `r3-web` indexes separate.
+
+[Retrieval checks](https://github.com/SeanHogg/builderforce-inference/actions/runs/51988788604) covered 1,172 chunks and 300 questions. Keyword search placed the expected answer in the first ten results for 232 questions. With plain vector queries, bfi and llama.cpp each did so for 263 questions. With a query instruction, the counts were 266 for bfi and 265 for llama.cpp. OWN-G040 tracks validation on new questions.
+
+A separate input-length scan (`cut.md`) found that 4 of 6,624 chunks exceeded the 1,024-token limit including the end token.
+
+[The Bonsai check](https://github.com/SeanHogg/builderforce-inference/actions/runs/51986434660) compared 28 texts against `6205b6c`. The minimum cosine was 0.99990944 on x64 and 0.99985919 on ARM64. Both needed 0.9999 to retain `r2`. Memory 2026.10.114 separates native `r4` and browser `r4-web`. Rebuild from text, preserve the old store for rollback and use text search until replacement vectors match the engine. Keep the native addon’s 1,024-token Bonsai index separate from hosts using the model context limit.
+
+Before changing the search default, verify file size, digest and `embeddingModels["qwen3-embedding-0.6b"]` revision `r3` in the native host. Check `cut_tokens` at the shared 1,024-token limit including the end token. A missing or refused model must leave keyword search available with a notice.

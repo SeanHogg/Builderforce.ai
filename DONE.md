@@ -1,3 +1,9 @@
+## Resolved 2026-12-26 — Local engine packages and CLI 2026.12.26
+
+- COM-G040. Engine commit `194ced52` passed the [release dry run](https://github.com/SeanHogg/builderforce-inference/actions/runs/52041677975). The [Node addon](https://github.com/SeanHogg/builderforce-inference/actions/runs/52044263500), [browser package](https://github.com/SeanHogg/builderforce-inference/actions/runs/52044263404) and [CLI](https://github.com/SeanHogg/builderforce-inference/actions/runs/52044321066) are public. [Clean Windows and Linux installs](https://github.com/SeanHogg/builderforce-inference/actions/runs/52046626863) checked startup, browser and native support, CLI checksums and licence output.
+- INF-G001 and OWN-G037. App commit `a0362a23` adopted the engine builds. [Five suites passed](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52045937327). The public npm archives matched the recorded files for four native platforms, both WebAssembly variants and their notices, including the Rust standard library. The comparison verified npm integrity and checked binary files byte for byte, allowing CRLF and LF differences in text.
+
+
 ## Resolved 2026-12-26 — Canvas outline test review recorded
 
 The protected-test record covers the hosted flat board fixture and the new World focus case. All existing assertions remain.
