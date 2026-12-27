@@ -117,9 +117,8 @@ export interface HostBfiRuntime {
   /** This engine's device record, without starting the worker. */
   support(): Promise<LocalDeviceSupport>;
   /**
-   * The ONE embedder (Bonsai, the declared default of the `vscode` surface) over the native
-   * addon, on its own CPU engine; null where the host has no addon. Never over the wasm: its
-   * decode would run on the extension host's thread, which the worker exists to keep free.
+   * The native search embedder defaults to Qwen3-Embedding 0.6B Q8_0 on its own CPU engine.
+   * Returns null without the addon. Running WebAssembly here would block the extension host.
    */
   embedder(): BfiEmbedder | null;
   /** The embedding model's cached file as `<path>@<save time>`, or undefined when it is not cached. */

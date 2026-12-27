@@ -271,7 +271,7 @@ evidence:
 
 #### CPU comparison for the December 26 release
 
-[Run 52046840864](https://github.com/SeanHogg/builderforce-inference/actions/runs/52046840864) compared bfi `194ced52`, official and source builds of llama.cpp b13628 and ik_llama.cpp `4b410dc` without speculative decoding. Each job retained all 210 main samples across six builds, five models and seven interleaved rounds. With `--pp 512`, bfi read **513 tokens** on every model. The references read **512**. [Run 52056710316](https://github.com/SeanHogg/builderforce-inference/actions/runs/52056710316) is pending for equal prompt lengths.
+[Run 52046840864](https://github.com/SeanHogg/builderforce-inference/actions/runs/52046840864) compared bfi `194ced52`, official and source builds of llama.cpp b13628 and ik_llama.cpp `4b410dc` without speculative decoding. Each job retained all 210 main samples across six builds, five models and seven interleaved rounds. With `--pp 512`, bfi read **513 tokens** on every model. The references read **512**.
 
 Each cell gives bfi median tokens/s for **prompt reading / generation / fixed-token decode**. Generation includes greedy sampling. The last measure uses 128 fixed-token steps from an empty cache, matching the llama-bench method.
 
@@ -285,7 +285,14 @@ Each cell gives bfi median tokens/s for **prompt reading / generation / fixed-to
 
 On the Xeon, Qwen3 0.6B Q8_0 fixed-token decode overlapped both llama.cpp builds. The ranges in tokens/s were 48.24–50.44 for bfi, 45.78–48.55 for the official build and 44.48–49.23 for the source build.
 
-In the separate 2,048-token setting on that Xeon, ik_llama.cpp read prompts faster on Qwen3 0.6B. For Q4_K_M its range was 338.9–345.1 tokens/s against bfi’s 311.4–319.6. For Q8_0 it was 379.5–386.0 against 328.4–346.5. The older bfi baseline `cd67a87` lacked `--metrics-json`, so only its length sweep is missing. The later CPU prefill and AVX2 Q1 decode experiments are separate from `194ced52`.
+In the separate 2,048-token setting on that Xeon, ik_llama.cpp read prompts faster on Qwen3 0.6B. For Q4_K_M its range was 338.9–345.1 tokens/s against bfi’s 311.4–319.6. For Q8_0 it was 379.5–386.0 against 328.4–346.5. The older bfi baseline `cd67a87` lacked `--metrics-json`, so only its length sweep is missing.
+
+**Exactly 512 prompt tokens.** [Run 52056710316](https://github.com/SeanHogg/builderforce-inference/actions/runs/52056710316) measured prompt reading alone with each engine’s own synthetic input. Both jobs retained 140 of 140 samples. The x64 runner was a Xeon Platinum 8573C with two threads. On Qwen3 1.7B Q4_K_M, bfi recorded a median of 162.46 tokens/s (160.25–164.35) against ik_llama.cpp’s 168.78 (168.44–170.01). On the four-thread Neoverse N2 the same model measured 194.97 (191.58–197.45) and 115.83 (114.84–116.49), respectively. The 6975P-C generation timings above belong to the earlier run.
+
+**Separate Node addon experiments.** Both used Bonsai 1.7B Q1_0, two CPU threads, a 125-token prompt and five alternating pairs without prefix reuse or speculative decoding. Neither change was in `194ced52`.
+
+- [Run 52051926275](https://github.com/SeanHogg/builderforce-inference/actions/runs/52051926275) tested `af60334` on a Xeon 6975P-C with 32 output tokens. Skipping 31 unused output projections reduced median time to first text from 4,240 to 4,134 ms. The timing ranges were separate and decode rates overlapped.
+- [Run 52052750382](https://github.com/SeanHogg/builderforce-inference/actions/runs/52052750382) tested `fd7ceb3` against `af60334` on an EPYC 9V74 with 64 output tokens. Both builds forced the AVX2 Q1 kernel. Median decode rose from 26.09 (25.73–26.70) to 28.66 (28.57–28.84) tokens/s. Times to first text overlapped. Normal CPU dispatch remains a separate check.
 
 ### AI-16 — Ship Synapse and bfi to users
 
