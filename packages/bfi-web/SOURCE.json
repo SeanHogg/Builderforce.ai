@@ -1,26 +1,28 @@
 {
   "repository": "SeanHogg/builderforce-inference",
   "crate": "crates/bfi-web",
-  "commit": "e88f94a4ad9047a6377c5d6a503280b5297db0e2",
-  "version": "2026.10.10",
+  "commit": "194ced52da6f76f2fc5f475ddb7391bc64fd34e3",
+  "run": 52044263404,
+  "version": "2026.12.26",
   "build": "wasm-pack build crates/bfi-web --target web --release --out-dir pkg",
   "threadsBuild": "node crates/bfi-web/build-threads.mjs",
-  "threadsCommit": "e88f94a4ad9047a6377c5d6a503280b5297db0e2",
+  "threadsCommit": "194ced52da6f76f2fc5f475ddb7391bc64fd34e3",
   "files": {
-    "bfi_web.js": "e66c815d36de3edb65e23be61733c1567d9f8d9830425e91be2735c6e42f0508",
-    "bfi_web.d.ts": "df6a19ef9d2a7d3dc67daedc3755deaad5aac449c52a14b68c63fa731f6255e6",
-    "bfi_web_bg.wasm": "cc6200f3210d37462ae881081238fa8943f78152fccaa50141d911ebdf7934cd",
-    "threads/bfi_web.d.ts": "52b634d7e1a0afb2b5a30e37c9cb0ac94d1f8c72ffcdefbfe612cf41d3912ecd",
-    "threads/bfi_web.js": "7643da45980e1f5a1686bf5fd75a080c4db0c4b9424c970fec2e990b793d42f0",
-    "threads/bfi_web_bg.wasm": "2d20dde0dbea4e6f7ce78cf3d379acd93d62fd0b7386bf5d593be95ed6428209",
-    "threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.js": "ea9b3e16cef0500d99d5aed177f72e7dc84762e78fa915c628f7aa460cd26ea0",
+    "bfi_web.js": "d3300d2a7b78fd29cd6c05c3e05cfdd9425314d9b0c0f2557ee244b53d70c00b",
+    "bfi_web.d.ts": "418b2f16785ebd556a669204d3f2dce1ef08f706df9a2eefcfdff910bf442652",
+    "bfi_web_bg.wasm": "313a4c77b1336992ad852b03a8bca85fa4ef4e140096bae38fdceed50d3e56e7",
+    "threads/bfi_web.d.ts": "ae952ae8fbee6d5e8302317995613d0911d28b44cb1a4d71f4a18ac175cd5321",
+    "threads/bfi_web.js": "e1ff02eb8426adc2e99e81a4ccbb8cadf1c9b31701a8348a82e50c89c9f2d132",
+    "threads/bfi_web_bg.wasm": "1559d87b94e84c9690e1950b71d724881fead60a8f8158405717b26bc0db9685",
     "threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.no-bundler.js": "91c38c810291e74887036a1eb1a0d599c3af5cb2cb28b62e396e27e661e21228"
   },
   "notices": {
     "LICENSE": "15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8",
-    "THIRD_PARTY_NOTICES": "2f7771478ea2dd39d126cbadfab785e6e7fc4648ecbd2f5bce53c57b6db35d16"
+    "THIRD_PARTY_NOTICES": "95b093b3104bd902eb9b055490878fc8d8b281b01af209db6e6b17e12abda742"
   },
-  "noticesCommit": "b8e5b116fde6f93630bc131bb5c62c5068057e4a",
+  "stdNotices": {
+    "THIRD_PARTY_NOTICES": "904372a05b6ccadbc43580073e471ced550012a73157b7d72d4630642138a284"
+  },
   "generated": {
     "packages/local-inference/src/bfiLimits.generated.ts": "812ca418fc706169470eb40107091fef32c892e9ec0f3060fef212e933420980"
   }

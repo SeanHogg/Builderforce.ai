@@ -21,7 +21,9 @@ export class BfiEngine {
         wasm.__wbg_bfiengine_free(ptr, 0);
     }
     /**
-     * The backend this engine runs on.
+     * Where the loaded model runs; before a load and after `unload`, the backend `create`
+     * opened. On an `auto` engine it can change with every `load` (see
+     * `BfiModelInfo.fallback`), so read it after the load, not once.
      * @returns {BfiBackend}
      */
     get backend() {
@@ -72,7 +74,9 @@ export class BfiEngine {
     }
     /**
      * Open a backend: `webgpu` (adapter + device, `shader-f16` when offered; rejects
-     * `webgpu_unavailable: <reason>` without an adapter), `cpu`, or `auto` (default).
+     * `webgpu_unavailable: <reason>` without an adapter), `cpu`, or `auto` (default): the
+     * GPU when an adapter exists, else the CPU; with a GPU, a file its loader refuses by the
+     * header loads on the CPU. `webgpu` rejects such a file.
      * @param {BfiCreateOptions} options
      * @returns {Promise<BfiEngine>}
      */
@@ -81,8 +85,28 @@ export class BfiEngine {
         return takeObject(ret);
     }
     /**
+     * OpenAI `embeddings` request JSON (`{ input: string | string[] }`) → the embeddings JSON
+     * string: the model's last-token hidden state, L2-normalised, with `bfi.dimensions` /
+     * `bfi.pooling` / `bfi.revision` naming the recipe. Needs a model on the CPU: an engine
+     * created with `backend: 'cpu'`, or an `auto` engine whose `backend` is `cpu` after the
+     * load; rejects `aborted` on `signal`.
+     * @param {string} requestJson
+     * @param {AbortSignal} signal
+     * @returns {Promise<string>}
+     */
+    embed(requestJson, signal) {
+        const ptr0 = passStringToWasm0(requestJson, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.bfiengine_embed(this.__wbg_ptr, ptr0, len0, isLikeNone(signal) ? 0 : addHeapObject(signal));
+        return takeObject(ret);
+    }
+    /**
      * Load a GGUF streamed by the host (the host owns download + cache).
      * Weights stay packed — one GPU buffer per tensor, or packed in wasm memory.
+     * Rejects with `gpu_out_of_memory:` when the GPU has no memory left for the weights or
+     * the smallest KV cache: the file may load on the GPU later, and on the CPU now (an `auto`
+     * engine does not do that itself). What the load had placed is freed. A file the GPU cannot
+     * run at all has another prefix or, under `auto`, a `fallback`.
      * @param {ReadableStream<Uint8Array>} chunks
      * @param {number} totalBytes
      * @param {(loaded: number, total: number) => void} onProgress
@@ -237,6 +261,9 @@ function __wbg_get_imports() {
             getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
         },
         __wbg_destroy_b5b39f25f0799295: function(arg0) {
+            getObject(arg0).destroy();
+        },
+        __wbg_destroy_e3cb8ca345cccfc3: function(arg0) {
             getObject(arg0).destroy();
         },
         __wbg_dispatchWorkgroupsIndirect_07e3b56efd02764b: function(arg0, arg1, arg2) {
@@ -533,7 +560,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_4571(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_6924(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -559,7 +586,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_4571(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_6924(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -574,6 +601,10 @@ function __wbg_get_imports() {
             const ret = new Uint8Array(getObject(arg0), arg1 >>> 0, arg2 >>> 0);
             return addHeapObject(ret);
         },
+        __wbg_new_with_length_3da0ad195f6f63ba: function(arg0) {
+            const ret = new Uint8Array(arg0 >>> 0);
+            return addHeapObject(ret);
+        },
         __wbg_now_aa4ccb83129e9e55: function() {
             const ret = Date.now();
             return ret;
@@ -586,6 +617,10 @@ function __wbg_get_imports() {
             const ret = getObject(arg0).onSubmittedWorkDone();
             return addHeapObject(ret);
         },
+        __wbg_parse_0fc53dead14b3b42: function() { return handleError(function (arg0, arg1) {
+            const ret = JSON.parse(getStringFromWasm0(arg0, arg1));
+            return addHeapObject(ret);
+        }, arguments); },
         __wbg_performance_3fcf6e32a7e1ed0a: function(arg0) {
             const ret = getObject(arg0).performance;
             return addHeapObject(ret);
@@ -839,6 +874,10 @@ function __wbg_get_imports() {
             const ret = typeof window === 'undefined' ? null : window;
             return isLikeNone(ret) ? 0 : addHeapObject(ret);
         },
+        __wbg_stringify_52ff602c1cc4fbb6: function() { return handleError(function (arg0) {
+            const ret = JSON.stringify(getObject(arg0));
+            return addHeapObject(ret);
+        }, arguments); },
         __wbg_submit_1290d44bb76ecef4: function(arg0, arg1) {
             getObject(arg0).submit(getObject(arg1));
         },
@@ -869,26 +908,31 @@ function __wbg_get_imports() {
             getObject(arg0).writeBuffer(getObject(arg1), arg2, getArrayU8FromWasm0(arg3, arg4), arg5, arg6);
         }, arguments); },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1521, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_3086);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2646, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_5429);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000002: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1694, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_4553);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2819, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6909);
             return addHeapObject(ret);
         },
-        __wbindgen_generic_0000000000000003: function(arg0) {
+        __wbindgen_generic_0000000000000003: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 3, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_332);
+            return addHeapObject(ret);
+        },
+        __wbindgen_generic_0000000000000004: function(arg0) {
             // Cast intrinsic for `F64 -> Externref`.
             const ret = arg0;
             return addHeapObject(ret);
         },
-        __wbindgen_generic_0000000000000004: function(arg0, arg1) {
+        __wbindgen_generic_0000000000000005: function(arg0, arg1) {
             // Cast intrinsic for `Ref(Slice(U8)) -> NamedExternref("Uint8Array")`.
             const ret = getArrayU8FromWasm0(arg0, arg1);
             return addHeapObject(ret);
         },
-        __wbindgen_generic_0000000000000005: function(arg0, arg1) {
+        __wbindgen_generic_0000000000000006: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
             return addHeapObject(ret);
@@ -907,18 +951,22 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_3086(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_3086(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_332(arg0, arg1) {
+    wasm.__wasm_bindgen_func_elem_332(arg0, arg1);
 }
 
-function __wasm_bindgen_func_elem_4571(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_4571(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
+function __wasm_bindgen_func_elem_5429(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_5429(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_4553(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_6924(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_6924(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
+}
+
+function __wasm_bindgen_func_elem_6909(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        wasm.__wasm_bindgen_func_elem_4553(retptr, arg0, arg1, addHeapObject(arg2));
+        wasm.__wasm_bindgen_func_elem_6909(retptr, arg0, arg1, addHeapObject(arg2));
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
