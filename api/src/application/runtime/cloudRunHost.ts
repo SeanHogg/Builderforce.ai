@@ -17,7 +17,7 @@ import type { ToolSchema, CapabilityProvider } from '@builderforce/agent-tools';
 import type { DifficultyFeatures } from '@builderforce/difficulty-router';
 import type { TierLadder } from '@builderforce/run-policy';
 import type { ActionType } from '@builderforce/learned-routing';
-import { executionLimits, executions } from '../../infrastructure/database/schema';
+import { executions } from '../../infrastructure/database/schema';
 import { getLatestBlueprint } from '../blueprint/blueprintDetection';
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
@@ -205,9 +205,7 @@ export async function openCloudRunHost(
       scopes: ['repository:read', 'repository:write'],
     })
     : undefined;
-  const [declaredLimits] = await db.select({
-    maxFiles: executionLimits.maxFiles, maxRepositories: executionLimits.maxRepositories, maxSpendMillicents: executionLimits.maxSpendMillicents,
-  }).from(executionLimits).where(and(eq(executionLimits.tenantId, tenantId), eq(executionLimits.executionId, executionId))).limit(1);
+  const { declaredLimits } = runIdentity;
   completed?.('host_identity_bind');
   // The core tools the registry derives from the provider's capabilities, plus the curated platform tools.
   const cloudTools: ToolSchema[] = [...cloudAgentToolsFor(surfaceCaps), ...platformToolSchemasFor(opts.originatingChatId, scope.scoped)];

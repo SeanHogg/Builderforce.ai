@@ -147,6 +147,23 @@ const QUESTION_LEADS: readonly RegExp[] = [
 const RESEARCH_LEAD =
   /^\s*(explain|describe|summar\w*|tell me|show me|list|compare|review|analyse|analyze|research|investigate|find|locate|trace|audit|look into|search)\b/i;
 
+// The subject of a read-only plan often contains a change verb. Limit this to an
+// explicit no-edit instruction ending the request. A later work order still wins.
+const PLAN_LEAD = /^(?:please\s+)?(?:plan how to|(?:outline|describe|give me|draft) (?:a |the )?plan (?:for|to))\s/i;
+const NO_EDITS = /\b(?:(?:do not|don't) (?:change|edit|modify|write)(?: any| the)? files|without (?:changing|editing|modifying|writing)(?: any| the)? files|no (?:file )?(?:edits|changes))\s*[.!]?$/i;
+
+/** A ticket can prefix its description with a title. Never discard a change requested there. */
+function readOnlyPlan(ask: string): boolean {
+  if (ask.length > ASK_HEAD_CHARS || !NO_EDITS.test(ask)) return false;
+  // Non-file operations can still be explicit work orders.
+  if (/(?:^|[.!,;\n]|\b(?:and|then))\s*(?:please\s+)?(?:deploy|publish|run|ship|commit|push|execute)\b/i.test(ask)) return false;
+  if (PLAN_LEAD.test(ask)) return true;
+  const end = ask.indexOf('\n');
+  if (end < 0 || !PLAN_LEAD.test(ask.slice(end + 1).trimStart())) return false;
+  const title = ask.slice(0, end);
+  return !CHANGE_VERB.test(title) && !FINISH_ORDER.test(title) && !RESUMES_WORK.test(title);
+}
+
 /**
  * A change verb CHAINED onto the look ("… and fix it", "Review the PRD. Implement
  * WS1.") — unless what it acts on is the report itself or the reader ("… and show
@@ -263,7 +280,7 @@ export function classifyRequest(text: string | null | undefined, known: RequestC
   const modal = REQUEST_MODAL.test(head);
   const questionMark = /\?\s*$/.test(ask);
   const lead = QUESTION_LEADS.some((re) => re.test(head));
-  const researchLead = RESEARCH_LEAD.test(head);
+  const researchLead = RESEARCH_LEAD.test(head) || readOnlyPlan(ask);
   const chainedChange = CHAINED_CHANGE.test(head) || CHAINED_FINISH.test(head);
   const finishOrder = FINISH_ORDER.test(head);
   const resumesWork = RESUMES_WORK.test(head);
