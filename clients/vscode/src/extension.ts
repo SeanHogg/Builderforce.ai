@@ -267,7 +267,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   // usage go to the account once. Inert until the `synchronize` capability is granted.
   const chatSync = installChatSync(context);
   context.subscriptions.push(chatSync);
-  initProjectState(context.workspaceState);
+  initProjectState(context.workspaceState, () => bfApi.workspaceTenantId() ?? context.globalState.get<number>(SELECTED_TENANT_KEY));
   // The `world_report` tool reports into the Agent World hub, which is installed later in activation (assigned there).
   let reportToWorld: (raw: unknown) => void = () => { throw new Error("The Agent World is not ready yet."); };
   registerWorkspaceMcp(context, chatSync.synchronizeMemory, (raw) => reportToWorld(raw));
@@ -437,6 +437,12 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     list: async () => [...(await getProjectNames(context.secrets))].map(([id, name]) => ({ id, name })),
     current: () => getSelectedProject()?.id,
     select: (projectId) => selectProjectById(context, projects, projectId),
+    pickWorkspace: async () => {
+      const chosen = await manageWorkspace(context, projects);
+      if (chosen === undefined || chosen !== bfApi.workspaceTenantId()) return;
+      await selectProject(context, projects);
+      return chosen === bfApi.workspaceTenantId() ? getSelectedProject() : undefined;
+    },
   });
   // A launched workforce (in the launcher page) reports its events through the launch's report channel into the same hub.
   setLauncherReportSink(agentWorld.workforce);
@@ -864,7 +870,8 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     // Switching the active project re-pushes Brain init so an open chat's system
     // prompt (and new-chat scoping) tracks the current project without a reopen.
     // (The Work view relabels its own header from the same selection.)
-    onProjectChange(() => {
+    onProjectChange((project) => {
+      VisualizationPanel.projectChanged(project);
       refreshWorkspaceSurfaces();
       evermindView?.refresh();
       // The workspace digest belongs in the project the user is now working in.
@@ -1066,8 +1073,12 @@ async function selectProject(
   projects: ProjectsTreeProvider,
 ): Promise<void> {
   if (!(await ensureSignedIn(context))) return;
+  let tenant: number | undefined;
   let list: bfApi.BfProject[];
   try {
+    if (bfApi.workspaceTenantId() == null) await bfApi.getTenantJwt(context.secrets);
+    tenant = bfApi.workspaceTenantId();
+    if (tenant == null) return;
     list = await bfApi.listProjects(context.secrets);
   } catch (e) {
     void reportExtensionError(e, { operation: "projects:list" });
@@ -1078,6 +1089,7 @@ async function selectProject(
     if (action === "Diagnose") void vscode.commands.executeCommand("builderforce.diagnose");
     return;
   }
+  if (tenant !== bfApi.workspaceTenantId()) return;
   // No projects yet → go straight to creation (the user needs one to manage tasks).
   if (!list.length) {
     await createProject(context);
@@ -1091,7 +1103,7 @@ async function selectProject(
     ],
     { title: "Select a BuilderForce project", placeHolder: "Associate this editor with a project" },
   );
-  if (!pick) return;
+  if (!pick || tenant !== bfApi.workspaceTenantId()) return;
   if (pick.id === -1) {
     await createProject(context);
     return;
@@ -1121,13 +1133,14 @@ async function selectProjectById(
     return;
   }
   if (getSelectedProject()?.id === projectId) return;
+  const tenant = bfApi.workspaceTenantId();
   let name = (await getProjectNames(context.secrets)).get(projectId);
   if (name == null) {
     // Created since the names were cached — the canvas can adopt a project it just made.
     invalidateProjectNames();
     name = (await getProjectNames(context.secrets)).get(projectId);
   }
-  if (name == null) return; // not a project in this workspace
+  if (name == null || tenant !== bfApi.workspaceTenantId()) return;
   applySelectedProject(projects, { id: projectId, name });
 }
 
@@ -1218,14 +1231,16 @@ async function applyWorkspace(
   projects: ProjectsTreeProvider,
   tenantId: number,
 ): Promise<void> {
+  if (bfApi.workspaceTenantId() === tenantId) return;
   bfApi.setSelectedWorkspace(tenantId);
-  await context.globalState.update(SELECTED_TENANT_KEY, tenantId);
   resetWorkspaceViews(projects);
+  await context.globalState.update(SELECTED_TENANT_KEY, tenantId);
 }
 
 /** Projects and tasks belong to a workspace: reset them and refresh the views. */
 function resetWorkspaceViews(projects: ProjectsTreeProvider): void {
   bfApi.invalidateTasks();
+  invalidateProjectNames();
   setSelectedProject(undefined); // projects belong to a workspace — pick one in the new one
   projects.refresh();
   projectContext?.refresh();
@@ -1508,28 +1523,6 @@ async function signIn(context: vscode.ExtensionContext, auth: BuilderForceAuthPr
     );
   }
   refreshAuthBoundSurfaces();
-  // Land the user on a ready board instead of "Select or create a project…":
-  // zero-setup onboarding provisions a Default project, so auto-select it.
-  void autoSelectDefaultProject(context);
-}
-
-/** After sign-in, if no project is selected yet, select the workspace's sole/first
- *  project so the user lands on a ready board instead of the "Select or create a
- *  project…" placeholder. Zero-setup onboarding provisions a Default project on the
- *  web, so a fresh builder has exactly one to land on. Best-effort and silent on any
- *  failure — the manual "Select or create a project…" affordance always remains. */
-async function autoSelectDefaultProject(context: vscode.ExtensionContext): Promise<void> {
-  if (getSelectedProject()) return; // a returning user keeps their persisted selection
-  try {
-    const list = await bfApi.listProjects(context.secrets);
-    const first = list[0];
-    if (!first) return; // no projects yet — leave the create affordance
-    setSelectedProject({ id: first.id, name: first.name });
-    bfApi.invalidateTasks(first.id);
-    void vscode.commands.executeCommand("builderforce.refreshProjects");
-  } catch {
-    /* best-effort — leave the manual picker affordance in place */
-  }
 }
 
 async function signOut(
@@ -1544,6 +1537,7 @@ async function signOut(
   bfApi.clearJwt();
   clearPlatformToolsCache();
   clearPersonalityBlockCache();
+  invalidateProjectNames();
   bfApi.setSelectedWorkspace(undefined);
   await context.globalState.update(SELECTED_TENANT_KEY, undefined);
   setGroundingSummary(undefined);

@@ -128,7 +128,7 @@ describe("post-login auth surface sync", () => {
   it("drops a refused key BEFORE getSession, so Sign in really opens the browser", () => {
     const signInFn = extension.slice(
       extension.indexOf("async function signIn("),
-      extension.indexOf("async function autoSelectDefaultProject"),
+      extension.indexOf("async function signOut("),
     );
     expect(signInFn.indexOf("probeEditorKey")).toBeGreaterThan(-1);
     expect(signInFn.indexOf("probeEditorKey")).toBeLessThan(signInFn.indexOf("getSession"));

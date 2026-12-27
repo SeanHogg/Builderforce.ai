@@ -403,8 +403,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/contracts/authPanelSync.test.ts',
-    blob: 'c43a3c5493b2d1b711b32df9bd264eeee05f8a88',
-    changed: "Checks the one remaining embedded canvas authentication gate and removes assertions that read deleted panel files.",
+    blob: 'b40b65c98451ed0feceae11b675ff75c4c3d865a',
+    changed: "Checks the one remaining embedded canvas authentication gate and removes assertions that read deleted panel files. The sign-in fixture now ends at signOut after removal of automatic project selection. All sign-in assertions remain unchanged.",
     reason: "Every World place receives the workspace authentication frame.",
     approvedBy: APPROVED_BY,
   },

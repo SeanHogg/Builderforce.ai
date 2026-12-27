@@ -191,6 +191,7 @@ export interface AgentWorldSurfaceProps {
     onStage?: (id: string) => void;
     /** Projects the person owns; the header's project menu lists them. */
     projects?: readonly { id: string; title: string; current?: boolean }[];
+    workspacePicker?: { label: string; projectLabel: string; open(): void };
     onProject?: (id: string) => void;
     onLibrary?: (action: LibraryAction) => void;
     /** Pinpoint: a screenshot finds its code. Absent ⇒ the stage's pinpoint, else a toast explains it. */

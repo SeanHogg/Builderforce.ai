@@ -9,17 +9,20 @@ import { listProjects } from "../bfApi";
  * falls back to no label rather than erroring.
  */
 let cache: { ts: number; byId: Map<number, string> } | undefined;
+let generation = 0;
 const TTL = 60_000;
 
 /** The `projectId → name` map, resolved once per TTL and shared across trees. */
 export async function getProjectNames(secrets: vscode.SecretStorage): Promise<Map<number, string>> {
   if (cache && Date.now() - cache.ts < TTL) return cache.byId;
+  const scope = generation;
   const byId = new Map<number, string>();
   try {
     for (const p of await listProjects(secrets)) byId.set(p.id, p.name);
   } catch {
     /* names are best-effort — a row just falls back to no project label */
   }
+  if (scope !== generation) return new Map();
   cache = { ts: Date.now(), byId };
   return byId;
 }
@@ -36,5 +39,6 @@ export function projectLabel(byId: ReadonlyMap<number, string>, projectId: numbe
 
 /** Drop the cache so the next label lookup refetches (after create/rename project). */
 export function invalidateProjectNames(): void {
+  generation++;
   cache = undefined;
 }

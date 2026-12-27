@@ -10,6 +10,8 @@ const projectPageTitles = {
 
 export const worldPlaceLabels = webviewLabels({
   ...projectPageTitles,
+  "world.workspacePicker": "Switch or create a workspace",
+  "world.projectPicker": "Select or create a project…",
   "world.board": "Open board",
   "world.health": "Project 360",
   "world.gate": "City gate",

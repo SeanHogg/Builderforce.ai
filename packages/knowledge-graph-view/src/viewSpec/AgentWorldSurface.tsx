@@ -90,7 +90,7 @@ export function AgentWorldSurface({
     copy: copyProp, stage, worldState, replayHistory, listedAgentIds, people, onAnswer, onPause, canPause, site, onSiteAction, replay: replayProp, onReplay,
     initialTab = 'needsYou', initiallyOpen, widePanel, stageLabels, onTab, focusTab, interactive = true,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
-    siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
+    siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, workspacePicker, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
     budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
     header = 'shell',
 }: AgentWorldSurfaceProps) {
@@ -292,7 +292,7 @@ export function AgentWorldSurface({
     return (
         <ToastContext.Provider value={toast.api}>
         <section ref={surface} className="aw-shell" data-testid="agent-world-surface" aria-label={copy.aria} data-open={open || hasObject || undefined}>
-            {header === 'shell' ? <WorldHeader {...headerTools} siteName={siteName} projects={projects} onProject={onProject}
+            {header === 'shell' ? <WorldHeader {...headerTools} siteName={siteName} workspacePicker={workspacePicker} projects={projects} onProject={onProject}
                 onLibrary={(action, label) => (onLibrary ? onLibrary(action) : notWired(label))} />
                 : hostTools ? createPortal(<div className="aw-header-tools" role="group" aria-label={copy.headerTools} data-testid="agent-world-header-tools">
                     <WorldHeaderTools {...headerTools} compact /></div>, hostTools) : null}

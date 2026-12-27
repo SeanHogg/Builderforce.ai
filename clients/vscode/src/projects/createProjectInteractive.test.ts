@@ -24,6 +24,7 @@ vi.mock("vscode", () => ({
 }));
 vi.mock("../bfApi", () => ({
   workspaceTenantId: () => workspaceTenantId(),
+  getTenantJwt: vi.fn(),
   createProject: (...a: unknown[]) => createProject(...a),
   invalidateTasks: vi.fn(),
 }));
@@ -37,7 +38,10 @@ import { createLocalProjectInteractive, createProjectInteractive } from "./creat
 const secrets = {};
 const context = { secrets } as never;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  workspaceTenantId.mockReset().mockReturnValue(1);
+});
 
 describe("createProjectInteractive", () => {
   it("files a signed-out project locally and later binds its original client id", async () => {
@@ -125,6 +129,30 @@ describe("createProjectInteractive", () => {
       expect(showWarningMessage).not.toHaveBeenCalled();
       expect(createProject).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("regression: an unresolved workspace cannot submit a project", async () => {
+    showInputBox.mockResolvedValue("Demo");
+    workspaceTenantId.mockReturnValue(undefined);
+    expect(await createProjectInteractive(context)).toBeUndefined();
+    expect(createProject).not.toHaveBeenCalled();
+  });
+
+  it("regression: a cold start resolves the workspace before creating and discards a late result", async () => {
+    showInputBox.mockResolvedValue("Demo");
+    workspaceTenantId.mockReset().mockReturnValueOnce(undefined).mockReturnValueOnce(7).mockReturnValue(8);
+    createProject.mockResolvedValueOnce({ id: 9, name: "Demo" });
+    expect(await createProjectInteractive(context)).toBeUndefined();
+    expect(createProject).toHaveBeenCalledOnce();
+    expect(setSelectedProject).not.toHaveBeenCalled();
+  });
+
+  it("regression: a completed create cannot select a project in another workspace", async () => {
+    showInputBox.mockResolvedValue("Demo");
+    workspaceTenantId.mockReset().mockReturnValueOnce(7).mockReturnValue(8);
+    createProject.mockResolvedValueOnce({ id: 9, name: "Demo" });
+    expect(await createProjectInteractive(context)).toBeUndefined();
+    expect(setSelectedProject).not.toHaveBeenCalled();
   });
 
   it("shows any other failure", async () => {

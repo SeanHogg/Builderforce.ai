@@ -32,8 +32,15 @@ export async function createLocalProjectInteractive(context: vscode.ExtensionCon
 // Only a definite permission denial is safe to retry. Pin the second POST to the
 // workspace chosen in the picker, even if the session changes during token exchange.
 async function createInWorkspace(secrets: vscode.SecretStorage, name: string, modality?: string) {
+  let previous = bfApi.workspaceTenantId();
+  if (previous == null) {
+    await bfApi.getTenantJwt(secrets);
+    previous = bfApi.workspaceTenantId();
+  }
+  if (previous == null) return;
   try {
-    return await bfApi.createProject(secrets, name, modality);
+    const project = await bfApi.createProject(secrets, name, modality);
+    return { project, tenant: previous };
   } catch (error) {
     if (!deniedProjectWrite(error)) throw error;
   }
@@ -41,11 +48,10 @@ async function createInWorkspace(secrets: vscode.SecretStorage, name: string, mo
   const message = vscode.l10n.t("You don’t have permission to create projects in this workspace. Switch workspaces to retry or ask an administrator for project:write.");
   const switchWorkspace = vscode.l10n.t("Switch or create a workspace");
   if (await vscode.window.showWarningMessage(message, switchWorkspace) !== switchWorkspace) return;
-  const previous = bfApi.workspaceTenantId();
   const chosen = await vscode.commands.executeCommand<number | undefined>("builderforce.createWorkspace");
   if (chosen === undefined || chosen === previous || chosen !== bfApi.workspaceTenantId()) return;
   try {
-    return await bfApi.createProject(secrets, name, modality, chosen);
+    return { project: await bfApi.createProject(secrets, name, modality, chosen), tenant: chosen };
   } catch (error) {
     if (!deniedProjectWrite(error)) throw error;
     void vscode.window.showErrorMessage(message);
@@ -79,8 +85,9 @@ export async function createProjectInteractive(
   const name = await promptForProjectName(options.title);
   if (!name) return undefined;
   try {
-    const project = await createInWorkspace(context.secrets, name, options.modality);
-    if (!project) return undefined;
+    const created = await createInWorkspace(context.secrets, name, options.modality);
+    if (!created || created.tenant !== bfApi.workspaceTenantId()) return undefined;
+    const { project } = created;
     invalidateProjectNames(); // a new project must appear in the Sessions/Inbox labels
     setSelectedProject({ id: project.id, name: project.name });
     bfApi.invalidateTasks(project.id);

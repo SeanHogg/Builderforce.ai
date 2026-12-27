@@ -16,6 +16,7 @@ import { bindHubApprovals, runKeyOfAsk } from "../agentWorld/askPort";
 import { buildProject360Labels } from "./project360Labels";
 import { buildProjectPageLabels } from "./projectPageLabels";
 import { projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions";
+import { pickWorldWorkspace } from "./pickWorldWorkspace";
 import { projectBoard } from "./worldBoard";
 import { openAuditSource } from "../audit/openAuditSource";
 import { surfaceError } from "../diagnostics/errorReporter";
@@ -36,6 +37,7 @@ export interface WorldProjectsPort {
   list(): Promise<{ id: number; name: string }[]>;
   current(): number | undefined;
   select(projectId: number): Promise<void>;
+  pickWorkspace(): Promise<{ id: number; name: string } | undefined>;
 }
 
 /** The shell's library actions the editor has a command for; `share` has none here. */
@@ -170,6 +172,18 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     VisualizationPanel.current?.showPlace(place);
   }
 
+  static projectChanged(project: { id: number; name: string } | undefined): void {
+    const panel = VisualizationPanel.current;
+    if (!panel?.place || !("project" in panel.place)) return;
+    if (project) panel.showPlace({ kind: panel.place.kind, project });
+    else panel.clearPlace();
+  }
+
+  private clearPlace(): void {
+    this.place = undefined;
+    this.post({ type: WORLD_PLACE_FRAME, place: null, labels: {} });
+  }
+
   private showPlace(place: WorldPlace) {
     this.place = place;
     const labels = place.kind === "health" ? buildProject360Labels() : buildProjectPageLabels();
@@ -179,7 +193,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   /** Posts a frame to the open panel (nothing when none is open): `knowledge.view`. */
   static postToCurrent(msg: unknown): void {
     const panel = VisualizationPanel.current;
-    if (panel?.place) { panel.place = undefined; panel.post({ type: WORLD_PLACE_FRAME, place: null, labels: {} }); }
+    if (panel?.place) panel.clearPlace();
     panel?.post(msg);
   }
 
@@ -231,7 +245,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     if (msg.type === WORLD_BOARD_REQUEST) {
       try {
         if (this.place?.kind !== "board" || this.place.project.id !== msg.projectId) throw new Error(vscode.l10n.t("No project is selected."));
-        this.respond(msg.id, true, await projectBoard(this.ctx, this.place.project.id, msg as BoardAction));
+        const board = this.place;
+        this.respond(msg.id, true, await projectBoard(this.ctx, board.project.id, msg as BoardAction, () => this.place === board));
       } catch (error) { this.respond(msg.id, false, undefined, messageOf(error)); }
       return;
     }
@@ -308,6 +323,13 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       case AGENT_WORLD_LIBRARY: {
         const action = typeof msg.action === "string" && AGENT_WORLD_LIBRARY_ACTIONS.find(known => known === msg.action);
         if (!action) return true;
+        if (action === "workspace") {
+          const port = VisualizationPanel.projects;
+          if (port) await pickWorldWorkspace(this.place, port, (place) => {
+            if (VisualizationPanel.current === this && !this.place) this.showPlace(place);
+          });
+          return true;
+        }
         const command = LIBRARY_COMMANDS[action];
         if (command) await vscode.commands.executeCommand(command);
         else void vscode.window.showInformationMessage(vscode.l10n.t("Sharing is not available here. Share from the BuilderForce web app."));

@@ -152,4 +152,5 @@
 
 .bf-world-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(11rem, 1fr); gap: .5rem; overflow-x: auto; }
 .bf-world-board > section { padding: .5rem; background: var(--vscode-sideBar-background); }
-.bf-world-board article { display: grid; gap: .4rem; padding: .5rem; margin-block: .4rem; border: 1px solid var(--vscode-panel-border); }
+.bf-world-board article > .ds-btn:first-child { white-space: normal; overflow-wrap: anywhere; height: auto; text-align: start; }
+.bf-world-board article { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; padding: .5rem; margin-block: .4rem; border: 1px solid var(--vscode-panel-border); }

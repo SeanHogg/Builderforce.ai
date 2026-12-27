@@ -232,7 +232,10 @@
 
 [data-world-graph-panel] [data-note-card] { position: static !important; width: 100% !important; max-width: 100%; transform: none !important; }
 
-.aw-header { position: relative; z-index: var(--bf-z-overlay, 20); }
+.aw-header { position: relative; z-index: calc(var(--bf-z-overlay, 20) + 2); }
+.aw-project > summary .lbl { max-width: min(28vw, 18rem); overflow: hidden; text-overflow: ellipsis; }
+.aw-project .aw-pop__menu { max-width: min(26rem, calc(100vw - 64px)); min-width: min(16rem, calc(100vw - 64px)); }
+.aw-project .aw-pop__item span { white-space: normal; overflow-wrap: anywhere; }
 .aw-header__site { max-width: 25%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aw-views { flex: none; }
 .aw-views summary { display: grid; place-items: center; box-sizing: border-box; }

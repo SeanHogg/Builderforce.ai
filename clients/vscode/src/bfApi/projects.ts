@@ -1,6 +1,6 @@
 import type * as vscode from "vscode";
 import { notSignedInError } from "./notSignedIn";
-import { authed } from "./transport";
+import { authed, currentWorkspaceOrThrow } from "./transport";
 
 export interface BfProject {
   id: number;
@@ -27,7 +27,7 @@ export async function createProject(
 ): Promise<BfProject> {
   const project = await authed<BfProject>(secrets, "/api/projects", {
     method: "POST",
-    asTenant,
+    asTenant: asTenant ?? currentWorkspaceOrThrow(),
     // `modality` is the IDE project type the API accepts on this route (`CreateProjectBody`).
     body: JSON.stringify(modality ? { name, modality } : { name }),
   });

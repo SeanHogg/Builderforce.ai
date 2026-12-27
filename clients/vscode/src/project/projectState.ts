@@ -8,20 +8,25 @@ export interface SelectedProject {
 /** Persisted (per-machine) id of the workspace the editor is acting as. */
 export const SELECTED_TENANT_KEY = "builderforce.selectedTenantId";
 
-const KEY = "builderforce.selectedProject";
+// Legacy values may be an automatic first-row choice. Only restore explicit picks in their own tenant.
+const KEY = "builderforce.chosenProject";
+let tenant: () => number | undefined;
 let mem: vscode.Memento | undefined;
 const emitter = new vscode.EventEmitter<SelectedProject | undefined>();
 export const onProjectChange = emitter.event;
 
-export function initProjectState(memento: vscode.Memento): void {
+export function initProjectState(memento: vscode.Memento, currentTenant: () => number | undefined): void {
+  tenant = currentTenant;
   mem = memento;
 }
 
 export function getSelectedProject(): SelectedProject | undefined {
-  return mem?.get<SelectedProject>(KEY);
+  const saved = mem?.get<{ tenantId: number; project: SelectedProject }>(KEY);
+  return saved && saved.tenantId === tenant() ? saved.project : undefined;
 }
 
 export function setSelectedProject(project: SelectedProject | undefined): void {
-  void mem?.update(KEY, project);
+  const tenantId = tenant?.();
+  void mem?.update(KEY, project && tenantId != null ? { tenantId, project } : undefined);
   emitter.fire(project);
 }

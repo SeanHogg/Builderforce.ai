@@ -58,7 +58,7 @@ export interface AgentWorldRoomUploadReply {
   url: string | null;
 }
 
-export const AGENT_WORLD_LIBRARY_ACTIONS = ['open', 'new', 'share'] as const;
+export const AGENT_WORLD_LIBRARY_ACTIONS = ['open', 'new', 'share', 'workspace'] as const;
 export type AgentWorldLibraryAction = (typeof AGENT_WORLD_LIBRARY_ACTIONS)[number];
 
 export const AGENT_WORLD_CONNECT_IDS = ['claude-code', 'mcp'] as const;

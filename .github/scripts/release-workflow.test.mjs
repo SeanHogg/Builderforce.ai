@@ -116,7 +116,8 @@ test('regression: a red kernel suite stops the VSIX publish, as it stops the dep
 test('regression: the kernel leg typechecks the packages whose tests vitest runs untyped', () => {
   const block = jobBlock('verify-kernel');
   const matrix = /package: \[([^\]]+)\]/.exec(block)?.[1].split(', ');
-  for (const name of ['agent-run', 'run-delta']) assert.ok(matrix?.includes(name));
+  // Run Delta moved to agent-tools/src/run-delta and is checked by that package's compiler leg.
+  for (const name of ['agent-run', 'agent-tools']) assert.ok(matrix?.includes(name));
   assert.ok(block.includes('tsc --noEmit -p ../${{ matrix.package }}/tsconfig.json'));
 });
 

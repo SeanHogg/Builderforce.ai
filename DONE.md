@@ -1,3 +1,7 @@
+## 2026-12-27  Agent World workspace and project selection in VS Code
+
+The Site menu opens above the board and offers workspace and project pickers even before projects load. Switching workspaces clears the previous board and project cache. An explicit project choice resumes the board in the chosen workspace. Sign-in no longer picks the first project. Existing installations need to choose once because earlier selections had no tenant or record of who chose them. Long task titles wrap within their cards. The Release matrix check follows Run Delta into agent-tools.
+
 ## 2026-12-27  Synapse setup and welcome
 
 Windows Setup selects the Synapse desktop shortcut by default on fresh installs. The shortcut opens Synapse directly. Its Welcome page offers **New Project from Starter** with BuilderForce branding. The installer check verifies the shortcut target after a silent per-user installation.

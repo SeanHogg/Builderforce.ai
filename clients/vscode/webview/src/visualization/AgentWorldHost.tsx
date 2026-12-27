@@ -39,10 +39,11 @@ const chatFileReader = {
 };
 
 /** The workspace's projects for the shell's switcher, refreshed on project change (`agentWorld.projects`). */
-function useWorldProjects(projectId: number | undefined): readonly AgentWorldProject[] | undefined {
+function useWorldProjects(projectId: number | undefined, tenantId: number | undefined): readonly AgentWorldProject[] | undefined {
   const [projects, setProjects] = useState<readonly AgentWorldProject[]>();
   useEffect(() => {
     let live = true;
+    setProjects(undefined);
     request<AgentWorldProjectsReply>(AGENT_WORLD_PROJECTS)
       .then((reply) => { if (live) setProjects(reply.projects); })
       .catch((error) => {
@@ -50,7 +51,7 @@ function useWorldProjects(projectId: number | undefined): readonly AgentWorldPro
         console.warn('[agent world] the projects could not be listed', error);
       });
     return () => { live = false; };
-  }, [projectId]);
+  }, [projectId, tenantId]);
   return projects;
 }
 
@@ -115,7 +116,7 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   const view = useAgentWorld();
   const world = view.world;
   const { lines: events, history, base, baseAt } = useHubLog();
-  const projects = useWorldProjects(init.project?.id);
+  const projects = useWorldProjects(init.project?.id, init.tenantId);
   // The workforce meter: the day's running total against its cap (`budget.updated`); no cap ⇒ no meter.
   const budget: WorldBudget | undefined = useMemo(() => worldBudgetMeter({ spentMc: world.spentMc, capMc: world.capMc, budgetCap: world.budgetCap }), [world.spentMc, world.capMc, world.budgetCap]);
   // The host checks the sha and builds the GitHub URL from the workspace remote (`visualizationPanel.ts`).
@@ -205,6 +206,9 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
         destinations.work?.kind === 'task' ? { id: String(destinations.work.task.id), title: destinations.work.task.title } : undefined}
       places={destinations.places} onPlace={destinations.onPlace}
       room={worldRoom.room} placePanels={{ room: <WorldRoomTab world={worldRoom} labels={roomLabels} /> }}
+      {...(init.project && { siteName: init.project.name })}
+      workspacePicker={{ label: t('world.workspacePicker', 'Switch or create a workspace'),
+        projectLabel: t('world.projectPicker', 'Select or create a project…'), open: () => onLibrary('workspace') }}
       {...(projects && { projects })} onProject={onProject} onLibrary={onLibrary} onConnect={onConnect} onPause={onPause} canPause={canPause} onGo={onGo} rewind={rewind}
       {...(destinations.board && { board: destinations.board })} {...(destinations.objectView && { objectView: destinations.objectView })}
       events={events} onOpenOnGithub={openOnGithub} {...(budget && { budget })} {...(changes?.repos[0]?.branch && { branch: changes.repos[0].branch })}
