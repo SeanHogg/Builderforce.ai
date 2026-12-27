@@ -95,7 +95,11 @@ Call this in the browser when your consent policy allows the loader to run. It i
 
 The browser downloads the loader first. The loader checks Do Not Track and Global Privacy Control before requesting the site configuration. It skips the recorder when either signal is active, the site is disabled or configuration fails. If no network requests are permitted before opt-in, defer `startReplay()` itself.
 
-When the site requires consent, recording waits for `window.BFReplay.consent(true)`. Pass the visitor's decision after the loader has installed `window.BFReplay`. An immediate call after `startReplay()` can be too early. For example, when using the script tag below, apply a previously saved decision from its `load` handler. Forward later changes from your consent controls. Calling `consent(false)` stops an active recording and ends the visit. It does not delete data already sent. Replay consent controls only replay. Gate error capture and feedback separately.
+1. Wait for opt-in before calling `startReplay()` or inserting the script tag. Leave replay unloaded if the visitor declines. A queued `consent(false)` can stop the recorder even if followed by `consent(true)`.
+2. If the site requires consent, call `window.BFReplay.consent(true)` once the loader installs `window.BFReplay` and consent is still valid. The script's `load` handler is a suitable time. An immediate call after `startReplay()` can be too early.
+3. On withdrawal, call `window.BFReplay.consent(false)`. Both this call and `stop()` end active recording and attempt a final upload of pending data. Previously sent data remains. The API then ignores further calls on that page. If the visitor opts in again, reload the page to restart replay.
+
+Replay consent controls only replay. Gate error capture and feedback separately.
 
 The recorder masks input values. It blanks values in password inputs and fields whose `autocomplete` starts with `cc-`. The elements themselves and other page text may still appear. Mark sensitive content before recording begins and check the result on a test page.
 
