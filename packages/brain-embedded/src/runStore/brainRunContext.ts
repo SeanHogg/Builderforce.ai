@@ -114,6 +114,8 @@ export interface BrainRunContext {
   memoryReplay: boolean;
   /** The user's OWN request for this run, captured before the loop writes any nudge. */
   userRequest: string;
+  /** Explicit read-only workspace plan, resolved with the opening instructions. */
+  workspacePlan?: boolean;
   /** What the reply above {@link userRequest} says of it - the context every run-side classifier of it reads (`requestContextAt`). */
   userRequestContext?: RequestContext;
   /** Shared by the planning, shipping and progress guards for this turn. */

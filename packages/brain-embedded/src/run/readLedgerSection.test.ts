@@ -125,6 +125,13 @@ describe('runBrief carries the read ledger', () => {
     expect(withRunBrief(run, menu)).toBe(menu);
     expect(withRunBrief(run, menu, true)?.tail?.[0]).toContain('one batch');
     run.usedTools.add('list_files');
+    const listing = { category: 'tool' as const, label: 'list_files', ts: new Date().toISOString() };
+    run.c.trace.push({ ...listing, isError: true });
+    expect(withRunBrief(run, menu, true)?.tail?.[0]).toContain('Incomplete inspection');
+    run.c.trace.push({ ...listing, truncated: true, result: { ok: true } });
+    run.c.trace.push({ ...listing, result: { ok: true, truncated: true } });
+    expect(withRunBrief(run, menu, true)?.tail?.[0]).toContain('Incomplete inspection');
+    run.c.trace.push({ ...listing, result: { ok: true, paths: [], truncated: false } });
     expect(withRunBrief(run, menu, true)?.tail?.[0]).toContain('returned evidence');
     expect(withRunBrief(run, { tools: [] }, true)).toEqual({ tools: [] });
   });

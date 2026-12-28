@@ -12,7 +12,6 @@
  */
 
 import { ASK_USER_TOOL, ASK_USER_TOOL_SPEC, type ParsedToolCall, type TurnContext } from '@builderforce/agent-loop';
-import { isReadOnlyWorkspacePlan } from '@builderforce/agent-stall';
 import { resolveCallName, toolNameSet, type ToolSchema } from '@builderforce/agent-tools';
 import { DEFAULT_TOOL_LIMIT, roleToolLimit, isCappedToolRole, roleCappedSelection, type PlatformTools, type PlatformToolResult } from '@builderforce/agent-run';
 import { offersHandOff } from '@builderforce/run-policy';
@@ -25,7 +24,7 @@ import { callPreflight, traceRouted } from '../runStore/callPreflight';
 import { callRunner, declineMalformedCall } from '../runStore/callRunner';
 import { callPostStep } from '../runStore/callPostStep';
 import type { BrainRunContext } from '../runStore/brainRunContext';
-import { PLAN_INSPECTION_TOOLS, withRunBrief } from './brainTurnTail';
+import { withRunBrief } from './brainTurnTail';
 import { brainTurnMenu } from './brainTurnMenu';
 
 /** A call that ran, waiting for its result row to join the transcript. */
@@ -128,9 +127,10 @@ export function selectionPins(
 /** Focus only a routed workspace menu. The full catalog remains available to the router and preflight.
  * Keep named tools, contract obligations and pins. This changes selection only, never the run's policy. */
 function workspacePlanTools(run: BrainRunContext): Set<string> | undefined {
-  if (!run.userRequest || !isReadOnlyWorkspacePlan(run.userRequest) || !run.catalogToolNames.includes('read_file')) return;
+  if (!run.workspacePlan) return;
   const keep = new Set([
-    ...PLAN_INSPECTION_TOOLS, 'recall_facts', 'builtin_skills_read',
+    // Advanced inspection remains discoverable through the router or explicit names.
+    'list_files', 'read_file', 'search_code', 'recall_facts', 'builtin_skills_read',
     ...run.promptTools.turn, ...run.promptTools.contract, ...(run.promptTools.obligation ?? []),
     ...(run.userRequest.match(/[\w-]+/g) ?? []),
   ]);

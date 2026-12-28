@@ -16,9 +16,9 @@ const LINEAGE = { rootChatId: 7, ownerKey: 7, ownerName: 'Owner', handle: 'a1', 
 const CHILD_LINEAGE = { parentRunId: 'canvas:m1:brain', owner: 'Brain', depth: 1 };
 
 /** The system prompt the PRODUCTION preamble resolves for a run over `tools`, with the request's extra fields. */
-async function systemPromptFor(tools: readonly string[], extra: Partial<BrainRunRequest> = {}): Promise<string> {
+async function systemPromptFor(tools: readonly string[], extra: Partial<BrainRunRequest> = {}, content = 'fix the null check in the parser'): Promise<string> {
   const c = makeCell();
-  c.transcript = [{ role: 'user', content: 'fix the null check in the parser' }];
+  c.transcript = [{ role: 'user', content }];
   const req = {
     resolvedSystemPrompt: 'You are the editor agent.',
     tools: tools.map(schema),
@@ -52,6 +52,30 @@ describe('prepareBrainRun standards', () => {
 
   it('regression: a canvas clone run (`childLineage`) gets no owner block', async () => {
     expect(blocks(await systemPromptFor(CODE_TOOLS, { ...OPTED_IN, childLineage: CHILD_LINEAGE }))).toBe(0);
+  });
+
+  const plan = 'Plan how to refactor the CLI parser. No edits.';
+  const shipping = [...CODE_TOOLS, 'git_commit', 'git_push'];
+
+  it.each(['chat', 'work'] as const)('keeps workspace rules and omits execution instructions on a %s plan', async chatMode => {
+    const prompt = await systemPromptFor(shipping, { chatMode, opening: {
+      rules: 'Use pnpm.', gates: [{ id: 'g', effect: 'block', tool: 'git_push', reason: 'frozen' }],
+    } }, plan);
+    expect(prompt).toContain('Read-only workspace plan');
+    expect(prompt).toContain('Use pnpm.');
+    expect(prompt).toContain('frozen');
+    expect(prompt).not.toContain('SHIP POLICY');
+    expect(prompt).not.toContain('TURN OPERATING CONTRACT');
+    expect(blocks(prompt)).toBe(0);
+  });
+
+  it('retains explicit standards and keeps the work directives for a subsequent action', async () => {
+    expect(await systemPromptFor(shipping, { opening: { standardsOverride: 'Use strict checks.' } }, plan))
+      .toContain('Use strict checks.');
+    const work = await systemPromptFor(shipping, OPTED_IN, plan + ' Then implement it.');
+    expect(blocks(work)).toBe(1);
+    expect(work).toContain('MODE: WORK');
+    expect(work).toContain('SHIP POLICY');
   });
 
   it('an owner with no code tools gets no block', async () => {

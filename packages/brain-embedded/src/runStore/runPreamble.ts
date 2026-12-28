@@ -43,9 +43,8 @@ import { decideRoute, routeMetadata } from './runRoute';
 import { PendingCalls } from './pendingCalls';
 import { conversationPinnedTools } from './conversationPins';
 import { assembleOpening } from './openingSections';
-import { canChangeCodeHere } from '../localWorkspaceTools';
 import { advertisedTools, resolveCatalog } from './runPreambleCatalog';
-import { foldRunDirectives } from './runPreambleDirectives';
+import { foldRunDirectives, workspacePromptProfile } from './runPreambleDirectives';
 
 /** B1 (`b1_stable_prefix`): per-turn blocks ride AFTER the history instead of in the
  *  system prompt (`COST_LEVER_B1_STABLE_PREFIX=off` turns it off). */
@@ -158,8 +157,9 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
   }
   // The opening prompt, built ONCE from the request's data (`openingSections.ts`); everything below only appends per-run blocks.
   // A top-level run that can change code opens with the engineering standards; a sub-agent's block is decided by its role.
-  const ownerChangesCode = !req.lineage && !req.childLineage && canChangeCodeHere(catalogToolNames);
-  let systemPrompt = assembleOpening(resolvedSystemPrompt, req.opening, ownerChangesCode);
+  const captured = captureRequest(convo);
+  const { planning, standards } = workspacePromptProfile(req, catalogToolNames, captured.userRequest, captured.classification);
+  let systemPrompt = assembleOpening(resolvedSystemPrompt, req.opening, standards);
   // The per-turn parts the lever folds into the system prompt instead (`stablePrefix` off): still THIS turn's text (`promptTools.turn`).
   const turnPartsInPrompt: string[] = [];
   const intoPrompt = (part: string): void => {
@@ -227,8 +227,7 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
 
   // The directives this surface's capabilities imply — the conversation's mode, the ship policy and publish hold, the Studio's preview
   // review and the earlier turns' tool work (`runPreambleDirectives.ts`).
-  const captured = captureRequest(convo);
-  const folded = foldRunDirectives(c, convo, req, runMode, serverChatId, catalogToolNames, systemPrompt, captured.classification);
+  const folded = foldRunDirectives(c, convo, req, runMode, serverChatId, catalogToolNames, systemPrompt, captured.classification, planning);
   systemPrompt = folded.systemPrompt;
   const { previewReview, hold } = folded;
 
@@ -289,6 +288,7 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
     recallBlockTokens,
     memoryReplay,
     userRequest,
+    workspacePlan: planning,
     userRequestContext: reading.requestContext,
     requestClassification: captured.classification,
     publishHold: hold,

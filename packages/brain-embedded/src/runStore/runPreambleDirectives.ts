@@ -5,7 +5,7 @@
  * leaves its own trace steps.
  */
 
-import { hasExplicitQuestionIntent, type RequestClassification } from '@builderforce/agent-stall';
+import { hasExplicitQuestionIntent, isReadOnlyWorkspacePlan, type RequestClassification } from '@builderforce/agent-stall';
 import { shipDirective, shipSourceLabel } from '@builderforce/run-guards';
 import { chatModeDirective, type ChatMode } from '../chatMode';
 import { turnOptimizationDirective } from '../turnOptimization';
@@ -29,6 +29,15 @@ export interface FoldedDirectives {
   hold: ReturnType<typeof publishHold>;
 }
 
+/** Classify once for both the static instructions and the per-turn tool menu. This never grants capabilities. */
+export function workspacePromptProfile(req: BrainRunRequest, names: readonly string[], text: string, classification: RequestClassification) {
+  const owner = !req.lineage && !req.childLineage;
+  const planning = owner && classification.intent === 'question' && names.includes('read_file') && isReadOnlyWorkspacePlan(text);
+  // Keep explicit repository standards. Only the default diff checklist is redundant on a plan.
+  const standards = owner && canChangeCodeHere(names) && (!planning || !!req.opening?.standardsOverride);
+  return { planning, standards };
+}
+
 export function foldRunDirectives(
   c: RunCell,
   convo: ChatCompletionMessage[],
@@ -38,6 +47,7 @@ export function foldRunDirectives(
   catalogToolNames: readonly string[],
   opening: string,
   classification: RequestClassification,
+  planning: boolean,
 ): FoldedDirectives {
   let systemPrompt = opening;
   // Bind this run to the conversation's MODE (migration 0409).
@@ -60,7 +70,12 @@ export function foldRunDirectives(
   // capability separately — and a host that gains or loses the file tools stays
   // consistent with the post-run backstop, which reads the same set.
   const canEditHere = canChangeCodeHere(catalogToolNames);
-  systemPrompt = `${systemPrompt}\n\n${chatModeDirective(runMode, serverChatId, { canEditHere, canDelegate: catalogToolNames.includes('spawn_agent'), canFanOut: catalogToolNames.includes('spawn_agents'), roster: req.chatRoster, ticketTools: ticketToolVocabulary(catalogToolNames) })}\n\n${turnOptimizationDirective()}`;
+  // The shared planning tail covers evidence gathering. Keep the host's rules and all policy gates.
+  if (planning) {
+    systemPrompt += '\n\nRead-only workspace plan. Inspect only what the plan needs. Do not change files, create tickets, delegate, run commands or publish. Respect workspace rules and permission boundaries. Distinguish observations from assumptions.';
+  } else {
+    systemPrompt = `${systemPrompt}\n\n${chatModeDirective(runMode, serverChatId, { canEditHere, canDelegate: catalogToolNames.includes('spawn_agent'), canFanOut: catalogToolNames.includes('spawn_agents'), roster: req.chatRoster, ticketTools: ticketToolVocabulary(catalogToolNames) })}\n\n${turnOptimizationDirective()}`;
+  }
   // A session that can commit AND push holds the only copy of its change — nobody else
   // will review or land it — so it is told what to do with it: the run's SHIP POLICY
   // (PRD 48). Rides both modes: it only binds a turn that changes code.
@@ -95,7 +110,7 @@ export function foldRunDirectives(
       result: `Publish hold is ON (set by user message #${hold.messageNumber}). A prior run still tried to commit/push — the tool gate now refuses these until the user explicitly asks to ship.`,
     });
   }
-  if (canShip) {
+  if (canShip && !planning) {
     systemPrompt = `${systemPrompt}\n\n${shipDirective(c.shipPolicy, { chatId: serverChatId, reviewer: shipReviewerOf(req) })}`;
   }
   // The Studio's twin: its change lives in a preview no one else can reach, so the
