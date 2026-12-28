@@ -89,7 +89,7 @@ export async function registerArtifact(deps: RegisterArtifactDeps, input: Regist
     ...(input.params !== undefined ? { params: input.params } : {}),
   };
   try {
-    const requiresComparison = artifact.manifest.provenance?.optimization;
+    const requiresComparison = artifact.format === 'lora-adapter' && artifact.manifest.provenance?.optimization;
     if (requiresComparison || (artifact.format === 'lora-adapter' && artifact.sourceJobId && artifact.baseHfRepo)) {
       if (!deps.evals) return finish({ ok: false, code: 'register_failed', reason: 'optimization history unavailable' });
       // latestFor already excludes artifacts with any veto. A missing comparison (e.g. a failed
