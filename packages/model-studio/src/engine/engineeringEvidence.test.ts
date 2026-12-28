@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseDatasetJsonl } from '@builderforce/model-artifact';
+import { parseDatasetJsonl, splitOf } from '@builderforce/model-artifact';
 import { describe, expect, it } from 'vitest';
-import { evidenceNotices, exportEvidence, mergeEvidence, readEvidence, recommendation, responses } from './engineeringEvidence';
+import { evidenceLimit, evidenceNotices, evidenceSplit, exportEvidence, mergeEvidence, readEvidence, recommendation, responses } from './engineeringEvidence';
 
 const metric = (metricId: string, before: number, after: number) => ({
   metricId, before, after, unit: 'cyclomatic', step: 1, betterWhen: 'lower',
@@ -72,6 +72,26 @@ describe('engineering evidence', () => {
     const row = parse();
     expect(mergeEvidence([row], [row, { ...row, digest: 'c'.repeat(64) }])).toEqual([row]);
     expect(() => mergeEvidence([row], [{ ...row, maxAfter: 1 }])).toThrow();
+  });
+
+  it.each([2, 3, 12, 150, 200])('regression: shared splitOf reproduces two nonempty sets for %i approved rows', n => {
+    const rows = Array.from({ length: n }, (_, i) => ({
+      instruction: 'Question', input: 'Measurement ' + i, output: 'Answer',
+    }));
+    const split = evidenceSplit(rows)!;
+    expect(split).toEqual(evidenceSplit([...rows].reverse()));
+    expect(split.evalRatio).toBe(0.2);
+    const heldOut = rows.filter(row => splitOf(row, split.seed, split.evalRatio) === 'eval');
+    expect(heldOut).toHaveLength(split.evalRows);
+    expect(heldOut.length).toBeGreaterThanOrEqual(n >= 150 ? 30 : 1);
+    expect(heldOut.length).toBeLessThan(n);
+  });
+
+  it('regression: bounded search rejects indivisible groups and invalid sample sizes', () => {
+    const row = { instruction: 'Question', output: 'Answer', group: 'one' };
+    expect(evidenceSplit([row])).toBeNull();
+    expect(evidenceSplit([row, { ...row, input: 'Another' }])).toBeNull();
+    expect(evidenceSplit(Array(evidenceLimit + 1).fill(row))).toBeNull();
   });
 
   it('regression: archives are project scoped, untrusted and separate from training rows', () => {

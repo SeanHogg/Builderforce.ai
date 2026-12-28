@@ -69,7 +69,9 @@
       "datasetName": "Dataset name",
       "build": "Upload and build dataset",
       "built": "A dataset already exists for these approved examples.",
-      "buildFailed": "Could not confirm creation. Check the project datasets before trying again."
+      "buildFailed": "Could not confirm creation. Check the project datasets before trying again.",
+      "noSplit": "Could not separate training and evaluation examples. Approve more distinct examples before uploading.",
+      "unexpectedSplit": "The dataset was created with unexpected training or evaluation counts. Check the split in the project before using it."
     },
     "optimize": {
       "title": "Optimize a model",

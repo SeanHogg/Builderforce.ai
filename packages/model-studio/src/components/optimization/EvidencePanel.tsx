@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rowsBuildRequest } from '../../client';
+import { builtCounts } from '../dataset/useDatasetBuild';
 import { isRoleRequiredError } from '../../studioError';
 import { useStudioHost, useStudioRoleGate, useStudioT, type StudioTranslate } from '../../host/ModelStudioHost';
 import {
-  evidenceBytes, evidenceLimit, evidenceNotices, exportEvidence, mergeEvidence, readEvidence, recommendation,
+  evidenceBytes, evidenceLimit, evidenceNotices, evidenceSplit, exportEvidence, mergeEvidence, readEvidence, recommendation,
   type Evidence, type ReviewedExample,
 } from '../../engine/engineeringEvidence';
 
@@ -52,7 +53,7 @@ function DatasetUpload({ projectId, onBuilt, approved, setBusy }: Props & {
   const gate = useStudioRoleGate('developer');
   const [name, setName] = useState('');
   const [failure, setFailure] = useState('');
-  const [built, setBuilt] = useState(new Set<string>());
+  const [built, setBuilt] = useState(new Map<string, boolean>());
   const pending = useRef(false);
   const mounted = useRef(false);
   useEffect(() => {
@@ -72,10 +73,22 @@ function DatasetUpload({ projectId, onBuilt, approved, setBusy }: Props & {
     setFailure('');
     let id: string;
     try {
-      const dataset = await client.buildDataset(rowsBuildRequest(projectId, name.trim(), rows));
+      const split = evidenceSplit(rows);
+      if (!split) {
+        setFailure(t('noSplit'));
+        return;
+      }
+      const dataset = await client.buildDataset({
+        ...rowsBuildRequest(projectId, name.trim(), rows), seed: split.seed, evalRatio: split.evalRatio,
+      });
       if (!dataset.id || String(dataset.project_id) !== String(projectId)) throw Error();
       id = dataset.id;
-      setBuilt(previous => new Set(previous).add(key));
+      const counts = builtCounts(dataset);
+      const valid = !counts || (counts.rows === rows.length && counts.evalRows === split.evalRows &&
+        counts.trainRows === rows.length - split.evalRows);
+      // An unexpected split still created a server record. Avoid sending the same request again.
+      setBuilt(previous => new Map(previous).set(key, valid));
+      if (!valid) return;
     } catch (error) {
       setFailure(isRoleRequiredError(error) ? errorText(error) : t('buildFailed'));
       return;
@@ -95,7 +108,8 @@ function DatasetUpload({ projectId, onBuilt, approved, setBusy }: Props & {
       <Button type="button" size="sm" disabled={disabled} title={gate.hint} onClick={upload}>{t('build')}</Button>
       {gate.hint && <p>{gate.hint}</p>}
       {failure && <p role="alert">{failure}</p>}
-      {built.has(key) && <p role="status">{t('built')}</p>}
+      {built.get(key) && <p role="status">{t('built')}</p>}
+      {built.get(key) === false && <p role="alert">{t('unexpectedSplit')}</p>}
     </div>
   );
 }

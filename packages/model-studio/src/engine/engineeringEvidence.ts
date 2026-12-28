@@ -1,11 +1,11 @@
-import { toDatasetJsonl, type DatasetRow } from '@builderforce/model-artifact';
+import { splitOf, toDatasetJsonl, type DatasetRow } from '@builderforce/model-artifact';
 import { isSecretKey, redactText } from '@builderforce/secret-redaction';
 
 /** Data boundary for packages/agent-tools/src/run-delta/contract/result.ts v1.
  * Only selected counts and provenance survive. Neither snippets nor file names become training data.
  * A report's digest identifies the producer's run, it does not authenticate the file. */
 export const evidenceBytes = 1024 * 1024;
-export const evidenceLimit = 50;
+export const evidenceLimit = 200;
 const archiveKind = 'builderforce-evidence-v1';
 
 interface Counts {
@@ -169,6 +169,29 @@ export function recommendation(row: Evidence): ResponseKey {
 export interface ReviewedExample {
   evidence: Evidence;
   example: DatasetRow;
+}
+
+/** The build API hashes each row independently. Choose by size alone, before any
+ * training, so the notebook receives a reproducible holdout even for a small sample. */
+export function evidenceSplit(rows: readonly DatasetRow[]) {
+  if (rows.length < 2 || rows.length > evidenceLimit) return null;
+  const evalRatio = 0.2;
+  const target = Math.max(1, Math.round(rows.length * evalRatio));
+  const minimum = target >= 30 ? 30 : 1;
+  let best: { seed: string; evalRatio: number; evalRows: number } | null = null;
+  for (let attempt = 0; attempt < 64; attempt++) {
+    const seed = 'evidence-v1-' + attempt;
+    let evalRows = 0;
+    for (const row of rows) {
+      if (splitOf(row, seed, evalRatio) === 'eval') evalRows++;
+    }
+    if (evalRows < minimum || evalRows === rows.length) continue;
+    if (!best || Math.abs(evalRows - target) < Math.abs(best.evalRows - target)) {
+      best = { seed, evalRatio, evalRows };
+      if (evalRows === target) break;
+    }
+  }
+  return best;
 }
 
 export function exportEvidence(approved: ReviewedExample[], projectId: number | string, archive: boolean): string {

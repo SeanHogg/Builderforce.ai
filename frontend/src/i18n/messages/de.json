@@ -69,7 +69,9 @@
       "datasetName": "Name des Datensatzes",
       "build": "Hochladen und Datensatz erstellen",
       "built": "Für diese freigegebenen Beispiele wurde bereits ein Datensatz erstellt.",
-      "buildFailed": "Die Erstellung konnte nicht bestätigt werden. Prüfe vor einem erneuten Versuch die Datensätze des Projekts."
+      "buildFailed": "Die Erstellung konnte nicht bestätigt werden. Prüfe vor einem erneuten Versuch die Datensätze des Projekts.",
+      "noSplit": "Die Beispiele lassen sich nicht auf Training und Auswertung aufteilen. Gib vor dem Hochladen weitere unterschiedliche Beispiele frei.",
+      "unexpectedSplit": "Der Datensatz wurde mit unerwarteten Anzahlen von Trainings- oder Auswertungsbeispielen erstellt. Prüfe vor der Verwendung die Aufteilung im Projekt."
     },
     "optimize": {
       "title": "Ein Modell optimieren",

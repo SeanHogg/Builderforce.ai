@@ -74,7 +74,7 @@ it('regression: a viewer can export locally but cannot upload approved examples'
 
 it('regression: an explicit named build sends only the approved examples once', async () => {
   let complete!: () => void;
-  const response = new Promise(resolve => { complete = () => resolve({ id: 'ds-id', project_id: 8 }); });
+  const response = new Promise(resolve => { complete = () => resolve({ id: 'ds-id', project_id: 8, manifest: { rows: 2, trainRows: 1, evalRows: 1 } }); });
   const { button, field, onBuilt, buildDataset } = await prepareUpload('developer', vi.fn().mockReturnValue(response));
   fireEvent.change(field, { target: { value: '  ' } });
   expect(button.disabled).toBe(true);
@@ -83,7 +83,7 @@ it('regression: an explicit named build sends only the approved examples once', 
   fireEvent.click(button);
   expect(buildDataset).toHaveBeenCalledOnce();
   expect(buildDataset).toHaveBeenCalledWith({
-    projectId: 8, source: 'canvas-import', name: 'Evaluation',
+    projectId: 8, source: 'canvas-import', name: 'Evaluation', seed: expect.any(String), evalRatio: 0.2,
     options: { examples: [1, 3].map(maxBefore => ({
       instruction: name('question'), input: name('complexity') + maxBefore + ' ' + name('copies'), output: name('profile'),
     })) },
@@ -94,6 +94,18 @@ it('regression: an explicit named build sends only the approved examples once', 
   expect(onBuilt).toHaveBeenCalledWith('ds-id');
   expect(button.disabled).toBe(true);
   expect(screen.getByText(name('built'))).toBeTruthy();
+});
+
+it('regression: a created dataset with an empty holdout cannot be selected or submitted again', async () => {
+  const build = vi.fn().mockResolvedValue({
+    id: 'ds-id', project_id: 8, manifest: { rows: 2, trainRows: 2, evalRows: 0 },
+  });
+  const { button, onBuilt } = await prepareUpload('developer', build);
+  fireEvent.click(button);
+  expect((await screen.findByRole('alert')).textContent).toBe(name('unexpectedSplit'));
+  expect(onBuilt).not.toHaveBeenCalled();
+  expect(button.disabled).toBe(true);
+  expect(screen.queryByText(name('built'))).toBeNull();
 });
 
 it('regression: a failed build can retry and a late response cannot select a dataset in another project', async () => {

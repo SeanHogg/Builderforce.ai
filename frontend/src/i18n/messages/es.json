@@ -69,7 +69,9 @@
       "datasetName": "Nombre del conjunto de datos",
       "build": "Subir y crear conjunto de datos",
       "built": "Ya se creó un conjunto de datos con estos ejemplos aprobados.",
-      "buildFailed": "No se pudo confirmar la creación. Revisa los conjuntos de datos del proyecto antes de volver a intentarlo."
+      "buildFailed": "No se pudo confirmar la creación. Revisa los conjuntos de datos del proyecto antes de volver a intentarlo.",
+      "noSplit": "No se pudieron separar los ejemplos de entrenamiento y evaluación. Aprueba más ejemplos distintos antes de subirlos.",
+      "unexpectedSplit": "El conjunto creado tiene cantidades inesperadas de ejemplos de entrenamiento o evaluación. Revisa la división en el proyecto antes de usarlo."
     },
     "optimize": {
       "title": "Optimizar un modelo",

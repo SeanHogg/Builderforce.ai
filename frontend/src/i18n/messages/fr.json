@@ -69,7 +69,9 @@
       "datasetName": "Nom du jeu de données",
       "build": "Envoyer et créer le jeu de données",
       "built": "Un jeu de données a déjà été créé avec ces exemples approuvés.",
-      "buildFailed": "Création non confirmée. Vérifiez les jeux de données du projet avant de réessayer."
+      "buildFailed": "Création non confirmée. Vérifiez les jeux de données du projet avant de réessayer.",
+      "noSplit": "Impossible de séparer les exemples d’entraînement et d’évaluation. Approuvez d’autres exemples distincts avant l’envoi.",
+      "unexpectedSplit": "Le nombre d’exemples d’entraînement ou d’évaluation du jeu créé est inattendu. Vérifiez la répartition dans le projet avant utilisation."
     },
     "optimize": {
       "title": "Optimiser un modèle",
