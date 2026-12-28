@@ -2,23 +2,47 @@
 
 ## Live planning • 28 December 2026
 
-**Average end-to-end time fell from 11.21 to 7.31 seconds per request (34.8%).** Web accounted for 12.91 of the 15.59 seconds saved across four requests.
+**Web finished 7.1% faster at the median. VSIX’s first token arrived 24% sooner, but its median completion took 92 ms longer.**
 
-| Host | Original runs (s) | Latest runs (s) | Time saved | Total model turns |
+| Host | Original two runs (s) | Before median / max (s) | Latest median / max (s) | Median change |
 | --- | ---: | ---: | ---: | ---: |
-| [VSIX](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049348760) | 9.392, 10.354 | 6.164, 10.907 | 13.5% | 9 → 4 |
-| [Web Canvas](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049335505) | 11.935, 13.145 | 5.168, 7.002 | 51.5% | 8 → 5 |
-| **Four requests combined** | **44.826** | **29.241** | **34.8%** | **17 → 9** |
+| [VSIX](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049348760) | 9.392, 10.354 | [6.788 / 10.481](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52380946028) | 6.880 / 10.313 | +1.4% |
+| [Web Canvas](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049335505) | 11.935, 13.145 | [6.174 / 9.606](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52379935138) | 5.734 / 6.161 | −7.1% |
 
-Each host ran the [same read-only task](../../packages/pipeline-bench/src/suite/plan-only.json) twice on `claude-haiku-5-5`. The [latest live run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52307122341) also saved **15.4%** against the [baseline immediately before the planning changes](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52136241594) of 34.552 seconds. Two observations per host cannot establish a reliable p95.
+Each host ran the [read-only plan](../../packages/pipeline-bench/src/suite/plan-only.json) three times before and [three times after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52381348982) on `claude-haiku-5-5`. Changes compare these two batches. The original two runs are historical context. With three samples, the reported p95 is the maximum.
 
-Batching inspections and trimming unrelated instructions reduced turns. VSIX met the two-turn target twice, yet its slower run took 0.553 s longer than the original slower run. Web took two and three turns.
+| Before → latest | VSIX | Web Canvas |
+| --- | ---: | ---: |
+| First token, median / max (s) | 1.890 / 3.856 → 1.436 / 2.660 | 1.747 / 3.448 → 1.345 / 1.356 |
+| Prompt tokens per turn, median | 9,994 → 3,097 | 5,192 → 4,111 |
+| Model requests, median total (ms) | 6,770 → 6,812 | 6,165 → 5,728 |
+| Tool dispatch, median total (ms) | 31 → 7 | 11 → 3 |
+| Timed tool calls across three runs | 14 → 8 | 16 → 9 |
+| Maximum model turns (target ≤2) | 2 → 4 | 3 → 2 |
 
-**Next tests.** VSIX sent 9.9–10.0k prompt tokens per turn versus Web’s 5.2–5.5k. Time to first token varied from 1.529 to 6.311 s in VSIX and 1.553 to 1.579 s in Web. Test a smaller VSIX tool catalog on the same model and trace the third Web turn. Check that both hosts still inspect the fixture and return a plan without edits.
+Explicit read-only plans now share a smaller prompt and tool menu. A complete inspection leads to synthesis, while failed or truncated results call for narrower checks. Web met the two-turn limit in all three runs. VSIX missed it once. Both hosts produced different answers across repeats.
+
+**Next priority** is the four-turn VSIX run. The live report aggregates calls across repeats, so it cannot identify the exact sequence. New JSON reports include `repeatTimings` with each run’s tool names and steps. Check for redundant searches before changing tool access.
+
+<details>
+<summary>Local changes measured separately • ten runs per host after warmup</summary>
+
+A local server requested the same listing, search and file read, then returned a fixed answer. This isolates request size and local work from inference. Columns show initial request bytes and median elapsed milliseconds.
+
+| Change | VSIX bytes / ms | Web bytes / ms |
+| --- | ---: | ---: |
+| Original | 27,803 / 87 | 14,068 / 13.5 |
+| Compact instructions | 12,608 / 119 | 11,131 / 15 |
+| Focused menu | 7,909 / 89 | 11,131 / 15.5 |
+| Evidence checks and shared classification | 7,911 / 94.5 | 11,133 / 15 |
+
+Total request bytes over two turns fell 70% in VSIX and 20% in Web. Local elapsed time rose on both hosts. The longest VSIX dispatch grew from 70.5 to 80.5 ms at the median.
+
+</details>
 
 ## Competitor check
 
-**The same task finished sooner in Builderforce in this sample.** Codex CLI 0.172.0 (`gpt-6.2-sol`) took **25.409 and 22.061 s** (mean 23.735 s), versus **8.536 s** for VSIX and **6.085 s** for Web. Both Codex runs read the two-file fixture, used four shell calls, identified the missing CLI source and proposed `--verbose` without edits.
+In the [earlier two-run comparison](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52307122341), Codex CLI 0.172.0 (`gpt-6.2-sol`) took **25.409 and 22.061 s** (mean 23.735 s), versus **8.536 s** for VSIX and **6.085 s** for Web. Both Codex runs read the two-file fixture, used four shell calls, identified the missing CLI source and proposed `--verbose` without edits.
 
 These are different models and machines. Codex includes Windows process startup through exit. Builderforce measures a request in an initialized CI host. Two earlier Codex attempts lacked read access and were excluded. Claude Code hit its weekly limit. Aider, Cline and OpenHands lacked a usable model key. A same-model speed ranking remains open.
 
@@ -43,12 +67,12 @@ CPU and peak memory are sampled across each process tree. Background load varied
 
 ## Seven-host replay
 
-Replay uses recorded replies and excludes live inference. The [original](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996744988) and [latest](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52310689047) suites each ran 34 cases five times. Values are medians of case p50 / p95 in milliseconds.
+Replay uses recorded replies and excludes live inference. The [original](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996744988) and [latest](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52382273451) suites each ran 34 cases five times. Values are medians of case p50 / p95 in milliseconds.
 
 | Metric | Original | Latest |
 | --- | ---: | ---: |
-| End-to-end replay | 11.5 / 42 | 9.5 / 29 |
-| Pipeline overhead | 7.5 / 36.5 | 7.5 / 28 |
+| End-to-end replay | 11.5 / 42 | 8.5 / 30 |
+| Pipeline overhead | 7.5 / 36.5 | 6 / 29.5 |
 | Accepted cases | 22/34 | 22/34 |
 | Timing budget breaches | 0 | 0 |
 
@@ -59,13 +83,13 @@ All 136 repeat answers matched. Seven plans, three edits and two delegations sti
 
 | Planning task | Original | Latest |
 | --- | ---: | ---: |
-| VSIX | 31 / 69 | 25 / 35 |
-| Web Canvas | 47 / 95 | 12 / 37 |
-| Cloud | 156 / 223 | 72 / 110 |
-| Browser worker | 12 / 48 | 11 / 40 |
-| Workforce | 14 / 45 | 14 / 38 |
+| VSIX | 31 / 69 | 13 / 31 |
+| Web Canvas | 47 / 95 | 10 / 39 |
+| Cloud | 156 / 223 | 70 / 112 |
+| Browser worker | 12 / 48 | 9 / 40 |
+| Workforce | 14 / 45 | 15 / 37 |
 | On-prem | 21 / 44 | 10 / 25 |
-| Rovr | 11 / 42 | 9 / 36 |
+| Rovr | 11 / 42 | 8 / 38 |
 
 The shared kernel groups the original 16 steps into six phases. Phase timers overlap. Context measures packing alone.
 
@@ -74,7 +98,7 @@ The shared kernel groups the original 16 steps into six phases. Phase timers ove
 | Admit | 1 / 5 | 1 / 5 |
 | Context | 0 / 9 | 0 / 3 |
 | Model turn | 4 / 28 | 4 / 21 |
-| Dispatch | 4 / 47 | 3 / 50 |
+| Dispatch | 4 / 47 | 3 / 32 |
 | Finish check | 0 / 1 | 0 / 1 |
 | Settle | 0 / 2 | 0 / 2 |
 
@@ -82,6 +106,6 @@ The shared kernel groups the original 16 steps into six phases. Phase timers ove
 
 ## Reproduce
 
-Run `pnpm --dir packages/pipeline-bench bench --mode replay` for all seven hosts. For live timing, use the [benchmark workflow](../../.github/workflows/pipeline-bench.yml) with `mode=live`, `surface=vscode,canvas`, `prompt=plan-only`, `model=claude-haiku-5-5` and `runs=2`.
+Run `pnpm --dir packages/pipeline-bench bench --mode replay` for all seven hosts. For live timing, use the [benchmark workflow](../../.github/workflows/pipeline-bench.yml) with `mode=live`, `surface=vscode,canvas`, `prompt=plan-only`, `model=claude-haiku-5-5` and `runs=3`.
 
 In VSIX or Web, use `/improve <scope>` to inspect the code with deterministic tools, benchmark one change at a time and verify equivalent results. Repeat the same workload and compare latency, memory and output before committing.
