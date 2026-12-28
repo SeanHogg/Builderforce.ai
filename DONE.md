@@ -1,3 +1,7 @@
+## 2026-12-28  Independent fallback for guest Brain requests
+
+Guest routing now checks configured providers and cooldowns before selecting a second free tool-capable endpoint. It prefers a different provider when available and keeps the same two-attempt budget. The Cerebras catalog records tool support for both configured models. Regression coverage includes a missing provider key and an individually cooled alternative.
+
 ## 2026-12-28  Bundle notices for shared repository rules
 
 Agent Tools now bundles scripts owned by the repository root. The notice collector matches that root notice against the ported files as before and avoids counting the repository a second time as an unlicensed dependency. A regression covers a shared script, an external dependency and a ported file in the same bundle.

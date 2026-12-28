@@ -18,7 +18,7 @@ import type { ProxyRuntime } from './proxyConfig';
 import type { ChatCompletionRequest } from './proxyTypes';
 import type { CompleteOptions } from './proxyCompletion';
 import { routingRandom } from '@builderforce/learned-routing';
-import { guestModelOrder } from '../guest/guestModelOrder';
+import { diversifyGuestRoute, guestPool } from '../guest/guestModelOrder';
 
 /**
  * Rewrite a superseded pin to its live successor BEFORE anything reads it. `body.model` is
@@ -66,10 +66,11 @@ export async function planRoute(
   opts?: CompleteOptions,
 ): Promise<RoutePlan> {
   const { seed: ordered, seedHead, cooled, ownTenantModels } = await composeCompletionSeed(rt, body, callerModel, opts);
-  const seed = opts?.guestTurn && !seedHead.length
-    ? guestModelOrder(ordered, body, rt.cfg.random ?? routingRandom)
-    : ordered;
-  const [cooledSet, cooledVendors] = await loadSeedCooldowns(rt, seed);
+  const guest = opts?.guestTurn && !seedHead.length
+    ? guestPool(ordered, body, rt.cfg.random ?? routingRandom, rt.funding.vendorEnv())
+    : undefined;
+  const [cooledSet, cooledVendors] = await loadSeedCooldowns(rt, guest?.seed ?? ordered);
+  const seed = guest ? diversifyGuestRoute(guest.seed, guest.readyCount, cooledSet, cooledVendors) : ordered;
   // Pinned hint bypasses vendor-level cooldown so a caller-explicit paid model gets tried
   // even when the same vendor's free key has 429'd into vendor cooldown; per-model cooldown
   // still applies. The seed's head (pin OR strongest connected flagship) is the cascade HEAD

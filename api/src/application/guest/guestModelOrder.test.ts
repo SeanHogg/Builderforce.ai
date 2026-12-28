@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FREE_ATTEMPT_BUDGET, FREE_MODEL_POOL } from '../llm/modelPool';
-import { catalogEntry } from '../llm/vendors';
-import { guestModelOrder } from './guestModelOrder';
+import { catalogEntry, vendorForModel } from '../llm/vendors';
+import { diversifyGuestRoute, guestModelOrder } from './guestModelOrder';
 import { guestProxy } from './guestProxy';
 
 const request = {
@@ -11,6 +11,28 @@ const request = {
 };
 
 describe('guest model routing', () => {
+  it('regression: an individually cooled alternate leaves room for a healthy sibling on that provider', () => {
+    const ids = (vendor: string) => FREE_MODEL_POOL.filter(id => vendorForModel(id) === vendor).slice(0, 2);
+    const [first, second] = ids('openrouter');
+    const [cold, healthy] = ids('cerebras');
+    const seed = [first!, second!, cold!, healthy!];
+    const route = diversifyGuestRoute(seed, seed.length, new Set([`cerebras/${cold}`]), new Set());
+    expect(route.slice(0, 2)).toEqual([first, healthy]);
+    expect(new Set(route)).toEqual(new Set(seed));
+  });
+
+  it('regression: a shared provider rate limit has an independent tool-capable fallback only when configured', async () => {
+    const env = { OPENROUTER_API_KEY: 'fixture' };
+    const route = (keys: typeof env & { CEREBRAS_API_KEY?: string }) =>
+      guestProxy(keys).previewRoute(request, { guestTurn: true });
+    const single = await route(env);
+    expect(single.map(vendorForModel)).toEqual(['openrouter', 'openrouter']);
+    const independent = await route({ ...env, CEREBRAS_API_KEY: 'fixture' });
+    expect(independent).toHaveLength(FREE_ATTEMPT_BUDGET);
+    expect(new Set(independent.map(vendorForModel))).toEqual(new Set(['openrouter', 'cerebras']));
+    for (const id of independent) expect(catalogEntry(id)?.capabilities).toContain('tools');
+  });
+
   it('regression: different turns can use more than the first pair without expanding the attempt budget', async () => {
     const first = guestModelOrder(FREE_MODEL_POOL, request, () => 0);
     const next = guestModelOrder(FREE_MODEL_POOL, request, () => 0.99);
