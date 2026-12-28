@@ -24,7 +24,7 @@ Three fresh processes evaluate up to 50 held-out rows with greedy generation cap
 
 ## 4. Decide and repeat
 
-Refresh the project and select the completed run. Compare ROUGE-L, load time, peak memory, median response time and tokens per second. Inspect the training, holdout and adapter file-list hashes under **Decision**. Save the comparison with your experiment notes. If telemetry is unavailable, import the notebook's `optimization.json` from the run step. File imports are unverified and have no registration effect.
+Refresh the project and select the completed run. Compare ROUGE-L, load time, peak memory, median response time and tokens per second. Inspect the training, holdout and adapter file-list hashes under **Decision**. Save the comparison with your experiment notes. If the completed run’s report is missing from the timeline, import its saved `optimization.json` from the run step. File imports are unverified and have no registration effect.
 
 The generated notebook marks its adapter for comparison during upload. Registration requires a matching scored evaluation, at least 30 held-out rows, higher ROUGE-L than both controls and no regression in the four resource measurements. A failing result keeps that artifact out of promotion. Start a new run for a revised candidate. Older notebooks and ordinary uploads without the marker keep their existing behavior. The server checks data and artifact bindings. Client-reported timings and outputs still require independent verification.
 
