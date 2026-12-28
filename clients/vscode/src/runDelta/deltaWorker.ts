@@ -6,13 +6,20 @@
 
 import { parentPort } from "node:worker_threads";
 import { isOverBudget, postBounded } from "../workers/boundedTransfer";
-import { RUN_DELTA_ARRAYS, RUN_DELTA_OVER_BUDGET, type DeltaWorkerReply } from "./deltaWorkerProtocol";
+import { RUN_DELTA_ARRAYS, RUN_DELTA_OVER_BUDGET, SCAN_ARRAYS, type DeltaWorkerReply } from "./deltaWorkerProtocol";
+import { scanPrepared, type PreparedScan } from "@builderforce/agent-tools/prefetch";
 import { computePrepared, type PreparedDelta } from "./preparedPorts";
 import { messageOf } from "../shared/messageOf";
 
 const send = (reply: DeltaWorkerReply): void => parentPort?.postMessage(reply);
 
-parentPort?.once("message", (prepared: PreparedDelta) => {
+parentPort?.once("message", (prepared: PreparedDelta | PreparedScan) => {
+  if ("scope" in prepared) {
+    void scanPrepared(prepared).then(report => {
+      send({ type: "scan", report: postBounded(send, report, SCAN_ARRAYS) });
+    }).catch(error => send({ type: "error", error: messageOf(error) }));
+    return;
+  }
   computePrepared(prepared).then(
     (delta) => {
       try {

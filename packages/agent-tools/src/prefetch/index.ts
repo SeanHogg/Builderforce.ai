@@ -11,6 +11,7 @@
 
 import { scanRunner } from './scan.js';
 export { SCAN_ROW, scanRunner, runScanAction } from './scan.js';
+export { scanPrepared, type PreparedScan } from '../scan/tool.js';
 import { typecheckWithTsc, depsAudit, lintCheck, secretsScan, testsRelated } from './checkExecutors.js';
 import { codePackExecutors } from './codePackExecutors.js';
 import type { PrefetchExecHost, PrefetchRunner } from './contract.js';

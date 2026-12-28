@@ -6,6 +6,10 @@
 
 import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import type { TransferPart } from "../workers/boundedTransfer";
+import type { scanPrepared } from "@builderforce/agent-tools/prefetch";
+
+export type ScanReport = Awaited<ReturnType<typeof scanPrepared>>;
+export const SCAN_ARRAYS = ["findings", "syntaxErrors"] as const;
 
 /** The stable code of a delta over the transfer budget. */
 export const RUN_DELTA_OVER_BUDGET = "run_delta_result_over_budget";
@@ -18,5 +22,6 @@ export const RUN_DELTA_ARRAYS = [
 
 export type DeltaWorkerReply =
   | TransferPart
+  | { type: "scan"; report: ScanReport }
   | { type: "ok"; delta: RunDelta }
   | { type: "error"; error: string; code?: string };

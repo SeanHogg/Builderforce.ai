@@ -1,7 +1,7 @@
 /**
  * The replicated store's full reads, measured by the ONE cost meter (`heapCost.ts`, AE-G077): `facts(scope)` and `relations(scope)`
  * pull a whole scope's rows (from the local snapshot, or read through from the platform), which is where whole-repository data
- * lands on the host's heap. Extract writes share a host time budget. Methods stay bound to the real store, so the store's own state
+ * lands on the host's heap. Extract reads and writes share a host time budget. Methods stay bound to the real store, so the store's own state
  * (private fields, the optional cache and re-check channel) is never seen through the wrapper.
  */
 
@@ -20,7 +20,7 @@ export function measuredStore<S extends KnowledgeStore>(store: S, deps?: HeapCos
       const bound = (value as (...args: unknown[]) => unknown).bind(target);
       // A scan can commit thousands of cached, same-hash extracts without waiting for I/O.
       // Start each write in caller order and give input a turn after the completed mutation.
-      if (prop === "putExtracted") return async (...args: unknown[]) => {
+      if (prop === "putExtracted" || prop === "getExtracted") return async (...args: unknown[]) => {
         const result = await bound(...args);
         await pause();
         return result;

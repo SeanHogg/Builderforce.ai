@@ -11,7 +11,21 @@ const strings = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 
 
 const safe = (path: string) => !/[\\:\0\r\n]/.test(path) && !path.split('/').some(p => !p || p === '.' || p === '..');
 
-export async function scanWorkspace(args: Record<string, unknown>, repo: ScanSource | undefined, signal?: AbortSignal): Promise<ToolResult> {
+export interface PreparedScan {
+  texts: ReadonlyMap<string, string>;
+  scope: 'repo' | 'product';
+  rules?: string[];
+}
+
+/** Keep the same result limit on both sides of a host's worker boundary. */
+export async function scanPrepared({ texts, scope, rules }: PreparedScan, signal?: AbortSignal) {
+  const { scanTexts } = await import('./engine.js');
+  const syntaxErrors = new Set<string>();
+  const findings = await scanTexts(texts, scope, rules, signal, syntaxErrors);
+  return { total: findings.length, findings: findings.slice(0, 100), syntaxErrors: [...syntaxErrors] };
+}
+
+export async function scanWorkspace(args: Record<string, unknown>, repo: ScanSource | undefined, signal?: AbortSignal, compute = scanPrepared): Promise<ToolResult> {
   const { scope = 'repo', rules, paths } = args;
   if (!repo) return invalid('Workspace read capability unavailable');
   if (Object.keys(args).some(k => !['scope', 'rules', 'paths'].includes(k)) ||
@@ -19,7 +33,7 @@ export async function scanWorkspace(args: Record<string, unknown>, repo: ScanSou
       (paths !== undefined && (!strings(paths) || !paths.every(safe)))) return invalid('Invalid scan scope, rules or paths');
   try {
     signal?.throwIfAborted();
-    const { availableRules, scanTexts } = await import('./engine.js');
+    const { availableRules } = await import('./engine.js');
     const known = availableRules(scope);
     if (rules?.some(id => !known.has(id))) return invalid('Unknown rule for this scope');
     const listing = await repo.listFiles(undefined, undefined, { unbounded: true });
@@ -41,12 +55,11 @@ export async function scanWorkspace(args: Record<string, unknown>, repo: ScanSou
       size += text.length;
       texts.set(path, text);
     }
-    const syntaxErrors = new Set<string>();
-    const findings = await scanTexts(texts, scope, rules, signal, syntaxErrors);
+    const { total, findings, syntaxErrors } = await compute({ texts, scope, ...(rules ? { rules } : {}) }, signal);
     const remaining = candidates.length - texts.size - skipped;
-    return { data: { ok: true, scope, scanned: texts.size, skipped, remaining, total: findings.length,
-      ...(syntaxErrors.size ? { syntaxErrors: [...syntaxErrors] } : {}),
-      truncated: syntaxErrors.size > 0 || !!listing.truncated || remaining > 0 || findings.length > 100, findings: findings.slice(0, 100) } };
+    return { data: { ok: true, scope, scanned: texts.size, skipped, remaining, total,
+      ...(syntaxErrors.length ? { syntaxErrors } : {}),
+      truncated: syntaxErrors.length > 0 || !!listing.truncated || remaining > 0 || total > findings.length, findings } };
   } catch {
     signal?.throwIfAborted();
     return invalid('Workspace scan failed');

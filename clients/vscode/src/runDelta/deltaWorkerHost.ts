@@ -11,7 +11,8 @@ import * as path from "node:path";
 import { Worker } from "node:worker_threads";
 import type { RunDelta } from "@builderforce/agent-tools/run-delta";
 import { assembleBounded, PartsReceiver } from "../workers/boundedTransfer";
-import { RUN_DELTA_ARRAYS, type DeltaWorkerReply } from "./deltaWorkerProtocol";
+import { RUN_DELTA_ARRAYS, SCAN_ARRAYS, type DeltaWorkerReply, type ScanReport } from "./deltaWorkerProtocol";
+import { scanPrepared, type PreparedScan } from "@builderforce/agent-tools/prefetch";
 import { computePrepared, type PreparedDelta } from "./preparedPorts";
 
 /** The bundle entry esbuild writes beside `out/extension.js`. */
@@ -26,27 +27,51 @@ const workerFile = (): string | undefined => {
 export function computeInWorker(prepared: PreparedDelta, signal?: AbortSignal): Promise<RunDelta> {
   const file = workerFile();
   if (!file) return computePrepared(prepared);
-  return new Promise<RunDelta>((resolve, reject) => {
+  return runPrepared(file, prepared, signal, (reply, parts) => {
+    if (reply.type === "ok") return assembleBounded(reply.delta, parts, RUN_DELTA_ARRAYS);
+    throw new Error("run_delta_worker_reply:" + reply.type);
+  });
+}
+
+export const scanInWorker: typeof scanPrepared = (prepared, signal) => {
+  const file = workerFile();
+  if (!file) return scanPrepared(prepared, signal);
+  return runPrepared<ScanReport>(file, prepared, signal, (reply, parts) => {
+    if (reply.type === "scan") return assembleBounded(reply.report, parts, SCAN_ARRAYS);
+    throw new Error("scan_worker_reply:" + reply.type);
+  });
+};
+
+function runPrepared<T>(file: string, prepared: PreparedDelta | PreparedScan, signal: AbortSignal | undefined,
+  receive: (reply: DeltaWorkerReply, parts: PartsReceiver) => T): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
     if (signal?.aborted) return reject(new Error("run_delta_aborted"));
     const worker = new Worker(file);
-    const stop = (): void => { void worker.terminate(); };
-    const onAbort = (): void => { stop(); reject(new Error("run_delta_aborted")); };
+    let finished = false;
+    const onAbort = (): void => { done(); reject(new Error("run_delta_aborted")); };
+    const done = (): void => {
+      finished = true;
+      signal?.removeEventListener("abort", onAbort);
+      void worker.terminate();
+    };
     signal?.addEventListener("abort", onAbort, { once: true });
-    const done = (): void => { signal?.removeEventListener("abort", onAbort); stop(); };
-    // The delta's large arrays arrive as bounded parts first (`deltaWorkerProtocol.ts`), then `ok` completes it.
+    // A scan and a delta both send bounded parts before their final result.
     const parts = new PartsReceiver();
     const onMessage = (reply: DeltaWorkerReply): void => {
-      if (parts.accept(reply)) return;
+      if (finished || parts.accept(reply)) return;
       worker.off("message", onMessage);
       done();
-      if (reply.type === "ok") resolve(assembleBounded(reply.delta, parts, RUN_DELTA_ARRAYS));
-      else if (reply.type === "error") reject(Object.assign(new Error(reply.error), reply.code ? { code: reply.code } : {}));
-      else reject(new Error(`run_delta_worker_reply:${(reply as { type?: string }).type ?? "unknown"}`));
-      parts.clear();
+      try {
+        if (reply.type === "error") throw Object.assign(new Error(reply.error), reply.code ? { code: reply.code } : {});
+        resolve(receive(reply, parts));
+      } catch (error) { reject(error); } finally { parts.clear(); }
     };
     worker.on("message", onMessage);
-    worker.once("error", (error) => { done(); reject(error); });
-    worker.once("exit", (code) => { if (code !== 0) reject(new Error(`run_delta_worker_exit:${code}`)); });
-    worker.postMessage(prepared);
+    worker.once("error", (error) => { if (!finished) { done(); reject(error); } });
+    worker.once("exit", (code) => {
+      signal?.removeEventListener("abort", onAbort);
+      if (!finished) reject(new Error(`run_delta_worker_exit:${code}`));
+    });
+    try { worker.postMessage(prepared); } catch (error) { done(); reject(error); }
   });
 }

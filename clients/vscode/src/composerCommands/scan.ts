@@ -1,4 +1,5 @@
 import { runScanAction } from "@builderforce/agent-tools/prefetch";
+import { scanInWorker } from "../runDelta/deltaWorkerHost";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -79,7 +80,7 @@ export function scanExecutor(secrets: vscode.SecretStorage, port: ComposerWorksp
     try {
       const lines: string[] = [];
       if (!fix) {
-        const result = await runScanAction(args, buildLocalCapabilityProvider(root).repoRead, context?.signal);
+        const result = await runScanAction(args, buildLocalCapabilityProvider(root).repoRead, context?.signal, scanInWorker);
         if (Object.keys(args).length || !result.data?.ok) {
           return { kind: "text", tone: result.data?.ok ? "info" : "error", lines: result.text.split("\n") };
         }

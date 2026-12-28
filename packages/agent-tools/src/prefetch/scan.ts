@@ -7,8 +7,8 @@ export const SCAN_ROW: PrefetchRow = {
   examples: ['scan the workspace for code quality issues'], budgetMs: 120_000, labelKey: 'prefetch.action.scan',
 };
 
-export async function runScanAction(args: Record<string, unknown>, repo: ScanSource | undefined, signal?: AbortSignal): Promise<PrefetchOutput> {
-  const { data } = await scanWorkspace(args, repo, signal);
+export async function runScanAction(args: Record<string, unknown>, repo: ScanSource | undefined, signal?: AbortSignal, compute?: Parameters<typeof scanWorkspace>[3]): Promise<PrefetchOutput> {
+  const { data } = await scanWorkspace(args, repo, signal, compute);
   const rows = data.findings as import('../scan/engine.js').Finding[] | undefined;
   const text = rows ? [JSON.stringify({ scanned: data.scanned, skipped: data.skipped, total: data.total, truncated: data.truncated }),
     ...rows.map(f => f.file + ':' + f.line + ' ' + f.ruleId + ' ' + f.message)].join('\n') : String(data.error);
