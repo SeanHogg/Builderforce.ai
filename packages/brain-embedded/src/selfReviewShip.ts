@@ -10,7 +10,7 @@
  * uncommitted on disk.
  *
  * WHAT the run does with finished work is the run's SHIP POLICY (PRD 48,
- * `@builderforce/run-guards` `shipPolicy.ts`): the directive (`shipDirective`) and the
+ * `@builderforce/agent-tools/run-guards` `shipPolicy.ts`): the directive (`shipDirective`) and the
  * re-prompt (`shipNudge`) both live there, beside the publish matcher, so the prose and the
  * tool gate cannot disagree. This module keeps only the loop's own facts: did the run try to
  * publish ({@link attemptedPublish}), and is the turn ending with a change the policy says
@@ -28,7 +28,7 @@
  */
 
 import { asksForChange, type RequestContext } from '@builderforce/agent-stall';
-import { publishVerbOf, shipNudge, type ShipPolicy, type ShipReviewer } from '@builderforce/run-guards';
+import { publishVerbOf, shipNudge, type ShipPolicy, type ShipReviewer } from '@builderforce/agent-tools/run-guards';
 import type { BrainTraceEvent } from './brainTriage';
 import { canShipHere } from './localWorkspaceTools';
 import type { BrainRunRequest } from './runStore/runTypes';

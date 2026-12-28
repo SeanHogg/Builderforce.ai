@@ -5,7 +5,7 @@
  * that throws fails CLOSED with a refusing verdict.
  */
 import { describe, expect, it } from 'vitest';
-import { createEvidenceLedger, type CheckRecord } from '@builderforce/run-guards';
+import { createEvidenceLedger, type CheckRecord } from '@builderforce/agent-tools/run-guards';
 import { outgoingEvidenceVerdict } from './shipGates';
 import type { BrainRunContext } from './brainRunContext';
 import type { GitPort, VerifierPort } from './runTypes';

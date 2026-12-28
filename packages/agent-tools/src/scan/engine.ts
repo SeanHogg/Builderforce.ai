@@ -1,4 +1,4 @@
-import { SCAN_PROFILES, scanText, type ScanProfileId } from '@builderforce/code-shield';
+import { SCAN_PROFILES, scanText, type ScanProfileId } from '../code-shield/index.js';
 import type { DeltaFinding, DeltaPorts, DeltaRule, SideFacts } from '../run-delta/contract.js';
 import { DELTA_ANALYSIS_ROWS, defaultDimensionRegistry } from '../run-delta/registry/dimensions.js';
 import { staticFileDelta } from '../run-delta/staticSession.js';

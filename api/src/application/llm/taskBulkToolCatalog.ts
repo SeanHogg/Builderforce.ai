@@ -1,3 +1,4 @@
+import { taskBulkToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The ticket LIST + BULK ARCHIVE tools — `tasks.list`, `tasks.archive_many`,
  * `tasks.archive_where` — spread into `builtinMcpService`'s `CATALOG`.
@@ -155,7 +156,7 @@ const FILTER_SUMMARY = 'projectId, status, scope, parentTaskId, topLevelOnly, ti
 
 export const TASK_BULK_TOOLS: BuiltinTool[] = [
   {
-    tool: 'tasks.list', mutates: false,
+    ...definitions['tasks.list'],
     description: 'List tasks as a COMPACT projection (id/key/title/status/priority/type/parent/assignee/points/dueDate/archived + a short description snippet + progress). scope picks which tickets: "open" (default — work still owed), "closed" (done, cancelled or archived — a cancelled ticket counts as done and reads 100%), or "all". Every filter runs in the database: ' + FILTER_SUMMARY + ' — narrow with them instead of paging the whole board. Capped by limit (default 50, max 200). Tickets are ordered by id; PAGE with `offset` (the result carries `nextOffset` while truncated — repeat until it is absent). Pass fields:"slim" for a bulk read (no progress breakdown, 300-char description snippet), or fields:"index" to survey many tickets at once (one `id|status|type|parent|title` line each in a `lines` string and nothing else; up to 300 per page). The result is { tasks, total, returned, offset, truncated, nextOffset?, scope } (index mode returns { format, total, returned, offset, truncated, nextOffset?, scope, lines }). For COUNTS call ' + advertisedName('tasks.census') + ' once instead of listing or guessing statuses. Use ' + advertisedName('tasks.get') + ' for one task\'s full detail; to archive many tickets at once use ' + advertisedName('tasks.archive_where') + ' (by filter) or ' + advertisedName('tasks.archive_many') + ' (by ids); ' + advertisedName('tasks.delete') + ' is permanent.',
     parameters: obj({ ...TASK_LIST_FILTER_PROPERTIES, limit: N, offset: N, fields: { type: 'string', enum: ['compact', 'slim', 'index'] } }),
     run: async (ctx, a) => {
@@ -192,7 +193,7 @@ export const TASK_BULK_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'tasks.archive_many', mutates: true,
+    ...definitions['tasks.archive_many'],
     description: `Archive (or restore with archived:false) MANY tasks in one call — up to ${ARCHIVE_MANY_MAX_IDS} ids, written in ONE statement. Archiving is recoverable and is the way to clear backlog noise (fan-out copies, duplicates, stale records). When the tickets share a trait (a title prefix, a parent, fan-out copies) use tasks.archive_where instead of collecting ids. Ids outside this workspace, unknown, or security tickets you are not cleared for are reported in \`failed\` and do not abort the rest. Returns { archived|restored:[ids], failed:[{id,error}], count }.`,
     parameters: obj({ ids: { type: 'array', items: N }, archived: B }, ['ids']),
     run: async (ctx, a) => {
@@ -225,7 +226,7 @@ export const TASK_BULK_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'tasks.archive_where', mutates: true,
+    ...definitions['tasks.archive_where'],
     description: `Archive (or restore with archived:false) every ticket matching a FILTER, in one statement — the way to clear fan-out copies, a duplicate batch, or stale tickets without listing ids. filter takes ${FILTER_SUMMARY}; it must name at least one SELECTIVE field (${SELECTIVE_FILTER_FIELDS.join(', ')}), and a write that would hit every ticket in the workspace is refused. dryRun defaults to TRUE: it returns { dryRun:true, count, matched, sample } (sample = up to ${ARCHIVE_WHERE_SAMPLE} \`id|status|type|parent|title\` lines) and changes nothing — check the sample, then repeat with dryRun:false, which returns { archived|restored: count, ids }. Only tickets whose state would change are touched; at most limit per call (default ${ARCHIVE_WHERE_DEFAULT_LIMIT}, max ${ARCHIVE_WHERE_MAX_LIMIT}; \`remaining\` reports what is left — call again). Security tickets you are not cleared for are never matched.`,
     parameters: obj({
       filter: obj({ ...TASK_LIST_FILTER_PROPERTIES }),

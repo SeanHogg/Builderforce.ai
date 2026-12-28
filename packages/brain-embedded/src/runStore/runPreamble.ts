@@ -14,13 +14,13 @@ import { memoryReplayable } from '@builderforce/agent-stall';
 import type { CompletionMetadata } from '../streamChatCompletion';
 import { normalizeChatMode } from '../chatMode';
 import { routingQueryForTurn } from '../turnOptimization';
-import { createEvidenceLedger } from '@builderforce/run-guards';
+import { createEvidenceLedger } from '@builderforce/agent-tools/run-guards';
 import { previousReplyText } from '../restatedReply';
 import { ReadCoverage } from '../readCoverage';
 import { CacheServedStreak } from '@builderforce/agent-run';
 import { captureRequest, readRequest } from './requestReading';
 import { RunKnowledgeRecorder, type RunKnowledgeLog } from '@builderforce/agent-tools';
-import { FailureTally, WriteLedger } from '@builderforce/run-guards';
+import { FailureTally, WriteLedger } from '@builderforce/agent-tools/run-guards';
 import { PlaceholderLedger } from '../completionGuard';
 import { HISTORY_TOKEN_BUDGET } from '@seanhogg/builderforce-memory/working';
 import { recordTranscriptAnchors } from './runFoldMarker';
@@ -322,14 +322,14 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
     // What the run did and read, restated in front of every turn (its `brief()`) —
     // the host's recorder when it keeps one, so the ledger and its code map agree.
     knowledge: recorderFor(userRequest, req.knowledge),
-    // What this run has already FAILED at (see `FailureTally` in `@builderforce/run-guards`). The read guards
+    // What this run has already FAILED at (see `FailureTally` in `@builderforce/agent-tools/run-guards`). The read guards
     // above deliberately record only SUCCESSES, so an identical failing call — the same
     // `git_status` answered with the same remedy three times, the same platform read
     // answered 502 twice — got no pushback at all and could repeat until the budget was
     // gone. The first retry stays free; from the second the model reads the count and the
     // error it already has, and the moves that remain.
     failures: new FailureTally(),
-    // What this run has already WRITTEN (see `WriteLedger` in `@builderforce/run-guards`): the third circling shape —
+    // What this run has already WRITTEN (see `WriteLedger` in `@builderforce/agent-tools/run-guards`): the third circling shape —
     // a successful full-content write sent again byte for byte, because an error from
     // before it was still on screen. Replaying it cannot change the file, so it is answered
     // without running.

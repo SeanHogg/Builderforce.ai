@@ -5,7 +5,7 @@
  * public verify endpoint; the audio itself never leaves the device.
  */
 
-import { sha256Hex } from '@builderforce/code-shield/sha256';
+import { sha256Hex } from '@builderforce/agent-tools/code-shield/sha256';
 import { decodeWav, detectWatermark, wavPcm16DataBytes } from '@builderforce/voice-provenance';
 import { ApiRequestError, apiRequest } from './apiClient';
 import type { VoiceTrust } from './voiceTrust';

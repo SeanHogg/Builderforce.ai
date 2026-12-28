@@ -1,6 +1,6 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import * as vscode from "vscode";
-import { createWorkspaceMcpTools, WORKSPACE_MCP_INFO } from "@builderforce/workspace-mcp";
+import { createWorkspaceMcpTools, WORKSPACE_MCP_INFO } from "@builderforce/agent-tools/workspace-mcp";
 import type { EntityDestination } from "@builderforce/local-first";
 import { hostLog } from "../host/hostLog";
 import { editorSessionDelta } from "../runDelta/editorSessionDelta";

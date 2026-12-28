@@ -10,7 +10,7 @@
  * Pure over the run's own record: the settled flag, the snapshot error, the final
  * model reply, the real changed files, and the run's trace (for the failed-check
  * look-back). The stall / permission-menu predicates are the shared ones from
- * `@builderforce/agent-stall` and the progress wording from `@builderforce/run-guards` —
+ * `@builderforce/agent-stall` and the progress wording from `@builderforce/agent-tools/run-guards` —
  * this module invents no new text-detection family of its own.
  */
 
@@ -20,7 +20,7 @@ import {
   type StallShape,
 } from "@builderforce/agent-stall";
 import { parseSubagentReport, serializeAskUser } from "@builderforce/agent-loop";
-import { claimsReady } from "@builderforce/run-guards";
+import { claimsReady } from "@builderforce/agent-tools/run-guards";
 import { toPosixPath } from "@builderforce/code/walk";
 
 /** One row of the run trace, as the host's `getRunTrace` exposes it. */

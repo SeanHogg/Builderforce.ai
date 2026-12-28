@@ -18,7 +18,7 @@ import type { CheckRecord } from "./types";
 import type { Argv } from "./execRunner";
 import type { VerifyShellLike } from "./typecheck";
 import { parsePackageScripts } from "@builderforce/agent-run";
-import { commandRecord, DID_NOT_FINISH } from "@builderforce/run-guards";
+import { commandRecord, DID_NOT_FINISH } from "@builderforce/agent-tools/run-guards";
 import { toPosixPath } from "@builderforce/code/walk";
 
 /** The file operations the tier needs — the real fs, or an in-memory fake in tests. */

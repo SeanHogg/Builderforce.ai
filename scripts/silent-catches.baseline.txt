@@ -475,7 +475,6 @@
 ["guard","literal-promise-catch","api/src/application/kernel/kvCounter.ts",20]
 ["guard","literal-promise-catch","api/src/application/kernel/platformVocabulary.ts",140]
 ["guard","literal-promise-catch","api/src/application/kernel/platformVocabulary.ts",141]
-["guard","literal-promise-catch","api/src/application/llm/builtin/chatsTools.ts",189]
 ["guard","literal-promise-catch","api/src/application/llm/evermindAnalyzer.ts",240]
 ["guard","literal-promise-catch","api/src/application/llm/localCredential.ts",122]
 ["guard","literal-promise-catch","api/src/application/llm/mcp/mcpOAuth.ts",135]

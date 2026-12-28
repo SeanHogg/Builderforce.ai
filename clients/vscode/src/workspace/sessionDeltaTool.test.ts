@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { analyzeCodebaseTool, type CapabilityProvider } from "@builderforce/agent-tools";
 import { advertiseName } from "@seanhogg/builderforce-mcp";
-import { createWorkspaceMcpTools, SESSION_DELTA_DESCRIPTION, validateSessionDeltaArgs } from "@builderforce/workspace-mcp";
+import { createWorkspaceMcpTools, SESSION_DELTA_DESCRIPTION, validateSessionDeltaArgs } from "@builderforce/agent-tools/workspace-mcp";
 
 // `scopedTool` wraps the host's `repoRead` (it throws without one): a minimal stub, none of these tools read files.
 const repoRead = { listFiles: async () => [], readFile: async () => "", searchCode: async () => [] };

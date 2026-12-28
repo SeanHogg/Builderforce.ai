@@ -7,7 +7,7 @@
  */
 
 import { isProgressBookkeeping } from "@builderforce/agent-tools";
-import { ProgressDetector, progressSteerNote, progressTraceStep, type ProgressAction } from "@builderforce/run-guards";
+import { ProgressDetector, progressSteerNote, progressTraceStep, type ProgressAction } from "@builderforce/agent-tools/run-guards";
 import type { DifficultyFeatures } from "@builderforce/difficulty-router";
 import type { TierLadder } from "@builderforce/run-policy";
 import type { LoopGuardState, RunState, TurnEditsState } from "../../contract.js";

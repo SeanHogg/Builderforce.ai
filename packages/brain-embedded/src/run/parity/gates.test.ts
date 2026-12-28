@@ -4,7 +4,7 @@
  * never produced, so it is judged here on what the gates must do.
  */
 import { describe, expect, it } from 'vitest';
-import { createEvidenceLedger } from '@builderforce/run-guards';
+import { createEvidenceLedger } from '@builderforce/agent-tools/run-guards';
 import { runScenario } from './harness';
 import { gates, assertGates } from './scenarios/gates';
 import { makeCell } from '../../runStore/runCell';

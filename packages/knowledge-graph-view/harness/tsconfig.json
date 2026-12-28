@@ -31,7 +31,7 @@
       "vitest": ["../../../frontend/node_modules/vitest"],
       "@builderforce/knowledge-client/settledThrottle": ["../../knowledge-client/src/settledThrottle.ts"],
       "@builderforce/agent-tools/run-delta": ["../../agent-tools/src/run-delta/index.ts"],
-      "@builderforce/code-shield": ["../../code-shield/src/index.ts"],
+      "@builderforce/agent-tools/code-shield": ["../../agent-tools/src/code-shield/index.ts"],
       "@builderforce/sarif": ["../../sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../../asset-limits/src/index.ts"],
       "@builderforce/format-bytes": ["../../format-bytes/src/index.ts"],

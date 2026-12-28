@@ -1,3 +1,4 @@
+import { chatsTools as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * chats built-in tools — the `chats` slice of the platform CATALOG, extracted verbatim from
  * `builtinMcpService.ts` (order preserved; the composer spreads it in place).
@@ -33,21 +34,17 @@ export const CHATS_TOOLS: BuiltinTool[] = [
   // the old orphaned Brain-only table, dropped in 0272). Scoped by tenant +
   // origin, and by user when the caller is a real user (gateway keys are
   // tenant-wide). summarize SKIPPED (needs an LLM call, not a table op). ----
-  { tool: 'brain.list', mutates: false, description: 'List Brain chats, optionally filtered by project.', parameters: obj({ projectId: N, limit: N }), run: async (ctx, a) => { const conds = [eq(brainChats.tenantId, ctx.tenantId), eq(brainChats.origin, 'brainstorm'), eq(brainChats.isArchived, false)]; if (ctx.userId) conds.push(eq(brainChats.userId, ctx.userId)); if (a.projectId != null) conds.push(eq(brainChats.projectId, idArg(a.projectId, 'projectId'))); return ctx.db.select().from(brainChats).where(and(...conds)).orderBy(desc(brainChats.updatedAt)).limit(a.limit != null ? num(a.limit) : 100); } },
-  { tool: 'brain.get', mutates: false, description: 'Get a Brain chat by id.', parameters: obj({ id: N }, ['id']), run: async (ctx, a) => { const conds = [eq(brainChats.id, idArg(a.id, 'id')), eq(brainChats.tenantId, ctx.tenantId), eq(brainChats.origin, 'brainstorm')]; if (ctx.userId) conds.push(eq(brainChats.userId, ctx.userId)); return (await ctx.db.select().from(brainChats).where(and(...conds)).limit(1))[0] ?? null; } },
+  { ...definitions['brain.list'], run: async (ctx, a) => { const conds = [eq(brainChats.tenantId, ctx.tenantId), eq(brainChats.origin, 'brainstorm'), eq(brainChats.isArchived, false)]; if (ctx.userId) conds.push(eq(brainChats.userId, ctx.userId)); if (a.projectId != null) conds.push(eq(brainChats.projectId, idArg(a.projectId, 'projectId'))); return ctx.db.select().from(brainChats).where(and(...conds)).orderBy(desc(brainChats.updatedAt)).limit(a.limit != null ? num(a.limit) : 100); } },
+  { ...definitions['brain.get'], run: async (ctx, a) => { const conds = [eq(brainChats.id, idArg(a.id, 'id')), eq(brainChats.tenantId, ctx.tenantId), eq(brainChats.origin, 'brainstorm')]; if (ctx.userId) conds.push(eq(brainChats.userId, ctx.userId)); return (await ctx.db.select().from(brainChats).where(and(...conds)).limit(1))[0] ?? null; } },
   segmentTool({
-    tool: 'brain.create', mutates: true,
-    description: 'Create a new Brain chat.',
-    parameters: obj({ title: S, projectId: N }),
+    ...definitions['brain.create'],
     run: async (ctx, a, seg) => {
       const [row] = await ctx.db.insert(brainChats).values({ tenantId: ctx.tenantId, segmentId: seg, userId: ctx.userId ?? 'system', origin: 'brainstorm', ...(a.title != null ? { title: normalizeChatTitle(str(a.title)) } : {}), projectId: a.projectId != null ? idArg(a.projectId, 'projectId') : null }).returning();
       return row;
     },
   }),
   {
-    tool: 'brain.update', mutates: true,
-    description: 'Rename a Brain chat or move it to a project.',
-    parameters: obj({ id: N, title: S, projectId: N }, ['id']),
+    ...definitions['brain.update'],
     run: async (ctx, a) => {
       const patch: Json = { updatedAt: new Date() };
       if (a.title != null) patch.title = normalizeChatTitle(str(a.title));
@@ -60,28 +57,26 @@ export const CHATS_TOOLS: BuiltinTool[] = [
       return row;
     },
   },
-  { tool: 'brain.delete', mutates: true, description: 'Archive a Brain chat.', parameters: obj({ id: N }, ['id']), run: async (ctx, a) => { const conds = [eq(brainChats.id, idArg(a.id, 'id')), eq(brainChats.tenantId, ctx.tenantId), eq(brainChats.origin, 'brainstorm')]; if (ctx.userId) conds.push(eq(brainChats.userId, ctx.userId)); const [row] = await ctx.db.update(brainChats).set({ isArchived: true, updatedAt: new Date() }).where(and(...conds)).returning({ id: brainChats.id }); if (row) await bumpChatStructure(row.id, ctx.env); return { archived: row != null }; } },
+  { ...definitions['brain.delete'], run: async (ctx, a) => { const conds = [eq(brainChats.id, idArg(a.id, 'id')), eq(brainChats.tenantId, ctx.tenantId), eq(brainChats.origin, 'brainstorm')]; if (ctx.userId) conds.push(eq(brainChats.userId, ctx.userId)); const [row] = await ctx.db.update(brainChats).set({ isArchived: true, updatedAt: new Date() }).where(and(...conds)).returning({ id: brainChats.id }); if (row) await bumpChatStructure(row.id, ctx.env); return { archived: row != null }; } },
 
   // ---- Chat ↔ ticket links, lineage, consolidation, agent invites ----
   // Tie a Brain chat to work items of ANY tier (portfolio | objective/OKR |
   // initiative | epic | task), MANY-to-MANY, with a health (% done) summary and
   // chat↔ticket lineage; merge chats into one; invite/tag agents to execute.
   // All logic lives in ChatTicketService (shared with the HTTP routes).
-  { tool: 'chats.get_messages', mutates: false, description: "Read a Brain chat's message transcript (role + content, in order). Use to REVIEW a conversation's history — e.g. before deciding which chats to merge/consolidate, or to see what a chat produced.", parameters: obj({ chatId: N, limit: N }, ['chatId']), run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const r = await svc.listMessages(ctx.tenantId, idArg(a.chatId, 'chatId'), ctx.userId ?? null, a.limit != null ? num(a.limit) : 200); if (!Array.isArray(r)) throw new Error(r.error); return r; } },
-  { tool: 'chats.list_tickets', mutates: false, description: "List the work items (portfolio/objective/initiative/roadmap/spec/epic/gap/task) a Brain chat is tied to, each with a health summary (% done). Use to show a chat's ticket status. A chat can carry 100+ links, so pass `openOnly` to get just the work still owed — that is the right call for \"what is left?\", rather than reading the full list and classifying it yourself. `openOnly` keeps anything not in the closed class (done/cancelled/archived), and KEEPS links whose ticket no longer exists, since deleted work is unresolved rather than finished. The result is always { tickets, total, matched, hasMore } (every link when no `limit` is given) — check `hasMore` before treating the page as the whole set.", parameters: obj({ chatId: N, status: S, kind: S, openOnly: { type: 'boolean' }, limit: N, offset: N }, ['chatId']), run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const r = await svc.listTicketPageForChat(ctx.tenantId, idArg(a.chatId, 'chatId'), ctx.userId ?? null, { status: a.status != null ? str(a.status) : undefined, kind: a.kind != null ? str(a.kind) : undefined, openOnly: a.openOnly === true, limit: a.limit != null ? num(a.limit) : undefined, offset: a.offset != null ? num(a.offset) : undefined }); if ('error' in r) throw new Error(r.error); return { ...r, tickets: withTicketSyncIds(r.tickets) }; } },
+  { ...definitions['chats.get_messages'], run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const r = await svc.listMessages(ctx.tenantId, idArg(a.chatId, 'chatId'), ctx.userId ?? null, a.limit != null ? num(a.limit) : 200); if (!Array.isArray(r)) throw new Error(r.error); return r; } },
+  { ...definitions['chats.list_tickets'], run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const r = await svc.listTicketPageForChat(ctx.tenantId, idArg(a.chatId, 'chatId'), ctx.userId ?? null, { status: a.status != null ? str(a.status) : undefined, kind: a.kind != null ? str(a.kind) : undefined, openOnly: a.openOnly === true, limit: a.limit != null ? num(a.limit) : undefined, offset: a.offset != null ? num(a.offset) : undefined }); if ('error' in r) throw new Error(r.error); return { ...r, tickets: withTicketSyncIds(r.tickets) }; } },
   // The kind list is TICKET_KINDS itself, so a kind the link use case accepts (retro, poker) is never refused by the schema.
-  { tool: 'chats.link_ticket', mutates: true, description: `Tie a Brain chat to an EXISTING work item (an item you create is linked to your chat automatically). kind = ${TICKET_KINDS.join('|')}; ref = the task/epic/gap id (number) or the other tiers' UUID. linkType='created' records that this chat SPAWNED the ticket (lineage); 'linked' (default) attaches an existing one.`, parameters: obj({ chatId: N, kind: { type: 'string', enum: [...TICKET_KINDS] }, ref: S, linkType: { type: 'string', enum: ['linked', 'created'] } }, ['chatId', 'kind', 'ref']), run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const chatId = idArg(a.chatId, 'chatId'); const r = await svc.linkTicket(ctx.tenantId, chatId, chatAccessUserFor(ctx, chatId), { kind: str(a.kind), ref: str(a.ref), linkType: a.linkType === 'created' ? 'created' : 'linked', createdBy: ctx.agentRef ?? ctx.userId ?? null }); if ('error' in r) throw new Error(r.error); return r; } },
-  { tool: 'chats.unlink_ticket', mutates: true, description: 'Remove a chat ↔ ticket link.', parameters: obj({ chatId: N, kind: S, ref: S }, ['chatId', 'kind', 'ref']), run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const chatId = idArg(a.chatId, 'chatId'); const r = await svc.unlinkTicket(ctx.tenantId, chatId, chatAccessUserFor(ctx, chatId), str(a.kind), str(a.ref)); if ('error' in r) throw new Error(r.error); return r; } },
-  { tool: 'chats.ticket_lineage', mutates: false, description: 'List every Brain chat that references a work item — the lineage (which conversations shaped it, and which SPAWNED it). kind/ref identify the ticket.', parameters: obj({ kind: S, ref: S }, ['kind', 'ref']), run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); return svc.listChatsForTicket(ctx.tenantId, str(a.kind), str(a.ref)); } },
-  { tool: 'chats.consolidate', mutates: true, description: 'Merge one or more source Brain chats INTO a target chat: source messages are appended in time order, their ticket links + agent invites move to the target, and each source is archived and redirected to the target (so any ticket still resolves to the one surviving chat). Use to de-duplicate scattered conversations about the same work.', parameters: obj({ targetChatId: N, sourceChatIds: { type: 'array', items: N } }, ['targetChatId', 'sourceChatIds']), run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const ids = Array.isArray(a.sourceChatIds) ? (a.sourceChatIds as unknown[]).map((x) => idArg(x, 'sourceChatIds')) : []; const r = await svc.consolidate(ctx.tenantId, ctx.userId ?? null, { targetChatId: idArg(a.targetChatId, 'targetChatId'), sourceChatIds: ids }); if ('error' in r) throw new Error(r.error); return r; } },
-  { tool: 'chats.list_agents', mutates: false, description: 'List the agents invited into a Brain chat, each with the name a human would recognise. These are the people this chat\'s work belongs to — dispatch to them by their agentRef rather than doing their work yourself.', parameters: obj({ chatId: N }, ['chatId']), run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const r = await svc.listAgents(ctx.tenantId, idArg(a.chatId, 'chatId'), ctx.userId ?? null); if ('error' in r) throw new Error(r.error); return r; } },
-  { tool: 'chats.runs', mutates: false, description: "Every execution started against a ticket this chat links, newest first — the agent that actually RAN it, the run status, whether it produced anything, and `submittedBy`: WHICH pathway started it (`user:<id>` = a human pressed Run, `system:lane-auto` = board autonomy, `system:coordinator` = the manager's pass). Use it to tell 'the work is running' from 'the work was filed and nobody started it' — an empty result on a chat that has agents and linked tickets means nothing was ever dispatched, not that the runtime failed. Each run also names WHERE it executed — `executor` is 'durable' (the one cloud runtime) or 'github_actions', and `sandbox` says what served its shell: 'container' or 'actions' (a real shell and working tree, so the run could build/type-check/test) or 'none' (it edited over the git API and provably could NOT build); `hostName` names an on-prem machine instead. A chat whose runs all had sandbox 'none' produced code nothing compiled.", parameters: obj({ chatId: N, limit: N }, ['chatId']), run: async (ctx, a) => { const r = await readChatRunHistoryForCaller(ctx.db, ctx.tenantId, idArg(a.chatId, 'chatId'), ctx.userId ?? null, a.limit != null ? num(a.limit) : undefined); if (!r) throw new Error('Chat not found'); return r; } },
+  { ...definitions['chats.link_ticket'], description: `Tie a Brain chat to an EXISTING work item (an item you create is linked to your chat automatically). kind = ${TICKET_KINDS.join('|')}; ref = the task/epic/gap id (number) or the other tiers' UUID. linkType='created' records that this chat SPAWNED the ticket (lineage); 'linked' (default) attaches an existing one.`, parameters: obj({ chatId: N, kind: { type: 'string', enum: [...TICKET_KINDS] }, ref: S, linkType: { type: 'string', enum: ['linked', 'created'] } }, ['chatId', 'kind', 'ref']), run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const chatId = idArg(a.chatId, 'chatId'); const r = await svc.linkTicket(ctx.tenantId, chatId, chatAccessUserFor(ctx, chatId), { kind: str(a.kind), ref: str(a.ref), linkType: a.linkType === 'created' ? 'created' : 'linked', createdBy: ctx.agentRef ?? ctx.userId ?? null }); if ('error' in r) throw new Error(r.error); return r; } },
+  { ...definitions['chats.unlink_ticket'], run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const chatId = idArg(a.chatId, 'chatId'); const r = await svc.unlinkTicket(ctx.tenantId, chatId, chatAccessUserFor(ctx, chatId), str(a.kind), str(a.ref)); if ('error' in r) throw new Error(r.error); return r; } },
+  { ...definitions['chats.ticket_lineage'], run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); return svc.listChatsForTicket(ctx.tenantId, str(a.kind), str(a.ref)); } },
+  { ...definitions['chats.consolidate'], run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const ids = Array.isArray(a.sourceChatIds) ? (a.sourceChatIds as unknown[]).map((x) => idArg(x, 'sourceChatIds')) : []; const r = await svc.consolidate(ctx.tenantId, ctx.userId ?? null, { targetChatId: idArg(a.targetChatId, 'targetChatId'), sourceChatIds: ids }); if ('error' in r) throw new Error(r.error); return r; } },
+  { ...definitions['chats.list_agents'], run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const r = await svc.listAgents(ctx.tenantId, idArg(a.chatId, 'chatId'), ctx.userId ?? null); if ('error' in r) throw new Error(r.error); return r; } },
+  { ...definitions['chats.runs'], run: async (ctx, a) => { const r = await readChatRunHistoryForCaller(ctx.db, ctx.tenantId, idArg(a.chatId, 'chatId'), ctx.userId ?? null, a.limit != null ? num(a.limit) : undefined); if (!r) throw new Error('Chat not found'); return r; } },
   {
-    tool: 'chats.post_to_brain', mutates: true,
-    description: 'Post a concise progress update, blocker, or final result back into the Brain chat that launched this cloud run. The originating chat is supplied by the runtime and cannot be changed by the agent.',
+    ...definitions['chats.post_to_brain'],
     // chatId is deliberately absent from the advertised schema: the runtime injects
     // the verified origin after the model call, so the agent cannot redirect a post.
-    parameters: obj({ content: S }, ['content']),
     run: async (ctx, a) => {
       if (!ctx.agentRef) throw new Error('Only an attributed cloud agent may post an execution update.');
       const svc = new BrainService(ctx.db);
@@ -93,9 +88,9 @@ export const CHATS_TOOLS: BuiltinTool[] = [
       return result;
     },
   },
-  { tool: 'chats.invite_agent', mutates: true, description: 'Invite an agent into a Brain chat as a participant (agentRef = cloud agent id / workforce ref). Once invited it can be tagged to take action; use chats.dispatch_agent to have it execute a linked ticket.', parameters: obj({ chatId: N, agentRef: S, agentKind: S, role: S }, ['chatId', 'agentRef']), run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const r = await svc.inviteAgent(ctx.tenantId, idArg(a.chatId, 'chatId'), ctx.userId ?? null, { agentRef: str(a.agentRef), agentKind: a.agentKind != null ? str(a.agentKind) : undefined, role: a.role != null ? str(a.role) : undefined }); if ('error' in r) throw new Error(r.error); return r; } },
+  { ...definitions['chats.invite_agent'], run: async (ctx, a) => { const svc = new ChatTicketService(ctx.db, ctx.env as Env); const r = await svc.inviteAgent(ctx.tenantId, idArg(a.chatId, 'chatId'), ctx.userId ?? null, { agentRef: str(a.agentRef), agentKind: a.agentKind != null ? str(a.agentKind) : undefined, role: a.role != null ? str(a.role) : undefined }); if ('error' in r) throw new Error(r.error); return r; } },
   {
-    tool: 'chats.dispatch_agent', mutates: true,
+    ...definitions['chats.dispatch_agent'],
     description: "Tag an invited agent to EXECUTE: assign it to a task/epic (typically one linked to the chat — see chats.list_tickets) and start a run immediately, joining it to this chat so it narrates here and can be steered mid-run with executions.post_message. Returns the started execution. Only task/epic tickets are runnable. Use this for work the CURRENT session cannot do itself — a long or repetitive job, or work that must run elsewhere; if you have the workspace file tools and could make the change in a few calls, make it instead of hiring an agent to make it. On a lifecycle-managed board the stage's authorized role decides who executes, so the agent that actually runs may differ from `agentRef` — the response says which one it is. The PERSON in this chat directing the dispatch is the authority: their dispatch overrides every governance gate (an unstaffed lane, a managed stage with no bound role, a human gate, a tripped failure breaker) — the run is recorded under their name (`overrode` names the gate) and cannot advance the lane on its own. Only a billing entitlement refusal (cloud-run or token allowance) stands: read it and report it, do not retry the identical dispatch. " + MERGE_GRANT_NOT_HERE,
     parameters: obj({ chatId: N, agentRef: S, taskId: N }, ['chatId', 'agentRef', 'taskId']),
     run: async (ctx, a) => {
@@ -125,9 +120,7 @@ export const CHATS_TOOLS: BuiltinTool[] = [
   },
 
   {
-    tool: 'chats.execute_as_agent', mutates: true,
-    description: "Carry out the user's instruction in YOUR OWN RUNTIME — your clone of the repository, your shell and your git — rather than in this reply, which has none of them. Steers your live run on one of this chat's tickets, resumes a paused one, or starts a follow-up run on the SAME ticket branch your previous run left its changes on (so 'merge and push', 'run the tests', 'fix the failing build' act on your actual work); with no prior run it starts the linked ticket on you with the instruction as its first step. Pass the instruction VERBATIM. Returns what happened (steered / resumed / rerun / started, with the execution id) or awaiting_approval — report that to the user; never answer that you lack a git or file tool.",
-    parameters: obj({ chatId: N, directive: S, taskId: N }, ['chatId', 'directive']),
+    ...definitions['chats.execute_as_agent'],
     run: (ctx, a) => executeAsAddressedAgent(ctx, { chatId: idArg(a.chatId, 'chatId'), directive: str(a.directive), ...(a.taskId != null ? { taskId: idArg(a.taskId, 'taskId') } : {}) }),
   },
 
@@ -136,13 +129,7 @@ export const CHATS_TOOLS: BuiltinTool[] = [
   // tags against the chat's linked tickets (and the broader project when needed) so
   // an agent can show the item, direct a participant to it, or dispatch work on it.
   {
-    tool: 'chats.resolve_hashtag', mutates: false,
-    description:
-      'Resolve #hashtag ticket references in a chat. Pass chatId and optionally a message/text containing #N tags (e.g. "#2395 fix this" or just "2395"). '
-      + 'Returns the matching tickets from the chat\'s linked items (and any project-scoped ticket found by id), each with id, title, status, progressPct and a deep-link path. '
-      + 'Use this when a user types #123 to show the tagged item, direct a participant to it, or decide which ticket to dispatch. '
-      + 'With no hashtag text, returns ALL tickets linked to the chat (same as chats.list_tickets) — the picker surface for "what can I tag?".',
-    parameters: obj({ chatId: N, text: S, projectId: N }, ['chatId']),
+    ...definitions['chats.resolve_hashtag'],
     run: async (ctx, a) => {
       const chatId = idArg(a.chatId, 'chatId');
       const svc = new ChatTicketService(ctx.db, ctx.env as Env);
@@ -186,7 +173,7 @@ export const CHATS_TOOLS: BuiltinTool[] = [
       const scopeProjectId = a.projectId != null ? idArg(a.projectId, 'projectId') : null;
       const lookups = await Promise.all(
         // expected: an id outside this tenant throws NotFound/Forbidden, which means "no such ticket here"
-        ids.filter((id) => !byRef.has(String(id))).map((id) => getTenantTask(ctx, id).catch(() => null)),
+        ids.filter((id) => !byRef.has(String(id))).map((id) => getTenantTask(ctx, id).catch(reportedFallback(null, { source: 'application/llm/builtin/chatsTools.ts', operation: 'getTenantTask' }))),
       );
       const found = await maskSecurityTasks(ctx, lookups
         .filter((t): t is NonNullable<typeof t> => t != null && (scopeProjectId == null || t.projectId === scopeProjectId))
@@ -258,9 +245,7 @@ export const CHATS_TOOLS: BuiltinTool[] = [
   // durable directive the background manager pass honors on every run — the chat-side
   // twin of the Manager tab's coaching box. Same store, so guidance given in chat and
   // guidance given on the tab are one list.
-  { tool: 'manager.coach', mutates: true,
-    description: "Coach the AI Manager. mode='directive' (default) gives STANDING direction it honors on every backlog pass — e.g. 'focus the payments epic', 'hold merges on release/* until QA signs off' (scope='tenant' applies to EVERY project the manager runs; default 'project' applies to the given projectId only). mode='task' instead hands the manager ONE discrete task to execute once (owned by the designated manager, e.g. 'reorganize the payments epic and rank its backlog'). Use directive for how-to-manage guidance, task for a concrete one-off job.",
-    parameters: obj({ projectId: N, directive: S, scope: { type: 'string', enum: ['project', 'tenant'] }, mode: { type: 'string', enum: ['directive', 'task'] } }, ['projectId', 'directive']),
+  { ...definitions['manager.coach'],
     run: async (ctx, a) => {
       const projectId = idArg(a.projectId, 'projectId');
       if (a.mode === 'task') {

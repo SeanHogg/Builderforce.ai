@@ -23,7 +23,7 @@
  */
 
 import type { ToolSchema } from "@builderforce/agent-tools";
-import { progressAdvice } from "@builderforce/run-guards";
+import { progressAdvice } from "@builderforce/agent-tools/run-guards";
 import { offersHandOff } from "@builderforce/run-policy";
 import type { CacheServedStreak } from "../../tools/cacheServedStreak.js";
 import type { PolicyContext } from "../../hooks.js";

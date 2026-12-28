@@ -3,7 +3,7 @@
  * REQUESTED (a spawn's writer) is told it was abandoned. An approved call is not.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { shipPolicyOf } from '@builderforce/run-guards';
+import { shipPolicyOf } from '@builderforce/agent-tools/run-guards';
 
 const answer = vi.hoisted(() => ({ ok: false }));
 vi.mock('./runControl', () => ({ requestRunConfirm: async () => answer.ok }));

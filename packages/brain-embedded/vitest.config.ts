@@ -23,6 +23,10 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
   },
   resolve: {
-    alias: sourcePackageAliases(path.resolve(root, '../..')),
+    alias: [
+      // The hash-pinned brainCloseOut test imports the pre-consolidation name.
+      { find: '@builderforce/run-guards', replacement: path.resolve(root, '../agent-tools/src/run-guards/index.ts') },
+      ...sourcePackageAliases(path.resolve(root, '../..')),
+    ],
   },
 });

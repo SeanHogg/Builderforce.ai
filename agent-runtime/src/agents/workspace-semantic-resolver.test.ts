@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RepoSemanticCapability } from "@builderforce/agent-tools";
-import { resolveWorkspaceSemantic } from "@builderforce/workspace-mcp";
+import { resolveWorkspaceSemantic } from "@builderforce/agent-tools/workspace-mcp";
 
 const capability = (): RepoSemanticCapability => ({ search: vi.fn(), repoMap: vi.fn() }) as unknown as RepoSemanticCapability;
 

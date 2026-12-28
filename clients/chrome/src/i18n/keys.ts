@@ -311,6 +311,8 @@ export const MESSAGE_KEYS = [
   'pickModel',
   'modelUnresponsive',
   'chooseAnotherModel',
+  'providerDetails',
+  'providerUnavailable',
   'providerSignIn',
   'signInToProvider',
   'engineCrashed',

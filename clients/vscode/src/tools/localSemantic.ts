@@ -1,6 +1,6 @@
 /**
  * The editor's `repo.semantic` backing for one tool call: the ONE resolver
- * (`resolveWorkspaceSemantic`, `@builderforce/workspace-mcp`) fed this host's pieces:
+ * (`resolveWorkspaceSemantic`, `@builderforce/agent-tools/workspace-mcp`) fed this host's pieces:
  *
  *   - Builderforce Desktop answering ⇒ its capability, WITH the LLMLingua-2 compressor when
  *     its health probe reports one (`catalogDesktopSemantic`) — the C8 compression path
@@ -17,7 +17,7 @@
  */
 
 import { type RepoSemanticCapability } from "@builderforce/agent-tools";
-import { resolveWorkspaceSemantic, workspaceSemantic } from "@builderforce/workspace-mcp";
+import { resolveWorkspaceSemantic, workspaceSemantic } from "@builderforce/agent-tools/workspace-mcp";
 import { hostEmbedder } from "@builderforce/agent-tools/knowledge-index";
 import { catalogDesktopSemantic } from "../context/desktopContext";
 import { hostCostLeverOn } from "../host/hostCostLevers";

@@ -8,6 +8,23 @@ The core registry owns the tool definitions. Hosts provide capabilities and deci
 | `scan` | `workspace__scan` | `repo.read` | Optional `scope`, `rules` and `paths` |
 | `analyze_run_delta` | `workspace__analyze_run_delta` | `source.compare` | `files` with a relative path and both text snapshots |
 
+## Tool ownership
+
+Import these subpaths from `@builderforce/agent-tools`. The root stays usable in a browser or Worker.
+
+| Subpath | Shared responsibility | Host responsibility |
+| --- | --- | --- |
+| `/browser` | Tab and element contracts, schemas, execution, untrusted page fencing and safety classification | Bind the tab port, current session, approvals, task storage and action ledger |
+| `/builtin` and `/builtin/definitions` | Catalog order, static metadata, cloud selection, aliases, argument coercion and dispatch | Bind tenant-scoped handlers, service-specific schema values, identity, permissions and audit |
+| `/workspace-mcp` | Node workspace MCP catalog, protocol adapter, session delta and capability checks | Resolve authorized workspace roots and supply optional services |
+| `/run-guards` | Progress, evidence, review and completion checks | Persist per-run state and enforce decisions |
+| `/code-shield` | Security profiles, detectors, scoring and SARIF | Select the profile and provide the input |
+
+For an external agent, use `createWorkspaceMcpServer(createWorkspaceMcpTools(resolve, options))`.
+A host with a connected browser session can append `createBrowserMcpTools(host)` to that list.
+The MCP server asks the host to approve each browser call, including reads. Keep the server scoped to
+the authorized session. The authenticated platform MCP gateway continues to bind the API handlers.
+
 ## Scan a workspace
 
 Use `/scan --scope repo --rules sync-io --paths src,tests` in chat. With filters the composer runs the shared scan directly. Without filters the editor and web workspace composers also run their existing lint and coverage reports. The separate `/scan-fix` command can change files.

@@ -1,3 +1,4 @@
+import { replayToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The Insights tools — "chat with your data" (PRD 33 §2.1, §8 S4c), spread into
  * `builtinMcpService`'s `CATALOG` like the chat-diagnostics tools.
@@ -77,8 +78,7 @@ const daysArg = (args: Json): number | undefined => (args.days === undefined ? u
 
 export const REPLAY_TOOLS: BuiltinTool[] = [
   {
-    tool: 'replay.overview',
-    mutates: false,
+    ...definitions['replay.overview'],
     description:
       'The Insights overview for a project\'s site: sessions, pages per session, active time, frustration shares (rage, dead, quick back, excessive scroll, error), the daily trend and the top pages, referrers, countries, devices and browsers. '
       + 'Unfiltered numbers are exact over every session; with a filter they are estimated from kept recordings (`estimated: true` — say "about").',
@@ -89,8 +89,7 @@ export const REPLAY_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'replay.funnel_evaluate',
-    mutates: false,
+    ...definitions['replay.funnel_evaluate'],
     description:
       'Evaluate one of the site\'s saved funnels over kept recordings: visits per step, conversion from the previous step, median time between steps and who dropped at each step (recording ids to watch). '
       + `Omit funnelId to list the saved funnels first. Results are estimates; \`truncated\` means only the newest 20,000 recordings were read. Use ${advertisedName('replay.summarize_recording')} on a dropped recording to see why.`,
@@ -103,8 +102,7 @@ export const REPLAY_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'replay.search_recordings',
-    mutates: false,
+    ...definitions['replay.search_recordings'],
     description:
       'Find kept recordings of a project\'s site matching a filter (newest first): each with its id, start time and a one-line digest (device, duration, entry → exit, pages, frustration, converted). '
       + `Pass a returned id to ${advertisedName('replay.summarize_recording')} for a cited summary.`,
@@ -120,20 +118,14 @@ export const REPLAY_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'replay.summarize_recording',
-    mutates: false,
-    description:
-      'A cited 3–5 sentence summary of ONE kept recording: what the visitor tried, where they struggled, how it ended. Each sentence ends with #<n>, the timeline moment it describes. '
-      + 'Counts against the workspace\'s daily Insights AI limit when it has to be generated.',
-    parameters: obj({ projectId: N, recordingId: S }, ['projectId', 'recordingId']),
+    ...definitions['replay.summarize_recording'],
     run: async (ctx, args) => {
       const scope = await scopeFor(ctx, args);
       return summarizeRecording(ctx.env!, ctx.db, scope, String(args.recordingId ?? ''), { actorId: ctx.userId ?? null });
     },
   },
   {
-    tool: 'replay.prescriptions',
-    mutates: false,
+    ...definitions['replay.prescriptions'],
     description:
       'The ranked fixes for a project\'s site (Insights prescriptions): each with its rule, area, page, status, the measured finding (title params + cited recordings), '
       + 'the impact range over 30 days (an estimate is null when either cohort has under 100 visits — say "not enough data yet"), and, once measured, the verdict. '
@@ -155,12 +147,7 @@ export const REPLAY_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'replay.prescription_draft',
-    mutates: false,
-    description:
-      'One fix\'s draft: the cited prescription, the drafted change (kind, target element, description), the acceptance metric and the finding it rests on. Read-only — '
-      + 'applying a fix (a ticket, a preview, a test, a follow-up) is a person\'s action in Insights.',
-    parameters: obj({ projectId: N, prescriptionId: S }, ['projectId', 'prescriptionId']),
+    ...definitions['replay.prescription_draft'],
     run: async (ctx, args) => {
       const scope = await scopeFor(ctx, args);
       const p = await getPrescription(ctx.env!, ctx.db, scope, String(args.prescriptionId ?? ''));

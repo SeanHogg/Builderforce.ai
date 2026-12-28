@@ -45,6 +45,8 @@ const CHAT_ERROR_KEY: Readonly<Record<keyof ChatErrorBannerLabels, MessageKey | 
   chooseAnotherModel: 'chooseAnotherModel',
   failoverOff: 'failoverOff',
   failoverSettings: 'failoverSettings',
+  providerDetails: 'providerDetails',
+  providerUnavailable: 'providerUnavailable',
   providerSignIn: 'providerSignIn',
   signInToProvider: 'signInToProvider',
   manageLocalModels: 'manageLocalModels',

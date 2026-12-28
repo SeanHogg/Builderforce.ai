@@ -1,3 +1,4 @@
+import { chatDiagnosticsToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The CHAT DIAGNOSTICS tool — "why did that run not finish?", spread into
  * `builtinMcpService`'s `CATALOG`.
@@ -28,7 +29,7 @@
  */
 import { replayRoute, type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 
-import { N, num, obj, type Json } from './builtinToolSchema';
+import { num, type Json } from './builtinToolSchema';
 
 /** Captures one call may pull back. The store keeps 25 per chat; a model asking "what
  *  went wrong" wants the last verdict, occasionally the last few to see a pattern. */
@@ -81,14 +82,7 @@ export function summarizeDiagnosticCaptures(value: unknown): Json {
 
 export const CHAT_DIAGNOSTICS_TOOLS: BuiltinTool[] = [
   {
-    tool: 'chats.diagnostics',
-    mutates: false,
-    description:
-      'The latest captured diagnostics for a Brain chat (verdict, likely cause, token/tool pressure, errors, staffing summary) — read this to learn why a previous run did not finish or did not dispatch anyone before repeating it. '
-      + 'Captures are snapshots and can have been taken while a run was still executing. Check capturedAt and running before inferring anything about the current run. '
-      + 'Pass limit > 1 to see whether the same cause is recurring rather than a one-off. '
-      + 'An empty list means no capture has been stored for this chat — that is not evidence the run succeeded.',
-    parameters: obj({ chatId: N, limit: N }, ['chatId']),
+    ...definitions['chats.diagnostics'],
     run: async (ctx: BuiltinCtx, a: Json) => {
       const chatId = num(a.chatId);
       const limit = Math.max(1, Math.min(Number(a.limit) || 1, MAX_LIMIT));

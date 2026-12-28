@@ -33,7 +33,7 @@
 
 import { CODE_CHANGE_TOOLS as AGENT_CODE_CHANGE_TOOLS, canChangeCode } from '@builderforce/agent-run';
 import { WORKSPACE_CODE_WRITE_TOOLS, WORKSPACE_INSPECTION_TOOLS } from '@builderforce/agent-tools';
-import { REPO_PUBLISH_TOOLS } from '@builderforce/run-guards';
+import { REPO_PUBLISH_TOOLS } from '@builderforce/agent-tools/run-guards';
 
 /**
  * Every local workspace tool, by the name the host advertises. The run loop pins the
@@ -206,7 +206,7 @@ export const PROJECT_MEMORY_TOOLS: ReadonlySet<string> = new Set(['recall_facts'
  * the PRE-PUSH answer from the read cache — a stale picture presented as current, which
  * is worse than the re-read it saved.
  *
- * The set itself is `REPO_PUBLISH_TOOLS` in `@builderforce/run-guards` (`shipPolicy.ts`),
+ * The set itself is `REPO_PUBLISH_TOOLS` in `@builderforce/agent-tools/run-guards` (`shipPolicy.ts`),
  * the ONE list the ship-policy publish matcher reads too. It includes `git_cleanup_merged`:
  * cleanup deletes the merged branch locally and on origin, so the branch inventory a
  * platform read returns is different after it. It is ALSO an unscoped mutation (it checks

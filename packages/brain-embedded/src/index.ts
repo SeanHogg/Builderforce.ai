@@ -471,9 +471,9 @@ export type { GitShortStatus } from './shipVerification';
 // run loop attaches once a read starts circling. Exported for tests and for any surface
 // that wants to report the same coverage picture.
 export { ReadCoverage } from './readCoverage';
-export { revisitAdvisory, withAdvisory, REVISIT_NUDGE_AT, REVISIT_HARD_AT } from '@builderforce/run-guards';
-export type { ReadVisit, CachedRead } from '@builderforce/run-guards';
-export { FailureTally, failureReason, repeatedFailureAdvisory, FAILURE_NUDGE_AT, FAILURE_HARD_AT } from '@builderforce/run-guards';
+export { revisitAdvisory, withAdvisory, REVISIT_NUDGE_AT, REVISIT_HARD_AT } from '@builderforce/agent-tools/run-guards';
+export type { ReadVisit, CachedRead } from '@builderforce/agent-tools/run-guards';
+export { FailureTally, failureReason, repeatedFailureAdvisory, FAILURE_NUDGE_AT, FAILURE_HARD_AT } from '@builderforce/agent-tools/run-guards';
 // What one tool result may cost the MODEL transcript, and how it is cut down: a generic
 // head slice for list results, LINE-paged windows with an intact continuation offset for
 // `read_file`. Exported so a host can size its own reads to the same budget.
@@ -598,7 +598,7 @@ export {
 } from './localWorkspaceTools';
 
 // SELF-REVIEW SHIP — the loop gate for a code change left unshipped under the run's ship
-// policy (PRD 48: the directive and nudge themselves are `@builderforce/run-guards`'s).
+// policy (PRD 48: the directive and nudge themselves are `@builderforce/agent-tools/run-guards`'s).
 export {
   leftChangeUnshipped,
   attemptedPublish,

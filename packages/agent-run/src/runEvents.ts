@@ -4,7 +4,7 @@
  */
 import type { ModelUsage, RunBlockerReport, RunOutcomeKind } from "./contract.js";
 import type { StallAction } from "./policy/hooks.js";
-import type { RunBlocker } from "@builderforce/run-guards";
+import type { RunBlocker } from "@builderforce/agent-tools/run-guards";
 
 /** Where an event came from when the run is an agent in a Web Container (W12 contract "Events"); all optional, additive. */
 export interface RunEventCorrelation {

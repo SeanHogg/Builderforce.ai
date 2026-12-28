@@ -1,3 +1,4 @@
+import { appBlueprintToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The APP BLUEPRINT tool catalog — tools for detecting and managing project blueprints,
  * spread into `builtinMcpService`'s `CATALOG`.
@@ -56,9 +57,8 @@ export { ownedProjectId };
 
 export const APP_BLUEPRINT_TOOLS: BuiltinTool[] = [
   {
-    tool: 'app_blueprint.detect',
+    ...definitions['app_blueprint.detect'],
     // It stores a blueprint row for the project.
-    mutates: true,
     description:
       "Run blueprint detection for a project. This reads the project's default repository and " +
       'detects: package manager, framework, databases, services, environment variables, ' +
@@ -85,13 +85,7 @@ export const APP_BLUEPRINT_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'app_blueprint.get',
-    mutates: false,
-    description:
-      'Get the detected blueprint for a project. Returns the full blueprint including: ' +
-      'package manager, framework, databases, services, environment variables, bindings, ' +
-      'and deployment configuration. Returns null if no blueprint has been detected yet.',
-    parameters: obj({ projectId: N }, ['projectId']),
+    ...definitions['app_blueprint.get'],
     run: async (ctx, a) => {
       if (!ctx.env) return blueprintError('reading a blueprint needs the worker environment');
       const projectId = await ownedProjectId(ctx, a.projectId);

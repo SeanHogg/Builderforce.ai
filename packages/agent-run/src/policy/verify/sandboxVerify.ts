@@ -13,7 +13,7 @@
  * No `node:*` imports, no DOM.
  */
 
-import { DID_NOT_FINISH, planInRunVerify, type InRunVerifyCommandResult, type PackageScriptRunner } from "@builderforce/run-guards";
+import { DID_NOT_FINISH, planInRunVerify, type InRunVerifyCommandResult, type PackageScriptRunner } from "@builderforce/agent-tools/run-guards";
 
 /** At most this many planned commands run — a verify must not become a second run. */
 const MAX_VERIFY_COMMANDS = 3;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { revisitAdvisory, withAdvisory, REVISIT_NUDGE_AT, REVISIT_HARD_AT } from '@builderforce/run-guards';
+import { revisitAdvisory, withAdvisory, REVISIT_NUDGE_AT, REVISIT_HARD_AT } from '@builderforce/agent-tools/run-guards';
 import { ReadCoverage } from './readCoverage';
 
 const CSS = 'frontend/src/components/home/LandingCanvasHero.module.css';

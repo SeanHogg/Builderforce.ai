@@ -1,3 +1,4 @@
+import { deliveryToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The DELIVERY tool catalog — "where is each ticket's code?", spread into
  * `builtinMcpService`'s `CATALOG`.
@@ -36,7 +37,7 @@ import { requireEnv as requireToolEnv, type BuiltinCtx, type BuiltinTool } from 
 import { maskSecurityTasks } from './builtinTaskVisibility';
 import type { Env } from '../../env';
 
-import { B, N, num, obj, S, str, type Json } from './builtinToolSchema';
+import { num, str, type Json } from './builtinToolSchema';
 
 /**
  * These rows compare a branch against its base at the provider, which needs the
@@ -91,21 +92,7 @@ function toTicketRow(plain: Record<string, unknown>): TicketRow {
 
 export const DELIVERY_TOOLS: BuiltinTool[] = [
   {
-    tool: 'tickets.pending_changes',
-    mutates: false,
-    description:
-      'Answer "which tickets have code that has NOT landed on the base branch?" for a project — the ticket property to read INSTEAD of shelling out to git. '
-      + 'Compares each ticket\'s branch against its base and returns one state per ticket: '
-      + '`abandoned` (commits exist but the PR was CLOSED without merging — looks finished, is not), '
-      + '`unmerged` (commits exist and no PR was ever opened), '
-      + '`in_review` (commits exist behind an open/draft PR), '
-      + '`landed` (the PR merged — nothing outstanding), '
-      + '`none` (no branch, or nothing ahead of base), '
-      + '`unknown` (the branch could not be read — NOT a claim that it is clean). '
-      + 'Each row carries `hasPendingChanges`, `aheadCount` and a `reason` sentence naming the evidence. '
-      + 'By default only tickets WITH pending changes are returned; pass includeSettled=true for the full picture. '
-      + 'Filter with projectId (required) and optionally status. Do NOT enumerate branches with run_command to answer this — that is what this tool replaces.',
-    parameters: obj({ projectId: N, status: S, includeSettled: B, limit: N }, ['projectId']),
+    ...definitions['tickets.pending_changes'],
     run: async (ctx, a) => {
       const env = requireEnv(ctx);
       const projectId = num(a.projectId);

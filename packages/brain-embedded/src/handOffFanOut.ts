@@ -4,7 +4,7 @@
  * `planHandoff.ts` decides WHICH tasks go where; this only carries them.
  */
 
-import { resultObject } from '@builderforce/run-guards';
+import { resultObject } from '@builderforce/agent-tools/run-guards';
 import type { HandOffPlan, TicketRef } from './planHandoff';
 
 /** The fan-out tool the editor hosts register. Named here, not imported, because the

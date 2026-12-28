@@ -937,6 +937,12 @@
     "message": "更换模型",
     "description": "Error banner button: open the composer's Model tab to pick another model"
   },
+  "providerDetails": {
+    "message": "技术详情"
+  },
+  "providerUnavailable": {
+    "message": "Brain 未能获得回复。请稍后重试。"
+  },
   "providerSignIn": {
     "message": "{label} 需要你重新登录。",
     "description": "Chat error: a provider on the person's own account refused the credential; {label} is the provider"

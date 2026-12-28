@@ -1,5 +1,5 @@
 /* Independent ship review with bounded retries across the run and account models. */
-import { reviewDiffPaths, reviewPrompt, type ReviewStandardVerdict, type ReviewVerdict } from "@builderforce/run-guards";
+import { reviewDiffPaths, reviewPrompt, type ReviewStandardVerdict, type ReviewVerdict } from "@builderforce/agent-tools/run-guards";
 import { uiFileChanged } from "@builderforce/agent-tools/run-delta";
 import { deadlineSignal, withinMsOrThrow } from "@builderforce/prefetch";
 import { pricedId } from "@seanhogg/builderforce-local-inference";

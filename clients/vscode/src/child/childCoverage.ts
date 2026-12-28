@@ -26,7 +26,7 @@ import {
   stableStringify,
   toolSideEffect,
 } from "@builderforce/agent-tools";
-import { canonicalReadArgs, resultObject } from "@builderforce/run-guards";
+import { canonicalReadArgs, resultObject } from "@builderforce/agent-tools/run-guards";
 import { redactText } from "@builderforce/secret-redaction";
 
 /** One trace row as this module reads it (`BrainTraceEvent`'s relevant subset). */

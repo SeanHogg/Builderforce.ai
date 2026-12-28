@@ -1,3 +1,4 @@
+import { salesTools as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * sales built-in tools — the `sales` slice of the platform CATALOG, extracted verbatim from
  * `builtinMcpService.ts` (order preserved; the composer spreads it in place).
@@ -16,16 +17,14 @@ import {
   salesWeeklyGoals,
   users,
 } from '../../../infrastructure/database/schema';
-import { B, N, num, obj, S, str } from '../builtinToolSchema';
+import { N, num, obj, S, str } from '../builtinToolSchema';
 import { type BuiltinTool } from '../builtinToolContext';
 import { salesOwner, salesSettings, SALES_STAGES, salesText, SALES_CAMPAIGN_STATUSES } from './shared';
 
 export const SALES_TOOLS: BuiltinTool[] = [
   // ---- Sales associate CRM + marketing execution ----
   {
-    tool: 'sales.workspace_get', mutates: false,
-    description: 'Load the signed-in sales associate’s complete CRM workspace (contacts, campaigns, weekly goals, and shared coaching notes). A superadmin may pass associateUserId to review that associate inside their shared sales canvas.',
-    parameters: obj({ associateUserId: S }),
+    ...definitions['sales.workspace_get'],
     run: async (ctx, a) => {
       const ownerId = await salesOwner(ctx, a.associateUserId);
       const [contacts, campaigns, goals, notes, referrals, settings, commissionRules] = await Promise.all([
@@ -41,8 +40,7 @@ export const SALES_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'sales.contacts_create', mutates: true,
-    description: 'Create a durable CRM contact from the sales canvas. Use market to identify the target segment and stage to place it in the pipeline.',
+    ...definitions['sales.contacts_create'],
     parameters: obj({ associateUserId: S, name: S, email: S, company: S, market: S, stage: { type: 'string', enum: [...SALES_STAGES] } }, ['name']),
     run: async (ctx, a) => {
       const ownerUserId = await salesOwner(ctx, a.associateUserId);
@@ -51,8 +49,7 @@ export const SALES_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'sales.contacts_update', mutates: true,
-    description: 'Update a CRM contact or move it to another pipeline stage. Stage changes record the contact touch time.',
+    ...definitions['sales.contacts_update'],
     parameters: obj({ associateUserId: S, contactId: S, name: S, email: S, company: S, market: S, stage: { type: 'string', enum: [...SALES_STAGES] } }, ['contactId']),
     run: async (ctx, a) => {
       const ownerId = await salesOwner(ctx, a.associateUserId);
@@ -65,9 +62,7 @@ export const SALES_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'sales.campaigns_create', mutates: true,
-    description: 'Create a durable sales or marketing campaign from the canvas. This authors and tracks the campaign; use connected marketing/email MCP tools for provider delivery when configured.',
-    parameters: obj({ associateUserId: S, name: S, market: S, subject: S }, ['name']),
+    ...definitions['sales.campaigns_create'],
     run: async (ctx, a) => {
       const ownerUserId = await salesOwner(ctx, a.associateUserId);
       const [row] = await ctx.db.insert(salesCampaigns).values({ ownerUserId, name: salesText(a.name, 255), market: salesText(a.market, 255), subject: salesText(a.subject, 500) }).returning();
@@ -75,8 +70,7 @@ export const SALES_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'sales.campaigns_update', mutates: true,
-    description: 'Update campaign execution state or recorded delivery metrics from the sales canvas.',
+    ...definitions['sales.campaigns_update'],
     parameters: obj({ associateUserId: S, campaignId: S, status: { type: 'string', enum: [...SALES_CAMPAIGN_STATUSES] }, sent: N, replies: N }, ['campaignId']),
     run: async (ctx, a) => {
       const ownerId = await salesOwner(ctx, a.associateUserId);
@@ -90,9 +84,7 @@ export const SALES_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'sales.goals_set', mutates: true,
-    description: 'Set weekly outreach, new-contact, and meeting targets for a sales associate.',
-    parameters: obj({ associateUserId: S, outreachTarget: N, contactsTarget: N, meetingsTarget: N }),
+    ...definitions['sales.goals_set'],
     run: async (ctx, a) => {
       const ownerUserId = await salesOwner(ctx, a.associateUserId);
       const boundedTarget = (value: unknown, fallback: number) => Math.min(1_000_000, Math.max(1, Math.round(num(value) || fallback)));
@@ -102,9 +94,7 @@ export const SALES_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'sales.revenue_plan_set', mutates: true,
-    description: 'Set the associate revenue goal and signup/conversion notification preferences. Returns current commission rules so Brain can calculate the required conversions by plan and billing cycle.',
-    parameters: obj({ associateUserId: S, revenueGoalDollars: N, notifyOnSignup: B, notifyOnConversion: B }, ['revenueGoalDollars']),
+    ...definitions['sales.revenue_plan_set'],
     run: async (ctx, a) => {
       const ownerUserId = await salesOwner(ctx, a.associateUserId);
       const current = await salesSettings(ctx, ownerUserId); if (!current) throw new Error('Sales settings unavailable.');
@@ -117,9 +107,7 @@ export const SALES_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'sales.coaching_note_add', mutates: true,
-    description: 'Superadmin-only: add a shared coaching note to an associate’s sales canvas and pipeline.',
-    parameters: obj({ associateUserId: S, body: S }, ['associateUserId', 'body']),
+    ...definitions['sales.coaching_note_add'],
     run: async (ctx, a) => {
       if (!ctx.userId) throw new Error('Signed-in user required.');
       const associateUserId = await salesOwner(ctx, a.associateUserId);

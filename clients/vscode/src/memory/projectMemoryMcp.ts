@@ -3,7 +3,7 @@ import {
   type EntityDestination, type LocalFirstStore, type LocalScopedMemoryFact,
 } from "@builderforce/local-first";
 import { stripReasoningScratchpad } from "@builderforce/agent-loop";
-import type { WorkspaceMcpTool } from "@builderforce/workspace-mcp";
+import type { WorkspaceMcpTool } from "@builderforce/agent-tools/workspace-mcp";
 import { advertiseName, normalizeInputSchema } from "@seanhogg/builderforce-mcp";
 import { createMemoryMcpCatalog, type MemoryBackend, type RecallHit } from "@seanhogg/builderforce-memory-mcp";
 import { bm25Search, contentTokens } from "@seanhogg/builderforce-memory/retrieval";

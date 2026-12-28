@@ -8,7 +8,7 @@
  *     keeps only the cancelled-run notice;
  *   - `packages/brain-embedded/src/runStore/steerInterrupt.ts` (the steer that interrupts the
  *     step in flight) — `steerInterrupt.ts`;
- *   - `packages/run-guards/src/stopIntent.ts` (a message typed during a run that IS a
+ *   - `packages/agent-tools/src/run-guards/stopIntent.ts` (a message typed during a run that IS a
  *     stop command) — `stopIntent.ts`;
  *   - the composer queue (brain-embedded run store) and on-prem `steeringQueue`: both
  *     are the SAME contract the port already names — a queue drained between steps

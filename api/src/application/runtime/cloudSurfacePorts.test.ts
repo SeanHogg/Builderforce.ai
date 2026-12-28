@@ -2,7 +2,7 @@
  * regression: the cloud hands the agent PORTS (not hooks) — finish, guards, compaction and the publish gate; the guards read the run model from its state.
  */
 import { describe, expect, it } from 'vitest';
-import type { ShipPolicy } from '@builderforce/run-guards';
+import type { ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import { cloudSurfacePorts, type CloudHookDeps } from './cloudAdapterHooks';
 
 const deps = (over: Partial<CloudHookDeps> = {}): CloudHookDeps => ({

@@ -6,7 +6,7 @@ import { applyLandedLifecycle, landedRunOf, recordLandedAudit, type LandedOutcom
 import { persistTransition } from './executionLanding';
 import { stampProducedFromLaneMove } from './stampProducedFromLaneMove';
 import { freshTally, type RunTally } from '@builderforce/agent-run';
-import type { RunBlocker } from '@builderforce/run-guards';
+import type { RunBlocker } from '@builderforce/agent-tools/run-guards';
 import type { Execution } from '../../domain/execution/Execution';
 import { ExecutionStatus } from '../../domain/shared/types';
 import { ForbiddenError, ValidationError } from '../../domain/shared/errors';

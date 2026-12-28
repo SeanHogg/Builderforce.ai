@@ -1,5 +1,5 @@
 import { isLocalId, parseEntityRef, parseSyncId, type LocalId, type SyncId } from '@builderforce/local-first';
-import { resultObject } from '@builderforce/run-guards';
+import { resultObject } from '@builderforce/agent-tools/run-guards';
 
 /** The ids a tool result names for the entity it created or returned. */
 export interface ResultEntityIds {

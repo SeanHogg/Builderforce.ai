@@ -19,7 +19,7 @@
  */
 
 import { drainRunSteering, isRunning, queueRunSteering, requeueRunSteering, savedChatOf, type ChatInputAttachment, type SteerTurn } from "@seanhogg/builderforce-brain-embedded";
-import { stopIntent } from "@builderforce/run-guards";
+import { stopIntent } from "@builderforce/agent-tools/run-guards";
 import { directionText } from "../child/childRunSpawner";
 import type { ChildRunHost } from "../child/childRunContract";
 

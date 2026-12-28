@@ -33,7 +33,7 @@
 
 import { parseSubagentReport, subagentSystemPrompt, type SubagentLiveOwner, type SubagentPersona } from "@builderforce/agent-loop";
 import { SUBAGENT_REPORT_CHARS, clipChildOutput } from "@builderforce/agent-tools";
-import { ReadsWithoutSpawn, type DelegationCallKind, type ReadsWithoutSpawnState } from "@builderforce/run-guards";
+import { ReadsWithoutSpawn, type DelegationCallKind, type ReadsWithoutSpawnState } from "@builderforce/agent-tools/run-guards";
 import type { PolicyContext, PolicyToolCall, SubagentsHook } from "../hooks.js";
 import { isReadOnlyCloudTool } from "../guards/readOnly.js";
 import { asksForSubagents, attemptedDelegation, canSpawnHere, earlyDelegationNudge, isSpawnTool, leftDelegationUndone, undelegatedRequestNudge, type DelegationTraceEvent } from "./delegationRequest.js";
@@ -72,7 +72,7 @@ export function delegationCallKind(name: string): DelegationCallKind {
 
 /**
  * The run's reads-without-spawn count, folded from its own transcript through
- * `@builderforce/run-guards`' {@link ReadsWithoutSpawn} and merged with the persisted
+ * `@builderforce/agent-tools/run-guards`' {@link ReadsWithoutSpawn} and merged with the persisted
  * slice (`RunState.reads.readsWithoutSpawn`), so a compacted transcript never lowers it
  * and a resumed run continues the same count.
  */

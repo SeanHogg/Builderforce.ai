@@ -19,13 +19,13 @@
  *
  * Thin on purpose: the orchestration (`noteWrite` → `diagnostics([path])` → note) is
  * all that lives here; the port itself and its evidence ledger come from
- * `@builderforce/run-guards` (§4.2/§4.4) and the host binds the port on the request
+ * `@builderforce/agent-tools/run-guards` (§4.2/§4.4) and the host binds the port on the request
  * (`BrainRunRequest.verifier`). The VSIX's `clients/vscode/src/verify/` is the
  * reference host implementation.
  */
 
 import { editedPathsOf } from '@builderforce/code/edit';
-import { failedCheckNote, type CheckRecord } from '@builderforce/run-guards';
+import { failedCheckNote, type CheckRecord } from '@builderforce/agent-tools/run-guards';
 import type { VerifierPort } from './runTypes';
 
 /** The tools whose successful result is checked on the spot (PRD §4.5 row 1). */

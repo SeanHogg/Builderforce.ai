@@ -1,3 +1,4 @@
+import { runtimeAgentsToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The RUNTIME AGENTS tool catalog — `runtime.agents.list|status|start|steer|cancel`, spread into
  * `builtinMcpService`'s `CATALOG` (docs/specs/make.md W12 "define agents without code").
@@ -243,8 +244,7 @@ export function createRuntimeAgentsTools(deps: RuntimeAgentsToolDeps): BuiltinTo
 
   return [
     {
-      tool: 'runtime.agents.list',
-      mutates: false,
+      ...definitions['runtime.agents.list'],
       description:
         "List the agents declared in the project's app manifest (builderforce.json): each id, its role and its tool allowlist. " +
         `Declare a new one with ${advertisedName('app_manifest.add_agent')}; start one with ${advertisedName('runtime.agents.start')}.`,
@@ -269,8 +269,7 @@ export function createRuntimeAgentsTools(deps: RuntimeAgentsToolDeps): BuiltinTo
       (port, runId, _message, scope) => port.status(runId, scope),
     ),
     {
-      tool: 'runtime.agents.start',
-      mutates: true,
+      ...definitions['runtime.agents.start'],
       description:
         'Start a declared agent on a task and get its `runId`. The agent runs in the browser workspace under its ' +
         "manifest declaration: its role and tool allowlist only (every non-env.* tool must be a catalog key). " +

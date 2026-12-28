@@ -1,6 +1,6 @@
 /**
  * Pins `api/scripts/chat-replay-baseline.cjs`'s copy of the readiness-claim reading to the guard it copies
- * (`packages/run-guards/src/readinessClaim.ts`). The script runs under plain `node` and run-guards ships TypeScript
+ * (`packages/agent-tools/src/run-guards/readinessClaim.ts`). The script runs under plain `node` and run-guards ships TypeScript
  * source only, so the copy cannot be an import; this test is what keeps it from drifting: every pattern must equal
  * the guard's source pattern, and the two `claimsReady` must agree on every fixture.
  */
@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { claimsReady } from '@builderforce/run-guards';
+import { claimsReady } from '@builderforce/agent-tools/run-guards';
 
 const require = createRequire(import.meta.url);
 const script = require('../../scripts/chat-replay-baseline.cjs') as {
@@ -17,7 +17,7 @@ const script = require('../../scripts/chat-replay-baseline.cjs') as {
   claimsReady: (text: string) => boolean;
 };
 
-const guardSource = readFileSync(fileURLToPath(new URL('../../../packages/run-guards/src/readinessClaim.ts', import.meta.url).href), 'utf8');
+const guardSource = readFileSync(fileURLToPath(new URL('../../../packages/agent-tools/src/run-guards/readinessClaim.ts', import.meta.url).href), 'utf8');
 
 /** The regex literals the guard writes between `start` and `end`, as `RegExp#source` reads them. */
 function literalsBetween(start: string, end: string): string[] {

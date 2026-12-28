@@ -1,6 +1,6 @@
 import { evaluateImprovement, percentile } from "@builderforce/code/measure";
 import { fnv1a64Hex } from "@builderforce/code/hash";
-import { shellCommandOf } from "@builderforce/run-guards";
+import { shellCommandOf } from "@builderforce/agent-tools/run-guards";
 import { resultRecord } from "./specValidation.js";
 
 // Only foreground benchmark output is evidence. Never persist stdout or a command containing secrets.

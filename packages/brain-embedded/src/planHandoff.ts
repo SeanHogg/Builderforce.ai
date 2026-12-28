@@ -25,7 +25,7 @@
  * Pure apart from the injected ports, so the run store only wires it.
  */
 
-import { resultObject } from '@builderforce/run-guards';
+import { resultObject } from '@builderforce/agent-tools/run-guards';
 import type { BrainToolSpec } from './streamChatCompletion';
 import { BACKGROUND_NEXT, INLINE_NEXT, MIXED_BACKGROUND_NEXT, MIXED_PARALLEL_NEXT, PARALLEL_NEXT } from './handOffNext';
 import { ticketStatusMove, ticketToolVocabulary } from './ticketToolVocabulary';

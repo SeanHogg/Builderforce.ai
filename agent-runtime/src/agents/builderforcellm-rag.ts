@@ -2,7 +2,7 @@
  * BuilderForceAgentsLLM retrieval context for the local-model path.
  *
  * Retrieval is the ONE on-prem code index (`resolveOnPremSemantic`: Builderforce Desktop when it
- * answers, else the workspace code index of `@builderforce/workspace-mcp`); this module only
+ * answers, else the workspace code index of `@builderforce/agent-tools/workspace-mcp`); this module only
  * shapes its hits into the context block the local stream injects.
  */
 

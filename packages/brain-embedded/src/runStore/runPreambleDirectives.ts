@@ -6,7 +6,7 @@
  */
 
 import { hasExplicitQuestionIntent, isReadOnlyWorkspacePlan, type RequestClassification } from '@builderforce/agent-stall';
-import { shipDirective, shipSourceLabel } from '@builderforce/run-guards';
+import { shipDirective, shipSourceLabel } from '@builderforce/agent-tools/run-guards';
 import { chatModeDirective, type ChatMode } from '../chatMode';
 import { turnOptimizationDirective } from '../turnOptimization';
 import { canChangeCodeHere, canReviewInPreview, canShipHere } from '../localWorkspaceTools';

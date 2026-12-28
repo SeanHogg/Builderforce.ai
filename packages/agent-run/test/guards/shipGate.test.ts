@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ShipPolicy } from "@builderforce/run-guards";
+import type { ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import type { GuardsHook } from "../../src/policy/hooks.js";
 import { withShipGate } from "../../src/policy/guards/shipGate.js";
 

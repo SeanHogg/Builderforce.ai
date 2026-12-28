@@ -10,7 +10,7 @@ import { executions as executionsTable } from '../database/schema';
 import type { Db } from '../database/connection';
 import { EXECUTION_NON_TERMINAL_STATUSES } from '../../domain/shared/terminalStatus';
 import { redactJsonText, redactSecrets } from '../security/redactSecrets';
-import { createRunBlocker } from '@builderforce/run-guards';
+import { createRunBlocker } from '@builderforce/agent-tools/run-guards';
 import { findOneMapped, latestRowsForTenant } from './rowLookup';
 
 /** A run the reaper failed, as its fan-out reads it (snake_case: the shape the read-path repair also speaks). */

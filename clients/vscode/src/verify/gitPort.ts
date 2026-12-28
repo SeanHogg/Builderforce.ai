@@ -32,7 +32,7 @@ import { createHash } from "crypto";
 import * as path from "path";
 import type { OutgoingFile } from "./types";
 import { toPosixPath } from "@builderforce/code/walk";
-import { DEFAULT_EVIDENCE_POLICY, isDeclarationOnlySource, newSourceNeedsTestFile } from "@builderforce/run-guards";
+import { DEFAULT_EVIDENCE_POLICY, isDeclarationOnlySource, newSourceNeedsTestFile } from "@builderforce/agent-tools/run-guards";
 
 export interface GitRunner {
   (args: readonly string[], opts: { cwd: string }): Promise<{ stdout: string; exitCode: number }>;

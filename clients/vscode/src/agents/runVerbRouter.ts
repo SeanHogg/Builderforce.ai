@@ -4,7 +4,7 @@
  * verb cannot be routed to one runner and forgotten for the other. No `vscode` import: the surface supplies `inline` (attachment ingress).
  */
 
-import { stopIntent } from "@builderforce/run-guards";
+import { stopIntent } from "@builderforce/agent-tools/run-guards";
 import type { ChatInputAttachment } from "@seanhogg/builderforce-brain-embedded";
 import type { BrainRunHost } from "../brain/brainRunHostContract";
 import type { WebviewRunStart } from "../brain/brainRunHostProtocol";

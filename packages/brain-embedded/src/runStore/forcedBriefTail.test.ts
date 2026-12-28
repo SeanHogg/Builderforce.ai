@@ -6,7 +6,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isVolatileContent } from '@seanhogg/builderforce-memory/handoff';
-import { READ_ONLY_STREAK_TURNS } from '@builderforce/run-guards';
+import { READ_ONLY_STREAK_TURNS } from '@builderforce/agent-tools/run-guards';
 import { resetBrainRunStore, startRun, type BrainStreamFn } from '../brainRunStore';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 

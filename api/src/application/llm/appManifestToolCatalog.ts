@@ -1,3 +1,4 @@
+import { appManifestToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The APP MANIFEST tool catalog — `app_manifest.schema`, `app_manifest.validate` and
  * the two writes `app_manifest.add_agent` and `app_manifest.add_agent_team`, spread into `builtinMcpService`'s `CATALOG` (docs/specs/make.md
@@ -262,8 +263,7 @@ async function addAgentTeam(deps: AppManifestToolDeps, ctx: BuiltinCtx, a: Json)
 /** The read-only rows: they take no store. */
 const READ_TOOLS: BuiltinTool[] = [
   {
-    tool: 'app_manifest.schema',
-    mutates: false,
+    ...definitions['app_manifest.schema'],
     description:
       'Get the app manifest v1 (builderforce.json) JSON schema (the service schema), a short field guide, and the resource ' +
       'capability matrix for a deployment target (browser, cloudflare, aws, azure, gcp; default browser) — ' +
@@ -281,13 +281,7 @@ const READ_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'app_manifest.validate',
-    mutates: false,
-    description:
-      'Validate an app manifest v1 (builderforce.json). Pass the manifest as `content` (a JSON string or an object). ' +
-      'Returns { ok, errors, warnings, issues } from the runtime\'s own validator. With `environment`, also reports ' +
-      'which resources that environment\'s target declines to host.',
-    parameters: obj({ content: { description: 'The manifest: a JSON string or an object.' }, environment: S, projectId: N }),
+    ...definitions['app_manifest.validate'],
     run: async (_ctx, a) => {
       if (a.path !== undefined) {
         return manifestToolError('Reading a manifest from the repo is not supported yet: pass the manifest as `content`.');
@@ -331,25 +325,11 @@ export function createAppManifestTools(deps: AppManifestToolDeps): BuiltinTool[]
   return [
     ...READ_TOOLS,
     {
-      tool: 'app_manifest.add_agent',
-      mutates: true,
-      description:
-        "Declare an autonomous agent in the project's app manifest (builderforce.json) without writing code. " +
-        'Pass `projectId`, the agent `id` (its key under `agents`) and the declaration as `agent`: a `role` or ' +
-        '`workload` (never a model id), an optional `instructions` path, `tools` (catalog keys; [] is allowed), ' +
-        '`triggers` ({ manual: true } | { cron, timezone? } | { service, event }) and `budget` ({ tokens, usd, steps }). ' +
-        'The merged manifest is checked by the runtime\'s validator; any error refuses the declaration with typed ' +
-        'issues and writes nothing. Enables `capabilities.agents` when the manifest has not yet.',
-      parameters: obj({
-        projectId: N,
-        id: S,
-        agent: { type: 'object', description: 'The agent declaration (the manifest\'s `agents.<id>`).', additionalProperties: true },
-      }, ['projectId', 'id', 'agent']),
+      ...definitions['app_manifest.add_agent'],
       run: (ctx, a) => addAgent(deps, ctx, a),
     },
     {
-      tool: 'app_manifest.add_agent_team',
-      mutates: true,
+      ...definitions['app_manifest.add_agent_team'],
       description:
         "Add a whole agent team to the project's app manifest (builderforce.json) in one step — prefer this to declaring " +
         'agents one at a time with app_manifest.add_agent. The team brings its agents, the `ai` resource they run on, ' +

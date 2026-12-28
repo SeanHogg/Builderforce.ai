@@ -15,7 +15,7 @@
  * read by what it REPORTS. Pure: no I/O.
  */
 
-import { changedFilesOfCall, isScratchScriptPath } from '@builderforce/run-guards';
+import { changedFilesOfCall, isScratchScriptPath } from '@builderforce/agent-tools/run-guards';
 import { isFailedToolResult } from './brainTriage';
 import { isCodeChangeTool } from './localWorkspaceTools';
 
@@ -24,7 +24,7 @@ import { isCodeChangeTool } from './localWorkspaceTools';
  * An empty array means "a code change happened, but no path could be read from it"
  * — still a code change for the backstop, just not one with a file to name.
  *
- * Which files a call changed is `changedFilesOfCall` (`@builderforce/run-guards`), the SAME
+ * Which files a call changed is `changedFilesOfCall` (`@builderforce/agent-tools/run-guards`), the SAME
  * reading the run loop's code-health gate takes; this adds only what the backstop owns: this
  * surface's writers (the canvas build-file tools too), a failed write changing nothing, and
  * the throwaway-helper exemption.

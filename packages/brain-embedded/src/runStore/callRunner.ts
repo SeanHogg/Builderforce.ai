@@ -19,7 +19,7 @@ import { shipGateAdvisory } from './shipGates';
 import { shippedToBaseBranch } from '../shipVerification';
 import { betweenTurnsActivity, toolActivity, visitTarget } from '../runActivity';
 import { runToolInterruptibly, type PlatformToolResult } from '@builderforce/agent-run';
-import { isDelegationTool, revisitAdvisory, withAdvisory } from '@builderforce/run-guards';
+import { isDelegationTool, revisitAdvisory, withAdvisory } from '@builderforce/agent-tools/run-guards';
 import { isUnscopedMutation } from '../readCoverage';
 import { trimToolResult } from '../toolResultBudget';
 import { postEditNotes } from './postEditStructure';

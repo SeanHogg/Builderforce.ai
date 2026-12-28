@@ -26,6 +26,8 @@ const advertisedName = (tool) => `builtin_${tool.replace(/[^a-zA-Z0-9]+/g, '_')}
  * and is deliberately not read.
  */
 function readToolIds(text, into) {
+  // A registered API handler binds the shared schema by its literal catalog key.
+  for (const match of text.matchAll(/\.\.\.definitions\['([a-z0-9_.]+)'\]/g)) into.add(match[1]);
   for (const m of text.matchAll(/\{\s*tool:\s*'([a-z0-9_]+\.[a-z0-9_]+)'/g)) into.add(m[1]);
 }
 
@@ -106,8 +108,10 @@ function prepare(texts) {
     const ids = new Set();
     readToolIds(catalogText, ids);
 
-    // Names that are spread into an array literal somewhere in the catalog.
+    // Domain bindings in createBuiltinRegistry, plus legacy inline fixture catalogs.
     const spread = new Set([...catalogText.matchAll(/\.\.\.([A-Z][A-Z0-9_]*),/g)].map((m) => m[1]));
+    const bindings = catalogText.match(/createBuiltinRegistry(?:<[^>]+>)?\(\{([^}]+)\}/)?.[1];
+    if (bindings) for (const name of bindings.split(',')) spread.add(name.trim());
     const dir = 'api/src/application/llm';
     for (const m of catalogText.matchAll(/import\s*\{([^}]+)\}\s*from\s*'\.\/((?:builtin\/)?[A-Za-z0-9_]+)'/g)) {
       const names = m[1].split(',').map((n) => n.trim().split(/\s+as\s+/)[0].trim());

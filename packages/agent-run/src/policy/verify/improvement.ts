@@ -1,6 +1,6 @@
 import { compareSource, isReadOnlyShellCall, isWorkingTreeWriteTool, resolveToolAlias, supportsPerformancePath } from "@builderforce/agent-tools";
 import { fnv1a64Hex } from "@builderforce/code/hash";
-import { shellCommandOf } from "@builderforce/run-guards";
+import { shellCommandOf } from "@builderforce/agent-tools/run-guards";
 import type { RunState } from "../../contract.js";
 import { runEfficiencyPortOf } from "../../telemetry/efficiencyTool.js";
 import type { PolicyContext, PolicyToolCall } from "../hooks.js";

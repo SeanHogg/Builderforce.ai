@@ -12,7 +12,7 @@
  */
 
 import { liftProseAskUser, parseAskUser, stripAskUser } from '@builderforce/agent-loop';
-import { announcesDeliverable } from '@builderforce/run-guards';
+import { announcesDeliverable } from '@builderforce/agent-tools/run-guards';
 import { isFailedToolResult, modelsUsedInTrace, type BrainTraceEvent } from './brainTriage';
 import { codeChangesOf } from './codeChanges';
 import { describeLiveStep, type BrainRunActivity } from './runActivity';

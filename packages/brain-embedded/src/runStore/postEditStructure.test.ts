@@ -14,7 +14,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetBrainRunStore, startRun } from '../brainRunStore';
-import type { CheckRecord } from '@builderforce/run-guards';
+import type { CheckRecord } from '@builderforce/agent-tools/run-guards';
 import type { VerifierPort } from './runTypes';
 import { bracketBalanceNote } from './postEditStructure';
 

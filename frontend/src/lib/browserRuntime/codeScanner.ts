@@ -1,5 +1,5 @@
 /**
- * The page-side binding of the runtime's `CodeScanner` port to `@builderforce/code-shield`, running in
+ * The page-side binding of the runtime's `CodeScanner` port to `@builderforce/agent-tools/code-shield`, running in
  * a Web Worker (`codeScan.worker.ts`). The runtime depends on the port, never on this file.
  *
  * Fail to incomplete, never to clean: a Worker that cannot start, crashes or is aborted rejects the

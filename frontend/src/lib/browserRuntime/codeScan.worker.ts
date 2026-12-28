@@ -2,10 +2,10 @@
  * The Security Shield's code scanner, in a Web Worker: it keeps hashing and rule matching off the page's
  * main thread, and out of reach of the application code the runtime runs (that code lives in other
  * Workers on other origins). It speaks the `CodeScanner` port's wire shape: `{ id, origin, subjects }`
- * in, `{ id, verdicts }` out. The rules are `@builderforce/code-shield`'s, the same ones the Visualizer
+ * in, `{ id, verdicts }` out. The rules are `@builderforce/agent-tools/code-shield`'s, the same ones the Visualizer
  * and the PR gate run.
  */
-import { createMemoryVerdictCache, scanSubjects, type FileVerdict, type ScanSubject } from '@builderforce/code-shield';
+import { createMemoryVerdictCache, scanSubjects, type FileVerdict, type ScanSubject } from '@builderforce/agent-tools/code-shield';
 
 export interface CodeScanRequest {
   readonly id: number;

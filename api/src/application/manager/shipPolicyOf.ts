@@ -16,7 +16,7 @@
  *
  * No env var, no secret, no VS Code setting decides either one — only the project's rows.
  */
-import { shipPolicyOf as policyForMode, type ShipPolicy } from '@builderforce/run-guards';
+import { shipPolicyOf as policyForMode, type ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import type { EffectiveManagerPolicy } from './managerPolicy';
 
 /** The two policies a project's runs follow, by host. */

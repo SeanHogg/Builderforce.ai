@@ -4,7 +4,7 @@
  * meter says. A run released at its end gives its hold back. A meter with no shared ledger behaves exactly as before.
  */
 import { describe, expect, it } from "vitest";
-import { runBudgetBlocker } from "@builderforce/run-guards";
+import { runBudgetBlocker } from "@builderforce/agent-tools/run-guards";
 import { localSpendMeter, usdBudget, type SpendMeter, type SpendReservation } from "../../src/index.js";
 
 const ONE_USD_MC = 100_000;

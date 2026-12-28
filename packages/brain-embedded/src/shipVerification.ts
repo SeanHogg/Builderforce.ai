@@ -30,7 +30,7 @@
 
 import type { BrainTraceEvent } from './brainTriage';
 import { isFailedToolResult } from './toolFailure';
-import { gitCommandPattern } from '@builderforce/run-guards';
+import { gitCommandPattern } from '@builderforce/agent-tools/run-guards';
 import type { GitPort } from './runStore/runTypes';
 import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 
@@ -81,7 +81,7 @@ export function parseGitShortStatus(output: string): GitShortStatus | null {
 }
 
 /**
- * Moved to `@builderforce/run-guards` (PRD 45 §4.3: the helper lives in exactly one
+ * Moved to `@builderforce/agent-tools/run-guards` (PRD 45 §4.3: the helper lives in exactly one
  * place); this module imports it from there.
  */
 

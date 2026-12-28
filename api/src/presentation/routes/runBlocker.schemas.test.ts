@@ -1,10 +1,10 @@
 /**
- * AE-08 - the blocker wire schema: the kind set and limits come from `@builderforce/run-guards`, an unknown kind
+ * AE-08 - the blocker wire schema: the kind set and limits come from `@builderforce/agent-tools/run-guards`, an unknown kind
  * is a validation miss, and an admitted blocker is already the redacted domain value. The agent-host door
  * (`PATCH /api/agent-hosts/:id/executions/:eid/state`) uses the same schema as the tenant door.
  */
 import { describe, expect, it } from 'vitest';
-import { RUN_BLOCKER_DETAIL_MAX, RUN_BLOCKER_KINDS } from '@builderforce/run-guards';
+import { RUN_BLOCKER_DETAIL_MAX, RUN_BLOCKER_KINDS } from '@builderforce/agent-tools/run-guards';
 import { zRunBlocker } from './runBlocker.schemas';
 import { ExecutionStateBody } from './agentHostRoutes.schemas';
 

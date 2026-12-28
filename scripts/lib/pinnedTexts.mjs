@@ -9,7 +9,7 @@ import { textSha256 } from './textHash.mjs';
  * The notice of what is ported from OpenClaw and of the canvas bundle: `agent-runtime/THIRD_PARTY_NOTICES`. The agent
  * runtime's extensions carry it too; `licenseFiles.mjs` compares those.
  */
-export const RUNTIME_NOTICES_SHA256 = '423f082d0e2c81ecd2bb57db52e800e8a1f6a3c809389237c5dc0a5e7adf51db';
+export const RUNTIME_NOTICES_SHA256 = 'd82dab3e4915924185d8ba1d6c8ca24794dd116d431d4a630a615c83183a460d';
 
 /** Repo-relative path → sha256 of the text with LF line endings. */
 export const PINNED_TEXTS = {

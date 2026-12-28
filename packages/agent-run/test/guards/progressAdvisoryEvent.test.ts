@@ -3,7 +3,7 @@
  * the run's timeline at all: `onTrip` returned early. Now they emit the one shared trace step.
  */
 import { describe, expect, it } from "vitest";
-import { READINESS_ADVISORY_NOTE } from "@builderforce/run-guards";
+import { READINESS_ADVISORY_NOTE } from "@builderforce/agent-tools/run-guards";
 import { createGuardsHook, guardsTurnNote } from "../../src/policy/guards/index.js";
 import { policyCtx } from "../support/policyContext.js";
 

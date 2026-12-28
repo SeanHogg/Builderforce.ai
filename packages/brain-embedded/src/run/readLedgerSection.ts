@@ -15,7 +15,7 @@
  * guard's own vocabulary (`isCodeChangeTool`, `isUnscopedMutation`), so the two never disagree about staleness.
  */
 
-import { perFileResults, resultObject, singleReadsOf } from '@builderforce/run-guards';
+import { perFileResults, resultObject, singleReadsOf } from '@builderforce/agent-tools/run-guards';
 import { isCodeChangeTool } from '../localWorkspaceTools';
 import { isUnscopedMutation } from '../readCoverage';
 import { normalizeRelPathKey } from '@builderforce/code/walk';

@@ -1,6 +1,6 @@
 /**
  * The on-prem `repo.semantic` backing: the ONE resolver (`resolveWorkspaceSemantic`,
- * `@builderforce/workspace-mcp`) fed this host's pieces:
+ * `@builderforce/agent-tools/workspace-mcp`) fed this host's pieces:
  *
  *   - Builderforce Desktop answering ⇒ its capability, with the compressor when its health
  *     probe reports one (`catalogDesktopSemantic`);
@@ -14,7 +14,7 @@
 import type { RepoSemanticCapability } from "@builderforce/agent-tools";
 import { catalogDesktopSemantic, setDesktopClientName } from "@builderforce/agent-tools/node-desktop.js";
 import { nodeWatchPort } from "@builderforce/agent-tools/node-watch-port";
-import { resolveWorkspaceSemantic, workspaceSemantic } from "@builderforce/workspace-mcp";
+import { resolveWorkspaceSemantic, workspaceSemantic } from "@builderforce/agent-tools/workspace-mcp";
 import { onPremRootId } from "./knowledge/index/onPremRootId.js";
 import { buildNodeCapabilityProvider } from "./node-capability-provider.js";
 import { onPremTreeSitterDir } from "./on-prem-symbol-index.js";

@@ -1,6 +1,6 @@
 import { splitAskAndContext } from "@builderforce/agent-stall";
 import { normalizeRelPathKey } from "@builderforce/code/walk";
-import { executableTokensOf, runsCheck, shellCommandOf } from "@builderforce/run-guards";
+import { executableTokensOf, runsCheck, shellCommandOf } from "@builderforce/agent-tools/run-guards";
 import type { RunState, RunTask } from "../../contract.js";
 import type { PolicyToolCall } from "../hooks.js";
 

@@ -2,7 +2,7 @@
  * THE reading of "which files does this call change, and how" — from the SHAPE of its
  * arguments, never a tool list. Every reader of a write call goes through here: the run
  * view's written paths and the post-edit notes ({@link editedFilesOf} in `edit.ts`), and
- * every in-run guard in `@builderforce/run-guards` (fingerprint path, edit-revert, the
+ * every in-run guard in `@builderforce/agent-tools/run-guards` (fingerprint path, edit-revert, the
  * no-progress window, the progress detector) — so a shape one of them sees, all see.
  * (It lives here, not in run-guards, because run-guards depends on this package.)
  *

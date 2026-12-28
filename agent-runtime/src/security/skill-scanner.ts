@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { hasErrnoCode } from "../infra/errors.js";
 import { isPathInside } from "@builderforce/agent-tools/node-path.js";
-import { legacyRuleId, scanText, type FindingSeverity } from "@builderforce/code-shield";
+import { legacyRuleId, scanText, type FindingSeverity } from "@builderforce/agent-tools/code-shield";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -58,7 +58,7 @@ export function isScannable(filePath: string): boolean {
 // ---------------------------------------------------------------------------
 // Rules
 // ---------------------------------------------------------------------------
-// The rule tables live ONCE, in `@builderforce/code-shield` (profile "skill-install": behaviour +
+// The rule tables live ONCE, in `@builderforce/agent-tools/code-shield` (profile "skill-install": behaviour +
 // obfuscation rules, shared with the WebContainers Shield and the Visualizer). This file maps their
 // findings onto the installer's three-level severity and keeps its once-per-rule-per-file dedupe.
 

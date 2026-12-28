@@ -7,7 +7,7 @@ import {
   resolveWorkspaceMcpTool,
   WORKSPACE_MCP_INFO,
   type WorkspaceMcpTool,
-} from "@builderforce/workspace-mcp";
+} from "@builderforce/agent-tools/workspace-mcp";
 import { nodeWatchPort } from "@builderforce/agent-tools/node-watch-port";
 import { advertiseName, normalizeInputSchema, toMcp } from "@seanhogg/builderforce-mcp";
 import { protectToolOutput } from "@seanhogg/builderforce-mcp/policy";

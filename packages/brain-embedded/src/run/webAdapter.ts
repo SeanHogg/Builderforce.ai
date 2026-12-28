@@ -28,7 +28,7 @@ import {
 } from '@builderforce/agent-run';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 import { toRunMessage } from './runMessages';
-import type { ShipPolicy } from '@builderforce/run-guards';
+import type { ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import { CODE_CHANGE_TOOLS } from '../localWorkspaceTools';
 import { brainDispatchLineage } from '../runLineage';
 import { deviceLeverOn } from '../runStore/deviceLevers';

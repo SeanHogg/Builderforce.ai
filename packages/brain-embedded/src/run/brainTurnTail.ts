@@ -10,7 +10,7 @@
  */
 
 import type { BrainTraceEvent } from '../brainTraceEvent';
-import { resultObject } from '@builderforce/run-guards';
+import { resultObject } from '@builderforce/agent-tools/run-guards';
 import { hasNoCodeDeliverable, type TurnMenu } from '@builderforce/agent-run';
 import { WORKSPACE_INSPECTION_TOOLS } from '@builderforce/agent-tools';
 import type { BrainRunContext } from '../runStore/brainRunContext';

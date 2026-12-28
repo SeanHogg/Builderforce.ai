@@ -5,7 +5,7 @@
  * ({@link deltaTicketCompletionRefusal}), which reads the same review rule the host close-out does.
  */
 
-import { fileIsUnchecked, outgoingGate, type GateVerdict } from '@builderforce/run-guards';
+import { fileIsUnchecked, outgoingGate, type GateVerdict } from '@builderforce/agent-tools/run-guards';
 import { parseSyncId } from '@builderforce/local-first';
 import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 import { completionBlockedAdvisory } from '../completionGuard';

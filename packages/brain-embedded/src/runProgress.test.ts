@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MAX_WAIT_TURNS } from '@builderforce/run-guards';
+import { MAX_WAIT_TURNS } from '@builderforce/agent-tools/run-guards';
 import { computeRunProgress, hasEditIntent, isMutationTool } from './runProgress';
 import { formatRunProgress, runProgressVerdict } from './runProgressReport';
 import { computeBrainDiagnostics, formatBrainDiagnostics, type BrainTraceEvent } from './brainTriage';

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SHIP_POLICY } from '@builderforce/run-guards';
+import { DEFAULT_SHIP_POLICY } from '@builderforce/agent-tools/run-guards';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 import type { RunCell } from './runCell';
 import { isChangeRequest, budgeted } from './changeRequest';

@@ -14,7 +14,7 @@
  * the concrete adapters in builderforce-coding-dispatch-adapters.ts.
  */
 
-import type { ShipPolicy } from "@builderforce/run-guards";
+import type { ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import { createGitRepoSync, type RepoSyncGitOps, type RepoSyncStrategy } from "./repo-sync.js";
 
 export interface DispatchRepoDetail {

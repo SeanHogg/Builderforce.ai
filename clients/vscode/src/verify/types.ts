@@ -5,7 +5,7 @@
  * against the ONE contract instead of a mirror that could drift.
  *
  * CheckKind / CheckRecord / OutgoingFile / ReviewVerdict are the shared evidence
- * shapes from `@builderforce/run-guards` (§4.2/§4.3), re-exported here too.
+ * shapes from `@builderforce/agent-tools/run-guards` (§4.2/§4.3), re-exported here too.
  */
 export type { VerifierPort, GitPort, ReviewerPort } from "@seanhogg/builderforce-brain-embedded";
-export type { CheckKind, CheckRecord, OutgoingFile, ReviewVerdict } from "@builderforce/run-guards";
+export type { CheckKind, CheckRecord, OutgoingFile, ReviewVerdict } from "@builderforce/agent-tools/run-guards";

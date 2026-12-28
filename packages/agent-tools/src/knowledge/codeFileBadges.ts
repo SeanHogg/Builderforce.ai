@@ -6,7 +6,7 @@
  * entry) and the layer rule come from `codeRootSignals` / `codeGraph`.
  */
 
-import { riskScore, scanText } from '@builderforce/code-shield';
+import { riskScore, scanText } from '../code-shield/index.js';
 import { extractSymbols, MAX_SYMBOLS_PER_FILE, type CodeSymbol, codeLanguageOf } from '@builderforce/code/parse';
 import { physicalLineCount } from '@builderforce/code/measure';
 import { complexitySource, cyclomaticComplexity } from './codeComplexity.js';

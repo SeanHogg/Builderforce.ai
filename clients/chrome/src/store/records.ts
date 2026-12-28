@@ -1,3 +1,4 @@
+import type { LedgerOutcome, TaskSyncState } from '@builderforce/agent-tools/browser';
 /**
  * The LOCAL-FIRST record — what Rovr knows on this device whether or not the platform
  * is reachable: its chats, their messages (conversation turns and the loop's step rows),
@@ -73,7 +74,7 @@ export interface LocalChat {
   originalRequest?: string;
 }
 
-export type TaskSyncState = 'queued' | 'synced' | 'local';
+export type { TaskSyncState } from '@builderforce/agent-tools/browser';
 
 export interface LocalTask {
   id: string;
@@ -96,7 +97,7 @@ export interface LocalTask {
   projectId?: number | null;
 }
 
-export type LedgerOutcome = 'done' | 'failed' | 'declined';
+export type { LedgerOutcome } from '@builderforce/agent-tools/browser';
 
 /** One action Rovr took (or was refused) on a page. */
 export interface LedgerEntry {

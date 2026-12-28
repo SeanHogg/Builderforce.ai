@@ -1,5 +1,5 @@
 /**
- * The Brain's binding of the shared read guard (`@builderforce/run-guards`).
+ * The Brain's binding of the shared read guard (`@builderforce/agent-tools/run-guards`).
  *
  * The rules — exact repeat, circling read, covered window, and the one `invalidate`
  * that decides what a non-read call forgets — live once in the package, shared with the
@@ -7,10 +7,10 @@
  * tools touch the local workspace, which publish, which shell commands provably only
  * read, and what a call is about. Those are bound here, so every caller keeps
  * `new ReadCoverage()`. The package's own helpers (advisories, thresholds, types) are
- * imported from `@builderforce/run-guards` directly — this file re-exports none of them.
+ * imported from `@builderforce/agent-tools/run-guards` directly — this file re-exports none of them.
  */
 
-import { ReadCoverage as SharedReadCoverage, type ReadCoverageTraits } from '@builderforce/run-guards';
+import { ReadCoverage as SharedReadCoverage, type ReadCoverageTraits } from '@builderforce/agent-tools/run-guards';
 import { activityTarget, visitTarget, VISIT_QUESTION_SEPARATOR } from './runActivity';
 import { isUnscopedMutationTool, isCodeChangeTool, isLocalWorkspaceTool, isRepoPublishTool, isRepoStateReadTool } from './localWorkspaceTools';
 import { isReadOnlyShellCall } from '@builderforce/agent-tools';

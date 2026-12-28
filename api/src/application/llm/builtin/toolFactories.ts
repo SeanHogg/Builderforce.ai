@@ -35,6 +35,7 @@ export type TenantScopedTable = PgTable & { id: AnyPgColumn; tenantId: AnyPgColu
 interface DeleteToolBase {
   tool: string;
   description: string;
+  parameters?: Json;
   /** The argument naming the row to delete (default `id`). */
   idKey?: string;
   /** Runs after the delete, whether or not a row matched (cache invalidation). */
@@ -58,7 +59,7 @@ export function deleteTool(def: DeleteToolDef): BuiltinTool {
     tool: def.tool,
     mutates: true,
     description: def.description,
-    parameters: obj({ [idKey]: S }, [idKey]),
+    parameters: def.parameters ?? obj({ [idKey]: S }, [idKey]),
     run: async (ctx, args) => {
       const id = str(args[idKey]);
       const scope = def.scope === 'tenant'

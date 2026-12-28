@@ -5,7 +5,7 @@
  * note rides the turn's tail. The finish stays owed until that turn is answered.
  */
 import { describe, expect, it } from "vitest";
-import { NO_PROGRESS_TURNS } from "@builderforce/run-guards";
+import { NO_PROGRESS_TURNS } from "@builderforce/agent-tools/run-guards";
 import { createGuardsHook, guardsTurnNote } from "../../src/policy/guards/index.js";
 import { policyCtx } from "../support/policyContext.js";
 

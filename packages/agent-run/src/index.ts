@@ -33,7 +33,7 @@ export * from "./telemetry/workflowReader.js";
 export { tapEvents, type EventTap } from "./tapEvents.js";
 
 // The default `RunPolicy.delegation.readsBeforeNudge`: every adapter that lets the agent nudge says this, not its own number.
-export { READS_BEFORE_DELEGATION_NUDGE as DEFAULT_READS_BEFORE_NUDGE } from "@builderforce/run-guards";
+export { READS_BEFORE_DELEGATION_NUDGE as DEFAULT_READS_BEFORE_NUDGE } from "@builderforce/agent-tools/run-guards";
 
 // The one agent. `RunAgentInput` is the single entry point.
 export { isRunCancelled } from "./runSettle.js";

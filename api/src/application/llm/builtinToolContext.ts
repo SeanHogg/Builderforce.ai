@@ -253,15 +253,7 @@ async function signInProcessUserToken(
  * career tools do exactly that. The import is type-only in that direction, so there is
  * no runtime cycle; the catalog stays the single advertised source either way.
  */
-export interface BuiltinTool {
-  /** `<domain>.<method>` — the relay name passed back on /v1/mcp/call. */
-  tool: string;
-  description: string;
-  parameters: Json;
-  /** Whether the tool changes state (parity with the frontend manifest). */
-  mutates: boolean;
-  run: (ctx: BuiltinCtx, args: Json) => Promise<unknown>;
-}
+export type BuiltinTool = import('@builderforce/agent-tools/builtin').BuiltinTool<BuiltinCtx>;
 
 /**
  * The Worker env a tool needs to decrypt credentials or reach an external provider,

@@ -9,7 +9,7 @@ import { undelegatedRequestNudge } from '@builderforce/agent-run';
 import { isRestatedReply, restatedReplyNudge } from '../restatedReply';
 import { ticketToolVocabulary } from '../ticketToolVocabulary';
 import { leftChangeUnreviewed, unreviewedChangeNudge } from '../previewReview';
-import { shipNudge } from '@builderforce/run-guards';
+import { shipNudge } from '@builderforce/agent-tools/run-guards';
 import { leftChangeUnshipped, shipReviewerOf } from '../selfReviewShip';
 import { runLeftDelegationUndone } from './earlyDelegation';
 import { runTrace } from './runCells';

@@ -30,7 +30,7 @@ import { anyNodePath, consoleNodePath, needsRunAsNode } from "../process/console
 import { killTree } from "@builderforce/agent-tools/node-process";
 import { gitStartTurn } from "@builderforce/agent-tools/node-git-start-gate";
 import { whichOnPathCached } from "../process/programSearch";
-import { DID_NOT_FINISH } from "@builderforce/run-guards";
+import { DID_NOT_FINISH } from "@builderforce/agent-tools/run-guards";
 
 /** One command: the program and its arguments, never joined into a shell string. */
 export type Argv = readonly string[];

@@ -23,7 +23,7 @@
  * listing that cannot be read (the failure is noted on the run, never a hold).
  */
 
-import { resultObject } from '@builderforce/run-guards';
+import { resultObject } from '@builderforce/agent-tools/run-guards';
 import { recordWorkSnapshot, type PolicyContext, type WorkEvidence } from '@builderforce/agent-run';
 import { isMatchableSpecItemId, parseSpecOpenItems, specTicketCoverage, type CoverageTicket, type SpecOpenItem } from '@builderforce/agent-tools';
 import { editedPathsOf } from '@builderforce/code/edit';

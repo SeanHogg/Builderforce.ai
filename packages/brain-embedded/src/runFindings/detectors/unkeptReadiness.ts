@@ -1,8 +1,8 @@
 /**
  * `unkept_readiness` — the model said it was ready ("Now I have the full picture") and went on reading. The claim
- * is `claimsReady` from `@builderforce/run-guards`, the same judgement the live B1 advisory makes.
+ * is `claimsReady` from `@builderforce/agent-tools/run-guards`, the same judgement the live B1 advisory makes.
  */
-import { claimsReady } from '@builderforce/run-guards';
+import { claimsReady } from '@builderforce/agent-tools/run-guards';
 import { finding, turnEvidence } from '../findingParts';
 import { RUN_FINDING_POLICY } from '../policy';
 import type { RunFinding, RunView, ViewTurn } from '../types';

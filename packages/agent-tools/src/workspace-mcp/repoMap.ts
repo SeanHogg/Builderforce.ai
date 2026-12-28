@@ -1,0 +1,49 @@
+import type { CapabilityProvider } from "../index.js";
+import { readRepoGraph } from "../knowledge/index.js";
+import {
+  DEFAULT_REPO_MAP_LIMITS,
+  RepoGraph,
+  renderRepoMap,
+  repoMapPort,
+  type SerializedRepoGraph,
+} from "@builderforce/code/graph";
+
+export async function workspaceRepoMap(
+  { caps }: { caps: CapabilityProvider },
+  args: Record<string, unknown>,
+) {
+  const read = caps.repoRead!;
+  const limits = DEFAULT_REPO_MAP_LIMITS;
+  let partial = false;
+
+  const snapshot = await readRepoGraph({
+    path: "",
+    repoGraph: repoMapPort,
+    // Keep the index on the workspace's stable read port, not the per-call wrapper.
+    indexKey: read,
+    byteBudget: { ...limits, size: text => Buffer.byteLength(text), onLimit() { partial = true; } },
+    caps: { ...caps, repoRead: {
+      ...read,
+      async listFiles(scope, glob, options) {
+        const result = await read.listFiles(scope, glob, options);
+        const candidates = result.paths?.filter((path) => repoMapPort.accepts(path, 0));
+        partial ||= !!result.truncated || (candidates?.length ?? 0) > limits.maxFiles;
+        return { ...result, paths: candidates?.slice(0, limits.maxFiles) };
+      },
+      async readFile(path) {
+        const result = await read.readFile(path);
+        if (!result.ok || typeof result.content !== "string") partial ||= repoMapPort.accepts(path, 0);
+        return result;
+      },
+    } },
+  });
+  if (!snapshot) return { ok: false, error: "Workspace map unavailable" };
+  // readRepoGraph exposes only the fields its callers need. repoMapPort returns the full graph.
+  const graph = RepoGraph.fromJSON(snapshot as SerializedRepoGraph);
+  const maxTokens = typeof args.maxTokens === "number" && Number.isFinite(args.maxTokens)
+    ? Math.min(8_000, Math.max(200, Math.floor(args.maxTokens)))
+    : 1_500;
+  const focus = Array.isArray(args.focus) ? args.focus.slice(0, 50).filter((path): path is string => typeof path === "string") : [];
+  const query = typeof args.query === "string" ? args.query.slice(0, 10_000) : undefined;
+  return { ok: true, map: renderRepoMap(graph, { maxTokens, focus, query }), partial };
+}

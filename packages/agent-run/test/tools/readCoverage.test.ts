@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ReadCoverage, canonicalReadArgs, type ReadCoverageTraits } from "@builderforce/run-guards";
+import { ReadCoverage, canonicalReadArgs, type ReadCoverageTraits } from "@builderforce/agent-tools/run-guards";
 
 /**
- * Ported VERBATIM from `packages/run-guards/src/readCoverage.test.ts` (PRD 35 WS2f),
- * imports retargeted to the `@builderforce/run-guards` source package the tools policy
+ * Ported VERBATIM from `packages/agent-tools/src/run-guards/readCoverage.test.ts` (PRD 35 WS2f),
+ * imports retargeted to the `@builderforce/agent-tools/run-guards` source package the tools policy
  * reuses for `RunState.reads`. The brain-embedded binding is unchanged — `ReadCoverage`
  * is the host-traits-injected read tracker the policy feeds.
  */

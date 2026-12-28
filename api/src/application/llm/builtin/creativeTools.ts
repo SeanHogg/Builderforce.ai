@@ -1,19 +1,17 @@
+import { creativeTools as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * creative built-in tools — the `creative` slice of the platform CATALOG, extracted verbatim from
  * `builtinMcpService.ts` (order preserved; the composer spreads it in place).
  */
 
 import { CREATIVE_CAPABILITIES, creativeOutputFormats, creativeOutputProfile } from '@builderforce/creation-canvas-contract';
-import { obj, S, str } from '../builtinToolSchema';
+import { str } from '../builtinToolSchema';
 import { type BuiltinTool } from '../builtinToolContext';
 
 export const CREATIVE_TOOLS: BuiltinTool[] = [
   // ---- Native creative platform -----------------------------------------
   {
-    tool: 'creative.capabilities',
-    mutates: false,
-    description: 'List Builderforce-owned creative artifact capabilities, media kinds, and supported output formats. Provider-neutral: no external service is required or implied.',
-    parameters: obj({}),
+    ...definitions['creative.capabilities'],
     run: async () => ({
       capabilities: CREATIVE_CAPABILITIES,
       contract: 'builderforce.creation-canvas.v1',
@@ -21,10 +19,7 @@ export const CREATIVE_TOOLS: BuiltinTool[] = [
     }),
   },
   {
-    tool: 'creative.compose',
-    mutates: false,
-    description: 'Compile a provider-neutral creative brief into a canonical Builderforce Canvas artifact manifest for images, animation, podcasts, comics, games, CAD, 3D models, resumes, templates, video, voice, documents, presentations, or files.',
-    parameters: obj({ kind: S, title: S, brief: S, templateId: S, outputFormat: S }, ['kind', 'title']),
+    ...definitions['creative.compose'],
     run: async (_ctx, a) => {
       const kind = str(a.kind).trim();
       const capability = CREATIVE_CAPABILITIES.find((entry) => entry.kind === kind);

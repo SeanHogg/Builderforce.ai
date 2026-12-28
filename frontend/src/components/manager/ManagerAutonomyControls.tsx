@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import type { CSSProperties } from 'react';
-import { SHIP_MODES } from '@builderforce/run-guards';
+import { SHIP_MODES } from '@builderforce/agent-tools/run-guards';
 import type { ManagerPolicy, PrMergePolicy, ShipMode } from '@/lib/builderforceApi';
 
 /**
@@ -76,7 +76,7 @@ const MAX_PER_SESSION = { min: 0, max: 50 } as const;
 const PR_POLICIES: PrMergePolicy[] = ['immediate', 'on_green', 'queue'];
 
 /** The modes this control has localized labels for (`manager.policy.shipMode.<mode>`). `satisfies`
- *  fails the build here if `@builderforce/run-guards` ever adds a mode with no label. */
+ *  fails the build here if `@builderforce/agent-tools/run-guards` ever adds a mode with no label. */
 const LOCALIZED_SHIP_MODES = {
   leave_uncommitted: true, commit: true, commit_push: true, pull_request: true,
 } as const satisfies Record<ShipMode, true>;

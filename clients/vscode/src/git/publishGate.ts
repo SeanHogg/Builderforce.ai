@@ -5,7 +5,7 @@
  *  - A RAISED RATCHET BASELINE. VS Code chat #275 ran `check-react-hooks-ratchet.mjs --update`, which grandfathered ~11
  *    new warnings, and committed + pushed it as "Record react-hooks ratchet improvement" (c9c043248). The diff of the
  *    named baseline files (and, for a push, of every unpushed non-merge commit) is read by `baselineRaises`
- *    (`@builderforce/run-guards`); added or raised entries are refused unless the message carries
+ *    (`@builderforce/agent-tools/run-guards`); added or raised entries are refused unless the message carries
  *    `baseline-raise: <reason>`.
  *  - A SCRATCH SCRIPT. The same run wrote `_split.cjs` helpers INTO `frontend/`. A commit that names a DIRECTORY sweeps
  *    every untracked file under it, so new untracked scratch scripts (`_*.cjs` / `_*.mjs`, run-guards `isScratchScriptPath`) are refused unless named
@@ -29,7 +29,7 @@ import {
   isBaselineFile,
   isScratchScriptPath,
   ownsBaselineRaise,
-} from "@builderforce/run-guards";
+} from "@builderforce/agent-tools/run-guards";
 import { isManifestPath, manifestRefusal } from "../composerCommands/manifestGate";
 import { runGitRaw } from "./gitCli";
 import { messageOf } from "../shared/messageOf";

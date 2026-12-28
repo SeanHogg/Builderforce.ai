@@ -5,7 +5,7 @@
  * all depend on it and never on each other.
  */
 
-import { reviewGate, type ReviewVerdict } from '@builderforce/run-guards';
+import { reviewGate, type ReviewVerdict } from '@builderforce/agent-tools/run-guards';
 import type { BrainRunContext } from './brainRunContext';
 
 /**

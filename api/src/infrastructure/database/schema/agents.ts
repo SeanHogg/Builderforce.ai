@@ -9,7 +9,7 @@
  * and `work ↔ runtime` was one of the import cycles the boundary guard baselined.
  */
 
-import type { RunBlocker } from '@builderforce/run-guards';
+import type { RunBlocker } from '@builderforce/agent-tools/run-guards';
 import {
   AnyPgColumn,
   bigint,

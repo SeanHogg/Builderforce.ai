@@ -1,10 +1,11 @@
+import { legalTools as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * legal built-in tools — the `legal` slice of the platform CATALOG, extracted verbatim from
  * `builtinMcpService.ts` (order preserved; the composer spreads it in place).
  */
 
 import { amendActiveLegalDoc, getActiveLegalDoc, getLegalCurrent, isLegalDocType, publishLegalDoc } from '../../legal/legalDocsService';
-import { obj, S, str } from '../builtinToolSchema';
+import { str } from '../builtinToolSchema';
 import { type BuiltinTool } from '../builtinToolContext';
 import { assertLegalWrite } from './shared';
 
@@ -16,7 +17,7 @@ export const LEGAL_TOOLS: BuiltinTool[] = [
   //  every tenant's legal pages. Writes go through the SAME service the admin UI
   //  and public /legal endpoints use — no logic drift. The Brain, being an LLM,
   //  drafts/improves the Markdown itself and passes it to legal.set / legal.publish.
-  { tool: 'legal.get', mutates: false, description: 'Get the active platform legal documents (Terms of Use + Privacy Policy) — version, title and full Markdown content. Pass docType ("terms" | "privacy") for just one.', parameters: obj({ docType: S }), run: async (ctx, a) => {
+  { ...definitions['legal.get'], run: async (ctx, a) => {
       if (a.docType != null) {
         if (!isLegalDocType(a.docType)) throw new Error('docType must be "terms" or "privacy"');
         return getActiveLegalDoc(ctx.db, a.docType);
@@ -24,9 +25,7 @@ export const LEGAL_TOOLS: BuiltinTool[] = [
       return getLegalCurrent(ctx.db);
     } },
   {
-    tool: 'legal.set', mutates: true,
-    description: 'Amend the ACTIVE legal document in place (no new version unless you change `version`). Use this to edit the current Terms of Use or Privacy Policy. docType and content (full Markdown) are required; title and version are optional. Superadmin only.',
-    parameters: obj({ docType: S, content: S, title: S, version: S }, ['docType', 'content']),
+    ...definitions['legal.set'],
     run: async (ctx, a) => {
       await assertLegalWrite(ctx);
       if (!isLegalDocType(a.docType)) throw new Error('docType must be "terms" or "privacy"');
@@ -38,9 +37,7 @@ export const LEGAL_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'legal.publish', mutates: true,
-    description: 'Publish a NEW version of a legal document and make it the active one (the old version is retired). docType, version (must be new, e.g. "1.1.0") and content (full Markdown) are required; title optional. Superadmin only.',
-    parameters: obj({ docType: S, version: S, content: S, title: S }, ['docType', 'version', 'content']),
+    ...definitions['legal.publish'],
     run: async (ctx, a) => {
       await assertLegalWrite(ctx);
       if (!isLegalDocType(a.docType)) throw new Error('docType must be "terms" or "privacy"');

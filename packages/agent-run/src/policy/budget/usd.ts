@@ -16,7 +16,7 @@
  */
 
 import { millicentsToUsdString, runBudgetWarnDue, unknownTurnEstimateMc, usdToMillicents, type RunBudgetCaps } from "@builderforce/spend-contract";
-import { evaluateRunBudget, runBudgetBlocker, type RunBlocker } from "@builderforce/run-guards";
+import { evaluateRunBudget, runBudgetBlocker, type RunBlocker } from "@builderforce/agent-tools/run-guards";
 import type { ModelUsage, RunState, SpendMeter, SpendReservation, TurnSize } from "../../contract.js";
 
 const usd = (millicents: number): string => `$${millicentsToUsdString(millicents)}`;
@@ -141,7 +141,7 @@ export function usdBudget(
     const spentMc = meter.spentMc();
     return { capMc, caps, ownCaps, spentMc, unpricedCalls: meter.unpricedCalls(), usage: { spendMillicents: spentMc } };
   };
-  /** The cap is judged by the ONE run budget verdict the cloud cost loop holds a run to (`@builderforce/run-guards`). */
+  /** The cap is judged by the ONE run budget verdict the cloud cost loop holds a run to (`@builderforce/agent-tools/run-guards`). */
   const atCap = (at: ReturnType<typeof position>): Extract<BudgetVerdict, { kind: "contain" }> | undefined => {
     const budget = evaluateRunBudget(at.usage, at.ownCaps);
     const judgedMc = at.ownCaps.maxSpendMillicents!;

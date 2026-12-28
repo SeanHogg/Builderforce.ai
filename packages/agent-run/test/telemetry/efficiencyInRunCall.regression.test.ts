@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Capability, PolicyGate } from "@builderforce/agent-tools";
-import type { ShipPolicy } from "@builderforce/run-guards";
+import type { ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import { openRun, type ModelCompletion, type ModelRequest, type RunOutcomeRow, type RunPorts } from "../../src/index.js";
 import { TEST_POLICY, TEST_TASK } from "../support/policyContext.js";
 

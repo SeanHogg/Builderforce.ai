@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_SHIP_POLICY, narrowByHold, shipPolicyOf } from '@builderforce/run-guards';
+import { DEFAULT_SHIP_POLICY, narrowByHold, shipPolicyOf } from '@builderforce/agent-tools/run-guards';
 import {
   attemptedPublish,
   declinesShipping,

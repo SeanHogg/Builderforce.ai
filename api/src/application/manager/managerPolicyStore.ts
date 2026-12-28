@@ -25,7 +25,7 @@ import {
   type EffectiveManagerPolicy, type ManagerConfigRow, type TenantManagerDefaultsRow,
 } from './managerPolicy';
 import { shipPoliciesOf, type ProjectShipPolicies } from './shipPolicyOf';
-import type { ShipPolicy } from '@builderforce/run-guards';
+import type { ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 

@@ -26,7 +26,7 @@
  */
 
 import type { BrainTraceEvent } from './brainTriage';
-import { isDelegationTool, placeholderLines } from '@builderforce/run-guards';
+import { isDelegationTool, placeholderLines } from '@builderforce/agent-tools/run-guards';
 
 /** The trace label a detected placeholder is recorded under. */
 export const PLACEHOLDER_GUARD_LABEL = 'tools.placeholder_guard';
@@ -41,7 +41,7 @@ export interface PlaceholderHit {
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|swift|cs|rb|php|sql|sh|ps1|vue|svelte)$/i;
 
 /** Every placeholder line in `text`, trimmed and capped — the unit a hit is compared in. The pattern table is ONE
- *  shared owner (`@builderforce/run-guards` `placeholders.ts`), the same one the cloud's finish scan reads. */
+ *  shared owner (`@builderforce/agent-tools/run-guards` `placeholders.ts`), the same one the cloud's finish scan reads. */
 export function markedLines(text: string): string[] {
   return placeholderLines(text);
 }

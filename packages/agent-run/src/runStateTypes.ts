@@ -1,13 +1,13 @@
 /**
  * runStateTypes — the plain-JSON state a run carries across a step boundary (PRD 35 §3.2). The types that already
  * have a home are REUSED, never redefined: `RunPolicyState` (`@builderforce/run-policy`), `RunKnowledgeState`
- * (`@builderforce/agent-tools`), the progress detector's and read guard's state (`@builderforce/run-guards`), the
+ * (`@builderforce/agent-tools`), the progress detector's and read guard's state (`@builderforce/agent-tools/run-guards`), the
  * finish counters (`policy/finish`). The guard state is named here because it gathers several owners' shapes into
  * the one slice a step boundary carries.
  */
 import type { RunKnowledgeState } from "@builderforce/agent-tools";
 import type { CascadeState, RunPolicyState } from "@builderforce/run-policy";
-import type { CoveredRead, ProgressDetectorState, ReadsWithoutSpawnState } from "@builderforce/run-guards";
+import type { CoveredRead, ProgressDetectorState, ReadsWithoutSpawnState } from "@builderforce/agent-tools/run-guards";
 import type { ContextPack } from "./contract.js";
 import type { FinishGateState } from "./policy/finish/gates.js";
 import type { ForcedLadderState } from "./policy/guards/forced/types.js";
@@ -89,7 +89,7 @@ export interface CompactionState {
 /**
  * The windows the model was SERVED, plus the read-without-spawn count.
  *
- * The served windows reuse `@builderforce/run-guards`' `CoveredRead` — the read guard
+ * The served windows reuse `@builderforce/agent-tools/run-guards`' `CoveredRead` — the read guard
  * already owns what "the model has seen these lines" means — and the delegation
  * counter reuses its `ReadsWithoutSpawnState`. WS2f owns the behaviour in `policy/tools`.
  */

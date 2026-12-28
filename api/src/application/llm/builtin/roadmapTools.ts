@@ -1,3 +1,4 @@
+import { roadmapTools as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * roadmap built-in tools — the `roadmap` slice of the platform CATALOG, extracted verbatim from
  * `builtinMcpService.ts` (order preserved; the composer spreads it in place).
@@ -22,19 +23,18 @@ export const ROADMAP_TOOLS: BuiltinTool[] = [
   // item (chats.link_ticket kind='roadmap'); these tools let the Brain read + create +
   // maintain them. Writes run the SAME post-write step as the /api/product/roadmap route
   // (`afterRoadmapWrite`: its cache keys, and `roadmap.published` on a move into shipped).
-  segmentTool({ tool: 'roadmap.list', mutates: false, description: 'List product roadmap items, optionally for one project (pass projectId). The UI groups them by horizon (now / next / later).', parameters: obj({ projectId: N }), run: async (ctx, a, seg) => {
+  segmentTool({ ...definitions['roadmap.list'], run: async (ctx, a, seg) => {
       const conds = [eq(roadmapItems.tenantId, ctx.tenantId), eq(roadmapItems.segmentId, seg)];
       if (a.projectId != null) conds.push(eq(roadmapItems.projectId, idArg(a.projectId, 'projectId')));
       return ctx.db.select().from(roadmapItems).where(and(...conds)).orderBy(desc(roadmapItems.updatedAt)).limit(200);
     } }),
-  { tool: 'roadmap.get', mutates: false, description: 'Get one roadmap item by id (uuid).', parameters: obj({ id: S }, ['id']), run: async (ctx, a) => {
+  { ...definitions['roadmap.get'], run: async (ctx, a) => {
       // Segment-scoped like every other roadmap read and write: a tenant's other segments are not this caller's.
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
       return (await ctx.db.select().from(roadmapItems).where(and(eq(roadmapItems.id, str(a.id)), eq(roadmapItems.tenantId, ctx.tenantId), eq(roadmapItems.segmentId, seg))).limit(1))[0] ?? null;
     } },
   {
-    tool: 'roadmap.create', mutates: true,
-    description: 'Create a product roadmap item. title is required; horizon = now|next|later (default now); status defaults to "planned" (set "shipped" to mark it delivered). Optionally attach to a project (projectId) and set theme / priority / targetDate (ISO) / notes.',
+    ...definitions['roadmap.create'],
     parameters: obj({ title: S, horizon: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.roadmap] }, theme: S, priority: S, targetDate: S, notes: S, projectId: N }, ['title']),
     run: async (ctx, a) => {
       const title = str(a.title).trim(); if (!title) throw new Error('title is required');
@@ -55,8 +55,7 @@ export const ROADMAP_TOOLS: BuiltinTool[] = [
     },
   },
   segmentTool({
-    tool: 'roadmap.update', mutates: true,
-    description: 'Update a roadmap item (title / horizon / status / theme / priority / targetDate / notes / projectId). Set status="shipped" to mark it delivered.',
+    ...definitions['roadmap.update'],
     parameters: obj({ id: S, title: S, horizon: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.roadmap] }, theme: S, priority: S, targetDate: S, notes: S, projectId: N }, ['id']),
     run: async (ctx, a, seg) => {
       // The before-image: an unchanged status passes through, and the post-write step needs it
@@ -70,7 +69,7 @@ export const ROADMAP_TOOLS: BuiltinTool[] = [
       return row;
     },
   }),
-  segmentTool({ tool: 'roadmap.delete', mutates: true, description: 'Delete a roadmap item by id.', parameters: obj({ id: S }, ['id']), run: async (ctx, a, seg) => {
+  segmentTool({ ...definitions['roadmap.delete'], run: async (ctx, a, seg) => {
       const rows = await ctx.db.delete(roadmapItems).where(and(eq(roadmapItems.id, str(a.id)), eq(roadmapItems.tenantId, ctx.tenantId), eq(roadmapItems.segmentId, seg))).returning({ id: roadmapItems.id, projectId: roadmapItems.projectId });
       if (rows[0]) await afterRoadmapWrite(roadmapWriteScope(ctx, seg), rows[0], null);
       return { deleted: rows.length > 0 ? str(a.id) : null };

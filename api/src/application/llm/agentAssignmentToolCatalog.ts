@@ -1,3 +1,4 @@
+import { agentAssignmentToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The AGENT-ASSIGNMENT tools — `project_agents.*` and `agent_assignments.*`, spread into
  * `builtinMcpService`'s `CATALOG`.
@@ -18,7 +19,7 @@ import { ROUTABLE_SCOPES, type AssignmentScope } from '../agent/agentAssignmentM
 import { assertAssignmentWrite } from '../agent/agentAssignmentPolicy';
 import type { BuiltinCtx, BuiltinTool } from './builtinToolContext';
 
-import { N, num, obj, S, str, type Json } from './builtinToolSchema';
+import { num, str, type Json } from './builtinToolSchema';
 
 const service = (ctx: BuiltinCtx) => new AgentAssignmentService(ctx.db, ctx.env);
 
@@ -33,18 +34,14 @@ const requireWriteScope = (ctx: BuiltinCtx, scope: AssignmentScope): void => ass
 
 export const AGENT_ASSIGNMENT_TOOLS: BuiltinTool[] = [
   {
-    tool: 'project_agents.list', mutates: false,
-    description: 'List agents staffed on a project.',
-    parameters: obj({ projectId: N }, ['projectId']),
+    ...definitions['project_agents.list'],
     run: async (ctx, a) => {
       await ctx.projects.getProject(num(a.projectId), ctx.tenantId); // tenant-ownership guard
       return service(ctx).listForProject(ctx.tenantId, num(a.projectId));
     },
   },
   {
-    tool: 'project_agents.add', mutates: true,
-    description: 'Staff an agent on a project. agentKind: workforce|registered.',
-    parameters: obj({ projectId: N, agentKind: { type: 'string', enum: ['workforce', 'registered'] }, agentRef: S, name: S, role: S }, ['projectId', 'agentKind', 'agentRef', 'name']),
+    ...definitions['project_agents.add'],
     run: async (ctx, a) => {
       requireWriteScope(ctx, 'project');
       await ctx.projects.getProject(num(a.projectId), ctx.tenantId); // tenant-ownership guard
@@ -55,9 +52,7 @@ export const AGENT_ASSIGNMENT_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'project_agents.remove', mutates: true,
-    description: 'Remove an agent from a project (by assignment id or its numeric handle).',
-    parameters: obj({ id: S }, ['id']),
+    ...definitions['project_agents.remove'],
     run: async (ctx, a) => {
       requireWriteScope(ctx, 'project');
       const svc = service(ctx);
@@ -68,9 +63,7 @@ export const AGENT_ASSIGNMENT_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'agent_assignments.list', mutates: false,
-    description: 'List agents assigned to a scope (project/workflow/security/swimlane/brain/global/workspace).',
-    parameters: obj({ scope: S, scopeId: S }, ['scope']),
+    ...definitions['agent_assignments.list'],
     run: async (ctx, a) => {
       const scope = routableScope(a.scope);
       if (scope === 'project' && a.scopeId != null) await ctx.projects.getProject(num(a.scopeId), ctx.tenantId);
@@ -78,9 +71,7 @@ export const AGENT_ASSIGNMENT_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'agent_assignments.assign', mutates: true,
-    description: 'Assign a registered agent to a scope (project/workflow/security/swimlane/brain/global/workspace). A workspace identity takes no scopeId.',
-    parameters: obj({ agentKind: S, agentRef: S, scope: S, scopeId: S, role: S }, ['agentKind', 'agentRef', 'scope']),
+    ...definitions['agent_assignments.assign'],
     run: async (ctx, a) => {
       const scope = routableScope(a.scope);
       requireWriteScope(ctx, scope);
@@ -93,9 +84,7 @@ export const AGENT_ASSIGNMENT_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'agent_assignments.remove', mutates: true,
-    description: 'Remove an agent assignment by id.',
-    parameters: obj({ id: S }, ['id']),
+    ...definitions['agent_assignments.remove'],
     run: async (ctx, a) => {
       const svc = service(ctx);
       const row = await svc.find(ctx.tenantId, str(a.id));

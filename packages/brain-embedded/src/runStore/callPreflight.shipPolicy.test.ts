@@ -4,7 +4,7 @@
  * confirm predicate is handed the policy, so a publish it allows needs no approval card.
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SHIP_POLICY, shipPolicyOf, type ShipPolicy } from '@builderforce/run-guards';
+import { DEFAULT_SHIP_POLICY, shipPolicyOf, type ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import { callPreflight } from './callPreflight';
 import { makeCell } from './runCell';
 import { PendingCalls } from './pendingCalls';

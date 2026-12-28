@@ -16,7 +16,7 @@ import { isRepoStateReadTool } from '../localWorkspaceTools';
 import { isReadOnlyPlatformTool } from '../chatWorkLinking';
 import type { ReadCoverage } from '../readCoverage';
 import type { RunKnowledgeLog } from '@builderforce/agent-tools';
-import { failureReason, repeatedFailureAdvisory, type EvidenceLedger, type FailureTally, type ShipPolicy, type WriteLedger } from '@builderforce/run-guards';
+import { failureReason, repeatedFailureAdvisory, type EvidenceLedger, type FailureTally, type ShipPolicy, type WriteLedger } from '@builderforce/agent-tools/run-guards';
 import type { PlaceholderLedger } from '../completionGuard';
 import type { turnInterruption } from '../finishReason.js';
 import type { RunWindowFit } from '../windowFit/runWindowFit';

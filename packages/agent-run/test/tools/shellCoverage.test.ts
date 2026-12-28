@@ -2,7 +2,7 @@
  * The agent's read coverage and the shell (PRD 35 E1, §6.10) — what the Brain's read guard
  * has always done, now on every entry point: a shell command that provably only reads
  * forgets no read, and one that PRINTED a workspace file is the `read_file` it stands for.
- * New characterization of the shared rules (`@builderforce/run-guards` `readOnlyShell` /
+ * New characterization of the shared rules (`@builderforce/agent-tools/run-guards` `readOnlyShell` /
  * `shellPrint`, whose own cases are the Brain's `readOnlyShell.test` / `shellReadCoverage.test`).
  */
 import { describe, expect, it } from "vitest";

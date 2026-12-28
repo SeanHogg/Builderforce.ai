@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createWorkspaceMcpServer, type WorkspaceMcpTool } from "@builderforce/workspace-mcp";
+import { createWorkspaceMcpServer, type WorkspaceMcpTool } from "@builderforce/agent-tools/workspace-mcp";
 import { ErrorCode, mcpRejection } from "@seanhogg/builderforce-mcp/protocol";
 import { serveStatelessMcp } from "@seanhogg/builderforce-mcp/server";
 

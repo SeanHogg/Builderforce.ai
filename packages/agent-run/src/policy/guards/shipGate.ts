@@ -3,11 +3,11 @@
  * policy lives in the agent and a surface hands only its PORT.
  *
  * Every raw shell push, pull request or merge the MODEL asks for is refused BEFORE it dispatches by THE publish gate
- * every host shares (`publishAllowed`, `@builderforce/run-guards`). The run reads the refusal and carries on; it is
+ * every host shares (`publishAllowed`, `@builderforce/agent-tools/run-guards`). The run reads the refusal and carries on; it is
  * never turned into a question. It wraps the guards hook's `beforeDispatch` slot rather than the shell capability, so
  * a host's own branch push (not a tool call) is never refused.
  */
-import { publishAllowed, type ShipHost, type ShipPolicy } from "@builderforce/run-guards";
+import { publishAllowed, type ShipHost, type ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import type { GuardsHook } from "../hooks.js";
 
 /** What a surface hands over to have its publish refused: the ship policy and where a refusal is recorded. */

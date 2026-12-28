@@ -6,7 +6,7 @@
  */
 import type { CloudLoopState } from './cloudRunState';
 import type { ModelTransport, RunTally, WorkflowMetric } from '@builderforce/agent-run';
-import type { RunBlocker, ShipPolicy } from '@builderforce/run-guards';
+import type { RunBlocker, ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import type { ArcStage } from '@builderforce/workload';
 import type { RunSandbox } from './sandbox/runSandbox';
 import { type CapabilityProvider, type PolicyGate, type AgentExecParams } from '@builderforce/agent-tools';

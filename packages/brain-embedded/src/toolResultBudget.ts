@@ -24,7 +24,7 @@ import {
   sliceReadFile,
   type ShapedToolResult,
 } from '@builderforce/tool-output-policy';
-import { withAdvisory } from '@builderforce/run-guards';
+import { withAdvisory } from '@builderforce/agent-tools/run-guards';
 
 /** Per-result cap (chars of JSON) for every tool that is not a file read. */
 export const MAX_TOOL_RESULT_CHARS = DEFAULT_TOOL_OUTPUT_CHARS;

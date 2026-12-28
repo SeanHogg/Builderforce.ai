@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Capability } from "@builderforce/agent-tools";
-import { NO_PROGRESS_TURNS } from "@builderforce/run-guards";
+import { NO_PROGRESS_TURNS } from "@builderforce/agent-tools/run-guards";
 import { runAgent, type ModelCompletion, type ModelRequest, type PlatformTools, type RunPorts } from "../../src/index.js";
 import { TEST_POLICY, TEST_TASK, schemas } from "../support/policyContext.js";
 import { finalSource } from "../../src/kernelHelpers.js";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileTool, type CapabilityProvider, type RepoReadResult } from "@builderforce/agent-tools";
 import { shapeToolResult } from "@builderforce/tool-output-policy";
-import { ReadCoverage } from "@builderforce/run-guards";
+import { ReadCoverage } from "@builderforce/agent-tools/run-guards";
 import { AGENT_READ_TRAITS } from "../../src/policy/tools/readCoverage.js";
 
 /** An in-memory repo with exactly the files given. */

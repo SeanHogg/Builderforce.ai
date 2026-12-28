@@ -48,7 +48,7 @@ import {
 } from '../../application/manager/managerPolicy';
 import { resolveManagerTypesForTenant, normalizeManagerType } from '../../application/manager/managerTypes';
 import { shipPoliciesOf } from '../../application/manager/shipPolicyOf';
-import { SHIP_MODES, type ShipMode } from '@builderforce/run-guards';
+import { SHIP_MODES, type ShipMode } from '@builderforce/agent-tools/run-guards';
 import {
   addManagerDirective, listManagerDirectives, setManagerDirectiveStatus,
   type ManagerDirectiveStatus,

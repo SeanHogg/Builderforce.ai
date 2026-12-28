@@ -16,7 +16,7 @@
  * earlier run) was never gated here and follows the plain close-out (W4 / chat #6539).
  */
 
-import type { ReviewVerdict } from '@builderforce/run-guards';
+import type { ReviewVerdict } from '@builderforce/agent-tools/run-guards';
 import type { BrainRunContext } from './brainRunContext';
 import { reviewPassedFor } from './shipReviews';
 

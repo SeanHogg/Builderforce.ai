@@ -20,7 +20,7 @@
  */
 import type { ArcStage } from '@builderforce/workload';
 import type { ModelTransport, RequiredReviewSignoff, RunTally } from '@builderforce/agent-run';
-import type { RunBlocker, ShipPolicy } from '@builderforce/run-guards';
+import type { RunBlocker, ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import {
   CURRENT_ENGINE_ID, type AgentEngine, type AgentExecParams, type AgentRunInput, type AgentRunResult, type CapabilityProvider,
 } from '@builderforce/agent-tools';

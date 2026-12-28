@@ -14,7 +14,7 @@ import { currentAnthropicModelId } from "@builderforce/model-catalog";
  */
 
 import type { RunPipelineSettings, RunStageModels } from "@seanhogg/builderforce-brain-embedded";
-import type { ShipPolicy } from "@builderforce/run-guards";
+import type { ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import { isLocalModelRef } from "@seanhogg/builderforce-local-inference";
 
 /** The stages a run's models are chosen for. */

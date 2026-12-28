@@ -3,7 +3,7 @@
  * remembered for it must be dropped — otherwise `shippedReviewRequired` holds the close-out forever.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { shipPolicyOf } from '@builderforce/run-guards';
+import { shipPolicyOf } from '@builderforce/agent-tools/run-guards';
 
 vi.mock('./runControl', () => ({ requestRunConfirm: async () => false }));
 vi.mock('./shipGates', () => ({

@@ -1,6 +1,6 @@
 /**
  * REVIEW GATE (OD-1) — one independent review round over a diff, gated with the PURE gates in
- * `@builderforce/run-guards`. Split out of `shipGates`; it depends only on the leaf modules
+ * `@builderforce/agent-tools/run-guards`. Split out of `shipGates`; it depends only on the leaf modules
  * (`shipReviews`, `shipEvidence`), so `deterministicFinish` can run it without an import cycle.
  */
 
@@ -10,7 +10,7 @@ import {
   reviewGate,
   type GateVerdict,
   type ReviewVerdict,
-} from '@builderforce/run-guards';
+} from '@builderforce/agent-tools/run-guards';
 import type { BrainRunContext } from './brainRunContext';
 import { nowIso, pushTrace } from './runCells';
 import { evidenceSummary } from './shipEvidence';

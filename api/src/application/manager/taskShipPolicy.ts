@@ -7,7 +7,7 @@
  * lives on the host.
  */
 import { eq } from 'drizzle-orm';
-import { shipDirective, type ShipPolicy } from '@builderforce/run-guards';
+import { shipDirective, type ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { tasks } from '../../infrastructure/database/schema';

@@ -11,7 +11,7 @@
 
 import type { ToolSchema } from "@builderforce/agent-tools";
 import type { ChildReportLike } from "@builderforce/agent-tools";
-import type { ProgressAction } from "@builderforce/run-guards";
+import type { ProgressAction } from "@builderforce/agent-tools/run-guards";
 
 /** The trip a later turn's menu acts on: an escalation or a finish (a steer rides the next turn's opening, never forced). */
 export type DueTrip = Exclude<ProgressAction, { kind: "advisory" } | { kind: "steer" }>;

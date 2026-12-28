@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BrainTraceEvent } from '../brainTriage';
 import type { BackstopRun } from './runBackstops';
-import { createEvidenceLedger, type ReviewVerdict } from '@builderforce/run-guards';
+import { createEvidenceLedger, type ReviewVerdict } from '@builderforce/agent-tools/run-guards';
 import { deterministicFinish, finishConditionMet, type DeterministicFinishResult } from './deterministicFinish';
 import type { CloseOutInput } from '../run/brainCloseOut';
 import type { BrainRunContext } from './brainRunContext';

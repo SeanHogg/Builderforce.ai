@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // The workspace MCP package has no test runner of its own; the extension that hosts it runs its containment tests.
-import { workspacePath } from "../../../../packages/workspace-mcp/src/workspaceFiles";
+import { workspacePath } from "../../../../packages/agent-tools/src/workspace-mcp/workspaceFiles";
 
 describe("workspace MCP workspacePath containment", () => {
   let base: string;

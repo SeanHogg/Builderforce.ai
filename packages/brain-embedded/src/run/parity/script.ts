@@ -6,7 +6,7 @@
 
 import type { AssembledToolCall, StreamChatResult } from '../../streamChatCompletion';
 import type { ScriptedTurn, TurnInput } from './types';
-import { shipPolicyOf } from '@builderforce/run-guards';
+import { shipPolicyOf } from '@builderforce/agent-tools/run-guards';
 
 /** The gateway's default completion in the stream's result shape. */
 export function completion(over: Partial<StreamChatResult> = {}): StreamChatResult {

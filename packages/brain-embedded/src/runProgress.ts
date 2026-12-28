@@ -33,7 +33,7 @@ import { asksForWorkItemsIn, hasEditIntent, inheritsChatIntent, isBookkeepingWri
 import type { BrainTraceEvent } from './brainTriage';
 import { isFailedToolResult } from './toolFailure';
 import { callSignature, isCacheAnswered, oneSpelling, subjectOf, targetSignature } from './runCallTarget';
-import { BACK_TO_BACK_AT, WaitCeiling, delegatedChangedPathsOf, delegationReportedOf, isDelegationTool, waitDigestOf } from '@builderforce/run-guards';
+import { BACK_TO_BACK_AT, WaitCeiling, delegatedChangedPathsOf, delegationReportedOf, isDelegationTool, waitDigestOf } from '@builderforce/agent-tools/run-guards';
 import { codeChangesOf } from './codeChanges';
 import type { BrainMessage } from './types';
 import { splitRuns } from './runSlices';
@@ -63,7 +63,7 @@ export interface RepeatStreak {
 }
 
 /** Consecutive identical calls at which the streak becomes a verdict on its own —
- *  the shared `@builderforce/run-guards` threshold the live guards use too. */
+ *  the shared `@builderforce/agent-tools/run-guards` threshold the live guards use too. */
 export { BACK_TO_BACK_AT };
 
 // The effect vocabulary (what was asked, which calls change something) is `runEffect.ts`'s.

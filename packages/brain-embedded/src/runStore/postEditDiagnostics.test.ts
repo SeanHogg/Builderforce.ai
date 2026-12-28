@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetBrainRunStore, startRun } from '../brainRunStore';
-import type { CheckRecord } from '@builderforce/run-guards';
+import type { CheckRecord } from '@builderforce/agent-tools/run-guards';
 import type { VerifierPort } from './runTypes';
 
 // PRD 45 §4.5 row 1 / workstream A3 — post-edit diagnostics. The done-check is the

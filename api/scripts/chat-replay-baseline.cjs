@@ -323,7 +323,7 @@ function turnStats(messages) {
 }
 
 // ---------------------------------------------------------------------------
-// Readiness claims — a COPY of `claimsReady` from packages/run-guards/src/readinessClaim.ts
+// Readiness claims — a COPY of `claimsReady` from packages/agent-tools/src/run-guards/readinessClaim.ts
 // (READY_PATTERNS, NEGATION, ownWords, sentenceClaims), because this CommonJS script runs
 // with plain `node` and run-guards ships TypeScript source only (no built dist to require,
 // and neither tsx nor jiti is an api devDependency). The copy is PINNED by

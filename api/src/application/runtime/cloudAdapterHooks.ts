@@ -27,7 +27,7 @@ import { earlyDraftPrFor } from './cloudAgent/earlyDraftPr';
 import type { WrittenFileHashes } from './cloudAgent/writtenFileHashes';
 import { recordCloudToolEvent } from './cloudToolEvents';
 import { cloudPublishGate } from './cloudShipGate';
-import type { ShipPolicy } from '@builderforce/run-guards';
+import type { ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import type { RunSandbox } from './sandbox/runSandbox';
 import type { CloudRunRefs } from './cloudAdapterPorts';
 import { readChildWork } from './cloudWork';

@@ -20,7 +20,7 @@
   "dependencies": {
     "@seanhogg/builderforce-memory": "^2026.10.114",
     "@seanhogg/builderforce-memory-engine": "^2026.10.68",
-    "@builderforce/run-guards": "workspace:*"
+    "@builderforce/agent-tools": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.7.2",

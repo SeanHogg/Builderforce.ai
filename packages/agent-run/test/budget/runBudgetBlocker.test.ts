@@ -1,11 +1,11 @@
 /**
  * AE-11 - the kernel's USD cap (`RunPolicy.budgets.usd`, the hook the IDE Brain's run is held to) decides through the shared
- * run budget verdict (`evaluateRunBudget`, `@builderforce/run-guards`): a run at its cap stops with a typed `budget_exhausted`
+ * run budget verdict (`evaluateRunBudget`, `@builderforce/agent-tools/run-guards`): a run at its cap stops with a typed `budget_exhausted`
  * blocker on the `budget.contained` event, and a run inside it is not stopped.
  */
 import { describe, expect, it } from "vitest";
 import type { Capability } from "@builderforce/agent-tools";
-import { evaluateRunBudget } from "@builderforce/run-guards";
+import { evaluateRunBudget } from "@builderforce/agent-tools/run-guards";
 import { localSpendMeter, runAgent, usdBudget, type ModelCompletion, type RunEvent, type RunPorts } from "../../src/index.js";
 import { TEST_POLICY, TEST_TASK } from "../support/policyContext.js";
 

@@ -5,9 +5,9 @@
  * lines is a covered window, not a second read.
  *
  * The rule — which calls qualify (a read-only shell command, a clean exit, output the model
- * was handed WHOLE) and how a print becomes a read — lives ONCE, in `@builderforce/run-guards`
+ * was handed WHOLE) and how a print becomes a read — lives ONCE, in `@builderforce/agent-tools/run-guards`
  * (`shellPrint.ts`), shared with the agent's read coverage. This module is the Brain's import
  * path for it and holds none.
  */
 
-export { recordShellFileRead } from '@builderforce/run-guards';
+export { recordShellFileRead } from '@builderforce/agent-tools/run-guards';

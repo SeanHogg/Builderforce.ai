@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import type { RunOutcome, RunState } from '@builderforce/agent-run';
-import type { RunBlocker } from '@builderforce/run-guards';
+import type { RunBlocker } from '@builderforce/agent-tools/run-guards';
 
 const CALLER_TENANT = 1;
 const h = vi.hoisted(() => ({

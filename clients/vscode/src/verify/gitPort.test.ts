@@ -3,7 +3,7 @@
  * file, and "unavailable" (never a pass) when nothing can be computed.
  */
 import { describe, expect, it } from "vitest";
-import { createEvidenceLedger, DEFAULT_EVIDENCE_POLICY, outgoingGate } from "@builderforce/run-guards";
+import { createEvidenceLedger, DEFAULT_EVIDENCE_POLICY, outgoingGate } from "@builderforce/agent-tools/run-guards";
 import { createGitPort, type GitRunner } from "./gitPort";
 
 /** A fake git answering by the first argument; `over` replaces any answer. */

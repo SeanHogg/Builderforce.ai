@@ -9,7 +9,7 @@
  * Once per run; the end-of-run gate stays as the backstop.
  */
 
-import { ReadsWithoutSpawn, READS_BEFORE_DELEGATION_NUDGE, type DelegationCallKind } from '@builderforce/run-guards';
+import { ReadsWithoutSpawn, READS_BEFORE_DELEGATION_NUDGE, type DelegationCallKind } from '@builderforce/agent-tools/run-guards';
 import { earlyDelegationNudge, isSpawnTool, leftDelegationUndone } from '@builderforce/agent-run';
 import { isReadOnlyShellCall } from '@builderforce/agent-tools';
 import { nowIso, pushTrace, runTrace } from './runCells';

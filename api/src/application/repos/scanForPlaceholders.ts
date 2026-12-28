@@ -11,13 +11,13 @@
  * fabricated "tests pass" claims; this is its counterpart for fabricated CODE.
  *
  * The pattern table and the matcher are ONE shared owner —
- * `@builderforce/run-guards` `placeholders.ts`, the same one the Brain's per-write guard
+ * `@builderforce/agent-tools/run-guards` `placeholders.ts`, the same one the Brain's per-write guard
  * reads. This file is only the repo IO around it: which paths are scannable, and reading
  * each committed file back (the same `readRepoFile` path as `verifyWrittenFiles`). We skip
  * prose/config (`.md`/`.json`/`.yaml`) and test/spec files (which legitimately mock and
  * simulate), so a clean finish is never blocked by a real file. Never throws.
  */
-import { detectPlaceholderMarkers } from '@builderforce/run-guards';
+import { detectPlaceholderMarkers } from '@builderforce/agent-tools/run-guards';
 import { readRepoFile, type RepoReadContext } from './readRepoContents';
 
 /** Files whose placeholder-ish prose is expected/legitimate and must not block. */

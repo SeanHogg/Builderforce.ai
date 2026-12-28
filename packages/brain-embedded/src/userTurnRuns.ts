@@ -11,7 +11,7 @@
  */
 
 import { isMidTurnMetadata } from '@builderforce/agent-loop';
-import { stopIntent } from '@builderforce/run-guards';
+import { stopIntent } from '@builderforce/agent-tools/run-guards';
 import { isConsolidationMarker } from '@seanhogg/builderforce-memory/working';
 import { isComposerCommandMessage } from './composerCommandRows';
 import { isStepMessage, type BrainMessage } from './types';

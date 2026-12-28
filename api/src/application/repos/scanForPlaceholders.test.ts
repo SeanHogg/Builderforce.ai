@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as repo from './readRepoContents';
-import { detectPlaceholderMarkers } from '@builderforce/run-guards';
+import { detectPlaceholderMarkers } from '@builderforce/agent-tools/run-guards';
 import { isScannablePath, scanWrittenForPlaceholders } from './scanForPlaceholders';
 
 const ctx: repo.RepoReadContext = {

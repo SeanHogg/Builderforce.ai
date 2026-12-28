@@ -32,7 +32,7 @@ import { describeFailoverPolicy } from './failoverPolicy';
 import type { BrainMessage } from './types';
 import { publishHoldFromPersonTurns, type PublishHold } from './runStore/publishHold';
 import { isInjectedTurnMetadata } from './injectedTurn';
-import { isShipMode, resultObject, narrowByHold, shipPolicyOf, type ShipPolicySource } from '@builderforce/run-guards';
+import { isShipMode, resultObject, narrowByHold, shipPolicyOf, type ShipPolicySource } from '@builderforce/agent-tools/run-guards';
 import { isStepMessage } from './types';
 import { selectPendingAskUser } from '@builderforce/agent-loop';
 import { entityIdsOf } from './toolResultRecord';

@@ -5,7 +5,7 @@
 
 import { initialRunPolicy, reviewPhaseModel, type RunPolicyState } from "@builderforce/run-policy";
 import type { ParsedToolCall } from "@builderforce/agent-loop";
-import { changedFilesOfCall, isDirectWriteTool, namedWritePathsOf } from "@builderforce/run-guards";
+import { changedFilesOfCall, isDirectWriteTool, namedWritePathsOf } from "@builderforce/agent-tools/run-guards";
 import type { ReadCoverageState, RunMessage, RunPolicy, RunState, RunTask } from "./contract.js";
 import { initialFinishGateState } from "./policy/finish/gates.js";
 import { initialModelRunState } from "./policy/model/index.js";

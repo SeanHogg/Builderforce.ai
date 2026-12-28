@@ -4,7 +4,7 @@
  * no independent review; hands the approval prompt its evidence line on a pass.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { createEvidenceLedger, type CheckRecord } from '@builderforce/run-guards';
+import { createEvidenceLedger, type CheckRecord } from '@builderforce/agent-tools/run-guards';
 import { COMPLETION_GATE_BUDGET_MS, shipGateAdvisory, shipGatePreflight } from './shipGates';
 import type { BrainRunContext } from './brainRunContext';
 import type { GitPort, ReviewerPort, VerifierPort } from './runTypes';

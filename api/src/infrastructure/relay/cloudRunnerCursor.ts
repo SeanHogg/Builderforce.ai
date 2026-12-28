@@ -1,5 +1,5 @@
 import type { AgentExecParams } from '@builderforce/agent-tools';
-import type { ShipPolicy } from '@builderforce/run-guards';
+import type { ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import type { LimbicState } from '@seanhogg/builderforce-memory-engine/limbic';
 import type { CloudLoopState } from '../../application/runtime/cloudAgentEngine';
 import type { RunSandboxKind } from '../../application/runtime/sandbox/runSandboxHost';

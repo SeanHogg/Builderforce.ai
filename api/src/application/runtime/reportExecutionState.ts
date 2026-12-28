@@ -21,7 +21,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { executions, projectInsightEvents, projects, tasks } from '../../infrastructure/database/schema';
 import { ExecutionStatus } from '../../domain/shared/types';
 import type { Execution } from '../../domain/execution/Execution';
-import type { RunBlocker } from '@builderforce/run-guards';
+import type { RunBlocker } from '@builderforce/agent-tools/run-guards';
 import type { RuntimeService } from './RuntimeService';
 import { notifyExecutionSubscribers } from './executionEvents';
 import { settleLateSteersSafely } from './lateSteerFollowUp';

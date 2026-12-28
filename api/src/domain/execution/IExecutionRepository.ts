@@ -1,6 +1,6 @@
 import { Execution } from './Execution';
 import { ExecutionId, TaskId, TenantId, ExecutionStatus } from '../shared/types';
-import type { RunBlocker } from '@builderforce/run-guards';
+import type { RunBlocker } from '@builderforce/agent-tools/run-guards';
 
 export interface ExecutionReadOptions {
   /** Skip the `result` blob — for liveness/breaker callers that never read it. */

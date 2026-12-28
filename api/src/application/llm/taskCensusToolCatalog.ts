@@ -1,3 +1,4 @@
+import { taskCensusToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The TICKET CENSUS tool — "how many tickets are in each lane?", spread into
  * `builtinMcpService`'s `CATALOG`.
@@ -98,8 +99,7 @@ export function buildTaskCensus(rows: readonly Json[], scope: string, groupBy?: 
 
 export const TASK_CENSUS_TOOLS: BuiltinTool[] = [
   {
-    tool: 'tasks.census',
-    mutates: false,
+    ...definitions['tasks.census'],
     description:
       'COUNT tickets in ONE call — use this, never tasks.list, for "how many tickets / what is the status breakdown". '
       + 'Returns { scope, total, byStatus, byType } with only the statuses and types that actually occur (do not guess status names), '

@@ -23,7 +23,7 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { READ_ONLY_STREAK_TURNS } from '@builderforce/run-guards';
+import { READ_ONLY_STREAK_TURNS } from '@builderforce/agent-tools/run-guards';
 import { PLAN_TURN_BUDGET } from '@builderforce/run-policy';
 
 /** The turn A3's read-only streak forces: a steer after READ_ONLY_STREAK_TURNS all-read turns, the escalation after as many more —

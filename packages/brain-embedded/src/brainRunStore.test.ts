@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { shipPolicyOf, type CheckRecord } from '@builderforce/run-guards';
+import { shipPolicyOf, type CheckRecord } from '@builderforce/agent-tools/run-guards';
 
 /**
  * The run's evidence ledger is fed only by the host verifier. A test stands in for it here: every ledger a run creates
  * starts with a passing check on each path in `evidenceSeed.passing` (empty = the run recorded no evidence).
  */
 const evidenceSeed = vi.hoisted(() => ({ passing: [] as string[] }));
-vi.mock('@builderforce/run-guards', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@builderforce/run-guards')>();
+vi.mock('@builderforce/agent-tools/run-guards', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@builderforce/agent-tools/run-guards')>();
   const pass: CheckRecord = { kind: 'typecheck', name: 'tsc --noEmit', outcome: 'pass', exitCode: 0, findings: [], at: 1 };
   return {
     ...actual,

@@ -8,7 +8,7 @@
  * No `vscode` import: tested directly (`hostStartGate.test.ts`).
  */
 
-import { stopIntent } from "@builderforce/run-guards";
+import { stopIntent } from "@builderforce/agent-tools/run-guards";
 import type { BrainRunHost } from "../brain/brainRunHostContract";
 import { messageOf } from "../shared/messageOf";
 import { kernelExecutor, localAgentExecutorLabel, type RunExecutor } from "./runExecutor";

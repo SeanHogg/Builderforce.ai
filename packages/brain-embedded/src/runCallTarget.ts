@@ -3,7 +3,7 @@
  * read cache answered it. Split from `runProgress.ts`, which measures a run with these.
  */
 
-import { callFingerprint } from '@builderforce/run-guards';
+import { callFingerprint } from '@builderforce/agent-tools/run-guards';
 import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 import { visitTarget } from './runActivity';
 import { isMutationTool } from './runEffect';
@@ -11,7 +11,7 @@ import type { BrainTraceEvent } from './brainTriage';
 
 /**
  * The structural signature of a call — what makes two calls "the same call". Same
- * fingerprint the live loop-breakers use (`@builderforce/run-guards`):
+ * fingerprint the live loop-breakers use (`@builderforce/agent-tools/run-guards`):
  * same tool, same arguments in any key order — so the report and the in-run
  * advisories always agree on what "identical" means.
  */

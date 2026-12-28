@@ -9,7 +9,7 @@
  * consent gates as server synthesis.
  */
 
-import { sha256Hex } from '@builderforce/code-shield/sha256';
+import { sha256Hex } from '@builderforce/agent-tools/code-shield/sha256';
 import {
   detectWatermark,
   floatToPcm16,

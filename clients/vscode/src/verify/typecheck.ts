@@ -14,7 +14,7 @@
 
 import * as path from "path";
 import { runSandboxVerify, type VerifySandbox } from "@builderforce/agent-run";
-import { commandRecord } from "@builderforce/run-guards";
+import { commandRecord } from "@builderforce/agent-tools/run-guards";
 export { VERIFY_BUDGET_MS } from "@builderforce/agent-run";
 import type { CheckRecord } from "./types";
 import { DID_NOT_FINISH, execRunner, type Argv, type Runner } from "./execRunner";

@@ -6,7 +6,7 @@
  * setting read from the API), or the default when the host sent none. A chat's publish hold then narrows either to uncommitted.
  */
 
-import { DEFAULT_SHIP_POLICY, narrowByHold, shipPolicyOf, type ShipHold, type ShipPolicy } from '@builderforce/run-guards';
+import { DEFAULT_SHIP_POLICY, narrowByHold, shipPolicyOf, type ShipHold, type ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import type { BrainRunRequest } from './runTypes';
 
 export function runShipPolicy(req: Pick<BrainRunRequest, 'lineage' | 'shipPolicy'>, hold: ShipHold | null): ShipPolicy {

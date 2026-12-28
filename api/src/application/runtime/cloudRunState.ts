@@ -14,7 +14,7 @@ import { freshTally, initialModelRunState, type RunMessage, type RunState } from
 import type { RunKnowledgeState } from '@builderforce/agent-tools';
 import type { RunPolicyState } from '@builderforce/run-policy';
 import type { TicketRepoContext } from '../repos/commitFileAsPendingChange';
-import type { ProgressDetectorState } from '@builderforce/run-guards';
+import type { ProgressDetectorState } from '@builderforce/agent-tools/run-guards';
 import type { TaskState } from '@builderforce/agent-run';
 import type { CostLoopState } from './costLoop/costLoopSession';
 import type { CloudRouting } from './cloudAgent/routing';

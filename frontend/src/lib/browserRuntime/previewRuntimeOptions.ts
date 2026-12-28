@@ -12,7 +12,7 @@
  * - Egress (control 6). `previewEgress` is the app's declared external APIs: none yet, because
  *   nothing declares them (ROADMAP.md › W10 gap); the runtime adds its own package CDN.
  *   `workerPolicy` reads the signed policy minted before the app started (`previewWorkerPolicies`).
- * - Code scanning. `security.scanner` binds the runtime's `CodeScanner` port to `@builderforce/code-shield`.
+ * - Code scanning. `security.scanner` binds the runtime's `CodeScanner` port to `@builderforce/agent-tools/code-shield`.
  * - Telemetry. CSP violations go to the API's `/api/runtime/csp-report`; shield events that
  *   stopped something go to the API through {@link createShieldSink}.
  */

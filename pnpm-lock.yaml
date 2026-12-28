@@ -1465,9 +1465,9 @@ importers:
 
   packages/agent-run:
     dependencies:
-      '@builderforce/run-guards':
+      '@builderforce/agent-tools':
         specifier: workspace:*
-        version: link:../run-guards
+        version: link:../agent-tools
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.114
         version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
@@ -1664,9 +1664,6 @@ importers:
       '@builderforce/pipeline-route':
         specifier: workspace:*
         version: link:../pipeline-route
-      '@builderforce/run-guards':
-        specifier: workspace:*
-        version: link:../run-guards
       '@builderforce/run-policy':
         specifier: workspace:*
         version: link:../run-policy
@@ -1898,12 +1895,6 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1(@napi-rs/canvas@1.1.1)(@noble/hashes@2.0.1)
-      vitest:
-        specifier: ^4.1.12
-        version: 4.1.12(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.9.0)(@types/node@26.6.6)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@napi-rs/canvas@1.1.1)(@noble/hashes@2.0.1))(vite@8.4.2(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-
-  packages/code-shield:
-    devDependencies:
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.9.0)(@types/node@26.6.6)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@napi-rs/canvas@1.1.1)(@noble/hashes@2.0.1))(vite@8.4.2(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
@@ -2321,15 +2312,6 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.9.0)(@types/node@26.6.6)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@napi-rs/canvas@1.1.1)(@noble/hashes@2.0.1))(vite@8.4.2(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
-  packages/run-guards:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.7.2
-        version: 24.19.4
-      vitest:
-        specifier: ^4.1.12
-        version: 4.1.12(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.9.0)(@types/node@24.19.4)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@napi-rs/canvas@1.1.1)(@noble/hashes@2.0.1))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-
   packages/run-policy:
     devDependencies:
       vitest:
@@ -2560,12 +2542,6 @@ importers:
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.114
         version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.69)
-    devDependencies:
-      vitest:
-        specifier: ^4.1.12
-        version: 4.1.12(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.9.0)(@types/node@26.6.6)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@napi-rs/canvas@1.1.1)(@noble/hashes@2.0.1))(vite@8.4.2(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-
-  packages/workspace-mcp:
     devDependencies:
       vitest:
         specifier: ^4.1.12

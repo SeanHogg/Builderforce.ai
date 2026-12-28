@@ -8,7 +8,7 @@
  * carried out as is — every task filed, and (the parent-directory task being first) all inline in plan order.
  *
  * Two rules can force that turn. A planner that only reads trips A3's `read_only_streak`
- * (`@builderforce/run-guards`, `readOnlyStreak.ts`) long before the analysis budget runs out: a
+ * (`@builderforce/agent-tools/run-guards`, `readOnlyStreak.ts`) long before the analysis budget runs out: a
  * steer after {@link READ_ONLY_STREAK_TURNS} all-read turns, then an escalation — `hand_off`
  * alone — after as many more (`@builderforce/agent-run` `policy/guards/forced`). So the analysis-budget case runs
  * with lever `a3_progress_detector` off, and the escalation case runs with it on (the default);
@@ -16,7 +16,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { READ_ONLY_STREAK_TURNS } from '@builderforce/run-guards';
+import { READ_ONLY_STREAK_TURNS } from '@builderforce/agent-tools/run-guards';
 import { PLAN_TURN_BUDGET } from '@builderforce/run-policy';
 import { getRunTrace, resetBrainRunStore, startRun, type BrainStreamFn } from './brainRunStore';
 

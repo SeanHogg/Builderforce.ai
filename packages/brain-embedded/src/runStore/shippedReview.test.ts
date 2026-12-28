@@ -3,7 +3,7 @@
  * did an independent review approve the diff that SHIPPED?
  */
 import { describe, expect, it } from 'vitest';
-import type { ReviewVerdict } from '@builderforce/run-guards';
+import type { ReviewVerdict } from '@builderforce/agent-tools/run-guards';
 import { noteChangeShipped, noteGatedPublish, shippedChangeReviewed, shippedReviewHeld, shippedReviewRequired } from './shippedReview';
 import { approvedReviewFor } from './shipReviews';
 import type { BrainRunContext } from './brainRunContext';

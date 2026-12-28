@@ -23,7 +23,7 @@ import type { Scenario } from '../types';
 import { runOutgoingGate, shipGatePreflight, shipGateAdvisory, type ShipPreflight } from '../../../runStore/shipGates';
 import type { BrainRunContext } from '../../../runStore/brainRunContext';
 import type { GitPort, ReviewerPort, VerifierPort } from '../../../runStore/runTypes';
-import type { CheckRecord } from '@builderforce/run-guards';
+import type { CheckRecord } from '@builderforce/agent-tools/run-guards';
 
 const NEW_FILE = 'agent-runtime/extensions/a2a/src/inbound.ts';
 

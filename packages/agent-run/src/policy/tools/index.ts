@@ -21,7 +21,7 @@
  *     `tool-output-policy`'s `windowedCap` sized by `ModelTransport.window()`, applied to
  *     every dispatched result; `truncation.ts` — on-prem `tool-result-truncation.ts`,
  *     reusing the same package for the budget and the cut);
- *   • read coverage (`readCoverage.ts` — `@builderforce/run-guards`' `ReadCoverage`,
+ *   • read coverage (`readCoverage.ts` — `@builderforce/agent-tools/run-guards`' `ReadCoverage`,
  *     WS8a, bound to the agent's vocabulary over `RunState.reads.served`): the hook's
  *     `beforeDispatch` answers a read already served, `observe` records what was served.
  *
@@ -32,7 +32,7 @@
  *     belongs to the on-prem adapter WS5, not this worker-safe module);
  *   • the canvas tool port (no standalone canvas source exists to port verbatim today).
  *
- * `RunState.reads` reuses `@builderforce/run-guards`' `CoveredRead` / `ReadsWithoutSpawnState`
+ * `RunState.reads` reuses `@builderforce/agent-tools/run-guards`' `CoveredRead` / `ReadsWithoutSpawnState`
  * — this module consumes and updates that state slice but does not redefine it.
  *
  * No `node:*` imports, no DOM: this file is compiled into the Worker, the browser and Node.

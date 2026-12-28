@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { shipDirective, shipPolicyOf } from '@builderforce/run-guards';
+import { shipDirective, shipPolicyOf } from '@builderforce/agent-tools/run-guards';
 
 const h = vi.hoisted(() => ({
   onHost: vi.fn(async (..._a: unknown[]) => false),

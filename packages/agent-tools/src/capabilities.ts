@@ -42,6 +42,8 @@ export type { DossierCapability, VisualizerViewCapability, ViewDrawn } from "./k
  * dispatch switch).
  */
 export type Capability =
+  /** An injected, session-scoped browser tab port. */
+  | "browser"
   /** List + read the working tree. */
   | "repo.read"
   /** Indexed code search across the whole tree. A DISTINCT capability from read:

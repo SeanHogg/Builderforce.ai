@@ -33,7 +33,7 @@ import { recordCloudToolEvent } from './cloudToolEvents';
 import { CHILD_WORK_RECORDED, cloudAssignedWork } from './cloudWork';
 import { revokeRunPrincipal } from '../agentIdentity/agentRunIdentity';
 import { redactThenCap } from '../../infrastructure/security/redactSecrets';
-import { createRunBlocker, RUN_BLOCKER_REASON_MAX } from '@builderforce/run-guards';
+import { createRunBlocker, RUN_BLOCKER_REASON_MAX } from '@builderforce/agent-tools/run-guards';
 import type { CloudModelPort } from './cloudAdapterModel';
 import type { CloudRunHost } from './cloudRunHost';
 import type { CloudLoopResult } from './cloudRunOpts';

@@ -3,7 +3,7 @@
  * every model that wrote files is an author, so a review by one of them is not an independent second opinion.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ReviewVerdict } from '@builderforce/run-guards';
+import type { ReviewVerdict } from '@builderforce/agent-tools/run-guards';
 import { recordTurn } from './turnRecorder';
 import { getCell } from './runCells';
 import { resetBrainRunStore } from './runControl';

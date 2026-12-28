@@ -20,7 +20,7 @@ import type { BrainRunOpening } from './openingSections';
 import type { PackageDirProbe } from '../handOffParallelism';
 import type { PrefetchPort } from '@builderforce/prefetch';
 import type { ChildLineage, DeliveryTurn, EventSink, FinishPorts, LadderRung, ModelPreflightResult, RecallSource, RunRef, RunWorkPort } from '@builderforce/agent-run';
-import type { CheckRecord, EvidencePolicy, OutgoingFile, ReviewVerdict, ShipPolicy } from '@builderforce/run-guards';
+import type { CheckRecord, EvidencePolicy, OutgoingFile, ReviewVerdict, ShipPolicy } from '@builderforce/agent-tools/run-guards';
 
 /** The verifier port every deterministic run gate reads (PRD 45 §4.4). */
 export interface VerifierPort {

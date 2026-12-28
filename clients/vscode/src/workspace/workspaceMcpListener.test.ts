@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { forgetDesktopProbe, setDesktopFetchForTests } from "@builderforce/agent-tools/node-desktop";
-import { createWorkspaceMcpTools } from "@builderforce/workspace-mcp";
+import { createWorkspaceMcpTools } from "@builderforce/agent-tools/workspace-mcp";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
 import { createProjectMemoryMcpTools } from "../memory/projectMemoryMcp";

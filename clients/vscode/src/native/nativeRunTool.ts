@@ -8,7 +8,7 @@ import { evaluatePolicyGate, resolveCallName, toolCallPaths, toolNameSet, type P
 import { argsPauseEvenInAuto } from "./autoPausePredicate";
 import { toolSpecsFor, type BrainAction, type BrainToolSpec } from "@seanhogg/builderforce-brain-embedded";
 import { describeTool, type ToolDef } from "../tools/fileTools";
-import { publishAllowed, publishVerbOf, type ShipPolicy } from "@builderforce/run-guards";
+import { publishAllowed, publishVerbOf, type ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import type { RunHooks } from "../hooks/runHooks";
 import type { NativeApprovalRequest, NativeRunEvents, NativeRunLabels } from "./nativeRunTypes";
 import { messageOf } from "../shared/messageOf";

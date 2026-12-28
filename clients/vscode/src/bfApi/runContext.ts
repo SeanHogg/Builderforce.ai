@@ -1,7 +1,7 @@
 import type * as vscode from "vscode";
 import { SIDE_EFFECT_GATES_WIRE_LEVEL, type PolicyGate } from "@builderforce/agent-tools";
 import { renderPlatformContextSection, withoutStandardsBlock, type RunContextEnvelope } from "@builderforce/run-context";
-import { isShipMode, type ShipPolicy } from "@builderforce/run-guards";
+import { isShipMode, type ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import { authed } from "./transport";
 import { hostLog } from "../host/hostLog";
 import { readFailureKind } from "../platform/policyReadFailure";

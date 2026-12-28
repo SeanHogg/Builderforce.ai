@@ -6,7 +6,7 @@ import { approvalRequestFor, nativeNeedsConfirm, pausesEvenInAuto } from "../nat
 import { runAbortSignal, toolNamed, toolRequestPorts } from "@seanhogg/builderforce-brain-embedded";
 import { noteChildFailure } from "../child/childDataFile";
 import { messageOf } from "../shared/messageOf";
-import type { ShipPolicy } from "@builderforce/run-guards";
+import type { ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import type { createChildApprovalRelay } from "../child/childApprovalRelay";
 import type { childControls } from "../child/childRunSpawner";
 import type { RunSpec } from "../child/childRunHost";

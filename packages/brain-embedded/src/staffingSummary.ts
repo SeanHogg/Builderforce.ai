@@ -21,7 +21,7 @@
  * VS Code transcript and the persisted JSON report all state the same thing.
  */
 
-import { resultObject } from '@builderforce/run-guards';
+import { resultObject } from '@builderforce/agent-tools/run-guards';
 import type { BrainTraceEvent } from './brainTriage';
 import { isFailedToolResult } from './toolFailure';
 import { isTicketWriteTool } from './ticketToolVocabulary';

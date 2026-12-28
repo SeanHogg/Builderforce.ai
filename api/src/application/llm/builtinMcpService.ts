@@ -22,7 +22,8 @@
 
 import { toOpenAI } from '@seanhogg/builderforce-mcp';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { resolveAdvertisedToolName, type ToolSchema } from '@builderforce/agent-tools';
+import { createBuiltinRegistry } from '@builderforce/agent-tools/builtin';
+import { type ToolSchema } from '@builderforce/agent-tools';
 import { advertisedName, BUILTIN_EXTENSION_ID } from './toolNaming';
 import { CAREER_TOOLS } from './careerToolCatalog';
 import { DELIVERY_TOOLS } from './deliveryToolCatalog';
@@ -62,7 +63,7 @@ import { prepareBuiltinToolArgs } from './builtinToolArgs';
 import { MAILBOX_TOOLS } from './builtin/mailboxTools';
 import { SOCIAL_ADS_TOOLS } from './builtin/socialAdsTools';
 import { taskCreatedHook } from '../task/taskCreationHook';
-import { CLOUD_AGENT_PLATFORM_TOOLS } from './cloudAgentToolset';
+
 import { emitBuiltinToolActivity } from './builtin/activityEmit';
 import { CREATIVE_TOOLS } from './builtin/creativeTools';
 import { COMPLIANCE_TOOLS } from './builtin/complianceTools';
@@ -107,93 +108,55 @@ export { BUILTIN_EXTENSION_ID } from './toolNaming';
 export type { BuiltinCtx, BuiltinTool } from './builtinToolContext';
 export { replayRoute, resolveReplayAuth, ReplayRouteError } from './builtinToolContext';
 
-const CATALOG: BuiltinTool[] = [
-  ...CREATIVE_TOOLS,
-  ...COMPLIANCE_TOOLS,
-  ...SESSION_TOOLS,
-  // ---- canvas.*: the canvas agent tools on a board's persisted graph (WC-G022) — generated from the contract's catalog ----
-  ...CANVAS_BOARD_TOOLS,
-  ...SALES_TOOLS,
-  ...PROJECTS_TOOLS,
-  ...TASKS_TOOLS,
-  ...DELTA_TOOLS,
-  ...SECURITY_TOOLS,
-  ...INCIDENT_TOOLS,
-  ...SPECS_TOOLS,
-  ...ROADMAP_TOOLS,
-  ...LEGAL_TOOLS,
-  ...STRATEGY_TOOLS,
-  ...LIBRARY_TOOLS,
-  ...SPECS_WRITE_TOOLS,
-  ...APPROVALS_TOOLS,
-  ...CHATS_TOOLS,
-  ...DASHBOARDS_TOOLS,
-  ...ALERTS_TOOLS,
-  ...CLOUD_AGENTS_TOOLS,
-  ...AGILE_TOOLS,
-  ...REPOS_TOOLS,
-  ...BOARDS_TOOLS,
-  // ---- CONNECTED MAILBOXES + EMAIL MARKETING / SOCIAL / PAID ADS / MEASUREMENT (builtin/*) ----
-  ...MAILBOX_TOOLS,
-  ...SOCIAL_ADS_TOOLS,
-  ...INTEGRATIONS_TOOLS,
-  ...WEB_TOOLS,
-  ...EXECUTION_TOOLS,
-  ...PLATFORM_TOOLS,
-  ...MANAGER_TOOLS,
-  ...ADMIN_TOOLS,
-  // ---- Career: the résumé/job/listing surface (PRD 18 §1.2) ----------------
-  //
-  // Declared in their own module and spread here. Two reasons: the domain is large
-  // enough to earn a file, and the guest boundary is DERIVED from which half of that
-  // file a row sits in rather than maintained as a second hand-written allowlist.
-  // These are the `recruiter.*` / `hr.*` rows the PRD specified, plus the seeker half
-  // of the marketplace (`jobs.search`, `proposals.submit|mine|withdraw`) whose routes
-  // have existed all along with no tool in front of them.
-  ...CAREER_TOOLS,
-  ...DELIVERY_TOOLS,
-  // ---- Why the LAST run did not finish (1178) -----------------------------
-  // The read side of the persisted chat diagnostics. Its own module for the same
-  // reason as the two above; the row replays the brain route so it inherits that
-  // route's access check rather than re-deciding who may read a chat.
-  ...CHAT_DIAGNOSTICS_TOOLS,
-  // ---- Insights: chat with your site's visits (PRD 33 S4c) -----------------
-  // Read-only, over the same services the Insights screen reads. Its own module like
-  // the rows above; advertised only to a workspace holding Insights
-  // (`builtinToolEntitlements.ts`), and each run re-checks it.
-  ...REPLAY_TOOLS,
-  // ---- Who a teammate IS, for delegating AS them ---------------------------
-  // Pairs with `spawn_agent { as_agent }`: a model checks what an agent brings
-  // before handing it a slice, and a wrong name comes back with the right ones.
-  ...AGENT_PERSONA_TOOLS,
-  // ---- App Blueprint detection and management -------------------------------
-  // Tools for detecting, reading, and overriding project blueprints. These enable
-  // the agent to understand the project's structure (framework, databases, services).
-  ...APP_BLUEPRINT_TOOLS,
-  // ---- App manifest v1: schema + validate (docs/specs/make.md "W11 contract — the app manifest ai resource" §8) ----
-  ...APP_MANIFEST_TOOLS,
-  // ---- site.*: publish, releases, rollback, deploy runs over MCP/REST (UP-G009 deploy slice) ----
-  ...SITE_DEPLOY_TOOLS,
-  // ---- runtime.agents.*: list/start/steer/cancel/status of manifest-declared agents (W12). The key set is read lazily: it includes these very tools. ----
-  ...createRuntimeAgentsTools({ catalogKeys: () => new Set(CATALOG.map((t) => t.tool)) }),
-  // ---- Run loop: see the running app (PRD 31 §W1 item 8) ---------------------
-  // `runtime.*` — status, URL, logs, restart, screenshot, verify. ONE definition per tool
-  // (creation-canvas-contract `RUNTIME_TOOLS`); this is the container executor, the
-  // browser run answers the same names in the user's tab.
-  ...RUNTIME_PREVIEW_TOOLS,
-  // ---- Agent Skills: load a reviewed procedure on demand (agentskills.io) -----
-  // The progressive-disclosure loader every catalog consumer shares — Brain (web, VS
-  // Code, Rovr), canvas, Studio, external MCP clients and cloud runs. Its description
-  // carries the workspace's catalog, rewritten per tenant by the gateway.
-  ...SKILL_LIBRARY_TOOLS,
-  // ---- Agent assignments: project staffing, workspace identities, every scope ----
-  // Through THE assignment use case and its role policy (agentAssignmentToolCatalog.ts).
-  ...AGENT_ASSIGNMENT_TOOLS,
-  // ---- Ticket census: counts by status/type/group in one call (taskCensusToolCatalog.ts) ----
-  ...TASK_CENSUS_TOOLS,
-  ...DEPLOY_STATUS_TOOLS,
-  ...ROADMAP_ALIGNMENT_TOOLS,
-];
+const registry = createBuiltinRegistry<BuiltinCtx>({
+  CREATIVE_TOOLS,
+  COMPLIANCE_TOOLS,
+  SESSION_TOOLS,
+  CANVAS_BOARD_TOOLS,
+  SALES_TOOLS,
+  PROJECTS_TOOLS,
+  TASKS_TOOLS,
+  DELTA_TOOLS,
+  SECURITY_TOOLS,
+  INCIDENT_TOOLS,
+  SPECS_TOOLS,
+  ROADMAP_TOOLS,
+  LEGAL_TOOLS,
+  STRATEGY_TOOLS,
+  LIBRARY_TOOLS,
+  SPECS_WRITE_TOOLS,
+  APPROVALS_TOOLS,
+  CHATS_TOOLS,
+  DASHBOARDS_TOOLS,
+  ALERTS_TOOLS,
+  CLOUD_AGENTS_TOOLS,
+  AGILE_TOOLS,
+  REPOS_TOOLS,
+  BOARDS_TOOLS,
+  MAILBOX_TOOLS,
+  SOCIAL_ADS_TOOLS,
+  INTEGRATIONS_TOOLS,
+  WEB_TOOLS,
+  EXECUTION_TOOLS,
+  PLATFORM_TOOLS,
+  MANAGER_TOOLS,
+  ADMIN_TOOLS,
+  CAREER_TOOLS,
+  DELIVERY_TOOLS,
+  CHAT_DIAGNOSTICS_TOOLS,
+  REPLAY_TOOLS,
+  AGENT_PERSONA_TOOLS,
+  APP_BLUEPRINT_TOOLS,
+  APP_MANIFEST_TOOLS,
+  SITE_DEPLOY_TOOLS,
+  RUNTIME_PREVIEW_TOOLS,
+  SKILL_LIBRARY_TOOLS,
+  AGENT_ASSIGNMENT_TOOLS,
+  TASK_CENSUS_TOOLS,
+  DEPLOY_STATUS_TOOLS,
+  ROADMAP_ALIGNMENT_TOOLS,
+  createRuntimeAgentsTools,
+});
 
 /** Flat, gateway-safe advertised name: `builtin_projects_list` (no dots). */
 /**
@@ -240,14 +203,7 @@ function buildCtx(
 
 /** Advertise the built-in platform tools (static metadata; no DB hit). */
 export function listBuiltinTools(): McpToolEntry[] {
-  return CATALOG.map((t) => ({
-    extensionId: BUILTIN_EXTENSION_ID,
-    tool: t.tool,
-    name: advertisedName(t.tool),
-    description: t.description,
-    parameters: t.parameters,
-    mutates: t.mutates,
-  }));
+  return registry.list(BUILTIN_EXTENSION_ID);
 }
 
 /**
@@ -258,57 +214,20 @@ export function listBuiltinTools(): McpToolEntry[] {
  */
 export { CLOUD_AGENT_PLATFORM_TOOLS, CHAT_SCOPED_AGENT_TOOLS } from './cloudAgentToolset';
 
-const CLOUD_AGENT_PLATFORM_SET: ReadonlySet<string> = new Set(CLOUD_AGENT_PLATFORM_TOOLS);
-const ORIGINATING_CHAT_TOOL = 'chats.post_to_brain';
+export const resolveCloudAgentPlatformTool = registry.resolveCloudAgentPlatformTool;
+export const builtinToolMutates = registry.mutates;
 
-let _cloudAgentPlatformSchemas: ToolSchema[] | undefined;
-/** OpenAI-shape tool schemas for the curated cloud-agent platform subset, named with
- *  the gateway-safe `builtin_*` prefix (dots are invalid in tool-call names). Concats
- *  directly onto CLOUD_AGENT_TOOLS in the cloud loop. Memoized (static metadata). */
-export function cloudAgentPlatformToolSchemas(originatingChatId?: number): ToolSchema[] {
-  if (!_cloudAgentPlatformSchemas) {
-    _cloudAgentPlatformSchemas = CATALOG
-      .filter((t) => CLOUD_AGENT_PLATFORM_SET.has(t.tool))
-      .map((t) => toOpenAI({
-        ...t, name: advertisedName(t.tool), parameters: t.parameters as ToolSchema['function']['parameters'],
-      }));
-  }
-  if (originatingChatId == null) return _cloudAgentPlatformSchemas;
-  const entry = CATALOG.find((tool) => tool.tool === ORIGINATING_CHAT_TOOL);
-  if (!entry) return _cloudAgentPlatformSchemas;
-  return [..._cloudAgentPlatformSchemas, toOpenAI({
+function platformSchema(entry: BuiltinTool): ToolSchema {
+  return toOpenAI({
     ...entry, name: advertisedName(entry.tool), parameters: entry.parameters as ToolSchema['function']['parameters'],
-  })];
+  });
 }
 
-let _cloudAgentPlatformNameMap: Map<string, string> | undefined;
-/** Reverse an advertised `builtin_*` name to its dotted CATALOG id — but ONLY for the
- *  curated subset (undefined otherwise), so the cloud agent can never reach an off-list
- *  platform tool even if the model hallucinates one. Memoized. */
-export function resolveCloudAgentPlatformTool(advertised: string, originatingChatId?: number): string | undefined {
-  if (originatingChatId != null && advertised === advertisedName(ORIGINATING_CHAT_TOOL)) return ORIGINATING_CHAT_TOOL;
-  if (!_cloudAgentPlatformNameMap) {
-    _cloudAgentPlatformNameMap = new Map(CLOUD_AGENT_PLATFORM_TOOLS.map((t) => [advertisedName(t), t]));
-  }
-  // A renamed tool's old advertised name (`builtin_knowledge_search`) still reaches it — the shared alias tier.
-  const known = resolveAdvertisedToolName(advertised, _cloudAgentPlatformNameMap);
-  return known === null ? undefined : _cloudAgentPlatformNameMap.get(known);
-}
-
-/**
- * Whether a builtin tool (by its dotted catalog id) writes, as the catalog declares it. `undefined` for an id the catalog does
- * not know. The cloud run hands this to the governance class gates as the surface's declaration, so a read-only builtin is not
- * withheld by a mutate gate.
- */
-export function builtinToolMutates(tool: string): boolean | undefined {
-  return CATALOG.find((t) => t.tool === tool)?.mutates;
-}
-
-/** A catalog entry reached by a renamed tool's OLD id (`knowledge.search` → `docs.search`), via the shared alias tier. */
-function findRenamedCatalogEntry(tool: string): (typeof CATALOG)[number] | undefined {
-  const byAdvertised = new Map(CATALOG.map((t) => [advertisedName(t.tool), t]));
-  const known = resolveAdvertisedToolName(tool, byAdvertised);
-  return known === null ? undefined : byAdvertised.get(known);
+let platformSchemas: ToolSchema[] | undefined;
+export function cloudAgentPlatformToolSchemas(originatingChatId?: number): ToolSchema[] {
+  platformSchemas ??= registry.platform.map(platformSchema);
+  return originatingChatId != null && registry.originatingChat
+    ? [...platformSchemas, platformSchema(registry.originatingChat)] : platformSchemas;
 }
 
 /** Run one built-in tool in-process, tenant-scoped. Throws on unknown tool. */
@@ -317,15 +236,11 @@ export async function callBuiltinTool(
   /** `hostChatId`: the chat the HOST put this call in (server state — never read from `arguments`). */
   args: { tenantId: number; tool: string; arguments: unknown; env?: Env; userId?: string | null; agentRef?: string | null; hostChatId?: number | null; role: TenantRole | null; authToken?: string | null; executionCtx?: ExecutionContext; executionId?: number | null; origin?: FactOriginCost | null; replay?: RouteReplay },
 ): Promise<unknown> {
-  const entry = CATALOG.find((t) => t.tool === args.tool) ?? findRenamedCatalogEntry(args.tool);
-  if (!entry) throw new Error(`Unknown built-in tool '${args.tool}'`);
-  // Direct-write rows never pass a route gate — refuse a sub-developer caller here.
-  assertMayRunBuiltinTool(entry.tool, entry.mutates, args.role);
-  // Coerced to the declared schema; a missing required argument is a 400 the model can correct.
-  const toolArgs = prepareBuiltinToolArgs(entry.tool, entry.parameters, args.arguments);
+  const { entry, execute } = registry.prepare(args.tool, args.arguments,
+    (tool, mutates) => assertMayRunBuiltinTool(tool, mutates, args.role), prepareBuiltinToolArgs);
   const ctx = buildCtx(db, args.tenantId, { env: args.env, userId: args.userId, agentRef: args.agentRef, hostChatId: args.hostChatId, role: args.role, authToken: args.authToken, executionCtx: args.executionCtx, executionId: args.executionId, origin: args.origin, replay: args.replay });
   // A mapped create links its item to the host-stamped chat in the same call (see createdWorkItemChatLink).
-  const result = await linkCreatedWorkItemToChat(db, args, await entry.run(ctx, toolArgs));
+  const result = await linkCreatedWorkItemToChat(db, args, await execute(ctx));
   // A dry run (tasks.archive_where by default) changed nothing: no audit, no invalidation.
   const dryRun = (result as { dryRun?: unknown } | null)?.dryRun === true;
   // Unified audit stream: record any mutating tool run (best-effort, off the result).

@@ -22,7 +22,7 @@
  *     explicitly asks to ship (`asksToShip`). Injected nudges, child reports and wake
  *     turns are never person turns, so they can neither set nor lift it.
  *   - While held, `runPreamble` narrows the run's SHIP POLICY to `leave_uncommitted`
- *     (`narrowByHold`, PRD 48, `@builderforce/run-guards`): the ship directive says to
+ *     (`narrowByHold`, PRD 48, `@builderforce/agent-tools/run-guards`): the ship directive says to
  *     leave the change, and `deliveryGates`' unshipped gate stays quiet.
  *   - `callPreflight` refuses every publish (`publishAllowed` over `publishVerbOf`: the
  *     publish tools and a raw `git commit|push` / `gh pr create`) — BEFORE the confirm
@@ -42,7 +42,7 @@
 import { declinesShipping, unquotedText } from '../selfReviewShip';
 import { personTurns } from './chatAsks';
 import { userTextOf } from './convoText';
-import { publishVerbOf, type ShipHold } from '@builderforce/run-guards';
+import { publishVerbOf, type ShipHold } from '@builderforce/agent-tools/run-guards';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 import type { BrainTraceEvent } from '../brainTriage';
 

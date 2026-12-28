@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SHIP_POLICY, shipPolicyOf } from '@builderforce/run-guards';
+import { DEFAULT_SHIP_POLICY, shipPolicyOf } from '@builderforce/agent-tools/run-guards';
 import type { BrainRunContext } from '../runStore/brainRunContext';
 import { makeCell } from '../runStore/runCell';
 import { PendingCalls } from '../runStore/pendingCalls';

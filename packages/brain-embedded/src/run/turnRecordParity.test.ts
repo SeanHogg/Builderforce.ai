@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { READ_ONLY_STREAK_TURNS } from '@builderforce/run-guards';
+import { READ_ONLY_STREAK_TURNS } from '@builderforce/agent-tools/run-guards';
 import { StreamInterruptedError } from '../streamChatCompletion';
 import { queueRunSteering } from '../runSteering';
 import { chatAsks } from '../runStore/chatAsks';

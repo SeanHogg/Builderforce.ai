@@ -28,7 +28,7 @@ import type { TenantModel, TenantModelInput } from './tenantModelTypes';
 import type { OutcomeMetric, OutcomeMetricFamilyRef } from './outcomeMetrics';
 import type { UsageCostSourceRow } from './usageCostSource';
 import { defaultModelFor, type ListingTier, type LlmProvider } from '@builderforce/model-catalog';
-import type { ShipMode, ShipPolicy } from '@builderforce/run-guards';
+import type { ShipMode, ShipPolicy } from '@builderforce/agent-tools/run-guards';
 
 export type { ShipMode, ShipPolicy };
 export type * from './ticketLifecycleTypes';

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
-import { DEFAULT_SHIP_POLICY, shipPolicyOf } from "@builderforce/run-guards";
+import { DEFAULT_SHIP_POLICY, shipPolicyOf } from "@builderforce/agent-tools/run-guards";
 
 vi.mock("vscode", () => ({ l10n: { t: (m: string) => m } }));
 const fetchPolicyGates = vi.fn();

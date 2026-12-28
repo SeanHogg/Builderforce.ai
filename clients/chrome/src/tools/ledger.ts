@@ -10,27 +10,10 @@
  *     to the platform chat, where the web app and the VS Code panel render it;
  *   - live subscribers — the panel updates as the run acts.
  */
-import type { LedgerEntry, LedgerOutcome, RovrRecords } from '../store/records';
+import type { LedgerEntry, RovrRecords } from '../store/records';
 
-export interface LedgerFacts {
-  tool: string;
-  target: string;
-  tabId: number | null;
-  url: string;
-  outcome: LedgerOutcome;
-  detail: string;
-  image?: string;
-}
-
-/** The slice of a ledger entry that rides on the tool result (and so the step row). */
-export interface LedgerStamp {
-  tool: string;
-  target: string;
-  tabId: number | null;
-  url: string;
-  outcome: LedgerOutcome;
-  at: string;
-}
+import type { LedgerFacts, LedgerStamp } from '@builderforce/agent-tools/browser';
+export type { LedgerFacts, LedgerStamp } from '@builderforce/agent-tools/browser';
 
 export interface ActionLedger {
   record(chatId: number, facts: LedgerFacts): Promise<LedgerStamp>;

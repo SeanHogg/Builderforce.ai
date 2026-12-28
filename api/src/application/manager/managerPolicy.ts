@@ -48,7 +48,7 @@
  * the UI can never disagree about what the manager is allowed to do.
  */
 
-import { isShipMode, type ShipMode } from '@builderforce/run-guards';
+import { isShipMode, type ShipMode } from '@builderforce/agent-tools/run-guards';
 import { normalizeManagerType, DEFAULT_MANAGER_TYPE } from './managerTypes';
 
 /** PR authority tiers (see migration 0265). */

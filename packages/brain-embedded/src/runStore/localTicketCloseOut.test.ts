@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEvidenceLedger } from '@builderforce/run-guards';
+import { createEvidenceLedger } from '@builderforce/agent-tools/run-guards';
 import type { BrainTraceEvent } from '../brainTriage';
 import type { BrainRunContext } from './brainRunContext';
 import { deterministicFinish } from './deterministicFinish';

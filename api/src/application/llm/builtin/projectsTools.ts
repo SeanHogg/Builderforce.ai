@@ -1,3 +1,4 @@
+import { projectsTools as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * projects built-in tools — the `projects` slice of the platform CATALOG, extracted verbatim from
  * `builtinMcpService.ts` (order preserved; the composer spreads it in place).
@@ -12,7 +13,7 @@ import { BrainService } from '../../brain/BrainService';
 import { hostDirectoryHashReader, parseFactFileAnchors } from '../projectFactsStore';
 import { recallProjectFacts } from '../projectFactsRecall';
 import { writeProjectFact } from '../../knowledge/writeProjectFact';
-import { B, N, num, obj, S, str } from '../builtinToolSchema';
+import { num, str } from '../builtinToolSchema';
 import { type BuiltinTool } from '../builtinToolContext';
 import { idArg } from '../builtinToolIds';
 import { isAttachmentKeyOwnedByTenant } from '../../assets/tenantAssetStore';
@@ -22,19 +23,15 @@ import { compactRow, listEnvelope, PROJECT_LIST_FIELDS } from './shared';
 export const PROJECTS_TOOLS: BuiltinTool[] = [
   // ---- Projects ----
   {
-    tool: 'projects.list', mutates: false,
-    description: 'List projects (compact: id/key/name/status/modality + a short description snippet), capped by limit (default 50, max 200). Use projects.get for one project\'s full detail.',
-    parameters: obj({ limit: N }),
+    ...definitions['projects.list'],
     run: async (ctx, a) => {
       const rows = (await ctx.projects.listProjects(ctx.tenantId)).map((p) => compactRow(p.toPlain() as unknown as Record<string, unknown>, PROJECT_LIST_FIELDS, 'description'));
       return listEnvelope('projects', rows, clampLimit(a.limit));
     },
   },
-  { tool: 'projects.get', mutates: false, description: 'Get one project by id.', parameters: obj({ id: N }, ['id']), run: (ctx, a) => ctx.projects.getProject(idArg(a.id, 'id'), ctx.tenantId).then((p) => p.toPlain()) },
+  { ...definitions['projects.get'], run: (ctx, a) => ctx.projects.getProject(idArg(a.id, 'id'), ctx.tenantId).then((p) => p.toPlain()) },
   {
-    tool: 'projects.create', mutates: true,
-    description: 'Create a new project. modality: designer (app builder) | mobile (phone app) | video | llm.',
-    parameters: obj({ name: S, description: S, template: S, modality: { type: 'string', enum: ['designer', 'mobile', 'video', 'llm'] } }, ['name']),
+    ...definitions['projects.create'],
     run: async (ctx, a) => {
       const name = str(a.name).trim();
       if (!name) throw new Error('name is required');
@@ -63,9 +60,7 @@ export const PROJECTS_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'projects.update', mutates: true,
-    description: "Update a project's name/description/status/modality.",
-    parameters: obj({ id: N, name: S, description: S, status: S, modality: S }, ['id']),
+    ...definitions['projects.update'],
     run: (ctx, a) => ctx.projects.updateProject(idArg(a.id, 'id'), {
       name: a.name != null ? str(a.name) : undefined,
       description: a.description != null ? str(a.description) : undefined,
@@ -73,28 +68,22 @@ export const PROJECTS_TOOLS: BuiltinTool[] = [
       modality: a.modality != null ? str(a.modality) : undefined,
     }, ctx.tenantId).then((p) => p.toPlain()),
   },
-  { tool: 'projects.delete', mutates: true, description: 'Delete a project permanently.', parameters: obj({ id: N }, ['id']), run: (ctx, a) => ctx.projects.deleteProject(idArg(a.id, 'id'), ctx.tenantId).then(() => ({ deleted: idArg(a.id, 'id') })) },
+  { ...definitions['projects.delete'], run: (ctx, a) => ctx.projects.deleteProject(idArg(a.id, 'id'), ctx.tenantId).then(() => ({ deleted: idArg(a.id, 'id') })) },
 
   // ---- Companies (investor pack) — consolidate projects under a company ----
-  { tool: 'companies.list', mutates: false, description: 'List companies in this tenant.', parameters: obj({}), run: (ctx) => listCompanies(ctx.db, ctx.tenantId) },
-  { tool: 'companies.get', mutates: false, description: 'Get a company and its attached projects.', parameters: obj({ id: N }, ['id']), run: (ctx, a) => companyDetail(ctx.db, ctx.tenantId, idArg(a.id, 'id')) },
-  { tool: 'companies.unassigned_projects', mutates: false, description: 'Projects not yet assigned to any company.', parameters: obj({}), run: (ctx) => unassignedProjects(ctx.db, ctx.tenantId) },
+  { ...definitions['companies.list'], run: (ctx) => listCompanies(ctx.db, ctx.tenantId) },
+  { ...definitions['companies.get'], run: (ctx, a) => companyDetail(ctx.db, ctx.tenantId, idArg(a.id, 'id')) },
+  { ...definitions['companies.unassigned_projects'], run: (ctx) => unassignedProjects(ctx.db, ctx.tenantId) },
   routeReplayTool({
-    tool: 'companies.create', mutates: true,
-    description: 'Create a company to group (consolidate) projects under.',
-    parameters: obj({ name: S, website: S, stage: S, sector: S, country: S, headcount: N, arr: S, valuation: S, currency: S, isPortfolio: B }, ['name']),
+    ...definitions['companies.create'],
     method: 'POST', path: '/api/investor/companies', body: (a) => a,
   }),
   routeReplayTool({
-    tool: 'projects.assign_company', mutates: true,
-    description: 'Assign (consolidate) a project under a company.',
-    parameters: obj({ projectId: N, companyId: N }, ['projectId', 'companyId']),
+    ...definitions['projects.assign_company'],
     method: 'POST', path: (a) => `/api/investor/companies/${idArg(a.companyId, 'companyId')}/projects`, body: (a) => ({ projectId: idArg(a.projectId, 'projectId') }),
   }),
   routeReplayTool({
-    tool: 'projects.unassign_company', mutates: true,
-    description: "Remove a project's company assignment.",
-    parameters: obj({ projectId: N, companyId: N }, ['projectId', 'companyId']),
+    ...definitions['projects.unassign_company'],
     method: 'DELETE', path: (a) => `/api/investor/companies/${idArg(a.companyId, 'companyId')}/projects/${idArg(a.projectId, 'projectId')}`,
   }),
 
@@ -102,9 +91,7 @@ export const PROJECTS_TOOLS: BuiltinTool[] = [
   // The SAME store VS Code, on-prem, and cloud runs read/write, so a belief one
   // surface forms is recalled by all others on the project.
   {
-    tool: 'project_facts.recall', mutates: false,
-    description: 'Recall durable facts remembered for a project — the shared memory every agent (cloud/on-prem/editor) reads. Optionally rank by a query.',
-    parameters: obj({ projectId: N, query: S, limit: N }, ['projectId']),
+    ...definitions['project_facts.recall'],
     run: async (ctx, a) => {
       if (!ctx.env) throw new Error('project memory unavailable');
       const facts = await recallProjectFacts(ctx.env, ctx.db, ctx.tenantId, idArg(a.projectId, 'projectId'), {
@@ -116,12 +103,7 @@ export const PROJECTS_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'project_facts.remember', mutates: false,
-    description: 'Remember a durable fact about a project under a STABLE key (write-through: a new fact for the same key REPLACES the old one, never duplicates). Shared with every agent on the project — use for decisions, conventions, and locations worth recalling across runs and surfaces.',
-    parameters: obj({
-      projectId: N, key: S, content: S,
-      fileAnchors: { type: 'array', items: obj({ path: S, contentHash: S, line: N }) },
-    }, ['projectId', 'key', 'content']),
+    ...definitions['project_facts.remember'],
     run: async (ctx, a) => {
       if (!ctx.env) throw new Error('project memory unavailable');
       // Provenance (ticket 5301): stamp the run and what producing the belief cost,
@@ -151,9 +133,7 @@ export const PROJECTS_TOOLS: BuiltinTool[] = [
   // team's chat, or omit both for the tenant-wide "broader team" chat. Everyone lands
   // in the SAME thread (idempotent get-or-create).
   {
-    tool: 'team_chat.read', mutates: false,
-    description: 'Read the recent transcript of the team chat — the shared group conversation for a team. Scope it: pass projectId for that project\'s team chat, teamId for a named workforce team\'s chat, or omit both for the tenant-wide "broader team" chat. Returns { chatId, messages } (oldest→newest), capped by limit (default 30, max 100).',
-    parameters: obj({ projectId: N, teamId: N, limit: N }),
+    ...definitions['team_chat.read'],
     run: async (ctx, a) => {
       const svc = new BrainService(ctx.db);
       const res = await svc.readTeamChat(
@@ -166,9 +146,7 @@ export const PROJECTS_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'team_chat.post', mutates: true,
-    description: 'Post a message INTO the team chat so the whole team sees it — e.g. ask everyone for a status update on their tickets, or share a burndown / summary. Scope it: pass projectId for that project\'s team chat, teamId for a named workforce team\'s chat, or omit both for the tenant-wide "broader team" chat. `fromName` is your display name (e.g. "Project Manager") for attribution. Returns { chatId, message }.',
-    parameters: obj({ message: S, projectId: N, teamId: N, fromName: S }, ['message']),
+    ...definitions['team_chat.post'],
     run: async (ctx, a) => {
       const svc = new BrainService(ctx.db);
       const res = await svc.postToTeamChat(
@@ -188,9 +166,7 @@ export const PROJECTS_TOOLS: BuiltinTool[] = [
   // could only hallucinate success. attachments.write is the real persistence
   // path; attachments.read paginates so a large doc no longer reports "too large".
   {
-    tool: 'attachments.read', mutates: false,
-    description: 'Read the text of a file the user ATTACHED to this chat (a Brain upload — e.g. a roadmap/spec .md, .txt, .csv, .json). `key` is the path AFTER `/uploads/` in the attachment URL (e.g. "12/ab.../1699-x.md"). Large files are paginated: `offset` is a character index (default 0), `limit` caps returned chars (default 20000, max 100000). Returns { key, content, offset, returned, total, truncated }; when `truncated`, call again with offset = offset + returned. Use this to actually READ an attachment instead of guessing — including when a direct fetch reported the file "too large".',
-    parameters: obj({ key: S, offset: N, limit: N }, ['key']),
+    ...definitions['attachments.read'],
     run: async (ctx, a) => {
       const uploads = ctx.env?.UPLOADS;
       if (!uploads) throw new Error('file storage unavailable in this context');
@@ -206,9 +182,7 @@ export const PROJECTS_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'attachments.write', mutates: true,
-    description: 'Overwrite the text of an attached file (Brain upload) IN PLACE — e.g. to write traceability IDs back into a roadmap the user attached. `key` is the path after `/uploads/` in the attachment URL; `content` is the FULL new document (this REPLACES the file — it is NOT a patch, so read it first with attachments.read, edit the whole thing in memory, then write it all back). Text files only. Returns { key, size, updated }. This is the ONLY way to persist a change to an attached file — there is no other "save" / "update the file" path for an upload, so never tell the user you saved or updated an attachment unless an attachments.write call has actually succeeded.',
-    parameters: obj({ key: S, content: S }, ['key', 'content']),
+    ...definitions['attachments.write'],
     run: async (ctx, a) => {
       const uploads = ctx.env?.UPLOADS;
       if (!uploads) throw new Error('file storage unavailable in this context');

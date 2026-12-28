@@ -3,7 +3,7 @@ import { buildNodeCapabilityProvider } from "../../agents/node-capability-provid
 import { onPremTreeSitterDir } from "../../agents/on-prem-symbol-index.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { onPremEmbedder } from "../../agents/knowledge/index/onPremEmbedder.js";
-import { searchWorkspaceMcpIndex } from "@builderforce/workspace-mcp";
+import { searchWorkspaceMcpIndex } from "@builderforce/agent-tools/workspace-mcp";
 
 const log = createSubsystemLogger("workspace/code-search");
 

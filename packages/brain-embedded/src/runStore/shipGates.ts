@@ -2,7 +2,7 @@
  * SHIP GATES (PRD 45 §4.5) — the orchestration the preflight and the runner call.
  *
  * This is the HOST half of the deterministic run gates: it wires the PURE gates in
- * `@builderforce/run-guards` (`outgoingGate`, `reviewGate`, `shellPublishHint`) to the
+ * `@builderforce/agent-tools/run-guards` (`outgoingGate`, `reviewGate`, `shellPublishHint`) to the
  * host ports (`VerifierPort`, `GitPort`, `ReviewerPort` — defined in `runTypes.ts`,
  * bound by the VSIX under `clients/vscode/src/verify/`). Every gate is INERT unless its
  * port is bound: the web Brain and the parity harness bind none and are unchanged.
@@ -32,7 +32,7 @@
  * (the ticket-done refusals).
  */
 
-import { outgoingGate, shellPublishHint, type GateVerdict } from '@builderforce/run-guards';
+import { outgoingGate, shellPublishHint, type GateVerdict } from '@builderforce/agent-tools/run-guards';
 import { isTicketCompletion } from '../completionGuard';
 import type { BrainRunContext } from './brainRunContext';
 import { completionGateRefusal, deltaTicketCompletionRefusal } from './shipDeltaCompletion';

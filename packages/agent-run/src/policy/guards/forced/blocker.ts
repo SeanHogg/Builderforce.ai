@@ -1,6 +1,6 @@
 import type { ToolSchema } from "@builderforce/agent-tools";
 import { redactSecrets } from "@builderforce/secret-redaction";
-import { AGENT_BLOCKER_KINDS, RUN_BLOCKER_DETAIL_MAX as MAX_DETAIL, type RunBlockerKind } from "@builderforce/run-guards";
+import { AGENT_BLOCKER_KINDS, RUN_BLOCKER_DETAIL_MAX as MAX_DETAIL, type RunBlockerKind } from "@builderforce/agent-tools/run-guards";
 
 /** The agent's own report: `reason` names one of the agent-reportable kinds of the shared closed set. */
 export interface RunBlockerReport {

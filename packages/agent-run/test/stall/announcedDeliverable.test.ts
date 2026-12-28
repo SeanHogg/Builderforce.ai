@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { initialRunPolicy } from "@builderforce/run-policy";
-import { ANNOUNCED_DELIVERABLE_STEER } from "@builderforce/run-guards";
+import { ANNOUNCED_DELIVERABLE_STEER } from "@builderforce/agent-tools/run-guards";
 import { ANNOUNCED_DELIVERABLE_ID, stallHook } from "../../src/policy/stall/index.js";
 import type { PolicyContext } from "../../src/policy/hooks.js";
 

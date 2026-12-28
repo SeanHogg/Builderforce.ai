@@ -39,7 +39,7 @@
       "@builderforce/agent-tools/run-delta/contract": ["../agent-tools/src/run-delta/contract.ts"],
       "@builderforce/agent-tools/run-delta/predict": ["../agent-tools/src/run-delta/predict/index.ts"],
       "@builderforce/agent-tools/run-delta": ["../agent-tools/src/run-delta/index.ts"],
-      "@builderforce/code-shield": ["../code-shield/src/index.ts"],
+      "@builderforce/agent-tools/code-shield": ["../agent-tools/src/code-shield/index.ts"],
       "@builderforce/sarif": ["../sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
       "@builderforce/format-bytes": ["../format-bytes/src/index.ts"],

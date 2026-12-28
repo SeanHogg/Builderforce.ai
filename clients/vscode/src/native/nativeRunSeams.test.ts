@@ -6,7 +6,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import type { PolicyGate } from "@builderforce/agent-tools";
-import { shipPolicyOf } from "@builderforce/run-guards";
+import { shipPolicyOf } from "@builderforce/agent-tools/run-guards";
 import type { ToolDef } from "../tools/fileTools";
 import { nativeNeedsConfirm, parseToolOutput, toolLabel } from "./nativeRunTool";
 import { createStreamRelay, exhaustedToolBudget, transientRunPersistence } from "./nativeRunStream";

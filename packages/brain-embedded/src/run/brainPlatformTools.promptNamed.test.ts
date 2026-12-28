@@ -13,7 +13,7 @@ import type { ToolSchema } from '@builderforce/agent-tools';
 import { brainPlatformTools, promptOnlyNamed } from './brainPlatformTools';
 import { chatModeDirective } from '../chatMode';
 import { turnOptimizationDirective } from '../turnOptimization';
-import { DEFAULT_SHIP_POLICY, shipDirective } from '@builderforce/run-guards';
+import { DEFAULT_SHIP_POLICY, shipDirective } from '@builderforce/agent-tools/run-guards';
 import { previewReviewDirective } from '../previewReview';
 import { ticketToolVocabulary } from '../ticketToolVocabulary';
 import { LOCAL_WORKSPACE_TOOLS, STUDIO_WORKSPACE_TOOLS, canChangeCodeHere, canReviewInPreview, localToolsIn, memoryToolsIn, studioToolsIn } from '../localWorkspaceTools';

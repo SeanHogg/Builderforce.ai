@@ -1,3 +1,4 @@
+import { strategyTools as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * strategy built-in tools — the `strategy` slice of the platform CATALOG, extracted verbatim from
  * `builtinMcpService.ts` (order preserved; the composer spreads it in place).
@@ -37,10 +38,9 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
   // key_results.create, then link the delivering epics/initiatives via
   // objectives.add_link. This is the single server-side source both the web Brain
   // and the VS Code chat consume.
-  segmentTool({ tool: 'portfolios.list', mutates: false, description: 'List portfolios (top of the strategy hierarchy; compact: id/name/status/owner/targetDate + snippet), capped by limit (default 50, max 200).', parameters: obj({ limit: N }), run: async (ctx, a, seg) => { const rows = await ctx.db.select().from(portfolios).where(and(eq(portfolios.tenantId, ctx.tenantId), eq(portfolios.segmentId, seg))).orderBy(desc(portfolios.updatedAt)).limit(LIST_MAX_LIMIT); return listEnvelope('portfolios', rows.map((r) => compactRow(r as unknown as Record<string, unknown>, PORTFOLIO_LIST_FIELDS, 'description')), clampLimit(a.limit)); } }),
+  segmentTool({ ...definitions['portfolios.list'], run: async (ctx, a, seg) => { const rows = await ctx.db.select().from(portfolios).where(and(eq(portfolios.tenantId, ctx.tenantId), eq(portfolios.segmentId, seg))).orderBy(desc(portfolios.updatedAt)).limit(LIST_MAX_LIMIT); return listEnvelope('portfolios', rows.map((r) => compactRow(r as unknown as Record<string, unknown>, PORTFOLIO_LIST_FIELDS, 'description')), clampLimit(a.limit)); } }),
   {
-    tool: 'portfolios.create', mutates: true,
-    description: 'Create a portfolio (a strategic grouping that initiatives and OKRs attach to).',
+    ...definitions['portfolios.create'],
     parameters: obj({ name: S, description: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.portfolio] }, targetDate: S }, ['name']),
     run: async (ctx, a) => {
       const name = str(a.name).trim(); if (!name) throw new Error('name is required');
@@ -51,8 +51,7 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
     },
   },
   segmentTool({
-    tool: 'portfolios.update', mutates: true,
-    description: "Update a portfolio (name/description/status/targetDate).",
+    ...definitions['portfolios.update'],
     parameters: obj({ id: S, name: S, description: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.portfolio] }, targetDate: S }, ['id']),
     run: async (ctx, a, seg) => {
       const patch = touchedPatch(a, { name: patchStr, description: patchStr });
@@ -63,12 +62,11 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
       return row;
     },
   }),
-  deleteTool({ tool: 'portfolios.delete', description: 'Delete a portfolio.', table: portfolios, after: bumpPmo }),
+  deleteTool({ ...definitions['portfolios.delete'], table: portfolios, after: bumpPmo }),
 
-  segmentTool({ tool: 'initiatives.list', mutates: false, description: 'List initiatives (programs of work under a portfolio; compact: id/portfolioId/name/status/owner/dates + snippet), capped by limit (default 50, max 200).', parameters: obj({ limit: N }), run: async (ctx, a, seg) => { const rows = await ctx.db.select().from(initiatives).where(and(eq(initiatives.tenantId, ctx.tenantId), eq(initiatives.segmentId, seg))).orderBy(desc(initiatives.updatedAt)).limit(LIST_MAX_LIMIT); return listEnvelope('initiatives', rows.map((r) => compactRow(r as unknown as Record<string, unknown>, INITIATIVE_LIST_FIELDS, 'description')), clampLimit(a.limit)); } }),
+  segmentTool({ ...definitions['initiatives.list'], run: async (ctx, a, seg) => { const rows = await ctx.db.select().from(initiatives).where(and(eq(initiatives.tenantId, ctx.tenantId), eq(initiatives.segmentId, seg))).orderBy(desc(initiatives.updatedAt)).limit(LIST_MAX_LIMIT); return listEnvelope('initiatives', rows.map((r) => compactRow(r as unknown as Record<string, unknown>, INITIATIVE_LIST_FIELDS, 'description')), clampLimit(a.limit)); } }),
   {
-    tool: 'initiatives.create', mutates: true,
-    description: 'Create an initiative under a portfolio (pass portfolioId). startDate and targetDate are REQUIRED (YYYY-MM-DD): an initiative with no window renders permanently unscoped on the planning spine, because a brand-new initiative has no children for its dates to be derived from.',
+    ...definitions['initiatives.create'],
     parameters: obj({ name: S, description: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.initiative] }, portfolioId: S, startDate: S, targetDate: S }, ['name', 'startDate', 'targetDate']),
     run: async (ctx, a) => {
       const name = str(a.name).trim(); if (!name) throw new Error('name is required');
@@ -84,8 +82,7 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
     },
   },
   segmentTool({
-    tool: 'initiatives.update', mutates: true,
-    description: 'Update an initiative (name/description/status/portfolioId/dates). Pass portfolioId to MOVE the initiative into that portfolio, or portfolioId=null to unassign it (make it a top-level initiative under no portfolio).',
+    ...definitions['initiatives.update'],
     parameters: obj({ id: S, name: S, description: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.initiative] }, portfolioId: { type: ['string', 'null'] }, startDate: S, targetDate: S }, ['id']),
     run: async (ctx, a, seg) => {
       const patch = touchedPatch(a, { name: patchStr, description: patchStr });
@@ -98,11 +95,11 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
       return row;
     },
   }),
-  deleteTool({ tool: 'initiatives.delete', description: 'Delete an initiative.', table: initiatives, after: bumpPmo }),
+  deleteTool({ ...definitions['initiatives.delete'], table: initiatives, after: bumpPmo }),
 
-  segmentTool({ tool: 'objectives.list', mutates: false, description: 'List OKR objectives — the strategic goals on the Portfolio ▸ OKRs tab, NOT board Epics (compact: id/title/status/period/owner + snippet), capped by limit (default 50, max 200).', parameters: obj({ limit: N }), run: async (ctx, a, seg) => { const rows = await ctx.db.select().from(objectives).where(and(eq(objectives.tenantId, ctx.tenantId), eq(objectives.segmentId, seg))).orderBy(desc(objectives.updatedAt)).limit(LIST_MAX_LIMIT); return listEnvelope('objectives', rows.map((r) => compactRow(r as unknown as Record<string, unknown>, OBJECTIVE_LIST_FIELDS, 'description')), clampLimit(a.limit)); } }),
+  segmentTool({ ...definitions['objectives.list'], run: async (ctx, a, seg) => { const rows = await ctx.db.select().from(objectives).where(and(eq(objectives.tenantId, ctx.tenantId), eq(objectives.segmentId, seg))).orderBy(desc(objectives.updatedAt)).limit(LIST_MAX_LIMIT); return listEnvelope('objectives', rows.map((r) => compactRow(r as unknown as Record<string, unknown>, OBJECTIVE_LIST_FIELDS, 'description')), clampLimit(a.limit)); } }),
   {
-    tool: 'objectives.create', mutates: true,
+    ...definitions['objectives.create'],
     description: 'Create an OKR Objective — a strategic, qualitative goal (e.g. "Unlock recurring revenue"). This populates the Portfolio ▸ OKRs tab. Do NOT model OKRs as board Epics. SCOPE the objective by passing exactly one of projectId (a goal FOR a specific project — this is what satisfies that project\'s "Direction" / "goal or OKR linked" health check), initiativeId, or portfolioId (omit all three for a workspace/org-level objective). Then add measurable targets with key_results.create and link the delivering epics/initiatives with objectives.add_link. status: ' + TICKET_STATUS_VALUES.objective.join('|') + '; period is an optional label like "2026-Q2". startDate and endDate are REQUIRED (YYYY-MM-DD) — an objective with no window renders permanently unscoped on the planning spine, because a brand-new objective has no key results or linked work for its dates to be derived from. Idempotent: an objective with the same title already in this workspace is returned ({ deduped: true, … }) instead of duplicated.',
     parameters: obj({ title: S, description: S, period: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.objective] }, projectId: N, portfolioId: S, initiativeId: S, startDate: S, endDate: S }, ['title', 'startDate', 'endDate']),
     run: async (ctx, a) => {
@@ -134,8 +131,7 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
     },
   },
   segmentTool({
-    tool: 'objectives.update', mutates: true,
-    description: 'Update an OKR objective (title/description/status/period/OWNER/dates). REASSIGN the objective\'s owner (the parent scope shown on the Portfolio ▸ OKRs tab) by passing exactly ONE of portfolioId / initiativeId / projectId and setting the other two to null — e.g. { portfolioId: "pf_123", initiativeId: null, projectId: null } attaches it to that portfolio. Pass all three null to make it an org-level (workspace) objective owned by nothing. Omit a field entirely to leave it unchanged.',
+    ...definitions['objectives.update'],
     parameters: obj({ id: S, title: S, description: S, period: S, status: { type: 'string', enum: [...TICKET_STATUS_VALUES.objective] }, projectId: { type: ['number', 'null'] }, portfolioId: { type: ['string', 'null'] }, initiativeId: { type: ['string', 'null'] }, startDate: S, endDate: S }, ['id']),
     run: async (ctx, a, seg) => {
       const patch = touchedPatch(a, { title: patchStr, description: patchStr, period: patchStr });
@@ -150,11 +146,9 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
       return row;
     },
   }),
-  deleteTool({ tool: 'objectives.delete', description: 'Delete an OKR objective (and its key results).', table: objectives, after: bumpPmo }),
+  deleteTool({ ...definitions['objectives.delete'], table: objectives, after: bumpPmo }),
   {
-    tool: 'objectives.add_link', mutates: true,
-    description: 'Link a delivery work-item to an OKR objective — the lineage edge. linkKind="initiative" needs initiativeId; "epic"/"task" needs the numeric taskId (an Epic IS a task with taskType="epic"). Connects board work to the objective it advances.',
-    parameters: obj({ objectiveId: S, linkKind: { type: 'string', enum: ['initiative', 'epic', 'task'] }, initiativeId: S, taskId: N }, ['objectiveId', 'linkKind']),
+    ...definitions['objectives.add_link'],
     run: async (ctx, a) => {
       const { seg } = await requireSegmentRow(ctx, objectives, str(a.objectiveId), 'objective');
       const linkKind = str(a.linkKind);
@@ -167,11 +161,9 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
       return row;
     },
   },
-  segmentTool({ tool: 'objectives.remove_link', mutates: true, description: 'Remove an objective ▸ work-item link by linkId.', parameters: obj({ objectiveId: S, linkId: S }, ['objectiveId', 'linkId']), run: async (ctx, a, seg) => { const rows = await ctx.db.delete(objectiveLinks).where(and(eq(objectiveLinks.id, str(a.linkId)), eq(objectiveLinks.objectiveId, str(a.objectiveId)), eq(objectiveLinks.tenantId, ctx.tenantId), eq(objectiveLinks.segmentId, seg))).returning({ id: objectiveLinks.id }); await bumpPmo(ctx); return { deleted: rows.length > 0 ? str(a.linkId) : null }; } }),
+  segmentTool({ ...definitions['objectives.remove_link'], run: async (ctx, a, seg) => { const rows = await ctx.db.delete(objectiveLinks).where(and(eq(objectiveLinks.id, str(a.linkId)), eq(objectiveLinks.objectiveId, str(a.objectiveId)), eq(objectiveLinks.tenantId, ctx.tenantId), eq(objectiveLinks.segmentId, seg))).returning({ id: objectiveLinks.id }); await bumpPmo(ctx); return { deleted: rows.length > 0 ? str(a.linkId) : null }; } }),
   segmentTool({
-    tool: 'work_items.convert_type', mutates: true,
-    description: 'Change a work-item\'s TYPE across the board ⇄ OKR boundary. Use this to fix items modelled as the wrong type — e.g. an Epic named "OKR 1 …" that should be a real OKR Objective (so it appears on the OKRs tab + satisfies the project 360 "Direction"). fromKind = what it is now (task|epic = a board task; objective = an OKR); id = the numeric task id, or the objective uuid; toKind = what to make it. Promoting a board item to an objective re-links its child tasks to the new objective and scopes it to the item\'s project; demoting an objective to a task/epic re-parents its linked tasks and DROPS its key results. For objective → task/epic on an objective with no project, pass projectId.',
-    parameters: obj({ fromKind: { type: 'string', enum: ['task', 'epic', 'objective'] }, id: S, toKind: { type: 'string', enum: ['task', 'epic', 'objective'] }, projectId: N }, ['fromKind', 'id', 'toKind']),
+    ...definitions['work_items.convert_type'],
     run: async (ctx, a, seg) => {
       try {
         return await convertWorkItemType(
@@ -192,9 +184,7 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
     },
   }),
   {
-    tool: 'objectives.promote_orphans', mutates: true,
-    description: 'Bulk-fix OKRs modelled as the wrong TYPE: promote EVERY board Epic whose title starts with "OKR" (e.g. "OKR 1 — Grow revenue") into a real OKR Objective, so it appears on the Portfolio ▸ OKRs tab and satisfies each project\'s 360 "Direction". One call sweeps the whole workspace; pass projectId to limit it to one board. Skips Epics already linked to an objective. Manager action. Returns { promoted, ids }.',
-    parameters: obj({ projectId: N }),
+    ...definitions['objectives.promote_orphans'],
     run: async (ctx, a) => {
       const res = await promoteOrphanOkrEpics(
         { db: ctx.db, tasks: ctx.tasks, env: ctx.env },
@@ -205,11 +195,9 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
     },
   },
 
-  segmentTool({ tool: 'key_results.list', mutates: false, description: 'List key results (the measurable targets under OKR objectives; compact: id/objectiveId/title/metric/current/target/unit/status), capped by limit (default 50, max 200).', parameters: obj({ limit: N }), run: async (ctx, a, seg) => { const rows = await ctx.db.select().from(keyResults).where(and(eq(keyResults.tenantId, ctx.tenantId), eq(keyResults.segmentId, seg))).orderBy(desc(keyResults.updatedAt)).limit(LIST_MAX_LIMIT); return listEnvelope('key_results', rows.map((r) => compactRow(r as unknown as Record<string, unknown>, KEY_RESULT_LIST_FIELDS)), clampLimit(a.limit)); } }),
+  segmentTool({ ...definitions['key_results.list'], run: async (ctx, a, seg) => { const rows = await ctx.db.select().from(keyResults).where(and(eq(keyResults.tenantId, ctx.tenantId), eq(keyResults.segmentId, seg))).orderBy(desc(keyResults.updatedAt)).limit(LIST_MAX_LIMIT); return listEnvelope('key_results', rows.map((r) => compactRow(r as unknown as Record<string, unknown>, KEY_RESULT_LIST_FIELDS)), clampLimit(a.limit)); } }),
   {
-    tool: 'key_results.create', mutates: true,
-    description: 'Create a measurable Key Result under an Objective (objectiveId). A KR moves startValue→targetValue; progress rolls up into the objective and the OKR dashboard. metricType: number|percent|currency|boolean; status: on_track|at_risk|off_track|done. Give each objective 2–5. Idempotent: a KR with the same title already under that objective is returned ({ deduped: true, … }) instead of duplicated.',
-    parameters: obj({ objectiveId: S, title: S, metricType: { type: 'string', enum: ['number', 'percent', 'currency', 'boolean'] }, startValue: N, targetValue: N, currentValue: N, unit: S, status: { type: 'string', enum: ['on_track', 'at_risk', 'off_track', 'done'] } }, ['objectiveId', 'title']),
+    ...definitions['key_results.create'],
     run: async (ctx, a) => {
       const title = str(a.title).trim(); if (!title) throw new Error('title is required');
       const { seg } = await requireSegmentRow(ctx, objectives, str(a.objectiveId), 'objective');
@@ -232,9 +220,7 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
     },
   },
   segmentTool({
-    tool: 'key_results.update', mutates: true,
-    description: 'Update a key result — most often currentValue to record progress (also title/metricType/start/target/unit/status).',
-    parameters: obj({ id: S, title: S, metricType: { type: 'string', enum: ['number', 'percent', 'currency', 'boolean'] }, startValue: N, targetValue: N, currentValue: N, unit: S, status: { type: 'string', enum: ['on_track', 'at_risk', 'off_track', 'done'] } }, ['id']),
+    ...definitions['key_results.update'],
     run: async (ctx, a, seg) => {
       const patch = touchedPatch(a, { title: patchStr, metricType: patchStr, startValue: patchNum, targetValue: patchNum, currentValue: patchNum, unit: patchStr, status: patchStr });
       const row = await updateSegmentRow(ctx, keyResults, seg, str(a.id), patch, 'key result');
@@ -242,5 +228,5 @@ export const STRATEGY_TOOLS: BuiltinTool[] = [
       return row;
     },
   }),
-  deleteTool({ tool: 'key_results.delete', description: 'Delete a key result.', table: keyResults, after: bumpPmo }),
+  deleteTool({ ...definitions['key_results.delete'], table: keyResults, after: bumpPmo }),
 ];

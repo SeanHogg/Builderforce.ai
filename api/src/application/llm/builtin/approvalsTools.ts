@@ -1,3 +1,4 @@
+import { approvalsTools as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * approvals built-in tools — the `approvals` slice of the platform CATALOG, extracted verbatim from
  * `builtinMcpService.ts` (order preserved; the composer spreads it in place).
@@ -9,7 +10,7 @@ import { clampLimit } from '../listProjection';
 import { promptLibraryEntries, promptLibraryVersions, approvals } from '../../../infrastructure/database/schema';
 import { resolveSegment } from '../../../infrastructure/auth/segmentResolver';
 import { bumpExecutionState } from '../../runtime/executionStateVersion';
-import { N, obj, S, str } from '../builtinToolSchema';
+import { str } from '../builtinToolSchema';
 import { type BuiltinTool } from '../builtinToolContext';
 import { patchStr, touchedPatch } from '../builtinToolPatch';
 import { updateSegmentRow } from '../builtinSegmentScope';
@@ -18,11 +19,9 @@ import { segmentTool } from './toolFactories';
 export const APPROVALS_TOOLS: BuiltinTool[] = [
   // ---- Approval requests (human-in-the-loop) — the `approvals` REQUEST table, distinct from the
   //       `approvalRules` table the approvals.list/create/delete tools above read. Segment-scoped. ----
-  segmentTool({ tool: 'approvals.get', mutates: false, description: 'Get a pending/decided approval request by id.', parameters: obj({ id: S }, ['id']), run: async (ctx, a, seg) => { const row = (await ctx.db.select().from(approvals).where(and(eq(approvals.id, str(a.id)), eq(approvals.tenantId, ctx.tenantId), eq(approvals.segmentId, seg))).limit(1))[0]; return row && isApprovalVisibleTo(row, ctx.userId) ? row : null; } }),
+  segmentTool({ ...definitions['approvals.get'], run: async (ctx, a, seg) => { const row = (await ctx.db.select().from(approvals).where(and(eq(approvals.id, str(a.id)), eq(approvals.tenantId, ctx.tenantId), eq(approvals.segmentId, seg))).limit(1))[0]; return row && isApprovalVisibleTo(row, ctx.userId) ? row : null; } }),
   segmentTool({
-    tool: 'approvals.decide', mutates: true,
-    description: 'Approve, reject, or answer an approval request. status: approved|rejected|answered. (Records the decision; does not itself start any downstream run.)',
-    parameters: obj({ id: S, status: { type: 'string', enum: ['approved', 'rejected', 'answered'] }, reviewNote: S, responseText: S }, ['id', 'status']),
+    ...definitions['approvals.decide'],
     run: async (ctx, a, seg) => {
       // A self-owned approval (a step on someone's own desktop) is answered by that person
       // in the approvals queue — never by a tool call, which a model makes.
@@ -40,12 +39,10 @@ export const APPROVALS_TOOLS: BuiltinTool[] = [
 
   // ---- Prompt library (write) — promptLibraryEntries is segment-scoped; versions hang off an
   //       entry (FK entryId), so every version op first asserts the parent entry's tenant+segment. ----
-  segmentTool({ tool: 'prompts.get', mutates: false, description: 'Get a prompt-library entry by id.', parameters: obj({ id: S }, ['id']), run: async (ctx, a, seg) => { return (await ctx.db.select().from(promptLibraryEntries).where(and(eq(promptLibraryEntries.id, str(a.id)), eq(promptLibraryEntries.tenantId, ctx.tenantId), eq(promptLibraryEntries.segmentId, seg))).limit(1))[0] ?? null; } }),
-  { tool: 'prompts.browse_public', mutates: false, description: 'Browse the public prompt gallery (published prompts across all workspaces).', parameters: obj({ q: S, category: S, limit: N }), run: (ctx, a) => ctx.db.select({ ...getTableColumns(promptLibraryEntries), tenantId: promptLibraryEntries.tenantId }).from(promptLibraryEntries).where(eq(promptLibraryEntries.visibility, 'public')).orderBy(desc(promptLibraryEntries.starCount)).limit(clampLimit(a.limit)) },
+  segmentTool({ ...definitions['prompts.get'], run: async (ctx, a, seg) => { return (await ctx.db.select().from(promptLibraryEntries).where(and(eq(promptLibraryEntries.id, str(a.id)), eq(promptLibraryEntries.tenantId, ctx.tenantId), eq(promptLibraryEntries.segmentId, seg))).limit(1))[0] ?? null; } }),
+  { ...definitions['prompts.browse_public'], run: (ctx, a) => ctx.db.select({ ...getTableColumns(promptLibraryEntries), tenantId: promptLibraryEntries.tenantId }).from(promptLibraryEntries).where(eq(promptLibraryEntries.visibility, 'public')).orderBy(desc(promptLibraryEntries.starCount)).limit(clampLimit(a.limit)) },
   {
-    tool: 'prompts.create', mutates: true,
-    description: 'Create a prompt template (title + body). visibility: private|tenant|public.',
-    parameters: obj({ title: S, body: S, description: S, category: S, visibility: { type: 'string', enum: ['private', 'tenant', 'public'] } }, ['title', 'body']),
+    ...definitions['prompts.create'],
     run: async (ctx, a) => {
       const title = str(a.title).trim(); if (!title) throw new Error('title is required');
       const body = str(a.body); if (!body) throw new Error('body is required');
@@ -63,18 +60,14 @@ export const APPROVALS_TOOLS: BuiltinTool[] = [
     },
   },
   segmentTool({
-    tool: 'prompts.update', mutates: true,
-    description: "Update a prompt entry's metadata (title/description/category/visibility).",
-    parameters: obj({ id: S, title: S, description: S, category: S, visibility: S }, ['id']),
+    ...definitions['prompts.update'],
     run: async (ctx, a, seg) => {
       const patch = touchedPatch(a, { title: patchStr, description: patchStr, category: patchStr, visibility: patchStr });
       return updateSegmentRow(ctx, promptLibraryEntries, seg, str(a.id), patch, 'prompt');
     },
   }),
   {
-    tool: 'prompts.add_version', mutates: true,
-    description: 'Add a new version (body) to a prompt entry and make it current.',
-    parameters: obj({ id: S, body: S, notes: S }, ['id', 'body']),
+    ...definitions['prompts.add_version'],
     run: async (ctx, a) => {
       const body = str(a.body); if (!body) throw new Error('body is required');
       const seg = await resolveSegment(ctx.db, ctx.tenantId);
@@ -86,5 +79,5 @@ export const APPROVALS_TOOLS: BuiltinTool[] = [
       return row;
     },
   },
-  segmentTool({ tool: 'prompts.remove', mutates: true, description: 'Delete a prompt entry (and its versions).', parameters: obj({ id: S }, ['id']), run: async (ctx, a, seg) => { const [entry] = await ctx.db.select({ id: promptLibraryEntries.id }).from(promptLibraryEntries).where(and(eq(promptLibraryEntries.id, str(a.id)), eq(promptLibraryEntries.tenantId, ctx.tenantId), eq(promptLibraryEntries.segmentId, seg))).limit(1); if (!entry) return { deleted: null }; await ctx.db.delete(promptLibraryVersions).where(eq(promptLibraryVersions.entryId, entry.id)); await ctx.db.delete(promptLibraryEntries).where(and(eq(promptLibraryEntries.id, entry.id), eq(promptLibraryEntries.tenantId, ctx.tenantId), eq(promptLibraryEntries.segmentId, seg))); return { deleted: str(a.id) }; } }),
+  segmentTool({ ...definitions['prompts.remove'], run: async (ctx, a, seg) => { const [entry] = await ctx.db.select({ id: promptLibraryEntries.id }).from(promptLibraryEntries).where(and(eq(promptLibraryEntries.id, str(a.id)), eq(promptLibraryEntries.tenantId, ctx.tenantId), eq(promptLibraryEntries.segmentId, seg))).limit(1); if (!entry) return { deleted: null }; await ctx.db.delete(promptLibraryVersions).where(eq(promptLibraryVersions.entryId, entry.id)); await ctx.db.delete(promptLibraryEntries).where(and(eq(promptLibraryEntries.id, entry.id), eq(promptLibraryEntries.tenantId, ctx.tenantId), eq(promptLibraryEntries.segmentId, seg))); return { deleted: str(a.id) }; } }),
 ];

@@ -19,7 +19,7 @@
 
 import { editedFilesOf } from "@builderforce/code/edit";
 import { fileFindings } from "@builderforce/agent-tools/run-delta";
-import { failedCheckNote, withAdvisory } from "@builderforce/run-guards";
+import { failedCheckNote, withAdvisory } from "@builderforce/agent-tools/run-guards";
 import {
   checkFileContent,
   foldVerifyOutcomes,

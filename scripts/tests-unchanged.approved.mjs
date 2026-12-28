@@ -1795,7 +1795,7 @@ export const APPROVED_THIS_PUSH = [
   // ONE read-only-shell classifier (2026-12-18): packages/agent-tools/src/readOnlyShell.ts is the single copy; the run-guards and
   // brain-embedded copies are deleted and their tests moved into agent-tools.
   {
-    file: 'packages/run-guards/src/progressFinish.test.ts',
+    file: 'packages/agent-tools/src/run-guards/progressFinish.test.ts',
     blob: '63af56317f1c0c75db784863d9836af913ac8873',
     changed: "One import line: `isReadOnlyShellCall` comes from `@builderforce/agent-tools` instead of `./readOnlyShell.js`. Every case and assertion is unchanged.",
     reason: 'The run-guards copy of readOnlyShell is deleted (one classifier, in agent-tools), so the test imports the function from where it now lives.',

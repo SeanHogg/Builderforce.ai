@@ -13,7 +13,7 @@
  * including those from older builds that shared a revision with the native engine.
  */
 
-import type { EmbedderDeclaration, EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import type { EmbedderDeclaration } from '@seanhogg/builderforce-memory/knowledge';
 import { generalEmbedderLink, nativeEmbedderChain } from './nativeEmbedders.js';
 import type { CountedVectors, HostEmbedderPort, IdleScheduler, WarmEmbedderSource } from './contract.js';
 import { idleLoadedEmbedder } from './embedderChain.js';

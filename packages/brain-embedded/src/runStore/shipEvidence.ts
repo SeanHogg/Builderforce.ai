@@ -5,7 +5,7 @@
  * ticket-completion refusal share ONE copy.
  */
 
-import { DEFAULT_EVIDENCE_POLICY, type CheckRecord, type EvidencePolicy } from '@builderforce/run-guards';
+import { DEFAULT_EVIDENCE_POLICY, type CheckRecord, type EvidencePolicy } from '@builderforce/agent-tools/run-guards';
 import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 import type { BrainRunContext } from './brainRunContext';
 

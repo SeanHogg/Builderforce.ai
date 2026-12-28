@@ -21,7 +21,7 @@ import * as vscode from "vscode";
 import { fetchPolicyGates, fetchProjectShipPolicy, probeEditorKey } from "../bfApi";
 import { getApiKey } from "../gateway/gateway";
 import type { PolicyGate } from "@builderforce/agent-tools";
-import { DEFAULT_SHIP_POLICY, narrowShipPolicy, type ShipPolicy } from "@builderforce/run-guards";
+import { DEFAULT_SHIP_POLICY, narrowShipPolicy, type ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import { snapshotMayGovern, type PolicySnapshotValue } from "./policySnapshots";
 import { readFailureKind, tagReadFailure } from "./policyReadFailure";
 import { messageOf } from "../shared/messageOf";

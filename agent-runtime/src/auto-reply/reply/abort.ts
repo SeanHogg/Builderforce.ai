@@ -22,10 +22,10 @@ import { normalizeCommandBody, type CommandNormalizeOptions } from "../commands-
 import type { FinalizedMsgContext, MsgContext } from "../templating.js";
 import { stripMentions, stripStructuralPrefixes } from "./mentions.js";
 import { clearSessionQueues } from "./queue.js";
-import { isAbortTrigger } from "@builderforce/run-guards";
+import { isAbortTrigger } from "@builderforce/agent-tools/run-guards";
 
 // The bare-word abort triggers are the shared stop primitive's exact-word layer.
-export { isAbortTrigger } from "@builderforce/run-guards";
+export { isAbortTrigger } from "@builderforce/agent-tools/run-guards";
 const ABORT_MEMORY = new Map<string, boolean>();
 const ABORT_MEMORY_MAX = 2000;
 

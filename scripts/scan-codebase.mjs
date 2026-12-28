@@ -14,7 +14,7 @@
  *               `duplicateSyntaxPort` for every other language). The rules are delta-based, so the whole tree is fed as ADDED
  *               files (before = empty): every rule sees all code. Rules that compare two sides (a removed guard, fewer
  *               assertions, a breaking API...) cannot fire on an all-added tree and are listed as skipped.
- *   code-shield `@builderforce/code-shield` `scanText` with SECRET_RULES + SAST_RULES (profile `pr-diff`).
+ *   code-shield `@builderforce/agent-tools/code-shield` `scanText` with SECRET_RULES + SAST_RULES (profile `pr-diff`).
  *   knowledge   cold file graph for cycles, partition violations and god modules.
  *   guards      registered project checks share the duplicate detector's oxc parse.
  *

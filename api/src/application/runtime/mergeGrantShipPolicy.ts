@@ -2,7 +2,7 @@
  * mergeGrantShipPolicy — the ship policy a cloud run carries: the project's, or — when a person
  * granted the execution a merge (PRD 48 §4.6) — the granted one.
  */
-import type { ShipPolicy } from '@builderforce/run-guards';
+import type { ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { reportCaughtError } from '../observability/caughtErrorReporter';

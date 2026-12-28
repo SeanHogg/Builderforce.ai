@@ -11,7 +11,7 @@
  * records is the only input.
  */
 
-import { isTestPath } from '@builderforce/run-guards';
+import { isTestPath } from '@builderforce/agent-tools/run-guards';
 import { toPosixPath } from '@builderforce/code/walk';
 
 /** The trace-event slice this module reads — structural, so no runtime import of the

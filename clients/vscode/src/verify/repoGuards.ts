@@ -10,7 +10,7 @@
 
 import * as path from "path";
 import type { CheckRecord } from "./types";
-import { commandRecord, DID_NOT_FINISH } from "@builderforce/run-guards";
+import { commandRecord, DID_NOT_FINISH } from "@builderforce/agent-tools/run-guards";
 import type { VerifyShellLike } from "./typecheck";
 
 export interface GuardFileSystem {

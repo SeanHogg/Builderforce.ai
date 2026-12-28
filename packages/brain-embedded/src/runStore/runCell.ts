@@ -19,7 +19,7 @@ import type { RunClaim } from './runClaim';
 import type { PublishHold } from './publishHold';
 import type { RequestContext } from '@builderforce/agent-stall';
 import type { RunOutcomeTrace } from '@builderforce/learned-routing';
-import { DEFAULT_SHIP_POLICY, type ReviewVerdict, type ShipPolicy } from '@builderforce/run-guards';
+import { DEFAULT_SHIP_POLICY, type ReviewVerdict, type ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import { createPauseGate, type PauseGate } from '@builderforce/agent-loop';
 
 /** The completion streaming right now — and, once the gateway names it, the model serving it. */

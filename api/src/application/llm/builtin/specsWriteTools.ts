@@ -1,3 +1,4 @@
+import { specsWriteTools as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * specsWrite built-in tools — the `specsWrite` slice of the platform CATALOG, extracted verbatim from
  * `builtinMcpService.ts` (order preserved; the composer spreads it in place).
@@ -15,7 +16,7 @@ export const SPECS_WRITE_TOOLS: BuiltinTool[] = [
   // ---- Specs / PRDs (write) ----
   // specs is segment-scoped (tenant_id + segment_id). specs.get/list/create/delete already exist above.
   segmentTool({
-    tool: 'specs.patch', mutates: true,
+    ...definitions['specs.patch'],
     // The status values are DECLARED, not described. Left as a bare string this took
     // whatever the model guessed, handed it to Postgres, and surfaced the rejection as a
     // 502: `invalid input value for enum spec_status: "shipped"` (VS Code chat #115,

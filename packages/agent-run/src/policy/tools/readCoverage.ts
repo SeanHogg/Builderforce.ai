@@ -1,6 +1,6 @@
 /**
  * policy/tools/readCoverage — the agent's binding of the shared read guard
- * (`@builderforce/run-guards` `ReadCoverage`, WS8a), on every entry point (§6.10).
+ * (`@builderforce/agent-tools/run-guards` `ReadCoverage`, WS8a), on every entry point (§6.10).
  *
  * The rules — exact repeat, covered window, and the one `invalidate` that decides what a
  * non-read call forgets — live once in run-guards. What is the agent's own is its tool
@@ -23,7 +23,7 @@
  */
 
 import { isReadOnlyShellCall } from "@builderforce/agent-tools";
-import { ReadCoverage, canonicalReadArgs, shellPrintAsRead, type CachedRead, type CoveredRead, type ReadCoverageTraits } from "@builderforce/run-guards";
+import { ReadCoverage, canonicalReadArgs, shellPrintAsRead, type CachedRead, type CoveredRead, type ReadCoverageTraits } from "@builderforce/agent-tools/run-guards";
 import { isReadFileResult, sliceReadFile } from "@builderforce/tool-output-policy";
 import type { RunState } from "../../contract.js";
 import type { PolicyContext, PolicyToolCall } from "../hooks.js";

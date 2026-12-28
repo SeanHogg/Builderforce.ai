@@ -15,7 +15,7 @@
  * no I/O — it never reads the disk, so it can only under-report, never invent.
  */
 
-import type { GateVerdict } from '@builderforce/run-guards';
+import type { GateVerdict } from '@builderforce/agent-tools/run-guards';
 import { markedLines, shownWithMore, type PlaceholderHit } from './placeholderGuard';
 
 /** A tool call that marks a ticket finished. */

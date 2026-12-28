@@ -20,7 +20,7 @@ import { loadCapabilityContext } from '../artifact/capabilityContext';
 import { recordPersonalityEvent, compilePersonalityApplication } from '../persona/recordPersonalityEvent';
 import { notifyExecutionSubscribers } from './executionEvents';
 import { coercePsychProfile, lowerAgentSpec, manifestAgentSpec, type AgentExecParams } from '@builderforce/agent-tools';
-import { shipDirective, type ShipPolicy } from '@builderforce/run-guards';
+import { shipDirective, type ShipPolicy } from '@builderforce/agent-tools/run-guards';
 import { cloudRunShipPolicy } from './mergeGrants';
 import { renderRunContext, summarizeBlocks, withoutStandardsBlock, type RunContextBlock } from '@builderforce/run-context';
 import { RUN_CONTEXT_ORDER } from './runContextSource';

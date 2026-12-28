@@ -100,7 +100,6 @@
     "@builderforce/model-artifact": "workspace:*",
     "@builderforce/model-catalog": "workspace:*",
     "@builderforce/pipeline-route": "workspace:*",
-    "@builderforce/run-guards": "workspace:*",
     "@builderforce/run-policy": "workspace:*",
     "@builderforce/spend-contract": "workspace:*",
     "@builderforce/tool-output-policy": "workspace:*",

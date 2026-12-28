@@ -1,3 +1,4 @@
+import { deployStatusToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The DEPLOY STATUS tool — "is my commit live yet?", spread into `builtinMcpService`'s
  * `CATALOG`. PLATFORM-INTERNAL: it describes Builderforce's own Workers, so only the
@@ -299,19 +300,7 @@ export async function runDeployStatus(ctx: BuiltinCtx, a: Json, readers: DeployS
 
 export const DEPLOY_STATUS_TOOLS: BuiltinTool[] = [
   {
-    tool: 'deploy.status',
-    mutates: false,
-    description:
-      'PLATFORM-INTERNAL (platform operator only): is Builderforce\'s latest commit LIVE? One call instead of polling CI. Returns '
-      + '{ api: { version, commit }, frontend: { commit, url } | { error }, '
-      + 'release: { workflow, status, conclusion, headSha, url, createdAt } | { error }, '
-      + 'matches: { apiIsLatestRelease, frontendIsLatestRelease } } — release is the latest Release workflow run on main '
-      + '(its status and conclusion describe the CI run only: a run can end "cancelled" or "failure" after the API or frontend already deployed, so '
-      + 'trust the matches and deployed fields, not the conclusion, to know whether a commit is live); a match is null when a side is unknown. '
-      + 'Pass commit (a sha or prefix) to also get deployed: { commit, api, frontend, via: { api, frontend } } — '
-      + 'true when that commit is live on the Worker, either as its exact sha (via "exact") or contained in a newer deployed sha (via "superseded"); '
-      + 'null when it cannot be told.',
-    parameters: { type: 'object', properties: { commit: { type: 'string' } }, required: [] },
+    ...definitions['deploy.status'],
     run: (ctx: BuiltinCtx, a: Json) => runDeployStatus(ctx, a),
   },
 ];

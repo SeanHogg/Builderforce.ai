@@ -1,3 +1,4 @@
+import { siteDeployToolCatalog as definitions } from '@builderforce/agent-tools/builtin/definitions';
 /**
  * The SITE DEPLOY tools — publish a built app, list releases, roll back, read deploy runs —
  * spread into `builtinMcpService`'s `CATALOG` (UP-G009 deploy slice).
@@ -20,7 +21,7 @@
 import { replayRoute, type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 import { idArg } from './builtinToolIds';
 import { base64ToBytes } from '../../domain/shared/bytes';
-import { N, obj, S, type Json } from './builtinToolSchema';
+import { type Json } from './builtinToolSchema';
 
 export const MAX_PUBLISH_ASSETS = 1000;
 export const MAX_PUBLISH_BYTES = 20 * 1024 * 1024;
@@ -97,50 +98,26 @@ const projectPath = (a: Json): string => `/api/ide/projects/${idArg(a.projectId,
 
 export const SITE_DEPLOY_TOOLS: BuiltinTool[] = [
   {
-    tool: 'site.deploy_targets',
-    mutates: false,
-    description: 'List where this project can be deployed (static subdomain, Workers, GitHub Actions) and which are available.',
-    parameters: obj({ projectId: N }, ['projectId']),
+    ...definitions['site.deploy_targets'],
     run: (ctx, a) => replayRoute(ctx, 'GET', `${projectPath(a)}/deploy-targets`),
   },
   {
-    tool: 'site.status',
-    mutates: false,
-    description: 'The published site for this project: its subdomain, live URL and current version.',
-    parameters: obj({ projectId: N }, ['projectId']),
+    ...definitions['site.status'],
     run: (ctx, a) => replayRoute(ctx, 'GET', `${projectPath(a)}/site`),
   },
   {
-    tool: 'site.publish',
-    mutates: true,
-    description:
-      'Publish a BUILT app to its xxx.builderforce.ai subdomain. Build locally first (for example npm run build), then send the contents of the dist/ folder as assets '
-      + '(path relative to dist, base64 content). Optionally pass a subdomain to claim. Returns the live url and versionToken.',
-    parameters: obj({
-      projectId: N,
-      subdomain: S,
-      assets: {
-        type: 'array',
-        items: obj({ path: S, contentBase64: S }, ['path', 'contentBase64']),
-      },
-    }, ['projectId', 'assets']),
+    ...definitions['site.publish'],
     run: async (ctx, a) => {
       refuseAgent(ctx);
       return replayRoute(ctx, 'POST', `${projectPath(a)}/publish`, undefined, { form: buildPublishForm(a) });
     },
   },
   {
-    tool: 'site.releases',
-    mutates: false,
-    description: 'List the published versions of this project\'s site. Use a versionToken from here with site.restore_release to roll back.',
-    parameters: obj({ projectId: N }, ['projectId']),
+    ...definitions['site.releases'],
     run: (ctx, a) => replayRoute(ctx, 'GET', `${projectPath(a)}/site/releases`),
   },
   {
-    tool: 'site.restore_release',
-    mutates: true,
-    description: 'Roll the live site back to an earlier release. Get the versionToken from site.releases.',
-    parameters: obj({ projectId: N, versionToken: S }, ['projectId', 'versionToken']),
+    ...definitions['site.restore_release'],
     run: async (ctx, a) => {
       refuseAgent(ctx);
       const token = versionTokenArg(a.versionToken);
@@ -148,17 +125,11 @@ export const SITE_DEPLOY_TOOLS: BuiltinTool[] = [
     },
   },
   {
-    tool: 'site.deploy_runs',
-    mutates: false,
-    description: 'Recent deploy runs for this project (CI publishes and Worker deploys), with their steps and outcome.',
-    parameters: obj({ projectId: N }, ['projectId']),
+    ...definitions['site.deploy_runs'],
     run: (ctx, a) => replayRoute(ctx, 'GET', `${projectPath(a)}/deploys`),
   },
   {
-    tool: 'site.redeploy_worker',
-    mutates: true,
-    description: 'Redeploy a previously recorded Worker commit (rollback for the Workers target). Take the sha from site.deploy_runs.',
-    parameters: obj({ projectId: N, sha: S }, ['projectId', 'sha']),
+    ...definitions['site.redeploy_worker'],
     run: async (ctx, a) => {
       refuseAgent(ctx);
       const sha = shaArg(a.sha);

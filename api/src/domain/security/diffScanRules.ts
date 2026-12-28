@@ -8,7 +8,7 @@
  * SARIF report from CodeQL / Semgrep ingests through the same `vulnerability_findings` writer
  * (`vulnerabilityFindings.ingestScanFindings`) and the same gate.
  *
- * The rules and path filters live ONCE, in `@builderforce/code-shield` (shared with the WebContainers
+ * The rules and path filters live ONCE, in `@builderforce/agent-tools/code-shield` (shared with the WebContainers
  * Shield, the Visualizer and the skill installer); this file is the PR gate's adapter.
  *
  * Findings use the platform's four severities (CRITICAL/HIGH/MEDIUM/LOW) so the merge gate and the
@@ -17,11 +17,11 @@
  */
 import { DEFAULT_SECRET_PATTERNS, redactText } from '@builderforce/secret-redaction';
 import type { NormalizedFinding } from '@builderforce/sarif';
-import { SAST_RULES, SECRET_RULES, scanText, type Rule, type ThreatCategory } from '@builderforce/code-shield';
+import { SAST_RULES, SECRET_RULES, scanText, type Rule, type ThreatCategory } from '@builderforce/agent-tools/code-shield';
 
 export {
   isBinaryAssetPath, isExcludedExecutablePath, isLockfilePath, isScannablePath, isSecretScannablePath,
-} from '@builderforce/code-shield';
+} from '@builderforce/agent-tools/code-shield';
 
 export type DiffScanKind = 'secret' | 'sast';
 

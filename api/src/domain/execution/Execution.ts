@@ -1,7 +1,7 @@
 import { ExecutionId, TaskId, AgentId, TenantId, AgentHostId, ExecutionStatus } from '../shared/types';
 import { ValidationError } from '../shared/errors';
 import { EXECUTION_TERMINAL_STATUSES } from '../shared/terminalStatus';
-import type { RunBlocker } from '@builderforce/run-guards';
+import type { RunBlocker } from '@builderforce/agent-tools/run-guards';
 
 export interface ExecutionProps {
   id:           ExecutionId;

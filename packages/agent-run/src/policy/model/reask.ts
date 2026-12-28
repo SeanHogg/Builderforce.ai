@@ -15,7 +15,7 @@
  */
 
 import { coderHandoffBrief, nextTurn, reduceRunPolicy } from "@builderforce/run-policy";
-import { isMutatingShellCall } from "@builderforce/run-guards";
+import { isMutatingShellCall } from "@builderforce/agent-tools/run-guards";
 import { WORKSPACE_CODE_WRITE_TOOLS } from "@builderforce/agent-tools";
 import type { ModelCompletion, RunMessage, RunPolicy, RunState } from "../../contract.js";
 import type { TurnAsk } from "./handoff.js";

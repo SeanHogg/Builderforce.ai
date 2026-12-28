@@ -1,4 +1,4 @@
-import type { WorkspaceMcpTool } from "@builderforce/workspace-mcp";
+import type { WorkspaceMcpTool } from "@builderforce/agent-tools/workspace-mcp";
 import { advertiseName, normalizeInputSchema } from "@seanhogg/builderforce-mcp";
 import { mapWorldReport, WORLD_REPORT_MAX_EVENTS, WORLD_REPORT_MAX_TEXT, WORLD_REPORT_TYPES, WORLD_REPORT_STATES } from "./agentWorldSources";
 

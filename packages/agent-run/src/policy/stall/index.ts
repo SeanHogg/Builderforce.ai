@@ -58,7 +58,7 @@ import {
   type StallShape,
 } from "@builderforce/agent-stall";
 import { liftProseAskUser, trimRepetitionLoop } from "@builderforce/agent-loop";
-import { ANNOUNCED_DELIVERABLE_STEER, announcesDeliverable } from "@builderforce/run-guards";
+import { ANNOUNCED_DELIVERABLE_STEER, announcesDeliverable } from "@builderforce/agent-tools/run-guards";
 import type { StallState } from "../../contract.js";
 import type { DeliveryLedger } from "../../surface.js";
 import { walkLadder, walkLadderAsync } from "./ladder.js";
@@ -212,7 +212,7 @@ export const ANNOUNCED_DELIVERABLE_ID = "announced_deliverable";
  * deliverable it never produced ("I have enough to write the ≤800-word alignment report." — VS Code chat #273, which
  * settled on that sentence). The run gets ONE more turn, with a steer to produce it in that reply; never a second
  * (`StallState.said` remembers it across a stepped run), so it cannot loop. Detection is `announcesDeliverable`
- * (`@builderforce/run-guards`, beside the readiness claim it extends).
+ * (`@builderforce/agent-tools/run-guards`, beside the readiness claim it extends).
  */
 function deliverableRecover(ctx: PolicyContext): StallDecision | undefined {
   const text = ctx.judged ?? (typeof ctx.content === "string" ? ctx.content : "");

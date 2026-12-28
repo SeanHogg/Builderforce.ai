@@ -18,7 +18,7 @@
  * The finish-gate counters are owned by `policy/finish` (WS2d's port of
  * `cloudAgent/finishGates.ts`) and re-exported here, never restated. The guard state
  * is named here — WS2d's `policy/guards` snapshots into it — because it gathers several
- * owners' shapes (`@builderforce/run-guards`, `@builderforce/run-policy`) into the one
+ * owners' shapes (`@builderforce/agent-tools/run-guards`, `@builderforce/run-policy`) into the one
  * slice a step boundary carries.
  */
 
@@ -32,7 +32,7 @@ import type {
 import type { CostLeverId } from "@builderforce/cost-levers";
 import type { RunPolicyEvent, RunPolicyOptions, RunPolicyState, TurnRequest } from "@builderforce/run-policy";
 import type { EntryPoint } from "@builderforce/learned-routing";
-import type { ShipPolicy } from "@builderforce/run-guards";
+import type { ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import type { DeliveryLedger, PlatformTools } from "./surface.js";
 import type { RunEvent } from "./runEvents.js";
 import type { RunBlockerReport } from "./policy/guards/forced/blocker.js";

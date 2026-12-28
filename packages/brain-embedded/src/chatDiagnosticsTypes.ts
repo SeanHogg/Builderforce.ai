@@ -4,7 +4,7 @@
  */
 import type { SpendSavingsSummary } from './spendSavings';
 import type { ChatDiagnosticsWorkspacePark } from './workspaceParkDiagnostics';
-import type { ShipMode, ShipPolicySource } from '@builderforce/run-guards';
+import type { ShipMode, ShipPolicySource } from '@builderforce/agent-tools/run-guards';
 
 /**
  * One execution started against a ticket this chat links. Mirrors the API's

@@ -937,6 +937,12 @@
     "message": "Elegir modelo",
     "description": "Error banner button: open the composer's Model tab to pick another model"
   },
+  "providerDetails": {
+    "message": "Detalles técnicos"
+  },
+  "providerUnavailable": {
+    "message": "Brain no pudo obtener una respuesta. Vuelve a intentarlo en un momento."
+  },
   "providerSignIn": {
     "message": "{label} necesita que vuelvas a iniciar sesión.",
     "description": "Chat error: a provider on the person's own account refused the credential; {label} is the provider"

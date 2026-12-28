@@ -28,7 +28,7 @@ import {
   type LocalRecord,
 } from "@builderforce/local-first";
 import type { PolicyGate } from "@builderforce/agent-tools";
-import type { ShipPolicy } from "@builderforce/run-guards";
+import type { ShipPolicy } from "@builderforce/agent-tools/run-guards";
 import type { ReadFailureKind } from "./policyReadFailure";
 
 /** 2: snapshots may hold compact `sideEffect` gates (read from a server that was told `gates=2`). */

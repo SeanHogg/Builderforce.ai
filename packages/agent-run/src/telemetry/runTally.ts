@@ -12,7 +12,7 @@
  */
 
 import { isNotARepo, resolveToolAlias } from "@builderforce/agent-tools";
-import { parseShellFileRead } from "@builderforce/run-guards";
+import { parseShellFileRead } from "@builderforce/agent-tools/run-guards";
 import type { ModelUsage } from "../contract.js";
 import { isSpawnTool } from "../policy/subagents/delegationRequest.js";
 import { foldTurnCost } from "./costTally.js";
@@ -149,7 +149,7 @@ export function tallyVerify(tally: RunTally, ok: boolean): void {
 
 /**
  * One workspace mutation dispatched: a write/edit/delete tool, or a `run_command` the shared
- * read classifier (`@builderforce/run-guards`) cannot clear. A shell result cache keys its
+ * read classifier (`@builderforce/agent-tools/run-guards`) cannot clear. A shell result cache keys its
  * entries on this counter — a hit is valid only while the count is unchanged — so every
  * mutation moves the key and invalidates what ran before it.
  */

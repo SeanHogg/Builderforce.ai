@@ -18,7 +18,7 @@
  * decision (`mediaUploadQueue.ts`); this module only stores, reads, deletes and measures.
  */
 
-import { sha256Hex } from '@builderforce/code-shield/sha256';
+import { sha256Hex } from '@builderforce/agent-tools/code-shield/sha256';
 import { ASSET_MAX_BYTES, ASSET_MAX_VIDEO_BYTES } from '@seanhogg/builderforce-brain-embedded';
 
 export const BLOB_DB_NAME = 'builderforce-canvas-blobs';
