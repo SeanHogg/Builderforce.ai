@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -58,12 +58,19 @@ it.each(['en', 'de', 'es', 'fr', 'zh'])('resolves all decision labels in %s', lo
     'knowledgeHash', 'evalHash', 'adapterHash', 'feedback', 'exportModel']) expect(labels[id], id).toBeTruthy();
 });
 
-it('regression: a newly built dataset is selected on refresh inside the optimization stepper', async () => {
+it.each([false, true])('regression: select the new dataset unless the user switched during upload (%s)', async switched => {
+  let finish!: () => void;
+  const delay = new Promise<void>(resolve => { finish = resolve; });
+  const prior = { ...dataset, id: 'prior', name: 'Prior' };
   let built = false;
   const host = makeTestHost({ role: 'developer', client: {
     listTrainingJobs: async () => [],
-    listDatasets: async () => built ? [dataset] : [],
-    buildDataset: vi.fn().mockImplementation(async () => { built = true; return dataset; }),
+    listDatasets: async () => built ? [dataset, prior] : [prior],
+    buildDataset: vi.fn().mockImplementation(async () => {
+      await delay;
+      built = true;
+      return { ...dataset, manifest: { rows: 2, trainRows: 1, evalRows: 1 } };
+    }),
   }, t: (id, params) => id.endsWith('.complexity') ? id + params?.maxBefore : id });
   renderWithHost(<ModelStudio initialTab="optimize" projectId={7} />, host);
   const next = () => screen.getByRole('button', { name: key('next') }) as HTMLButtonElement;
@@ -82,6 +89,9 @@ it('regression: a newly built dataset is selected on refresh inside the optimiza
   for (const box of await screen.findAllByRole('checkbox')) fireEvent.click(box);
   fireEvent.change(screen.getByLabelText(label('datasetName')), { target: { value: dataset.name } });
   fireEvent.click(screen.getByRole('button', { name: label('build') }));
-  await waitFor(() => expect((screen.getByLabelText(key('dataset')) as HTMLSelectElement).value).toBe(dataset.id));
+  if (switched) fireEvent.change(screen.getByLabelText(key('dataset')), { target: { value: prior.id } });
+  await act(async () => { finish(); await delay; });
+  await waitFor(() => expect((screen.getByLabelText(key('dataset')) as HTMLSelectElement).value)
+    .toBe(switched ? prior.id : dataset.id));
   expect(next().disabled).toBe(false);
 });

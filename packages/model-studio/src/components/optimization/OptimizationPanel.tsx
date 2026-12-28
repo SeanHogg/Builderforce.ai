@@ -119,7 +119,7 @@ export function OptimizationPanel(props: Props) {
   const currentPhase = useRef(phase);
   currentPhase.current = phase;
   function datasetBuilt(id: string) {
-    if (currentPhase.current === 'data') state.setDatasetId(id);
+    if (currentPhase.current === 'data') state.setDatasetId(current => current === state.datasetId ? id : current);
     state.reload();
   }
   const next = (to: Phase, enabled: boolean) => (
