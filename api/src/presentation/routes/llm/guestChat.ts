@@ -151,7 +151,7 @@ export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
   const service = guestProxy(c.env);
   const traceId = newTraceId();
   const estimatedTokens = estimateRequestTokens(body.messages, undefined);
-  const result = await service.complete(body, undefined, traceId, undefined, { estimatedTokens });
+  const result = await service.complete(body, undefined, traceId, undefined, { estimatedTokens, guestTurn: true });
 
   // Harvest the visitor's own words for the funnel. The landing composer posts
   // its prompt explicitly (it fires before any model call exists); every turn

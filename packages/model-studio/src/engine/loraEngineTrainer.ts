@@ -49,8 +49,9 @@ const YIELD_INTERVAL_MS = 30;
  * `EvermindEngineGraph.backwardSequence`.
  */
 export const MAX_SCORED_PER_WINDOW = 512;
-const DEFAULT_BASE = { dModel: 96, numLayers: 2, hiddenDim: 192, seed: 0x42f0ce } as const;
-const ADAPTER_SEED = 0x10a0;
+export const BASE_SEED = 0x42f0ce;
+const DEFAULT_BASE = { dModel: 96, numLayers: 2, hiddenDim: 192, seed: BASE_SEED } as const;
+export const ADAPTER_SEED = 0x10a0;
 const FLOAT32_BYTES = 4;
 /** AdamW keeps two moments per trainable element. */
 const ADAMW_STATE_PER_ELEMENT = 2;
@@ -101,6 +102,8 @@ export async function trainLoRAOnEngine(
   backend: Backend,
   request: EngineTrainingRequest,
   hooks: EngineTrainingHooks,
+  /** Already decoded local package. Preserve its embedded BPE special tokens and exact weights. */
+  pairedBase?: { model: EvermindLM; tokenizer: BPETokenizer },
 ): Promise<BrowserTrainedArtifact | null> {
   const started = now();
   const { params } = request;
@@ -125,7 +128,8 @@ export async function trainLoRAOnEngine(
   try {
     const examples = request.examples.map((item) => item.trim()).filter(Boolean);
     if (examples.length === 0) throw new StudioError('noTrainingText');
-    const { tokenizer, model } = buildBase(request, examples);
+    const { tokenizer, model } = pairedBase ?? buildBase(request, examples);
+    if (pairedBase) assertPairedBase(tokenizer, model);
     const sequences = examples.map((text) => tokenizer.encode(text, { addBos: true, addEos: true })).filter((s) => s.length > 1);
     if (sequences.length === 0) throw new StudioError('noTrainableSequences');
     sampleHeap();

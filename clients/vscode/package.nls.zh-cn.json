@@ -45,7 +45,7 @@
   "walkthrough.aiProject.existing.description": "选择本地模型或您自己的模型，然后在 Finetune 工作室中对其进行微调。\n[改进已有模型](command:builderforce.newAiProject?%5B%22ai-existing%22%5D)",
   "walkthrough.aiProject.existing.alt": "一支从模型指向改进后模型的箭头",
   "walkthrough.aiProject.optimization.title": "优化模型",
-  "walkthrough.aiProject.optimization.description": "使用相同的示例比较基础模型和训练后的适配器。导出前，请检查质量、耗时和内存占用。\n[优化模型](command:builderforce.newAiProject?%5B%22ai-optimization%22%5D)",
+  "walkthrough.aiProject.optimization.description": "使用 WebContainer 在本机 CPU 上训练小模型，或使用 Notebook 训练 Qwen。比较质量和速度。Notebook 还可测量峰值内存。\n[优化模型](command:builderforce.newAiProject?%5B%22ai-optimization%22%5D)",
   "walkthrough.aiProject.optimization.alt": "两组柱形图对比基础模型和适配器",
   "walkthrough.aiProject.knowledgePack.title": "使用知识包",
   "walkthrough.aiProject.knowledgePack.description": "把你的代码和文档变成用于训练模型的数据集。\n[使用知识包](command:builderforce.newAiProject?%5B%22ai-knowledge-pack%22%5D)",

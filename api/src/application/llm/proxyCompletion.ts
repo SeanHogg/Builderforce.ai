@@ -30,6 +30,8 @@ import type { ProxyRuntime } from './proxyConfig';
 
 /** Per-call options for `LlmProxyService.complete()`. */
 export interface CompleteOptions {
+  /** Set only by the anonymous chat route, never by fields in the request body. */
+  guestTurn?: boolean;
   estimatedTokens?: number;
   /** Permission to cache: the tenant, and optionally the project, principal and file
    *  grounds the semantic tier scopes and invalidates by (see `ResponseCacheGrant`). */

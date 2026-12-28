@@ -2,7 +2,7 @@ import { memo } from 'react';
 import type React from 'react';
 import { activityIcon, activityTone, chatActivityText, chatErrorAction } from '@seanhogg/builderforce-brain-embedded';
 import { DEFAULT_CHAT_ERROR_LABELS } from '../ChatErrorBanner';
-import { chatErrorMessage } from '../chatErrorMessage';
+import { ChatErrorText } from '../ChatErrorText';
 import { Markdown } from '../Markdown';
 import type { FenceRenderers } from '../diagrams/fenceTypes';
 import { formatDuration, type TimelineNode } from '../timelineModel';
@@ -52,7 +52,7 @@ function ErrorRowInner({ node, labels }: { node: Extract<TimelineNode, { kind: '
         <div className="bf-tl__role bf-tl__role--error">{labels.error}</div>
         {/* The banner's verdict + sentence — never the raw code (`platform_send_disabled`). */}
         <div className="bf-tl__bubble bf-tl__bubble--error">
-          {chatErrorMessage(node.message, chatErrorAction(node.message), { ...DEFAULT_CHAT_ERROR_LABELS, ...labels.chatError })}
+          <ChatErrorText completionFailed={node.label === 'llm.complete'} error={node.message} action={chatErrorAction(node.message)} labels={{ ...DEFAULT_CHAT_ERROR_LABELS, ...labels.chatError }} />
         </div>
       </div>
     </li>

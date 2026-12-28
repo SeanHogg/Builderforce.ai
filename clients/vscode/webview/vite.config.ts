@@ -94,7 +94,7 @@ const INSTALL_DIR = path.resolve(HERE, '..');
  * no install in CI, so its bare `@seanhogg/builderforce-brain-ui` import found nothing ("Rollup failed
  * to resolve import"). Its peers resolve from the host, as the package says; this is the host.
  */
-export const WEBVIEW_PINNED_PACKAGES = [...PINNED_INSTALL_PACKAGES, '@seanhogg/builderforce-brain-ui'];
+export const WEBVIEW_PINNED_PACKAGES = [...PINNED_INSTALL_PACKAGES, '@seanhogg/builderforce-webcontainers-core', '@seanhogg/builderforce-brain-ui'];
 
 /**
  * Supplies `virtual:bf-canvas-messages` — the web message catalogs trimmed to the

@@ -35,7 +35,7 @@
     },
     "aiOptimization": {
       "label": "Optimizar un modelo",
-      "description": "Compara un modelo base y un adaptador entrenado con los mismos ejemplos. Revisa la calidad, el tiempo y el uso de memoria antes de exportar."
+      "description": "Entrena un modelo pequeño en tu CPU con WebContainer o usa Notebook para Qwen. Compara calidad y velocidad. Notebook también mide el uso máximo de memoria."
     },
     "aiKnowledgePack": {
       "label": "Paquete de conocimiento",
@@ -43,6 +43,36 @@
     }
   },
   "modelStudio": {
+    "container": {
+      "mode": "Modo de entrenamiento",
+      "notebook": "Notebook",
+      "browser": "WebContainer",
+      "title": "Entrenar un modelo pequeño de Evermind en local",
+      "privacy": "El entrenamiento se ejecuta en tu CPU. Los archivos permanecen en tu dispositivo. Guarda los resultados que quieras conservar antes de cambiar de modo o empezar de nuevo. Ambas acciones descartan los resultados actuales.",
+      "seed": "Empieza con un modelo Evermind sin entrenar, inicializado con una semilla aleatoria fija, o importa un modelo pequeño. Para Qwen, elige Notebook.",
+      "checkpoint": "Modelo .evermind opcional (hasta 8 MiB)",
+      "help": "Usa JSONL con un ejemplo por línea. Incluye los campos instruction y output, y también input si lo necesitas. Se admiten hasta {train} ejemplos de entrenamiento, {count} de evaluación y {chars} caracteres por ejemplo. Si omites el archivo de evaluación, la división se hace automáticamente.",
+      "examples": "Ejemplos de entrenamiento (.jsonl)",
+      "useApproved": "Usar ejemplos aprobados",
+      "approved": "Ejemplos aprobados seleccionados · {count}",
+      "holdout": "Ejemplos de evaluación independientes (.jsonl, opcional)",
+      "epochs": "Épocas",
+      "fresh": "Modelo Evermind sin entrenar",
+      "train": "Entrenar en local",
+      "running": "Entrenando y comparando modelos en tu CPU…",
+      "stop": "Detener",
+      "steps": "Pasos de entrenamiento · {count} · Parámetros entrenables · {params}",
+      "incomplete": "No se midió el uso máximo de memoria. Sin esa medición, el modelo no puede pasar a producción.",
+      "keep": "Las puntuaciones del candidato corresponden al modelo fusionado con recuperación de información. Descarga los archivos que quieras conservar. No se registra ningún modelo automáticamente.",
+      "base": "Descargar modelo base",
+      "adapter": "Descargar adaptador",
+      "model": "Descargar modelo fusionado",
+      "report": "Descargar comparación",
+      "saveFailed": "No se pudo guardar el archivo. Inténtalo de nuevo.",
+      "invalid": "Revisa los formatos, los límites de ejemplos y el número de épocas. Evita repetir instrucciones con el mismo contexto o grupos entre los conjuntos.",
+      "failed": "Falló el entrenamiento o la evaluación local. Revisa el modelo y los ejemplos o prueba con menos datos.",
+      "stopped": "Entrenamiento detenido."
+    },
     "evidence": {
       "title": "Revisar datos de ingeniería",
       "how": "Importa un informe JSON RunDelta v1 de BuilderForce con complejidad medida y revisión base o abre datos guardados. Hasta {limit} ejemplos, 1 MiB por archivo. Comprueba la revisión y el resumen criptográfico con la ejecución original.",
@@ -15077,6 +15107,8 @@
     "engineFailed": "Este modelo no ha podido responder en este dispositivo. Vuelve a enviar o elige otro modelo.",
     "embeddingInputTruncated": "El modelo de embeddings solo ha usado los primeros 1024 tokens de un texto largo. El texto original no ha cambiado.",
     "modelCannotRunHere": "{reason} Elige otro modelo.",
+    "providerUnavailable": "Brain no pudo obtener una respuesta. Vuelve a intentarlo en un momento.",
+    "providerDetails": "Detalles técnicos",
     "continuationTimedOut": "Esto tardó demasiado. Tu mensaje se ha guardado y se leerá junto con tu próximo mensaje.",
     "modelUnresponsive": "{model} no responde. Elige otro modelo para continuar.",
     "chooseAnotherModel": "Elegir modelo",

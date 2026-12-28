@@ -41,10 +41,18 @@ import {
 } from '@webdit/torch/autograd';
 import type { EvermindLM } from '@seanhogg/builderforce-memory-engine';
 
+import { routeExperts } from './expertRouting';
+
+/** Boolean view for callers inspecting the top-k routing. */
+export function selectExperts(logits: ArrayLike<number>, positions: number, numExperts: number, topK: number): boolean[][] {
+  const { mask } = routeExperts(logits, positions, numExperts, topK);
+  return Array.from({ length: positions }, (_, t) =>
+    Array.from({ length: numExperts }, (_, e) => mask[t * numExperts + e] === 0));
+}
+
 /** EvermindLM's RMSNorm epsilon (`RMS_EPS` in evermind_lm.ts). */
 const RMS_EPS = 1e-5;
-/** Router logit added to an unselected expert: its softmax weight underflows to exactly 0. */
-const MASKED_LOGIT = -1e30;
+
 
 interface Ffn {
   w1: DeviceTensor;
@@ -77,16 +85,6 @@ function rmsNorm(x: DeviceTensor, gain: DeviceTensor): DeviceTensor {
 
 function ffn(h: DeviceTensor, w: Ffn): DeviceTensor {
   return F.linear(F.relu(F.linear(h, w.w1, w.b1)), w.w2, w.b2);
-}
-
-/** The experts each position routes to: top-k by router logit, ties to the lower index. */
-export function selectExperts(logits: ArrayLike<number>, positions: number, numExperts: number, topK: number): boolean[][] {
-  return Array.from({ length: positions }, (_, t) => {
-    const row = Array.from({ length: numExperts }, (_, e) => logits[t * numExperts + e]!);
-    const order = row.map((_, e) => e).sort((a, b) => row[b]! - row[a]!);
-    const picked = new Set(order.slice(0, topK));
-    return row.map((_, e) => picked.has(e));
-  });
 }
 
 export interface EvermindEngineGraphOptions {
@@ -242,16 +240,14 @@ export class EvermindEngineGraph {
     const E = this.numExperts;
     const o = { backend: this.backend };
     const routerLogits = F.linear(h, layer.router);
-    const selected = selectExperts(await routerLogits.data(), T, E, this.topK);
-    const mask = new Float32Array(T * E);
-    selected.forEach((row, t) => row.forEach((on, e) => { if (!on) mask[t * E + e] = MASKED_LOGIT; }));
+    const { mask, experts } = routeExperts(await routerLogits.data(), T, E, this.topK);
     const gates = F.reshape(F.softmax(F.add(routerLogits, tensor(mask, [T, E], o)), -1), [T * E, 1]);
     let out = ffn(h, layer.shared);
     layer.experts.forEach((expert, e) => {
-      const rows = selected.flatMap((row, t) => (row[e] ? [t] : []));
+      const { rows, gates: gateIds } = experts[e]!;
       if (rows.length === 0) return;
       const rowIds = intTensor(rows, [rows.length], o);
-      const gate = F.embedding(intTensor(rows.map((t) => t * E + e), [rows.length], o), gates);
+      const gate = F.embedding(intTensor(gateIds, [rows.length], o), gates);
       const routed = F.mul(gate, ffn(F.embedding(rowIds, h), expert));
       out = F.add(out, F.indexAdd(rowIds, routed, T));
     });

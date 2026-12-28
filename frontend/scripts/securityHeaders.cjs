@@ -1,7 +1,7 @@
 /**
  * The security header rules `next.config.js` headers() returns after its COOP/COEP rule: the page
- * hardening rule (X-Frame-Options, nosniff, Referrer-Policy and the page CSP) and the notebook kernel
- * worker's own CSP (SEC-G019).
+ * hardening rule (X-Frame-Options, nosniff, Referrer-Policy and the page CSP) and the dedicated training
+ * and notebook workers' own CSP (SEC-G019).
  *
  * Its own module, and pure (no require at all), so a test can read the shipped policy without loading
  * `next.config.js`: that file loads `next-intl/plugin`, whose native file watcher cannot load inside a
@@ -10,14 +10,14 @@
  */
 
 /**
- * The notebook kernel worker (src/lib/canvasNotebook.ts → public/workers/notebook-worker.js)
- * is the one script that needs eval: it compiles each cell with `new Function`. It used to
+ * The notebook kernel compiles each cell with `new Function`. The WebContainer
+ * training worker runs precompiled code. The notebook kernel used to
  * be a `blob:` worker, and a worker created from a local-scheme URL (blob:, data:) INHERITS
  * its creator's CSP, which is why the whole page carried `'unsafe-eval'`. A dedicated worker
  * loaded from an http(s) URL instead gets the CSP delivered with its OWN script response
  * (CSP3 §4.2.2 "Initialize a global object's CSP list"; MDN "Content-Security-Policy → Workers":
  * "Workers are in general not governed by the content security policy of the document that
- * created them"). So `'unsafe-eval'` is granted on this one path and nothing broader:
+ * created them"). So `'unsafe-eval'` is granted only on the notebook path:
  * `default-src 'none'` also refuses every fetch the worker could make. The creating page
  * admits the script itself through its `worker-src 'self'`.
  *
@@ -36,6 +36,7 @@
  * workers (process-worker.js and friends, which also eval) run on preview.builderforce.ai,
  * the preview relay's origin, under that origin's own headers — never under this CSP.
  */
+const TRAINING_WORKER_PATH = '/workers/model-training.js';
 const NOTEBOOK_WORKER_PATH = '/workers/notebook-worker.js';
 const NOTEBOOK_WORKER_CSP = "default-src 'none'; script-src 'unsafe-eval'";
 
@@ -83,13 +84,13 @@ function securityHeaderRules({ isDev }) {
       // `frame-ancestors` CSP in middleware.ts; adding X-Frame-Options:SAMEORIGIN
       // or frame-ancestors 'self' here would break that framing. /embed keeps the
       // COOP/COEP rule in next.config.js but is left out of this one so middleware stays
-      // authoritative for its framing. api/ is excluded as before. The notebook
-      // worker is excluded too, by its exact file (workers/notebook-worker.js, so
+      // authoritative for its framing. api/ is excluded as before. The two isolated
+      // workers are excluded by their exact filenames (so
       // near-misses like notebook-workerX or notebook-worker.js.map keep the page
-      // CSP): it gets its own CSP (the rule after this one), and two CSP headers
+      // CSP). Each gets its own CSP, and two CSP headers
       // on one response are both enforced, so the page's would still forbid the
       // eval the worker exists to do.
-      source: '/((?!api/|embed|workers/notebook-worker\\.js$).*)',
+      source: '/((?!api/|embed|workers/notebook-worker\\.js$|workers/model-training\\.js$).*)',
       headers: [
         { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -148,15 +149,14 @@ function securityHeaderRules({ isDev }) {
         },
       ],
     },
-    {
-      // The notebook kernel worker's own CSP (SEC-G019, see NOTEBOOK_WORKER_CSP). Mirrors
-      // the `public/_headers` entry, which is what serves it in production.
-      source: NOTEBOOK_WORKER_PATH,
+    // Mirror the two public/_headers entries that serve the files in production.
+    ...[NOTEBOOK_WORKER_PATH, TRAINING_WORKER_PATH].map(source => ({
+      source,
       headers: [
         { key: 'X-Content-Type-Options', value: 'nosniff' },
-        { key: 'Content-Security-Policy', value: NOTEBOOK_WORKER_CSP },
+        { key: 'Content-Security-Policy', value: source === NOTEBOOK_WORKER_PATH ? NOTEBOOK_WORKER_CSP : "default-src 'none'" },
       ],
-    },
+    })),
   ];
 }
 

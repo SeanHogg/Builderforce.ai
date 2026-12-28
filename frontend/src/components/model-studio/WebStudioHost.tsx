@@ -11,6 +11,7 @@ import { downloadBlob } from '@/lib/download';
 import { useRole } from '@/lib/rbac';
 import { openSaveFolder } from '@/lib/saveFolder';
 import { openSaveTarget } from '@/lib/saveTarget';
+import { runContainerTraining } from '@/lib/modelStudio/containerTraining';
 import { webModelStudioClient } from '@/lib/modelStudio/webModelStudioClient';
 import { useStudioHostKit, type StudioHostBase } from './useStudioHostKit';
 
@@ -24,6 +25,7 @@ const WEB_HOST_BASE: StudioHostBase = {
   // Asked from a click, so there is a window; Firefox and Safari have no folder picker.
   hasFolderPicker: () => 'showDirectoryPicker' in window,
   trainingWorker: createTrainingWorker,
+  runContainerTraining,
 };
 
 export function WebStudioHostProvider({ children }: { children: ReactNode }) {

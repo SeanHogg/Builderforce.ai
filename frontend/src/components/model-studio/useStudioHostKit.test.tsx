@@ -67,6 +67,12 @@ describe('useStudioHostKit', () => {
     expect(host.datasetSources).toBeUndefined();
   });
 
+  it('regression: only a host that supplies the WebContainer bridge exposes it', () => {
+    const runContainerTraining = vi.fn();
+    expect(renderKit(makeBase()).engines.runContainerTraining).toBeUndefined();
+    expect(renderKit({ ...makeBase(), runContainerTraining }).engines.runContainerTraining).toBe(runContainerTraining);
+  });
+
   it('regression: mambaMemory constructs one MambaEngine per project through the kit', async () => {
     const host = renderKit(makeBase());
     await host.engines.mambaMemory(7);

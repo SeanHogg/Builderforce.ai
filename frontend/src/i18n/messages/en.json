@@ -35,7 +35,7 @@
     },
     "aiOptimization": {
       "label": "Optimize a model",
-      "description": "Compare a base model and a trained adapter on the same examples. Review quality, time and memory before export."
+      "description": "Train a small model on your CPU with WebContainer or use Notebook for Qwen. Compare quality and speed. Notebook also measures peak memory."
     },
     "aiKnowledgePack": {
       "label": "Knowledge pack",
@@ -43,6 +43,36 @@
     }
   },
   "modelStudio": {
+    "container": {
+      "mode": "Training mode",
+      "notebook": "Notebook",
+      "browser": "WebContainer",
+      "title": "Train a small Evermind model locally",
+      "privacy": "Training runs on your CPU. Files stay on your device. Save the results you want to keep before switching modes or starting over. Both actions discard the current results.",
+      "seed": "Start with an untrained Evermind model initialized from a fixed random seed, or import a small model. For Qwen, choose Notebook.",
+      "checkpoint": "Optional .evermind model (up to 8 MiB)",
+      "help": "Use JSONL with one example per line. Include instruction and output, with input if needed. Limits are {train} training examples, {count} evaluation examples and {chars} characters per example. If you omit the evaluation file, a split is created automatically.",
+      "examples": "Training examples (.jsonl)",
+      "useApproved": "Use approved examples",
+      "approved": "Approved examples selected · {count}",
+      "holdout": "Separate evaluation examples (.jsonl, optional)",
+      "epochs": "Epochs",
+      "fresh": "Untrained Evermind model",
+      "train": "Train locally",
+      "running": "Training and comparing models on your CPU…",
+      "stop": "Stop",
+      "steps": "Training steps · {count} · Trainable parameters · {params}",
+      "incomplete": "Peak memory was not measured. The model cannot be promoted without this measurement.",
+      "keep": "The candidate scores apply to the merged model with retrieval. Download the files you want to keep. No model is registered automatically.",
+      "base": "Download base model",
+      "adapter": "Download adapter",
+      "model": "Download merged model",
+      "report": "Download comparison",
+      "saveFailed": "Could not save the file. Try again.",
+      "invalid": "Check the file formats, example limits and epoch count. Keep prompts and groups separate across the two sets.",
+      "failed": "Local training or evaluation failed. Check the model and examples, or try a smaller dataset.",
+      "stopped": "Training stopped."
+    },
     "evidence": {
       "title": "Review engineering evidence",
       "how": "Import a BuilderForce RunDelta v1 JSON report with measured complexity and a base revision, or reopen saved evidence. Up to {limit} examples, 1 MiB per file. Check the reported revision and digest against the original run.",
@@ -15048,6 +15078,8 @@
     "engineFailed": "This model couldn't answer on this device. Send again, or pick another model.",
     "embeddingInputTruncated": "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged.",
     "modelCannotRunHere": "{reason} Pick another model.",
+    "providerUnavailable": "Brain couldn’t get a response. Please try again in a moment.",
+    "providerDetails": "Technical details",
     "continuationTimedOut": "That took too long. Your message is kept and will be read with your next message.",
     "modelUnresponsive": "{model} isn't responding. Choose another model to continue.",
     "chooseAnotherModel": "Choose model",

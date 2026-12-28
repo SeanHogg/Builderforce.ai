@@ -9,9 +9,13 @@ import { runEvermindBenchmark } from '@/lib/evermind-benchmark';
 import { initMambaProvider } from '@/lib/mamba-worker-client';
 
 /** The engines a host does not vary, around the host's own training worker. */
-export function studioEngines(trainingWorker: TrainingWorkerFactory): StudioEngines {
+export function studioEngines(
+  trainingWorker: TrainingWorkerFactory,
+  runContainerTraining?: StudioEngines['runContainerTraining'],
+): StudioEngines {
   return {
     trainingWorker,
+    ...(runContainerTraining ? { runContainerTraining } : {}),
     // One engine per project, loaded on first use so the WebGPU engine stays out of the page's first load.
     mambaMemory: async (projectId) => {
       const { MambaEngine } = await import('@/lib/mamba-engine');

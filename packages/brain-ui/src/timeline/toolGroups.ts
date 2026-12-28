@@ -26,6 +26,12 @@ export type GroupedRow = Exclude<TimelineNode, ExecutionNode> | ToolGroup;
 export function groupToolNodes(nodes: readonly TimelineNode[]): GroupedRow[] {
   const rows: GroupedRow[] = [];
   for (const node of nodes) {
+    // The Canvas reports the failed completion again when the turn settles. Keep both diagnostic events.
+    if (node.kind === 'error' && node.label === 'canvas.turn') {
+      const prior = rows[rows.length - 1];
+      if (prior?.kind === 'error' && prior.label === 'llm.complete'
+        && prior.message.trim().replace(/^Error:\s*/, '') === node.message.trim().replace(/^Error:\s*/, '')) continue;
+    }
     if (!isExecutionNode(node)) { rows.push(node); continue; }
     let group = rows[rows.length - 1];
     if (group?.kind !== 'toolGroup') {

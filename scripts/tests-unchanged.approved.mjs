@@ -333,9 +333,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/lib/cspUnsafeEval.test.ts',
-    blob: 'a6184f7387217c680898fc95bcf73075d1dde1b5',
-    changed: "headerRules() requires '../../scripts/securityHeaders.cjs' and returns securityHeaderRules({ isDev: process.env.NODE_ENV === 'development' }) instead of loading next.config.js and calling config.headers(); one doc-comment line names the new module. Every case name and assertion is unchanged.",
-    reason: "SEC-G019 CI fix: load the CSP from securityHeaders.cjs instead of next.config.js (next-intl's native watcher cannot load in the vitest worker); assertions unchanged",
+    blob: '26095d880b7a17ee4de119130b97df76276a3b69',
+    changed: "Keep the securityHeaders.cjs loader and all notebook and page checks. Require exactly two worker CSP entries and test the training worker URL, near misses and production policy.",
+    reason: "The precompiled WebContainer program gets its own exact worker policy that denies all network and dynamic compilation. The notebook and page policies remain unchanged.",
     approvedBy: APPROVED_BY,
   },
   {

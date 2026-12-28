@@ -35,7 +35,7 @@
     },
     "aiOptimization": {
       "label": "优化模型",
-      "description": "使用相同的示例比较基础模型和训练后的适配器。导出前，请检查质量、耗时和内存占用。"
+      "description": "使用 WebContainer 在本机 CPU 上训练小模型，或使用 Notebook 训练 Qwen。比较质量和速度。Notebook 还可测量峰值内存。"
     },
     "aiKnowledgePack": {
       "label": "知识包",
@@ -43,6 +43,36 @@
     }
   },
   "modelStudio": {
+    "container": {
+      "mode": "训练模式",
+      "notebook": "Notebook",
+      "browser": "WebContainer",
+      "title": "在本地训练小型 Evermind 模型",
+      "privacy": "训练使用本机 CPU，文件保留在本地。切换模式或重新开始都会清除当前结果，请先保存需要保留的结果。",
+      "seed": "你可以使用固定随机种子初始化一个未经训练的 Evermind 模型，也可以导入一个小型模型。如需训练 Qwen，请选择 Notebook。",
+      "checkpoint": "导入 .evermind 模型（可选，最大 8 MiB）",
+      "help": "请使用 JSONL 格式，每行一个示例。必须包含 instruction 和 output 字段，可按需添加 input 字段。最多可用 {train} 个训练示例和 {count} 个评估示例，每个示例最多 {chars} 个字符。若不提供单独的评估文件，系统将自动划分训练集和评估集。",
+      "examples": "训练示例 (.jsonl)",
+      "useApproved": "使用已批准的示例",
+      "approved": "已选择 {count} 个获批示例",
+      "holdout": "独立评估示例（.jsonl，可选）",
+      "epochs": "训练轮数",
+      "fresh": "未经训练的 Evermind 模型",
+      "train": "在本地训练",
+      "running": "正在使用本机 CPU 训练并比较模型…",
+      "stop": "停止",
+      "steps": "训练步数 {count} · 可训练参数量 {params}",
+      "incomplete": "未测量峰值内存用量。缺少这项测量，模型无法通过上线审核。",
+      "keep": "候选模型的得分基于启用检索的合并模型。请下载需要保留的文件。系统不会自动注册模型。",
+      "base": "下载基础模型",
+      "adapter": "下载适配器",
+      "model": "下载合并模型",
+      "report": "下载对比报告",
+      "saveFailed": "无法保存文件，请重试。",
+      "invalid": "请检查文件格式、示例数量和长度限制以及训练轮数。训练集与评估集不能包含相同的提示或分组。",
+      "failed": "本地训练或评估失败。请检查模型和示例，或尝试使用更小的数据集。",
+      "stopped": "训练已停止。"
+    },
     "evidence": {
       "title": "审核工程证据",
       "how": "导入包含复杂度测量结果和基准版本的 BuilderForce RunDelta v1 JSON 报告，或打开已保存的证据。最多 {limit} 个示例，每个文件不超过 1 MiB。请核对原始运行记录中的版本和摘要。",
@@ -15063,6 +15093,8 @@
     "engineFailed": "此模型无法在本设备上作答。请重新发送，或选择其他模型。",
     "embeddingInputTruncated": "嵌入模型仅使用了长文本的前 1,024 个词元。原文未更改。",
     "modelCannotRunHere": "{reason}请选择其他模型。",
+    "providerUnavailable": "Brain 未能获得回复。请稍后重试。",
+    "providerDetails": "技术详情",
     "continuationTimedOut": "这花了太长时间。你的消息已保留，将与你的下一条消息一起被读取。",
     "modelUnresponsive": "{model} 没有响应。请选择其他模型以继续。",
     "chooseAnotherModel": "选择模型",
