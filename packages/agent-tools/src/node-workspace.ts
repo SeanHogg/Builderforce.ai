@@ -187,6 +187,7 @@ export function nodeWorkspaceFs(root: string, options: NodeWorkspaceOptions = {}
 
   return {
     parallelList: true,
+    ignoredForListing: () => gitIgnoredMatcher(rootResolved, options.signal, { strict: true }),
     list: (dir) => list(dir),
     read,
     async write(p, content) {

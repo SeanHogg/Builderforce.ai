@@ -52,6 +52,8 @@ export interface SearchFound {
 export interface WorkspaceFs {
   /** Independent directory reads may overlap, including bounded read-ahead near a file cap. */
   parallelList?: boolean;
+  /** Load once per listing so nested ignore changes apply on the next call. */
+  ignoredForListing?(): Promise<(relativePath: string) => boolean>;
   /** The immediate children of `dir` (one level; the provider walks). A missing or unreadable `dir` throws. */
   list(dir: string, opts: { signal?: AbortSignal }): AsyncIterable<WorkspaceEntry>;
   /** Read at most `maxBytes`; `truncated` says more remains. */

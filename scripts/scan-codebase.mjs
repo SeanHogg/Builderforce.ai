@@ -92,7 +92,9 @@ const analyzerStatus = []; // { analyzer, status, detail }
 const skipped = []; // { analyzer, rule, reason }
 
 const { GRAMMAR_BY_EXT } = await import(new URL('../packages/code/src/parse/grammars.ts', import.meta.url).href);
-const { files, stats } = walk(ROOT, values.top, { out: OUT, maxBytes: MAX_BYTES, explicitLimit: !!values['max-bytes'], textExt: textExtensions(GRAMMAR_BY_EXT) });
+const { gitIgnoredMatcher } = await import('../packages/agent-tools/src/node-git-ignore.ts');
+const ignored = await gitIgnoredMatcher(ROOT, undefined, { strict: true });
+const { files, stats } = walk(ROOT, values.top, { ignored, out: OUT, maxBytes: MAX_BYTES, explicitLimit: !!values['max-bytes'], textExt: textExtensions(GRAMMAR_BY_EXT) });
 const { texts, readers } = await readSnapshot(files, stats, Number(values.jobs));
 let note = values.all ? 'merged from ' + readers + ' readers before graph and duplicate analysis' : undefined;
 

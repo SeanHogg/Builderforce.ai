@@ -57,7 +57,11 @@ pnpm --silent agent-tools --tool run_checks --args '{"paths":["package.json"]}'
 
 ## Run the workspace tools together
 
-Run `pnpm agent-tools` at the repository root. Use `--root <directory>` to select a workspace and
+Run `pnpm agent-tools` at the repository root. In Git work trees the CLI scanner and Node workspace
+listings skip ignored files and directories before analysis, including nested rules and local excludes.
+Tracked files and unignored new files remain eligible. Explicit file reads are separate from discovery.
+If Git cannot load exclusions inside a work tree, scanning stops. Outside Git the ordinary walker
+exclusions apply. The scan summary records ignored files and pruned directories separately. Use `--root <directory>` to select a workspace and
 `--out <directory>` to change the default `scan-out` destination. The command runs file listing,
 the ranked map, Git status, diff, history, code size, scanning, architecture checks and duplicate detection.
 The last three share the whole-repository scan. Map and file listing retain their own limits.

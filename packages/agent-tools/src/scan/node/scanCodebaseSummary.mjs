@@ -11,7 +11,7 @@ export function renderSummary({ generatedCopies = [], root, maxBytes, findings, 
   const byFile = count(findings, (f) => f.file).slice(0, 20);
   return [
     '# Codebase scan summary', '',
-    `- root: \`${root}\``, `- files scanned: ${filesScanned} (skipped: ${stats.oversize} over ${maxBytes} bytes, ${stats.binaryOrOther} non-text/lock/min, ${stats.generated} generated/bundled (a line over 3000 chars, or a minified-bundle directory), ${stats.unreadable} unreadable)`,
+    `- root: \`${root}\``, `- files scanned: ${filesScanned} (skipped: ${stats.oversize} over ${maxBytes} bytes, ${stats.binaryOrOther} non-text/lock/min, ${stats.generated} generated/bundled (a line over 3000 chars, or a minified-bundle directory), ${stats.unreadable} unreadable, ${stats.ignoredFiles ?? 0} Git-ignored files and ${stats.ignoredDirs ?? 0} Git-ignored directories)`,
     `- findings: ${findings.length}`, `- run time: ${seconds}s`, ...(note ? [`- ${note}`] : []), '',
     '## Analyzer status', '', table(analyzerStatus.map((a) => [a.analyzer, a.status, a.detail.replace(/\|/g, '/')]), ['analyzer', 'status', 'detail']), '',
     '## Findings per analyzer / rule / severity', '', table(count(findings, (f) => `${f.analyzer}\u0000${f.ruleId}\u0000${f.severity}`).map(([k, n]) => [...k.split('\u0000'), n]), ['analyzer', 'rule', 'severity', 'count']), '',

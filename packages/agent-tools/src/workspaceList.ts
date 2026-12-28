@@ -60,6 +60,8 @@ export function withoutMarkedSkipDirs(_dir: string, entries: WorkspaceEntry[]): 
 
 /** Collect root-relative file paths from `start`, bounded and sorted. */
 export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<WalkResult> {
+  const ignored = await fs.ignoredForListing?.();
+  if (o.start && ignored?.(o.start)) return { paths: [], dirs: [], truncated: false };
   const cap = o.unbounded ? Number.POSITIVE_INFINITY : (o.maxFiles ?? LIST_MAX_FILES);
   const maxDirs = o.maxDirs ?? Number.POSITIVE_INFINITY;
   const maxDepth = o.maxDepth === undefined ? undefined : depthOf(o.start) + o.maxDepth;
@@ -110,6 +112,7 @@ export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<Wa
     listed++;
     const entries = o.filterEntries?.(dir, result.entries) ?? result.entries;
     for (const entry of entries) {
+      if (ignored?.(entry.path)) continue;
       if (entry.kind === "dir") {
         visitDirectory(entry.path);
       } else {

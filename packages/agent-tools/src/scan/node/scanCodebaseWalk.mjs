@@ -30,15 +30,21 @@ const posix = (p) => p.split(sep).join('/');
  * through the shared walker and the shared SKIP_DIRS. Paths are relative to `root` either way.
  * @param {string} root
  * @param {string | undefined} top
- * @param {{ maxBytes: number, textExt: Set<string>, explicitLimit?: boolean, out?: string }} options
+ * @param {{ maxBytes: number, textExt: Set<string>, explicitLimit?: boolean, out?: string, ignored?: (rel: string) => boolean }} options
  */
-export function walk(root, top, { maxBytes, textExt, explicitLimit, out }) {
-  const stats = { oversize: 0, binaryOrOther: 0, unreadable: 0, generated: 0 };
+export function walk(root, top, { maxBytes, textExt, explicitLimit, out, ignored }) {
+  const stats = { oversize: 0, binaryOrOther: 0, unreadable: 0, generated: 0, ignoredFiles: 0, ignoredDirs: 0 };
   const start = top && top !== '.' ? join(root, top) : root;
+  const skipIgnoredDir = (path) => {
+    if (!ignored?.(posix(relative(root, path)))) return false;
+    stats.ignoredDirs++;
+    return true;
+  };
+  if (start !== root && skipIgnoredDir(start)) return { files: [], stats };
   const all = collectSourceFiles(start, {
     match: () => true,
     skipDirs: SKIP_DIRS,
-    skip: top === '.' ? () => true : undefined,
+    skip: (name, parent) => top === '.' || skipIgnoredDir(join(parent, name)),
     symlinks: 'skip',
     sorted: true,
     tolerateVanished: true,
@@ -46,10 +52,11 @@ export function walk(root, top, { maxBytes, textExt, explicitLimit, out }) {
   const files = [];
   for (const full of all) {
     const name = full.slice(full.lastIndexOf(sep) + 1);
-    if (out && (name === 'coverage.json' || name === 'findings.json' || name === 'meta.json') && full === join(out, name)) continue;
+    if (out && (name === 'coverage.json' || name === 'findings.json' || name === 'meta.json' || name === 'agent-tools.json') && full === join(out, name)) continue;
     const dot = name.lastIndexOf('.');
     const ext = dot >= 0 ? name.slice(dot) : '';
     const rel = posix(relative(root, full));
+    if (ignored?.(rel)) { stats.ignoredFiles++; continue; }
     if (SKIP_PATH_PREFIXES.some((prefix) => rel.startsWith(prefix))) { stats.generated += 1; continue; }
     const support = supportingFile(rel);
     if (!support && !(textExt.has(ext) || TEXT_NAMES.has(name)) || SKIP_FILES.test(rel)) { stats.binaryOrOther += 1; continue; }

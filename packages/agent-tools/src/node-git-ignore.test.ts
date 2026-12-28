@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gitIgnoredMatcher, gitIgnoredSubset } from "./node-git-ignore.js";
+import { createRepoCapabilities } from "./workspace.js";
+import { nodeWorkspaceFs } from "./node-workspace.js";
 import { WorkspaceSymbolIndex } from "./node-symbols.js";
 
 describe("node-git-ignore", () => {
@@ -32,6 +34,22 @@ describe("node-git-ignore", () => {
     expect(isIgnored("docs/specs/01-prd.md")).toBe(false);
     expect(isIgnored("docs")).toBe(false);
     expect(isIgnored("ROADMAP.md")).toBe(false);
+  });
+
+  it("applies Git rules before workspace listing limits and refreshes them per walk", async () => {
+    const { repoRead } = createRepoCapabilities(nodeWorkspaceFs(root));
+    const list = async (scope?: string) => (await repoRead.listFiles(scope, undefined, { unbounded: true })).paths;
+    expect(await list("docs/private")).toEqual([]);
+    const privateRoot = join(root, "docs", "private");
+    expect((await gitIgnoredMatcher(privateRoot))("deck/competitors.md")).toBe(true);
+    await writeFile(join(root, "docs", ".gitignore"), "*.md\n!public.md\n");
+    await writeFile(join(root, "docs", "public.md"), "visible");
+    const paths = await list();
+    expect(paths).toContain("docs/public.md");
+    expect(paths).not.toContain("docs/specs/01-prd.md");
+    expect(paths).not.toContain("SECURITY-FINDINGS.local.md");
+    execFileSync("git", ["add", "-f", "docs/specs/01-prd.md"], { cwd: root });
+    expect(await list()).toContain("docs/specs/01-prd.md");
   });
 
   it("answers for a batch, including a file created after the last full walk", async () => {

@@ -13,9 +13,8 @@
  * must never reach an artifact the repository DOES track, so both walkers ask git.
  *
  * Git is the authority (nested `.gitignore`s, `.git/info/exclude`, the global excludes
- * file), so this shells out rather than re-implementing gitignore matching. Outside a git
- * repository, or with no `git` on PATH, nothing is ignored — the walkers' own skip lists
- * still apply, exactly as before.
+ * file). Outside a Git work tree the normal walker exclusions still apply. Inside one,
+ * strict callers refuse to scan when Git cannot load the ignore rules.
  *
  * Two entry points, one per walker shape: a full walk loads the ignored set once
  * ({@link gitIgnoredMatcher}); an incremental refresh of a few watcher-reported files asks
@@ -62,13 +61,18 @@ function splitNul(out: string): string[] {
  * paths. Wholly-ignored directories come back collapsed (`dist/`), so a path is ignored
  * when it, or any ancestor directory, is in the set.
  */
-export async function gitIgnoredMatcher(root: string, signal?: AbortSignal): Promise<GitIgnoredMatcher> {
+export async function gitIgnoredMatcher(root: string, signal?: AbortSignal, options: { strict?: boolean } = {}): Promise<GitIgnoredMatcher> {
   // No work tree ⇒ git would exit "not a git repository": the same answer, without starting a process.
   if (!(await gitDirAbove(root))) return NOTHING_IGNORED;
   const out = await runGit(root, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"], undefined, [0], signal);
-  if (out === null) return NOTHING_IGNORED;
+  if (out === null) {
+    if (options.strict) throw new Error('Git ignore rules could not be loaded. Check Git and workspace access.');
+    return NOTHING_IGNORED;
+  }
   const ignored = new Set(splitNul(out));
   if (ignored.size === 0) return NOTHING_IGNORED;
+  // Git collapses the entire listing to ./ when the selected root itself is ignored.
+  if (ignored.has("./")) return () => true;
   return (rel) => {
     if (ignored.has(rel) || ignored.has(`${rel}/`)) return true;
     for (let i = rel.indexOf("/"); i !== -1; i = rel.indexOf("/", i + 1)) {
