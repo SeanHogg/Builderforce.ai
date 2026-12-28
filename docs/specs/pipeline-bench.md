@@ -2,36 +2,39 @@
 
 ## Live planning • 28 December 2026
 
-**Web finished 7.1% faster at the median. VSIX’s first token arrived 24% sooner, but its median completion took 92 ms longer.**
+**VSIX median completion fell 14.6%, from 6.880 to 5.878 seconds.** The three latest runs took 10.486, 5.719 and 5.878 seconds. All finished in two model turns with every tool call in the first batch. The maximum rose by 0.173 seconds.
 
 | Host | Original two runs (s) | Before median / max (s) | Latest median / max (s) | Median change |
 | --- | ---: | ---: | ---: | ---: |
-| [VSIX](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049348760) | 9.392, 10.354 | [6.788 / 10.481](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52380946028) | 6.880 / 10.313 | +1.4% |
-| [Web Canvas](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049335505) | 11.935, 13.145 | [6.174 / 9.606](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52379935138) | 5.734 / 6.161 | −7.1% |
+| [VSIX](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049348760) | 9.392, 10.354 | [6.880 / 10.313](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52381348982) | [5.878 / 10.486](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52392884432) | −14.6% |
+| [Web Canvas](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049335505) | 11.935, 13.145 | [6.174 / 9.606](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52379935138) | [5.734 / 6.161](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52381348982) | −7.1% |
 
-Each host ran the [read-only plan](../../packages/pipeline-bench/src/suite/plan-only.json) three times before and [three times after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52381348982) on `claude-haiku-5-5`. Changes compare these two batches. The original two runs are historical context. With three samples, the reported p95 is the maximum.
+Each comparison uses three [read-only plans](../../packages/pipeline-bench/src/suite/plan-only.json) per batch on `claude-haiku-5-5`. VSIX measures the latest search change. Web measures the earlier prompt reduction and has only local results for the search change. With three samples, the reported p95 is the maximum. Answers varied across repeats.
 
 | Before → latest | VSIX | Web Canvas |
 | --- | ---: | ---: |
-| First token, median / max (s) | 1.890 / 3.856 → 1.436 / 2.660 | 1.747 / 3.448 → 1.345 / 1.356 |
-| Prompt tokens per turn, median | 9,994 → 3,097 | 5,192 → 4,111 |
-| Model requests, median total (ms) | 6,770 → 6,812 | 6,165 → 5,728 |
-| Tool dispatch, median total (ms) | 31 → 7 | 11 → 3 |
-| Timed tool calls across three runs | 14 → 8 | 16 → 9 |
-| Maximum model turns (target ≤2) | 2 → 4 | 3 → 2 |
+| First token, median / max (s) | 1.436 / 2.660 → 1.327 / 5.946 | 1.747 / 3.448 → 1.345 / 1.356 |
+| Prompt tokens per turn, median | 3,097 → 2,680 | 5,192 → 4,111 |
+| Model requests, median total (ms) | 6,812 → 5,868 | 6,165 → 5,728 |
+| Tool dispatch, median total (ms) | 7 → 5 | 11 → 3 |
+| Timed tool calls across three runs | 8 → 7 | 16 → 9 |
+| Maximum model turns (target ≤2) | 4 → 2 | 3 → 2 |
 
-Explicit read-only plans now share a smaller prompt and tool menu. A complete inspection leads to synthesis, while failed or truncated results call for narrower checks. Web met the two-turn limit in all three runs. VSIX missed it once. Both hosts produced different answers across repeats.
+**Next priority** is the first-token delay. The slowest VSIX run spent 5.946 seconds waiting for its first token and 10.409 seconds total in model requests. Its two tool calls took 10 and 11 ms. Separate provider wait and connection setup in the next trace.
 
-### Follow-up on redundant searches
+<details>
+<summary>Local test of redundant searches</summary>
 
-The live runs above predate this change. Once a complete root listing shows only documentation and a full search returns no matches, the shared planner stops advertising generic listing and search. Direct reads, clarification, routing and explicitly requested tools remain available. Source files, a scoped search, incomplete results or a user correction keep discovery open.
+Once a complete root listing shows only documentation and a full search returns no matches, the shared planner stops advertising generic listing and search. Direct reads, clarification, routing and explicitly requested tools remain available. Source files, a scoped search, incomplete results or a user correction keep discovery open.
 
 | Scripted test | Turns | Tool calls | Median elapsed | Request bytes across turns |
 | --- | ---: | ---: | ---: | ---: |
 | VSIX | 4 → 2 | 5 → 3 | 251 → 91 ms | 37,529 → 14,880 |
 | Web Canvas | 4 → 2 | 5 → 3 | 24 → 16 ms | 50,417 → 21,324 |
 
-After one warmup, each host ran five times per revision. The local model stub requested two extra searches whenever search remained advertised. All ten final runs returned the same scripted plan. **Live impact remains unverified.** The original four-turn trace lacks individual calls. Check the next live report’s `repeatTimings` for searches after the first batch.
+After one warmup, each host ran five times per revision. The local model stub requested two extra searches whenever search remained advertised. All ten final runs returned the same scripted plan.
+
+</details>
 
 <details>
 <summary>Local changes measured separately • ten runs per host after warmup</summary>
@@ -76,12 +79,12 @@ CPU and peak memory are sampled across each process tree. Background load varied
 
 ## Seven-host replay
 
-Replay uses recorded replies and excludes live inference. The [original](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996744988) and [latest](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52382273451) suites each ran 34 cases five times. Values are medians of case p50 / p95 in milliseconds.
+Replay uses recorded replies and excludes live inference. The [original](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996744988) and [latest](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52392413803) suites each ran 34 cases five times. Values are medians of case p50 / p95 in milliseconds.
 
 | Metric | Original | Latest |
 | --- | ---: | ---: |
-| End-to-end replay | 11.5 / 42 | 8.5 / 30 |
-| Pipeline overhead | 7.5 / 36.5 | 6 / 29.5 |
+| End-to-end replay | 11.5 / 42 | 9 / 30.5 |
+| Pipeline overhead | 7.5 / 36.5 | 6.5 / 29 |
 | Accepted cases | 22/34 | 22/34 |
 | Timing budget breaches | 0 | 0 |
 
@@ -92,13 +95,13 @@ All 136 repeat answers matched. Seven plans, three edits and two delegations sti
 
 | Planning task | Original | Latest |
 | --- | ---: | ---: |
-| VSIX | 31 / 69 | 13 / 31 |
-| Web Canvas | 47 / 95 | 10 / 39 |
-| Cloud | 156 / 223 | 70 / 112 |
-| Browser worker | 12 / 48 | 9 / 40 |
-| Workforce | 14 / 45 | 15 / 37 |
-| On-prem | 21 / 44 | 10 / 25 |
-| Rovr | 11 / 42 | 8 / 38 |
+| VSIX | 31 / 69 | 16 / 44 |
+| Web Canvas | 47 / 95 | 9 / 35 |
+| Cloud | 156 / 223 | 69 / 108 |
+| Browser worker | 12 / 48 | 8 / 36 |
+| Workforce | 14 / 45 | 13 / 35 |
+| On-prem | 21 / 44 | 11 / 26 |
+| Rovr | 11 / 42 | 9 / 36 |
 
 The shared kernel groups the original 16 steps into six phases. Phase timers overlap. Context measures packing alone.
 
@@ -106,8 +109,8 @@ The shared kernel groups the original 16 steps into six phases. Phase timers ove
 | --- | ---: | ---: |
 | Admit | 1 / 5 | 1 / 5 |
 | Context | 0 / 9 | 0 / 3 |
-| Model turn | 4 / 28 | 4 / 21 |
-| Dispatch | 4 / 47 | 3 / 32 |
+| Model turn | 4 / 28 | 4 / 20 |
+| Dispatch | 4 / 47 | 3 / 41 |
 | Finish check | 0 / 1 | 0 / 1 |
 | Settle | 0 / 2 | 0 / 2 |
 
