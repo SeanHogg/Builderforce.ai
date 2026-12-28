@@ -2,6 +2,7 @@ import { inspectDiagnostics, inspectPlan } from "./performanceEvidence.js";
 import { compareSource } from "./sourcePerformance.js";
 import type { SourceTreeParse } from "./treePerformance.js";
 import { measureEvents } from "./performanceMeter.js";
+import { runtimeFindings } from "./scan/runtimePerformance.mjs";
 import { ToolRegistry } from "./registry.js";
 import { defineTool } from "./tool.js";
 
@@ -26,10 +27,23 @@ const sampleSchema = { type: "array", minItems: 1, maxItems: maxSamples, items: 
         [k, { type: k === "latencyMs" ? "number" : "integer", minimum: 0 }])) },
     } };
 
+const count = { type: "integer", minimum: 0 };
+const name = { type: "string", minLength: 1, maxLength: 128 };
+const work = { type: "object", additionalProperties: false, required: ["bytes", "steps"], properties: { bytes: count, steps: count } };
+
 export const performanceSchema = {
   type: "object", additionalProperties: false,
   description: "Use {} for fixed registry probes, {current:true,limits:{modelTurns:{max:4}}} for live counters, or samples and limits for measured workloads. Growth checks all pairs at 3+ sizes spanning 10x with positive bases, 15% slack and +1 for counts. Missing evidence is unmeasured.",
   properties: {
+    runtime: {
+      type: "object", additionalProperties: false,
+      description: "Pass the metrics from the Agent Tools runtime scan to check startup module limits and detect any increase in filtered query bytes or steps.",
+      properties: {
+        startup: { type: "object", additionalProperties: false, required: ["name", "modules", "limit"], properties: { name, modules: count, limit: count } },
+        queries: { type: "array", maxItems: 32, items: { type: "object", additionalProperties: false,
+          required: ["name", "small", "large"], properties: { name, small: work, large: work } } },
+      },
+    },
     membership: { type: "boolean", description: "Use true to compare scan, binary search and Set membership on fixed misses." },
     current: { type: "boolean" },
     plan: { description:"PostgreSQL EXPLAIN JSON object or array", type:["object","array"] },
@@ -157,9 +171,18 @@ export function measurePerformance(input: unknown, counters?: () => PerformanceC
   return { source: "supplied", samples, ...evaluate(samples, request.limits) };
 }
 
+function runtimeReport(metrics: unknown) {
+  const findings = runtimeFindings(metrics, "runtime").map(({ ruleId, target, actual, limit }) =>
+    ({ rule: ruleId, target, actual, limit }));
+  return { source: "runtime", status: findings.length ? "fail" : "pass", findings, total: findings.length };
+}
+
 /** Shared async entry for the runtime and pipeline bench. `parse` is the host's tree parser (see `compareSource`). */
 export async function analyzePerformance(input: unknown, counters?: () => PerformanceCounters | undefined, parse?: SourceTreeParse) {
   if (!input || typeof input !== "object") return measurePerformance(input,counters);
+  if ("runtime" in input) {
+    return runtimeReport(object(input, ["runtime"]).runtime);
+  }
   if ("plan" in input) return inspectPlan(object(input,["plan"]).plan);
   if ("diagnostics" in input) return inspectDiagnostics(object(input,["diagnostics"]).diagnostics);
   if ("membership" in input) {

@@ -3,6 +3,7 @@ import { readBaseline } from './ratchet.mjs';
 import { compareBaseline, findingKey } from '../registry.mjs';
 
 export { runGuards } from './runGuards.mjs';
+export { runtimePerformanceRules, runtimeFindings, scanRuntimePerformance } from './runtimePerformance.mjs';
 export { runFileRules } from './fileRules.mjs';
 export { collectSourceFiles } from './collectSourceFiles.mjs';
 export { loadParser } from './oxcParse.mjs';

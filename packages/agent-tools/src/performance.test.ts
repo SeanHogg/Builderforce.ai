@@ -1,6 +1,17 @@
 import { expect, it } from "vitest";
 import { analyzePerformance, measurePerformance } from "./performance.js";
 
+it("checks runtime measurements without accepting executable fixtures", async () => {
+  const small = { bytes: 80, steps: 10 };
+  const runtime = { startup: { name: "cold", modules: 3, limit: 2 },
+    queries: [{ name: "lookup", small, large: { bytes: 81, steps: 11 } }] };
+  expect(await analyzePerformance({ runtime })).toMatchObject({ status: "fail", total: 3 });
+  expect(await analyzePerformance({ runtime: { queries: [{ name: "same", small, large: small }] } }))
+    .toMatchObject({ status: "pass", total: 0 });
+  await expect(analyzePerformance({ runtime: {} })).rejects.toThrow();
+  await expect(analyzePerformance({ runtime: { ...runtime, fixture: "file" } })).rejects.toThrow();
+});
+
 it("checks the registry deterministically without using elapsed time", () => {
   const result = measurePerformance({});
   expect(result).toEqual(measurePerformance({}));

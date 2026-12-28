@@ -29,6 +29,14 @@ Pass the following arguments to `workspace__analyze_run_delta`.
 
 Use null for a missing side and an empty string for an empty file. The limit is 100 unique files and one million total source characters. For a large result, resend the inputs with `offset: 0`, follow `nextOffset` until null and join the returned JSON fragments. Set `includeSourcePerformance` to request per-file structural estimates.
 
+## Check runtime performance
+
+Run `node packages/agent-tools/src/scan/node/runtimePerformance.mjs <trusted-fixture.mjs>` on Node 24 or call `scanRuntimePerformance(path)` from `@builderforce/agent-tools/node-scan`. Only use reviewed fixtures. They execute with the caller's permissions in a fresh Node process. The CLI prints JSON and exits unsuccessfully on findings or fixture errors.
+
+Export `startup` with a name, module limit (`limit`) and async `run()` that imports the application lazily. Alternatively or additionally export `queries`, each with a name, increasing numeric sizes `small` and `large`, and `prepare(size)` returning `{ run, verify }`. Hold selected results constant while increasing unrelated data. The scanner counts numeric-length typed-array allocations and yields while consuming the synchronous iterator from `run()`. Use `verify(result)` to assert correctness outside measurement.
+
+Agents with the run efficiency tool can pass the report's `metrics` as `performance.runtime` to `analyze_run_efficiency`. The same three rules evaluate the supplied counts. The read-only tool accepts measurements only and never loads a fixture.
+
 ## Whole-repository checks
 
 From the repository root, run `node scripts/scan-codebase.mjs --root . --out scan-out`. The Node host adds syntax-based duplicate analysis. Parallel `--all` partitions by top-level directory and misses cross-directory duplicates and graph edges. Use `--baseline <file>` to fail on new finding keys. Only add `--update` when deliberately replacing the baseline. Keys include analyzer, rule, file and line, so moved lines can change the comparison.
