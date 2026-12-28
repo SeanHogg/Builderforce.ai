@@ -15,10 +15,19 @@ export const BAND_ROWS = 4;
 function signatureOf(tokens: readonly string[], seen?: Set<string>): number[] {
   const sig = new Array<number>(SIGNATURE_SIZE).fill(0xffffffff);
   for (let i = 0; i + SHINGLE_SIZE <= tokens.length; i += 1) {
-    const shingle = tokens.slice(i, i + SHINGLE_SIZE).join(" ");
-    if (seen?.has(shingle)) continue;
-    seen?.add(shingle);
-    const base = fnv1a32(shingle);
+    let base: number;
+    if (seen) {
+      const shingle = tokens.slice(i, i + SHINGLE_SIZE).join(" ");
+      if (seen.has(shingle)) continue;
+      seen.add(shingle);
+      base = fnv1a32(shingle);
+    } else {
+      // Stream the same space-separated text without allocating a slice and string per window.
+      base = fnv1a32(tokens[i]!);
+      for (let offset = 1; offset < SHINGLE_SIZE; offset++) {
+        base = fnv1a32(tokens[i + offset]!, fnv1a32(" ", base));
+      }
+    }
     for (let k = 0; k < SIGNATURE_SIZE; k += 1) {
       const h = mix32(base, k);
       if (h < sig[k]!) sig[k] = h;

@@ -6,7 +6,28 @@ import {
 import { codeParser, createCodePack, isCodePath } from '../knowledge/codePack.js';
 import { buildCodeGraph } from '../knowledge/codeGraph.js';
 import type { SideFacts } from '../run-delta/contract.js';
+import { memberPath } from '../run-delta/engine/findingFacts.js';
 import { graphShape } from '../run-delta/graphShape.js';
+
+/** Find a shortest closed walk through the first member, using actual import edges. */
+function cycleChain(start: string, members: string[], links: ReadonlyMap<string, string[]>): string | undefined {
+  const allowed = new Set(members);
+  const previous = new Map<string, string>();
+  const queue = [start];
+  for (const file of queue) {
+    for (const target of [...(links.get(file) ?? [])].sort()) {
+      if (target === start) {
+        const chain = [start, file];
+        while (chain.at(-1) !== start) chain.push(previous.get(chain.at(-1)!)!);
+        return chain.reverse().join(' -> ');
+      }
+      if (allowed.has(target) && !previous.has(target)) {
+        previous.set(target, file);
+        queue.push(target);
+      }
+    }
+  }
+}
 
 export function snapshotExtractor() {
   const context = { rootId: 'scan', knownKeys: new Map(), resolvePath: resolveRelativePath };
@@ -50,7 +71,14 @@ export function snapshotFacts(texts: ReadonlyMap<string, string>, signal?: Abort
   const graph = buildCodeGraph({ rootId, extracted, facts: [], relations: [], packs: [createCodePack()] }, { maxNodes: MAX_NODES_CAP });
   return {
     manifestGeneration: '', merkleRoot: '',
-    findings: graph.findings.map(f => ({ identity: identityOf(f), kind: f.kind, severity: f.severity, nodes: f.nodes, params: f.params })),
+    findings: graph.findings.map(f => {
+      const identity = identityOf(f);
+      // Finding identities may abbreviate large groups. Walk the full component.
+      const anchor = f.kind === 'cycle' && identity.members[0] && memberPath(identity.members[0]);
+      const component = anchor && cycles.get(anchor);
+      const chain = anchor && component && cycleChain(anchor, component, links);
+      return { identity, kind: f.kind, severity: f.severity, nodes: f.nodes, params: chain ? { ...f.params, chain } : f.params };
+    }),
     ...graphShape(graph),
     meta: { extractorVersion: EXTRACTOR_VERSION, contentHashRule: CONTENT_HASH_RULE },
   };

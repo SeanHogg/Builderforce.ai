@@ -39,6 +39,7 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
+import { excluded } from '../../infrastructure/database/upsert';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { adCampaigns, adSets, ads } from '../../infrastructure/database/schema';
 import type {
@@ -131,8 +132,7 @@ export interface AdSetRead extends AdSetRemote {
 /**
  * Mirror the ad sets a network reports into `ad_sets`, and return external id → row id.
  *
- * ONE query for the parents and ONE for the ids after the upserts — never a `returning`
- * per row, which on a driver with no pipelining is a round trip per ad set.
+ * Resolve parents once per batch and return the local IDs from the upsert.
  */
 async function mirrorAdSets(
   db: Db, tenantId: number, network: string, remote: readonly AdSetRemote[],
@@ -151,9 +151,9 @@ async function mirrorAdSets(
   const campaignId = new Map(campaignRows.flatMap((row) => row.externalId ? [[row.externalId, row.id] as const] : []));
 
   const now = new Date();
-  for (const set of withIds) {
+  const values = withIds.map((set) => {
     const parent = set.externalCampaignId ? campaignId.get(set.externalCampaignId) ?? null : null;
-    const values = {
+    return {
       tenantId,
       campaignId: parent,
       externalId: set.externalId,
@@ -165,26 +165,43 @@ async function mirrorAdSets(
       status: set.status,
       updatedAt: now,
     };
-    await db.insert(adSets).values(values).onConflictDoUpdate({
-      target: [adSets.tenantId, adSets.externalId],
-      set: {
-        campaignId: parent,
-        name: values.name,
-        targeting: values.targeting,
-        bidStrategy: values.bidStrategy,
-        bidCents: values.bidCents,
-        dailyBudgetCents: values.dailyBudgetCents,
-        status: values.status,
-        updatedAt: now,
-      },
-    });
-  }
-
-  const rows = await db
-    .select({ id: adSets.id, externalId: adSets.externalId })
-    .from(adSets)
-    .where(scopedToTenant(adSets, tenantId, inArray(adSets.externalId, withIds.map((set) => set.externalId))));
+  });
+  const rows = await db.insert(adSets).values(values).onConflictDoUpdate({
+    target: [adSets.tenantId, adSets.externalId],
+    set: {
+      campaignId: excluded(adSets.campaignId),
+      name: excluded(adSets.name),
+      targeting: excluded(adSets.targeting),
+      bidStrategy: excluded(adSets.bidStrategy),
+      bidCents: excluded(adSets.bidCents),
+      dailyBudgetCents: excluded(adSets.dailyBudgetCents),
+      status: excluded(adSets.status),
+      updatedAt: excluded(adSets.updatedAt),
+    },
+  }).returning({ id: adSets.id, externalId: adSets.externalId });
   return new Map(rows.flatMap((row) => row.externalId ? [[row.externalId, row.id] as const] : []));
+}
+
+async function readMirrored<T extends { externalId: string }>(
+  remote: T[], mirror: (items: T[]) => Promise<Map<string, number>>,
+) {
+  // PostgreSQL cannot update one conflict target twice in a statement.
+  // Preserve the last network value per ID and the original response order.
+  const unique = new Map<string, T>();
+  for (const item of remote) if (item.externalId) unique.set(item.externalId, item);
+  const rows = [...unique.values()];
+  const ids = new Map<string, number>();
+  const batchSize = 500; // At most 5,000 bound values per upsert.
+  for (let i = 0; i < rows.length; i += batchSize) {
+    const batch = await mirror(rows.slice(i, i + batchSize));
+    for (const [key, id] of batch) ids.set(key, id);
+  }
+  return remote.map((item) => ({ ...item, id: ids.get(item.externalId) ?? null }));
+}
+
+async function liveAccount(db: Db, env: Env, tenantId: number, account: ResolvedAdAccount, actorKind: 'agent' | 'user') {
+  const call = callerFor(db, env, tenantId, account, actorKind);
+  return { call, identity: await account.provider.identity(call, account.fields) };
 }
 
 /**
@@ -195,18 +212,6 @@ async function mirrorAdSets(
  * operator the state before their own edit. The campaign LIST is cached because it is
  * read on every page load; ad sets are read when somebody opens a campaign.
  */
-async function readMirrored<T extends { externalId: string }>(
-  remote: T[], mirror: (items: T[]) => Promise<Map<string, number>>,
-) {
-  const ids = await mirror(remote);
-  return remote.map((item) => ({ ...item, id: ids.get(item.externalId) ?? null }));
-}
-
-async function liveAccount(db: Db, env: Env, tenantId: number, account: ResolvedAdAccount, actorKind: 'agent' | 'user') {
-  const call = callerFor(db, env, tenantId, account, actorKind);
-  return { call, identity: await account.provider.identity(call, account.fields) };
-}
-
 export async function readAdSets(
   db: Db, env: Env, tenantId: number, account: ResolvedAdAccount,
   externalCampaignId?: string | null, actorKind: 'agent' | 'user' = 'user',
@@ -280,9 +285,9 @@ async function mirrorAds(
   const adSetId = new Map(setRows.flatMap((row) => row.externalId ? [[row.externalId, row.id] as const] : []));
 
   const now = new Date();
-  for (const ad of withIds) {
+  const values = withIds.map((ad) => {
     const parent = ad.externalAdSetId ? adSetId.get(ad.externalAdSetId) ?? null : null;
-    const values = {
+    return {
       tenantId,
       adSetId: parent,
       externalId: ad.externalId,
@@ -294,25 +299,20 @@ async function mirrorAds(
       status: ad.status,
       updatedAt: now,
     };
-    await db.insert(ads).values(values).onConflictDoUpdate({
-      target: [ads.tenantId, ads.externalId],
-      set: {
-        adSetId: parent,
-        name: values.name,
-        headline: values.headline,
-        body: values.body,
-        callToAction: values.callToAction,
-        destinationUrl: values.destinationUrl,
-        status: values.status,
-        updatedAt: now,
-      },
-    });
-  }
-
-  const rows = await db
-    .select({ id: ads.id, externalId: ads.externalId })
-    .from(ads)
-    .where(scopedToTenant(ads, tenantId, inArray(ads.externalId, withIds.map((ad) => ad.externalId))));
+  });
+  const rows = await db.insert(ads).values(values).onConflictDoUpdate({
+    target: [ads.tenantId, ads.externalId],
+    set: {
+      adSetId: excluded(ads.adSetId),
+      name: excluded(ads.name),
+      headline: excluded(ads.headline),
+      body: excluded(ads.body),
+      callToAction: excluded(ads.callToAction),
+      destinationUrl: excluded(ads.destinationUrl),
+      status: excluded(ads.status),
+      updatedAt: excluded(ads.updatedAt),
+    },
+  }).returning({ id: ads.id, externalId: ads.externalId });
   return new Map(rows.flatMap((row) => row.externalId ? [[row.externalId, row.id] as const] : []));
 }
 

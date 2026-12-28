@@ -44,7 +44,7 @@ export async function scanWorkspace(args: Record<string, unknown>, repo: ScanSou
     if (!listing.ok || !listing.paths) return invalid('Workspace listing failed');
     const texts = new Map<string, string>();
     let skipped = 0, size = 0, extra = 0;
-    const { projectRules, supportLimit } = await import('./projectRules.mjs');
+    const { projectRules, supportingFile, supportLimit } = await import('./projectRules.mjs');
     const selected = projectRules.filter(r => scope === 'repo' && rules?.includes(r.id));
     const onlyProject = !!rules && rules.every(id => selected.some(r => r.id === id));
     const inScope = (path: string) => !paths || paths.some(p => path === p || path.startsWith(p + '/'));
@@ -71,7 +71,7 @@ export async function scanWorkspace(args: Record<string, unknown>, repo: ScanSou
       read++;
       if (regular) ordinary++;
       const text = file.content;
-      if (!file.ok || file.truncated || text === undefined || text.length > (support ? supportLimit : 1_000_000) || (text.includes('\0') && !(onlyProject && selected.some(r => r.id === 'check:source'))) || (!needed && hasGeneratedLine(text))) {
+      if (!file.ok || file.truncated || text === undefined || text.length > (support ? supportLimit : 1_000_000) || (text.includes('\0') && !(onlyProject && selected.some(r => r.id === 'check:source'))) || (!needed && hasGeneratedLine(text) && !supportingFile(path))) {
         if (needed) return invalid('Missing or incomplete project input ' + path);
         skipped++;
         continue;
@@ -80,7 +80,7 @@ export async function scanWorkspace(args: Record<string, unknown>, repo: ScanSou
         extra += text.length;
         dependencies.set(path, text);
       }
-      if (regular && needed && hasGeneratedLine(text)) omitted++;
+      if (regular && needed && hasGeneratedLine(text) && !supportingFile(path)) omitted++;
       else if (regular) {
         size += text.length;
         texts.set(path, text);

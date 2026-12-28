@@ -4,6 +4,7 @@
  * whole repo), so a monorepo run costs one package and two hosts handed the same changes pick the same directories. Pure.
  */
 
+import { isGeneratedCopy } from './generatedCopies.mjs';
 import { duplicateLanguageOf, JS_LANGUAGE, JS_ONLY } from '@builderforce/code/duplicates';
 import { isMeasuredCodePath } from '@builderforce/code/measure';
 import { type Ecosystem, isInSkippedDir, isScopeManifestName, isSkippedDirName, scopeEcosystemsOfManifest } from '@builderforce/code/walk';
@@ -32,7 +33,7 @@ export function isDuplicateCandidatePath(path: string, languages: readonly strin
     const p = sessionPath(path);
     const language = duplicateLanguageOf(p);
     if (language === undefined || !languages.includes(language)) return false;
-    return !GENERATED_FILE.test(p) && !WASM_BINDGEN_SNIPPET.test(p) && (language !== JS_LANGUAGE || isMeasuredCodePath(p)) && !isInSkippedDir(p, skippedDir);
+    return !isGeneratedCopy(p) && !GENERATED_FILE.test(p) && !WASM_BINDGEN_SNIPPET.test(p) && (language !== JS_LANGUAGE || isMeasuredCodePath(p)) && !isInSkippedDir(p, skippedDir);
 }
 
 /**

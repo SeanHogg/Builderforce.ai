@@ -277,20 +277,21 @@ export function validateDefinition(def: WorkflowDefinition): string | null {
     inDeg.set(e.target, (inDeg.get(e.target) ?? 0) + 1);
     out.get(e.source)?.push(e.target);
   }
+  return topologicalOrder(inDeg, out).length === def.nodes.length ? null : 'Workflow graph contains a cycle.';
+}
+
+// The append-only queue is also the result, in stable declaration order for ties.
+function topologicalOrder(inDeg: Map<string, number>, out: Map<string, string[]>): string[] {
   const queue = [...inDeg.entries()].filter(([, d]) => d === 0).map(([id]) => id);
-  let visited = 0;
-  while (queue.length) {
-    const id = queue.shift()!;
-    visited += 1;
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    const id = queue[cursor]!;
     for (const nxt of out.get(id) ?? []) {
       const d = (inDeg.get(nxt) ?? 1) - 1;
       inDeg.set(nxt, d);
       if (d === 0) queue.push(nxt);
     }
   }
-  if (visited !== def.nodes.length) return 'Workflow graph contains a cycle.';
-
-  return null;
+  return queue;
 }
 
 /**
@@ -320,18 +321,11 @@ export function compileDefinition(def: WorkflowDefinition): CompiledStep[] {
       labels.set(e.target, forTarget);
     }
   }
-  const queue = [...inDeg.entries()].filter(([, d]) => d === 0).map(([id]) => id);
-  const ordered: string[] = [];
-  while (queue.length) {
-    const id = queue.shift()!;
-    ordered.push(id);
-    for (const nxt of out.get(id) ?? []) {
-      const d = (inDeg.get(nxt) ?? 1) - 1;
-      inDeg.set(nxt, d);
-      if (d === 0) queue.push(nxt);
-    }
+  const ordered = topologicalOrder(inDeg, out);
+  if (ordered.length < byId.size) {
+    const visited = new Set(ordered);
+    for (const id of byId.keys()) if (!visited.has(id)) ordered.push(id);
   }
-  for (const n of def.nodes) if (!ordered.includes(n.id)) ordered.push(n.id);
 
   return ordered.map((id) => {
     const node = byId.get(id)!;

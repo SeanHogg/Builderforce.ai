@@ -85,3 +85,14 @@ export function outlineKindCounts(nodes: readonly OutlineSearchable[]): Array<{ 
     .map(([kind, count]) => ({ kind, count }))
     .sort((a, b) => (b.count - a.count) || a.kind.localeCompare(b.kind));
 }
+
+/** Group once in canvas order so filtering visible nodes never rescans all edges. */
+export function outlineEdgesBySource<T extends { source: string }>(edges: readonly T[]): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const edge of edges) {
+    const group = groups.get(edge.source);
+    if (group) group.push(edge);
+    else groups.set(edge.source, [edge]);
+  }
+  return groups;
+}

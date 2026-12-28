@@ -7,7 +7,7 @@ const count = (items, keyOf) => {
 };
 const table = (rows, head) => [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
 
-export function renderSummary({ root, maxBytes, findings, analyzerStatus, skipped, stats, filesScanned, seconds, note }) {
+export function renderSummary({ generatedCopies = [], root, maxBytes, findings, analyzerStatus, skipped, stats, filesScanned, seconds, note }) {
   const byFile = count(findings, (f) => f.file).slice(0, 20);
   return [
     '# Codebase scan summary', '',
@@ -15,6 +15,7 @@ export function renderSummary({ root, maxBytes, findings, analyzerStatus, skippe
     `- findings: ${findings.length}`, `- run time: ${seconds}s`, ...(note ? [`- ${note}`] : []), '',
     '## Analyzer status', '', table(analyzerStatus.map((a) => [a.analyzer, a.status, a.detail.replace(/\|/g, '/')]), ['analyzer', 'status', 'detail']), '',
     '## Findings per analyzer / rule / severity', '', table(count(findings, (f) => `${f.analyzer}\u0000${f.ruleId}\u0000${f.severity}`).map(([k, n]) => [...k.split('\u0000'), n]), ['analyzer', 'rule', 'severity', 'count']), '',
+    ...(generatedCopies.length ? ['## Generated copies', '', table(generatedCopies.map(c => [c.path, c.source, c.status]), ['excluded from duplicates', 'source', 'comparison']), ''] : []),
     '## Top 20 files by findings', '', table(byFile.map(([file, n]) => [`\`${file}\``, n]), ['file', 'findings']), '',
     '## Snapshot rules', '', table(analyzerStatus.flatMap(a => (a.rules ?? []).map(rule => [a.analyzer, rule, a.status])), ['analyzer', 'rule', 'status']), '',
     '## Skipped rules', '', table(skipped.map((s) => [s.analyzer, s.rule, s.reason.replace(/\|/g, '/')]), ['analyzer', 'rule', 'reason']), '',

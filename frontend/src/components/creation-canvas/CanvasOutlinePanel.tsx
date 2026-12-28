@@ -4,7 +4,7 @@ import type { Edge } from '@xyflow/react';
 import styles from './styles/panels.module.css';
 import chromeStyles from './styles/chrome.module.css';
 import { CanvasPanelFilters } from './CanvasPanelFilters';
-import { filterOutlineNodes, outlineKindCounts } from '@/lib/canvasOutline';
+import { filterOutlineNodes, outlineKindCounts, outlineEdgesBySource } from '@/lib/canvasOutline';
 import { creationObjectName } from './creationObjectRegistry';
 import { useAgentStatusLabel } from './useAgentStatusLabel';
 import type { CreationFlowNode } from './CreationNode';
@@ -97,6 +97,7 @@ export function CanvasOutlinePanel({
   }, [visible, search, kind, onVisibleChange]);
   // Titles are resolved once per render rather than inside the per-edge lookup
   // below, which was O(nodes × edges) on every keystroke.
+  const outgoing = useMemo(() => outlineEdgesBySource(edges), [edges]);
   const titleById = useMemo(() => new Map(nodes.map((node) => [node.id, creationObjectName(node.data)])), [nodes]);
   const chips = useMemo(() => [
     { value: 'all', label: t('outlineFilterAll', { count: nodes.length }) },
@@ -152,7 +153,7 @@ export function CanvasOutlinePanel({
                   sticky note) is still a control with a name rather than "Focus ". */}
               <button type="button" aria-label={t('focusObject', { title: creationObjectName(node.data) })} onClick={(event) => onFocus(node.id, event.currentTarget.getBoundingClientRect())}>{creationObjectName(node.data)} ({node.data.kind})</button>
               <span>{String(agentStatusLabel(node.data) || t('canvasObject'))}{node.data.placementLocked === true ? ` · ${t('placementLocked')}` : ''}</span>
-              <ul>{edges.filter((edge) => edge.source === node.id).map((edge) => <li key={edge.id}>
+              <ul>{outgoing.get(node.id)?.map((edge) => <li key={edge.id}>
                 {t('outlineConnection', {
                   kind: String(edge.data?.connectionKind || 'reference'),
                   target: titleById.get(edge.target) || t('genericObject'),

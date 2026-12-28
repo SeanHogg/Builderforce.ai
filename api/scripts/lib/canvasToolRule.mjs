@@ -223,5 +223,6 @@ export const canvasToolRule = {
   measure,
   id: 'check:canvas-tools', scope: 'repo', whole: true, targets: [frontend, contract],
   accepts: path => (path.startsWith(frontend + '/') || path.startsWith(contract + '/')) && /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path),
+  support: file => PROMPT_FILES.includes(file),
   ready: texts => texts.has(contract + '/canvasTools.ts'), prepare,
 };

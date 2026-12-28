@@ -24,7 +24,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { parseJsonArray } from '../../domain/shared/json';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
-import { recordManagerAction } from '../manager/ManagerService';
+import { recordManagerAction } from '../manager/managerActionJournal';
 import { computeCoverage, verdictSignature, type AuditSignals, type RequirementInput } from './auditRules';
 import type { CoverageResult, UnmetRequirement } from './auditRules';
 import { requirementApplies } from '../kanban/types';

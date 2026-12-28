@@ -8,7 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import { snippet } from '../listProjection';
 import { buildTransactionalDatabase, type Db } from '../../../infrastructure/database/connection';
 import { clampErrorLogLimit, type ErrorLogFilters } from '../../observability/errorLogQuery';
-import { getEffectiveManagerPolicy } from '../../manager/ManagerService';
+import { getEffectiveManagerPolicy } from '../../manager/managerPolicyStore';
 import { BUILTIN_ROLES } from '../../kanban/roleCatalog';
 import { parseJsonObject } from '../../../domain/shared/json';
 import {

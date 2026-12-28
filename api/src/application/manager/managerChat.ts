@@ -36,7 +36,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { ideAgents } from '../../infrastructure/database/schema';
-import { getEffectiveManagerPolicy } from './ManagerService';
+import { getEffectiveManagerPolicy } from './managerPolicyStore';
 import { provisionBuiltinAgents } from '../agent/provisionBuiltinAgents';
 
 /** `ide_agents.builtin_kind` of the seeded Manager agent (0376). */

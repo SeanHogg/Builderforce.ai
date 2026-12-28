@@ -36,6 +36,7 @@ import { rerunWithTsx } from './lib/rerunWithTsx.mjs';
 import { scanExit } from '../packages/agent-tools/src/scan/node/index.mjs';
 import { readSnapshot } from './lib/scanCodebaseAll.mjs';
 import { runCodeShield, runRunDelta } from './lib/scanCodebaseAnalyzers.mjs';
+import { generatedCopyStatus } from '../packages/agent-tools/src/run-delta/analysis/generatedCopies.mjs';
 import { renderSummary } from './lib/scanCodebaseSummary.mjs';
 import { textExtensions, walk } from './lib/scanCodebaseWalk.mjs';
 
@@ -79,6 +80,7 @@ const { texts, readers } = await readSnapshot(files, stats, Number(values.jobs))
 let note = values.all ? 'merged from ' + readers + ' readers before graph and duplicate analysis' : undefined;
 
 const timingsMs = { snapshot: Date.now() - started };
+const generatedCopies = generatedCopyStatus(texts);
 const ctx = { timingsMs, repo: REPO, out: OUT, profile: values.profile, texts };
 const ONLY = new Set(values.only.split(','));
 const reusable = ROOT === REPO && !values.top && !values['no-cache'] && !values['max-bytes'] &&
@@ -124,9 +126,9 @@ await ctx.delta?.close();
 writeFileSync(join(OUT, 'findings.json'), JSON.stringify(findings, null, 1));
 
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
-writeFileSync(join(OUT, 'summary.md'), renderSummary({ note, root: ROOT, maxBytes: MAX_BYTES, findings, analyzerStatus, skipped, stats, filesScanned: texts.size, seconds }));
+writeFileSync(join(OUT, 'summary.md'), renderSummary({ generatedCopies, note, root: ROOT, maxBytes: MAX_BYTES, findings, analyzerStatus, skipped, stats, filesScanned: texts.size, seconds }));
 // Machine-readable coverage accompanies both scan modes.
-writeFileSync(join(OUT, 'meta.json'), JSON.stringify({ filesScanned: texts.size, stats, analyzerStatus, skipped, timingsMs, reused: !!cached }));
+writeFileSync(join(OUT, 'meta.json'), JSON.stringify({ generatedCopies, filesScanned: texts.size, stats, analyzerStatus, skipped, timingsMs, reused: !!cached }));
 if (key && analyzerStatus.every(a => a.status === 'ok')) recordReports(OUT, key);
 
 console.log(`scan-codebase: ${texts.size} files, ${findings.length} findings in ${seconds}s -> ${OUT}`);
