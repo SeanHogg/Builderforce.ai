@@ -15077,6 +15077,8 @@
     "engineFailed": "Ce modèle n’a pas pu répondre sur cet appareil. Renvoyez le message ou choisissez un autre modèle.",
     "embeddingInputTruncated": "Le modèle de plongement a utilisé uniquement les 1 024 premiers jetons d’un texte long. Le texte original reste inchangé.",
     "modelCannotRunHere": "{reason} Choisissez un autre modèle.",
+    "providerUnavailable": "Brain n’a pas pu obtenir de réponse. Réessayez dans un instant.",
+    "providerDetails": "Détails techniques",
     "continuationTimedOut": "Cela a pris trop de temps. Votre message est conservé et sera lu avec votre prochain message.",
     "modelUnresponsive": "{model} ne répond pas. Choisissez un autre modèle pour continuer.",
     "chooseAnotherModel": "Choisir un modèle",

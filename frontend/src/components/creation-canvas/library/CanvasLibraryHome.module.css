@@ -4,6 +4,10 @@
 .hero h1, .hero p { margin:0; }
 .hero p { color:var(--text-secondary); }
 .composer { width:min(720px,100%); margin:0 auto; }
+/* In the Create drawer the input sits mid-page. Keep the shared menu inside the action row's width. */
+.composer :global(.bf-prompt-panel__actions) { position:relative; }
+.composer :global(.bf-pmenu) { position:static; }
+.composer :global(.bf-pmenu__pop--tabs) { min-width:0; max-width:min(400px,100%); max-height:min(34dvh,520px); box-sizing:border-box; }
 .error { margin:0; color:var(--error-text); text-align:center; }
 
 .section { display:grid; gap:12px; margin-top:clamp(12px,4vh,32px); }

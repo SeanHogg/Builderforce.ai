@@ -87,6 +87,8 @@ export function inferenceModeLabels(): Record<string, string> {
     "app.signInToProvider": t("Sign in to {0}", "{label}"),
     // A continuation (words typed while a run ended) waited too long on the host (`continuation_timed_out`).
     "app.continuationTimedOut": t("That took too long. Your message is kept and will be read with your next message."),
+    "app.providerUnavailable": t("Brain couldn’t get a response. Please try again in a moment."),
+    "app.providerDetails": t("Technical details"),
     // A refusal by the person's own platform policy (`platform_refused`): the mode, the
     // sync switch, or another `builderforce.platform.*` switch — never the raw code.
     "app.platformRefusedMode": t("Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it."),

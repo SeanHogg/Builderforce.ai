@@ -161,7 +161,7 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
         notices={gate ? undefined : (
           <>
             {/* A Hybrid turn that could not get a guest token says so in the visitor's language. */}
-            {!s.capReached && <ChatErrorBanner className="gb-error" error={conv.error === GUEST_AI_UNAVAILABLE ? t('aiUnavailable') : conv.error} action={conv.errorAction ?? null} onDismiss={conv.clearError} {...remedies} labels={{ ...remedyLabels, dismiss: tCommon('dismiss') }} />}
+            {!s.capReached && <ChatErrorBanner className="gb-error" completionFailed={conv.error !== GUEST_AI_UNAVAILABLE} error={conv.error === GUEST_AI_UNAVAILABLE ? t('aiUnavailable') : conv.error} action={conv.errorAction ?? null} onDismiss={conv.clearError} {...remedies} labels={{ ...remedyLabels, dismiss: tCommon('dismiss') }} />}
             {s.roomError && <ChatErrorBanner className="gb-error" error={s.roomError} action={null} onDismiss={() => s.setRoomError(null)} labels={{ dismiss: tCommon('dismiss') }} />}
           </>
         )}

@@ -1004,6 +1004,8 @@
   "Choose model": "Elegir modelo",
   "Your model failed and failover is off, so no other model answered. Turn on auto-select failover, or choose another model.": "Tu modelo falló y la conmutación por error está desactivada, así que ningún otro modelo respondió. Activa la selección automática por error o elige otro modelo.",
   "Failover settings": "Ajustes de conmutación por error",
+  "Brain couldn’t get a response. Please try again in a moment.": "Brain no pudo obtener una respuesta. Vuelve a intentarlo en un momento.",
+  "Technical details": "Detalles técnicos",
   "That took too long. Your message is kept and will be read with your next message.": "Esto tardó demasiado. Tu mensaje se ha guardado y se leerá junto con tu próximo mensaje.",
   "Manage on-device models": "Gestionar modelos del dispositivo",
   "The base model {0} this adapter was trained on is not on this device yet. Download it to continue.": "El modelo base {0} con el que se entrenó este adaptador aún no está en este dispositivo. Descárgalo para continuar.",

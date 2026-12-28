@@ -1,6 +1,6 @@
 import React from 'react';
 import type { ChatErrorAction, LocalReasonField } from '@seanhogg/builderforce-brain-embedded';
-import { chatErrorMessage } from './chatErrorMessage';
+import { ChatErrorText } from './ChatErrorText';
 import { DEFAULT_LOCAL_MODEL_LABELS, type LocalModelLabels } from './localModels/labels';
 import type { ComposerMenuSection } from './promptOptions/PromptOptionsMenu';
 
@@ -78,6 +78,8 @@ export interface ChatErrorBannerLabels extends Pick<LocalModelLabels, LocalReaso
   engineFailed: string;
   /** A continuation took too long - replaces `continuation_timed_out`; the words are kept and read with the next message. */
   continuationTimedOut: string;
+  providerUnavailable: string;
+  providerDetails: string;
   /** The selected model is not answering - replaces the raw interruption. Must contain the literal `{model}` token. */
   modelUnresponsive: string;
   /** Open the composer's model menu so the person picks another model. */
@@ -121,6 +123,8 @@ const {
 } = DEFAULT_LOCAL_MODEL_LABELS;
 
 export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
+  providerUnavailable: 'Brain couldn’t get a response. Please try again in a moment.',
+  providerDetails: 'Technical details',
   reconnect: 'Reconnect',
   upgrade: 'Upgrade',
   upgradeToPlan: 'Upgrade to {plan}',
@@ -166,6 +170,7 @@ export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
 };
 
 export interface ChatErrorBannerProps {
+  completionFailed?: boolean;
   /** The message to show. Falsy ⇒ the banner renders nothing. */
   error: string;
   /** The server-decided remedy, from `useBrainConversation().errorAction`. */
@@ -220,6 +225,7 @@ function planLabel(plan: string): string {
 }
 
 export function ChatErrorBanner({
+  completionFailed = false,
   error,
   action,
   onDismiss,
@@ -303,8 +309,6 @@ export function ChatErrorBanner({
       : kind === 'failover_off' && pickModel
         ? { label: labels.chooseAnotherModel, onClick: pickModel }
         : null;
-  // The verdict names the case; the raw sentinel is never what a person reads.
-  const message = chatErrorMessage(error, action, labels);
   const actionStyle: React.CSSProperties = {
     flex: '0 0 auto',
     padding: '4px 10px',
@@ -330,7 +334,9 @@ export function ChatErrorBanner({
         ...style,
       }}
     >
-      <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{message}</span>
+      <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+        <ChatErrorText key={error} completionFailed={completionFailed} error={error} action={action} labels={labels} />
+      </div>
       {[primary, secondary].map((entry) => entry && (
         <button key={entry.label} type="button" onClick={entry.onClick} style={actionStyle}>
           {entry.label}

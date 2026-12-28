@@ -1,3 +1,7 @@
+## 2026-12-28  Guest model fallback and Brain error details
+
+Guest routing rotates eligible free models before the existing attempt cap. Request capabilities, exclusions, cooldowns and funding still constrain dispatch. The shared timeline folds a duplicate Canvas settlement into the failed completion. Technical details are available on expansion and the diagnostic trace stays intact. The Create drawer bounds the Work menu to the composer width. VS Code 2026.11.349.
+
 ## 2026-12-28  Shared first prompt on /create
 
 The canvas library uses the landing composer controls and default input height. Chat or Work follows the first prompt into the new guest or workspace board. Existing callers without a mode retain their defaults.

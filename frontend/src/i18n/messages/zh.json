@@ -15063,6 +15063,8 @@
     "engineFailed": "此模型无法在本设备上作答。请重新发送，或选择其他模型。",
     "embeddingInputTruncated": "嵌入模型仅使用了长文本的前 1,024 个词元。原文未更改。",
     "modelCannotRunHere": "{reason}请选择其他模型。",
+    "providerUnavailable": "Brain 未能获得回复。请稍后重试。",
+    "providerDetails": "技术详情",
     "continuationTimedOut": "这花了太长时间。你的消息已保留，将与你的下一条消息一起被读取。",
     "modelUnresponsive": "{model} 没有响应。请选择其他模型以继续。",
     "chooseAnotherModel": "选择模型",

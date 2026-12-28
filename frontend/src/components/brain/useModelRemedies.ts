@@ -89,6 +89,8 @@ export function useModelRemedies(onDismiss: () => void, composerId: string, retr
       localReasonEngine: tList('localReasonEngine'),
       localReasonArchitecture: tList('localReasonArchitecture'),
       continuationTimedOut: t('continuationTimedOut'),
+      providerUnavailable: t('providerUnavailable'),
+      providerDetails: t('providerDetails'),
       manageLocalModels: t('manageLocalModels'),
       // The selected model stopped answering (`model_unresponsive`): the message names it, the button opens the Model tab.
       modelUnresponsive: t('modelUnresponsive', { model: '{model}' }),

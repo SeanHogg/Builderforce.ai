@@ -15048,6 +15048,8 @@
     "engineFailed": "This model couldn't answer on this device. Send again, or pick another model.",
     "embeddingInputTruncated": "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged.",
     "modelCannotRunHere": "{reason} Pick another model.",
+    "providerUnavailable": "Brain couldn’t get a response. Please try again in a moment.",
+    "providerDetails": "Technical details",
     "continuationTimedOut": "That took too long. Your message is kept and will be read with your next message.",
     "modelUnresponsive": "{model} isn't responding. Choose another model to continue.",
     "chooseAnotherModel": "Choose model",

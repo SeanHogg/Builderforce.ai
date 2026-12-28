@@ -1004,6 +1004,8 @@
   "Choose model": "Choose model",
   "Your model failed and failover is off, so no other model answered. Turn on auto-select failover, or choose another model.": "Your model failed and failover is off, so no other model answered. Turn on auto-select failover, or choose another model.",
   "Failover settings": "Failover settings",
+  "Brain couldn’t get a response. Please try again in a moment.": "Brain couldn’t get a response. Please try again in a moment.",
+  "Technical details": "Technical details",
   "That took too long. Your message is kept and will be read with your next message.": "That took too long. Your message is kept and will be read with your next message.",
   "Manage on-device models": "Manage on-device models",
   "The base model {0} this adapter was trained on is not on this device yet. Download it to continue.": "The base model {0} this adapter was trained on is not on this device yet. Download it to continue.",
