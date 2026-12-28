@@ -270,7 +270,7 @@ async function copyBfiWasm() {
   await copyTreeSitterWasm();
   installBundledAnalyzers();
   notices.addAnalyzers(path.join("out", "analyzers", "node_modules"));
-  copyLauncherAssets();
+  await copyLauncherAssets();
   copyNotebookKernel();
   await writeManifestSchema();
 }
@@ -308,14 +308,14 @@ async function writeManifestSchema() {
  * The local launcher's browser assets (PRD 31 §W11, `/launch`): `createLocalLauncher` is bundled into
  * `extension.js`, but it SERVES files from the runtime package's `dist/` — the preview origin's
  * `assets.js` (service worker, relay page, process Workers) and the launcher page
- * (`launcher/{index.html,page.js,launcher.css}`). `node_modules/` never ships in the .vsix, so exactly
+ * (`launcher/{index.html,page.js,chunks/,launcher.css}`). `node_modules/` never ships in the .vsix, so exactly
  * those files are copied to `out/bfwc/` (`out/` ships), and `composerCommands/host.ts` passes that
  * directory as `distDir`. The file list mirrors the launcher's `loadLauncherAssets` (`PAGE_FILES`).
  */
-function copyLauncherAssets() {
+async function copyLauncherAssets() {
   const target = path.join("out", "bfwc");
   fs.rmSync(target, { recursive: true, force: true });
-  notices.addCopied(path.join(writeIdeLauncherAssets(target), "assets.js"));
+  notices.addCopied(path.join(await writeIdeLauncherAssets(target), "assets.js"));
 }
 
 /**

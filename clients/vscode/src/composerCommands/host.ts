@@ -61,7 +61,7 @@ export interface ComposerCommandHost {
 
 /**
  * Where the launcher's browser assets ship inside the VSIX: `esbuild.mjs` copies the
- * runtime package's `dist/assets.js` and `dist/launcher/{index.html,page.js,launcher.css}`
+ * runtime package's `dist/assets.js` and `dist/launcher/{index.html,page.js,chunks/,launcher.css}`
  * here (`out/` ships; `node_modules/` does not).
  */
 export const LAUNCHER_DIST_DIR = ["out", "bfwc"] as const;

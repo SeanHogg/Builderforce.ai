@@ -1,20 +1,29 @@
-import { existsSync, readFileSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cp, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Ship the package's launcher and bind its browser lifetime to the IDE owner. Returns the directory the files came from. */
-export function writeIdeLauncherAssets(target) {
+function launcherDist() {
   const server = fileURLToPath(import.meta.resolve('@seanhogg/builderforce-webcontainers/launcher/server'));
-  const dist = resolve(dirname(server), '..', '..');
-  mkdirSync(join(target, 'launcher'), { recursive: true });
-  for (const name of ['assets.js', 'launcher/index.html', 'launcher/page.js', 'launcher/launcher.css', 'launcher/brand-mark.png']) {
-    const source = join(dist, name);
-    if (!existsSync(source)) throw new Error(`Missing pinned launcher asset ${source}`);
-    copyFileSync(source, join(target, name));
-  }
-  const page = join(target, 'launcher/page.js');
-  const lifetime = readFileSync(new URL('./launcher-lifetime.js', import.meta.url), 'utf8');
-  writeFileSync(page, lifetime + '\n' + readFileSync(page, 'utf8'));
-  writeFileSync(join(target, 'package.json'), JSON.stringify({ type: 'module' }) + '\n');
+  return resolve(dirname(server), '..', '..');
+}
+
+/** Ship the package's launcher and bind its browser lifetime to the IDE owner. Returns the directory the files came from. */
+export async function writeIdeLauncherAssets(target, dist = launcherDist()) {
+  const source = join(dist, 'launcher');
+  const output = join(target, 'launcher');
+  await mkdir(output, { recursive: true });
+  const [lifetime, page] = await Promise.all([
+    readFile(new URL('./launcher-lifetime.js', import.meta.url), 'utf8'),
+    readFile(join(source, 'page.js'), 'utf8'),
+  ]);
+  await Promise.all([
+    copyFile(join(dist, 'assets.js'), join(target, 'assets.js')),
+    copyFile(join(source, 'index.html'), join(output, 'index.html')),
+    copyFile(join(source, 'launcher.css'), join(output, 'launcher.css')),
+    copyFile(join(source, 'brand-mark.png'), join(output, 'brand-mark.png')),
+    writeFile(join(output, 'page.js'), lifetime + '\n' + page),
+    writeFile(join(target, 'package.json'), JSON.stringify({ type: 'module' }) + '\n'),
+    ...(page.includes('./chunks/') ? [cp(join(source, 'chunks'), join(output, 'chunks'), { recursive: true })] : []),
+  ]);
   return dist;
 }
