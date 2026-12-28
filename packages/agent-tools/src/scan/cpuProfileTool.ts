@@ -11,6 +11,7 @@ function validPath(path: unknown): path is string {
 
 export const analyzeCpuProfileTool = defineTool({
   name,
+  workspace: { batch: 'input' },
   requires: ['repo.read'],
   description: 'Rank sampled CPU hotspots and optimization candidates in a saved V8 profile. Optionally compare to an earlier profile of the same workload. Reads files only. No code execution.',
   parameters: {

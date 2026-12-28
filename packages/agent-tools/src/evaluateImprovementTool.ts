@@ -11,6 +11,7 @@ const measurement = {
 
 export const evaluateImprovementTool = defineTool({
   name: "evaluate_improvement",
+  workspace: { batch: 'input' },
   description: "Compare measured counts or timings from the same scope. Lower is better. A value may be one observation or a list of repeated samples, compared by their median (p50). A regression or missed target requires another authorized repair and measurement within the remaining budget. Supply observed values only. This tool cannot edit files or certify a run.",
   parameters: {
     type: "object", required: ["metrics", "remaining"],

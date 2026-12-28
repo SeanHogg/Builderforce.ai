@@ -8,6 +8,40 @@ The core registry owns the tool definitions. Hosts provide capabilities and deci
 | `scan` | `workspace__scan` | `repo.read` | Optional `scope`, `rules` and `paths` |
 | `analyze_run_delta` | `workspace__analyze_run_delta` | `source.compare` | `files` with a relative path and both text snapshots |
 
+## Run the workspace tools together
+
+Run `pnpm agent-tools` at the repository root. Use `--root <directory>` to select a workspace and
+`--out <directory>` to change the default `scan-out` destination. The command runs file listing,
+the ranked map, Git history, code size, scanning, architecture checks and duplicate detection.
+The last three share the whole-repository scan. Map and file listing retain their own limits.
+
+Read `agent-tools.json` for per-tool status and counts and `findings.json` for scan details.
+A failed tool makes the command exit unsuccessfully. Missing inputs and unavailable providers
+are reported separately. Batch results summarize calls, so call a tool individually for its full output.
+
+Pass `pnpm agent-tools --inputs inputs.json` to include calls that need arguments. For example,
+save the following as `inputs.json`.
+
+```json
+{
+  "workspace__evaluate_improvement": {"metrics":[{"name":"ms","before":20,"after":10}],"remaining":1},
+  "workspace__run_guards": {"calls":[{"tool":"list_files","args":{},"data":{"ok":true}}]},
+  "workspace__analyze_run_efficiency": {"trace":{"spans":[{"stage":"start","ms":2,"startedAt":0,"step":0}]}}
+}
+```
+
+External agents call `workspace__run_all` with that object under `inputs`. Supply `projectRoot`
+once at the top level when required by the host. MCP scans use the host's bounded workspace snapshot.
+Discover supported inputs with `tools/list`. These can include `search`, `read_file`, `symbol`,
+`outline`, `find`, `graph`, `references`, `dossier`, `compress`, CPU profiles and run deltas.
+Use the `workspace__` prefix on every key. Guard replay observes recorded results without executing
+the recorded actions. Browser actions, external services, writes and session-specific actions
+require separate calls.
+
+To expose a runtime definition, set its `workspace` metadata and declare required capabilities.
+Only reviewed read tools can opt into `batch` as `auto` or `input`. Workspace-specific adapters
+and host opt-ins are registered in `src/workspace-mcp/index.ts`.
+
 ## Tool ownership
 
 Import these subpaths from `@builderforce/agent-tools`. The root stays usable in a browser or Worker.

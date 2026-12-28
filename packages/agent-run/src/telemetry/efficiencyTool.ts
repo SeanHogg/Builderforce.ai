@@ -9,36 +9,11 @@
  * The port is built ONCE per run state and cached on it (a WeakMap, like the run's other per-run caches), never per dispatch.
  */
 import type { RunEfficiencyPort } from '@builderforce/agent-tools';
-import { isRecord, parseRunOutcomeTrace } from '@builderforce/learned-routing';
-import type { EfficiencyBudgets } from '@builderforce/agent-tools/run-delta';
+import { parseRunOutcomeTrace } from '@builderforce/learned-routing';
+import { efficiencyBudgetsOf } from '@builderforce/agent-tools/run-delta';
 import type { RunState } from '../contract.js';
 import { turnScopeCount } from './runTally.js';
 import { analyzeRunTrace, runTraceOf } from './runTrace.js';
-
-/** A finite, non-negative number. */
-const isAmount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-
-/** The numeric budgets run-delta reads (`EfficiencyBudgets`), each optional. */
-const NUMERIC_BUDGETS = ['orchestrationP50Ms', 'telemetryWritesPerRun'] as const;
-
-/** Handed-in budgets, validated: every value a finite non-negative number (the per-module shares too). Throws otherwise. */
-function budgetsOf(v: unknown): EfficiencyBudgets | undefined {
-  if (v === undefined) return undefined;
-  if (!isRecord(v)) throw new Error('budgets must be an object');
-  const budgets: EfficiencyBudgets = {};
-  for (const [key, value] of Object.entries(v)) {
-    if ((NUMERIC_BUDGETS as readonly string[]).includes(key)) {
-      if (!isAmount(value)) throw new Error(`budgets.${key} must be a finite non-negative number`);
-      budgets[key as (typeof NUMERIC_BUDGETS)[number]] = value;
-    } else if (key === 'hotspotSelfShare') {
-      if (!isRecord(value) || !Object.values(value).every(isAmount)) throw new Error('budgets.hotspotSelfShare must map module prefixes to finite non-negative numbers');
-      budgets.hotspotSelfShare = value as Record<string, number>;
-    } else {
-      throw new Error(`budgets.${key} is not a budget`);
-    }
-  }
-  return budgets;
-}
 
 const ports = new WeakMap<RunState, RunEfficiencyPort>();
 
@@ -58,7 +33,7 @@ export function runEfficiencyPortOf(state: RunState): RunEfficiencyPort {
       };
     },
     analyze(trace, budgets) {
-      const limits = budgetsOf(budgets);
+      const limits = efficiencyBudgetsOf(budgets);
       const given = trace === undefined ? runTraceOf(state) : parseRunOutcomeTrace(trace);
       if (trace !== undefined && !given) throw new Error('trace must carry a spans array of { stage, ms, startedAt, step } entries');
       if (!given) return undefined;

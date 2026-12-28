@@ -106,6 +106,7 @@ import { applyBatchEdits, planBatchEdits } from "@builderforce/code/edit";
 
 export const listFilesTool: ToolDefinition = defineTool({
   name: "list_files",
+  workspace: { batch: 'auto' },
   description:
     'Discover unknown repo paths recursively. For a supplied path, read_file directly or pass it to the assigned child. Use discovery if that fails. Optionally pass `path` to scope to a subdirectory. To FIND A FILE BY NAME, pass `glob` — e.g. `ROADMAP.md` (matches that filename at any depth, case-insensitive) or `src/**/*.test.ts`. Use `glob` instead of concluding a file is missing: a large repo\'s unfiltered listing is summarized to directories, but a `glob` always returns the matching files in full.',
   parameters: {
@@ -134,6 +135,7 @@ export const listFilesTool: ToolDefinition = defineTool({
 
 export const searchCodeTool: ToolDefinition = defineTool({
   name: "search_code",
+  workspace: { name: 'search', batch: 'input' },
   description:
     'Find references by string or symbol. For a plan, batch independent searches for existing behavior and entry points in the first turn. A proposed name alone may have no matches. Returns matching file paths with line fragments. Pass `query` as an EXACT substring/regex (a symbol, import path, or config key), NOT a natural-language phrase — a multi-word phrase rarely appears verbatim on one line and will match nothing. On a large monorepo, scope the search with `path` (a subdirectory) to search just that subtree. 0 results with `truncated:false` means the term does not appear (so "remove all references to X" then means there is nothing to remove — say so, do not invent a change); 0 results with `truncated:true` means the search was cut short before scanning everything — narrow it with `path` or a more specific `query` and try again, do NOT conclude the term is absent. Then read_file the matches you intend to edit.',
   parameters: {
@@ -165,6 +167,7 @@ export const searchCodeTool: ToolDefinition = defineTool({
 
 export const readFileTool: ToolDefinition = defineTool({
   name: "read_file",
+  workspace: { batch: 'input' },
   description:
     "Read known repo paths directly, without listing first. Batch independent reads with paths. Returns up to " +
     READ_DEFAULT_LINE_LIMIT +

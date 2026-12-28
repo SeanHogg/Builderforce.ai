@@ -11,6 +11,7 @@ const textArg = (value: unknown): string => (typeof value === 'string' ? value.t
 
 export const codeDossierTool: ToolDefinition = defineTool({
     name: 'code_dossier',
+    workspace: { name: 'dossier', batch: 'input' },
     description:
         'Who, what, where, when, why and how for a part of this codebase, derived deterministically from the knowledge graph, git history and file text. Every answer cites its evidence; a facet with no answer is listed as a gap with the reason. Interpret the result; do not guess beyond it.',
     parameters: {

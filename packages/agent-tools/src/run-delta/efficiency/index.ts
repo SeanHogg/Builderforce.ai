@@ -4,3 +4,5 @@ export { analyzeRunEfficiency, EFFICIENCY_RULE_IDS, EFFICIENCY_RULES } from './r
 export { normalizeProfileUrl, summarizeCpuProfile, type CpuProfile, type CpuProfileNode, type CpuProfileOptions } from './cpuProfile.js';
 export { operationCounts } from './rules/cardinalityExceeded.js';
 export { orchestrationMs, orchestrationP50Ms } from './rules/orchestrationShare.js';
+export * from './workflowRegistry.js';
+export { efficiencyBudgetsOf } from './budgets.js';

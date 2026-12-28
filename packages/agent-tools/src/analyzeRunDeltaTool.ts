@@ -92,6 +92,7 @@ function deliver(delta: Awaited<ReturnType<RunDeltaPort>>, sourcePerformance: Aw
 
 export const analyzeRunDeltaTool = defineTool({
   name,
+  workspace: { batch: 'input' },
   requires: ["source.compare"],
   description: "Compare before and after source text across all static Run Delta dimensions. Returns verdicts, metrics, introduced, changed, persisting and resolved findings, and impact. Supply unique repository-relative paths. Use null for an absent file and an empty string for an empty file. Runs no commands or external analyzers. Maximum 100 files and 1,000,000 total source characters.",
   parameters: {

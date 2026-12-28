@@ -29,6 +29,7 @@ function asKind(v: unknown): SymbolKind | undefined {
 
 export const findSymbolTool: ToolDefinition = defineTool({
   name: "find_symbol",
+  workspace: { name: 'symbol', batch: 'input' },
   description:
     "Find where a function, class, method, type, constant, SQL table or Markdown heading is DEFINED, from the workspace's symbol index — one instant call instead of search_code plus reading files to tell the definition from its call sites. Pass `query` as the symbol name or part of it (case-insensitive; exact matches rank first). Each match is `path:line kind name`; then read_file with `offset` a few lines above that line and a small `limit`. Narrow with `path` (a subdirectory) or `kind`. For USAGES, string literals or config values (not definitions), use search_code instead.",
   parameters: {
@@ -77,6 +78,7 @@ export const findSymbolTool: ToolDefinition = defineTool({
 
 export const fileOutlineTool: ToolDefinition = defineTool({
   name: "file_outline",
+  workspace: { name: 'outline', batch: 'input' },
   description:
     "List what a file DEFINES — functions, classes, methods, types, constants, or a Markdown file's headings — each with its line number, without reading the file's contents. Call this BEFORE paging through a large file: find the symbol you need, then read_file with `offset` at its line and a small `limit`, instead of reading 2,000-line windows until you reach it. Pass `kind` to list only one kind of definition.",
   parameters: {

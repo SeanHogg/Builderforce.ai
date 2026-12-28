@@ -22,6 +22,7 @@ const MAP_MAX_TOKENS = 8000;
 
 export const semanticSearchTool: ToolDefinition = defineTool({
   name: "semantic_search",
+  workspace: { name: 'find', adapter: 'find', batch: 'input' },
   description:
     "Find code by MEANING or by name in one call — returns whole functions/classes (path, line range, symbol, snippet) ranked by identifier-aware keyword match (resolveMembership matches \"membership\") plus local embeddings. Use it for questions phrased in words — \"where is X handled\", \"how does Y work\", \"what validates Z\" — where search_code needs an exact substring you do not know yet. Then read_file only the hit you will edit, at its line range. For exact strings, usages and config values use search_code; for a known symbol's definition use find_symbol.",
   parameters: {
@@ -71,6 +72,7 @@ export const semanticSearchTool: ToolDefinition = defineTool({
 
 export const repoMapTool: ToolDefinition = defineTool({
   name: "repo_map",
+  workspace: { name: 'map', adapter: 'map', batch: 'auto' },
   description:
     "The repository's SHAPE in one call: files ordered by how much the rest of the code depends on them, each with its most-referenced definitions as `line: signature`. For unfamiliar projects, request it alongside independent searches. It can omit files without definitions. Pass `focus` (paths you are working in) to rank that area first.",
   parameters: {

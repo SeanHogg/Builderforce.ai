@@ -128,7 +128,16 @@ export type ToolControl =
  * One tool: schema + capability requirements + handler. `args` is the parsed JSON
  * arguments from the model's tool call (validated against the schema by the loop).
  */
+export interface WorkspaceExposure {
+  /** Protocol name without the workspace namespace. Defaults to the runtime name. */
+  name?: string;
+  /** An explicit opt-in. Only read tools can run in the aggregate command. */
+  batch?: 'auto' | 'input';
+  adapter?: 'map' | 'find' | 'size' | 'efficiency' | 'analyze';
+}
+
 export interface ToolDefinition {
+  readonly workspace?: WorkspaceExposure;
   readonly name: string;
   readonly schema: ToolSchema;
   /** Capabilities the surface MUST advertise for this tool to be offered. Empty =
@@ -150,10 +159,12 @@ export function defineTool(def: {
   description: string;
   parameters: ToolSchema["function"]["parameters"];
   requires?: readonly Capability[];
+  workspace?: WorkspaceExposure;
   execute: ToolDefinition["execute"];
 }): ToolDefinition {
   return {
     name: def.name,
+    ...(def.workspace ? { workspace: def.workspace } : {}),
     requires: def.requires ?? [],
     schema: {
       type: "function",

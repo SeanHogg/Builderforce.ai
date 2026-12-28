@@ -12,6 +12,7 @@
     "types": ["node"],
     "resolveJsonModule": true,
     "paths": {
+      "@builderforce/learned-routing": ["../learned-routing/src/index.ts"],
       "@builderforce/agent-tools": ["./src/index.ts"],
       "@seanhogg/builderforce-mcp": ["../builderforce-mcp/src/index.ts"],
       "@seanhogg/builderforce-mcp/server": ["../builderforce-mcp/src/server.ts"],

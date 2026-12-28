@@ -1,20 +1,15 @@
 export { createBrowserMcpTools, type BrowserMcpHost } from './browser.js';
 import {
   analyzeCodebaseTool,
-  analyzeRunDeltaTool,
-  scanTool,
-  analyzeCpuProfileTool,
-  codeDossierTool,
-  fileOutlineTool,
-  findSymbolTool,
-  repoMapTool,
+  CORE_TOOLS, analyzeRunEfficiencyTool, toolSideEffect,
   savedCodeAnalysisSummary,
-  searchCodeTool,
   semanticSearchTool,
   type CapabilityProvider,
   type RepoSemanticCapability,
   type ToolDefinition,
 } from "../index.js";
+import { architecture, duplicates, pathFilter, guardSchema, runGuards, tracePort, workspaceSize } from './analysis.js';
+import { batchSchema, runWorkspaceBatch } from './batch.js';
 import type { WatchPort } from "../watch-port.js";
 import {
   desktopCompressAvailable,
@@ -24,7 +19,7 @@ import { extractCodeRefs } from "@builderforce/code/graph";
 import { searchWorkspaceCodeIndex, type EmbedderPort } from "../node-code-index/index.js";
 import { advertiseName, normalizeInputSchema, type McpToolEntry, type ToolEffect } from "@seanhogg/builderforce-mcp";
 import { createMcpServer } from "@seanhogg/builderforce-mcp/server";
-import { workspaceRepoMap } from "./repoMap.js";
+import { workspaceGraph, workspaceRepoMap } from "./repoMap.js";
 import {
   SESSION_DELTA_DESCRIPTION, SESSION_DELTA_SCHEMA, validateSessionDeltaArgs, type SessionDeltaHost,
 } from "./sessionDelta.js";
@@ -43,6 +38,7 @@ interface Workspace {
 type ResolveWorkspace = (root?: string) => Workspace | Promise<Workspace>;
 
 export interface WorkspaceMcpTool extends McpToolEntry {
+  batch?: 'auto' | 'input';
   legacyName?: string;
   available?(): Promise<boolean>;
   approveWrite?(args: Record<string, unknown>): boolean | Promise<boolean>;
@@ -89,6 +85,8 @@ function scopedTool(
 }
 
 interface WorkspaceMcpOptions {
+  /** Supply the host's stable grants to omit unsupported tools at discovery time. */
+  capabilities?: CapabilityProvider['capabilities'];
   requireRoot?: boolean;
   grammar?: () => { wasmDir?: string };
   embedder?: () => Promise<EmbedderPort | undefined>;
@@ -222,7 +220,7 @@ function checkedWorkspaceTool(tool: ToolDefinition, name = tool.name): Workspace
   return async (workspace, args) => {
     const missing = tool.requires.filter((capability) => !workspace.caps.capabilities.has(capability));
     if (missing.length > 0) {
-      return { ok: false, error: `${name} is not available in this workspace (missing capability: ${missing.join(", ")})` };
+      return { ok: false, status: "unavailable", error: `${name} is not available in this workspace (missing capability: ${missing.join(", ")})` };
     }
     if (tool !== analyzeCodebaseTool) return run(workspace, args);
     const data = await run(workspace, args) as { snapshot?: Parameters<typeof savedCodeAnalysisSummary>[0] };
@@ -233,45 +231,63 @@ function checkedWorkspaceTool(tool: ToolDefinition, name = tool.name): Workspace
 /** `analyze` spawns processes and writes `.builderforce/code-analysis`: it is a write, approved by the host's opt-in. */
 const ANALYZE_ACCESS = { effect: "write", approveWrite: () => true } as const;
 
-export function createWorkspaceMcpTools(resolve: ResolveWorkspace, options: WorkspaceMcpOptions = {}): readonly WorkspaceMcpTool[] {
-  const fromTool = (name: string, tool: ToolDefinition, run = fromDefinition(tool)) => {
+/** The runtime registry is the source of workspace eligibility. Unmarked tools stay private. */
+function workspaceRows(resolve: ResolveWorkspace, options: WorkspaceMcpOptions): WorkspaceMcpTool[] {
+  const rows: WorkspaceMcpTool[] = [];
+  for (const tool of [...CORE_TOOLS, analyzeRunEfficiencyTool]) {
+    const exposure = tool.workspace;
+    if (!exposure) continue;
     const { description, parameters } = tool.schema.function;
-    return scopedTool(name, description, parameters, resolve, run);
-  };
-  const tools = [
-    fromTool("search", searchCodeTool),
-    fromTool("symbol", findSymbolTool),
-    fromTool("outline", fileOutlineTool),
-    // Who/what/where/when/why/how of a scope: the shared `code_dossier` tool over the host's `knowledge.dossier` capability.
-    fromTool("dossier", codeDossierTool),
-    fromTool("map", repoMapTool, workspaceRepoMap),
-    fromTool(analyzeCpuProfileTool.name, analyzeCpuProfileTool, checkedWorkspaceTool(analyzeCpuProfileTool)),
-    fromTool(scanTool.name, scanTool, checkedWorkspaceTool(scanTool)),
-    fromTool(analyzeRunDeltaTool.name, analyzeRunDeltaTool, checkedWorkspaceTool(analyzeRunDeltaTool)),
-    ...(options.analyzeCodebase
-      ? [scopedTool("analyze", analyzeCodebaseTool.schema.function.description, analyzeCodebaseTool.schema.function.parameters,
-        resolve, checkedWorkspaceTool(analyzeCodebaseTool, "analyze"), ANALYZE_ACCESS)]
-      : []),
+    const name = exposure.name ?? tool.name;
+    const required = exposure.adapter && exposure.adapter !== 'analyze' ? ['repo.read' as const] : tool.requires;
+    if (options.capabilities && required.some(cap => !options.capabilities!.has(cap))) continue;
+    if (tool === analyzeCodebaseTool) {
+      if (options.analyzeCodebase) rows.push(scopedTool(name, description, parameters, resolve,
+        checkedWorkspaceTool(tool, name), ANALYZE_ACCESS));
+      continue;
+    }
+    if (toolSideEffect(tool.name) !== 'read') throw new Error('Unapproved workspace tool: ' + tool.name);
+    let run: WorkspaceHandler;
+    switch (exposure.adapter) {
+      case 'map': run = workspaceRepoMap; break;
+      case 'size': run = workspaceSize; break;
+      case 'find': run = (workspace, args) => findWorkspaceCode(workspace, args, options); break;
+      case 'efficiency':
+        run = async ({ root, caps }, args) => (await tool.execute(args, {
+          workspaceRoot: root, caps, runEfficiency: tracePort,
+        })).data;
+        break;
+      default: run = checkedWorkspaceTool(tool);
+    }
+    rows.push({ ...scopedTool(name, description, parameters, resolve, run), batch: exposure.batch });
+  }
+  return [
+    ...rows,
+    { ...scopedTool("graph", "Query incoming and outgoing reference edges for a workspace file.", {
+      type: "object", properties: { path: { type: "string" } }, required: ["path"],
+    }, resolve, workspaceGraph), batch: "input" },
+    { ...scopedTool("architecture", "Find circular imports, partition violations and god modules.", pathFilter, resolve, architecture), batch: "auto" },
+    { ...scopedTool("duplicates", "Detect duplicate implementations in a bounded source snapshot.", pathFilter, resolve, duplicates), batch: "auto" },
+    { ...scopedTool("run_guards", "Replay recorded tool results through progress guards without executing the calls.", guardSchema, resolve, runGuards), batch: "input" },
     ...(options.sessionDelta
       ? [scopedTool("session_delta", SESSION_DELTA_DESCRIPTION, SESSION_DELTA_SCHEMA, resolve,
         (workspace, args) => options.sessionDelta!(workspace.root, validateSessionDeltaArgs(args)))]
       : []),
-    scopedTool("references", "Verify paths and definitions named in prose against the workspace.", {
+    { ...scopedTool("references", "Verify paths and definitions named in prose against the workspace.", {
       type: "object",
       properties: { texts: { type: "array", maxItems: 50, items: { type: "string", maxLength: 10_000 } } },
       required: ["texts"],
-    }, resolve, checkWorkspaceReferences),
-    scopedTool("git_history", "Show recent git commits for the workspace or a path in it.", {
+    }, resolve, checkWorkspaceReferences), batch: "input" },
+    { ...scopedTool("git_history", "Show recent git commits for the workspace or a path in it.", {
       type: "object",
       properties: {
         path: { type: "string", description: "Workspace-relative path to inspect" },
         author: { type: "string", description: "Git author filter" },
         limit: { type: "number", description: "Maximum commits to return (default 20, maximum 50)" },
       },
-    }, resolve, workspaceGitHistory),
-    scopedTool("find", "Find code definitions and surrounding source by name or intent. Uses a local code index with keyword ranking and embeddings when a local embedder is ready.",
-      semanticSearchTool.schema.function.parameters, resolve, (workspace, args) => findWorkspaceCode(workspace, args, options)),
+    }, resolve, workspaceGitHistory), batch: "auto" },
     {
+      batch: "input",
       ...scopedTool("compress", "Compress prose with the optional workspace compressor. Code remains verbatim.", {
         type: "object",
         properties: {
@@ -284,6 +300,12 @@ export function createWorkspaceMcpTools(resolve: ResolveWorkspace, options: Work
       available: desktopCompressAvailable,
     },
   ];
+}
+
+export function createWorkspaceMcpTools(resolve: ResolveWorkspace, options: WorkspaceMcpOptions = {}): readonly WorkspaceMcpTool[] {
+  const tools = workspaceRows(resolve, options);
+  tools.push(scopedTool("run_all", "Run eligible read-only tools once and report skipped inputs, unavailable capabilities and failures. Never executes writes or browser calls.",
+    batchSchema(tools), resolve, (workspace, args) => runWorkspaceBatch(workspaceRows(() => workspace, options), args)));
   return options.requireRoot ? tools.map((tool) => ({
     ...tool,
     inputSchema: { ...tool.inputSchema, required: ["projectRoot", ...(tool.inputSchema.required ?? [])] },

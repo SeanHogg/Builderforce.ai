@@ -15,7 +15,7 @@ import { ErrorCode, mcpRejection, safeToolError } from "@seanhogg/builderforce-m
 import { serveStatelessMcp } from "@seanhogg/builderforce-mcp/server";
 import { onPremRootId } from "../agents/knowledge/index/onPremRootId.js";
 import { onPremEmbedder } from "../agents/knowledge/index/onPremEmbedder.js";
-import { buildNodeCapabilityProvider } from "../agents/node-capability-provider.js";
+import { buildNodeCapabilityProvider, NODE_SURFACE_CAPS } from "../agents/node-capability-provider.js";
 import { onPremTreeSitterDir } from "../agents/on-prem-symbol-index.js";
 import { agentFleetTool } from "../builderforce/tools/agent-fleet-tool.js";
 import { codebaseSearchTool } from "../builderforce/tools/codebase-search-tool.js";
@@ -81,6 +81,7 @@ const WORKSPACE_TOOLS = createWorkspaceMcpTools((projectRoot) => {
   const root = resolve(projectRoot);
   return { root, caps: buildNodeCapabilityProvider({ workspaceRoot: root }) };
 }, {
+  capabilities: NODE_SURFACE_CAPS,
   requireRoot: true,
   embedder: onPremEmbedder,
   grammar: () => {

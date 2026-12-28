@@ -52,6 +52,8 @@ const { values } = parseArgs({
     profile: { type: 'string', default: 'pr-diff' },
     'max-bytes': { type: 'string' },
     only: { type: 'string', default: 'run-delta,code-shield' },
+    'agent-tools': { type: 'boolean', default: false },
+    inputs: { type: 'string' },
     all: { type: 'boolean', default: false },
     jobs: { type: 'string', default: '6' },
     top: { type: 'string' },
@@ -68,6 +70,11 @@ const baseline = values.baseline && resolve(process.env.SCAN_CWD, values.baselin
 if (values.update && !baseline) throw new Error('--update requires --baseline <path>');
 
 if (values.all && values.top) throw new Error('--all and --top are mutually exclusive');
+if (values.inputs && !values['agent-tools']) throw new Error('--inputs requires --agent-tools');
+if (values['agent-tools'] && (values.only !== 'run-delta,code-shield' || values.top || values.update))
+  throw new Error('Agent Tools requires both analyzers and a complete workspace. Use --root to select a workspace.');
+const suite = values['agent-tools'] ? await import('../packages/agent-tools/src/workspace-mcp/cli.ts') : undefined;
+const inputs = values.inputs ? JSON.parse(readFileSync(resolve(process.env.SCAN_CWD, values.inputs), 'utf8')) : {};
 mkdirSync(OUT, { recursive: true });
 
 const findings = [];
@@ -133,4 +140,6 @@ if (key && analyzerStatus.every(a => a.status === 'ok')) recordReports(OUT, key)
 
 console.log(`scan-codebase: ${texts.size} files, ${findings.length} findings in ${seconds}s -> ${OUT}`);
 for (const a of analyzerStatus) console.log(`  ${a.analyzer}: ${a.status} (${a.detail})`);
-process.exit(scanExit({ analyzerStatus, findings }, { baseline, update: values.update }));
+const exit = scanExit({ analyzerStatus, findings }, { baseline, update: values.update });
+const batch = await suite?.runAll(ROOT, OUT, inputs, { findings, analyzerStatus, texts });
+process.exit(exit || (batch && !batch.ok ? 1 : 0));

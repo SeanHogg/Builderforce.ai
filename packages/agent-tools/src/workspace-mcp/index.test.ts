@@ -27,7 +27,11 @@ function fakeResolve() {
   return { resolve, caps };
 }
 
-const BASE_NAMES = ['search', 'symbol', 'outline', 'dossier', 'map', 'analyze_cpu_profile', 'scan', 'analyze_run_delta', 'references', 'git_history', 'find', 'compress'];
+const BASE_NAMES = [
+  'list_files', 'search', 'read_file', 'symbol', 'outline', 'find', 'map', 'dossier',
+  'analyze_run_delta', 'scan', 'analyze_cpu_profile', 'measure_code_size', 'evaluate_improvement',
+  'analyze_run_efficiency', 'graph', 'architecture', 'duplicates', 'run_guards', 'references', 'git_history', 'compress', 'run_all',
+];
 const advertised = (names: string[]) => names.map((n) => `workspace__${n}`);
 const names = (tools: readonly WorkspaceMcpTool[]) => tools.map((t) => t.name);
 

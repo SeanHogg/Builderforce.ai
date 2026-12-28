@@ -110,6 +110,7 @@ export async function scanWorkspace(args: Record<string, unknown>, repo: ScanSou
 
 export const scanTool = defineTool({
   name: 'scan', requires: ['repo.read'],
+  workspace: { batch: 'auto' },
   description: 'Read-only deterministic workspace scan. Filter by exact rule IDs and relative file or directory paths. Repo includes product checks. Narrow paths when results are truncated. Use analyze_run_delta for before/after comparisons.',
   parameters: { type: 'object', properties: { scope: { type: 'string', enum: ['repo', 'product'] }, rules: list, paths: list } },
   execute: (args, ctx) => scanWorkspace(args, ctx.caps.repoRead, ctx.signal),

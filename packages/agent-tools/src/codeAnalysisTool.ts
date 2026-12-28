@@ -50,6 +50,7 @@ export function createAnalyzeCodebaseTool(options: AnalyzeCodebaseOptions = {}):
   const timeoutMs = options.analyzerTimeoutMs ?? ANALYZER_TIMEOUT_MS;
   return defineTool({
     name: 'analyze_codebase',
+    workspace: { name: 'analyze', adapter: 'analyze' },
     description: 'Measure JS/TS import edges and cycles (runtime and type-only, apart) and layer-rule violations with the built-in import graph, duplicate code with jscpd, and unused-file/export/dependency candidates with Knip. Runs the analyzers bundled with the host when it ships them; jscpd and Knip otherwise download their pinned packages through npm cache on first use, and the import graph (built in, no npm form) is not_measured where the host does not bundle it. An analyzer that cannot start is reported not_measured, never as zero findings. Writes per-scan artifacts under .builderforce/code-analysis. The audit host saves the full snapshot for the visualizer; cloud images return a bounded summary after upload. Report findings normally after this tool. Preserve failed-tool coverage; do not claim missing results are clean.',
     parameters: { type: 'object', properties: { path: { type: 'string', description: 'Relative project/package directory; use a smaller package for large monorepos. Defaults to repository root.' } } },
     requires: ['shell', 'repo.read'],

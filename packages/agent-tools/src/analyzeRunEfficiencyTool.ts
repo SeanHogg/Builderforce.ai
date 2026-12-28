@@ -29,6 +29,7 @@ const amount = { type: "number", minimum: 0 };
 
 export const analyzeRunEfficiencyTool = defineTool({
   name: "analyze_run_efficiency",
+  workspace: { adapter: 'efficiency', batch: 'input' },
   description: "Use performance for deterministic scaling probes or resource budgets, separately from trace analysis. Check a run's workflow trace for wasted orchestration work: stages or operations repeated more often than their declared scope allows (per run, invocation, step, turn or tool call), operations the workflow registry does not declare, and telemetry write amplification. Deterministic and read-only. Omit `trace` to analyze this run's own spans so far. A rule whose evidence is missing reports unmeasured, never a pass.",
   requires: ["static-check"],
   parameters: {

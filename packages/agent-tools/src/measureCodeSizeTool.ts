@@ -28,6 +28,7 @@ export function codeSizePortOf(ctx: Pick<ToolContext, 'caps' | 'signal'>): CodeS
 
 export const measureCodeSizeTool = defineTool({
   name: 'measure_code_size',
+  workspace: { adapter: 'size', batch: 'auto' },
   description: 'Measure the size of the code deterministically (no model call): production code lines (non-blank, non-comment), test code lines, files over 400 lines (god files), the largest files and a per top-folder breakdown, over the git-tracked files in a scope. Use it to show a before/after reduction. Returns { summary, commit, scope, truncated, skipped }.',
   parameters: {
     type: 'object',
