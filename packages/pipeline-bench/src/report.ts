@@ -33,10 +33,20 @@ export interface WasteCounters {
   guardBlocks: number;
 }
 
+interface TimedDispatch { step: number; tool: string; ms: number }
+
 export interface CellReport {
   promptId: string;
   surface: string;
   repeats: number;
+  /** In input order. Pair a slow repeat with its actual dispatch steps without recording arguments or content. */
+  repeatTimings?: Array<{
+    endToEndMs: number;
+    firstTokenMs?: number;
+    firstTokenSource?: FirstTokenSource;
+    modelTurns: number;
+    dispatches: TimedDispatch[];
+  }>;
   stages: StageSample[];
   /** Milliseconds per observed call across repeats. Unlabelled spans only contribute to stage totals. */
   dispatchByTool?: Array<Distribution & { tool: string; calls: number; totalMs: number }>;
@@ -130,10 +140,15 @@ export function stageSamples(runs: readonly BenchRun[]): StageSample[] {
 }
 
 export function dispatchByTool(runs: readonly BenchRun[]) {
+  return summarizeDispatch(runs);
+}
+
+function summarizeDispatch(runs: readonly BenchRun[], timings?: CellReport["repeatTimings"]) {
   const samples = new Map<string, number[]>();
-  for (const run of runs) for (const m of run.workflow) {
+  for (const [i, run] of runs.entries()) for (const m of run.workflow) {
     if (m.stage !== "dispatch" || m.operation || m.status === "running" || !m.tool
       || m.durationMs === undefined || !Number.isFinite(m.durationMs) || m.durationMs < 0) continue;
+    timings?.[i]?.dispatches.push({ step: m.step, tool: m.tool, ms: m.durationMs });
     const values = samples.get(m.tool);
     if (values) values.push(m.durationMs);
     else samples.set(m.tool, [m.durationMs]);
@@ -198,6 +213,10 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
   const runs = records.map((r) => r.run);
   const first = runs[0]!;
   const turns = runs.map((r) => totalTurns(r.modelTurns));
+  const repeatTimings = runs.map(({ endToEndMs, firstTokenMs, firstTokenSource }, i) => ({
+    endToEndMs, firstTokenMs, firstTokenSource, modelTurns: turns[i]!,
+    dispatches: [] as TimedDispatch[],
+  }));
   const clocks = firstTokenClocks(runs);
   // The verified reply's decision carries the turn it saved (`verified_reply`); a trace recorded before it was named reads `close_out`.
   const saved = runs.map(run => orderedSpans(run.workflow.filter(m => m.status === "completed" && isDeterministicFinishSpan(m.operation)))
@@ -217,7 +236,8 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
     surface: first.surface,
     repeats: runs.length,
     stages: stageSamples(runs),
-    dispatchByTool: dispatchByTool(runs),
+    repeatTimings,
+    dispatchByTool: summarizeDispatch(runs, repeatTimings),
     ...(records.length > 1 ? { repeatChecks: compareRepeats(records) } : {}),
     ...catalogCache(runs),
     endToEndMs: dist(runs.map((r) => r.endToEndMs)),
