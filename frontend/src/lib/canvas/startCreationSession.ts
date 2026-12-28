@@ -25,10 +25,12 @@
  * URL (and which lens) that id opens at.
  */
 import { createLocalCreationSession } from '@/lib/pendingWork';
+import type { ChatMode } from '@/lib/brain';
 import { startGuestCreationSession, type GuestPromptSurface } from '@/lib/guestPromptCapture';
 
 export interface StartCreationSessionInput {
   prompt: string;
+  mode?: ChatMode;
   /** Signed in at all. Without a workspace that still means NOT a guest lead. */
   isAuthenticated: boolean;
   /** In a workspace — with `isAuthenticated`, the board is created in it and synced. */
@@ -43,8 +45,9 @@ export interface StartedCreationSession {
   persistence: 'local' | 'server';
 }
 
-export async function startCreationSession({ prompt, isAuthenticated, hasTenant, surface }: StartCreationSessionInput): Promise<StartedCreationSession> {
+export async function startCreationSession({ prompt, mode, isAuthenticated, hasTenant, surface }: StartCreationSessionInput): Promise<StartedCreationSession> {
   const initialPrompt = prompt.trim();
-  if (!isAuthenticated) return { sessionId: startGuestCreationSession(initialPrompt, { surface }), persistence: 'local' };
-  return { sessionId: createLocalCreationSession(initialPrompt), persistence: hasTenant ? 'server' : 'local' };
+  if (!isAuthenticated) return { sessionId: startGuestCreationSession(initialPrompt, { surface, ...(mode ? { mode } : {}) }), persistence: 'local' };
+  const sessionId = mode ? createLocalCreationSession(initialPrompt, mode) : createLocalCreationSession(initialPrompt);
+  return { sessionId, persistence: hasTenant ? 'server' : 'local' };
 }

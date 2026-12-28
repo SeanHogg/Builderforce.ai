@@ -17,7 +17,7 @@ import styles from './CanvasLibraryHome.module.css';
  */
 export function CanvasLibraryHero() {
   const t = useTranslations('canvasLibrary.home');
-  const { start, busy, error } = useStartCanvasSession(t('startFailed'));
+  const { start, busy, error, composer } = useStartCanvasSession(t('startFailed'));
   const [prompt, setPrompt] = useState('');
   const router = useRouter();
   // Starting points from `+`, inside the box — the same as every other prompt. A prompt
@@ -38,6 +38,7 @@ export function CanvasLibraryHero() {
       {/* THE one composer every prompt uses — not a page-local textarea and button. */}
       <div className={styles.composer}>
         <ChatInput
+          {...composer}
           value={prompt}
           onChange={setPrompt}
           onSubmit={() => start(prompt)}
@@ -45,7 +46,6 @@ export function CanvasLibraryHero() {
           ariaLabel={t('promptLabel')}
           submitLabel={t('submit')}
           disabled={busy}
-          rows={3}
           showVoice
           starters={starters}
           // Fixed next steps, the same chips every prompt shows — a chip seeds the box.

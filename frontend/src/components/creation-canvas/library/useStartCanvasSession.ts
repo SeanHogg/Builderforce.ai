@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useOptionalAuth } from '@/lib/AuthContext';
 import { useViewerSession } from '@/lib/viewerSession';
+import { useGuestComposer } from '@/lib/brain/hooks/useGuestComposer';
 import { faultMessage } from '@/lib/apiClient';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
 import { usePlanLimitWall } from '@/components/usePlanLimitWall';
@@ -17,6 +18,10 @@ export function useStartCanvasSession(failedMessage: string) {
   // person-level web session (`isAuthenticated`) exists only where the provider does.
   const { ready: authReady, hasTenant } = useViewerSession();
   const isAuthenticated = useOptionalAuth()?.isAuthenticated ?? false;
+  const firstTurn = useGuestComposer();
+  const composer = isAuthenticated
+    ? { ...firstTurn, signedIn: true, account: { projectId: null } }
+    : firstTurn;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { report: reportPlanLimit } = usePlanLimitWall();
@@ -25,14 +30,14 @@ export function useStartCanvasSession(failedMessage: string) {
 
   const run = useCallback(async (prompt: string) => {
     try {
-      const { sessionId } = await startCreationSession({ prompt, isAuthenticated, hasTenant, surface: 'canvas' });
+      const { sessionId } = await startCreationSession({ prompt, mode: composer.chatMode, isAuthenticated, hasTenant, surface: 'canvas' });
       // A fresh board made offline has no server page yet: the device shell opens it from the replica.
       router.push(canvasBoardHref(sessionId, isBrowserOnline(), new URLSearchParams({ surface: 'app', starter: 'designer' })));
     } catch (cause) {
       if (!reportPlanLimit(cause)) setError(faultMessage(cause, failedMessage));
       setBusy(false);
     }
-  }, [reportPlanLimit, failedMessage, hasTenant, isAuthenticated, router]);
+  }, [reportPlanLimit, failedMessage, hasTenant, isAuthenticated, router, composer.chatMode]);
 
   const start = useCallback((prompt: string) => {
     setBusy(true);
@@ -48,5 +53,5 @@ export function useStartCanvasSession(failedMessage: string) {
     void run(queued);
   }, [authReady, run]);
 
-  return { start, busy, error };
+  return { start, busy, error, composer };
 }

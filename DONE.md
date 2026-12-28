@@ -1,3 +1,7 @@
+## 2026-12-28  Shared first prompt on /create
+
+The canvas library uses the landing composer controls and default input height. Chat or Work follows the first prompt into the new guest or workspace board. Existing callers without a mode retain their defaults.
+
 ## 2026-12-28  Keep the VS Code host responsive during /scan in 2026.11.348
 
 The agent-tools scanner accepts a worker for the prepared, filtered files. The editor uses its Run Delta worker to build the snapshot and execute the rules. File access stays in the provider, the worker sends bounded results and cancellation stops the worker. Cached extract reads share the write yield budget. The performance ceilings are unchanged.
