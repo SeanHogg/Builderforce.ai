@@ -66,6 +66,7 @@ const ClientEvalBody = z.object({
     artifactDigest: zNonEmptyString,
   }),
   transcriptDigest: zNonEmptyString,
+  optimization: z.unknown().optional(),
   rowScores: z.array(z.number()).max(10_000).optional(),
   timing: z.object({ loadMs: zMs, latencyP50Ms: zMs, latencyP95Ms: zMs, tokensPerSec: zMs }).optional(),
 });
@@ -99,7 +100,7 @@ function badFormArtifactId(form: FormData): string | null {
 
 function registerFailure(c: Context<HonoEnv>, result: Extract<RegisterArtifactResult, { ok: false }>) {
   if (result.code === 'register_failed') throw new InternalError('The model could not be registered');
-  const status = result.code === 'name_required' ? 400 : 404;
+  const status = result.code === 'optimization_veto' ? 409 : result.code === 'name_required' ? 400 : 404;
   return c.json({ error: result.reason, code: result.code }, status);
 }
 
@@ -125,6 +126,7 @@ export function createModelArtifactRoutes(db: Db): Hono<HonoEnv> {
       const jobDeps = storeJobArtifactDeps(c.env as Env, db);
       if (!jobDeps) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
       const stored = await storeJobArtifact(jobDeps, {
+        ...(c.req.header('X-BuilderForce-Optimization') === '1' ? { optimization: true } : {}),
         tenantId, jobId, format, files, architecture: formText(form, 'architecture'), license: formText(form, 'license'),
       });
       if (!stored.ok) {
@@ -257,6 +259,7 @@ export function createModelArtifactRoutes(db: Db): Hono<HonoEnv> {
       datasetId: body.datasetId,
       summary: { ...body.summary, suite: 'held-out' },
       transcriptDigest: body.transcriptDigest,
+      ...(body.optimization !== undefined ? { optimization: body.optimization } : {}),
       ...(body.rowScores ? { rowScores: body.rowScores } : {}),
       ...(body.timing ? { timing: body.timing } : {}),
     });

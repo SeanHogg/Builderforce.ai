@@ -32,6 +32,7 @@ describe("buildNodeCapabilityProvider", () => {
       "repo.search",
       "repo.symbols",
       "repo.write",
+      "source.compare",
     ]);
     // The file-only subset is still exported (and is a strict subset of the full set).
     for (const cap of NODE_FILE_SURFACE_CAPS) expect(provider.capabilities.has(cap)).toBe(true);

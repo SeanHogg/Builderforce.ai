@@ -3,13 +3,13 @@
  * a dataset by an engine — the `EvalSummary` columns. Implemented in
  * `infrastructure/modelArtifacts/modelEvalDbRepository.ts`. Types, plus the batched read's key.
  */
-import type { EngineId, EvalMetrics, EvalSource } from '@builderforce/model-artifact';
+import type { EngineId, EvalMetrics, EvalSource, OptimizationVerdict } from '@builderforce/model-artifact';
 
 /**
  * The stored metrics: the summary metrics plus the per-row ROUGE-L scores the promotion gate
  * compares two artifacts on (a two-sample test needs the samples, not only their mean).
  */
-export type StoredEvalMetrics = EvalMetrics & { rowScores?: number[] };
+export type StoredEvalMetrics = EvalMetrics & { rowScores?: number[]; optimizationVerdict?: OptimizationVerdict };
 
 export interface ModelEvalRecord {
   id: string;
@@ -36,7 +36,7 @@ export interface ModelEvalRecord {
  * An eval as a page of verdicts reads it: without the per-row samples. Its own type, so it cannot
  * stand in for an arm of the two-sample comparison (`decidePromotion`), which would then judge no rows.
  */
-export type EvalVerdictRecord = Omit<ModelEvalRecord, 'metrics'> & { metrics: EvalMetrics };
+export type EvalVerdictRecord = Omit<ModelEvalRecord, 'metrics'> & { metrics: Omit<StoredEvalMetrics, 'rowScores'> };
 
 export type NewModelEvalRecord = Omit<ModelEvalRecord, 'id' | 'createdAt' | 'source'> & { source: EvalSource };
 

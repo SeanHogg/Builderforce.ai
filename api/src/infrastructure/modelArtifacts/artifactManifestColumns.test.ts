@@ -25,6 +25,14 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('artifact manifest ⇄ columns (3NF)', () => {
+  it('round-trips the comparison requirement without duplicating job or dataset columns', () => {
+    const manifest = storedManifestOf({ files: [], provenance: { jobId: 'job-1', optimization: true } });
+    expect(manifest).toEqual({ files: [], optimization: true });
+    expect(manifestFromColumns(row({ manifest }) as never).provenance).toEqual({
+      jobId: 'job-1', datasetDigest: 'dd', optimization: true,
+    });
+  });
+
   it('regression: the stored jsonb holds only the file list', () => {
     const files = [{ path: 'm.gguf', sha256: 'aa', bytes: 1 }];
     expect(storedManifestOf({ id: 'x', tenantId: 1, format: 'gguf', architecture: 'qwen3', files, license: 'mit', provenance: { jobId: 'j' } } as never))

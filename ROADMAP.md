@@ -959,9 +959,9 @@ The December 24 artifact work in `311c6774e` changed the training and serving pa
 - `OWN-G003` **Verify · 2–5d** `evaluateArtifact.ts` and `promotionGate.ts` separate held-out scoring from the optional model judge. Verify that publish rejects a failing artifact.
 - `OWN-G004` **Partial · 2–5d** The bfi engine loads adapters through `load_host.rs` and `load_gpu.rs`. Confirm the selected workforce artifact reaches the loader end to end.
 - `OWN-G005` **Verify · 2–5d** `tenantCatalog.ts` and `tenantRoutingCatalog.ts` support tenant rows. Demonstrate one device turn with the published model and its fallback.
-- `OWN-G007` **Verify · 2–5d** `projectTypes.ts` provides Model Studio starters. Test the packaged webview worker and web handoff, including local panel edits.
+- `OWN-G007` **Verify · 2–5d** `projectTypes.ts` provides Model Studio starters. Test the packaged webview worker and web handoff, including local panel edits. Confirm the optimization flow against a real project with a private notebook token and a reversible model registration.
 - `OWN-G008` **Verify · ≤1d** The old command is absent. `teachRowsSource.ts` supplies recordings to Model Studio. Check helper availability and publish on each supported OS.
-- `OWN-G009` **Partial · 2–5d** `useBehaviorTrainingRun.ts` covers CPT and `buildTrainingNotebook.ts` provides export. Validate hardware-fit guidance and run an exported notebook.
+- `OWN-G009` **Partial · 2–5d** `useBehaviorTrainingRun.ts` covers CPT and `buildTrainingNotebook.ts` provides export. Validate hardware-fit guidance. A Qwen3 0.6B notebook ran with synthetic workspace responses. Collect fresh incident-separated cases for a release decision, verify source-to-GGUF provenance and repeat the deployed comparison on a second architecture.
 - `OWN-G010` **Verify · ≤1d** Cloud, editor and on-prem recall are wired through `cloudRecall.ts`, `runSetup.ts` and `onPremRecall.ts`. Capture a populated pack per host.
 - `OWN-G011` **Verify · ≤1d** `onPremAdapter.ts` uses `onPremLocalFirstTransport` with gateway fallback. Exercise local success and offline failure.
 - `OWN-G012` **Partial · 2–5d** Recheck the remaining worker deployment, references and documentation after the IDE route split in `311c6774e`. *Earlier report* — **Drift and dead code found in the review.**

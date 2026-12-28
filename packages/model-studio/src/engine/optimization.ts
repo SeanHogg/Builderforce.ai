@@ -1,8 +1,9 @@
+import { optimizationVerdict } from '@builderforce/model-artifact';
 import type { TrainingConfig, TrainingJob } from '../types';
 import { checkTarget } from './trainTargets';
 
 export const statusKeys = { failed: 'failure', cancelled: 'cancelled', completed: 'completed', pending: 'pending', running: 'running' } as const;
-export const phases = ['base', 'data', 'plan', 'run', 'compare'] as const;
+export const phases = ['base', 'data', 'plan', 'run', 'compare', 'decision'] as const;
 export type Phase = typeof phases[number];
 
 export const metrics = [
@@ -26,6 +27,7 @@ export interface OptimizationReport {
   evalRows: number;
   baseline: Measurements;
   candidate: Measurements;
+  evidence?: { retrieval: Measurements; knowledgeDigest: string; evalDigest: string; artifactId: string; artifactDigest: string };
 }
 
 export const reportLimit = 8192;
@@ -73,6 +75,15 @@ function matchesBase(value: Record<string, unknown>, job: TrainingJob): value is
     && pinnedBase(value.baseRepo, value.baseRevision) && job.base_model === value.baseRepo + '@' + value.baseRevision;
 }
 
+function pick(m: Measurements): Measurements {
+  const { rougeL, loadMs, peakBytes, latencyMs, tokensPerSec } = m;
+  return { rougeL, loadMs, peakBytes, latencyMs, tokensPerSec };
+}
+
+function digest(s: unknown): s is string {
+  return typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
+}
+
 /** Both trace data and imported files are untrusted. No executable content or promotion action. */
 export function readReport(text: string, job: TrainingJob): OptimizationReport | null {
   if (text.length > reportLimit || job.status !== 'completed' || !compatibleRun(job, job.project_id)) return null;
@@ -83,15 +94,23 @@ export function readReport(text: string, job: TrainingJob): OptimizationReport |
     || (value.memoryKind !== 'rss' && value.memoryKind !== 'cuda')
     || !positiveCount(value.trainRows) || !positiveCount(value.evalRows)
     || !measurements(value.baseline) || !measurements(value.candidate)) return null;
+  let evidence: OptimizationReport['evidence'];
+  if (['retrieval', 'knowledgeDigest', 'evalDigest', 'artifactId', 'artifactDigest'].some(k => Object.hasOwn(value, k))) {
+    const { retrieval, knowledgeDigest, evalDigest, artifactId, artifactDigest } = value;
+    if (!measurements(retrieval) || !digest(knowledgeDigest) || !digest(evalDigest)
+      || !digest(artifactDigest) || typeof artifactId !== 'string' || !artifactId || artifactId !== job.output_artifact_id) return null;
+    evidence = { retrieval: pick(retrieval), knowledgeDigest, evalDigest, artifactId, artifactDigest };
+  }
   return {
     version: 1, jobId: job.id, datasetId: value.datasetId, device: value.device, memoryKind: value.memoryKind,
     baseRepo: value.baseRepo, baseRevision: value.baseRevision, trainRows: value.trainRows, evalRows: value.evalRows,
-    baseline: value.baseline, candidate: value.candidate,
+    baseline: pick(value.baseline), candidate: pick(value.candidate), ...(evidence && { evidence }),
   };
 }
 
 /** A directional screen for further review. One observation cannot establish a speedup. */
-export function assessment({ baseline, candidate }: OptimizationReport) {
+export function assessment({ baseline, candidate, evidence, evalRows }: OptimizationReport) {
+  if (evidence) return optimizationVerdict({ baseline, candidate, retrieval: evidence.retrieval, evalRows });
   if (candidate.rougeL < baseline.rougeL) return 'qualityDrop';
   if (metrics.some(({ key, higher }) => higher ? candidate[key] < baseline[key] : candidate[key] > baseline[key])) return 'tradeoff';
   return metrics.some(({ key }) => baseline[key] !== candidate[key]) ? 'review' : 'unchanged';

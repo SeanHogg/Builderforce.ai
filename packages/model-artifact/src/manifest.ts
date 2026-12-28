@@ -36,6 +36,8 @@ export interface ArtifactProvenance {
   jobId?: string;
   datasetId?: string;
   datasetDigest?: string;
+  /** A comparison is required before this adapter can be promoted. */
+  optimization?: true;
 }
 
 export interface EvalMetrics {

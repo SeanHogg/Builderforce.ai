@@ -17,7 +17,7 @@ import { sha256HexBytes } from '../../domain/shared/hash';
 import type { OwnModelSpanSink } from './ownModelSpanSink';
 import type { TenantModelWriter } from './registerArtifact';
 import { evalPairKey, type EvalPair, type EvalVerdictRecord, type ModelEvalRecord, type ModelEvalRepository, type NewModelEvalRecord } from './modelEvalRepository';
-import { evalIsPromotable, evalSourceOf } from './promotionGate';
+import { evalIsPromotable, evalSourceOf, optimizationVeto } from './promotionGate';
 import type { TenantModelInput, TenantModelView } from '../llm/tenantModelService';
 
 // ── bytes ───────────────────────────────────────────────────────────────────
@@ -271,7 +271,11 @@ export class FakeModelEvals implements ModelEvalRepository {
     const format = this.formats.get(r.artifactId);
     return format ? evalIsPromotable(r, format) : evalSourceOf(r) === 'server';
   }
+  async hasOptimizationVeto(tenantId: number, artifactId: string): Promise<boolean> {
+    return this.rows.some(r => r.tenantId === tenantId && r.artifactId === artifactId && optimizationVeto(r.metrics));
+  }
   async latestFor(tenantId: number, artifactId: string, datasetId: string): Promise<ModelEvalRecord | null> {
+    if (await this.hasOptimizationVeto(tenantId, artifactId)) return null;
     return [...this.rows].reverse().find((r) => r.tenantId === tenantId && r.artifactId === artifactId && r.datasetId === datasetId && this.promotable(r)) ?? null;
   }
   /** As the SQL: the per-row samples are left out. */

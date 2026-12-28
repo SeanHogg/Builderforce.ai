@@ -12,7 +12,7 @@
 import { SERVER_EVAL_ENGINES, acceptsClientEval, type ArtifactFormat, type EvalSource } from '@builderforce/model-artifact';
 import { mean, stdev } from '../eval/driftMonitor';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import type { ModelEvalRecord, ModelEvalRepository } from './modelEvalRepository';
+import type { ModelEvalRecord, ModelEvalRepository, StoredEvalMetrics } from './modelEvalRepository';
 
 export interface VariantSummary {
   model: string;
@@ -151,14 +151,14 @@ export function evalSourceOf(e: Pick<ModelEvalRecord, 'source' | 'engine'>): Eva
  * client eval — a claim the server cannot check — counts only for a format no server engine
  * can evaluate, so a client can never out-vote the server on a format the server scores.
  */
-export function evalIsPromotable(e: Pick<ModelEvalRecord, 'source' | 'engine'>, format: ArtifactFormat): boolean {
-  return evalSourceOf(e) === 'server' || acceptsClientEval(format);
+export function evalIsPromotable(e: Pick<ModelEvalRecord, 'source' | 'engine'> & { metrics?: StoredEvalMetrics }, format: ArtifactFormat): boolean {
+  return !optimizationVeto(e.metrics) && (evalSourceOf(e) === 'server' || acceptsClientEval(format));
 }
 
 /** One arm of the two-sample comparison: its per-row samples are REQUIRED, so a verdict read without them is not one. */
 interface GateArm {
   scored: boolean;
-  metrics: { rowScores: number[] };
+  metrics: StoredEvalMetrics & { rowScores: number[] };
 }
 
 interface GateIds {
@@ -166,18 +166,27 @@ interface GateIds {
   incumbentArtifactId: string | null;
 }
 
-const armOf = (e: ModelEvalRecord | null): GateArm | null => (e ? { scored: e.scored, metrics: { rowScores: e.metrics.rowScores ?? [] } } : null);
+/** Even a first registration needs to clear a recorded optimization comparison. */
+export function optimizationVeto(metrics?: StoredEvalMetrics): boolean {
+  return metrics?.optimizationVerdict !== undefined && metrics.optimizationVerdict !== 'review';
+}
 
-/** The gate over already-loaded evals: {@link evaluatePromotion}'s decision, pure. With no incumbent only `scored` is read. */
-export function decidePromotion(candidate: Pick<GateArm, 'scored'> | null, incumbent: 'none', ids: GateIds, options?: PromotionGateOptions): PromotionDecision;
+type FirstArm = Pick<GateArm, 'scored'> & { metrics?: StoredEvalMetrics };
+
+const armOf = (e: ModelEvalRecord | null): GateArm | null =>
+  e ? { scored: e.scored, metrics: { ...e.metrics, rowScores: e.metrics.rowScores ?? [] } } : null;
+
+/** The gate over already-loaded evals: {@link evaluatePromotion}'s decision, pure. The optimization veto applies with or without an incumbent. */
+export function decidePromotion(candidate: FirstArm | null, incumbent: 'none', ids: GateIds, options?: PromotionGateOptions): PromotionDecision;
 export function decidePromotion(candidate: GateArm | null, incumbent: GateArm | null, ids: GateIds, options?: PromotionGateOptions): PromotionDecision;
 export function decidePromotion(
-  candidate: (Pick<GateArm, 'scored'> & Partial<GateArm>) | null,
+  candidate: FirstArm | GateArm | null,
   incumbent: GateArm | null | 'none',
   ids: GateIds,
   options?: PromotionGateOptions,
 ): PromotionDecision {
   if (!candidate || !candidate.scored) return { promote: false, reason: 'the candidate has no scored eval on this dataset' };
+  if (optimizationVeto(candidate.metrics)) return { promote: false, reason: 'the optimization comparison vetoed this artifact' };
   if (incumbent === 'none') return { promote: true, reason: 'no incumbent to beat: first registration' };
   if (!incumbent || !incumbent.scored) return { promote: false, reason: 'the incumbent has no scored eval on this dataset to compare against' };
   const cmp = compareVariants(

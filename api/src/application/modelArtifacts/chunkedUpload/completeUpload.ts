@@ -217,7 +217,10 @@ async function completeClaimed(
 
   let job: JobArtifactTarget | null = null;
   if (session.jobId) {
-    const resolved = await resolveJobArtifact(deps.jobArtifacts, { tenantId: session.tenantId, jobId: session.jobId, format: session.format });
+    const resolved = await resolveJobArtifact(deps.jobArtifacts, {
+      tenantId: session.tenantId, jobId: session.jobId, format: session.format,
+      optimization: session.files.some(file => file.optimization),
+    });
     if (!resolved.ok) return (await drop()) ? refused(resolved) : lost();
     job = resolved.target;
   }

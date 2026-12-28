@@ -213,6 +213,22 @@ describe('chunked upload — scope', () => {
     expect(h.sessions.rows.size).toBe(1);
   });
 
+  it('retains the comparison requirement fixed at init when an adapter upload completes', async () => {
+    const h = chunkedHarness();
+    h.jobs.seed({ executor: 'notebook', baseModel: 'Qwen/Qwen3-0.6B@rev1', status: 'running' });
+    const job = { tenantId: 7, jobId: 'job-1' };
+    const { config, weights } = loraAdapterFiles();
+    const opened = await initUpload(h.deps, initInput([
+      { path: 'adapter_config.json', bytes: config.byteLength },
+      { path: 'adapter_model.safetensors', bytes: weights.byteLength },
+    ], { ...job, format: 'lora-adapter', optimization: true }));
+    if (!opened.ok) throw new Error(opened.reason);
+    await sendParts(h, opened.uploadId, 'adapter_config.json', config, undefined, job);
+    await sendParts(h, opened.uploadId, 'adapter_model.safetensors', weights, undefined, job);
+    const done = await completeUpload(h.deps, { ...job, uploadId: opened.uploadId });
+    expect(done.ok && done.artifact.manifest.provenance).toMatchObject({ jobId: job.jobId, optimization: true });
+  });
+
   it('a job token continues only an upload its own job opened; the job, not the body, decides base, provenance and trace', async () => {
     const h = chunkedHarness();
     h.jobs.seed({ executor: 'notebook', baseModel: 'Qwen/Qwen3-0.6B@rev1', status: 'running' });

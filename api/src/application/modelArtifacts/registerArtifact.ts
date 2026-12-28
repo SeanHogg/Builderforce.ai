@@ -13,6 +13,7 @@
 import { EVERMIND_VENDOR_PREFIX, startStage } from '@builderforce/model-artifact';
 import type { TenantModelInput, TenantModelView } from '../llm/tenantModelService';
 import type { ArtifactRecord, ArtifactRepository } from './artifactRepository';
+import type { ModelEvalRepository } from './modelEvalRepository';
 import { emitOwnModelSpan, newOwnModelTraceId, wallClock, type OwnModelSpanSink } from './ownModelSpanSink';
 
 /** The tenant-model writes this use case needs (`tenantModelWriter` in tenantModelService). */
@@ -27,6 +28,8 @@ export interface TenantModelWriter {
 export interface RegisterArtifactDeps {
   artifacts: Pick<ArtifactRepository, 'findById'>;
   models: TenantModelWriter;
+  /** Required for adapters from notebook jobs, even when the caller omitted a comparison dataset. */
+  evals?: Pick<ModelEvalRepository, 'latestFor'> & { hasOptimizationVeto(tenantId: number, artifactId: string): Promise<boolean> };
   spans?: OwnModelSpanSink;
   clock?: () => number;
 }
@@ -50,7 +53,7 @@ export interface RegisterArtifactInput {
   liveProjectId?: number | null;
 }
 
-export type RegisterArtifactFailureCode = 'artifact_not_found' | 'model_not_found' | 'name_required' | 'register_failed';
+export type RegisterArtifactFailureCode = 'artifact_not_found' | 'model_not_found' | 'name_required' | 'register_failed' | 'optimization_veto';
 
 export type RegisterArtifactResult =
   | { ok: true; model: TenantModelView; artifact: ArtifactRecord }
@@ -86,6 +89,20 @@ export async function registerArtifact(deps: RegisterArtifactDeps, input: Regist
     ...(input.params !== undefined ? { params: input.params } : {}),
   };
   try {
+    const requiresComparison = artifact.format === 'lora-adapter' && artifact.manifest.provenance?.optimization;
+    if (requiresComparison || (artifact.format === 'lora-adapter' && artifact.sourceJobId && artifact.baseHfRepo)) {
+      if (!deps.evals) return finish({ ok: false, code: 'register_failed', reason: 'optimization history unavailable' });
+      // latestFor already excludes artifacts with any veto. A missing comparison (e.g. a failed
+      // evaluation after upload) must also block marked adapters, including explicit rollbacks.
+      const blocked = requiresComparison
+        ? !artifact.sourceDatasetId ||
+          (await deps.evals.latestFor(input.tenantId, artifact.id, artifact.sourceDatasetId))?.metrics.optimizationVerdict !== 'review'
+        : await deps.evals.hasOptimizationVeto(input.tenantId, artifact.id);
+      if (blocked) {
+        metrics.promotionPassed = false;
+        return finish({ ok: false, code: 'optimization_veto', reason: 'the optimization comparison has not cleared this artifact' });
+      }
+    }
     if (input.liveProjectId) {
       metrics.live = true;
       const live = await deps.models.findLiveForProject(input.tenantId, input.liveProjectId);

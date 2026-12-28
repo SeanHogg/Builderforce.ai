@@ -19,9 +19,12 @@
  */
 import { artifactDigest, startStage, type EngineId, type EvalMetrics, type EvalSummary, type MetricValue } from '@builderforce/model-artifact';
 import { sha256Bytes } from '../../domain/shared/hash';
+import { bumpCacheVersionSafe, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
+import { artifactsVersionKey } from './artifactReads';
 import { readEvalRowCount, type DatasetSplitDeps } from '../dataset/datasetSplit';
 import type { ArtifactRepository } from './artifactRepository';
 import { engineAllowedFor } from './evalServeAdapters';
+import { checkedOptimization } from './optimizationEval';
 import { round4 } from './evalMetrics';
 import type { ModelEvalRepository } from './modelEvalRepository';
 import { emitOwnModelSpan, newOwnModelTraceId, wallClock, type OwnModelSpanSink } from './ownModelSpanSink';
@@ -31,6 +34,7 @@ export interface RecordClientEvalDeps {
   datasets: DatasetSplitDeps;
   evals: Pick<ModelEvalRepository, 'insert'>;
   spans?: OwnModelSpanSink;
+  cache?: CacheEnv;
   clock?: () => number;
 }
 
@@ -51,6 +55,7 @@ export interface RecordClientEvalInput {
   /** Per-row ROUGE-L, for the promotion gate; optional. */
   rowScores?: number[];
   timing?: ClientEvalTiming;
+  optimization?: unknown;
 }
 
 export type RecordClientEvalResult =
@@ -100,10 +105,13 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
   if (summary.artifactDigest !== digest) return refuse('artifactDigest does not match the stored artifact');
   if (!input.transcriptDigest.trim()) return refuse('transcriptDigest is required');
 
-  const held = await readEvalRowCount(deps.datasets, input.tenantId, input.datasetId);
-  if (!held.ok) return fail('dataset_not_found', `dataset ${input.datasetId}: ${held.code.replace(/_/g, ' ')}`);
   if (!Number.isInteger(summary.rows) || summary.rows < 0) return refuse('rows must be a non-negative integer');
-  if (summary.rows > held.evalRows) return refuse(`rows (${summary.rows}) exceeds the eval split (${held.evalRows})`);
+  if (input.optimization === undefined) {
+    if (artifact.manifest.provenance?.optimization) return refuse('this adapter requires an optimization comparison');
+    const held = await readEvalRowCount(deps.datasets, input.tenantId, input.datasetId);
+    if (!held.ok) return fail('dataset_not_found', `dataset ${input.datasetId}: ${held.code.replace(/_/g, ' ')}`);
+    if (summary.rows > held.evalRows) return refuse(`rows (${summary.rows}) exceeds the eval split (${held.evalRows})`);
+  }
 
   const clean = cleanMetrics(summary.metrics ?? {});
   if (typeof clean === 'string') return refuse(clean);
@@ -112,10 +120,12 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
   if (!summary.scored && hasMetric) return refuse('an unscored eval carries no metrics');
   const rowScores = (input.rowScores ?? []).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1).slice(0, summary.rows).map(round4);
 
+  const verdict = input.optimization === undefined ? undefined : await checkedOptimization(deps.datasets, artifact, input);
+  if (verdict === null) return refuse('optimization does not match the artifact, dataset split or evaluation');
   const record = await deps.evals.insert({
     tenantId: input.tenantId,
     artifactId: artifact.id,
-    datasetId: held.dataset.id,
+    datasetId: input.datasetId,
     suite: 'held-out',
     // Checked by engineAllowedFor above.
     engine: summary.engine as EngineId,
@@ -123,11 +133,16 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
     source: 'client',
     scored: summary.scored,
     rows: summary.rows,
-    metrics: { ...clean, ...(rowScores.length > 0 ? { rowScores } : {}) },
+    metrics: { ...clean, ...(rowScores.length > 0 ? { rowScores } : {}), ...(verdict ? { optimizationVerdict: verdict } : {}) },
     artifactDigest: digest,
     transcriptDigest: input.transcriptDigest.trim(),
     traceId,
   });
+  if (verdict && deps.cache) {
+    await bumpCacheVersionSafe(deps.cache, artifactsVersionKey(input.tenantId), 'recordClientEval', {
+      tenantId: input.tenantId, artifactId: artifact.id,
+    });
+  }
   Object.assign(metrics, clean);
   await emitOwnModelSpan(deps.spans, input.tenantId, timer.finish(metrics));
   return { ok: true, evalId: record.id, traceId };

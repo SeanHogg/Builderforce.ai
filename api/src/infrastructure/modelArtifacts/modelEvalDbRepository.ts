@@ -6,7 +6,7 @@
  * (promotionGate.ts) in SQL: a server eval, or a client eval of a format no server engine can
  * evaluate (`CLIENT_EVAL_FORMATS`). A pre-1426 row with no `source` counts by its engine.
  */
-import { and, desc, eq, getTableColumns, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, notExists, getTableColumns, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { CLIENT_EVAL_FORMATS, SERVER_EVAL_ENGINES, type EngineId, type EvalSource } from '@builderforce/model-artifact';
 import type { Db } from '../database/connection';
 import { modelArtifacts, modelEvals } from '../database/schema';
@@ -47,6 +47,14 @@ const effectiveSource = sql`coalesce(${modelEvals.source}, CASE WHEN ${inArray(m
 /** The promotable filter; the query joins `model_artifacts` for the format. */
 const promotable: SQL = or(sql`${effectiveSource} = 'server'`, inArray(modelArtifacts.format, [...CLIENT_EVAL_FORMATS]))!;
 
+/** Immutable artifact veto. A later plain eval or a different dataset cannot erase it. */
+function vetoRows(db: Db, tenantId: number, artifactId: string | SQL) {
+  return db.select({ id: modelEvals.id }).from(modelEvals).where(and(
+    eq(modelEvals.tenantId, tenantId), eq(modelEvals.artifactId, artifactId),
+    sql`${modelEvals.metrics} ->> 'optimizationVerdict' <> 'review'`,
+  )).limit(1);
+}
+
 /** The row without its per-row samples (`latestForMany`): dropped in SQL, so they never cross the wire. */
 const WITHOUT_ROW_SCORES = { ...getTableColumns(modelEvals), metrics: sql<unknown>`${modelEvals.metrics} - 'rowScores'`.as('metrics') };
 
@@ -57,6 +65,10 @@ export class ModelEvalDbRepository implements ModelEvalRepository {
     const [row] = await this.db.insert(modelEvals).values(record).returning();
     if (!row) throw new Error('model_evals insert returned no row');
     return recordOf(row);
+  }
+
+  async hasOptimizationVeto(tenantId: number, artifactId: string): Promise<boolean> {
+    return (await vetoRows(this.db, tenantId, artifactId)).length > 0;
   }
 
   async latestFor(tenantId: number, artifactId: string, datasetId: string): Promise<ModelEvalRecord | null> {
@@ -95,6 +107,13 @@ export class ModelEvalDbRepository implements ModelEvalRepository {
         sql`${modelEvals.artifactId} = wanted."artifactId"`,
         sql`${modelEvals.datasetId} = wanted."datasetId"`,
         promotable,
+        or(sql`${modelArtifacts.format} <> 'lora-adapter'`, and(
+          or(
+            sql`${modelArtifacts.manifest} ->> 'optimization' IS DISTINCT FROM 'true'`,
+            sql`${modelEvals.scored} AND ${modelEvals.metrics} ->> 'optimizationVerdict' = 'review'`,
+          ),
+          notExists(vetoRows(this.db, tenantId, sql`wanted."artifactId"`)),
+        )),
       ))
       .orderBy(desc(modelEvals.createdAt))
       .limit(1)

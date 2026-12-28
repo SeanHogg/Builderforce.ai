@@ -37,6 +37,7 @@ export interface StoreJobArtifactInput {
   files: readonly ArtifactUploadFile[];
   /** Default: the job's primary output format. */
   format?: ArtifactFormat | null;
+  optimization?: boolean;
   createdBy?: string | null;
   architecture?: string | null;
   license?: string | null;
@@ -71,7 +72,9 @@ async function datasetDigestOf(deps: DatasetSplitDeps, tenantId: number, dataset
 }
 
 export async function storeJobArtifact(deps: StoreJobArtifactDeps, input: StoreJobArtifactInput): Promise<StoreJobArtifactResult> {
-  const resolved = await resolveJobArtifact(deps, { tenantId: input.tenantId, jobId: input.jobId, format: input.format ?? null });
+  const resolved = await resolveJobArtifact(deps, {
+    tenantId: input.tenantId, jobId: input.jobId, format: input.format ?? null, optimization: input.optimization === true,
+  });
   if (!resolved.ok) return resolved;
   const { target } = resolved;
 
@@ -114,7 +117,7 @@ export type ResolveJobArtifactResult =
  */
 export async function resolveJobArtifact(
   deps: Pick<StoreJobArtifactDeps, 'jobs' | 'datasets'>,
-  input: { tenantId: number; jobId: string; format: ArtifactFormat | null },
+  input: { tenantId: number; jobId: string; format: ArtifactFormat | null; optimization?: boolean },
 ): Promise<ResolveJobArtifactResult> {
   const job = await deps.jobs.findForTenant(input.tenantId, input.jobId);
   if (!job) return { ok: false, code: 'job_not_found', reason: 'Training job not found' };
@@ -133,6 +136,7 @@ export async function resolveJobArtifact(
       base: jobArtifactBase(job),
       provenance: {
         jobId: job.id,
+        ...(input.optimization && format === 'lora-adapter' ? { optimization: true as const } : {}),
         ...(job.datasetId ? { datasetId: job.datasetId } : {}),
         ...(datasetDigest ? { datasetDigest } : {}),
       },

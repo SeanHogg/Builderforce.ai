@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import { EvidencePanel } from './EvidencePanel';
+import { useRef, type CSSProperties } from 'react';
 import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
 import { notebookAvailable, phases, statusKeys, validSettings, type Phase } from '../../engine/optimization';
 import { TrainingParamsGrid } from '../training/TrainingParamsGrid';
@@ -10,6 +11,7 @@ interface Props {
   datasetsVersion: number;
   openDatasets(): void;
   openModels(): void;
+  openExport?(): void;
   openJourney(traceId: string): void;
 }
 
@@ -72,7 +74,7 @@ function Setup({ state, openDatasets }: { state: Experiment; openDatasets: Props
         <fieldset disabled={blocked} style={{ minWidth: 0, border: 0, margin: 0, padding: 0 }}>
           <TrainingParamsGrid config={config} onConfig={state.setConfig} showRank />
         </fieldset>
-        <p>{t('criteria')}</p>
+        <p>{t('criteria')}</p><p>{t('policy')}</p>
         <p style={hint}>{t('privacy')}</p>
         {(!notebookAvailable || !validSettings(config) || !state.permitted) && <p role="alert">{t('invalidParams')}</p>}
       </>}
@@ -114,6 +116,12 @@ export function OptimizationPanel(props: Props) {
   const { ui: { Button, Select } } = useStudioHost();
   const state = useOptimization(props.projectId, props.datasetsVersion);
   const { phase, setPhase, job, blocked, report, role } = state;
+  const currentPhase = useRef(phase);
+  currentPhase.current = phase;
+  function datasetBuilt(id: string) {
+    if (currentPhase.current === 'data') state.setDatasetId(current => current === state.datasetId ? id : current);
+    state.reload();
+  }
   const next = (to: Phase, enabled: boolean) => (
     <Button size="sm" variant="primary" disabled={blocked || !enabled} onClick={() => setPhase(to)}>{t('next')}</Button>
   );
@@ -144,8 +152,25 @@ export function OptimizationPanel(props: Props) {
       <div style={{ display: 'grid', gap: 14, minWidth: 0, padding: 16, border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', background: 'var(--surface-raised)' }}>
         <h3 style={{ fontSize: '1rem', fontWeight: 600 }}>{t(phase)}</h3>
         <Setup state={state} openDatasets={props.openDatasets} />
+        <div hidden={phase !== 'data'}><EvidencePanel projectId={props.projectId} onBuilt={datasetBuilt} /></div>
         {phase === 'run' && <Run state={state} />}
         {phase === 'compare' && report && <OptimizationResults report={report} source={state.source} />}
+        {phase === 'compare' && report?.evidence && next('decision', true)}
+        {phase === 'decision' && report?.evidence && <>
+          <OptimizationResults report={report} source={state.source} />
+          <p>{t('policy')}</p>
+          <dl>
+            <dt>{t('knowledgeHash')}</dt><dd>{report.evidence.knowledgeDigest}</dd>
+            <dt>{t('evalHash')}</dt><dd>{report.evidence.evalDigest}</dd>
+            <dt>{t('adapterHash')} · {report.evidence.artifactId}</dt><dd>{report.evidence.artifactDigest}</dd>
+          </dl>
+          <p style={hint}>{t('feedback')}</p>
+          <div style={row}>
+            <Button variant="ghost" size="sm" onClick={() => setPhase('compare')}>{t('back')}</Button>
+            <Button variant="secondary" size="sm" disabled={blocked} onClick={state.saveReport}>{t('save')}</Button>
+            {props.openExport && <Button variant="secondary" size="sm" onClick={props.openExport}>{t('exportModel')}</Button>}
+          </div>
+        </>}
         <div style={{ ...row, justifyContent: 'space-between' }}>
           {phase === 'data' || phase === 'plan'
             ? <Button variant="ghost" size="sm" disabled={blocked} onClick={() => setPhase(phase === 'data' ? 'base' : 'data')}>{t('back')}</Button>

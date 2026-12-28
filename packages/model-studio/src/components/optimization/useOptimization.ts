@@ -66,6 +66,17 @@ export function useOptimization(projectId: string | number, datasetsVersion: num
   const canRun = role.allowed && notebookAvailable && permitted && baseReady && validSettings(config);
   const blocked = loading || busy;
 
+  useEffect(() => {
+    if (!report || !job) return;
+    if (job.status !== 'completed' || job.id !== report.jobId || job.dataset_id !== report.datasetId ||
+        job.base_model !== report.baseRepo + '@' + report.baseRevision ||
+        (report.evidence && job.output_artifact_id !== report.evidence.artifactId)) {
+      setReport(null);
+      setPhase('run');
+      setError(t('unavailable'));
+    }
+  }, [job, report, t]);
+
   function choose(next?: TrainingJob) {
     setError('');
     setReport(null);
@@ -88,7 +99,8 @@ export function useOptimization(projectId: string | number, datasetsVersion: num
       for (const span of spans) {
         if (!active || span.kind !== 'own_model.train' || span.error || span.traceId !== job.trace_id) continue;
         const json = span.attributes?.optimizationV1;
-        const found = typeof json === 'string' && readReport(json, job);
+        const tail = span.attributes?.optimizationV1Tail ?? '';
+        const found = typeof json === 'string' && typeof tail === 'string' && readReport(json + tail, job);
         if (found) {
           setReport(found);
           setSource('trace');
@@ -133,6 +145,13 @@ export function useOptimization(projectId: string | number, datasetsVersion: num
     });
   }
 
+  function saveReport() {
+    if (!report) return;
+    const { evidence, ...details } = report;
+    const json = JSON.stringify({ ...details, ...evidence }, null, 2);
+    void perform(async () => { await files.saveBlob(new Blob([json], { type: 'application/json' }), 'optimization.json'); });
+  }
+
   function importFile(file: File) {
     if (!job || job.status !== 'completed') return;
     void perform(async () => {
@@ -146,5 +165,5 @@ export function useOptimization(projectId: string | number, datasetsVersion: num
 
   return { phase, setPhase, config, setConfig, revision, setRevision, datasetId, setDatasetId,
     datasets, jobs, job, data, permitted, role, canRun, baseReady, blocked, loading, error, report,
-    source, reload, choose, download, importFile };
+    source, reload, choose, download, importFile, saveReport };
 }
