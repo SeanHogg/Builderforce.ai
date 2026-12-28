@@ -2,6 +2,7 @@ import {
   analyzeCodebaseTool,
   analyzeRunDeltaTool,
   scanTool,
+  analyzeCpuProfileTool,
   codeDossierTool,
   fileOutlineTool,
   findSymbolTool,
@@ -243,6 +244,7 @@ export function createWorkspaceMcpTools(resolve: ResolveWorkspace, options: Work
     // Who/what/where/when/why/how of a scope: the shared `code_dossier` tool over the host's `knowledge.dossier` capability.
     fromTool("dossier", codeDossierTool),
     fromTool("map", repoMapTool, workspaceRepoMap),
+    fromTool(analyzeCpuProfileTool.name, analyzeCpuProfileTool, checkedWorkspaceTool(analyzeCpuProfileTool)),
     fromTool(scanTool.name, scanTool, checkedWorkspaceTool(scanTool)),
     fromTool(analyzeRunDeltaTool.name, analyzeRunDeltaTool, checkedWorkspaceTool(analyzeRunDeltaTool)),
     ...(options.analyzeCodebase

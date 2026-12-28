@@ -56,6 +56,7 @@ import { SEMANTIC_TOOLS } from "./semantic-tools.js";
 import { localResearchTool } from "./local-research-tool.js";
 import { DOSSIER_TOOLS } from "./knowledge/dossier/tools.js";
 import { scanTool } from "./scan/tool.js";
+import { analyzeCpuProfileTool } from './scan/cpuProfileTool.js';
 import { analyzeRunDeltaTool } from "./analyzeRunDeltaTool.js";
 import { analyzeCodebaseTool } from './codeAnalysisTool.js';
 import { evaluateImprovementTool } from "./evaluateImprovementTool.js";
@@ -747,6 +748,7 @@ export const CORE_TOOLS: readonly ToolDefinition[] = [
   analyzeCodebaseTool,
   analyzeRunDeltaTool,
   scanTool,
+  analyzeCpuProfileTool,
   measureCodeSizeTool,
   evaluateImprovementTool,
   ...GIT_TOOLS,

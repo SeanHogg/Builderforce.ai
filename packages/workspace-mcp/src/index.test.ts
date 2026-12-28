@@ -27,7 +27,7 @@ function fakeResolve() {
   return { resolve, caps };
 }
 
-const BASE_NAMES = ['search', 'symbol', 'outline', 'dossier', 'map', 'scan', 'analyze_run_delta', 'references', 'git_history', 'find', 'compress'];
+const BASE_NAMES = ['search', 'symbol', 'outline', 'dossier', 'map', 'analyze_cpu_profile', 'scan', 'analyze_run_delta', 'references', 'git_history', 'find', 'compress'];
 const advertised = (names: string[]) => names.map((n) => `workspace__${n}`);
 const names = (tools: readonly WorkspaceMcpTool[]) => tools.map((t) => t.name);
 

@@ -4,6 +4,7 @@ The core registry owns the tool definitions. Hosts provide capabilities and deci
 
 | Runtime tool | Workspace MCP | Capability | Input |
 | --- | --- | --- | --- |
+| `analyze_cpu_profile` | `workspace__analyze_cpu_profile` | `repo.read` | `profile`, optional `before` and `limit` |
 | `scan` | `workspace__scan` | `repo.read` | Optional `scope`, `rules` and `paths` |
 | `analyze_run_delta` | `workspace__analyze_run_delta` | `source.compare` | `files` with a relative path and both text snapshots |
 
@@ -36,6 +37,24 @@ Run `node packages/agent-tools/src/scan/node/runtimePerformance.mjs <trusted-fix
 Export `startup` with a name, module limit (`limit`) and async `run()` that imports the application lazily. Alternatively or additionally export `queries`, each with a name, increasing numeric sizes `small` and `large`, and `prepare(size)` returning `{ run, verify }`. Hold selected results constant while increasing unrelated data. The scanner counts numeric-length typed-array allocations and yields while consuming the synchronous iterator from `run()`. Use `verify(result)` to assert correctness outside measurement.
 
 Agents with the run efficiency tool can pass the report's `metrics` as `performance.runtime` to `analyze_run_efficiency`. The same three rules evaluate the supplied counts. The read-only tool accepts measurements only and never loads a fixture.
+
+## Find CPU hotspots
+
+Give the runtime or workspace MCP a V8 profile saved inside the selected workspace. The tool reads data only. It accepts up to 4 MiB per file where the host supports it. The default result includes ten hotspots, with a maximum of 25.
+
+```json
+{"profile":"profiles/current.cpuprofile","before":"profiles/previous.cpuprofile","limit":10}
+```
+
+For example, capture a trusted Node workload with `node --cpu-prof --cpu-prof-dir=profiles app.mjs`. Supply the generated filename to the tool. The runtime returns a ranked subset with `truncated: true` when the full result would exceed its output budget.
+
+Use the same workload and sampling settings for comparisons. The tool counts active samples, excludes idle and unattributed program time, and assigns regex samples to their direct callers. It reports named functions, V8 line numbers, shares and suggested investigations. Transpiled code may have generated line numbers. Changes are percentage points of sampled work, so measure wall time separately. A single V8 profile covers one isolate. For the scanner, use a serial run to include file processing in the main profile.
+
+From the repository root, the local CLI accepts explicit paths, including larger profiles. The second path is optional.
+
+```sh
+node packages/agent-tools/src/scan/node/analyzeCpuProfile.mjs current.cpuprofile previous.cpuprofile
+```
 
 ## Whole-repository checks
 

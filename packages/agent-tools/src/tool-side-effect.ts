@@ -54,6 +54,7 @@ export const TOOL_SIDE_EFFECT = {
   evaluate_improvement: "read",
   // Not in CORE_TOOLS (the engine that binds its analyzer registers it); runs the efficiency rules over a trace, writes nothing.
   scan: "read",
+  analyze_cpu_profile: "read",
   analyze_run_delta: "read",
   analyze_run_efficiency: "read",
   // Deterministic line counts over the tracked files; reads only.

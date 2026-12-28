@@ -127,3 +127,4 @@ export { parseJsonRecord } from "./jsonRecord.js";
 export { retryBlockedRename, type RenameRetry } from "./renameRetry.js";
 
 export { scanTool } from './scan/tool.js';
+export { analyzeCpuProfileTool } from './scan/cpuProfileTool.js';

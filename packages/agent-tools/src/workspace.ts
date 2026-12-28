@@ -201,7 +201,7 @@ export function createRepoCapabilities(fs: WorkspaceFs, opts: RepoCapabilityOpti
     readFile: p => readWorkspaceFile(p, maxRead),
     async readAnalysisInput(p) {
       const { supportingFile, supportLimit } = await import('./scan/projectRules.mjs');
-      return readWorkspaceFile(p, supportingFile(p) && opts.maxReadBytes === undefined ? supportLimit : maxRead);
+      return readWorkspaceFile(p, (supportingFile(p) || p.endsWith(".cpuprofile")) && opts.maxReadBytes === undefined ? supportLimit : maxRead);
     },
 
     async searchCode(query: string, scope?: string, searchOpts?: { signal?: AbortSignal }): Promise<RepoSearchResult> {
