@@ -13,6 +13,12 @@ export const MODEL_PROMPT = [
 
 export const SUPERVISED_EXAMPLE = [
   ...MODEL_PROMPT,
+  'def check_holdout(rows):',
+  '    for row in rows:',
+  '        ids = prompt_inputs(model_prompt(row_prompt(row)))["input_ids"]',
+  '        if not ids or len(ids) > CONFIG["maxLength"]:',
+  '            raise ValueError("Held-out prompt is empty or exceeds the token limit")',
+  '',
   'def supervised_example(row):',
   '    prefix = prompt_inputs(model_prompt(row_prompt(row)))["input_ids"]',
   '    answer = tok(row["output"], add_special_tokens=False)["input_ids"]',

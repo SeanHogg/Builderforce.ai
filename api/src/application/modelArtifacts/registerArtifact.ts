@@ -13,6 +13,7 @@
 import { EVERMIND_VENDOR_PREFIX, startStage } from '@builderforce/model-artifact';
 import type { TenantModelInput, TenantModelView } from '../llm/tenantModelService';
 import type { ArtifactRecord, ArtifactRepository } from './artifactRepository';
+import type { ModelEvalRepository } from './modelEvalRepository';
 import { emitOwnModelSpan, newOwnModelTraceId, wallClock, type OwnModelSpanSink } from './ownModelSpanSink';
 
 /** The tenant-model writes this use case needs (`tenantModelWriter` in tenantModelService). */
@@ -28,7 +29,7 @@ export interface RegisterArtifactDeps {
   artifacts: Pick<ArtifactRepository, 'findById'>;
   models: TenantModelWriter;
   /** Required for adapters from notebook jobs, even when the caller omitted a comparison dataset. */
-  evals?: { hasOptimizationVeto(tenantId: number, artifactId: string): Promise<boolean> };
+  evals?: Pick<ModelEvalRepository, 'latestFor'> & { hasOptimizationVeto(tenantId: number, artifactId: string): Promise<boolean> };
   spans?: OwnModelSpanSink;
   clock?: () => number;
 }
@@ -88,11 +89,18 @@ export async function registerArtifact(deps: RegisterArtifactDeps, input: Regist
     ...(input.params !== undefined ? { params: input.params } : {}),
   };
   try {
-    if (artifact.format === 'lora-adapter' && artifact.sourceJobId && artifact.baseHfRepo) {
+    const requiresComparison = artifact.manifest.provenance?.optimization;
+    if (requiresComparison || (artifact.format === 'lora-adapter' && artifact.sourceJobId && artifact.baseHfRepo)) {
       if (!deps.evals) return finish({ ok: false, code: 'register_failed', reason: 'optimization history unavailable' });
-      if (await deps.evals.hasOptimizationVeto(input.tenantId, artifact.id)) {
+      // latestFor already excludes artifacts with any veto. A missing comparison (e.g. a failed
+      // evaluation after upload) must also block marked adapters, including explicit rollbacks.
+      const blocked = requiresComparison
+        ? !artifact.sourceDatasetId ||
+          (await deps.evals.latestFor(input.tenantId, artifact.id, artifact.sourceDatasetId))?.metrics.optimizationVerdict !== 'review'
+        : await deps.evals.hasOptimizationVeto(input.tenantId, artifact.id);
+      if (blocked) {
         metrics.promotionPassed = false;
-        return finish({ ok: false, code: 'optimization_veto', reason: 'the optimization comparison vetoed this artifact' });
+        return finish({ ok: false, code: 'optimization_veto', reason: 'the optimization comparison has not cleared this artifact' });
       }
     }
     if (input.liveProjectId) {

@@ -107,7 +107,13 @@ export class ModelEvalDbRepository implements ModelEvalRepository {
         sql`${modelEvals.artifactId} = wanted."artifactId"`,
         sql`${modelEvals.datasetId} = wanted."datasetId"`,
         promotable,
-        or(sql`${modelArtifacts.format} <> 'lora-adapter'`, notExists(vetoRows(this.db, tenantId, sql`wanted."artifactId"`))),
+        or(sql`${modelArtifacts.format} <> 'lora-adapter'`, and(
+          or(
+            sql`${modelArtifacts.manifest} ->> 'optimization' IS DISTINCT FROM 'true'`,
+            sql`${modelEvals.scored} AND ${modelEvals.metrics} ->> 'optimizationVerdict' = 'review'`,
+          ),
+          notExists(vetoRows(this.db, tenantId, sql`wanted."artifactId"`)),
+        )),
       ))
       .orderBy(desc(modelEvals.createdAt))
       .limit(1)

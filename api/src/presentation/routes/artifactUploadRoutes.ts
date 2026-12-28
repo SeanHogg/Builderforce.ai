@@ -74,6 +74,7 @@ export function createArtifactUploadRoutes(db: Db): Hono<HonoEnv> {
     if (!deps) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
     const body = await parseBody(c, InitBody);
     const result = await initUpload(deps, {
+      ...(c.req.header('X-BuilderForce-Optimization') === '1' ? { optimization: true } : {}),
       ...callerOf(c),
       createdBy: (c.get('userId') as string | undefined) ?? null,
       format: body.format,

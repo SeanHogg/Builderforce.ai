@@ -126,6 +126,7 @@ export function createModelArtifactRoutes(db: Db): Hono<HonoEnv> {
       const jobDeps = storeJobArtifactDeps(c.env as Env, db);
       if (!jobDeps) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
       const stored = await storeJobArtifact(jobDeps, {
+        ...(c.req.header('X-BuilderForce-Optimization') === '1' ? { optimization: true } : {}),
         tenantId, jobId, format, files, architecture: formText(form, 'architecture'), license: formText(form, 'license'),
       });
       if (!stored.ok) {

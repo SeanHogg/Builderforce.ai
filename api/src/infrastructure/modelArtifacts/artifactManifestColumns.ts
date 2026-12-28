@@ -2,7 +2,7 @@
  * The ONE mapping between an `ArtifactManifest` and the `model_artifacts` row (3NF, migration 1422).
  *
  * The COLUMNS are the single source of format, architecture, base, adapter-of, license and
- * provenance. The stored `manifest` jsonb holds only what has no column — the file list (and a
+ * job and dataset ids. The stored `manifest` jsonb holds only what has no column — the file list, comparison requirement (and a
  * backfill marker) — so a fact is never written twice and can never disagree with itself. The
  * manifest a read returns is DERIVED here, from the columns plus the stored file list.
  */
@@ -14,13 +14,14 @@ type Row = typeof modelArtifacts.$inferSelect;
 /** What the `manifest` column holds: only the fields that have no column. */
 export interface StoredManifest {
   files: ArtifactFile[];
+  optimization?: true;
   /** Set by a migration backfill (`'1422'`); never by the API. */
   backfilledBy?: string;
 }
 
-/** The jsonb to store for `manifest` — its file list, nothing a column already holds. */
-export function storedManifestOf(manifest: Pick<ArtifactManifest, 'files'>): StoredManifest {
-  return { files: manifest.files };
+/** The jsonb to store for `manifest` — nothing a column already holds. */
+export function storedManifestOf(manifest: Pick<ArtifactManifest, 'files'> & Partial<Pick<ArtifactManifest, 'provenance'>>): StoredManifest {
+  return { files: manifest.files, ...(manifest.provenance?.optimization ? { optimization: true as const } : {}) };
 }
 
 function provenanceOf(row: Pick<Row, 'sourceJobId' | 'sourceDatasetId' | 'datasetDigest'>): ArtifactProvenance {
@@ -44,6 +45,6 @@ export function manifestFromColumns(row: Row): ArtifactManifest {
     ...(row.adapterOf ? { adapterOf: row.adapterOf } : {}),
     files: Array.isArray(stored.files) ? stored.files : [],
     license: row.license ?? '',
-    provenance: provenanceOf(row),
+    provenance: { ...provenanceOf(row), ...(stored.optimization === true ? { optimization: true as const } : {}) },
   };
 }

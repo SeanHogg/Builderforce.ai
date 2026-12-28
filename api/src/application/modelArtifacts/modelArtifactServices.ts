@@ -46,7 +46,7 @@ export function modelArtifactServices(env: Env, db: Db): ModelArtifactServices |
     store: { repo, blobs, cache: env, spans, uploads: { sessions: new UploadSessionDbRepository(db), multipart: new R2ArtifactMultipartStore(env.UPLOADS) } },
     register,
     evaluate: { artifacts: repo, datasets, evals, engines: { 'evermind-cloud': evermindCloudEvalEngine(env.UPLOADS) }, spans },
-    recordClientEval: { artifacts: repo, datasets, evals, spans },
+    recordClientEval: { artifacts: repo, datasets, evals, spans, cache: env },
     evals,
     liveEvermind: { artifacts: { repo, blobs, cache: env, spans }, register },
   };

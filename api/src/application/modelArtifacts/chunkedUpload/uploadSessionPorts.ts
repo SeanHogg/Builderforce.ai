@@ -20,6 +20,8 @@ export interface UploadSessionFile {
   key: string;
   multipartUploadId: string;
   contentType: string;
+  /** Fixed at init so retries of complete cannot remove the comparison requirement. */
+  optimization?: true;
 }
 
 export interface UploadSessionRecord {

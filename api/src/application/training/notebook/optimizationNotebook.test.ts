@@ -26,6 +26,8 @@ exec(cells["bf-config"])
 NL = chr(10)
 CONFIG["maxEvalRows"] = 2
 assert CONFIG["optimization"]
+assert 'SESSION.headers["X-BuilderForce-Optimization"] = "1"' in "".join(cells.values())
+assert cells["bf-train"].index("check_holdout(EVAL_ROWS)") < cells["bf-train"].index("trainer.train(")
 assert list(cells).index("bf-check-splits") < list(cells).index("bf-train")
 statuses, spans = [], []
 def report_status(*args): statuses.append(args[0])
@@ -86,6 +88,8 @@ class TrainingTokenizer:
         assert options == dict(tokenize=False, add_generation_prompt=True, enable_thinking=False)
         return "chat:" + messages[0]["content"]
     def __call__(self, text, add_special_tokens):
+        if "boundary" in text:
+            return {"input_ids": [1] * (CONFIG["maxLength"] + int("over" in text))}
         if text == a["output"]:
             assert not add_special_tokens
             return {"input_ids": [7]}
@@ -96,6 +100,12 @@ class TrainingTokenizer:
         return {"input_ids": [1, 2]}
 tok = TrainingTokenizer()
 for tok.chat_template in ("enabled", None):
+    check_holdout([dict(b, instruction="boundary")])
+    try:
+        check_holdout([dict(b, instruction="boundary over")])
+        raise AssertionError("oversize holdout accepted")
+    except ValueError:
+        pass
     assert supervised_example(a) == {"input_ids": [1, 2, 7, 9], "labels": [-100, -100, 7, 9], "attention_mask": [1] * 4}
     for bad in ("empty", "too long"):
         try:

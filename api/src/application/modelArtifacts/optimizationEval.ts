@@ -2,7 +2,7 @@
 import { optimizationVerdict, type DatasetRow, type OptimizationVerdict } from '@builderforce/model-artifact';
 import { z } from 'zod';
 import { sha256Hex } from '../../domain/shared/hash';
-import { readDatasetSplit, type DatasetSplitDeps } from '../dataset/datasetSplit';
+import { readInstructionPair, type DatasetSplitDeps } from '../dataset/datasetSplit';
 import type { ArtifactRecord } from './artifactRepository';
 import { MAX_EVAL_ROWS } from './evaluateArtifact';
 import type { RecordClientEvalInput } from './recordClientEval';
@@ -24,7 +24,11 @@ const report = z.object({
 
 /** The same UTF-8 JSON as records_digest in the notebook, with the three keys in lexical order. */
 export function optimizationRowsDigest(rows: readonly DatasetRow[]): Promise<string> {
-  return sha256Hex(JSON.stringify(rows.map(({ input = '', instruction, output }) => ({ input, instruction, output }))));
+  return sha256Hex(JSON.stringify(rows, function (key, value) {
+    if (key === '' || !Array.isArray(this)) return value;
+    const { input = '', instruction, output } = value as DatasetRow;
+    return { input, instruction, output };
+  }));
 }
 
 export async function checkedOptimization(
@@ -43,10 +47,9 @@ export async function checkedOptimization(
   // Python rounds the mean of four-place row scores to four places (ties to even).
   const mean = rowScores.reduce((sum, n) => sum + n, 0) / rowScores.length;
   if (Math.abs(mean - r.candidate.rougeL) > 0.0000500001) return null;
-  const held = await readDatasetSplit(datasets, input.tenantId, datasetId, 'eval');
-  if (!held.ok || r.evalRows !== Math.min(MAX_EVAL_ROWS, held.rows.length) ||
-      r.evalDigest !== await optimizationRowsDigest(held.rows.slice(0, MAX_EVAL_ROWS))) return null;
-  const train = await readDatasetSplit(datasets, input.tenantId, datasetId, 'train');
-  if (!train.ok || train.rows.length !== r.trainRows || r.knowledgeDigest !== await optimizationRowsDigest(train.rows)) return null;
+  const pair = await readInstructionPair(datasets, input.tenantId, datasetId, MAX_EVAL_ROWS);
+  if (!pair || pair.held.length !== r.evalRows || pair.train.length !== r.trainRows ||
+      r.evalDigest !== await optimizationRowsDigest(pair.held) ||
+      r.knowledgeDigest !== await optimizationRowsDigest(pair.train)) return null;
   return optimizationVerdict(r);
 }

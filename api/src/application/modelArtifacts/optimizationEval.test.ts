@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { splitOf, toDatasetJsonl } from '@builderforce/model-artifact';
+import { getCacheVersion } from '../../infrastructure/cache/readThroughCache';
+import { artifactsVersionKey } from './artifactReads';
+import { MAX_EVAL_ROWS } from './evaluateArtifact';
 import { promotedArtifactIds } from './artifactPromotion';
 import {
-  artifactDigest, EVAL_FILES, EVAL_SPLIT_ROWS, seedEvalArtifact, seedEvalDataset, TRAIN_SPLIT_ROWS,
+  artifactDigest, EVAL_FILES, EVAL_RATIO, EVAL_SEED, EVAL_SPLIT_ROWS, seedEvalArtifact, seedEvalDataset, TRAIN_SPLIT_ROWS,
 } from './evalFixtures.testUtil';
 import { FakeArtifactRepository, FakeModelEvals, FakeTenantModels } from './modelArtifactFakes.testUtil';
 import { optimizationRowsDigest } from './optimizationEval';
@@ -69,6 +73,37 @@ describe('optimization evidence on a client eval', () => {
     }
     expect(deps.models.rows.size).toBe(0);
     expect(await deps.evals.hasOptimizationVeto(8, 'adapter')).toBe(false);
+  });
+
+  it('keeps a marked adapter pending until a valid comparison, using one snapshot and refreshing cached routing', async () => {
+    const { deps, input, report } = await fixture();
+    deps.artifacts.rows.get('adapter')!.manifest.provenance.optimization = true;
+    const registration = { tenantId: 7, artifactId: 'adapter', name: 'Candidate', promotionPassed: true };
+    expect(await registerArtifact(deps, registration)).toMatchObject({ ok: false, code: 'optimization_veto' });
+    expect(await recordClientEval(deps, { ...input, optimization: undefined })).toMatchObject({ ok: false, code: 'invalid_eval' });
+    const pair = [{ id: 'adapter', datasetId: 'ds-1' }];
+    expect(await promotedArtifactIds(deps.evals, 7, pair)).toEqual(new Set());
+
+    const rows = Array.from({ length: 500 }, (_, i) => ({ instruction: 'question ' + i, output: 'answer ' + i }));
+    const train = rows.filter(row => splitOf(row, EVAL_SEED, EVAL_RATIO) === 'train');
+    const held = rows.filter(row => splitOf(row, EVAL_SEED, EVAL_RATIO) === 'eval').slice(0, MAX_EVAL_ROWS);
+    const key = 'datasets/3/ds-1.jsonl';
+    await deps.datasets.blobs.putText(key, toDatasetJsonl(rows), 'application/jsonl');
+    const reads = vi.spyOn(deps.datasets.blobs, 'getText');
+    const before = await getCacheVersion({}, artifactsVersionKey(7));
+    const result = await recordClientEval({ ...deps, cache: {} }, {
+      ...input, summary: { ...input.summary, rows: held.length }, rowScores: held.map(() => 0.5),
+      optimization: {
+        ...report, trainRows: train.length, evalRows: held.length,
+        knowledgeDigest: await optimizationRowsDigest(train), evalDigest: await optimizationRowsDigest(held),
+        baseline: { ...report.baseline, rougeL: 0.4 }, retrieval: { ...report.retrieval, rougeL: 0.4 },
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(reads.mock.calls.filter(([path]) => path === key)).toHaveLength(1);
+    expect(await getCacheVersion({}, artifactsVersionKey(7))).not.toBe(before);
+    expect(await promotedArtifactIds(deps.evals, 7, pair)).toEqual(new Set(['adapter']));
+    expect((await registerArtifact(deps, registration)).ok).toBe(true);
   });
 
   it('preserves ordinary notebook registration', async () => {

@@ -73,6 +73,35 @@ async function readyDataset(deps: DatasetSplitDeps, tenantId: number, datasetId:
   return { ok: true, dataset };
 }
 
+/** One snapshot for a comparison that must bind both sides. Compact the private parsed array
+ * in place and retain only the scored prefix of the holdout, preserving file order. */
+export async function readInstructionPair(deps: DatasetSplitDeps, tenantId: number, datasetId: string, limit: number) {
+  const found = await readyDataset(deps, tenantId, datasetId);
+  if (!found.ok) return null;
+  const { dataset } = found;
+  const [text, manifestText] = await Promise.all([
+    deps.blobs.getText(dataset.r2Key), deps.blobs.getText(datasetManifestKey(dataset.r2Key)),
+  ]);
+  const manifest = parseDatasetManifest(manifestText);
+  if (text === null || manifest?.shape === 'corpus') return null;
+  const { seed, evalRatio } = datasetSplitParams(dataset.id, manifest);
+  const { rows, errors } = parseDatasetJsonl(text);
+  if (errors.length) return null;
+  const held: DatasetRow[] = [];
+  let trainCount = 0;
+  let evalCount = 0;
+  for (const row of rows) {
+    if (splitOf(row, seed, evalRatio) === 'train') rows[trainCount++] = row;
+    else {
+      evalCount++;
+      if (held.length < limit) held.push(row);
+    }
+  }
+  if (manifest?.evalRows !== undefined && manifest.evalRows !== evalCount) return null;
+  rows.length = trainCount;
+  return { train: rows, held };
+}
+
 /** One side of a ready dataset; `storedManifest` is its manifest's text when the caller has read it already. */
 async function readSide(deps: DatasetSplitDeps, dataset: DatasetRecord, side: Split, storedManifest?: string | null): Promise<DatasetSplitRead> {
   const known = deps.splits?.get(dataset.r2Key, side);

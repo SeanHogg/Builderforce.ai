@@ -2,8 +2,8 @@
  * Drizzle implementation of the `ArtifactRepository` port: every query against
  * `model_artifacts` (migration 1422). Every read and delete is tenant-scoped.
  *
- * 3NF: the row's columns are the single source of everything but the file list; the stored
- * `manifest` jsonb is only that list, and the manifest a read returns is derived from the
+ * 3NF: the row's columns are the single source of everything but files and the optional
+ * optimization marker in manifest jsonb. A read combines that metadata with the
  * columns (`artifactManifestColumns.ts`, the one mapping).
  *
  * An id is a uuid column: a string that is not a uuid can match no row, so it reads as absent

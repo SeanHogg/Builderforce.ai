@@ -73,6 +73,17 @@ describe('storeJobArtifact', () => {
     expect(spans.spans.map((s) => [s.span.kind, s.span.traceId])).toEqual([['own_model.artifact', JOB_TRACE]]);
   });
 
+  it('preserves a required optimization comparison on a job adapter', async () => {
+    const { deps, jobs } = await harness();
+    jobs.seed({ executor: 'notebook', baseModel: 'Qwen/Qwen3-0.6B@rev1' });
+    const { config, weights } = loraAdapterFiles();
+    const adapter = await storeJobArtifact(deps, {
+      tenantId: 7, jobId: 'job-1', format: 'lora-adapter', optimization: true,
+      files: [{ path: 'adapter_config.json', bytes: config }, { path: 'adapter_model.safetensors', bytes: weights }],
+    });
+    expect(adapter.ok && adapter.artifact.manifest.provenance).toMatchObject({ jobId: 'job-1', optimization: true });
+  });
+
   it('records a notebook job HF base, and keeps an export (GGUF) from replacing the primary output', async () => {
     const { deps, jobs } = await harness();
     jobs.seed({ executor: 'notebook', baseModel: 'Qwen/Qwen3-0.6B@rev1' });

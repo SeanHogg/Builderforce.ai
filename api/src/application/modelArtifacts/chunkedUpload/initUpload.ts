@@ -30,6 +30,7 @@ import type { ChunkedUploadDeps, UploadCaller, UploadSessionFile } from './uploa
 
 export interface InitUploadInput extends UploadCaller {
   createdBy: string | null;
+  optimization?: boolean;
   format: ArtifactFormat;
   files: ReadonlyArray<{ path: string; bytes: number; contentType?: string | null }>;
   architecture?: string | null;
@@ -96,6 +97,7 @@ export async function initUpload(deps: ChunkedUploadDeps, input: InitUploadInput
       const contentType = artifactContentType(file.contentType);
       const { uploadId } = await deps.multipart.create(key, contentType);
       const session: UploadSessionFile = { path: file.path, bytes: file.size, key, multipartUploadId: uploadId, contentType };
+      if (input.jobId && input.optimization && input.format === 'lora-adapter') session.optimization = true;
       opened.push(session);
       return session;
     });

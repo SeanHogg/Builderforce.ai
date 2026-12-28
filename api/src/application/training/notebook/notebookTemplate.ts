@@ -81,6 +81,8 @@ export const API_CELL: NotebookCell = {
     'SESSION = requests.Session()',
     '# The token rides in the header only; it is never printed.',
     'SESSION.headers["Authorization"] = "Bearer " + CONFIG["jobToken"]',
+    'if CONFIG.get("optimization"):',
+    '    SESSION.headers["X-BuilderForce-Optimization"] = "1"',
     '',
     'def api(method, path, **kwargs):',
     '    response = SESSION.request(method, CONFIG["apiBase"] + path, timeout=900, **kwargs)',
@@ -169,6 +171,7 @@ export function trainCell(optimization: boolean): NotebookCell {
       'try:',
       ...(optimization ? [
         '    from transformers import DataCollatorForSeq2Seq',
+        '    check_holdout(EVAL_ROWS)',
         '    encoded = [supervised_example(row) for row in TRAIN_ROWS]',
         '    TOKENS = sum(len(row["input_ids"]) for row in encoded) * CONFIG["epochs"]',
         '    train_ds = Dataset.from_list(encoded)',
