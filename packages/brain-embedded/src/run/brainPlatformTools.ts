@@ -13,7 +13,7 @@
 
 import { ASK_USER_TOOL, ASK_USER_TOOL_SPEC, type ParsedToolCall, type TurnContext } from '@builderforce/agent-loop';
 import { isReadOnlyWorkspacePlan } from '@builderforce/agent-stall';
-import { WORKSPACE_INSPECTION_TOOLS, resolveCallName, toolNameSet, type ToolSchema } from '@builderforce/agent-tools';
+import { resolveCallName, toolNameSet, type ToolSchema } from '@builderforce/agent-tools';
 import { DEFAULT_TOOL_LIMIT, roleToolLimit, isCappedToolRole, roleCappedSelection, type PlatformTools, type PlatformToolResult } from '@builderforce/agent-run';
 import { offersHandOff } from '@builderforce/run-policy';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
@@ -25,7 +25,7 @@ import { callPreflight, traceRouted } from '../runStore/callPreflight';
 import { callRunner, declineMalformedCall } from '../runStore/callRunner';
 import { callPostStep } from '../runStore/callPostStep';
 import type { BrainRunContext } from '../runStore/brainRunContext';
-import { withRunBrief } from './brainTurnTail';
+import { PLAN_INSPECTION_TOOLS, withRunBrief } from './brainTurnTail';
 import { brainTurnMenu } from './brainTurnMenu';
 
 /** A call that ran, waiting for its result row to join the transcript. */
@@ -130,7 +130,7 @@ export function selectionPins(
 function workspacePlanTools(run: BrainRunContext): Set<string> | undefined {
   if (!run.userRequest || !isReadOnlyWorkspacePlan(run.userRequest) || !run.catalogToolNames.includes('read_file')) return;
   const keep = new Set([
-    ...WORKSPACE_INSPECTION_TOOLS, 'semantic_search', 'repo_map', 'code_dossier', 'recall_facts', 'builtin_skills_read',
+    ...PLAN_INSPECTION_TOOLS, 'recall_facts', 'builtin_skills_read',
     ...run.promptTools.turn, ...run.promptTools.contract, ...(run.promptTools.obligation ?? []),
     ...(run.userRequest.match(/[\w-]+/g) ?? []),
   ]);
@@ -202,7 +202,7 @@ export function brainPlatformTools(run: BrainRunContext): BrainPlatform {
       // No `handsOff`: `hand_off` reports itself to the model policy inside `callPreflight` (through the run's view), and a
       // call the agent hands off first would find the plan already closed.
       turn: async (env) => {
-        const menu = withRunBrief(run, await brainTurnMenu(run, env, run.allTools?.length ?? 0));
+        const menu = withRunBrief(run, await brainTurnMenu(run, env, run.allTools?.length ?? 0), !!planTools && !env.forced);
         cappedMenu = isCappedToolRole(run.policy.phase) && menu?.tools ? { step: env.step, names: new Set(menu.tools.map((t) => t.function.name)) } : undefined;
         return menu;
       },

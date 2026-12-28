@@ -10,6 +10,7 @@
  */
 
 import type { TurnMenu } from '@builderforce/agent-run';
+import { WORKSPACE_INSPECTION_TOOLS } from '@builderforce/agent-tools';
 import type { BrainRunContext } from '../runStore/brainRunContext';
 import { runTrace } from '../runStore/runCells';
 import { computeProgressLine } from './progressLine';
@@ -36,10 +37,22 @@ export function runBrief(run: BrainRunContext, tools: number): string {
   return [brief, reads, progress].map((section) => section.trim()).filter(Boolean).join('\n\n');
 }
 
+export const PLAN_INSPECTION_TOOLS = [...WORKSPACE_INSPECTION_TOOLS, 'semantic_search', 'repo_map', 'code_dossier'] as const;
+
+/** Keep the plan grounded without making repeated discovery the default for a sparse workspace. */
+function planningBrief(used: ReadonlySet<string>): string {
+  const inspected = PLAN_INSPECTION_TOOLS.some(name => used.has(name));
+  return inspected
+    ? 'Give the requested plan now using the returned evidence. If the implementation is missing, describe proposed locations as assumptions. Do not repeat listings or searches. Only inspect further for a specific unresolved dependency that would change the plan. Failed or truncated results do not establish absence.'
+    : 'Read-only planning. Gather evidence in one batch. Use supplied paths directly. For an unfamiliar workspace combine one root listing, relevant entry-point searches and independent documentation reads in that batch. Then give a concise plan with verification steps. Do not implement it.';
+}
+
 /** The turn's menu with the run's record at the head of its tail (nothing added to a turn that offers no tools). */
-export function withRunBrief(run: BrainRunContext, menu: TurnMenu | void): TurnMenu | void {
-  const ledger = runBrief(run, (menu?.tools ?? run.allTools ?? []).length);
-  const sections = [ledger, ...(menu?.tail ?? [])].map((section) => (section ?? '').trim()).filter(Boolean);
+export function withRunBrief(run: BrainRunContext, menu: TurnMenu | void, planning = false): TurnMenu | void {
+  const count = (menu?.tools ?? run.allTools ?? []).length;
+  const ledger = runBrief(run, count);
+  const plan = planning && count > 0 ? planningBrief(run.usedTools) : '';
+  const sections = [ledger, plan, ...(menu?.tail ?? [])].map((section) => (section ?? '').trim()).filter(Boolean);
   if (sections.length === 0) return menu;
   return { ...(menu ?? {}), tail: [sections.join('\n\n')] };
 }

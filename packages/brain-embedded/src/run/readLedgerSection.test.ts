@@ -118,6 +118,17 @@ describe('readLedgerSection', () => {
 });
 
 describe('runBrief carries the read ledger', () => {
+  it('moves read-only plans from discovery to synthesis only after inspection', () => {
+    const run = runOf([]);
+    run.usedTools = new Set(['ask_user']);
+    const menu = { tools: [{ type: 'function', function: { name: 'read_file', description: 'read', parameters: {} } }] as never };
+    expect(withRunBrief(run, menu)).toBe(menu);
+    expect(withRunBrief(run, menu, true)?.tail?.[0]).toContain('one batch');
+    run.usedTools.add('list_files');
+    expect(withRunBrief(run, menu, true)?.tail?.[0]).toContain('returned evidence');
+    expect(withRunBrief(run, { tools: [] }, true)).toEqual({ tools: [] });
+  });
+
   it('renders on the first tool turn after a steer, without waiting for the brief threshold', () => {
     const run = runOf([read('src/a.ts', lines(5), { totalLines: 5 }), steer('also handle the empty case')]);
     expect(runBrief(run, 3)).toContain(READ_LEDGER_HEADER);
