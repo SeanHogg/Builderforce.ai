@@ -1624,7 +1624,7 @@
   "Start from scratch": "Empezar desde cero",
   "Grow a new model that learns from your project, in the Model Studio.": "Haga crecer en el Model Studio un nuevo modelo que aprende de su proyecto.",
   "Optimize a model": "Optimizar un modelo",
-  "Train Evermind on your CPU with WebContainer or use Notebook for Qwen. Compare quality, time and memory before export.": "Entrena Evermind en tu CPU con WebContainer o usa Notebook para Qwen. Compara la calidad, el tiempo y el uso de memoria antes de exportar.",
+  "Train a small model on your CPU with WebContainer or use Notebook for Qwen. Compare quality and speed. Notebook also measures peak memory.": "Entrena un modelo pequeño en tu CPU con WebContainer o usa Notebook para Qwen. Compara calidad y velocidad. Notebook también mide el uso máximo de memoria.",
   "Improve an existing model": "Mejorar un modelo existente",
   "Pick a local or your own model, then fine-tune it in the Model Studio.": "Elija un modelo local o propio y luego ajústelo en el Model Studio.",
   "Knowledge pack": "Paquete de conocimiento",

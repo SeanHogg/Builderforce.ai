@@ -35,7 +35,7 @@
     },
     "aiOptimization": {
       "label": "Optimize a model",
-      "description": "Train Evermind on your CPU with WebContainer or use Notebook for Qwen. Compare quality, time and memory before export."
+      "description": "Train a small model on your CPU with WebContainer or use Notebook for Qwen. Compare quality and speed. Notebook also measures peak memory."
     },
     "aiKnowledgePack": {
       "label": "Knowledge pack",

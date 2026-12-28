@@ -45,7 +45,7 @@
   "walkthrough.aiProject.existing.description": "Choisissez un modèle local ou le vôtre, puis affinez-le dans le studio Finetune.\n[Améliorer un modèle existant](command:builderforce.newAiProject?%5B%22ai-existing%22%5D)",
   "walkthrough.aiProject.existing.alt": "Une flèche d'un modèle vers un modèle amélioré",
   "walkthrough.aiProject.optimization.title": "Optimiser un modèle",
-  "walkthrough.aiProject.optimization.description": "Entraînez Evermind sur votre processeur avec WebContainer ou utilisez Notebook pour Qwen. Comparez la qualité, le temps d’exécution et la mémoire utilisée avant l’exportation.\n[Optimiser un modèle](command:builderforce.newAiProject?%5B%22ai-optimization%22%5D)",
+  "walkthrough.aiProject.optimization.description": "Entraînez un petit modèle sur votre processeur avec WebContainer ou utilisez Notebook pour Qwen. Comparez la qualité et la vitesse. Notebook mesure aussi le pic de mémoire.\n[Optimiser un modèle](command:builderforce.newAiProject?%5B%22ai-optimization%22%5D)",
   "walkthrough.aiProject.optimization.alt": "Deux séries de barres comparant un modèle de base et un adaptateur",
   "walkthrough.aiProject.knowledgePack.title": "Utiliser un pack de connaissances",
   "walkthrough.aiProject.knowledgePack.description": "Transformez votre code et vos documents en un jeu de données sur lequel votre modèle s’entraîne.\n[Utiliser un pack de connaissances](command:builderforce.newAiProject?%5B%22ai-knowledge-pack%22%5D)",

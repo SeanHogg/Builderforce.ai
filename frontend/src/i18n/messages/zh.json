@@ -35,7 +35,7 @@
     },
     "aiOptimization": {
       "label": "优化模型",
-      "description": "使用 WebContainer 在本机 CPU 上训练 Evermind，或使用 Notebook 训练 Qwen。导出前比较质量、耗时和内存占用。"
+      "description": "使用 WebContainer 在本机 CPU 上训练小模型，或使用 Notebook 训练 Qwen。比较质量和速度。Notebook 还可测量峰值内存。"
     },
     "aiKnowledgePack": {
       "label": "知识包",
