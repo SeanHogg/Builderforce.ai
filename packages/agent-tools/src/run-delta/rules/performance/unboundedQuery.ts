@@ -30,10 +30,10 @@ const SQL = /\bSELECT\b/gi;
 const AGGREGATE_ONLY = /^\s*SELECT\s+(?:COUNT|SUM|AVG|MIN|MAX|TOTAL|EXISTS)\s*\(/i;
 /** `const [row] = await …`: only the first row is read. */
 const FIRST_ROW = /^\s*(?:const|let|var)\s*\[\s*[A-Za-z_$][\w$]*\s*\]\s*(?::[^=]+)?=/;
-/** A primary-key lookup on the chain: `.where(eq(t.id, …))` (at most one row). */
-const BY_ID = /\.\s*where\s*\(\s*eq\s*\(\s*[\w$.]*\.id\s*,/g;
+/** Primary-key equality or membership in an explicit list on the chain. */
+const BY_ID = /\.\s*where\s*\(\s*(?:eq\s*\(\s*[\w$.]*\.id\s*,|inArray\s*\(\s*[\w$.]*\.id\s*,\s*(?:\[|[\w$.]+\s*\)))/g;
 /** Raw SQL filtered on the primary key: `WHERE id = ?` / `WHERE t.id = $1`. */
-const SQL_BY_ID = /\bWHERE\s+(?:\w+\.)?id\s*=/i;
+const SQL_BY_ID = /\bWHERE\s+(?:\w+\.)?id\s*(?:=|IN\s*\(\s*(?!SELECT\b)(?:[?$:\d]|['"]))/i;
 
 /** The start of the statement holding `at`, climbing out of up to 4 enclosing calls (`d.prepare('…')`). */
 function outerStart(bare: string, at: number): number {
@@ -88,7 +88,7 @@ function sqlHits(view: TextView): Hit[] {
 
 export const unboundedQuery: DeltaRule = {
     id: 'unbounded-query',
-    version: 1,
+    version: 2,
     dimension: 'performance',
     reads: ['content'],
     derive(input) {

@@ -15,6 +15,7 @@ export default [
   ...(process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_TEMP ? [
     ['check:product-scan', '../../scripts/scan-codebase.mjs', '--only', 'code-shield', '--out', process.env.RUNNER_TEMP + '/product-scan'],
   ] : []),
+  ['check:scan-snapshot', '../../scripts/scanSnapshot.test.mjs'],
   ['check:scan-codebase', '../../scripts/scan-codebase.test.mjs'],
   // scripts/ensure-linked-builds.mjs run by several processes at once over a small FIXTURE workspace: it starts dozens of
   // node and npm processes (plain node:test).

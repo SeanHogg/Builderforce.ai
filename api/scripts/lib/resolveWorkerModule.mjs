@@ -1,11 +1,51 @@
-import { existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { relativeModule } from '../../../packages/agent-tools/src/scan/relativeModule.mjs';
 
-export function resolveModule(fromFile, spec) {
-  if (!spec.startsWith('.')) return null; // packages are not first-party regions
-  const base = resolve(dirname(fromFile), spec);
-  for (const candidate of [base, `${base}.ts`, `${base}.tsx`, base.replace(/\.js$/, '.ts'), resolve(base, 'index.ts')]) {
-    if (existsSync(candidate) && candidate.endsWith('.ts')) return candidate;
-  }
-  return null;
+function resolveModule(from, spec, texts) {
+  if (!spec.startsWith('.')) return;
+  const base = relativeModule(from, spec);
+  if (!base) return;
+  return [base, base + '.ts', base.replace(/\.js$/, '.ts'), base + '/index.ts']
+    .find(path => path.endsWith('.ts') && texts.has(path));
 }
+
+const IMPORT = /(?:^|\n)\s*(import|export)\s+(type\s+)?(?:[^'"`;]*?\s+from\s+)?['"]([^'"]+)['"]/g;
+const DYNAMIC = /import\(\s*['"]([^'"]+)['"]\s*\)/g;
+
+function graphRule(worker, forbidden) {
+  const entry = 'api/src/' + worker + 'Worker.ts';
+  return {
+    id: 'check:' + worker + '-worker-graph', scope: 'repo', targets: ['api/src'], whole: true,
+    accepts: path => path.startsWith('api/src/') && path.endsWith('.ts'),
+    ready: texts => texts.has(entry),
+    run(texts) {
+      const parent = new Map([[entry, null]]);
+      const queue = [entry];
+      const violations = [];
+      for (const file of queue) {
+        const text = texts.get(file);
+        const specs = [];
+        for (const m of text.matchAll(IMPORT)) if (!m[2]) specs.push(m[3]);
+        for (const m of text.matchAll(DYNAMIC)) specs.push(m[1]);
+        for (const spec of specs) {
+          const target = resolveModule(file, spec, texts);
+          if (!target || parent.has(target)) continue;
+          parent.set(target, file);
+          if (forbidden.some(prefix => target.startsWith('api/src/' + prefix))) {
+            const chain = [];
+            for (let at = target; at; at = parent.get(at)) chain.unshift(at);
+            violations.push({ file, line: text.slice(0, text.indexOf(spec)).split('\n').length, message: chain.join(' → ') });
+          } else queue.push(target);
+        }
+      }
+      return violations;
+    },
+  };
+}
+
+export const workerRules = [
+  graphRule('gateway', ['index.ts', 'composition/']),
+  graphRule('sites', [
+    'index.ts', 'composition/', 'presentation/', 'application/llm/', 'application/runtime/',
+    'application/brain/', 'application/swimlane/', 'infrastructure/relay/',
+  ]),
+];

@@ -136,25 +136,29 @@ export function buildCloudRepoCapabilities(a: CloudRepoArgs): { repoRead: RepoRe
     return { branch: target.branch, ...(commit?.commitUrl ? { commitUrl: commit.commitUrl } : {}), ...(commit?.content !== undefined ? { storedContent: commit.content } : {}) };
   };
 
+  async function readRepoFile(path: string, analysis: boolean) {
+    const refused = await gate('repository:read');
+    if (refused) return { ok: false, error: refused };
+    const ref = a.readRef();
+    const memoKey = `${analysis ? "analysis:" : ""}${ref}\u0000${path}`;
+    const memo = readMemo.get(memoKey);
+    if (memo) return { ok: true, path: memo.path, content: memo.content, truncated: memo.truncated };
+    const reader = primaryRemote().repoRead;
+    const rf = analysis && reader.readAnalysisInput ? await reader.readAnalysisInput(path) : await reader.readFile(path);
+    if (rf.ok && typeof rf.content === 'string') {
+      readMemo.set(memoKey, { path: rf.path ?? path, content: rf.content, ...(rf.truncated === true ? { truncated: true } : {}) });
+      await recordContextContribution(db, { tenantId, executionId, sourceKind: 'repository_file', sourceRef: `${repoCtx!.owner}/${repoCtx!.repo}:${path}`, trustTier: 'repository', content: rf.content });
+    }
+    return rf;
+  }
+
   const repoRead: RepoReadCapability = {
     async listFiles(sub, glob, listOpts) {
       const refused = await gate('repository:read');
       return refused ? { ok: false, error: refused } : primaryRemote().repoRead.listFiles(sub, glob, listOpts);
     },
-    async readFile(path) {
-      const refused = await gate('repository:read');
-      if (refused) return { ok: false, error: refused };
-      const ref = a.readRef();
-      const memoKey = `${ref}\u0000${path}`;
-      const memo = readMemo.get(memoKey);
-      if (memo) return { ok: true, path: memo.path, content: memo.content, truncated: memo.truncated };
-      const rf = await primaryRemote().repoRead.readFile(path);
-      if (rf.ok && typeof rf.content === 'string') {
-        readMemo.set(memoKey, { path: rf.path ?? path, content: rf.content, ...(rf.truncated === true ? { truncated: true } : {}) });
-        await recordContextContribution(db, { tenantId, executionId, sourceKind: 'repository_file', sourceRef: `${repoCtx!.owner}/${repoCtx!.repo}:${path}`, trustTier: 'repository', content: rf.content });
-      }
-      return rf;
-    },
+    readAnalysisInput: path => readRepoFile(path, true),
+    readFile: path => readRepoFile(path, false),
     async searchCode(query, scope, searchOpts) {
       const refused = await gate('repository:read');
       return refused ? { ok: false, error: refused } : primaryRemote().repoRead.searchCode(query, scope, searchOpts);

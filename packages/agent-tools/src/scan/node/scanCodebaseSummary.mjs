@@ -1,4 +1,4 @@
-/** scan-codebase's summary.md and the `--all` merge of the per-directory parts. Pure: data in, text / merged data out. */
+/** Shared summary for both whole-repository scan modes. */
 
 const count = (items, keyOf) => {
   const m = new Map();
@@ -19,32 +19,4 @@ export function renderSummary({ root, maxBytes, findings, analyzerStatus, skippe
     '## Snapshot rules', '', table(analyzerStatus.flatMap(a => (a.rules ?? []).map(rule => [a.analyzer, rule, a.status])), ['analyzer', 'rule', 'status']), '',
     '## Skipped rules', '', table(skipped.map((s) => [s.analyzer, s.rule, s.reason.replace(/\|/g, '/')]), ['analyzer', 'rule', 'reason']), '',
   ].join('\n');
-}
-
-/** The parts (each `--top` child's output) merged into the repo-level result. */
-export function mergeParts(parts) {
-  const findings = parts.flatMap((p) => p.findings);
-  const stats = { oversize: 0, binaryOrOther: 0, unreadable: 0, generated: 0 };
-  const byAnalyzer = new Map();
-  const seenSkips = new Set();
-  const skipped = [];
-  let filesScanned = 0;
-  for (const p of parts) {
-    filesScanned += p.meta.filesScanned;
-    for (const k of Object.keys(stats)) stats[k] += p.meta.stats[k] ?? 0;
-    for (const a of p.meta.analyzerStatus) {
-      const prev = byAnalyzer.get(a.analyzer) ?? { analyzer: a.analyzer, status: 'ok', detail: [] };
-      if (a.status !== 'ok') prev.status = a.status;
-      if (a.rules) prev.rules = a.rules;
-      prev.detail.push(`${p.top}: ${a.detail}`);
-      byAnalyzer.set(a.analyzer, prev);
-    }
-    for (const s of p.meta.skipped) {
-      const key = `${s.analyzer}\u0000${s.rule}\u0000${s.reason}`;
-      if (!seenSkips.has(key)) { seenSkips.add(key); skipped.push(s); }
-    }
-  }
-  findings.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
-  const analyzerStatus = [...byAnalyzer.values()].map((a) => ({ ...a, detail: a.detail.join('; ') }));
-  return { findings, stats, analyzerStatus, skipped, filesScanned };
 }

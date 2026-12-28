@@ -25,73 +25,17 @@
  *   node scripts/check-redundant-use-client.mjs --fix   # strip them
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
-import { dirname, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkOne, checkFileRules } from './fileRules.mjs';
+import { clientBoundaryRule, DIRECTIVE } from './lib/clientBoundaryRule.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const src = resolve(here, '../src');
-const fix = process.argv.includes('--fix');
-
-const rel = (file) => relative(src, file).split('\\').join('/');
-const productionTs = (name) => /\.tsx?$/.test(name) && !/\.(?:test|spec)\.tsx?$/.test(name);
-const source = new Map(collectSourceFiles(src, { match: productionTs }).map((file) => [rel(file), readFileSync(file, 'utf8')]));
-const DIRECTIVE = /^\s*['"]use client['"];?[^\S\r\n]*(?:\r?\n)?(?:[^\S\r\n]*\r?\n)?/;
-const hasDirective = (file) => DIRECTIVE.test(source.get(file));
-
-function resolveSpecifier(from, specifier) {
-  let base;
-  if (specifier.startsWith('@/')) base = specifier.slice(2);
-  else if (specifier.startsWith('.')) base = posix.normalize(posix.join(posix.dirname(from), specifier));
-  else return null;
-  for (const candidate of [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`]) {
-    if (source.has(candidate)) return candidate;
+if (process.argv.includes('--fix')) {
+  const [{ findings }] = checkFileRules([clientBoundaryRule]);
+  for (const finding of findings) {
+    const path = fileURLToPath(new URL('../../' + finding.file, import.meta.url));
+    writeFileSync(path, readFileSync(path, 'utf8').replace(DIRECTIVE, ''));
   }
-  return null;
+  console.log('Removed redundant directives in ' + findings.length + ' files.');
+} else {
+  checkOne(clientBoundaryRule.id);
 }
-
-const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm;
-const importers = new Map();
-for (const [file, text] of source) {
-  for (const [, specifier] of text.matchAll(SPECIFIER)) {
-    const target = resolveSpecifier(file, specifier);
-    if (!target || target === file) continue;
-    if (!importers.has(target)) importers.set(target, new Set());
-    importers.get(target).add(file);
-  }
-}
-
-const clientSide = new Set([...source.keys()].filter(hasDirective));
-for (let grew = true; grew; ) {
-  grew = false;
-  for (const file of source.keys()) {
-    if (clientSide.has(file)) continue;
-    const from = importers.get(file);
-    if (from?.size && [...from].every((importer) => clientSide.has(importer))) {
-      clientSide.add(file);
-      grew = true;
-    }
-  }
-}
-
-const redundant = [...source.keys()]
-  .filter(hasDirective)
-  .filter((file) => {
-    const from = importers.get(file);
-    return from?.size > 0 && [...from].every((importer) => clientSide.has(importer));
-  })
-  .sort();
-
-if (fix) {
-  for (const file of redundant) writeFileSync(resolve(src, file), source.get(file).replace(DIRECTIVE, ''));
-  console.log(`Removed a redundant 'use client' from ${redundant.length} file(s).`);
-  process.exit(0);
-}
-
-if (redundant.length) {
-  console.error(`❌  ${redundant.length} 'use client' directive(s) mark no boundary — every importer is already client code:\n`);
-  for (const file of redundant) console.error(`  - ${file}  (imported by ${[...importers.get(file)].sort().join(', ')})`);
-  console.error(`\n  Remove them: node scripts/check-redundant-use-client.mjs --fix`);
-  process.exit(1);
-}
-console.log(`✅  Every 'use client' marks a boundary (${source.size} modules scanned).`);

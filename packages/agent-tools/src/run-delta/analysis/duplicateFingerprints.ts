@@ -69,6 +69,8 @@ export function fingerprintFile(path: string, text: string, hash: string, opts: 
  * upgrade re-reads every file, so a cached partial read never outlives the grammar that produced it).
  */
 export function fingerprintCacheKey(hash: string, language: string | undefined): string {
+    // Old partial results predate the Swift and Kotlin grammar retry.
+    if (language === 'swift' || language === 'kotlin') hash += ':retry1';
     return language === JS_LANGUAGE
         ? `${hash}:${DUPLICATES_VERSION}`
         : `${hash}:${language}:${TREE_SITTER_GRAMMAR_VERSION}:${DUPLICATES_VERSION}`;

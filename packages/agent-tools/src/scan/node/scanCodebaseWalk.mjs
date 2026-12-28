@@ -3,6 +3,7 @@
  * (`packages/code/src/parse/grammars.ts` `GRAMMAR_BY_EXT`, keyed without the dot), plus the non-code text formats the
  * rules read; the walk itself is the shared `collectSourceFiles` with the shared SKIP_DIRS.
  */
+import { supportingFile, supportLimit } from '../projectRules.mjs';
 import { statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { collectSourceFiles } from './collectSourceFiles.mjs';
@@ -31,7 +32,7 @@ const posix = (p) => p.split(sep).join('/');
  * @param {string | undefined} top
  * @param {{ maxBytes: number, textExt: Set<string> }} options
  */
-export function walk(root, top, { maxBytes, textExt }) {
+export function walk(root, top, { maxBytes, textExt, explicitLimit }) {
   const stats = { oversize: 0, binaryOrOther: 0, unreadable: 0, generated: 0 };
   const start = top && top !== '.' ? join(root, top) : root;
   const all = collectSourceFiles(start, {
@@ -49,11 +50,12 @@ export function walk(root, top, { maxBytes, textExt }) {
     const ext = dot >= 0 ? name.slice(dot) : '';
     const rel = posix(relative(root, full));
     if (SKIP_PATH_PREFIXES.some((prefix) => rel.startsWith(prefix))) { stats.generated += 1; continue; }
-    if (!(textExt.has(ext) || TEXT_NAMES.has(name)) || SKIP_FILES.test(rel)) { stats.binaryOrOther += 1; continue; }
+    const support = supportingFile(rel);
+    if (!support && !(textExt.has(ext) || TEXT_NAMES.has(name)) || SKIP_FILES.test(rel)) { stats.binaryOrOther += 1; continue; }
     let size;
     try { size = statSync(full).size; } catch { stats.unreadable += 1; continue; }
-    if (size > maxBytes) { stats.oversize += 1; continue; }
-    files.push({ rel, full });
+    if (size > (support && !explicitLimit ? Math.max(maxBytes, supportLimit) : maxBytes)) { stats.oversize += 1; continue; }
+    files.push({ rel, full, support });
   }
   files.sort((a, b) => (a.rel < b.rel ? -1 : 1));
   return { files, stats };

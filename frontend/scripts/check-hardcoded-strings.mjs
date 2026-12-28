@@ -19,10 +19,8 @@
  * managed by `scripts/lib/ratchet.mjs`: one key per line (`<file relative to src>#<kind>:<text>`), shrink-only.
  */
 import { readFileSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
-import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 // The detection itself is shared with the run delta's `hardcoded-ui-string` rule: one implementation, two consumers.
 import { findHardcodedStrings, isGuardedPath } from '../../packages/agent-tools/src/run-delta/rules/support/uiLiterals.mjs';
 
@@ -31,10 +29,7 @@ export { findHardcodedStrings, isGuardedPath };
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isMain) {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const srcDir = resolve(here, '..', 'src');
   const args = process.argv.slice(2);
-  const update = args.includes('--update');
   const files = args.filter((a) => !a.startsWith('--'));
 
   if (files.length > 0) {
@@ -55,22 +50,6 @@ if (isMain) {
     process.exit(total > 0 ? 1 : 0);
   }
 
-  const { reportRatchet } = await import('../../scripts/lib/ratchet.mjs');
-  const findings = [];
-  for (const file of collectSourceFiles(srcDir, { match: /\.(tsx|jsx)$/, skipDirs: SKIP_DIRS })) {
-    if (!isGuardedPath(file)) continue;
-    const rel = relative(srcDir, file).split('\\').join('/');
-    for (const f of findHardcodedStrings(readFileSync(file, 'utf8'))) {
-      findings.push({ key: `${rel}#${f.kind}:${f.text}`, detail: `line ${f.ln}` });
-    }
-  }
-  await reportRatchet({
-    name: 'check-hardcoded-strings',
-    baselinePath: resolve(here, '.hardcoded-strings-baseline.txt'),
-    findings,
-    unit: 'hard-coded user-facing strings',
-    header: 'Hard-coded user-facing strings in frontend/src, carried as debt. Shrink-only.',
-    fixHint: 'Route the string through next-intl (useTranslations/getTranslations, reuse common.*) and add it to all five catalogs src/i18n/messages/{en,zh,es,fr,de}.json.',
-    update,
-  });
+  const { checkOne } = await import('./fileRules.mjs');
+  checkOne('check:hardcoded-strings');
 }

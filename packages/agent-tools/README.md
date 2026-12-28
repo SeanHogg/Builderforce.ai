@@ -39,7 +39,7 @@ Agents with the run efficiency tool can pass the report's `metrics` as `performa
 
 ## Whole-repository checks
 
-From the repository root, run `node scripts/scan-codebase.mjs --root . --out scan-out`. The Node host adds syntax-based duplicate analysis. Parallel `--all` partitions by top-level directory and misses cross-directory duplicates and graph edges. Use `--baseline <file>` to fail on new finding keys. Only add `--update` when deliberately replacing the baseline. Keys include analyzer, rule, file and line, so moved lines can change the comparison.
+From the repository root, run `node scripts/scan-codebase.mjs --root . --out scan-out`. The Node host adds syntax-based duplicate analysis. Use `--all --jobs 6` for parallel reads. Up to 64 readers feed one ordered snapshot, so cycles and duplicates spanning top-level folders remain visible. Use `--baseline <file>` to fail on new finding keys. Only add `--update` when deliberately replacing the baseline. Keys include analyzer, rule, file and line, so moved lines can change the comparison.
 
 The runtime-neutral engine is exported at `@builderforce/agent-tools/scan` and `@builderforce/agent-tools/run-delta`. Node-only infrastructure lives behind `@builderforce/agent-tools/node-scan`. Only trusted repository manifests register executable guard scripts. Agent callers cannot supply shell commands or register scripts through these tools.
 
@@ -54,8 +54,8 @@ The runtime-neutral engine is exported at `@builderforce/agent-tools/scan` and `
 
 The API and frontend manifests export their file rules alongside the command checks. CI, pre-push and the frontend edit hook use the same Node runner. It walks each selected source tree once for the file rules, passes one oxc program per candidate to the syntax checks, and reports violations with their file and line. In the whole-tree CLI the duplicate detector shares its parse with the syntax and graph checks. The browser and Worker use Babel's ESTree adapter.
 
-The portable rules include `check:native-dialogs`, `check:raw-storage`, `check:error-fallbacks`, `check:unvalidated-bodies` and the five silent-catch checks. Use `/scan --rules empty-catch --paths api/src` to inspect a subset. Agent scans show all matching sites. CI compares them against project baselines. A site key records the analyzer, rule, relative path and line. Repeated sites on one line have an occurrence suffix.
+The API manifest batches 41 checks and the frontend batches 27. Both share the silent-catch checks. The portable rules cover schema drift, table ownership, tool declarations, execution boundaries, i18n, architecture and UI conventions. Use `/scan --rules empty-catch --paths api/src` to inspect a subset. Agent scans show all matching sites. CI compares them against project baselines. The runner adapts existing count and adjudication baselines to the common comparison. A site key records the analyzer, rule, relative path and line. Repeated sites on one line have an occurrence suffix.
 
 Use `node scripts/check-silent-catches.mjs --update-baseline` or `node frontend/scripts/check-raw-storage.mjs --update` after removing violations. These commands refuse new sites. A scoped silent-catch update preserves the other source trees. The API request-body check has a zero allowance.
 
-The Node registry also accepts owner commands for checks requiring a checkout, git history, build output or other host tools. Those commands execute only through trusted local manifests. They are unavailable through the read-only agent action.
+The [Node registry](src/scan/node/guardReport.mjs) records the required host capabilities for 16 additional checks. The [manifest test](../../scripts/scanSnapshot.test.mjs) requires every source check to register a snapshot rule and every host check to declare its dependency. Those commands execute only through trusted local manifests. They are unavailable through the read-only agent action.

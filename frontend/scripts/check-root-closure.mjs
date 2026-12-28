@@ -344,107 +344,15 @@
  *   components that read it (`GuestAccountPrompt`, its `GuestSignupCta`) are cut
  *   out with `dynamic()` from both `AppShell` and `ui/SectionState`.
  */
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, resolve, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { writeFileSync } from 'node:fs';
+import { checkOne, checkFileRules } from './fileRules.mjs';
+import { closureRule } from './lib/closureRule.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const src = resolve(here, '../src');
-const root = resolve(src, 'app/layout.tsx');
-const baselineFile = resolve(here, '.root-closure-baseline.json');
-const UPDATE = process.argv.includes('--update');
-const EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs'];
-
-const STATIC_IMPORT = /^\s*(?:import|export)\s+(?!type\b)[^'"]*?\sfrom\s+['"]([^'"]+)['"]/gm;
-const SIDE_EFFECT_IMPORT = /^\s*import\s+['"]([^'"]+)['"]/gm;
-
-function resolveSpecifier(from, spec) {
-  let base;
-  if (spec.startsWith('@/')) base = resolve(src, spec.slice(2));
-  else if (spec.startsWith('./') || spec.startsWith('../')) base = resolve(dirname(from), spec);
-  else return null; // a package — a leaf of this graph
-  const candidates = [base, ...EXTENSIONS.map((e) => base + e), ...EXTENSIONS.map((e) => resolve(base, 'index' + e))];
-  for (const c of candidates) {
-    if (existsSync(c) && statSync(c).isFile()) return c;
-  }
-  return null;
+if (process.argv.includes('--update')) {
+  const [result] = checkFileRules([closureRule]);
+  const files = result.measurement;
+  if (!Array.isArray(files) || !files.length) throw new Error('Missing root closure');
+  writeFileSync(new URL('.root-closure-baseline.json', import.meta.url), JSON.stringify({ files }, null, 2) + '\n');
+} else {
+  checkOne(closureRule.id);
 }
-
-const seen = new Map(); // abs path → line count
-const queue = [root];
-while (queue.length) {
-  const file = queue.pop();
-  if (seen.has(file)) continue;
-  const text = readFileSync(file, 'utf8');
-  seen.set(file, text.split('\n').length);
-  if (/\.(css|json)$/.test(file)) continue;
-  const specs = new Set();
-  for (const m of text.matchAll(STATIC_IMPORT)) specs.add(m[1]);
-  for (const m of text.matchAll(SIDE_EFFECT_IMPORT)) specs.add(m[1]);
-  for (const spec of specs) {
-    const target = resolveSpecifier(file, spec);
-    if (target && !seen.has(target)) queue.push(target);
-  }
-}
-
-const closure = [...seen.keys()].map((f) => relative(src, f).split(sep).join('/')).sort();
-const lines = [...seen.values()].reduce((a, b) => a + b, 0);
-const heaviest = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
-  .map(([f, n]) => `      ${String(n).padStart(6)}  ${relative(src, f).split(sep).join('/')}`).join('\n');
-
-if (UPDATE) {
-  writeFileSync(baselineFile, JSON.stringify({ files: closure }, null, 2) + '\n');
-  console.log(`✅ root closure baseline rewritten: ${closure.length} files / ${lines} lines`);
-  process.exit(0);
-}
-
-const stored = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')) : null;
-if (!Array.isArray(stored?.files)) {
-  console.error([
-    '❌  The root-closure baseline is missing, or still holds the old {files,lines} COUNTS.',
-    '',
-    "   It records the file SET now — see this file's header for why. Write it once:",
-    '   node scripts/check-root-closure.mjs --update',
-    '',
-  ].join('\n'));
-  process.exit(1);
-}
-
-const baseline = new Set(stored.files);
-const current = new Set(closure);
-const added = closure.filter((f) => !baseline.has(f));
-const removed = stored.files.filter((f) => !current.has(f));
-
-const list = (paths) => paths.slice(0, 20).map((f) => `     • ${f}`).join('\n')
-  + (paths.length > 20 ? `\n     … and ${paths.length - 20} more` : '');
-
-if (added.length) {
-  console.error([
-    `❌  ${added.length} module(s) are newly reachable from app/layout.tsx through STATIC imports:`,
-    '',
-    list(added),
-    '',
-    '   Every one of them is parsed on the first paint of every route. Load it with',
-    '   next/dynamic (or an import() inside the handler that needs it) instead of a static',
-    '   import, or — if the edge is genuinely load-bearing for the shell — re-baseline',
-    "   deliberately AND argue the raise in this file's header:",
-    '   node scripts/check-root-closure.mjs --update',
-    '',
-    `   The closure is now ${closure.length} files / ${lines} lines. Heaviest modules:`,
-    heaviest,
-    '',
-  ].join('\n'));
-  process.exit(1);
-}
-if (removed.length) {
-  console.error([
-    `✅→❌  ${removed.length} module(s) left the root closure — lower the baseline so the ratchet holds:`,
-    '',
-    list(removed),
-    '',
-    '   node scripts/check-root-closure.mjs --update',
-    '',
-  ].join('\n'));
-  process.exit(1);
-}
-console.log(`✅ root closure: ${closure.length} files / ${lines} lines (at baseline)`);

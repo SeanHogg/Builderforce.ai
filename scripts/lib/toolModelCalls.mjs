@@ -1,4 +1,4 @@
-import { walk } from './oxcParse.mjs';
+import { walk } from '../../packages/agent-tools/src/scan/estree.mjs';
 
 // Register exact repo paths. A surface cannot gain transport privileges by copying a filename.
 const transports = new Set([

@@ -11,7 +11,7 @@
  * import graph; this module only judges a graph, so the test feeds it fixtures.
  */
 
-import { isTestFile } from './moduleImports.mjs';
+import { isTestFile } from './moduleNames.mjs';
 
 /** The package's source root, repo-relative. */
 export const RUN_DELTA_SRC = 'packages/agent-tools/src/run-delta';

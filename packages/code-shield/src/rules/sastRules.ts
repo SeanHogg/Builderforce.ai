@@ -48,6 +48,15 @@ export const SAST_RULES: readonly Rule[] = [
     id: 'sast.weak-hash', category: 'insecure-code', severity: 'MEDIUM', weight: 10, cwe: 'CWE-327', scope: 'line', paths: 'code',
     title: 'Weak hash (MD5 / SHA-1)',
     pattern: /createHash\(\s*['"](?:md5|sha1)['"]\s*\)/i,
+    // Git object IDs and explicit cache keys are interoperability / lookup identifiers.
+    // A second hash or any credential context on the line still warrants review.
+    accept: (match, line) => {
+      if (/password|passphrase|secret|token|credential|signature|auth/i.test(line)) return true;
+      const tail = line.slice(match.index + match[0].length);
+      if (/createHash\(/i.test(tail)) return true;
+      const cache = /\bcache(?:Key|Hash)\s*=\s*(?:crypto\.)?$/i.test(line.slice(0, match.index));
+      return !cache && !/^\.update\(`blob \$\{\w+\.(?:byteLength|length)\}\\0`\)/.test(tail);
+    },
     remediation: 'Use SHA-256 or stronger; use a password hash (argon2/bcrypt) for credentials.',
     skipPaths: TEST_OR_FIXTURE,
   },

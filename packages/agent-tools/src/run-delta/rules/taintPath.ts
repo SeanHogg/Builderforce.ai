@@ -14,6 +14,7 @@
  */
 
 import type { DeltaRule, Evidence, RuleFinding, Severity } from '../contract.js';
+import { isEntryScriptPath } from './support/scripts.js';
 import { filePairs, isCodePath, isTestPath, redact, squash, type TextView } from './support/files.js';
 import { heuristicFinding, Ordinals, ruleIdentity } from './support/identity.js';
 import { taintPaths, taintRegistryOf, type TaintRegistry } from './support/taint.js';
@@ -42,7 +43,10 @@ function findings(view: TextView, side: 'before' | 'after', reg: TaintRegistry):
         }));
         return heuristicFinding(
             ruleIdentity(taintPath, 'file', primary, { members: [view.path], snippet: callee, ordinal: ordinals.next(`${primary}\u0000${callee}`) }),
-            SINK_SEVERITY[p.sink] ?? 'warn',
+            // Local CLI file operands are expected. Retain the trace and never
+            // downgrade command execution or input from HTTP and webviews.
+            p.source === 'process-argv' && p.sink === 'path-traversal' && /^\.?readFile(?:Sync)?\($/.test(callee) && isEntryScriptPath(view.path)
+                ? 'info' : SINK_SEVERITY[p.sink] ?? 'warn',
             { file: view.path, sink: p.sink, source: p.source, call: callee, hops: p.hops.length, chain: p.hops.map((h) => redact(h.note)).join(' → ') },
             evidence,
         );
@@ -51,7 +55,7 @@ function findings(view: TextView, side: 'before' | 'after', reg: TaintRegistry):
 
 export const taintPath: DeltaRule = {
     id: 'taint-path',
-    version: 2,
+    version: 3,
     dimension: 'security',
     reads: ['content'],
     derive(input) {

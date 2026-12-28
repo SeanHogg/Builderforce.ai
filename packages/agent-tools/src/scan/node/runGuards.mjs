@@ -13,10 +13,9 @@ export async function runGuards(manifestPath, cwd = process.cwd()) {
     throw new Error('Expected a non-empty guard manifest in ' + manifestPath);
   }
 
-  const GUARDS = registerGuards(manifest);
+  const GUARDS = registerGuards(manifest, fileRules);
 
-  // Each guard is a node process that reads the whole source tree, so the ceiling is
-  // memory and disk, not CPU. Leave a core for the parent and cap the rest.
+  // Only host checks and tests run in child processes.
   const LIMIT = Math.max(2, Math.min(8, availableParallelism() - 1));
 
   /**
@@ -54,7 +53,7 @@ export async function runGuards(manifestPath, cwd = process.cwd()) {
   }
 
   const startedAt = Date.now();
-  const batch = fileRules.filter(rule => GUARDS.some(guard => guard.id === rule.id));
+  const batch = GUARDS.flatMap(guard => guard.snapshotRule ?? []);
   const results = [];
   if (batch.length) {
     try {
@@ -63,7 +62,12 @@ export async function runGuards(manifestPath, cwd = process.cwd()) {
       for (const row of batch) results.push({ name: row.id, code: 1, ms: Date.now() - startedAt, output: String(error) });
     }
   }
-  const queue = GUARDS.filter(guard => !results.some(result => result.name === guard.id));
+  const queue = GUARDS.filter(guard => !guard.snapshotRule);
+  for (const { id } of batch) {
+    if (!results.some(result => result.name === id)) {
+      results.push({ name: id, code: 1, ms: 0, output: 'Missing snapshot rule result' });
+    }
+  }
   async function worker() {
     for (let next = queue.shift(); next; next = queue.shift()) results.push(await runGuard(next));
   }

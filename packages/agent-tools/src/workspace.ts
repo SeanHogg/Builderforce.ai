@@ -170,6 +170,20 @@ export function createRepoCapabilities(fs: WorkspaceFs, opts: RepoCapabilityOpti
     return { path: p };
   };
 
+  async function readWorkspaceFile(p: string, maxBytes: number): Promise<RepoReadResult> {
+    const r0 = resolvePath(p);
+    if ("bad" in r0) return r0.bad;
+    try {
+      const r = await fs.read(r0.path, { maxBytes });
+      if (r.status === "not_found") return { ok: false, path: p, error: `file not found: ${r0.path}`, code: "not_found" };
+      if (r.status === "is_directory") return { ok: false, path: p, error: "path is a directory, not a file — use list_files to see its contents", code: "is_directory" };
+      // Oversized: a bounded prefix marked truncated, never a hard failure; read_file pages from there.
+      return r.truncated ? { ok: true, path: p, content: r.content, truncated: true } : { ok: true, path: p, content: r.content };
+    } catch (e) {
+      return { ok: false, path: p, error: messageOf(e), code: codeOf(e) };
+    }
+  }
+
   const repoRead: RepoReadCapability = {
     async listFiles(subdir?: string, glob?: string, listOpts?: RepoListOptions): Promise<RepoListResult> {
       const r = resolvePath(subdir, true);
@@ -184,18 +198,10 @@ export function createRepoCapabilities(fs: WorkspaceFs, opts: RepoCapabilityOpti
       }
     },
 
-    async readFile(p: string): Promise<RepoReadResult> {
-      const r0 = resolvePath(p);
-      if ("bad" in r0) return r0.bad;
-      try {
-        const r = await fs.read(r0.path, { maxBytes: maxRead });
-        if (r.status === "not_found") return { ok: false, path: p, error: `file not found: ${r0.path}`, code: "not_found" };
-        if (r.status === "is_directory") return { ok: false, path: p, error: "path is a directory, not a file — use list_files to see its contents", code: "is_directory" };
-        // Oversized: a bounded prefix marked truncated, never a hard failure; read_file pages from there.
-        return r.truncated ? { ok: true, path: p, content: r.content, truncated: true } : { ok: true, path: p, content: r.content };
-      } catch (e) {
-        return { ok: false, path: p, error: messageOf(e), code: codeOf(e) };
-      }
+    readFile: p => readWorkspaceFile(p, maxRead),
+    async readAnalysisInput(p) {
+      const { supportingFile, supportLimit } = await import('./scan/projectRules.mjs');
+      return readWorkspaceFile(p, supportingFile(p) && opts.maxReadBytes === undefined ? supportLimit : maxRead);
     },
 
     async searchCode(query: string, scope?: string, searchOpts?: { signal?: AbortSignal }): Promise<RepoSearchResult> {

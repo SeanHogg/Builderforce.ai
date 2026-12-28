@@ -4,10 +4,8 @@
  *   node scripts/scan-codebase.mjs [--root <dir>] [--out <dir>] [--profile pr-diff|visualizer] [--max-bytes <n>]
  *                                  [--all [--jobs <n>]] [--top <dir>]
  *
- *   --all   repo-level mode: one child scan per top-level directory (plus one for the root's own files), `--jobs` at a time
- *           (default 4), each with NODE_OPTIONS=--max-old-space-size=8192, merged into ONE findings.json + summary.md.
- *           Cross-directory duplicates are not found in this mode (each child sees only its own directory).
- *   --top   scan only `<root>/<dir>` (`.` = the root's own files); paths stay relative to --root. The `--all` children use it.
+ *   --all   read files concurrently (--jobs, default 4), then evaluate one global snapshot.
+ *   --top   restrict the walk to one top-level directory or '.' for the root files.
  *
  * Analyzers (reused through their public exports, never reimplemented; `./lib/scanCodebaseAnalyzers.mjs`):
  *   run-delta   `@builderforce/agent-tools/run-delta`'s rule registry + the duplicates analyzer (oxc for JS/TS, the tree-sitter
@@ -26,14 +24,13 @@
  * --baseline <file> fails on new finding keys. Add --update to record the current keys after a successful scan.
  * Exit 0 when the scan completed (findings are the product, not a failure); 1 when an analyzer could not be loaded or crashed.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { rerunWithTsx } from './lib/rerunWithTsx.mjs';
-import { hasGeneratedLine } from '../packages/agent-tools/src/scan/paths.mjs';
 import { scanExit } from '../packages/agent-tools/src/scan/node/index.mjs';
-import { scanAll } from './lib/scanCodebaseAll.mjs';
+import { readSnapshot } from './lib/scanCodebaseAll.mjs';
 import { runCodeShield, runRunDelta } from './lib/scanCodebaseAnalyzers.mjs';
 import { renderSummary } from './lib/scanCodebaseSummary.mjs';
 import { textExtensions, walk } from './lib/scanCodebaseWalk.mjs';
@@ -48,7 +45,7 @@ const { values } = parseArgs({
     root: { type: 'string', default: REPO },
     out: { type: 'string', default: join(REPO, 'scan-out') },
     profile: { type: 'string', default: 'pr-diff' },
-    'max-bytes': { type: 'string', default: String(1024 * 1024) },
+    'max-bytes': { type: 'string' },
     only: { type: 'string', default: 'run-delta,code-shield' },
     all: { type: 'boolean', default: false },
     jobs: { type: 'string', default: '4' },
@@ -59,17 +56,12 @@ const { values } = parseArgs({
 });
 const ROOT = resolve(process.env.SCAN_CWD, values.root);
 const OUT = resolve(process.env.SCAN_CWD, values.out);
-const MAX_BYTES = Number(values['max-bytes']);
+const MAX_BYTES = Number(values['max-bytes'] ?? 1024 * 1024);
 const started = Date.now();
 const baseline = values.baseline && resolve(process.env.SCAN_CWD, values.baseline);
 if (values.update && !baseline) throw new Error('--update requires --baseline <path>');
 
-if (values.all) {
-  await scanAll({
-    script: fileURLToPath(import.meta.url), root: ROOT, out: OUT, profile: values.profile, maxBytes: MAX_BYTES, only: values.only,
-    jobs: values.jobs, started, baseline, update: values.update,
-  });
-}
+if (values.all && values.top) throw new Error('--all and --top are mutually exclusive');
 mkdirSync(OUT, { recursive: true });
 
 const findings = [];
@@ -77,15 +69,9 @@ const analyzerStatus = []; // { analyzer, status, detail }
 const skipped = []; // { analyzer, rule, reason }
 
 const { GRAMMAR_BY_EXT } = await import(new URL('../packages/code/src/parse/grammars.ts', import.meta.url).href);
-const { files, stats } = walk(ROOT, values.top, { maxBytes: MAX_BYTES, textExt: textExtensions(GRAMMAR_BY_EXT) });
-const texts = new Map();
-for (const f of files) {
-  let text;
-  try { text = readFileSync(f.full, 'utf8'); } catch { stats.unreadable += 1; continue; }
-  // Bundled / minified output is not source: any line this long is generated (the shared skip list cannot name every bundle dir).
-  if (hasGeneratedLine(text)) { stats.generated += 1; continue; }
-  texts.set(f.rel, text);
-}
+const { files, stats } = walk(ROOT, values.top, { maxBytes: MAX_BYTES, explicitLimit: !!values['max-bytes'], textExt: textExtensions(GRAMMAR_BY_EXT) });
+const { texts, readers } = await readSnapshot(files, stats, values.all ? Number(values.jobs) : 1);
+const note = values.all ? 'merged from ' + readers + ' readers before graph and duplicate analysis' : undefined;
 
 const ctx = { repo: REPO, out: OUT, profile: values.profile, texts, findings, skipped, analyzerStatus };
 const ONLY = new Set(values.only.split(','));
@@ -103,8 +89,8 @@ for (const [name, run] of [['code-shield', runCodeShield], ['run-delta', runRunD
 writeFileSync(join(OUT, 'findings.json'), JSON.stringify(findings, null, 1));
 
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
-writeFileSync(join(OUT, 'summary.md'), renderSummary({ root: ROOT, maxBytes: MAX_BYTES, findings, analyzerStatus, skipped, stats, filesScanned: texts.size, seconds }));
-// The parts a `--all` run merges: everything the summary needs that findings.json does not carry.
+writeFileSync(join(OUT, 'summary.md'), renderSummary({ note, root: ROOT, maxBytes: MAX_BYTES, findings, analyzerStatus, skipped, stats, filesScanned: texts.size, seconds }));
+// Machine-readable coverage accompanies both scan modes.
 writeFileSync(join(OUT, 'meta.json'), JSON.stringify({ filesScanned: texts.size, stats, analyzerStatus, skipped }));
 
 console.log(`scan-codebase: ${texts.size} files, ${findings.length} findings in ${seconds}s -> ${OUT}`);

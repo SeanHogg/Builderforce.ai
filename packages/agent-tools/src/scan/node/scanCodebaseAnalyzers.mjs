@@ -5,7 +5,9 @@
  * Each pushes into the shared `findings` / `skipped` / `analyzerStatus` arrays. Package TypeScript source is imported here, so
  * the caller has already re-run under tsx.
  */
-import { syntaxCollector } from '../syntaxRules.mjs';
+import { projectRules } from '../projectRules.mjs';
+import { frontendRules } from '../frontendRules.mjs';
+import { syntaxRules, syntaxCollector } from '../syntaxRules.mjs';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -34,6 +36,12 @@ export async function runRunDelta({ repo, out, texts, findings, skipped, analyze
 
   const { projectFindings, SNAPSHOT_RULES, scanRepository, repoRules, deltaFindings } = await import(source('../engine.ts'));
   const registry = defaultDimensionRegistry();
+  const guardRules = [...syntaxRules, ...frontendRules].map(rule => rule.id);
+  for (const rule of projectRules) {
+    if (rule.ready && !rule.ready(texts)) skipped.push({ analyzer: 'guard', rule: rule.id, reason: 'Required project inputs absent' });
+    else guardRules.push(rule.id);
+  }
+  analyzerStatus.push({ analyzer: 'guard', status: 'ok', detail: 'Shared repository snapshot', rules: guardRules });
   for (const row of projectFindings(texts)) findings.push(row);
   const rules = repoRules(registry.rules, skipped);
   const errors = [];
@@ -54,6 +62,7 @@ export async function runRunDelta({ repo, out, texts, findings, skipped, analyze
   if (duplicates.status === 'failed') throw new Error('Duplicate analysis failed: ' + (errors[0] ?? duplicates.reason));
   // Complete syntax coverage for files excluded by the duplicate detector.
   for (const file of syntax.pending) parse(file, texts.get(file));
+  for (const row of syntax.finish()) findings.push(row);
   for (const row of syntax.findings) findings.push(row);
   const reuseMeasurement = async (side, tool) => side === 'after' && tool === ANALYZER_TOOLS.duplicates
     ? duplicates : analyze(side, tool);
@@ -62,6 +71,7 @@ export async function runRunDelta({ repo, out, texts, findings, skipped, analyze
   const ruleStatus = new Map();
   // Record actual measurement status, including rules that produced no findings.
   writeFileSync(join(out, 'coverage.json'), JSON.stringify({
+    duplicateDiagnostics: errors,
     dimensions: delta.dimensions.map(({ id, verdict, reasons, findings: dimFindings, metrics }) => ({
       id, verdict, reasons, findings: dimFindings.length, metrics,
       rules: rules.filter(r => r.dimension === id).map(r => r.id),

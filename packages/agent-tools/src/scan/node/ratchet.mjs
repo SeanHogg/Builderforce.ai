@@ -19,19 +19,14 @@
  *
  * Shared by the api and frontend guards, so it lives in the repo-root `scripts/lib`.
  */
-import { compareBaseline } from '../registry.mjs';
+import { baselineKeys, compareBaseline } from '../registry.mjs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { adjudicationsDirBeside, loadAdjudications } from './adjudications.mjs';
 
 /** Parse a baseline file into a Set of keys. Missing file → empty set. */
 export function readBaseline(path) {
   if (!existsSync(path)) return new Set();
-  return new Set(
-    readFileSync(path, 'utf8')
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith('#')),
-  );
+  return baselineKeys(readFileSync(path, 'utf8'));
 }
 
 /**
@@ -56,6 +51,19 @@ export function readBaseline(path) {
  */
 export async function reportRatchet({ name, baselinePath, findings, unit, header, fixHint, update, adjudicationsDir }) {
   const adjudicated = await loadAdjudications(name, adjudicationsDir ?? adjudicationsDirBeside(baselinePath));
+  const result = evaluateRatchet({ name, baselinePath, findings, unit, header, fixHint, update }, adjudicated);
+  (result.code ? console.error : console.log)(result.output);
+  process.exit(result.code);
+}
+
+/** Keep CLI and batched scan decisions identical without exiting a batch. */
+export function evaluateRatchet({ name, baselinePath, findings, unit, header, fixHint, update, strict }, adjudicated) {
+  const lines = [];
+  const log = line => lines.push(line);
+  const result = (code, added = []) => ({ code, added, keys: [...seen.keys()], output: lines.join('\n') });
+  for (const [key, reason] of adjudicated) {
+    if (typeof reason !== 'string' || reason.trim().length < 40) throw new Error('Missing adjudication argument for ' + key);
+  }
   const seen = new Map(
     findings.filter((f) => !adjudicated.has(f.key)).map((f) => [f.key, f.detail ?? '']),
   );
@@ -72,13 +80,13 @@ export async function reportRatchet({ name, baselinePath, findings, unit, header
   // baseline double-counts settled work — the exact arithmetic this exists to end.
   const doubleCounted = [...adjudicated.keys()].filter((k) => baseline.has(k)).sort();
   if (doubleCounted.length && !update) {
-    console.error(`❌  ${name}: ${doubleCounted.length} adjudicated entr${doubleCounted.length === 1 ? 'y is' : 'ies are'} still in the baseline.\n`);
-    for (const k of doubleCounted) console.error(`    ${k}`);
-    console.error(
+    log(`❌  ${name}: ${doubleCounted.length} adjudicated entr${doubleCounted.length === 1 ? 'y is' : 'ies are'} still in the baseline.\n`);
+    for (const k of doubleCounted) log(`    ${k}`);
+    log(
       `\n    An adjudicated entry is finished work and must not also be carried as an open\n` +
         `    balance. Run \`node scripts/${name}.mjs --update\` to drop it from the baseline.`,
     );
-    process.exit(1);
+    return result(1);
   }
 
   if (update) {
@@ -93,23 +101,23 @@ export async function reportRatchet({ name, baselinePath, findings, unit, header
         `# scripts/adjudications/${slug}.mjs instead, where it is data and is counted separately.\n` +
         `${body.join('\n')}\n`,
     );
-    console.log(`✍️   ${name}: baseline rewritten — ${body.length} ${unit}${decided}.`);
-    process.exit(0);
+    log(`✍️   ${name}: baseline rewritten — ${body.length} ${unit}${decided}.`);
+    return result(0);
   }
 
   const { added, stale } = compareBaseline(seen.keys(), baseline);
 
   if (added.length) {
-    console.error(`❌  ${name}: ${added.length} NEW ${unit}.\n`);
-    for (const k of added) console.error(`    ${k}${seen.get(k) ? `\n        ${seen.get(k)}` : ''}`);
-    console.error(`\n    ${fixHint}`);
-    console.error(
+    log(`❌  ${name}: ${added.length} NEW ${unit}.\n`);
+    for (const k of added) log(`    ${k}${seen.get(k) ? `\n        ${seen.get(k)}` : ''}`);
+    log(`\n    ${fixHint}`);
+    log(
       `\n    If it is genuinely intended, either argue it in scripts/adjudications/${slug}.mjs\n` +
         `    (a verdict, with the reason attached) or run \`node scripts/${name}.mjs --update\`\n` +
         `    to carry it as debt — but the baseline is meant to SHRINK. Growing it is a\n` +
         `    decision, not a formality.`,
     );
-    process.exit(1);
+    return result(1, added);
   }
 
   // A shrinking baseline is the point, so say so loudly enough that somebody trims it.
@@ -117,18 +125,13 @@ export async function reportRatchet({ name, baselinePath, findings, unit, header
     ? ` — ${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} now fixed, trim with --update`
     : '';
   const decidedNote = adjudicated.size ? ` · ${adjudicated.size} adjudicated` : '';
-  console.log(`✅  ${name} OK — ${seen.size} known ${unit}${decidedNote}; 0 new${staleNote}.`);
-  if (stale.length) for (const k of stale) console.log(`      fixed: ${k}`);
+  log(`✅  ${name} OK — ${seen.size} known ${unit}${decidedNote}, 0 new${staleNote}.`);
+  if (stale.length) for (const k of stale) log(`      fixed: ${k}`);
   if (orphanedVerdicts.length) {
-    console.log(`      ⚠️  ${orphanedVerdicts.length} adjudication(s) match no finding — trim scripts/adjudications/${slug}.mjs:`);
-    for (const k of orphanedVerdicts) console.log(`         ${k}`);
+    log(`      ⚠️  ${orphanedVerdicts.length} adjudication(s) match no finding — trim scripts/adjudications/${slug}.mjs:`);
+    for (const k of orphanedVerdicts) log(`         ${k}`);
   }
-  process.exit(0);
+  return result(strict && stale.length ? 1 : 0);
 }
 
-/** Payload columns — the ones that carry meaning. Every table has the rest. */
-export const BOILERPLATE = new Set([
-  'id', 'created_at', 'updated_at', 'deleted_at', 'created_by', 'updated_by',
-  'tenant_id', 'account_id', 'segment_id', 'company_id', 'archived_at',
-  'is_active', 'is_archived',
-]);
+export { BOILERPLATE } from '../columns.mjs';

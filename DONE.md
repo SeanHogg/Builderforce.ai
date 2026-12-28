@@ -1,3 +1,11 @@
+## 2026-12-28  REL-G027 shared repository analysis
+
+[Agent Tools](packages/agent-tools/README.md) now runs the API, frontend and repository source checks from registered rules. The owners keep their policies beside their code. CI, pre-push and the edit hook batch checks over shared inputs. The read-only `/scan` action and `workspace__scan` expose the same checks, including schema drift and missing translations. Agent callers cannot execute the 16 host checks that require Git, generated artifacts, installed tools, a clock or external resources. A manifest test enforces that boundary.
+
+The whole-repo scan with six readers covered 29,700 files in 159.4 seconds. It reported 33,649 findings across all profiles, including the 911 silent catches and 108 raw storage sites tracked by the guards. All four analyzers completed. Duplicate analysis recorded zero parse errors after Swift and Kotlin compatibility fixes. Serial and parallel fixture scans returned identical findings across directory boundaries. All 98 API guards and 36 frontend guards passed.
+
+The precision review narrowed runtime import, Docker cleanup, local path, bounded query and cache hash findings. Credential checks still report fixture tokens with redacted excerpts. Existing baselines retain their site keys and count limits through the shared comparison.
+
 ## 2026-12-28  Reuse WebContainer retrieval scores in Model Studio
 
 With one match among 8 and 200 training prompts, the deterministic runtime probe counted 64 and 1,600 bytes of numeric typed-array allocation per query. Both now measure zero. The score buffer lives with the training index. Searches visit matching rows and break ties by original row order. CI checks both sizes, the three-module startup limit and repeated lookups. This measures one allocation category, not total heap use.
@@ -59,7 +67,7 @@ The shared Node runner now schedules manifest checks for CI, pre-push and the fr
 
 Cold scans build graph facts in memory for cycles, partition violations and god modules. The CLI reuses the duplicate detector's oxc parse for syntax rules and static import references. The release workflow runs the product profile over the repository and publishes a summary. On 2026-12-27 the product scan found 467 matches after excluding evaluation documentation and SQL calls from two unrelated checks.
 
-The final single-process run covered 29,571 files in 447.2 seconds and returned 29,673 findings. It reproduced all 911 silent catches and 108 storage sites and reported 23 cycles, 227 god modules and 5,377 partition violations. Duplicate analysis logged 41 parse errors. The parallel run took 255.6 seconds and omitted relationships across top-level folders. All 98 API guards and 36 frontend guards passed. ROADMAP.md tracks the remaining command migrations and precision review.
+The final single-process run covered 29,571 files in 447.2 seconds and returned 29,673 findings. It reproduced all 911 silent catches and 108 storage sites and reported 23 cycles, 227 god modules and 5,377 partition violations. Duplicate analysis logged 41 parse errors. The parallel run took 255.6 seconds and omitted relationships across top-level folders. All 98 API guards and 36 frontend guards passed. The December 28 verification above supersedes these scan results.
 
 ## 2026-12-27  Brain planning prompt token accounting
 

@@ -30,7 +30,7 @@ export default [
   ['check:methodology', 'check-methodology.mjs'],
   ['check:canvas-glossary', 'check-canvas-glossary.mjs'],
   ['check:canvas-kind-labels', 'check-canvas-kind-labels.mjs'],
-  ['check:layering', 'check-layering.mjs'],
+  ['check:frontend-layering', 'check-layering.mjs'],
   ['check:root-closure', 'check-root-closure.mjs'],
   ['check:primitives', 'check-primitive-duplication.mjs'],
   ['check:collect-source-files', '../../scripts/lib/collectSourceFiles.test.mjs'],

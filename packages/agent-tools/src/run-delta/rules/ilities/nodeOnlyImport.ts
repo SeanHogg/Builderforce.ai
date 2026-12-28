@@ -14,11 +14,8 @@ import { layerOf } from '../support/layers.js';
 import { stateSides, type Hit } from '../support/stateRule.js';
 
 /** Node builtins (rule data). */
-export const NODE_BUILTINS: readonly string[] = [
-    'assert', 'async_hooks', 'buffer', 'child_process', 'cluster', 'crypto', 'dgram', 'diagnostics_channel', 'dns', 'events',
-    'fs', 'http', 'http2', 'https', 'inspector', 'module', 'net', 'os', 'path', 'perf_hooks', 'process', 'querystring',
-    'readline', 'repl', 'stream', 'string_decoder', 'timers', 'tls', 'tty', 'url', 'util', 'v8', 'vm', 'worker_threads', 'zlib',
-];
+import { NODE_BUILTINS } from '../../../scan/nodeBuiltins.mjs';
+export { NODE_BUILTINS };
 /** Builtins Cloudflare Workers lack even under `nodejs_compat`. */
 export const WORKER_UNSUPPORTED: readonly string[] = [
     'child_process', 'cluster', 'dgram', 'fs', 'http2', 'inspector', 'module', 'os', 'readline', 'repl', 'tty', 'v8', 'vm', 'worker_threads',
@@ -42,7 +39,7 @@ function hitsOf(view: TextView): Hit[] {
 
 export const nodeOnlyImport: DeltaRule = {
     id: 'node-only-import',
-    version: 1,
+    version: 2,
     dimension: 'ilities.flexibility',
     reads: ['content'],
     derive(input) {

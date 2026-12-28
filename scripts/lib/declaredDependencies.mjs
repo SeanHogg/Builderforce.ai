@@ -18,7 +18,7 @@
  * nothing about what consuming it costs. This module is the one implementation of
  * the comparison; scanning is `moduleImports.mjs`'s job.
  */
-import { packageRoot } from './moduleImports.mjs';
+import { packageRoot } from './moduleNames.mjs';
 
 /**
  * Every dependency name a manifest declares, in any of the four fields.

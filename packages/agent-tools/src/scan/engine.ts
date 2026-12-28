@@ -4,6 +4,7 @@ import { DELTA_ANALYSIS_ROWS, defaultDimensionRegistry } from '../run-delta/regi
 import { staticFileDelta } from '../run-delta/staticSession.js';
 export { compareBaseline, findingKey } from './registry.mjs';
 import { syntaxRules, syntaxCollector } from './syntaxRules.mjs';
+import { projectRules, projectRows } from './projectRules.mjs';
 import { frontendFindings, frontendRules } from './frontendRules.mjs';
 import { registerRules } from './registry.mjs';
 import { SKIPPED_RUN_DELTA_RULES } from './scope.js';
@@ -66,7 +67,7 @@ export function productFindings(texts: Texts, profile: ScanProfileId = 'pr-diff'
 
 export function scanRegistry() {
   return registerRules([
-    ...[...frontendRules, ...syntaxRules].map(({ id, scope }) => ({ id, scope, requiresIndex: false })),
+    ...[...frontendRules, ...syntaxRules, ...projectRules].map(({ id, scope }) => ({ id, scope, requiresIndex: false })),
     ...DELTA_ANALYSIS_ROWS.map(({ id, scope, requiresIndex }) => ({ id, scope, requiresIndex: requiresIndex && !fromGraph(id) })),
     // Several product patterns can emit the same logical rule.
     ...Array.from(new Set(SCAN_PROFILES['pr-diff'].ruleSets.flat().map(r => r.id)), id => ({ id, scope: 'product' as const })),
@@ -85,30 +86,39 @@ export function availableRules(scope: 'repo' | 'product') {
   return new Set(scanRegistry().filter(r => r.scope === 'product' || (r.scope === scope && !r.requiresIndex)).map(r => r.id));
 }
 
-export function projectFindings(texts: Texts, enabled: (id: string) => boolean = () => true): Finding[] {
+export function projectFindings(texts: Texts, enabled: (id: string) => boolean = () => true, dependencies?: Texts, partial = false): Finding[] {
   const rules = frontendRules.filter(rule => enabled(rule.id));
   const rows: Finding[] = [];
+  const cache = new Map();
+  const snapshot = dependencies ? new Map([...texts, ...dependencies]) : texts;
+  for (const rule of projectRules) {
+    if (rule.prepare || !enabled(rule.id) || (partial && rule.whole && !dependencies)) continue;
+    const inputs = rule.whole || rule.support ? snapshot : texts;
+    if (!rule.ready || rule.ready(inputs)) for (const row of projectRows(rule, inputs, cache)) rows.push(row);
+  }
   if (rules.length) for (const [file, text] of texts) {
     for (const finding of frontendFindings(file, text, rules)) rows.push(finding);
   }
   return rows;
 }
 
-export async function scanTexts(texts: Texts, scope: 'repo' | 'product', rules?: string[], signal?: AbortSignal, syntaxErrors?: Set<string>) {
+export async function scanTexts(texts: Texts, scope: 'repo' | 'product', rules?: string[], signal?: AbortSignal, syntaxErrors?: Set<string>, dependencies?: Texts, partial = false) {
   const selected = availableRules(scope);
   if (rules?.some(id => !selected.has(id))) throw new RangeError('Unknown rule for this scope');
   const enabled = (id: string) => !rules || rules.includes(id);
   const findings: Finding[] = [];
   signal?.throwIfAborted();
   if (scope === 'repo') {
-    for (const row of projectFindings(texts, enabled)) findings.push(row);
-    const syntax = syntaxCollector(texts, syntaxRules.some(rule => enabled(rule.id)), SNAPSHOT_RULES.some(enabled));
+    for (const row of projectFindings(texts, enabled, dependencies, partial)) findings.push(row);
+    const snapshot = dependencies ? new Map([...texts, ...dependencies]) : texts;
+    const syntax = syntaxCollector(texts, syntaxRules.some(rule => enabled(rule.id)), SNAPSHOT_RULES.some(enabled),
+      snapshot, id => enabled(id) && (!partial || !!dependencies));
     if (syntax.pending.size) {
       // Browser and Worker hosts cannot load native oxc. Both parsers supply ESTree.
       const { parse } = await import('@babel/parser');
       for (const file of syntax.pending) {
         signal?.throwIfAborted();
-        const text = texts.get(file)!;
+        const text = snapshot.get(file)!;
         let result;
         try {
           result = parse(text, {
@@ -124,6 +134,7 @@ export async function scanTexts(texts: Texts, scope: 'repo' | 'product', rules?:
         syntax.consume(file, text, result);
       }
     }
+    for (const row of syntax.finish()) findings.push(row);
     for (const row of syntax.findings) if (enabled(row.ruleId)) findings.push(row);
     const ruleIds = repoRules(defaultDimensionRegistry().rules).map(r => r.id).filter(enabled);
     if (ruleIds.length) {

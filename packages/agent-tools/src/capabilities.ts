@@ -177,6 +177,8 @@ export interface RepoReadCapability {
    *  summary so a matched file is always returned in full. */
   listFiles(subdir?: string, glob?: string, opts?: RepoListOptions): Promise<RepoListResult>;
   readFile(path: string): Promise<RepoReadResult>;
+  /** Read a registered scan dependency that exceeds the ordinary tool result limit. */
+  readAnalysisInput?(path: string): Promise<RepoReadResult>;
   /** Search the tree for `query`. Pass `scope` (a repo-relative subdirectory) to
    *  restrict the search — essential on a large monorepo where an unscoped walk can
    *  be truncated before it reaches the relevant subtree. `opts.signal` stops this one

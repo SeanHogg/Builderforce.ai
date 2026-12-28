@@ -23,3 +23,7 @@ export function compareBaseline(keys, baseline) {
 export function findingKey({ analyzer, ruleId, file, line }) {
   return JSON.stringify([analyzer, ruleId, file, line]);
 }
+
+export function baselineKeys(text) {
+  return new Set(text.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#')));
+}

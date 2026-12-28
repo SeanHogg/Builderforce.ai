@@ -29,10 +29,14 @@ const MCP_MAX_READ_BYTES = 1_000_000;
  */
 export function workspaceRepoRead(root: string, read?: RepoReadCapability): RepoReadCapability {
   if (!read) throw new Error("Workspace read capability unavailable");
-  const own = createRepoCapabilities(nodeWorkspaceFs(root), { maxReadBytes: MCP_MAX_READ_BYTES }).repoRead;
+  const fs = nodeWorkspaceFs(root);
+  const analysis = createRepoCapabilities(fs).repoRead;
+  const own = createRepoCapabilities(fs, { maxReadBytes: MCP_MAX_READ_BYTES }).repoRead;
   return {
     listFiles: (scope, glob, options) => read.listFiles(scope, glob, options),
     readFile: (path) => own.readFile(path),
+    // Large catalogs are consumed inside the scan. Public file reads keep the 1 MB cap.
+    readAnalysisInput: (path) => analysis.readAnalysisInput!(path),
     searchCode: (query, path, options) => read.searchCode(query, path, options),
   };
 }

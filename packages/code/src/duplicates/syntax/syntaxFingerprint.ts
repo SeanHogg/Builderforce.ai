@@ -17,6 +17,7 @@ import { languageGroup } from "../languages.js";
 import { bagSignature, distinctShingles, minhashSignature } from "../minhash.js";
 import { MIN_UNIT_TOKENS, type CodeUnit, type FileFingerprint, type PartialParse } from "../types.js";
 import { syntaxLanguageOf } from "./languages.js";
+import { grammarRetry } from "./grammarRetry.js";
 import { syntaxStreams } from "./syntaxStreams.js";
 import { syntaxUnits, type SyntaxUnit } from "./syntaxUnits.js";
 import type { SyntaxLanguage, SyntaxNode, SyntaxParse } from "./types.js";
@@ -91,6 +92,15 @@ export async function syntaxFingerprint(
   let read: Read | undefined;
   try {
     read = await syntax<Read>(path, source, (root) => readTree(path, source, root, lang));
+    if (read && ('errorLine' in read || read.partial)) {
+      const retry = grammarRetry(lang.id, source);
+      if (retry !== source) {
+        // A second failure must preserve the original partial units and diagnostics.
+        const recovered = await syntax<Read | undefined>(path, retry, root =>
+          root.hasError ? undefined : readTree(path, retry, root, lang)).catch(() => undefined);
+        if (recovered) read = recovered;
+      }
+    }
   } catch (error) {
     // One file the wasm parser traps on is that file unmeasured, never the whole measurement failed.
     onError?.(new Error(`${path}: not measured, the ${lang.id} parser threw: ${error instanceof Error ? error.message : String(error)}`));

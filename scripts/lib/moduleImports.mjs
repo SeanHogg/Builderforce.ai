@@ -29,7 +29,6 @@ import { builtinModules } from 'node:module';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { collectSourceFiles as walkSourceFiles } from './collectSourceFiles.mjs';
 import { createDirLister } from './dirLister.mjs';
-import { isTestSourceName } from './hashTree.mjs';
 import { loadParser, moduleReaches } from './oxcParse.mjs';
 import { SKIP_DIRS } from './skipDirs.mjs';
 import { createSourceFacts } from './sourceFacts.mjs';
@@ -70,10 +69,8 @@ export function collectModuleSources(dir, skip, listDir) {
  */
 
 /** `@scope/name/sub` → `@scope/name`; `pkg/sub` → `pkg`. */
-export function packageRoot(specifier) {
-  const parts = specifier.split('/');
-  return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
-}
+import { packageRoot, isTestFile } from './moduleNames.mjs';
+export { packageRoot, isTestFile };
 
 /** Windows separators out, so guard output reads the same on every machine. */
 export function toPosix(path) {
@@ -106,10 +103,7 @@ export function isCheckedTsSource(path) {
 }
 
 /** A file whose imports are dev-time only: tests, shared test utilities (`*.test-util.*`), and the configs that run them. */
-export function isTestFile(file) {
-  const name = file.split(/[\\/]/).pop() ?? '';
-  return isTestSourceName(name) || /\.config\.[cm]?[jt]s$/.test(name);
-}
+
 
 /** `fn` over `items`, at most `READ_CONCURRENCY` at a time, results in item order. */
 async function mapPooled(items, fn) {
