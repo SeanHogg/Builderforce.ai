@@ -49,6 +49,15 @@ function run(inputs, prepare = () => {}, options = {}) {
   return readFileSync(join(root, 'out.txt'), 'utf8');
 }
 
+test('regression: shared repository scripts keep dependency and ported notices without treating the root as a dependency', () => {
+  put('package.json', { name: 'private-workspace', private: true });
+  put('scripts/rules.mjs', '');
+  const text = run(['scripts/rules.mjs', 'node_modules/dep/index.js', 'packages/loop/src/reasoning.ts']);
+  assert.ok(noticedPackages(text).has('dep'));
+  assert.match(text, /Steinberger/);
+  assert.doesNotMatch(text, /private-workspace/);
+});
+
 test('regression: two bundled versions of one package both stand in the notices', () => {
   const text = run(['node_modules/dep/index.js', 'node_modules/holder/node_modules/dep/index.js']);
   assert.match(text, /^dep 1\.0\.0, dep 2\.0\.0$/m);

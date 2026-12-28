@@ -100,7 +100,9 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
     const outputs = inputs.flatMap(({ metafile }) => Object.values(metafile.outputs));
     const { files, built, lost, opaque } = workspaceFiles(inputs.map(({ metafile }) => metafile), workingDir, repoRoot);
     const { installs, absent, unmapped, unmappedFiles, unrecognised } = bundleContents({ outputs: { ...outputs, ...built.outputs } }, workingDir, REVIEWED_SOURCES);
-    const roots = new Set(files.map(packageRoot).filter((dir) => dir !== null && existsSync(join(dir, NOTICES_FILE))).map((dir) => dir.replaceAll('\\', '/')));
+    // Shared scripts resolve to the repository itself. Its notice is matched by ported file below.
+    const workspaceRoot = realpathSync(repoRoot);
+    const roots = new Set(files.map(packageRoot).filter((dir) => dir !== null && dir !== workspaceRoot && existsSync(join(dir, NOTICES_FILE))).map((dir) => dir.replaceAll('\\', '/')));
     const unnamed = unrecognised.filter((source) => !isPackagesOwn(source));
     const results = [...new Set([...installs.keys(), ...roots, ...opaque, ...folders])].map((dir) => {
       const { name } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));

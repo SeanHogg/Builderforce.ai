@@ -1,3 +1,7 @@
+## 2026-12-28  Bundle notices for shared repository rules
+
+Agent Tools now bundles scripts owned by the repository root. The notice collector matches that root notice against the ported files as before and avoids counting the repository a second time as an unlicensed dependency. A regression covers a shared script, an external dependency and a ported file in the same bundle.
+
 ## 2026-12-28  REL-G027 shared repository analysis
 
 [Agent Tools](packages/agent-tools/README.md) now runs the API, frontend and repository source checks from registered rules. The owners keep their policies beside their code. CI, pre-push and the edit hook batch checks over shared inputs. The read-only `/scan` action and `workspace__scan` expose the same checks, including schema drift and missing translations. Agent callers cannot execute the 16 host checks that require Git, generated artifacts, installed tools, a clock or external resources. A manifest test enforces that boundary.
