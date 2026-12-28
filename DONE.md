@@ -1,3 +1,7 @@
+## 2026-12-28  Reuse WebContainer retrieval scores in Model Studio
+
+With one match among 8 and 200 training prompts, the deterministic runtime probe counted 64 and 1,600 bytes of numeric typed-array allocation per query. Both now measure zero. The score buffer lives with the training index. Searches visit matching rows and break ties by original row order. CI checks both sizes, the three-module startup limit and repeated lookups. This measures one allocation category, not total heap use.
+
 ## 2026-12-28  Local WebContainer training and CPU adapter loading
 
 The Optimize a model project in Synapse and on the web can train a small Evermind adapter from local JSONL or approved engineering examples, compare three arms and export artifacts without uploading examples. The worker cannot verify peak memory, so local results stay out of promotion. See [the walkthrough](packages/model-studio/OPTIMIZATION.md). Expert routing now builds masks and gathers together. The [Chromium exercise](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52351834511) trained, exported, reloaded and rejected an overlapping holdout.

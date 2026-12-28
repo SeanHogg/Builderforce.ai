@@ -20,21 +20,27 @@ export function trainingEvidence(train: readonly DatasetRow[]) {
     weights.set(term, weight);
     for (const i of ids) norms[i] = norms[i]! + weight;
   }
+  // A lookup is synchronous. Reuse scratch space and reset only the rows that matched.
+  const scores = new Float64Array(train.length);
+  const matches: number[] = [];
   return (question: string): DatasetRow | undefined => {
-    const scores = new Float64Array(train.length);
+    matches.length = 0;
     for (const term of [...new Set(evalTokens(question))].sort()) {
-      for (const i of postings.get(term) ?? []) scores[i] = scores[i]! + weights.get(term)!;
+      for (const i of postings.get(term) ?? []) {
+        if (!scores[i]) matches.push(i);
+        scores[i] = scores[i]! + weights.get(term)!;
+      }
     }
     let best = 0;
-    let selected: DatasetRow | undefined;
-    scores.forEach((dot, i) => {
-      if (!dot) return;
-      const score = dot / Math.sqrt(norms[i]!);
-      if (score > best) {
-        selected = train[i];
+    let selected = train.length;
+    for (const i of matches) {
+      const score = scores[i]! / Math.sqrt(norms[i]!);
+      scores[i] = 0;
+      if (score > best || (score === best && i < selected)) {
+        selected = i;
         best = score;
       }
-    });
-    return selected;
+    }
+    return train[selected];
   };
 }

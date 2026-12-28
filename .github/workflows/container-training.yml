@@ -12,6 +12,8 @@ on:
       - 'frontend/scripts/securityHeaders.cjs'
       - 'frontend/src/lib/modelStudio/**'
       - 'qa-e2e/scripts/*training.mjs'
+      - 'qa-e2e/scripts/training-retrieval.mjs'
+      - 'packages/agent-tools/src/scan/**/runtimePerformance.mjs'
       - 'clients/vscode/webview/src/screens/ModelStudioScreen.tsx'
       - 'clients/vscode/webview/src/engines/resourceModuleWorker.ts'
       - 'clients/vscode/webview/vite.config.ts'
@@ -31,6 +33,8 @@ jobs:
       - uses: ./.github/actions/offline-acceptance-setup
         with:
           filters: frontend clients/vscode packages/code packages/builderforce-mcp
+      - name: Guard retrieval startup and allocations with unrelated rows
+        run: node packages/agent-tools/src/scan/node/runtimePerformance.mjs qa-e2e/scripts/training-retrieval.mjs
       - run: node frontend/scripts/build-training-extension.mjs
       - run: node qa-e2e/scripts/container-training.mjs
       - uses: ./.github/actions/prepare-brain
