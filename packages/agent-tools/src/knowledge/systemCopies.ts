@@ -53,9 +53,9 @@ export function strayFolders(
     gitRoots: readonly string[],
     hashes: ReadonlyMap<string, string>,
 ): Array<{ path: string; original: string; similarity: number }> {
-    const gits = gitRoots.filter((g) => g !== '');
+    const gits = gitRoots.filter((g) => g !== '').sort((a, b) => b.length - a.length);
     if (gits.length === 0) return [];
-    const owner = systemOwner(gits.map(path => ({ path })));
+    const owner = systemOwner(gits.map(path => ({ path })), gits[0]!.length);
     const withGit = new Set(gits.map(g => g.split('/')[0]));
     const gitFiles = new Map<string, string[]>();
     const folderFiles = new Map<string, string[]>();
