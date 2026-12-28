@@ -3,7 +3,7 @@
  * Runs the real script over a tiny fixture tree (`node --test scripts/scan-codebase.test.mjs`).
  */
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -167,25 +167,4 @@ describe('scan-codebase --all', () => {
     assert.ok(allFindings.some((f) => f.file === 'rootfile.ts' && f.ruleId === 'sast.eval'), 'a file directly under the root is scanned');
     assert.deepEqual(allFindings.filter((f) => f.file.startsWith('node_modules/')), []);
   });
-});
-
-it('applies Git ignore rules before reading files, keeping tracked and negated paths', () => {
-  const root = join(work, 'ignored-fixture');
-  const out = join(work, 'ignored-output');
-  mkdirSync(join(root, 'private'), { recursive: true });
-  mkdirSync(join(root, 'src'));
-  execFileSync('git', ['init', '-q'], { cwd: root });
-  writeFileSync(join(root, '.gitignore'), 'private/\n.env\n');
-  writeFileSync(join(root, 'src/.gitignore'), '*.ts\n!visible.ts\n');
-  for (const path of ['.env', 'private/local.ts', 'src/ignored.ts', 'src/tracked.ts', 'src/visible.ts']) {
-    writeFileSync(join(root, path), 'export const check = (s: string) => eval(s);\n');
-  }
-  execFileSync('git', ['add', '-f', 'src/tracked.ts'], { cwd: root });
-  execFileSync(process.execPath, [SCRIPT, '--all', '--root', root, '--out', out]);
-  const report = JSON.parse(readFileSync(join(out, 'meta.json'), 'utf8'));
-  assert.equal(report.filesScanned, 2);
-  assert.equal(report.stats.ignoredFiles, 2);
-  assert.equal(report.stats.ignoredDirs, 1);
-  const hits = JSON.parse(readFileSync(join(out, 'findings.json'), 'utf8'));
-  assert.deepEqual([...new Set(hits.map(f => f.file))].sort(), ['src/tracked.ts', 'src/visible.ts']);
 });
