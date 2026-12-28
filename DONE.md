@@ -1,3 +1,7 @@
+## 2026-12-28  Review Code and agent tool selection in 2026.11.346
+
+Use the longest repository path to skip deep file suffixes during indexed ownership lookup. Keep engineering standards in the model prompt while excluding the standard rubric from tool selection. The cloud provider contract now includes scan and analyze_run_delta.
+
 ## 2026-12-27  Review Code in Agent World 2026.11.345
 
 Review Code streams file counts and analyzer steps, displays the saved map while model judgments are pending and keeps the progress card below the controls. System ownership uses a directory index. Agent tools share analyzer cancellation and Knip package checks. The VS Code worker uses the bounded Node launcher. Updated board and scan fixtures and included scanner dependencies in isolated build fixtures.

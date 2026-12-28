@@ -7,13 +7,16 @@
  */
 
 import { IMPROVEMENT_TOOLS } from "../verify/improvement.js";
-import type { Capability, ToolSchema } from "@builderforce/agent-tools";
+import { renderStandardsSection, type Capability, type ToolSchema } from "@builderforce/agent-tools";
 import type { RunMessage, RunState } from "../../contract.js";
 import { transcriptEpoch } from "../../transcriptEpoch.js";
 import type { PolicyContext } from "../hooks.js";
 
 /** The tool that records a reviewer's verdict — required of a run whose policy owes a sign-off. */
 export const SIGNOFF_TOOL = "builtin_kanban_signoff";
+
+// The standard rubric discusses a linear "scan". It is guidance for the model, not a tool request.
+const standards = renderStandardsSection();
 
 // Pinned tools are the ones the run already called: a tool the model used stays
 // advertised, so the turn's set never drops what the run is mid-way through using.
@@ -82,7 +85,7 @@ export function catalogRequest(ctx: PolicyContext): CatalogRequest {
   return {
     pinned: [...pinnedNames(ctx), ...required],
     required,
-    prompt: [ctx.task.persona, ctx.task.prompt].filter(Boolean).join("\n"),
+    prompt: [ctx.task.persona?.replace(standards, "").trim(), ctx.task.prompt].filter(Boolean).join("\n"),
   };
 }
 

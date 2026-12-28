@@ -28,10 +28,15 @@ export const depth = (p: string): number => (p === '' ? 0 : p.split('/').length)
 export const byDepthThenPath = (a: string, b: string): number => depth(a) - depth(b) || (a < b ? -1 : a > b ? 1 : 0);
 
 /** Index once, then walk the path's parents instead of scanning every system for each file. */
-export function systemOwner(systems: readonly { path: string }[]): (path: string) => string | undefined {
+export function systemOwner(systems: readonly { path: string }[], longestRoot?: number): (path: string) => string | undefined {
     const roots = new Set(systems.map((s) => s.path));
     return (path) => {
         let at = slash(path);
+        // Skip the entire suffix below the longest possible root, keeping only whole segments.
+        if (longestRoot !== undefined && at.length > longestRoot) {
+            const end = at.lastIndexOf('/', longestRoot);
+            at = end < 0 ? '' : at.slice(0, end);
+        }
         while (!roots.has(at)) {
             if (!at) return undefined;
             at = dirOf(at);
