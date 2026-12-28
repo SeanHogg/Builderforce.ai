@@ -1,5 +1,5 @@
 import { SCAN_PROFILES, scanText, type ScanProfileId } from '@builderforce/code-shield';
-import type { DeltaFinding, DeltaPorts, DeltaRule } from '../run-delta/contract.js';
+import type { DeltaFinding, DeltaPorts, DeltaRule, SideFacts } from '../run-delta/contract.js';
 import { DELTA_ANALYSIS_ROWS, defaultDimensionRegistry } from '../run-delta/registry/dimensions.js';
 import { staticFileDelta } from '../run-delta/staticSession.js';
 export { compareBaseline, findingKey } from './registry.mjs';
@@ -75,8 +75,9 @@ export function scanRegistry() {
 }
 
 /** A repository is an all-added snapshot. Only a host with a syntax port adds duplicate analysis. */
-export async function scanRepository(texts: Texts, ruleIds: string[], signal?: AbortSignal, analyze?: DeltaPorts['analyze'], imports?: ReadonlyMap<string, string[]>) {
-  const afterFacts = ruleIds.some(fromGraph) ? (await import('./snapshotFacts.js')).snapshotFacts(texts, signal, imports) : undefined;
+export async function scanRepository(texts: Texts, ruleIds: string[], signal?: AbortSignal, analyze?: DeltaPorts['analyze'], imports?: ReadonlyMap<string, string[]> | Promise<SideFacts>) {
+  const afterFacts = imports instanceof Promise ? imports : ruleIds.some(fromGraph)
+    ? (await import('./snapshotFacts.js')).snapshotFacts(texts, signal, imports) : undefined;
   return staticFileDelta(Array.from(texts, ([path, after]) => ({ path, before: null, after })), {
     runId: 'scan-codebase', afterFacts, ruleIds, signal, analyze, analyzerTools: ['duplicates'], contentMetrics: true,
   });

@@ -18,7 +18,7 @@
  */
 
 import { compareStr, isSymbolEdgeKind, srcRef, type Extracted, type KEdge, type NodeRef } from '@seanhogg/builderforce-memory/knowledge';
-import { extractSymbols, extractSymbolRelations, type SymbolRelation } from '@builderforce/code/parse';
+import { extractSymbols, extractSymbolRelations, type CodeSymbol, type SymbolRelation } from '@builderforce/code/parse';
 import { packageModulePath, resolveModuleAlias, type ModuleResolution } from './moduleAliases.js';
 import { sourcePathOf } from './rootId.js';
 
@@ -62,8 +62,9 @@ export function rollupEdges(
  */
 export function fileRollup(
     rootId: string, path: string, text: string, resolvePath: (fromPath: string, target: string) => string | undefined, modules?: ModuleResolution,
+    symbols: readonly CodeSymbol[] = extractSymbols(path, text),
 ): KEdge[] {
-    return rollupEdges(rootId, path, extractSymbolRelations(path, text, extractSymbols(path, text)), resolvePath, modules);
+    return rollupEdges(rootId, path, extractSymbolRelations(path, text, symbols), resolvePath, modules);
 }
 
 const JS_EXT = /\.(?:[cm]?[jt]sx?)$/;

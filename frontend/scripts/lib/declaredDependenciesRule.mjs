@@ -17,18 +17,16 @@ function prepare(texts) {
   const imports = [];
   return {
     candidate: source,
-    inspect(file, parsed) {
-      for (const { specifier, offset } of moduleReaches(parsed)) {
-        if (/^(?:\.|\/|node:)/.test(specifier)) continue;
-        imports.push({ file, specifier, line: parsed.lineOf(offset) });
-      }
-    },
+    collect: (_file, rows) => imports.push(...rows),
     finish: () => undeclaredImports({ imports, declared, aliases, allowed }).map(({ file, line, specifier }) =>
       ({ file, line, message: 'Declare ' + packageRoot(specifier) + ' in frontend/package.json.' })),
   };
 }
 
 export const dependencyRule = {
+  measure: (file, parsed) => moduleReaches(parsed)
+    .filter(({ specifier }) => !/^(?:\.|\/|node:)/.test(specifier))
+    .map(({ specifier, offset }) => ({ file, specifier, line: parsed.lineOf(offset) })),
   id: 'check:declared-deps', scope: 'repo', whole: true, targets: ['frontend/src', 'frontend/scripts', pkg, config],
   accepts: path => path === pkg || path === config || source(path),
   ready: texts => texts.has(pkg) && texts.has(config), prepare,

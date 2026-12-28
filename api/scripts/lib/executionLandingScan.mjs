@@ -344,6 +344,8 @@ function builderScope(text, from, name) {
  * allow-list and the report).
  */
 export function scanExecutionStatusWrites(source) {
+  // Every alias chain originates at executions or executionsTable, including raw SQL.
+  if (!/executions/i.test(source)) return [];
   const text = blankComments(source);
   const found = [];
   const names = executionTableNames(text);

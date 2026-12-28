@@ -98,6 +98,8 @@ export interface AnalyzerRule {
 
 /** Options of one `computeRunDelta` call. */
 export interface ComputeOptions {
+    /** Overlap content rules with pending graph extraction on a static snapshot. */
+    prefetchContent?: boolean;
     /**
      * `pending` (phase 1 of the §6 "Agent run" sequence): the static tier only. `analyze` is not asked; every analyzer row
      * is reported `pending` in `measuredBy`, its dimensions carry `analyzer-pending:<tool>`, and a BLOCKING analyzer kind is

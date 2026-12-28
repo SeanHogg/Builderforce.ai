@@ -8,6 +8,8 @@ Agent Tools now bundles scripts owned by the repository root. The notice collect
 
 The whole-repo scan with six readers covered 29,700 files in 159.4 seconds. It reported 33,649 findings across all profiles, including the 911 silent catches and 108 raw storage sites tracked by the guards. All four analyzers completed. Duplicate analysis recorded zero parse errors after Swift and Kotlin compatibility fixes. Serial and parallel fixture scans returned identical findings across directory boundaries. All 98 API guards and 36 frontend guards passed.
 
+A later performance pass reduced the default scan to 35.0 seconds on 29,705 files on the same Windows workstation. It returned 33,657 findings with all four analyzers and zero duplicate parse diagnostics. File-level work now runs in parallel, with a single global graph and duplicate comparison. Rereading and hashing unchanged inputs to reuse the local report took 1.9 seconds. Any source change requires fresh analysis. Use `--jobs 1 --no-cache` for a serial reference.
+
 The precision review narrowed runtime import, Docker cleanup, local path, bounded query and cache hash findings. Credential checks still report fixture tokens with redacted excerpts. Existing baselines retain their site keys and count limits through the shared comparison.
 
 ## 2026-12-28  Reuse WebContainer retrieval scores in Model Studio

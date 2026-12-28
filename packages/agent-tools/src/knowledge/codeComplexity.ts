@@ -75,8 +75,8 @@ export function afterParens(masked: string, open: number): number {
 const BEFORE_BODY = /\s*(?::[^{;=()]*|throws[^{;=()]*)?\{/y;
 
 /** Heads of `name(`, found by one linear regex; the body is located by paren balancing. */
-const CALL_HEAD = /(?:^|[^\w$.])([A-Za-z_$][\w$]*)\s*(?:<[^<>()]*>)?\s*\(/g;
-const FUNCTION_HEAD = /\bfunction\b\s*\*?\s*(?:[A-Za-z_$][\w$]*)?\s*(?:<[^<>()]*>)?\s*\(/g;
+const CALL_HEAD = /(?:^|[^\w$.])([A-Za-z_$][\w$]*)(?:\s*<[^<>()]*>)?\s*\(/g;
+const FUNCTION_HEAD = /\bfunction\b\s*\*?\s*(?:[A-Za-z_$][\w$]*)?(?:\s*<[^<>()]*>)?\s*\(/g;
 
 function parenBodies(masked: string, head: RegExp, skipKeywords: boolean): Opener[] {
     const out: Opener[] = [];

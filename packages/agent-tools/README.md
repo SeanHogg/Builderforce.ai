@@ -39,7 +39,11 @@ Agents with the run efficiency tool can pass the report's `metrics` as `performa
 
 ## Whole-repository checks
 
-From the repository root, run `node scripts/scan-codebase.mjs --root . --out scan-out`. The Node host adds syntax-based duplicate analysis. Use `--all --jobs 6` for parallel reads. Up to 64 readers feed one ordered snapshot, so cycles and duplicates spanning top-level folders remain visible. Use `--baseline <file>` to fail on new finding keys. Only add `--update` when deliberately replacing the baseline. Keys include analyzer, rule, file and line, so moved lines can change the comparison.
+From the repository root, run `node scripts/scan-codebase.mjs --root . --out scan-out`. The Node host adds syntax-based duplicate analysis. The default six jobs read files concurrently and distribute parsing, fingerprints, product checks and graph extraction over workers. The parent combines facts in source order before resolving cycles, duplicates and project checks across folders. Use `--jobs 1 --no-cache` for a serial reference run.
+
+A repeat local scan of this repository reuses the previous report in the same output directory only when the ordered paths and contents, profile, runtime and lockfile match and all three JSON files pass checksum verification. Any change triggers full analysis. CI, baseline operations, other roots and scoped scans bypass reuse. Use `--no-cache` to force a fresh run. The `timingsMs` entries in `meta.json` overlap when stages run concurrently.
+
+Use `--baseline <file>` to fail on new finding keys. Only add `--update` when deliberately replacing the baseline. Keys include analyzer, rule, file and line, so moved lines can change the comparison.
 
 The runtime-neutral engine is exported at `@builderforce/agent-tools/scan` and `@builderforce/agent-tools/run-delta`. Node-only infrastructure lives behind `@builderforce/agent-tools/node-scan`. Only trusted repository manifests register executable guard scripts. Agent callers cannot supply shell commands or register scripts through these tools.
 

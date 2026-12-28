@@ -8,11 +8,19 @@ import { buildCodeGraph } from '../knowledge/codeGraph.js';
 import type { SideFacts } from '../run-delta/contract.js';
 import { graphShape } from '../run-delta/graphShape.js';
 
-/** A scan has its own immutable snapshot. No store, ingest job or previously reviewed root is required. */
-export function snapshotFacts(texts: ReadonlyMap<string, string>, signal?: AbortSignal, imports: ReadonlyMap<string, string[]> = new Map()): SideFacts {
-  const rootId = 'scan';
-  const context = { rootId, knownKeys: new Map(), resolvePath: resolveRelativePath };
+export function snapshotExtractor() {
+  const context = { rootId: 'scan', knownKeys: new Map(), resolvePath: resolveRelativePath };
   const parser = codeParser();
+  return (id: string, text: string) => {
+    const doc = { id, tenantId: 'local', content: { kind: 'text' as const, text } };
+    return parser.extract!(doc, [], context);
+  };
+}
+
+/** A scan has its own immutable snapshot. No store, ingest job or previously reviewed root is required. */
+export function snapshotFacts(texts: ReadonlyMap<string, string>, signal?: AbortSignal, imports: ReadonlyMap<string, string[]> = new Map(), rows?: ReadonlyMap<string, Extracted>): SideFacts {
+  const rootId = 'scan';
+  const extract = snapshotExtractor();
   const extracted: Extracted[] = [];
   const links = new Map<string, string[]>();
   for (const [file, specs] of imports) {
@@ -32,8 +40,7 @@ export function snapshotFacts(texts: ReadonlyMap<string, string>, signal?: Abort
   for (const [id, text] of texts) {
     signal?.throwIfAborted();
     if (!isCodePath(id)) continue;
-    const doc = { id, tenantId: 'local', content: { kind: 'text' as const, text } };
-    const row = parser.extract!(doc, [], context);
+    const row = rows?.get(id) ?? extract(id, text);
     const references = (links.get(id) ?? []).map(target => ({
       from: srcRef(rootId, id), to: srcRef(rootId, target), kind: 'references', weight: 0,
       origin: 'extracted' as const, cycle: cycles.has(id) && cycles.get(id) === cycles.get(target),

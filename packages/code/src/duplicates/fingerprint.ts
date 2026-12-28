@@ -13,7 +13,7 @@
 import { paramCount } from "./arity.js";
 import { hash64 } from "./hash.js";
 import { identifierRoles, type IdentifierRoles, type ParseProgram } from "./identifierRoles.js";
-import { bagSignature, distinctShingles, minhashSignature } from "./minhash.js";
+import { bagSignature, nearSignature, minhashSignature } from "./minhash.js";
 import { identifierNames, tokenStreams } from "./normalize.js";
 import { MIN_UNIT_TOKENS, type CodeUnit, type FileFingerprint } from "./types.js";
 import { extractUnits } from "./units.js";
@@ -69,8 +69,7 @@ export async function duplicateFingerprint(
       hash: hash64(tokens.join(" ") + "\n" + body.join(" ")),
       bodyTokens,
       bodySignature: minhashSignature(body),
-      signature: minhashSignature(near),
-      shingles: distinctShingles(near),
+      ...nearSignature(near),
       idSignature: bagSignature(identifierNames(span.masked)),
       ...(arity !== undefined ? { arity } : {}),
       ...(span.importsOwnName ? { importsOwnName: true as const } : {}),

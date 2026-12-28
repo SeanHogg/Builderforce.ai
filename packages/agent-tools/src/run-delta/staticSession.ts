@@ -24,7 +24,7 @@ interface StaticOptions {
     ruleIds?: readonly string[];
     contentMetrics?: boolean;
     /** A cold workspace scan can supply the same graph facts as the editor's indexed snapshot. */
-    afterFacts?: SideFacts;
+    afterFacts?: SideFacts | Promise<SideFacts>;
     signal?: AbortSignal;
     /** The host's L3 analyzer port (e.g. the duplicates analyzer), fed through the same engine path. */
     analyze?: DeltaPorts['analyze'];
@@ -83,6 +83,7 @@ export async function staticFileDelta(files: readonly FileSides[], options: Stat
             pastScores: async () => [],
             ...(options.analyze ? { analyze: options.analyze } : {}),
         },
+        { prefetchContent: options.afterFacts instanceof Promise },
     );
     options.signal?.throwIfAborted();
     return delta;

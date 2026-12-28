@@ -35,8 +35,15 @@ export function prepareProjects(texts, enabled) {
     .map(rule => ({ rule, check: rule.prepare(texts) }));
   return {
     candidate: file => pending.some(({ check }) => check.candidate(file)),
+    plan(file) { return pending.flatMap(({ check }, i) => check.candidate(file) ? [i] : []); },
+    contexts: pending.map(({ rule, check }) => [rule.id, check.context]),
+    collect(file, facts) {
+      for (const [i, value] of facts) pending[i].check.collect(file, value);
+    },
     consume(file, parsed) {
-      for (const { check } of pending) if (check.candidate(file)) check.inspect(file, parsed);
+      for (const { rule, check } of pending) {
+        if (check.candidate(file)) check.collect(file, rule.measure(file, parsed, check.context));
+      }
     },
     finish: () => pending.flatMap(({ rule, check }) => normalize(rule, check.finish(), false)),
   };

@@ -14,7 +14,7 @@ import { grammarOf, isExported } from "../../parse/grammars.js";
 import type { ParseErrorSink } from "../fingerprint.js";
 import { hash64 } from "../hash.js";
 import { languageGroup } from "../languages.js";
-import { bagSignature, distinctShingles, minhashSignature } from "../minhash.js";
+import { bagSignature, nearSignature, minhashSignature } from "../minhash.js";
 import { MIN_UNIT_TOKENS, type CodeUnit, type FileFingerprint, type PartialParse } from "../types.js";
 import { syntaxLanguageOf } from "./languages.js";
 import { grammarRetry } from "./grammarRetry.js";
@@ -61,8 +61,7 @@ function codeUnitsOf(path: string, source: string, units: readonly SyntaxUnit[],
       hash: hash64(keyPrefix + tokens.join(" ") + "\n" + body.join(" ")),
       bodyTokens,
       bodySignature: minhashSignature(body),
-      signature: minhashSignature(near),
-      shingles: distinctShingles(near),
+      ...nearSignature(near),
       idSignature: bagSignature(names),
       ...(unit.arity !== undefined ? { arity: unit.arity } : {}),
       language: lang.id,

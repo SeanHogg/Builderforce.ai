@@ -88,11 +88,38 @@ export function blockingCodes(
     return sortedUnique(codes);
 }
 
+// Static snapshot workers can start independent content rules while another
+// thread builds the graph. Verdicts, applicability and lineage still run once
+// in the usual order with complete facts. Never substitute a failed result.
+function prefetchContent(registry: DimensionRegistry, sides: Awaited<ReturnType<typeof resolveSides>>): DimensionRegistry {
+    const empty: SideFacts = { manifestGeneration: '', merkleRoot: '', findings: [], imports: new Map(), badges: new Map(), meta: {} };
+    const input: RuleInput = {
+        changed: sides.changed, before: sides.before, after: sides.after, beforeFacts: empty, afterFacts: empty,
+        registries: registry.registries, runKind: 'standard', churn: new Map(),
+    };
+    function prepare<T extends { reads: readonly string[]; derive(input: RuleInput): unknown }>(row: T): T {
+        if (!row.reads.every(kind => kind === 'content')) return row;
+        try {
+            const value = row.derive(input);
+            return { ...row, derive: () => value };
+        } catch (error) {
+            return { ...row, derive: () => { throw error; } };
+        }
+    }
+    return {
+        ...registry,
+        rules: registry.rules.map(rule => rule.scope === 'global' || rule.applies ? rule : prepare(rule)),
+        metrics: registry.metrics.map(prepare),
+    };
+}
+
 export async function computeRunDelta(
     input: RunChangeSetInput, registry: DimensionRegistry, ports: DeltaPorts, options: ComputeOptions = {},
 ): Promise<RunDelta> {
     const sides = await resolveSides(input, ports);
-    const [rawBefore, rawAfter] = await Promise.all([ports.facts('before'), ports.facts('after')]);
+    const facts = Promise.all([ports.facts('before'), ports.facts('after')]);
+    if (options.prefetchContent && !input.headSwitched) registry = prefetchContent(registry, sides);
+    const [rawBefore, rawAfter] = await facts;
     const beforeFacts = normalizedFacts(rawBefore), afterFacts = normalizedFacts(rawAfter);
 
     const changedFiles = sides.changed.map((f) => f.path);

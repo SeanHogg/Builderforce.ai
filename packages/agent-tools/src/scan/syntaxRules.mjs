@@ -68,8 +68,7 @@ export function syntaxFindings(file, text, result) {
 }
 
 /** Retain only compact facts, never a tree per file. */
-export function syntaxCollector(texts, guards, graph, snapshot = texts, enabled = () => guards) {
-  const projects = prepareProjects(snapshot, enabled);
+export function syntaxCollector(texts, guards, graph, snapshot = texts, enabled = () => guards, projects = prepareProjects(snapshot, enabled)) {
   const pending = new Set();
   const imports = new Map();
   const findings = [];

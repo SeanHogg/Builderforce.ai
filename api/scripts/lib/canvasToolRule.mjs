@@ -30,23 +30,9 @@ function isServerOnly(node, ancestors, text) {
 
 function prepare(texts) {
   const imports = new Map(), mentions = [];
-  function inspect(file, parsed) {
-    if (PROMPT_FILES.includes(file)) {
-      walk(parsed.program, (node, ancestors) => {
-        if (!(node.type === 'Literal' && typeof node.value === 'string') && node.type !== 'TemplateLiteral') return;
-        if (isServerOnly(node, ancestors, parsed.text)) return;
-        const names = parsed.text.slice(node.start, node.end).match(/canvas_[a-z0-9_]+/g) ?? [];
-        for (const name of new Set(names)) mentions.push({ file, line: parsed.lineOf(node.start), name });
-      });
-    } else {
-      const specs = [];
-      for (const node of parsed.program.body) {
-        if (node.type === 'ImportDeclaration' ? node.importKind === 'type' :
-            !['ExportNamedDeclaration', 'ExportAllDeclaration'].includes(node.type) || node.exportKind === 'type') continue;
-        if (node.source) specs.push(node.source.value);
-      }
-      imports.set(file, specs);
-    }
+  function collect(file, { specs, names }) {
+    if (specs) imports.set(file, specs);
+    else mentions.push(...names);
   }
 
   function finish() {
@@ -209,10 +195,32 @@ function prepare(texts) {
     }
     return results;
   }
-  return { candidate: file => PROMPT_FILES.includes(file) || /\/canvasBuild[^/]*\.tsx?$/.test(file), inspect, finish };
+  return { candidate: file => PROMPT_FILES.includes(file) || /\/canvasBuild[^/]*\.tsx?$/.test(file), collect, finish };
+}
+
+function measure(file, parsed) {
+  const namesFound = [];
+  if (PROMPT_FILES.includes(file)) {
+    walk(parsed.program, (node, ancestors) => {
+      if (!(node.type === 'Literal' && typeof node.value === 'string') && node.type !== 'TemplateLiteral') return;
+      if (isServerOnly(node, ancestors, parsed.text)) return;
+      const names = parsed.text.slice(node.start, node.end).match(/canvas_[a-z0-9_]+/g) ?? [];
+      for (const name of new Set(names)) namesFound.push({ file, line: parsed.lineOf(node.start), name });
+    });
+  } else {
+    const specs = [];
+    for (const node of parsed.program.body) {
+      if (node.type === 'ImportDeclaration' ? node.importKind === 'type' :
+          !['ExportNamedDeclaration', 'ExportAllDeclaration'].includes(node.type) || node.exportKind === 'type') continue;
+      if (node.source) specs.push(node.source.value);
+    }
+    return { specs };
+  }
+  return { names: namesFound };
 }
 
 export const canvasToolRule = {
+  measure,
   id: 'check:canvas-tools', scope: 'repo', whole: true, targets: [frontend, contract],
   accepts: path => (path.startsWith(frontend + '/') || path.startsWith(contract + '/')) && /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path),
   ready: texts => texts.has(contract + '/canvasTools.ts'), prepare,

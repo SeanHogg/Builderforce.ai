@@ -45,6 +45,7 @@ function tokenSet(text: string | undefined): Set<string> | undefined {
 
 /** Pairs deleted files with added files. Each path is used at most once. Output sorted by `to`. */
 export function matchRenames(deleted: readonly RenameSide[], added: readonly RenameSide[]): RenamePair[] {
+    if (!deleted.length || !added.length) return [];
     const olds = [...deleted].sort((a, b) => compareStr(a.path, b.path));
     const news = [...added].sort((a, b) => compareStr(a.path, b.path));
     const oldHash = olds.map(hashOf), newHash = news.map(hashOf);

@@ -158,77 +158,83 @@ function prepare(texts) {
     }
     if (!seen.size) findings.push({ file: client, line: 1, message: 'No builtin tool literals found in client.' });
   }
-  function inspect(file, parsed) {
-    const report = (line, message) => findings.push({ file, line, message });
-    const catalogIdConsts = new Set();
-    walk(parsed.program, (node) => {
-      if (
-        node.type === 'VariableDeclarator' && node.id.type === 'Identifier'
-        && node.init && node.init.type === 'Literal' && typeof node.init.value === 'string'
-        && CATALOG.has(node.init.value)
-      ) catalogIdConsts.add(node.id.name);
-    });
-
-    /**
-     * Whether `text` names `id` as a WHOLE token.
-     *
-     * A plain `includes` matched `executions.submit` inside the column name
-     * `executions.submitted_by` and reported a SQL column as a mis-named tool. A false
-     * positive here is not harmless: the "fix" is to rewrite a correct string, and a
-     * checker that cries wolf is one people start overriding. So the id must not be
-     * flanked by a character that would make it part of a longer identifier.
-     */
-    function namesTool(text, id) {
-      const identifier = /[A-Za-z0-9_.]/;
-      let from = 0;
-      for (;;) {
-        const at = text.indexOf(id, from);
-        if (at < 0) return false;
-        const before = at > 0 ? text[at - 1] : '';
-        const after = text[at + id.length] ?? '';
-        if (!identifier.test(before) && !identifier.test(after)) return true;
-        from = at + 1;
-      }
-    }
-
-    /** Check one string's TEXT (comments are excluded by construction — this is a literal). */
-    function check(node, text) {
-      if (!text.includes(' ')) return; // a bare identifier/constant, not prose for a model
-      for (const id of CATALOG) {
-        if (!namesTool(text, id)) continue;
-        if (text.includes(advertisedName(id))) continue; // names both — fine
-        report(parsed.lineOf(node.start), 'Use the advertised name ' + advertisedName(id));
-        return;
-      }
-    }
-
-    const cooked = (quasi) => quasi.value.cooked ?? quasi.value.raw;
-    walk(parsed.program, (node) => {
-      if (node.type === 'Literal' && typeof node.value === 'string') check(node, node.value);
-      else if (node.type === 'TemplateLiteral' && node.expressions.length === 0) check(node, cooked(node.quasis[0]));
-      else if (node.type === 'TemplateLiteral') {
-        // Static spans first — a hand-typed id between substitutions is still a hand-typed id.
-        const prose = cooked(node.quasis[0]) + node.quasis.slice(1).map(cooked).join(' ');
-        check(node, prose);
-        // Then the substitutions: a prose template that interpolates a CATALOG-ID constant
-        // is the same defect wearing a variable. `${SIGNOFF_TOOL_NAME}` — an advertised
-        // name — is not in that set and passes.
-        if (prose.includes(' ')) {
-          for (const expression of node.expressions) {
-            if (expression.type !== 'Identifier' || !catalogIdConsts.has(expression.name)) continue;
-            report(parsed.lineOf(expression.start), 'Interpolate the advertised tool name for ' + expression.name);
-          }
-        }
-      }
-    });
-  }
   return {
     candidate: file => isSource(file) && file !== CATALOG_FILE && !CATALOG_MODULES.has(file),
-    inspect, finish: () => findings,
+    context: CATALOG,
+    collect: (_file, rows) => findings.push(...rows),
+    finish: () => findings,
   };
 }
 
+function measure(file, parsed, CATALOG) {
+  const findings = [];
+  const report = (line, message) => findings.push({ file, line, message });
+  const catalogIdConsts = new Set();
+  walk(parsed.program, (node) => {
+    if (
+      node.type === 'VariableDeclarator' && node.id.type === 'Identifier'
+      && node.init && node.init.type === 'Literal' && typeof node.init.value === 'string'
+      && CATALOG.has(node.init.value)
+    ) catalogIdConsts.add(node.id.name);
+  });
+
+  /**
+   * Whether `text` names `id` as a WHOLE token.
+   *
+   * A plain `includes` matched `executions.submit` inside the column name
+   * `executions.submitted_by` and reported a SQL column as a mis-named tool. A false
+   * positive here is not harmless: the "fix" is to rewrite a correct string, and a
+   * checker that cries wolf is one people start overriding. So the id must not be
+   * flanked by a character that would make it part of a longer identifier.
+   */
+  function namesTool(text, id) {
+    const identifier = /[A-Za-z0-9_.]/;
+    let from = 0;
+    for (;;) {
+      const at = text.indexOf(id, from);
+      if (at < 0) return false;
+      const before = at > 0 ? text[at - 1] : '';
+      const after = text[at + id.length] ?? '';
+      if (!identifier.test(before) && !identifier.test(after)) return true;
+      from = at + 1;
+    }
+  }
+
+  /** Check one string's TEXT (comments are excluded by construction — this is a literal). */
+  function check(node, text) {
+    if (!text.includes(' ')) return; // a bare identifier/constant, not prose for a model
+    for (const id of CATALOG) {
+      if (!namesTool(text, id)) continue;
+      if (text.includes(advertisedName(id))) continue; // names both — fine
+      report(parsed.lineOf(node.start), 'Use the advertised name ' + advertisedName(id));
+      return;
+    }
+  }
+
+  const cooked = (quasi) => quasi.value.cooked ?? quasi.value.raw;
+  walk(parsed.program, (node) => {
+    if (node.type === 'Literal' && typeof node.value === 'string') check(node, node.value);
+    else if (node.type === 'TemplateLiteral' && node.expressions.length === 0) check(node, cooked(node.quasis[0]));
+    else if (node.type === 'TemplateLiteral') {
+      // Static spans first — a hand-typed id between substitutions is still a hand-typed id.
+      const prose = cooked(node.quasis[0]) + node.quasis.slice(1).map(cooked).join(' ');
+      check(node, prose);
+      // Then the substitutions: a prose template that interpolates a CATALOG-ID constant
+      // is the same defect wearing a variable. `${SIGNOFF_TOOL_NAME}` — an advertised
+      // name — is not in that set and passes.
+      if (prose.includes(' ')) {
+        for (const expression of node.expressions) {
+          if (expression.type !== 'Identifier' || !catalogIdConsts.has(expression.name)) continue;
+          report(parsed.lineOf(expression.start), 'Interpolate the advertised tool name for ' + expression.name);
+        }
+      }
+    }
+  });
+  return findings;
+}
+
 export const promptRule = {
+  measure,
   id: 'check:prompt-tools', scope: 'repo', whole: true, targets: [...roots, ...tracks, client],
   accepts: file => isSource(file) || migration(file) || file === client,
   ready: texts => texts.has(CATALOG_FILE), prepare,

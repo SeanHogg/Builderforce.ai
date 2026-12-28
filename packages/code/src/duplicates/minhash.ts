@@ -12,16 +12,23 @@ export const SHINGLE_SIZE = 5;
 export const BAND_ROWS = 4;
 
 /** The MinHash signature of a token stream; the all-ones signature when it is shorter than one shingle. */
-export function minhashSignature(tokens: readonly string[]): number[] {
+function signatureOf(tokens: readonly string[], seen?: Set<string>): number[] {
   const sig = new Array<number>(SIGNATURE_SIZE).fill(0xffffffff);
   for (let i = 0; i + SHINGLE_SIZE <= tokens.length; i += 1) {
-    const base = fnv1a32(tokens.slice(i, i + SHINGLE_SIZE).join(" "));
+    const shingle = tokens.slice(i, i + SHINGLE_SIZE).join(" ");
+    if (seen?.has(shingle)) continue;
+    seen?.add(shingle);
+    const base = fnv1a32(shingle);
     for (let k = 0; k < SIGNATURE_SIZE; k += 1) {
       const h = mix32(base, k);
       if (h < sig[k]!) sig[k] = h;
     }
   }
   return sig;
+}
+
+export function minhashSignature(tokens: readonly string[]): number[] {
+  return signatureOf(tokens);
 }
 
 /** Length of the identifier-bag signature (a coarse confirmation, so shorter than the shingle signature). */
@@ -38,6 +45,13 @@ export function bagSignature(items: readonly string[], size: number = BAG_SIGNAT
     }
   }
   return sig;
+}
+
+/** Measure exact cardinality and the signature in one pass over the same shingles. */
+export function nearSignature(tokens: readonly string[]) {
+  const seen = new Set<string>();
+  const signature = signatureOf(tokens, seen);
+  return { signature, shingles: seen.size };
 }
 
 /** How many DISTINCT shingles a token stream has. */

@@ -2,9 +2,11 @@
  * Whole-codebase scan: runs the product's DETERMINISTIC analyzers over an entire tree (not a diff) and writes the findings.
  *
  *   node scripts/scan-codebase.mjs [--root <dir>] [--out <dir>] [--profile pr-diff|visualizer] [--max-bytes <n>]
- *                                  [--all [--jobs <n>]] [--top <dir>]
+ *                                  [--all] [--jobs <n>] [--top <dir>] [--no-cache]
  *
- *   --all   read files concurrently (--jobs, default 4), then evaluate one global snapshot.
+ *   --jobs  parallel reads and CPU processing (default 6). Use 1 to run serially.
+ *   --all   explicitly scan the entire tree, incompatible with --top.
+ *   --no-cache  force analysis even if the last local report matches every input.
  *   --top   restrict the walk to one top-level directory or '.' for the root files.
  *
  * Analyzers (reused through their public exports, never reimplemented; `./lib/scanCodebaseAnalyzers.mjs`):
@@ -24,7 +26,9 @@
  * --baseline <file> fails on new finding keys. Add --update to record the current keys after a successful scan.
  * Exit 0 when the scan completed (findings are the product, not a failure); 1 when an analyzer could not be loaded or crashed.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { parallelFacts, startDelta } from '../packages/agent-tools/src/scan/node/scanWorkers.mjs';
+import { snapshotKey, readReports, recordReports } from '../packages/agent-tools/src/scan/node/scanCache.mjs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -48,9 +52,10 @@ const { values } = parseArgs({
     'max-bytes': { type: 'string' },
     only: { type: 'string', default: 'run-delta,code-shield' },
     all: { type: 'boolean', default: false },
-    jobs: { type: 'string', default: '4' },
+    jobs: { type: 'string', default: '6' },
     top: { type: 'string' },
     baseline: { type: 'string' },
+    'no-cache': { type: 'boolean', default: false },
     update: { type: 'boolean', default: false },
   },
 });
@@ -69,21 +74,51 @@ const analyzerStatus = []; // { analyzer, status, detail }
 const skipped = []; // { analyzer, rule, reason }
 
 const { GRAMMAR_BY_EXT } = await import(new URL('../packages/code/src/parse/grammars.ts', import.meta.url).href);
-const { files, stats } = walk(ROOT, values.top, { maxBytes: MAX_BYTES, explicitLimit: !!values['max-bytes'], textExt: textExtensions(GRAMMAR_BY_EXT) });
-const { texts, readers } = await readSnapshot(files, stats, values.all ? Number(values.jobs) : 1);
-const note = values.all ? 'merged from ' + readers + ' readers before graph and duplicate analysis' : undefined;
+const { files, stats } = walk(ROOT, values.top, { out: OUT, maxBytes: MAX_BYTES, explicitLimit: !!values['max-bytes'], textExt: textExtensions(GRAMMAR_BY_EXT) });
+const { texts, readers } = await readSnapshot(files, stats, Number(values.jobs));
+let note = values.all ? 'merged from ' + readers + ' readers before graph and duplicate analysis' : undefined;
 
-const ctx = { repo: REPO, out: OUT, profile: values.profile, texts, findings, skipped, analyzerStatus };
+const timingsMs = { snapshot: Date.now() - started };
+const ctx = { timingsMs, repo: REPO, out: OUT, profile: values.profile, texts };
 const ONLY = new Set(values.only.split(','));
-for (const [name, run] of [['code-shield', runCodeShield], ['run-delta', runRunDelta]].filter(([n]) => ONLY.has(n))) {
+const reusable = ROOT === REPO && !values.top && !values['no-cache'] && !values['max-bytes'] &&
+  !baseline && !process.env.CI && !stats.unreadable && ONLY.has('run-delta') && ONLY.has('code-shield');
+const key = reusable && snapshotKey(texts, [
+  ROOT, process.version, process.platform, process.arch, values.profile, readFileSync(join(REPO, 'pnpm-lock.yaml'), 'utf8'),
+]);
+const cached = readReports(OUT, key);
+if (cached) {
+  for (const row of cached.findings) findings.push(row);
+  for (const row of cached.skipped) skipped.push(row);
+  analyzerStatus.push(...cached.analyzerStatus);
+  note = 'Reused verified reports for an unchanged snapshot';
+  console.error('scan-codebase: ' + note);
+}
+
+if (!cached && ONLY.has('run-delta') && readers > 1 && texts.size >= 100) {
+  if (readers >= 4 && texts.size >= 1000) ctx.delta = startDelta(texts);
+  ctx.pending = parallelFacts(texts, REPO, readers, ONLY.has('code-shield') ? values.profile : undefined).catch(error => ({ error }));
+}
+const stages = [['code-shield', runCodeShield], ['run-delta', runRunDelta]].filter(([n]) => !cached && ONLY.has(n));
+const reports = await Promise.all(stages.map(async ([name, run]) => {
+  const report = { findings: [], skipped: [], analyzerStatus: [] };
   const t0 = Date.now();
   try {
-    await run(ctx);
+    await run({ ...ctx, ...report });
+    timingsMs[name] = Date.now() - t0;
     console.error(`scan-codebase: ${name} done in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   } catch (error) {
-    analyzerStatus.push({ analyzer: name, status: 'crashed', detail: error instanceof Error ? (error.stack ?? error.message).split('\n').slice(0, 6).join(' / ') : String(error) });
+    report.analyzerStatus.push({ analyzer: name, status: 'crashed', detail: error instanceof Error ? (error.stack ?? error.message).split('\n').slice(0, 6).join(' / ') : String(error) });
   }
+  return report;
+}));
+for (const report of reports) {
+  for (const finding of report.findings) findings.push(finding);
+  for (const row of report.skipped) skipped.push(row);
+  analyzerStatus.push(...report.analyzerStatus);
 }
+
+await ctx.delta?.close();
 
 // ---- output ---------------------------------------------------------------------------------------------------------------
 writeFileSync(join(OUT, 'findings.json'), JSON.stringify(findings, null, 1));
@@ -91,7 +126,8 @@ writeFileSync(join(OUT, 'findings.json'), JSON.stringify(findings, null, 1));
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
 writeFileSync(join(OUT, 'summary.md'), renderSummary({ note, root: ROOT, maxBytes: MAX_BYTES, findings, analyzerStatus, skipped, stats, filesScanned: texts.size, seconds }));
 // Machine-readable coverage accompanies both scan modes.
-writeFileSync(join(OUT, 'meta.json'), JSON.stringify({ filesScanned: texts.size, stats, analyzerStatus, skipped }));
+writeFileSync(join(OUT, 'meta.json'), JSON.stringify({ filesScanned: texts.size, stats, analyzerStatus, skipped, timingsMs, reused: !!cached }));
+if (key && analyzerStatus.every(a => a.status === 'ok')) recordReports(OUT, key);
 
 console.log(`scan-codebase: ${texts.size} files, ${findings.length} findings in ${seconds}s -> ${OUT}`);
 for (const a of analyzerStatus) console.log(`  ${a.analyzer}: ${a.status} (${a.detail})`);

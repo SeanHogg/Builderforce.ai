@@ -132,7 +132,7 @@ interface Measurement extends LanguageClaim {
     findings: AnalyzerFinding[];
 }
 
-async function measure(tree: SideTree, side: Side, opts: DuplicatesOptions): Promise<Measurement> {
+export async function collectFingerprints(tree: SideTree, side: Side, opts: DuplicatesOptions): Promise<FileFingerprint[]> {
     const listed = await tree.list(side, opts.dirs, opts.signal);
     const languages = measuredLanguages(opts);
     // Test files never join a group, so they are never read: their parse errors are not this measurement's to report.
@@ -148,7 +148,11 @@ async function measure(tree: SideTree, side: Side, opts: DuplicatesOptions): Pro
         await budget.pause();
     }
     opts.signal?.throwIfAborted();
-    return { findings: duplicateFindings(findDuplicateGroups(prints), side), ...claimOf(languages, opts.syntax !== undefined, prints) };
+    return prints;
+}
+
+function measureFingerprints(prints: FileFingerprint[], side: Side, opts: Pick<DuplicatesOptions, 'syntax'>): Measurement {
+    return { findings: duplicateFindings(findDuplicateGroups(prints), side), ...claimOf(measuredLanguages(opts), opts.syntax !== undefined, prints) };
 }
 
 const result = (
@@ -162,12 +166,16 @@ const result = (
     findings,
 });
 
+export function analyzeFingerprints(prints: FileFingerprint[], side: Side, opts: Pick<DuplicatesOptions, 'syntax'>): AnalyzerResult {
+    const { findings, ...claim } = measureFingerprints(prints, side, opts);
+    return result(ANALYZER_TOOLS.duplicates, 'ok', undefined, findings, claim);
+}
+
 export function duplicatesAnalyze(tree: SideTree, opts: DuplicatesOptions): NonNullable<DeltaPorts['analyze']> {
     return async (side, tool) => {
         if (tool !== ANALYZER_TOOLS.duplicates) return result(tool, 'skipped', 'not-bound');
         try {
-            const { findings, ...claim } = await measure(tree, side, opts);
-            return result(tool, 'ok', undefined, findings, claim);
+            return analyzeFingerprints(await collectFingerprints(tree, side, opts), side, opts);
         } catch (error) {
             opts.onError?.(error);
             return result(tool, 'failed', opts.signal?.aborted ? 'timeout' : 'analyzer-threw');

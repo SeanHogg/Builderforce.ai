@@ -28,8 +28,7 @@ function prepare(texts) {
   const graph = new Map();
   return {
     candidate: source,
-    inspect(file, parsed) {
-      const specifiers = moduleReaches(parsed).map(s => s.specifier);
+    collect(file, specifiers) {
       const targets = specifiers.map(spec => spec.startsWith('.') ? resolve(file, spec, texts) : self.get(spec))
         .filter(target => target && source(target));
       graph.set(file, { specifiers, targets });
@@ -39,6 +38,7 @@ function prepare(texts) {
 }
 
 export const deltaLayerRule = {
+  measure: (_file, parsed) => moduleReaches(parsed).map(s => s.specifier),
   id: 'check:run-delta-layers', scope: 'repo', whole: true, targets: [RUN_DELTA_SRC, manifest],
   accepts: path => path === manifest || source(path),
   ready: texts => texts.has(manifest) && [...texts.keys()].some(source), prepare,

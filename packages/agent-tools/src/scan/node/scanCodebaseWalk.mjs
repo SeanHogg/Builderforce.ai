@@ -30,9 +30,9 @@ const posix = (p) => p.split(sep).join('/');
  * through the shared walker and the shared SKIP_DIRS. Paths are relative to `root` either way.
  * @param {string} root
  * @param {string | undefined} top
- * @param {{ maxBytes: number, textExt: Set<string> }} options
+ * @param {{ maxBytes: number, textExt: Set<string>, explicitLimit?: boolean, out?: string }} options
  */
-export function walk(root, top, { maxBytes, textExt, explicitLimit }) {
+export function walk(root, top, { maxBytes, textExt, explicitLimit, out }) {
   const stats = { oversize: 0, binaryOrOther: 0, unreadable: 0, generated: 0 };
   const start = top && top !== '.' ? join(root, top) : root;
   const all = collectSourceFiles(start, {
@@ -46,6 +46,7 @@ export function walk(root, top, { maxBytes, textExt, explicitLimit }) {
   const files = [];
   for (const full of all) {
     const name = full.slice(full.lastIndexOf(sep) + 1);
+    if (out && (name === 'coverage.json' || name === 'findings.json' || name === 'meta.json') && full === join(out, name)) continue;
     const dot = name.lastIndexOf('.');
     const ext = dot >= 0 ? name.slice(dot) : '';
     const rel = posix(relative(root, full));

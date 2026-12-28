@@ -96,7 +96,7 @@ export function codeParser(symbolsOf: SymbolSource = extractSymbols, modules?: M
                 },
             });
             return {
-                sourceRef: node.ref, sourceHash, nodes: [node], edges: fileRollup(ctx.rootId, path, text, ctx.resolvePath, modules),
+                sourceRef: node.ref, sourceHash, nodes: [node], edges: fileRollup(ctx.rootId, path, text, ctx.resolvePath, modules, symbolsOf === extractSymbols ? symbols : undefined),
                 keys: keysOf(path, exported).map((key) => ({ ref: node.ref, key })),
             };
         },

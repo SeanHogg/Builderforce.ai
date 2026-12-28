@@ -43,11 +43,17 @@ const FUNCTION_VALUE = /^\s*(?:async\s+)?(?:function\b|[A-Za-z_$][\w$]*\s*=>|(?:
 /** Generated or bundled code: a declaration file, or a line no human wrote (minified). */
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 const MINIFIED_LINE_LENGTH = 500;
-const MINIFIED = new RegExp(`[^\\n]{${MINIFIED_LINE_LENGTH + 1}}`);
 
 /** True for a `.d.ts` file or minified source: neither holds implementations worth comparing. */
 export function isGeneratedSource(path: string, source: string): boolean {
-  return DECLARATION_FILE.test(path) || MINIFIED.test(source);
+  if (DECLARATION_FILE.test(path)) return true;
+  let start = 0;
+  while (source.length - start > MINIFIED_LINE_LENGTH) {
+    const end = source.indexOf("\n", start);
+    if (end < 0 || end - start > MINIFIED_LINE_LENGTH) return true;
+    start = end + 1;
+  }
+  return false;
 }
 
 function unitKind(symbol: CodeSymbol, text: string): UnitKind | undefined {

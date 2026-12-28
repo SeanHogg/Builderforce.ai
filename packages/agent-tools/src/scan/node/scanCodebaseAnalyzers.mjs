@@ -11,7 +11,6 @@ import { syntaxRules, syntaxCollector } from '../syntaxRules.mjs';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 const source = (p) => new URL(p, import.meta.url).href;
 
@@ -27,11 +26,23 @@ export const allAddedTree = (texts) => ({
   read: async (side, path) => (side === 'after' ? texts.get(path) ?? null : null),
 });
 
+/** Deliver one oxc program to both the duplicate detector and syntax rules. */
+export function sharedParser(repo, syntax, skipped) {
+  const { parseSync } = createRequire(join(repo, 'packages/code/package.json'))('oxc-parser');
+  return (file, text) => {
+    const result = parseSync(file, text);
+    if (syntax?.pending.has(file)) {
+      if (result.errors.length) skipped.push({ analyzer: 'guard', rule: file, reason: 'Syntax errors during parse' });
+      syntax.consume(file, text, result);
+    }
+    return result;
+  };
+}
+
 /** @param {{ repo: string, out: string, texts: Map<string, string>, findings: object[], skipped: object[], analyzerStatus: object[] }} ctx */
-export async function runRunDelta({ repo, out, texts, findings, skipped, analyzerStatus }) {
+export async function runRunDelta({ delta: worker, pending, timingsMs = {}, repo, out, texts, findings, skipped, analyzerStatus }) {
   const rd = await import(source('../../run-delta/index.ts'));
   const { defaultDimensionRegistry, duplicatesAnalyze, memoryFingerprintCache, ANALYZER_TOOLS } = rd;
-  const { parseSync } = await import(pathToFileURL(createRequire(join(repo, 'packages', 'code', 'package.json')).resolve('oxc-parser')).href);
   const { duplicateSyntaxPort } /* non-JS languages: the ONE Node tree-sitter binding */ = await import(source('../../../../code/src/parse/node/index.ts'));
 
   const { projectFindings, SNAPSHOT_RULES, scanRepository, repoRules, deltaFindings } = await import(source('../engine.ts'));
@@ -42,31 +53,41 @@ export async function runRunDelta({ repo, out, texts, findings, skipped, analyze
     else guardRules.push(rule.id);
   }
   analyzerStatus.push({ analyzer: 'guard', status: 'ok', detail: 'Shared repository snapshot', rules: guardRules });
+  let start = Date.now();
   for (const row of projectFindings(texts)) findings.push(row);
   const rules = repoRules(registry.rules, skipped);
-  const errors = [];
-  const syntax = syntaxCollector(texts, true, true);
-  function parse(file, text) {
-    const result = parseSync(file, text);
-    if (syntax.pending.has(file)) {
-      if (result.errors.length) skipped.push({ analyzer: 'guard', rule: file, reason: 'Syntax errors during parse' });
-      syntax.consume(file, text, result);
-    }
-    return result;
-  }
-  const analyze = duplicatesAnalyze(allAddedTree(texts), duplicatesOptions({
+  timingsMs.project = Date.now() - start;
+  start = Date.now();
+  const parallel = await pending;
+  timingsMs.workerWait = Date.now() - start;
+  if (parallel?.error) throw parallel.error;
+  if (parallel) for (const row of parallel.skipped) skipped.push(row);
+  const errors = parallel?.errors ?? [];
+  const syntax = parallel ?? syntaxCollector(texts, true, true);
+  const parse = sharedParser(repo, parallel ? null : syntax, skipped);
+  start = Date.now();
+  const options = duplicatesOptions({
     cache: memoryFingerprintCache(Infinity), parse, syntax: duplicateSyntaxPort(),
     onError: (e) => errors.push(e instanceof Error ? e.message : String(e)),
-  }));
-  const duplicates = await analyze('after', ANALYZER_TOOLS.duplicates);
+  });
+  const analyze = duplicatesAnalyze(allAddedTree(texts), options);
+  const duplicates = parallel
+    ? (await import(source('../../run-delta/analysis/duplicatesAnalyzer.ts'))).analyzeFingerprints(parallel.prints, 'after', options)
+    : await analyze('after', ANALYZER_TOOLS.duplicates);
   if (duplicates.status === 'failed') throw new Error('Duplicate analysis failed: ' + (errors[0] ?? duplicates.reason));
   // Complete syntax coverage for files excluded by the duplicate detector.
-  for (const file of syntax.pending) parse(file, texts.get(file));
+  for (const file of syntax.pending ?? []) parse(file, texts.get(file));
   for (const row of syntax.finish()) findings.push(row);
   for (const row of syntax.findings) findings.push(row);
+  timingsMs.syntaxAndDuplicates = Date.now() - start;
+  start = Date.now();
   const reuseMeasurement = async (side, tool) => side === 'after' && tool === ANALYZER_TOOLS.duplicates
     ? duplicates : analyze(side, tool);
-  const delta = await scanRepository(texts, rules.map(r => r.id), undefined, reuseMeasurement, syntax.imports);
+  const facts = parallel && (await import(source('../snapshotFacts.ts'))).snapshotFacts(texts, undefined, syntax.imports, parallel.rows);
+  const delta = worker
+    ? await worker.finish({ facts, after: duplicates, before: await analyze('before', ANALYZER_TOOLS.duplicates) })
+    : await scanRepository(texts, rules.map(r => r.id), undefined, reuseMeasurement, facts ? Promise.resolve(facts) : syntax.imports);
+  timingsMs.graphAndRules = Date.now() - start;
   analyzerStatus.push({ analyzer: 'knowledge', status: 'ok', detail: 'In-memory graph over the scan snapshot', rules: SNAPSHOT_RULES });
   const ruleStatus = new Map();
   // Record actual measurement status, including rules that produced no findings.
@@ -90,9 +111,11 @@ export async function runRunDelta({ repo, out, texts, findings, skipped, analyze
 }
 
 /** @param {{ profile: string, texts: Map<string, string>, findings: object[], analyzerStatus: object[] }} ctx */
-export async function runCodeShield({ profile, texts, findings, analyzerStatus }) {
+export async function runCodeShield({ pending, profile, texts, findings, analyzerStatus }) {
   const { productFindings } = await import(source('../engine.ts'));
-  const results = productFindings(texts, profile);
+  const parallel = await pending;
+  if (parallel?.error) throw parallel.error;
+  const results = parallel?.product ?? productFindings(texts, profile);
   for (const finding of results) findings.push(finding);
   const n = results.length;
   analyzerStatus.push({ analyzer: 'code-shield', status: 'ok', detail: `profile ${profile}, ${n} findings over ${texts.size} files` });

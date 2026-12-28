@@ -333,6 +333,8 @@ function onlySignatureBetween(gap) {
  * @param {Set<string>} tenantTables From {@link tenantOwnedTables}.
  */
 export function violationsIn(source, tenantTables) {
+  // Blanking comments cannot introduce an identifier or a method name.
+  if (!/(?:db|tx|trx)/.test(source) || !/(?:select|update|delete)/.test(source)) return [];
   const text = blankComments(source);
   const comments = commentsOnly(source);
   const lines = source.split('\n');
