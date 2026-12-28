@@ -24,7 +24,7 @@ import { callPreflight, traceRouted } from '../runStore/callPreflight';
 import { callRunner, declineMalformedCall } from '../runStore/callRunner';
 import { callPostStep } from '../runStore/callPostStep';
 import type { BrainRunContext } from '../runStore/brainRunContext';
-import { withRunBrief } from './brainTurnTail';
+import { namedPlanTools, withRunBrief } from './brainTurnTail';
 import { brainTurnMenu } from './brainTurnMenu';
 
 /** A call that ran, waiting for its result row to join the transcript. */
@@ -131,8 +131,7 @@ function workspacePlanTools(run: BrainRunContext): Set<string> | undefined {
   const keep = new Set([
     // Advanced inspection remains discoverable through the router or explicit names.
     'list_files', 'read_file', 'search_code', 'recall_facts', 'builtin_skills_read',
-    ...run.promptTools.turn, ...run.promptTools.contract, ...(run.promptTools.obligation ?? []),
-    ...(run.userRequest.match(/[\w-]+/g) ?? []),
+    ...namedPlanTools(run),
   ]);
   const required = new Set(run.catalogToolNames.filter(name => keep.has(name)));
   if (run.canAskUser) required.add(ASK_USER_TOOL);

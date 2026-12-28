@@ -136,6 +136,49 @@ describe('runBrief carries the read ledger', () => {
     expect(withRunBrief(run, { tools: [] }, true)).toEqual({ tools: [] });
   });
 
+  describe('discovery after a documentation-only inventory', () => {
+    const listing = { category: 'tool', label: 'list_files', args: { path: '.' },
+      result: { ok: true, paths: ['guide.md', 'docs/spec.rst'], truncated: false } };
+    const miss = { category: 'tool', label: 'search_code', args: { query: 'parse' },
+      result: { ok: true, matches: [], total: 0, truncated: false } };
+    const names = ['list_files', 'search_code', 'read_file', 'ask_user', 'builtin_tools_find'];
+    const tools = names.map(name => ({ type: 'function' as const, function: { name, description: name, parameters: {} } }));
+    function advertised(trace: ReadLedgerTraceEvent[], planning = true, request = 'Plan how to add a parser. No edits.') {
+      const run = runOf(trace);
+      run.userRequest = request;
+      run.promptTools = { system: [], turn: [], contract: [], obligation: [] };
+      return withRunBrief(run, { tools }, planning)?.tools?.map(t => t.function.name);
+    }
+    it('keeps reads, clarification, routing and explicitly named tools', () => {
+      expect(advertised([listing, miss])).toEqual(names.slice(2));
+      expect(advertised([miss, listing], true, 'Use search_code')).toEqual(names.slice(1));
+      expect(advertised([listing, miss], false)).toEqual(names);
+    });
+    it('does not override required menus or a contract naming both discovery tools', () => {
+      const run = runOf([listing, miss]);
+      run.userRequest = 'Plan a CLI. No edits.';
+      run.promptTools = { system: [], turn: [], contract: ['list_files'], obligation: ['search_code'] };
+      expect(withRunBrief(run, { tools }, true)?.tools).toEqual(tools);
+      run.promptTools = { system: [], turn: [], contract: [] };
+      expect(withRunBrief(run, { tools, toolChoice: 'required' }, true)?.tools).toEqual(tools);
+    });
+    it('preserves discovery when a gap remains or the task changes', () => {
+      const cases: ReadLedgerTraceEvent[][] = [
+        [listing, miss, { ...miss, isError: true }],
+        [listing, { ...miss, result: { ok: true, total: 0, matches: [] } }],
+        [listing], [miss], [listing, miss, steer('inspect another folder')],
+        [{ ...listing, args: { glob: '*.md' } }, miss],
+        [listing, { ...miss, args: { path: 'src' } }],
+        [{ ...listing, result: { ...listing.result, paths: ['docs/example.ts'] } }, miss],
+        [{ ...listing, result: { ...listing.result, truncated: true } }, miss],
+        [listing, { ...miss, result: { ...miss.result, total: 1 } }],
+        [listing, { ...miss, result: { ...miss.result, ok: false } }],
+        [listing, { ...miss, result: { ...miss.result, truncated: true } }],
+      ];
+      for (const trace of cases) expect(advertised(trace)).toEqual(names);
+    });
+  });
+
   it('renders on the first tool turn after a steer, without waiting for the brief threshold', () => {
     const run = runOf([read('src/a.ts', lines(5), { totalLines: 5 }), steer('also handle the empty case')]);
     expect(runBrief(run, 3)).toContain(READ_LEDGER_HEADER);

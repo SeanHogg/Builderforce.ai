@@ -22,7 +22,16 @@ Each host ran the [read-only plan](../../packages/pipeline-bench/src/suite/plan-
 
 Explicit read-only plans now share a smaller prompt and tool menu. A complete inspection leads to synthesis, while failed or truncated results call for narrower checks. Web met the two-turn limit in all three runs. VSIX missed it once. Both hosts produced different answers across repeats.
 
-**Next priority** is the four-turn VSIX run. The live report aggregates calls across repeats, so it cannot identify the exact sequence. New JSON reports include `repeatTimings` with each run’s tool names and steps. Check for redundant searches before changing tool access.
+### Follow-up on redundant searches
+
+The live runs above predate this change. Once a complete root listing shows only documentation and a full search returns no matches, the shared planner stops advertising generic listing and search. Direct reads, clarification, routing and explicitly requested tools remain available. Source files, a scoped search, incomplete results or a user correction keep discovery open.
+
+| Scripted test | Turns | Tool calls | Median elapsed | Request bytes across turns |
+| --- | ---: | ---: | ---: | ---: |
+| VSIX | 4 → 2 | 5 → 3 | 251 → 91 ms | 37,529 → 14,880 |
+| Web Canvas | 4 → 2 | 5 → 3 | 24 → 16 ms | 50,417 → 21,324 |
+
+After one warmup, each host ran five times per revision. The local model stub requested two extra searches whenever search remained advertised. All ten final runs returned the same scripted plan. **Live impact remains unverified.** The original four-turn trace lacks individual calls. Check the next live report’s `repeatTimings` for searches after the first batch.
 
 <details>
 <summary>Local changes measured separately • ten runs per host after warmup</summary>
