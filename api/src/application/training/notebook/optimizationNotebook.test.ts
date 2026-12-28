@@ -169,6 +169,14 @@ def run(cmd, **kwargs):
     payload = json.loads(kwargs["input"])
     assert "SECRET.JOB.TOKEN" not in kwargs["input"] and "secret gold" not in cmd[2]
     requests.append(payload)
+    # A rare shared term should beat an earlier, longer row with only common words.
+    prefix = cmd[2].split("load_ms =")[0]
+    index_code = "from collections import defaultdict" + prefix.split("from collections import defaultdict")[-1]
+    scope = dict(math=__import__("math"), row_prompt=lambda r: r, eval_tokens=str.split,
+                 knowledge=["the a and unrelated words", "tokenizer", "the a and other"])
+    exec(index_code, scope)
+    assert scope["evidence_for"]("the a tokenizer") == "tokenizer"
+    assert scope["evidence_for"]("unseen") is None
     cmd[2] = stubs + NL + cmd[2]
     child = subprocess_run(cmd, **kwargs)
     assert child.returncode == 0, child.stderr

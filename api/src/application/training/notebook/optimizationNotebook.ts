@@ -12,7 +12,7 @@ export const OPTIMIZATION_INTRO: NotebookCell = {
     '## Compare the pinned base and its LoRA adapter',
     'Use a fresh Linux runtime. Three separate processes score the same held-out rows in order.',
     'They run the pinned base alone, the base with retrieval, and the LoRA adapter with identical retrieval.',
-    'Retrieval chooses the training prompt sharing the most distinct terms. Ties use split order.',
+    'Retrieval ranks training prompts by binary TF-IDF cosine similarity. Ties use split order.',
     'No example is added if there is no match or the example would exceed the prompt budget.',
     'Load time includes the cached tokenizer, weights, retrieval index, device placement and any adapter.',
     'Latency is median prompt-to-generation time including retrieval and tokenization. Throughput is total generated',
