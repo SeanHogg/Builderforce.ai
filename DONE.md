@@ -1,3 +1,7 @@
+## 2026-12-28  Node provider capability contract
+
+The exact Node capability list includes source.compare for the shared run delta analyzer. No runtime permissions changed.
+
 ## 2026-12-28  Synapse model optimization and Qwen3 pilot
 
 Model Studio now turns approved RunDelta measurements into project datasets and compares the pinned base, training-only retrieval, and LoRA with identical retrieval prompts. Marked adapters need a bound evaluation before registration or routing. [Workflow and decision criteria](packages/model-studio/OPTIMIZATION.md).
