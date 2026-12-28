@@ -110,6 +110,7 @@ function deadlineSignal(limitMs: number, outer?: AbortSignal): { signal: AbortSi
 
 export const localResearchTool: ToolDefinition = defineTool({
   name: "local_research",
+  workspace: {},
   description:
     "Ask a question about this codebase and have a LOCAL model on this machine read the relevant files and answer it — free, no paid tokens. Name the files in `paths`; without them, files are chosen by a symbol-index + text search for the identifiers in the question. Use it for \"how does X work\", \"what calls Y\", \"summarize these files\" before reading large files yourself. Answers cite path:line and are cached until a file changes. If the local model runs out of time you get the search hits instead.",
   parameters: {

@@ -68,6 +68,7 @@ export function filterShellOutput(text: string, filter: ShellOutputFilter): Filt
 
 export const outputFilterTool: ToolDefinition = defineTool({
   name: "output_filter",
+  workspace: { adapter: 'filter', batch: 'input' },
   description:
     "Filter the FULL output of a command you already ran — by the outputId run_command / command_status returned — with grep / head / tail. Nothing is re-run. Use this instead of running a command again to grep, head or tail its output.",
   parameters: {

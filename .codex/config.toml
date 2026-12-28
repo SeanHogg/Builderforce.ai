@@ -1,0 +1,5 @@
+[mcp_servers.builderforce_workspace]
+command = "node"
+args = ["scripts/agent-tools-mcp.mjs","--root","."]
+startup_timeout_sec = 45
+tool_timeout_sec = 180

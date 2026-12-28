@@ -2,6 +2,7 @@
   "name": "builderforce-monorepo",
   "private": true,
   "scripts": {
+    "agent-tools:mcp": "node scripts/agent-tools-mcp.mjs",
     "agent-tools": "node scripts/scan-codebase.mjs --all --agent-tools"
   },
   "packageManager": "pnpm@10.23.0",

@@ -12,6 +12,8 @@ import { getSelectedProject, onProjectChange } from "../project/projectState";
 import { knowledgeRootId } from "../knowledge/knowledgeRoots";
 import { dossierCapabilityFor } from "../knowledge/dossier/dossierHost";
 import { buildLocalCapabilityProvider, LOCAL_SURFACE_CAPS } from "../tools/localCapabilities";
+import { localResearchPort } from "../localResearch/researchPort";
+import { editorResearchCapability } from "../localResearch/researchCapability";
 import { findRipgrep } from "../tools/ripgrep";
 import { hostEmbedder } from "@builderforce/agent-tools/knowledge-index";
 import { startWorkspaceMcpListener } from "./workspaceMcpListener";
@@ -44,8 +46,8 @@ export function registerWorkspaceMcp(
       ? roots.find((folder) => relative(folder, requestedRoot) === "")
       : requestedRoot === undefined && roots.length === 1 ? roots[0] : undefined;
     if (!root) throw new Error("Choose an open, trusted workspace folder as projectRoot");
-    return { root, caps: buildLocalCapabilityProvider(root, { ripgrep: findRipgrep, dossier: dossierCapabilityFor(root) }) };
-  }, { capabilities: LOCAL_SURFACE_CAPS, grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId, embedder: hostEmbedder,
+    return { root, caps: buildLocalCapabilityProvider(root, { ripgrep: findRipgrep, research: editorResearchCapability(root), dossier: dossierCapabilityFor(root) }) };
+  }, { capabilities: LOCAL_SURFACE_CAPS, researchAvailable: () => !!localResearchPort(), grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId, embedder: hostEmbedder,
     // The editor's ONE session delta (lazy: the delta host loads on the first call, not at registration).
     sessionDelta: (root, args) => sessionDeltaOf(root, args),
     // The editor's workspaces have a shell: `analyze` is offered here and nowhere a shell is absent (the on-prem gateway).

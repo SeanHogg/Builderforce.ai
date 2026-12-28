@@ -11,6 +11,7 @@ export interface McpToolEntry {
   title?: string;
   description: string;
   inputSchema: ToolInputSchema;
+  outputSchema?: ToolInputSchema;
   effect: ToolEffect;
   surfaces: readonly string[];
 }
@@ -49,6 +50,7 @@ export function toMcp(tool: McpToolEntry | RelayToolEntry) {
     ...("title" in tool && tool.title !== undefined ? { title: tool.title } : {}),
     description: tool.description,
     inputSchema: "inputSchema" in tool ? tool.inputSchema : normalizeInputSchema(tool.parameters),
+    ...("outputSchema" in tool && tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
     annotations: { readOnlyHint: !requiresWriteApproval(tool) },
   };
 }

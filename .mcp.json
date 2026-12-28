@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "builderforce_workspace": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "scripts/agent-tools-mcp.mjs",
+        "--root",
+        "."
+      ]
+    }
+  }
+}

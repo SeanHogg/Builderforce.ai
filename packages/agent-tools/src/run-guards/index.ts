@@ -191,3 +191,5 @@ export {
   type RunBudgetVerdict,
 } from "./runBudget.js";
 export { failedCheckNote } from "./failedCheckNote.js";
+
+export * from "./sourcePolicy.js";

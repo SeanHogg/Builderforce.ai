@@ -133,7 +133,7 @@ export interface WorkspaceExposure {
   name?: string;
   /** An explicit opt-in. Only read tools can run in the aggregate command. */
   batch?: 'auto' | 'input';
-  adapter?: 'map' | 'find' | 'size' | 'efficiency' | 'analyze';
+  adapter?: 'map' | 'find' | 'size' | 'efficiency' | 'analyze' | 'git' | 'compress' | 'filter';
 }
 
 export interface ToolDefinition {

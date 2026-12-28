@@ -240,6 +240,7 @@ async function runGitTool(action: GitAction, opts: { path?: string; paths?: stri
 
 export const gitStatusTool: ToolDefinition = defineTool({
   name: "git_status",
+  workspace: { adapter: 'git', batch: 'auto' },
   description:
     "ONE call answers \"is it committed? is it pushed? by whom?\" — do not chain git_diff / git_history / run_command `git log` for that. Returns the branch, its upstream, ahead/behind counts, and the staged / unstaged / untracked / conflicted files. Pass `paths` to limit it to those files AND get, for each, the last commit that touched it (sha, subject, author, date) and `onUpstream` (true = already pushed). A path with no uncommitted entry and `onUpstream: true` is committed and pushed — possibly by someone else; the author says who. If the open folder contains several checkouts rather than being one repo, pass `repo` to name the one you mean.",
   parameters: {
@@ -258,6 +259,7 @@ export const gitStatusTool: ToolDefinition = defineTool({
 
 export const gitDiffTool: ToolDefinition = defineTool({
   name: "git_diff",
+  workspace: { adapter: 'git', batch: 'auto' },
   description: "Show the uncommitted diff of your working tree (optionally for one path). Use it to review exactly what you changed before finishing.",
   parameters: { type: "object", properties: { path: { type: "string", description: "Optional file/dir to scope the diff to — repo-relative or workspace-relative (with the repo folder prefix); both are accepted." }, repo: REPO_PARAM } },
   requires: ["shell"],

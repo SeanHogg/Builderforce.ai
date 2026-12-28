@@ -24,9 +24,11 @@ function summarize(result: Args): Args {
     const value = result[key];
     if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string' && value.length <= 80) summary[key] = value;
   }
-  for (const key of ['findings', 'matches', 'paths', 'commits', 'signals', 'results', 'skipped', 'hotspots']) {
+  for (const key of ['findings', 'matches', 'paths', 'commits', 'signals', 'results', 'skipped', 'hotspots', 'checked', 'errors', 'staged', 'unstaged', 'untracked', 'conflicted', 'rules']) {
     if (Array.isArray(result[key])) summary[key] = result[key].length;
   }
+  if (record(result.verdict) && typeof result.verdict.ok === 'boolean') summary.gatePassed = result.verdict.ok;
+  if (typeof result.diff === 'string') summary.diffChars = result.diff.length;
   if (record(result.summary)) {
     for (const [key, value] of Object.entries(result.summary)) if (typeof value === 'number') summary[key] = value;
   }

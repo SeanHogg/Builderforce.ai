@@ -1,5 +1,5 @@
 import type { CapabilityProvider } from "../index.js";
-import { readRepoGraph } from "../knowledge/index.js";
+import { readRepoGraph } from "../knowledge/workspaceAnalysis.js";
 import {
   DEFAULT_REPO_MAP_LIMITS,
   RepoGraph,
@@ -18,7 +18,7 @@ async function loadGraph({ caps }: { caps: CapabilityProvider }, focus?: string)
     repoGraph: repoMapPort,
     // Keep the index on the workspace's stable read port, not the per-call wrapper.
     indexKey: read,
-    byteBudget: { ...limits, size: text => Buffer.byteLength(text), onLimit() { partial = true; } },
+    byteBudget: { ...limits, size: text => new TextEncoder().encode(text).byteLength, onLimit() { partial = true; } },
     caps: { ...caps, repoRead: {
       ...read,
       async listFiles(scope, glob, options) {

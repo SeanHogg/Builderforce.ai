@@ -14,7 +14,8 @@ it('derives the public tools from explicit workspace registrations and fails clo
   for (const def of CORE_TOOLS.filter(t => t.workspace)) {
     const row = tools.find(t => t.name === 'workspace__' + (def.workspace?.name ?? def.name));
     expect(row?.effect).toBe(toolSideEffect(def.name) === 'read' ? 'read' : 'write');
-    expect(row?.description).toBe(def.schema.function.description);
+    if (def.workspace?.adapter !== 'filter') expect(row?.description).toBe(def.schema.function.description);
+    else expect(row?.inputSchema.required).toEqual(['text']);
   }
   const write = tools.find(t => t.effect === 'write')!;
   const run = vi.fn();

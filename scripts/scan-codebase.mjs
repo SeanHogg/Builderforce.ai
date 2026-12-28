@@ -54,6 +54,8 @@ const { values } = parseArgs({
     only: { type: 'string', default: 'run-delta,code-shield' },
     'agent-tools': { type: 'boolean', default: false },
     inputs: { type: 'string' },
+    tool: { type: 'string' },
+    args: { type: 'string' },
     all: { type: 'boolean', default: false },
     jobs: { type: 'string', default: '6' },
     top: { type: 'string' },
@@ -74,6 +76,14 @@ if (values.inputs && !values['agent-tools']) throw new Error('--inputs requires 
 if (values['agent-tools'] && (values.only !== 'run-delta,code-shield' || values.top || values.update))
   throw new Error('Agent Tools requires both analyzers and a complete workspace. Use --root to select a workspace.');
 const suite = values['agent-tools'] ? await import('../packages/agent-tools/src/workspace-mcp/cli.ts') : undefined;
+if (values.args !== undefined && !values.tool) throw new Error('--args requires --tool');
+if (values.tool !== undefined) {
+  if (!suite || !values.tool || values.inputs || baseline) throw new Error('Use pnpm agent-tools --tool <name> [--args <json>]');
+  const args = JSON.parse(values.args === '-' ? readFileSync(0, 'utf8') : values.args ?? '{}');
+  const result = await suite.runOne(ROOT, values.tool, args);
+  await new Promise(done => process.stdout.write(JSON.stringify(result.data) + '\n', done));
+  process.exit(result.ok ? 0 : 1);
+}
 const inputs = values.inputs ? JSON.parse(readFileSync(resolve(process.env.SCAN_CWD, values.inputs), 'utf8')) : {};
 mkdirSync(OUT, { recursive: true });
 

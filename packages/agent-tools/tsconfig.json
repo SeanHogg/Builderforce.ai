@@ -15,6 +15,7 @@
       "@builderforce/learned-routing": ["../learned-routing/src/index.ts"],
       "@builderforce/agent-tools": ["./src/index.ts"],
       "@seanhogg/builderforce-mcp": ["../builderforce-mcp/src/index.ts"],
+      "@seanhogg/builderforce-mcp/stdio": ["../builderforce-mcp/src/stdio.ts"],
       "@seanhogg/builderforce-mcp/server": ["../builderforce-mcp/src/server.ts"],
       "@builderforce/spend-contract": ["../spend-contract/src/index.ts"],
       "@builderforce/code/cache": ["../code/src/cache/index.ts"],

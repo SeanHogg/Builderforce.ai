@@ -20,6 +20,7 @@ const RATE_MAX = 0.9;
 
 export const readCompressedTool: ToolDefinition = defineTool({
   name: "read_compressed",
+  workspace: { adapter: 'compress', batch: 'input' },
   description:
     `Read a long PROSE file — docs, design notes, READMEs, logs (${PROSE_EXTENSIONS.join(" ")}) — compressed to about half its tokens (LLMLingua-2; code fences, paths and numbers kept verbatim). Use it to UNDERSTAND a big document without paying for every token; never to edit (read_file gives the exact text). Code files are refused.`,
   parameters: {

@@ -52,10 +52,12 @@ it("serves the SDK workspace catalog and searches only the requested file", asyn
     }));
     expect(catalog.result.tools.map((tool: { name: string }) => tool.name)).toEqual([
       "workspace__list_files", "workspace__search", "workspace__read_file", "workspace__symbol", "workspace__outline",
-      "workspace__find", "workspace__map", "workspace__analyze_run_delta", "workspace__scan", "workspace__analyze_cpu_profile",
-      "workspace__measure_code_size", "workspace__evaluate_improvement", "workspace__analyze_run_efficiency",
+      "workspace__find", "workspace__map", "workspace__output_filter", "workspace__analyze_run_delta", "workspace__scan", "workspace__analyze_cpu_profile",
+      "workspace__measure_code_size", "workspace__evaluate_improvement", "workspace__run_checks",
       "workspace__graph", "workspace__architecture", "workspace__duplicates", "workspace__run_guards",
-      "workspace__references", "workspace__git_history", "workspace__run_all",
+      "workspace__code_shield", "workspace__evidence_gate", "workspace__review_gate", "workspace__completion_guard",
+      "workspace__git_status", "workspace__git_diff", "workspace__analyze_run_efficiency",
+      "workspace__references", "workspace__git_history", "workspace__run_all", "workspace__catalog",
     ]);
 
     const result = await (await send("tools/call", {

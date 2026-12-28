@@ -55,6 +55,7 @@ export function scanText(
   subject: { readonly path: string; readonly content: string },
   profileId: ScanProfileId,
   only?: readonly ThreatCategory[],
+  ruleIds?: ReadonlySet<string>,
 ): ScanFinding[] {
   const text = subject.content;
   // Nothing to read: no rule matches an empty text (pinned by `engine.test.ts`), and the knowledge seed scans thousands of
@@ -67,12 +68,13 @@ export function scanText(
   const out: ScanFinding[] = [];
   for (const ruleSet of profile.ruleSets) {
     for (const rule of ruleSet) {
+      if (ruleIds && !ruleIds.has(rule.id)) continue;
       if (only && !only.includes(rule.category)) continue;
       if (!ruleReadsPath(rule, path) || rule.skipPaths?.test(path)) continue;
       out.push(...scanWithRule(rule, subject.path, text, lines));
     }
   }
-  if (profile.manifest && /(^|\/)package\.json$/.test(path)) {
+  if ((!ruleIds || ruleIds.has("manifest")) && profile.manifest && /(^|\/)package\.json$/.test(path)) {
     out.push(...scanManifest(subject.path, text).filter((f) => !only || only.includes(f.category)));
   }
   return out;

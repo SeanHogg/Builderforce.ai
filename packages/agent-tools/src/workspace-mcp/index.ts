@@ -8,18 +8,20 @@ import {
   type RepoSemanticCapability,
   type ToolDefinition,
 } from "../index.js";
-import { architecture, duplicates, pathFilter, guardSchema, runGuards, tracePort, workspaceSize } from './analysis.js';
+import { tracePort, workspaceSize } from './analysis.js';
 import { batchSchema, runWorkspaceBatch } from './batch.js';
 import type { WatchPort } from "../watch-port.js";
 import {
-  desktopCompressAvailable,
+  desktopSemanticCapability, desktopCompressAvailable,
   desktopCompressProse,
 } from "../node-desktop.js";
 import { extractCodeRefs } from "@builderforce/code/graph";
 import { searchWorkspaceCodeIndex, type EmbedderPort } from "../node-code-index/index.js";
 import { advertiseName, normalizeInputSchema, type McpToolEntry, type ToolEffect } from "@seanhogg/builderforce-mcp";
 import { createMcpServer } from "@seanhogg/builderforce-mcp/server";
-import { workspaceGraph, workspaceRepoMap } from "./repoMap.js";
+import { workspaceGit } from './git.js';
+import { filterShellOutput } from '../shell-output-filter.js';
+import { workspaceRepoMap } from "./repoMap.js";
 import {
   SESSION_DELTA_DESCRIPTION, SESSION_DELTA_SCHEMA, validateSessionDeltaArgs, type SessionDeltaHost,
 } from "./sessionDelta.js";
@@ -71,6 +73,9 @@ function scopedTool(
         projectRoot: { type: "string", description: "Absolute path to the workspace root" },
       },
     }),
+    outputSchema: { type: 'object', properties: {
+      ok: { type: 'boolean' }, error: { type: 'string' },
+    }, additionalProperties: true },
     effect: access.effect,
     ...(access.approveWrite ? { approveWrite: access.approveWrite } : {}),
     surfaces: ["workspace"],
@@ -90,6 +95,8 @@ interface WorkspaceMcpOptions {
   requireRoot?: boolean;
   grammar?: () => { wasmDir?: string };
   embedder?: () => Promise<EmbedderPort | undefined>;
+  /** A host can withdraw local model discovery when its model is unloaded. */
+  researchAvailable?: () => boolean;
   /** The host's change feed for the code index (default: the Node `fs.watch` port). */
   watch?: WatchPort;
   /** The host's knowledge root id of a workspace root; names the code index file beside the knowledge index. */
@@ -249,6 +256,24 @@ function workspaceRows(resolve: ResolveWorkspace, options: WorkspaceMcpOptions):
     if (toolSideEffect(tool.name) !== 'read') throw new Error('Unapproved workspace tool: ' + tool.name);
     let run: WorkspaceHandler;
     switch (exposure.adapter) {
+      case 'git': run = ({ root }, args) => workspaceGit(root, name, args); break;
+      case 'filter':
+        run = async (_workspace, args) => {
+          if (typeof args.text !== 'string' || args.text.length > 1_000_000) throw new Error('Expected bounded command output');
+          const grep = typeof args.grep === 'string' ? args.grep : undefined;
+          if (grep && grep.length > 500) throw new Error('Filter is too long');
+          return { ok: true, ...filterShellOutput(args.text, {
+            grep: grep?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), ignoreCase: args.ignoreCase === true,
+            head: typeof args.head === 'number' ? args.head : undefined,
+            tail: typeof args.tail === 'number' ? args.tail : undefined,
+          }) };
+        };
+        break;
+      case 'compress':
+        run = ({ root, caps }, args) => fromDefinition(tool)({ root, caps: {
+          ...caps, semantic: desktopSemanticCapability(root, { compress: true }),
+        } }, args);
+        break;
       case 'map': run = workspaceRepoMap; break;
       case 'size': run = workspaceSize; break;
       case 'find': run = (workspace, args) => findWorkspaceCode(workspace, args, options); break;
@@ -259,16 +284,19 @@ function workspaceRows(resolve: ResolveWorkspace, options: WorkspaceMcpOptions):
         break;
       default: run = checkedWorkspaceTool(tool);
     }
-    rows.push({ ...scopedTool(name, description, parameters, resolve, run), batch: exposure.batch });
+    const row = scopedTool(name, description, parameters, resolve, run);
+    if (exposure.adapter === 'filter') {
+      const { outputId: _id, ...fields } = parameters.properties ?? {};
+      row.description = 'Filter supplied command output by literal substring or head/tail. No command execution or retained session access.';
+      row.inputSchema = { ...row.inputSchema, properties: { ...fields, projectRoot: row.inputSchema.properties?.projectRoot,
+        text: { type: 'string', maxLength: 1_000_000 }, grep: { type: 'string', maxLength: 500 } }, required: ['text'] };
+    }
+    if (name === 'local_research' && options.researchAvailable) row.available = async () => !!options.researchAvailable?.();
+    if (exposure.adapter === 'compress') row.available = desktopCompressAvailable;
+    rows.push({ ...row, batch: exposure.batch });
   }
   return [
     ...rows,
-    { ...scopedTool("graph", "Query incoming and outgoing reference edges for a workspace file.", {
-      type: "object", properties: { path: { type: "string" } }, required: ["path"],
-    }, resolve, workspaceGraph), batch: "input" },
-    { ...scopedTool("architecture", "Find circular imports, partition violations and god modules.", pathFilter, resolve, architecture), batch: "auto" },
-    { ...scopedTool("duplicates", "Detect duplicate implementations in a bounded source snapshot.", pathFilter, resolve, duplicates), batch: "auto" },
-    { ...scopedTool("run_guards", "Replay recorded tool results through progress guards without executing the calls.", guardSchema, resolve, runGuards), batch: "input" },
     ...(options.sessionDelta
       ? [scopedTool("session_delta", SESSION_DELTA_DESCRIPTION, SESSION_DELTA_SCHEMA, resolve,
         (workspace, args) => options.sessionDelta!(workspace.root, validateSessionDeltaArgs(args)))]
@@ -306,6 +334,27 @@ export function createWorkspaceMcpTools(resolve: ResolveWorkspace, options: Work
   const tools = workspaceRows(resolve, options);
   tools.push(scopedTool("run_all", "Run eligible read-only tools once and report skipped inputs, unavailable capabilities and failures. Never executes writes or browser calls.",
     batchSchema(tools), resolve, (workspace, args) => runWorkspaceBatch(workspaceRows(() => workspace, options), args)));
+  tools.push(scopedTool('catalog', 'List registered workspace tools, batch eligibility and unavailable host capabilities.',
+    { type: 'object', properties: {} }, resolve, async ({ caps }) => {
+      const available = [];
+      const unavailable = [];
+      for (const tool of tools) {
+        if (tool.available && !await tool.available()) {
+          unavailable.push({ name: tool.name, reason: tool.name === 'workspace__local_research' ? 'No local research model bound' : 'Workspace compressor unavailable' });
+        } else if (tool.name === 'workspace__local_research' && !caps.research) {
+          unavailable.push({ name: tool.name, reason: 'No local research model bound' });
+        } else available.push({ name: tool.name, effect: tool.effect, batch: tool.batch ?? 'manual' });
+      }
+      for (const def of CORE_TOOLS) {
+        if (!def.workspace) continue;
+        const name = advertiseName('workspace', def.workspace.name ?? def.name);
+        if (tools.some(tool => tool.name === name)) continue;
+        const missing = def.requires.filter(cap => !caps.capabilities.has(cap));
+        unavailable.push({ name, reason: missing.length ? 'Missing ' + missing.join(', ') : 'Host opt-in required' });
+      }
+      if (!options.sessionDelta) unavailable.push({ name: 'workspace__session_delta', reason: 'No session change feed' });
+      return { ok: true, available, unavailable };
+    }));
   return options.requireRoot ? tools.map((tool) => ({
     ...tool,
     inputSchema: { ...tool.inputSchema, required: ["projectRoot", ...(tool.inputSchema.required ?? [])] },

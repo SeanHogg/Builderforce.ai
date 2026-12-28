@@ -1,6 +1,6 @@
 # Agent tools for deterministic analysis
 
-The core registry owns the tool definitions. Hosts provide capabilities and decide which tools to offer. External clients such as Codex can use the workspace MCP server in the VS Code extension or the Node gateway. A host must have an open or selected workspace.
+The core registry owns the tool definitions. Hosts provide capabilities and decide which tools to offer. External clients such as Codex can use the workspace MCP server in the standalone stdio process, the VS Code extension or the Node gateway. A host must have an open or selected workspace.
 
 | Runtime tool | Workspace MCP | Capability | Input |
 | --- | --- | --- | --- |
@@ -8,11 +8,58 @@ The core registry owns the tool definitions. Hosts provide capabilities and deci
 | `scan` | `workspace__scan` | `repo.read` | Optional `scope`, `rules` and `paths` |
 | `analyze_run_delta` | `workspace__analyze_run_delta` | `source.compare` | `files` with a relative path and both text snapshots |
 
+## Connect an external agent
+
+From the checkout root, after installing workspace dependencies, start a server with
+`pnpm --silent agent-tools:mcp --root .`. For an MCP client use the following stdio launch settings.
+Replace both paths with absolute paths if the client's working directory is elsewhere.
+
+```json
+{
+  "command": "node",
+  "args": ["scripts/agent-tools-mcp.mjs", "--root", "."]
+}
+```
+
+Project configurations are in `.codex/config.toml` and `.mcp.json`. Use a new session in a trusted
+checkout that loads project settings. If project settings are unavailable, use the launch settings
+above in the client. The server uses the workspace selected at launch. Calls cannot switch roots.
+It exposes no general shell, file writes or publishing. The standalone server needs Node, Git and
+the repository's installed TypeScript tooling. No running editor or gateway is required.
+
+Use `tools/list` for the current schemas. Call `workspace__catalog` for batch policy and missing
+host capabilities. The standalone server uses file and Git readers. Features such as local model
+research, compression, knowledge dossiers and session history depend on their own providers.
+Use `workspace__code_shield` with `{}` for available detector IDs, then supply `path`, `content`,
+and `rules` to run just those detectors. The default profile is `visualizer`.
+
+| Workspace call | Inputs and behavior |
+| --- | --- |
+| `workspace__git_status`, `workspace__git_diff` | Optional repo and paths or path. Diff includes staged and unstaged tracked changes against HEAD. |
+| `workspace__run_checks` | Explicit `paths` for the portable `check_sources` tool. JSON, structural YAML and source checks only. Cloud runtime `run_checks` also has a branch CI provider. |
+| `workspace__output_filter` | Supply `text`, optional literal `grep`, `head`, `tail`, `ignoreCase`. Retained output IDs stay scoped to their agent run. |
+| `workspace__graph`, `workspace__architecture`, `workspace__duplicates` | File reference neighbors, import graph policies and duplicate implementations. Check partial and truncated flags. |
+| `workspace__run_guards` | Recorded calls for progress detection. |
+| `workspace__evidence_gate`, `workspace__review_gate` | Simulate checks on supplied evidence or review. Inspect `verdict.ok`. These calls cannot grant publishing approval. |
+| `workspace__completion_guard` | Check supplied text for placeholder markers. |
+
+## Call one tool from a shell
+
+Run these from the checkout root. Output is JSON. Both short and `workspace__` names are accepted.
+Use `--args -` to pass a JSON object through standard input without shell quoting.
+
+```sh
+pnpm --silent agent-tools --tool list
+pnpm --silent agent-tools --tool catalog
+pnpm --silent agent-tools --tool git_status
+pnpm --silent agent-tools --tool run_checks --args '{"paths":["package.json"]}'
+```
+
 ## Run the workspace tools together
 
 Run `pnpm agent-tools` at the repository root. Use `--root <directory>` to select a workspace and
 `--out <directory>` to change the default `scan-out` destination. The command runs file listing,
-the ranked map, Git history, code size, scanning, architecture checks and duplicate detection.
+the ranked map, Git status, diff, history, code size, scanning, architecture checks and duplicate detection.
 The last three share the whole-repository scan. Map and file listing retain their own limits.
 
 Read `agent-tools.json` for per-tool status and counts and `findings.json` for scan details.
