@@ -13,6 +13,9 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
+      "@builderforce/code/cache": ["../code/src/cache/index.ts"],
+      "@builderforce/spend-contract": ["../spend-contract/src/index.ts"],
+      "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],
       "@builderforce/code/duplicates": ["../code/src/duplicates/index.ts"],
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/code/schedule": ["../code/src/schedule/index.ts"],

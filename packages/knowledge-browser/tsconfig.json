@@ -13,6 +13,7 @@
     "noEmit": true,
     "typeRoots": ["../../frontend/node_modules/@types"],
     "paths": {
+      "@builderforce/spend-contract": ["../spend-contract/src/index.ts"],
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/code/scan": ["../code/src/scan/index.ts"],
       "@builderforce/code/edit": ["../code/src/edit/index.ts"],
