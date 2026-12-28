@@ -1,3 +1,9 @@
+## 2026-12-28  Synapse model optimization and Qwen3 pilot
+
+Model Studio now turns approved RunDelta measurements into project datasets and compares the pinned base, training-only retrieval, and LoRA with identical retrieval prompts. Marked adapters need a bound evaluation before registration or routing. [Workflow and decision criteria](packages/model-studio/OPTIMIZATION.md).
+
+[Qwen3 0.6B pilot](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52136007714) trained a rank-8 adapter on 12 synthetic examples with six separate evaluation cases. The initial retriever overselected a long example, so the stepper now ranks by normalized TF-IDF. The pilot failed the resource and sample-size criteria. Two local BFI passes on the Q4 model also showed increased working set and incorrect engineering decisions. The original model remains in use.
+
 ## 2026-12-28  Review Code and agent tool selection in 2026.11.346
 
 Use the longest repository path to skip deep file suffixes during indexed ownership lookup. Keep engineering standards in the model prompt while excluding the standard rubric from tool selection. The cloud provider contract now includes scan and analyze_run_delta.
