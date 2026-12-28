@@ -8,7 +8,8 @@ function launcherDist() {
 }
 
 /** Ship the package's launcher and bind its browser lifetime to the IDE owner. Returns the directory the files came from. */
-export async function writeIdeLauncherAssets(target, dist = launcherDist()) {
+export async function writeIdeLauncherAssets(target) {
+  const dist = launcherDist();
   const source = join(dist, 'launcher');
   const output = join(target, 'launcher');
   await mkdir(output, { recursive: true });
@@ -23,7 +24,7 @@ export async function writeIdeLauncherAssets(target, dist = launcherDist()) {
     copyFile(join(source, 'brand-mark.png'), join(output, 'brand-mark.png')),
     writeFile(join(output, 'page.js'), lifetime + '\n' + page),
     writeFile(join(target, 'package.json'), JSON.stringify({ type: 'module' }) + '\n'),
-    ...(page.includes('./chunks/') ? [cp(join(source, 'chunks'), join(output, 'chunks'), { recursive: true })] : []),
+    cp(join(source, 'chunks'), join(output, 'chunks'), { recursive: true }),
   ]);
   return dist;
 }

@@ -116,9 +116,6 @@ patchedDependencies:
   '@opennextjs/cloudflare@1.20.20':
     hash: 4e8c0b1277d9745a8bbd718cadc78355a03aa15e8f6a9536724bea6382ed4461
     path: frontend/patches/@opennextjs__cloudflare@1.20.20.patch
-  '@seanhogg/builderforce-webcontainers@2026.11.74':
-    hash: f15daa8c303ff450575ef0635e92093f0731fcc260891f76c73ef039f166d6b5
-    path: clients/vscode/patches/@seanhogg__builderforce-webcontainers@2026.11.74.patch
 
 importers:
 
@@ -760,11 +757,11 @@ importers:
         specifier: ^2026.10.68
         version: 2026.10.68
       '@seanhogg/builderforce-webcontainers':
-        specifier: 2026.11.74
-        version: 2026.11.74(patch_hash=f15daa8c303ff450575ef0635e92093f0731fcc260891f76c73ef039f166d6b5)(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
+        specifier: 2026.11.76
+        version: 2026.11.76(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
       '@seanhogg/builderforce-webcontainers-core':
-        specifier: 2026.11.74
-        version: 2026.11.74
+        specifier: 2026.11.76
+        version: 2026.11.76
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
@@ -977,11 +974,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/studio
       '@seanhogg/builderforce-webcontainers':
-        specifier: 2026.11.74
-        version: 2026.11.74(patch_hash=f15daa8c303ff450575ef0635e92093f0731fcc260891f76c73ef039f166d6b5)(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
+        specifier: 2026.11.76
+        version: 2026.11.76(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
       '@seanhogg/builderforce-webcontainers-core':
-        specifier: 2026.11.74
-        version: 2026.11.74
+        specifier: 2026.11.76
+        version: 2026.11.76
       '@types/mocha':
         specifier: ^10.0.10
         version: 10.0.10
@@ -1125,7 +1122,7 @@ importers:
     dependencies:
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.114
-        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
+        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.69)
       fflate:
         specifier: ^0.8.2
         version: 0.8.3
@@ -1227,11 +1224,11 @@ importers:
         specifier: workspace:*
         version: link:../packages/studio
       '@seanhogg/builderforce-webcontainers':
-        specifier: 2026.11.74
-        version: 2026.11.74(patch_hash=f15daa8c303ff450575ef0635e92093f0731fcc260891f76c73ef039f166d6b5)(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
+        specifier: 2026.11.76
+        version: 2026.11.76(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
       '@seanhogg/builderforce-webcontainers-core':
-        specifier: 2026.11.74
-        version: 2026.11.74
+        specifier: 2026.11.76
+        version: 2026.11.76
       '@xterm/addon-fit':
         specifier: ^0.10.0
         version: 0.10.0(@xterm/xterm@5.5.0)
@@ -1448,7 +1445,7 @@ importers:
     dependencies:
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.114
-        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
+        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.69)
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -1533,12 +1530,12 @@ importers:
       ajv-draft-04:
         specifier: ^1.0.0
         version: 1.0.0(ajv@8.20.0)
-      oxc-parser:
-        specifier: 0.161.0
-        version: 0.161.0
       npm:
         specifier: ^12.2.2
         version: 12.2.2
+      oxc-parser:
+        specifier: 0.161.0
+        version: 0.161.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -1550,10 +1547,10 @@ importers:
     dependencies:
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.114
-        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
+        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.69)
       '@seanhogg/builderforce-webcontainers':
-        specifier: 2026.11.74
-        version: 2026.11.74(patch_hash=f15daa8c303ff450575ef0635e92093f0731fcc260891f76c73ef039f166d6b5)(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
+        specifier: 2026.11.76
+        version: 2026.11.76(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -1572,10 +1569,10 @@ importers:
     dependencies:
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.114
-        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
+        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.69)
       '@seanhogg/builderforce-webcontainers':
-        specifier: 2026.11.74
-        version: 2026.11.74(patch_hash=f15daa8c303ff450575ef0635e92093f0731fcc260891f76c73ef039f166d6b5)(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
+        specifier: 2026.11.76
+        version: 2026.11.76(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -1865,7 +1862,7 @@ importers:
         version: 0.1.19
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.114
-        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
+        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.69)
       oxc-parser:
         specifier: 0.161.0
         version: 0.161.0
@@ -2195,7 +2192,7 @@ importers:
     dependencies:
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.114
-        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
+        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.69)
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -2262,7 +2259,7 @@ importers:
     dependencies:
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.114
-        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
+        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.69)
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -2461,8 +2458,8 @@ importers:
         specifier: ^0.8.1
         version: 0.8.2
       '@seanhogg/builderforce-webcontainers':
-        specifier: 2026.11.74
-        version: 2026.11.74(patch_hash=f15daa8c303ff450575ef0635e92093f0731fcc260891f76c73ef039f166d6b5)(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
+        specifier: 2026.11.76
+        version: 2026.11.76(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -2562,7 +2559,7 @@ importers:
     dependencies:
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.114
-        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
+        version: 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.69)
     devDependencies:
       vitest:
         specifier: ^4.1.12
@@ -6903,14 +6900,18 @@ packages:
     resolution: {integrity: sha512-uaxjE4DAT0G3iLYVDgkhKX9hqqriq6DervMFII8NIhSoGVkAX+ZV+Szq50nP2E/I3tS6UBlCgWR3TIfOzWIhNw==}
     engines: {node: '>=18'}
 
-  '@seanhogg/builderforce-local-inference@2026.11.4':
-    resolution: {integrity: sha512-+dltB0CEE3zdWVxvrQ48uHMMs4ujPmqsuEPeKcTSJAeIHDIKVwoaClnMRvB6XACCyt/Fakx5kvqMR7QBXejEHg==}
+  '@seanhogg/builderforce-local-inference@2026.11.6':
+    resolution: {integrity: sha512-oTz8XyzHKzVGu4wIvTjCwDEVBsogafcLknq+reTIo9qRZeIQoKRWWYqSLl1rxRvVpoZ0SbF8PFCUwe9/rNfzAw==}
 
   '@seanhogg/builderforce-mcp@0.1.1':
     resolution: {integrity: sha512-zDG9zWLNeLSW6nqn/GcYUaDdhoOLcc51smwQiCPCIu0P0Xr0R4f6SHV4/s8mWvzwLi2JyDwFeId7ZxtWxnBL0Q==}
 
   '@seanhogg/builderforce-memory-engine@2026.10.68':
     resolution: {integrity: sha512-fp6hWaMQdMOUdISCbhRBy6ktKGdbr72FTkFqR0/sPBjwnjz5wVcPVsb7p6KbSG0iYjXNaIDt7HdgyxhJm/RZag==}
+    engines: {node: '>=18.0.0'}
+
+  '@seanhogg/builderforce-memory-engine@2026.10.69':
+    resolution: {integrity: sha512-rkxXv4Mvbvwl0SaT/CDwFsEHAH+1DzpmM5QrnHJUZrJu98pYLdJ5Z1eMmLoal6Dnr28oXSymW9bWvmiOFDG3qg==}
     engines: {node: '>=18.0.0'}
 
   '@seanhogg/builderforce-memory-mcp@2026.10.107':
@@ -6935,16 +6936,22 @@ packages:
     peerDependencies:
       '@seanhogg/builderforce-memory-engine': ^2026.10.68
 
+  '@seanhogg/builderforce-memory@2026.10.116':
+    resolution: {integrity: sha512-KX/R/NAlVzCoKOYdjH2AzNweblxyn30XywSZ8X+6JaJUCGZJzN9VQvmYdPDNaSJLMc4tgsQQayPvdzj/A/J5ow==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      '@seanhogg/builderforce-memory-engine': ^2026.10.69
+
   '@seanhogg/builderforce-sdk@0.8.2':
     resolution: {integrity: sha512-zzkySkqTT514Ibxwc6S6ObPEIRTarp0mb4l5uD/rpzE5inHUfnBfPU8KicASmjKhmaUt/A5AYetckYx/nRAqrA==}
     engines: {node: '>=18'}
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.74':
-    resolution: {integrity: sha512-tYBFsPWcmlF89PTXibrCYtOtEi21NfpytSZnaKoYcENqb5bfIzatMiS6Zy2TmHoxAUkw6DzqAfPBfg361DrRRQ==}
+  '@seanhogg/builderforce-webcontainers-core@2026.11.76':
+    resolution: {integrity: sha512-sFxKhdJzmKR6qRE3ysqiiXLN8iY2KEYU6QavOH8gHF5G3E548Jli+PIt8wRMPHFK0xP3amB1S/nFaO32UjI8yQ==}
     engines: {node: '>=18.0.0'}
 
-  '@seanhogg/builderforce-webcontainers@2026.11.74':
-    resolution: {integrity: sha512-VZclYquFYHqq1XYPEm6zlp0aFqZHCzK8gjKT8eJ5u0SkfAFcBZ7HSbwWFsnm5hmK9+X7fNCrKUvH5fGo2n5h7Q==}
+  '@seanhogg/builderforce-webcontainers@2026.11.76':
+    resolution: {integrity: sha512-vZ8y46auWgX04c2t8y+9D1YArmj5y2js9nJXNc8NQkzy8DMYWZMTgi4BAAoxexECrOOAEJkQ+WAfppNj2Sepdw==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -19072,9 +19079,9 @@ snapshots:
     dependencies:
       rrweb: 2.1.7
 
-  '@seanhogg/builderforce-local-inference@2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.68)':
+  '@seanhogg/builderforce-local-inference@2026.11.6(@seanhogg/builderforce-memory-engine@2026.10.69)':
     dependencies:
-      '@seanhogg/builderforce-memory': 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
+      '@seanhogg/builderforce-memory': 2026.10.116(@seanhogg/builderforce-memory-engine@2026.10.69)
     transitivePeerDependencies:
       - '@seanhogg/builderforce-memory-engine'
 
@@ -19089,6 +19096,8 @@ snapshots:
       - zod
 
   '@seanhogg/builderforce-memory-engine@2026.10.68': {}
+
+  '@seanhogg/builderforce-memory-engine@2026.10.69': {}
 
   '@seanhogg/builderforce-memory-mcp@2026.10.107(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.68)(fake-indexeddb@6.2.5)':
     dependencies:
@@ -19123,9 +19132,17 @@ snapshots:
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.68
 
+  '@seanhogg/builderforce-memory@2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.69)':
+    dependencies:
+      '@seanhogg/builderforce-memory-engine': 2026.10.69
+
+  '@seanhogg/builderforce-memory@2026.10.116(@seanhogg/builderforce-memory-engine@2026.10.69)':
+    dependencies:
+      '@seanhogg/builderforce-memory-engine': 2026.10.69
+
   '@seanhogg/builderforce-sdk@0.8.2': {}
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.74':
+  '@seanhogg/builderforce-webcontainers-core@2026.11.76':
     dependencies:
       '@typescript/typescript6': 6.0.2
       acorn: 8.18.0
@@ -19134,12 +19151,12 @@ snapshots:
       sucrase: 3.35.1
       yaml: 2.9.1
 
-  '@seanhogg/builderforce-webcontainers@2026.11.74(patch_hash=f15daa8c303ff450575ef0635e92093f0731fcc260891f76c73ef039f166d6b5)(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)':
+  '@seanhogg/builderforce-webcontainers@2026.11.76(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)':
     dependencies:
-      '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.68)
-      '@seanhogg/builderforce-memory': 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
-      '@seanhogg/builderforce-memory-engine': 2026.10.68
-      '@seanhogg/builderforce-webcontainers-core': 2026.11.74
+      '@seanhogg/builderforce-local-inference': 2026.11.6(@seanhogg/builderforce-memory-engine@2026.10.69)
+      '@seanhogg/builderforce-memory': 2026.10.116(@seanhogg/builderforce-memory-engine@2026.10.69)
+      '@seanhogg/builderforce-memory-engine': 2026.10.69
+      '@seanhogg/builderforce-webcontainers-core': 2026.11.76
       drizzle-orm: 0.45.4(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
       esbuild-wasm: 0.24.2
       ignore: 7.0.17
@@ -19178,12 +19195,12 @@ snapshots:
       - sql.js
       - sqlite3
 
-  '@seanhogg/builderforce-webcontainers@2026.11.74(patch_hash=f15daa8c303ff450575ef0635e92093f0731fcc260891f76c73ef039f166d6b5)(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)':
+  '@seanhogg/builderforce-webcontainers@2026.11.76(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)':
     dependencies:
-      '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.68)
-      '@seanhogg/builderforce-memory': 2026.10.114(@seanhogg/builderforce-memory-engine@2026.10.68)
-      '@seanhogg/builderforce-memory-engine': 2026.10.68
-      '@seanhogg/builderforce-webcontainers-core': 2026.11.74
+      '@seanhogg/builderforce-local-inference': 2026.11.6(@seanhogg/builderforce-memory-engine@2026.10.69)
+      '@seanhogg/builderforce-memory': 2026.10.116(@seanhogg/builderforce-memory-engine@2026.10.69)
+      '@seanhogg/builderforce-memory-engine': 2026.10.69
+      '@seanhogg/builderforce-webcontainers-core': 2026.11.76
       drizzle-orm: 0.45.4(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
       esbuild-wasm: 0.24.2
       ignore: 7.0.17
