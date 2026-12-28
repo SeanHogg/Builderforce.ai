@@ -1,0 +1,41 @@
+name: WebContainer training
+on:
+  push:
+    branches: [main, 'bench/web-training-*']
+    paths:
+      - '.github/workflows/container-training.yml'
+      - 'packages/model-studio/**'
+      - 'packages/model-artifact/**'
+      - 'webdit/torch/**'
+      - 'frontend/scripts/*training*'
+      - 'frontend/scripts/container*'
+      - 'frontend/scripts/securityHeaders.cjs'
+      - 'frontend/src/lib/modelStudio/**'
+      - 'qa-e2e/scripts/*training.mjs'
+      - 'clients/vscode/webview/src/screens/ModelStudioScreen.tsx'
+      - 'clients/vscode/webview/src/engines/resourceModuleWorker.ts'
+      - 'clients/vscode/webview/vite.config.ts'
+      - 'pnpm-lock.yaml'
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/offline-acceptance-setup
+        with:
+          filters: frontend clients/vscode packages/code packages/builderforce-mcp
+      - run: node frontend/scripts/build-training-extension.mjs
+      - run: node qa-e2e/scripts/container-training.mjs
+      - uses: ./.github/actions/prepare-brain
+        with:
+          mode: restore
+          consumers: clients/vscode frontend
+      - run: pnpm --dir clients/vscode run build:webview
+      - run: node qa-e2e/scripts/container-training.mjs --synapse

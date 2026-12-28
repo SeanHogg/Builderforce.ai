@@ -1,8 +1,28 @@
-# Optimize a model in Synapse
+# Optimize a model in Model Studio
 
 Choose **Optimize a model** when creating an AI project, or open **Model Studio → Optimize** in a project. You need developer access to upload data and create a job. You can review and save evidence locally before uploading anything.
 
-## 1. Define the experiment
+## Train locally in Synapse or on the web
+
+In Synapse, the desktop app, or on the web, open **Model Studio → Optimize → WebContainer** with developer access. Use **Notebook** for Qwen and other compatible Transformers checkpoints.
+
+1. Start with the fixed-seed, untrained Evermind text model or select a compatible text `.evermind` package up to 8 MiB with a matching embedded BPE tokenizer. The worker makes an FP16 copy. Keep your original.
+2. Choose **Training examples** or review engineering reports and select **Use approved examples**. An optional second file supplies a fixed holdout. Otherwise the project splitter aims for 20% evaluation. Use unique prompts and keep each related group on one side. Each UTF-8 JSONL file may be up to 1 MiB. Use at most 200 training rows, 50 evaluation rows and 1,024 characters of combined instruction, input and output per row.
+3. Select 1–8 epochs. Check the split and choose **Train locally**. A private WebContainer runs CPU LoRA on the full prompt and answer with rank 4, alpha 8 and learning rate 0.005. The process has a 15-minute limit. **Stop**, switching to **Notebook** or closing Model Studio terminates it. Switching Studio tabs leaves it running.
+4. Compare base, retrieval and merged model with retrieval on the same held-out prompts. The worker indexes only training prompts. It loads each arm sequentially and uses greedy decoding with a 128-token limit. Timing includes prompt processing. Worker peak memory is unavailable, so even a quality gain cannot qualify for promotion.
+5. Download the base, adapter, merged package and comparison before switching modes or leaving. The comparison contains measurements, settings and SHA-256 digests of the ordered splits and files. Keep the original examples separately. Scores apply to the merged package with retrieval. Replaying the standalone FP16 adapter can round differently. No workspace upload or registration occurs in this mode.
+
+For a first local exercise, save the following as `training.jsonl` and leave the holdout picker empty.
+
+```jsonl
+{"instruction":"How should I evaluate a loop rewrite?","output":"Check output parity and measure runtime and allocations at several input sizes."}
+{"instruction":"What does a lower complexity score prove?","output":"There are fewer decision paths. Measure load time and peak memory separately."}
+{"instruction":"When should I retain the current model?","output":"Keep the current model if quality drops or any resource measurement regresses."}
+```
+
+This small exercise validates the workflow. Use independent cases and a measured deployment comparison for release decisions.
+
+## 1. Define the notebook experiment
 
 Choose a Transformers causal language model compatible with PEFT LoRA. Enter its repository and full 40-character commit. For the initial CPU experiment we used `Qwen/Qwen3-0.6B` at `c1899de289a04d12100db370d81485cdf75e47ca`. Confirm model and dataset permissions. Record the intended behavior, target hardware, resource limits and rollback model before starting.
 

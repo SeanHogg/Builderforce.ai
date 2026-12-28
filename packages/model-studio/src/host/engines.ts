@@ -1,3 +1,4 @@
+import type { ContainerTrainingRequest, ContainerResult } from '../engine/containerTypes';
 /**
  * Every engine the Studio drives, constructed by the HOST (MAINT-G042: no presentation `new`s an
  * engine). The web creates the training worker with `new Worker(new URL(...))`; the VS Code webview
@@ -40,6 +41,7 @@ export type OnDeviceBenchmark = (corpus: string, options: { epochs?: number }) =
 
 export interface StudioEngines {
   trainingWorker: TrainingWorkerFactory;
+  runContainerTraining?(request: ContainerTrainingRequest, base: ArrayBuffer | undefined, signal: AbortSignal): Promise<ContainerResult>;
   mambaMemory(projectId: string | number): Promise<MambaMemoryEngine>;
   mambaModel(config: MambaModelConfig): Promise<MambaModelTrainer>;
   benchmark: OnDeviceBenchmark;

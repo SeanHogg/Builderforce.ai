@@ -17,12 +17,14 @@
  */
 import { useEffect, useMemo } from 'react';
 import { IntlProvider, useTranslations } from 'use-intl';
-import { ModelStudio, ModelStudioHostProvider, createModelStudioClient, isModelStudioTab, type HostDatasetSource } from '@builderforce/model-studio';
+import { ModelStudio, ModelStudioHostProvider, createModelStudioClient, isModelStudioTab, type HostDatasetSource, type StudioEngines } from '@builderforce/model-studio';
 import type { DatasetRow } from '@builderforce/model-artifact';
 import { bytesToBase64 } from '@builderforce/base64-bytes';
 import { filenameFromResponse } from '@/lib/download';
 import { useStudioHostKit } from '@/components/model-studio/useStudioHostKit';
 // The worker bundle's URL (Vite `worker.format: 'es'`), a webview resource URI — as `bfiWorker` in `engines/pageEngines.ts`.
+import { runContainerTraining } from '@/lib/modelStudio/containerTraining';
+import containerUrl from '../../../../../frontend/scripts/containerProcess.ts?worker&url';
 import trainingWorkerUrl from '../../../../../packages/model-studio/src/engine/training.worker.ts?worker&url';
 import { authedFetch, authedResponse } from '../bridge/authedFetch';
 import { getToken, refreshToken, request, type InitData } from '../bridge/vscodeBridge';
@@ -76,7 +78,7 @@ function ModelStudioMount({ init }: { init: InitData }) {
   // PythonTrainingImport reads the blueprint through this client (`fetchProjectBlueprint`), so every slot mounts here.
   // The host's read of the workspace role, sent after `init` (`modelStudio.role`); unknown until then, so every gate starts enabled.
   const role = useModelStudioRole();
-  const host = useStudioHostKit({ downloadHost: 'vsix', client, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, datasetSources, role });
+  const host = useStudioHostKit({ downloadHost: 'vsix', client, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, runContainerTraining: trainLocally, datasetSources, role });
 
   const projectId = init.project?.id;
   if (projectId == null) return <div className="bf-center">{t('noProject')}</div>;
@@ -99,3 +101,7 @@ async function saveBlob(blob: Blob, filename: string): Promise<void> {
 function trainingWorker(): Worker {
   return resourceModuleWorker(trainingWorkerUrl, 'model-studio-training');
 }
+
+/** Use the packaged module worker under the existing webview policy. */
+const trainLocally: NonNullable<StudioEngines['runContainerTraining']> = (input, base, signal) =>
+  runContainerTraining(input, base, signal, () => resourceModuleWorker(containerUrl, 'model-studio-container'));

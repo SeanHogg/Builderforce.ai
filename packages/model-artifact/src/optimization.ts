@@ -16,10 +16,14 @@ export interface OptimizationComparison {
 
 export type OptimizationVerdict = 'qualityDrop' | 'tradeoff' | 'insufficient' | 'review';
 
+export function beatsBothControls(candidate: number, baseline: number, retrieval: number): boolean {
+  return candidate > baseline && candidate > retrieval;
+}
+
 /** A positive result permits human review. It never initiates publication. */
 export function optimizationVerdict({ baseline, retrieval, candidate, evalRows }: OptimizationComparison): OptimizationVerdict {
   const controls = [baseline, retrieval];
-  if (controls.some(control => candidate.rougeL <= control.rougeL)) return 'qualityDrop';
+  if (!beatsBothControls(candidate.rougeL, baseline.rougeL, retrieval.rougeL)) return 'qualityDrop';
   if (controls.some(control =>
     candidate.loadMs > control.loadMs || candidate.latencyMs > control.latencyMs ||
     candidate.peakBytes > control.peakBytes || candidate.tokensPerSec < control.tokensPerSec

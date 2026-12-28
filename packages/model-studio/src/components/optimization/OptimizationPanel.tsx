@@ -1,7 +1,9 @@
+import { Progress } from './Progress';
+import { ContainerPanel } from './ContainerPanel';
 import { EvidencePanel } from './EvidencePanel';
-import { useRef, type CSSProperties } from 'react';
+import { useState, useRef, type CSSProperties } from 'react';
 import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
-import { notebookAvailable, phases, statusKeys, validSettings, type Phase } from '../../engine/optimization';
+import { notebookAvailable, statusKeys, validSettings, type Phase } from '../../engine/optimization';
 import { TrainingParamsGrid } from '../training/TrainingParamsGrid';
 import { OptimizationResults } from './OptimizationResults';
 import { useOptimization } from './useOptimization';
@@ -18,22 +20,6 @@ interface Props {
 const row: CSSProperties = { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' };
 const hint: CSSProperties = { fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.55 };
 const field: CSSProperties = { width: '100%', minWidth: 0, fontFamily: 'monospace' };
-
-function Progress({ phase }: { phase: Phase }) {
-  const t = useStudioT('modelStudio.optimize');
-  const index = phases.indexOf(phase);
-  return (
-    <ol aria-label={t('steps')} style={{ display: 'flex', gap: 6, margin: 0, padding: 0, listStyle: 'none', flexWrap: 'wrap' }}>
-      {phases.map((id, i) => (
-        <li key={id} aria-current={index === i ? 'step' : undefined} style={{
-          flex: '1 1 82px', paddingBlock: 8, fontSize: '0.76rem', fontWeight: index === i ? 650 : 450,
-          color: index === i ? 'var(--text-primary)' : 'var(--text-secondary)',
-          borderTop: '3px solid ' + (i <= index ? 'var(--coral-bright)' : 'var(--border-subtle)'),
-        }}>{i < index ? '✓' : i + 1} · {t(id)}</li>
-      ))}
-    </ol>
-  );
-}
 
 type Experiment = ReturnType<typeof useOptimization>;
 
@@ -111,6 +97,19 @@ function Run({ state }: { state: Experiment }) {
 }
 
 export function OptimizationPanel(props: Props) {
+  const { engines, ui: { SegmentedControl } } = useStudioHost();
+  const [mode, setMode] = useState<'notebook' | 'container'>('notebook');
+  const t = useStudioT('modelStudio.container');
+  const run = engines.runContainerTraining;
+  if (!run) return <NotebookPanel {...props} />;
+  return <>
+    <SegmentedControl ariaLabel={t('mode')} value={mode} onChange={setMode}
+      options={[{ value: 'notebook', label: t('notebook') }, { value: 'container', label: t('browser') }]} />
+    {mode === 'container' ? <ContainerPanel key={props.projectId} projectId={props.projectId} run={run} /> : <NotebookPanel {...props} />}
+  </>;
+}
+
+function NotebookPanel(props: Props) {
   const t = useStudioT('modelStudio.optimize');
   const studio = useStudioT('modelStudio');
   const { ui: { Button, Select } } = useStudioHost();

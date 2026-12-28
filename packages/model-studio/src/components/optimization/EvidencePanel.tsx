@@ -1,3 +1,4 @@
+import type { DatasetRow } from '@builderforce/model-artifact';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rowsBuildRequest } from '../../client';
 import { builtCounts } from '../dataset/useDatasetBuild';
@@ -8,7 +9,7 @@ import {
   type Evidence, type ReviewedExample,
 } from '../../engine/engineeringEvidence';
 
-type Props = { projectId: string | number; onBuilt?(id: string): void };
+type Props = { projectId: string | number; onBuilt?(id: string): void; onLocal?(rows?: DatasetRow[]): void };
 
 function preview(row: Evidence, t: StudioTranslate) {
   const { maxBefore, maxAfter, totalBefore, totalAfter, loopWarnings } = row;
@@ -114,9 +115,10 @@ function DatasetUpload({ projectId, onBuilt, approved, setBusy }: Props & {
   );
 }
 
-function EvidenceReview({ projectId, onBuilt }: Props) {
+function EvidenceReview({ projectId, onBuilt, onLocal }: Props) {
   const t = useStudioT('modelStudio.evidence');
   const { files, ui: { Button } } = useStudioHost();
+  const local = useStudioT('modelStudio.container');
   const [rows, setRows] = useState<Evidence[]>([]);
   const [reviews, setReviews] = useState(new Map<string, ReviewedExample>());
   const [notice, setNotice] = useState<typeof evidenceNotices[number]>();
@@ -143,13 +145,14 @@ function EvidenceReview({ projectId, onBuilt }: Props) {
   }
 
   const mark = useCallback((digest: string, entry?: ReviewedExample) => {
+    onLocal?.();
     setReviews(current => {
       const next = new Map(current);
       if (entry) next.set(digest, entry);
       else next.delete(digest);
       return next;
     });
-  }, []);
+  }, [onLocal]);
 
   const remove = useCallback((digest: string) => {
     mark(digest);
@@ -199,11 +202,12 @@ function EvidenceReview({ projectId, onBuilt }: Props) {
             <Button size="sm" disabled={!reviews.size} onClick={() => save(true)}>{t('archive')}</Button>
             <Button size="sm" variant="primary" disabled={!reviews.size} onClick={() => save(false)}>{t('export')}</Button>
           </div>
-          <p>{t('next')}</p>
+          {onLocal ? <Button size="sm" variant="primary" disabled={approved.length < 2}
+            onClick={() => onLocal(approved.map(item => item.example))}>{local('useApproved')}</Button> : <p>{t('next')}</p>}
         </>}
-        <div hidden={!rows.length}>
+        {!onLocal && <div hidden={!rows.length}>
           <DatasetUpload projectId={projectId} approved={approved} setBusy={setBusy} onBuilt={onBuilt} />
-        </div>
+        </div>}
       </fieldset>
     </details>
   );

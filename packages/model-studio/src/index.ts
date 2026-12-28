@@ -34,3 +34,4 @@ export { ModelExportPanel } from './components/finetune/ModelExportPanel';
 export { BuildDatasetPanel } from './components/dataset/BuildDatasetPanel';
 export { MyModelsList } from './components/models/MyModelsList';
 export { PipelineTimeline } from './components/timeline/PipelineTimeline';
+export { containerLimits, validateContainerRequest, type ContainerTrainingRequest, type ContainerResult, type ContainerReport, type ContainerMeasurements } from './engine/containerTypes';

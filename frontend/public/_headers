@@ -44,6 +44,13 @@
   X-Content-Type-Options: nosniff
   Content-Security-Policy: default-src 'none'; script-src 'unsafe-eval'
 
+# The local WebContainer runs only its precompiled training program.
+# Keep the worker offline and independent of the page CSP.
+/workers/model-training.js
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: default-src 'none'
+  Cache-Control: no-cache, must-revalidate
+
 # The message catalogs (scripts/publish-message-catalogs.mjs). They used to be
 # hashed JS chunks and cached forever; as assets they need the same treatment, or
 # every non-English visitor revalidates ~1 MB of JSON on each navigation and each

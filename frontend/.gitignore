@@ -51,3 +51,5 @@ next-env.d.ts
 /public/THIRD_PARTY_PACKAGES.txt
 
 /public/runtime-assets/torch-extension.js
+/public/workers/model-training.js
+/public/workers/model-training.NOTICES.txt

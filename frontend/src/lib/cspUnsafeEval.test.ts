@@ -5,8 +5,8 @@ import { resolve } from 'node:path';
 import { NOTEBOOK_WORKER_URL } from './canvasNotebook';
 
 /**
- * SEC-G019: `'unsafe-eval'` leaves the main origin's production CSP. The one script that
- * needs eval — the notebook kernel worker — is served same-origin with its OWN CSP, from
+ * SEC-G019: `'unsafe-eval'` leaves the main origin's production CSP. The two isolated
+ * workers are served same-origin with their own CSP, from
  * `public/_headers` in production (the asset layer never runs the Worker for it) and from
  * next.config.js headers() in `next dev`, whose rules come from scripts/securityHeaders.cjs.
  */
@@ -82,12 +82,24 @@ describe('SEC-G019: no unsafe-eval on the main origin', () => {
     expect(policy.split(';').map((part) => part.trim().split(/\s+/)[0])).toEqual(['default-src', 'script-src']);
   });
 
-  it('regression: public/_headers serves the worker the identical CSP in production, and no other block sets a CSP', async () => {
+  it('regression: the offline training worker disallows network and dynamic code at its exact URL only', async () => {
+    const rules = await headerRules();
+    const path = '/workers/model-training.js';
+    const page = rules.find(rule => csp(rule)?.includes("default-src 'self'"));
+    expect(matches(page!.source, path)).toBe(false);
+    expect(matches(page!.source, path + '.map')).toBe(true);
+    expect(matches(page!.source, path.replace('.js', 'Xjs'))).toBe(true);
+    const workerPolicy = csp(rules.find(rule => rule.source === path));
+    expect(workerPolicy).toBe("default-src 'none'");
+    expect(headersFileBlock(path)).toContain('Content-Security-Policy: ' + workerPolicy);
+  });
+
+  it('regression: public/_headers serves matching production policies only for the two isolated workers', async () => {
     const worker = (await headerRules()).find((rule) => rule.source === NOTEBOOK_WORKER_URL);
     expect(headersFileBlock(NOTEBOOK_WORKER_URL)).toContain(`Content-Security-Policy: ${csp(worker)}`);
     const text = readFileSync(resolve(frontendRoot, 'public/_headers'), 'utf8');
     const cspLines = text.split(/\r?\n/).filter((line) => /^\s+Content-Security-Policy:/.test(line));
-    expect(cspLines).toHaveLength(1);
+    expect(cspLines).toHaveLength(2);
   });
 
   it('regression: the worker URL names a real file under public/', () => {

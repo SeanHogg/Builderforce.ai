@@ -35,7 +35,7 @@
     },
     "aiOptimization": {
       "label": "Ein Modell optimieren",
-      "description": "Vergleiche ein Basismodell und einen trainierten Adapter anhand derselben Beispiele. Prüfe vor dem Export Qualität, Laufzeit und Speicherbedarf."
+      "description": "Trainiere Evermind mit WebContainer auf deiner CPU oder nutze Notebook für Qwen. Vergleiche vor dem Export Qualität, Laufzeit und Speicherbedarf."
     },
     "aiKnowledgePack": {
       "label": "Wissenspaket",
@@ -43,6 +43,36 @@
     }
   },
   "modelStudio": {
+    "container": {
+      "mode": "Trainingsmodus",
+      "notebook": "Notebook",
+      "browser": "WebContainer",
+      "title": "Ein kleines Evermind-Modell lokal trainieren",
+      "privacy": "Das Training läuft auf deiner CPU. Die Dateien bleiben auf deinem Gerät. Speichere die gewünschten Ergebnisse, bevor du den Modus wechselst oder neu beginnst. In beiden Fällen werden die aktuellen Ergebnisse verworfen.",
+      "seed": "Beginne mit einem untrainierten Evermind-Modell mit festem Zufallsstartwert oder importiere ein kleines Modell. Wähle für Qwen den Modus Notebook.",
+      "checkpoint": "Optionales Modell im Format .evermind (bis zu 8 MiB)",
+      "help": "Verwende JSONL mit einem Beispiel pro Zeile. Gib instruction und output an, bei Bedarf auch input. Zulässig sind bis zu {train} Trainingsbeispiele, {count} Testbeispiele und {chars} Zeichen pro Beispiel. Ohne separate Testdatei werden die Beispiele automatisch aufgeteilt.",
+      "examples": "Trainingsbeispiele (.jsonl)",
+      "useApproved": "Freigegebene Beispiele verwenden",
+      "approved": "Ausgewählte freigegebene Beispiele · {count}",
+      "holdout": "Separate Testbeispiele (.jsonl, optional)",
+      "epochs": "Epochen",
+      "fresh": "Untrainiertes Evermind-Modell",
+      "train": "Lokal trainieren",
+      "running": "Training und Modellvergleich laufen auf deiner CPU…",
+      "stop": "Stoppen",
+      "steps": "Trainingsschritte · {count} · Trainierbare Parameter · {params}",
+      "incomplete": "Der maximale Speicherbedarf wurde nicht gemessen. Ohne diese Messung kann das Modell nicht freigegeben werden.",
+      "keep": "Die Ergebnisse des Kandidaten gelten für das zusammengeführte Modell mit Informationsabruf. Lade die gewünschten Dateien herunter. Es wird kein Modell automatisch registriert.",
+      "base": "Basismodell herunterladen",
+      "adapter": "Adapter herunterladen",
+      "model": "Zusammengeführtes Modell herunterladen",
+      "report": "Vergleich herunterladen",
+      "saveFailed": "Die Datei konnte nicht gespeichert werden. Versuche es erneut.",
+      "invalid": "Prüfe Dateiformate, Beispielgrenzen und Epochenzahl. Verwende in beiden Datensätzen unterschiedliche Prompts und Gruppen.",
+      "failed": "Das lokale Training oder die Auswertung ist fehlgeschlagen. Prüfe das Modell und die Beispiele oder verwende einen kleineren Datensatz.",
+      "stopped": "Training gestoppt."
+    },
     "evidence": {
       "title": "Technische Nachweise prüfen",
       "how": "Importiere einen BuilderForce RunDelta v1 JSON-Bericht mit gemessener Komplexität und Basisrevision oder öffne gespeicherte Nachweise. Bis zu {limit} Beispiele, 1 MiB pro Datei. Gleiche Revision und Prüfsumme mit dem ursprünglichen Lauf ab.",

@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
+import { pinnedInstallResolve, sourcePackageAliasMap } from '../../scripts/sourcePackages.mjs';
 import { bundleNotices } from '../../scripts/lib/bundleNotices.mjs';
 
 const absWorkingDir = fileURLToPath(new URL('../', import.meta.url));
@@ -18,3 +19,24 @@ await build({
 });
 // The preview serves this one file on its own, without a notices file.
 notices.expectNone();
+
+// Keep both the WebContainer runtime and the CPU trainer off the page and
+// server graphs. One self-contained worker asset carries the trusted program.
+const workerNotices = bundleNotices({ product: 'model-training.js', workingDir: absWorkingDir });
+const shared = {
+  absWorkingDir,
+  nodePaths: [fileURLToPath(new URL('../node_modules/', import.meta.url))],
+  bundle: true,
+  platform: 'browser',
+  minify: true,
+  plugins: [workerNotices.plugin, pinnedInstallResolve(absWorkingDir)],
+};
+await build({
+  ...shared,
+  entryPoints: ['scripts/containerProcess.ts'],
+  outfile: 'public/workers/model-training.js',
+  format: 'iife',
+  tsconfigRaw: {},
+  alias: sourcePackageAliasMap(fileURLToPath(new URL('../../', import.meta.url))),
+});
+workerNotices.write(fileURLToPath(new URL('../public/workers/model-training.NOTICES.txt', import.meta.url)));

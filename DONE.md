@@ -1,3 +1,9 @@
+## 2026-12-28  Local WebContainer training and CPU adapter loading
+
+The Optimize a model project in Synapse and on the web can train a small Evermind adapter from local JSONL or approved engineering examples, compare three arms and export artifacts without uploading examples. The worker cannot verify peak memory, so local results stay out of promotion. See [the walkthrough](packages/model-studio/OPTIMIZATION.md). Expert routing now builds masks and gathers together. The [Chromium exercise](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52351834511) trained, exported, reloaded and rejected an overlapping holdout.
+
+The [native loader comparison](https://github.com/SeanHogg/builderforce-inference/actions/runs/52349059480) used Qwen3 0.6B Q4_K_M with a synthetic rank-8 adapter on 196 targets. Seven paired runs with two CPU threads had identical token IDs and final logits. Linux EPYC 9V74 median load was 1,565 → 880 ms and peak memory 2.37 → 1.96 GB. Windows EPYC 7763 median load was 1,399 → 996 ms and peak working set 2.36 → 1.95 GB. Generation ranges overlapped on both machines. The engine change is in source at 2ce6e17.
+
 ## 2026-12-28  Guest model fallback and Brain error details
 
 Guest routing rotates eligible free models before the existing attempt cap. Request capabilities, exclusions, cooldowns and funding still constrain dispatch. The shared timeline folds a duplicate Canvas settlement into the failed completion. Technical details are available on expansion and the diagnostic trace stays intact. The Create drawer bounds the Work menu to the composer width. VS Code 2026.11.349.

@@ -145,4 +145,5 @@ export {
   type OwnModelStageEntry,
   type StageTimer,
 } from './telemetry.js';
-export { optimizationVerdict, type OptimizationComparison, type OptimizationMeasurements, type OptimizationVerdict } from './optimization.js';
+export { beatsBothControls, optimizationVerdict, type OptimizationComparison, type OptimizationMeasurements, type OptimizationVerdict } from './optimization.js';
+export { evalTokens, exactMatch, lcsLength, rougeL, percentile, meanOf, round4 } from './evalMetrics.js';
