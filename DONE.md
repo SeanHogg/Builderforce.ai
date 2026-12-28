@@ -1,3 +1,7 @@
+## 2026-12-28  Verify CPU profile analysis on cloud runs
+
+The exact tool list includes the shared CPU profile reader. A regression test verifies that repository read access is sufficient and that removing it hides the tool even when other cloud capabilities remain.
+
 ## 2026-12-28  Independent fallback for guest Brain requests
 
 Guest routing now checks configured providers and cooldowns before selecting a second free tool-capable endpoint. It prefers a different provider when available and keeps the same two-attempt budget. The Cerebras catalog records tool support for both configured models. Regression coverage includes a missing provider key and an individually cooled alternative.

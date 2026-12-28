@@ -19,11 +19,19 @@ const names = (tools: ReadonlyArray<{ function?: { name?: string } }>): string[]
 describe('CLOUD_SURFACE_CAPS → durable/Worker toolset', () => {
   it('advertises exactly the provider-backed tools (no shell)', () => {
     expect(names(CLOUD_AGENT_TOOLS)).toEqual([
-      'analyze_run_delta', 'ask_human', 'claim_resource', 'delete_file', 'edit_file', 'evaluate_improvement', 'finish', 'list_files',
+      'analyze_cpu_profile', 'analyze_run_delta', 'ask_human', 'claim_resource', 'delete_file', 'edit_file', 'evaluate_improvement', 'finish', 'list_files',
       'memory_forget', 'memory_recall', 'memory_remember', 'message_agent', 'read_file', 'release_resource',
       'run_checks', 'scan', 'search_code', 'skill_list', 'skill_propose', 'spawn_agent', 'spawn_agents', 'stop_agent', 'update_prd',
       'wait_agents', 'web_fetch', 'web_search', 'workspace_note', 'workspace_read', 'write_file',
     ]);
+  });
+
+  it('regression: reading a saved CPU profile requires repo.read and no shell', () => {
+    const readOnly = cloudAgentToolsFor(new Set(['repo.read']));
+    const noRead = new Set(CLOUD_SURFACE_CAPS);
+    noRead.delete('repo.read');
+    expect(names(readOnly)).toContain('analyze_cpu_profile');
+    expect(names(cloudAgentToolsFor(noRead))).not.toContain('analyze_cpu_profile');
   });
 
   it('delegates one way — every child is its own durable run with an owner pointer', () => {
