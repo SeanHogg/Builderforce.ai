@@ -1,10 +1,10 @@
 # Shared agent pipeline benchmark
 
-**27 December 2026 · [Shared pipeline replay at `aad6fb4da`](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52079435092)**
+**28 December 2026 · [Shared pipeline replay at `aae682830`](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52136774783)**
 
 **22 of 34 cases passed acceptance.** All 34 met timing budgets. Seven planning cases, three edits and two delegations exceeded their model-turn limits.
 
-Replay improved **17.4% at p50 and 23.8% at p95** from the original baseline. VSIX planning fell from 31 / 69 to 18 / 39 ms and Web planning from 47 / 95 to 31 / 66 ms. Since the previous replay, overall p50 rose from 9 to 9.5 ms and p95 fell from 32.5 to 32 ms. In the [live comparison](#live-vsix-and-web), total elapsed time fell **16.7%**, but all four cases still exceeded their turn limits.
+Replay time fell from 11.5 / 42 ms to **7 / 25 ms** (p50 / p95), down 39.1% / 40.5% from the original baseline. VSIX planning fell from 31 / 69 to 11 / 27 ms and Web planning from 47 / 95 to 7 / 29 ms. The previous replay measured 14 / 44.5 ms overall. Runner variation affects these figures. [Live planning](#live-vsix-and-web) fell **15.4%** across four runs. Both VSIX runs met the two-turn target. One Web run exceeded it.
 
 ## Run a measured improvement
 
@@ -65,28 +65,36 @@ First-task p95 fell in both passes. Median changes reversed direction. JavaScrip
 
 | Priority | Evidence | Change to test | Success measure |
 | --- | --- | --- | --- |
-| 1. VSIX and Web planning | Model requests took 99.3% of live planning and edit time. Web planning sent about 52,700 tokens per turn versus 18,700 on VSIX. | Break down the prompt by tool definitions, workspace context and history. Remove duplicate context and batch independent lookups in the shared planner. | Reach ≤2 turns on both hosts. Reduce tokens and elapsed time while keeping plans grounded and files unchanged. |
-| 2. VSIX edits | Both live edits took 5 turns. The `tests-added` finding persisted. | Trace the extra file lookup and diff call. Reuse an existing diff only when it covers the requested edit. | Reach ≤4 turns with the requested diff, passing verification and no skipped checks. |
+| 1. Web planning and VSIX consistency | Web used 2 / 3 turns. VSIX used 2 / 2 but elapsed time varied by 4.743 s. | Check which first-batch evidence is missing on Web and compare time to first token on both hosts. | Reach ≤2 grounded turns on both hosts with no edits and lower run-to-run variation. |
+| 2. VSIX edits | Both [earlier live edits](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049864739) took 5 turns. The `tests-added` finding persisted. | Trace the extra file lookup and diff call. Reuse an existing diff only when it covers the requested edit. | Reach ≤4 turns with the requested diff, passing verification and no skipped checks. |
 | 3. VSIX delegation | Both runs took 8 turns. Four listings ran for two named files. Reports now follow handle order. | Trace parent and child lookups separately. Let each child resolve its assigned path once. | Reach ≤6 turns with both summaries and no duplicate listings. |
-| 4. Cloud planning | Planning p95 was 108 ms, the highest of all seven hosts. | Compare setup and dispatch within the same rollout group. Report the enabled tools for each group. | Lower planning p95 and eliminate unexplained tool-list changes. |
+| 4. Cloud planning | Planning p95 was 84 ms, the highest of all seven hosts. | Compare setup and dispatch within the same rollout group. Report the enabled tools for each group. | Lower planning p95 and eliminate unexplained tool-list changes. |
 | 5. Search and cross-host consistency | Native search returned 24 different capped result sets in 24 repeats. Sorting first increased median miss time from 173 to 229 ms. | Test stable match selection under parallel search. Compare shared search results across all seven hosts. | Return the same capped matches on every repeat without slowing misses. |
 
 Local traces found fresh conversation keys in VSIX, Canvas, browser worker and Rovr requests. VSIX delegation also embeds chat-specific paths. Sorting completed child reports by handle removed the observed order change in five replays. Cloud edits referenced fresh assigned-work IDs. The five-run Cloud sequence exposed `update_task_state` only for the first planning tenant. Its `c3_task_state` bucket was 9, inside the 10% rollout. The other four buckets were 52, 71, 66 and 85. This reflects different tenant policies. Keep isolation keys in the raw comparison.
 
 ## Live VSIX and Web
 
-These live measurements predate the allocation changes. The shared guidance batches independent searches and encourages direct reads of supplied paths. Across eight executions per version, elapsed time fell from **75.762 to 63.082 seconds** and model turns fell from **45 to 41**. The slower VSIX planning run took 3.276 seconds longer.
+The [baseline](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52136241594), [smaller menu](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52136789298) and [inspection guidance](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52307122341) ran the same read-only plan on `claude-haiku-5-5` twice per host. Pairs show sorted observations for each metric. Two runs cannot establish p95.
 
-| Task | Before (s) | After (s) | Turns before | Turns after | Turn limit |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Web planning | 11.935 / 13.145 | 6.795 / 7.000 | 4 / 4 | 3 / 4 | 2 |
-| VSIX planning | 9.392 / 10.354 | 8.132 / 13.630 | 4 / 5 | 4 / 4 | 2 |
-| VSIX edit | 8.357 / 8.869 | 6.676 / 7.881 | 6 / 6 | 5 / 5 | 4 |
-| VSIX delegation | 5.850 / 7.860 | 5.990 / 6.978 | 8 / 8 | 8 / 8 | 6 |
+| Host and version | Prompt tokens per turn | Model turns | End to end (s) |
+| --- | ---: | ---: | ---: |
+| VSIX baseline | 18,682 / 18,965 | 4 / 4 | 7.582 / 12.146 |
+| VSIX smaller menu | 10,018 / 10,770 | 4 / 6 | 7.725 / 13.670 |
+| VSIX + inspection guidance | 9,893 / 9,989 | 2 / 2 | 6.164 / 10.907 |
+| Web baseline | 52,714 / 52,939 | 3 / 4 | 6.095 / 8.729 |
+| Web smaller menu | 5,233 / 5,846 | 3 / 5 | 5.791 / 10.379 |
+| Web + inspection guidance | 5,155 / 5,469 | 2 / 3 | 5.168 / 7.002 |
 
-Each pair shows two observations in ascending order on `claude-haiku-5-5`. This sample is too small to estimate p95. Answer text differed across repeats in all four cases. VSIX edit verification agreed. Model requests took 49.785 of 50.114 seconds for planning and edits. Delegation overlaps child requests and is excluded from that ratio.
+Fewer input tokens alone did not speed up planning. Total elapsed time rose from 34.552 to 37.565 seconds and turns rose from 15 to 18. VSIX repeated four listings in one run. The shared planner now asks for one batch of independent inspections, then a plan grounded in the evidence. It allows follow-up for a material dependency and treats missing implementation details as assumptions.
 
-[Web before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049335505) · [Web after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049856674) · [VSIX before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049348760) · [VSIX after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049864739)
+Across four live runs, elapsed time fell to **29.241 seconds** (−15.4% from baseline) and model turns fell to **9** (−40%). VSIX passed acceptance. Web exceeded the two-turn limit once. Both hosts varied in answer text and tool sequence. The live runs compare commits `54b4f689f`, `aae682830` and `d6973a380`. The replay below predates the last change.
+
+### Planning request size
+
+Local replay at `aae682830` measured the serialized characters in first-turn messages and tool schemas. Web dropped from 150,666 to 42,771 after removing unrelated Canvas authoring instructions, then to 13,522 with the shared menu (41 → 7 tools). VSIX dropped from 52,711 to 27,170 (29 → 12 tools). Both replays preserved the recorded tool sequence and final text.
+
+The selector skips lexical ranking when required tools fill every slot. Over 11 batches of 50 warm selections with six required tools and one pin, median milliseconds fell from 4.42 to 0.75 at 50 tools, 19.77 to 0.84 at 200 and 129.14 to 4.07 at 1,000. At 1,000 tools, unused description reads fell from 994 to zero per selection with the same output order.
 
 ## Local file discovery
 
@@ -145,15 +153,15 @@ Web Canvas and Rovr benchmark drivers now release their one-shot cells after col
 
 Replay uses recorded responses and excludes live inference. Each run covers 34 cases with five executions each. Tables show **p50 / p95 in milliseconds**, oldest to newest. A dash means unmeasured.
 
-| Metric | [Original 4d7ef0031](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996744988) | [7f050e783](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52069798260) | [f50459322](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52070244853) | [aad6fb4da](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52079435092) |
+| Metric | [Original 4d7ef0031](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996744988) | [391dec150](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52133190157) | [54b4f689f](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52135727034) | [aae682830](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52136774783) |
 | --- | ---: | ---: | ---: | ---: |
-| End-to-end time | 11.5 / 42 | 10 / 31.5 | 9 / 32.5 | 9.5 / 32 |
-| Pipeline overhead | 7.5 / 36.5 | 7.5 / 28.5 | 6.5 / 29.5 | 7.5 / 29.5 |
-| Cloud model setup | 12 / 22 | 10 / 17 | 10 / 17 | 10 / 17 |
+| End-to-end time | 11.5 / 42 | 9.5 / 29.5 | 14 / 44.5 | 7 / 25 |
+| Pipeline overhead | 7.5 / 36.5 | 7 / 27.5 | 9.5 / 41.5 | 5 / 24 |
+| Cloud model setup | 12 / 22 | 10 / 17 | 13 / 24 | 8 / 14 |
 | Accepted cases | 22/34 | 22/34 | 22/34 | 22/34 |
 | Budget breaches / new findings | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Dispatch total (ms) | 1,495 | 1,010 | 830 | 882 |
-| Of which `run_command` (ms) | — | 334 | 268 | 274 |
+| Dispatch total (ms) | 1,495 | 941 | 1,180 | 753 |
+| Of which `run_command` (ms) | — | 301 | 361 | 250 |
 | Requests differing from first execution | — | 44/88 | 44/88 | 44/88 |
 | Exact answers matching first execution | — | 136/136 | 136/136 | 136/136 |
 | Verifier results matching first execution | — | 20/20 | 20/20 | 20/20 |
@@ -162,15 +170,15 @@ End-to-end and overhead values are medians of case percentiles. These CI runs in
 
 ### By host
 
-| Host | Original | 7f050e783 | f50459322 | aad6fb4da | Original planning | Latest planning |
+| Host | Original | 391dec150 | 54b4f689f | aae682830 | Original planning | Latest planning |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| VSIX | 20.5 / 50.5 | 14 / 38.5 | 13 / 37.5 | 12.5 / 38.5 | 31 / 69 | 18 / 39 |
-| Web Canvas | 4 / 42 | 4 / 37 | 3 / 42 | 3 / 46 | 47 / 95 | 31 / 66 |
-| Cloud | 69 / 87.5 | 35 / 50 | 37 / 57.5 | 36.5 / 51.5 | 156 / 223 | 67 / 104 |
-| Browser worker | 7 / 38.5 | 6.5 / 34 | 5.5 / 34.5 | 5.5 / 33.5 | 12 / 48 | 10 / 40 |
-| Workforce | 6 / 8 | 5 / 8 | 4 / 7 | 4 / 8 | 14 / 45 | 13 / 35 |
-| On-prem | 13 / 20 | 11 / 21 | 11 / 21 | 12 / 23 | 21 / 44 | 12 / 29 |
-| Rovr | 2 / 29 | 2 / 25 | 2 / 29 | 2 / 28 | 11 / 42 | 9 / 36 |
+| VSIX | 20.5 / 50.5 | 13 / 36 | 18 / 54 | 8 / 28.5 | 31 / 69 | 11 / 27 |
+| Web Canvas | 4 / 42 | 3 / 36 | 5 / 56 | 3 / 29 | 47 / 95 | 7 / 29 |
+| Cloud | 69 / 87.5 | 36 / 51.5 | 47.5 / 68 | 29 / 42 | 156 / 223 | 50 / 84 |
+| Browser worker | 7 / 38.5 | 5.5 / 31.5 | 8 / 49 | 5 / 27.5 | 12 / 48 | 8 / 33 |
+| Workforce | 6 / 8 | 4 / 7 | 6 / 11 | 3 / 6 | 14 / 45 | 10 / 29 |
+| On-prem | 13 / 20 | 11 / 20 | 14 / 29 | 9 / 17 | 21 / 44 | 9 / 23 |
+| Rovr | 2 / 29 | 2 / 24 | 3 / 40 | 2 / 23 | 11 / 42 | 7 / 29 |
 
 Hosts run different prompt mixes. The planning columns compare the same task across all hosts. VSIX runs signed out and Web Canvas runs as a guest.
 
@@ -178,37 +186,37 @@ Hosts run different prompt mixes. The planning columns compare the same task acr
 
 The shared kernel groups the original 16 trace steps and substeps 9a–c into six phases. Timers overlap, so phase times cannot be added. Context measures packing alone because direct answers include settlement. The original recorded 170 packing samples, the latest 135.
 
-| Phase | Steps and measured work | Latest executions | Original | 7f050e783 | f50459322 | aad6fb4da |
+| Phase | Steps and measured work | Latest executions | Original | 391dec150 | 54b4f689f | aae682830 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Admit | 1, 2, 5–7 and opening rows | 170 | 1 / 5 | 1 / 4 | 1 / 4 | 1 / 6 |
-| Context | 3, 4, 8 · context pack | 135 | 0 / 9 | 0 / 3 | 0 / 3 | 0 / 3 |
-| Turn | 9, 9a–c · selection, compaction, decision, requests and synthesis | 110 | 4 / 28 | 5 / 21 | 5 / 22 | 5 / 22 |
-| Dispatch | 10, 11 · dispatch including spawn | 110 | 4 / 47 | 3 / 42 | 3 / 32 | 3 / 35 |
+| Admit | 1, 2, 5–7 and opening rows | 170 | 1 / 5 | 1 / 5 | 1 / 7 | 1 / 3 |
+| Context | 3, 4, 8 · context pack | 135 | 0 / 9 | 0 / 3 | 0 / 4 | 0 / 2 |
+| Turn | 9, 9a–c · selection, compaction, decision, requests and synthesis | 110 | 4 / 28 | 5 / 20 | 6 / 27 | 3 / 15 |
+| Dispatch | 10, 11 · dispatch including spawn | 110 | 4 / 47 | 3 / 41 | 3 / 46 | 3 / 31 |
 | Finish check | 12, 13 · ledger, gate, live children and sign-off | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| Settle | 14–16 · settle including save and grading | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 |
+| Settle | 14–16 · settle including save and grading | 170 | 0 / 2 | 1 / 2 | 1 / 3 | 0 / 2 |
 
 <details>
 <summary>Original baseline and last three replays by step (p50 / p95 ms)</summary>
 
-| Step | Original | 7f050e783 | f50459322 | aad6fb4da | Latest − first (ms) |
+| Step | Original | 391dec150 | 54b4f689f | aae682830 | Latest − first (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 · Host setup | 1 / 3 | 1 / 2 | 0 / 2 | 0 / 2 | −1 / −1 |
+| 1 · Host setup | 1 / 3 | 0 / 2 | 1 / 3 | 0 / 2 | −1 / −1 |
 | 2 · Route | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 0 |
-| 3 · Prefetch answer | 0 / 2 | 1 / 2 | 1 / 2 | 0 / 3 | 0 / +1 |
-| 4 · Memory answer | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 0 |
-| 5 · Restore | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 3 · Prefetch answer | 0 / 2 | 1 / 2 | 1 / 4 | 0 / 2 | 0 / 0 |
+| 4 · Memory answer | 0 / 1 | 0 / 1 | 1 / 2 | 1 / 1 | +1 / 0 |
+| 5 · Restore | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
 | 6 · Compose | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 7 · Plan work | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
-| 8 · Context pack | 0 / 9 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / −6 |
-| 9 · Model request | 4 / 28 | 4 / 15 | 4 / 16 | 4 / 19 | 0 / −9 |
-| 10 · Dispatch | 4 / 47 | 3 / 42 | 3 / 32 | 3 / 35 | −1 / −12 |
-| 11 · Spawn | 5 / 11 | 4 / 14 | 4 / 14 | 4 / 15 | −1 / +4 |
+| 7 · Plan work | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / +1 |
+| 8 · Context pack | 0 / 9 | 0 / 3 | 0 / 4 | 0 / 2 | 0 / −7 |
+| 9 · Model request | 4 / 28 | 4 / 15 | 5 / 23 | 2 / 11 | −2 / −17 |
+| 10 · Dispatch | 4 / 47 | 3 / 41 | 3 / 46 | 3 / 31 | −1 / −16 |
+| 11 · Spawn | 5 / 11 | 3 / 14 | 6 / 19 | 3 / 11 | −2 / 0 |
 | 12 · Ledger | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / −1 |
 | 13 · Close-out | 0 / 3 | — | — | — | — |
 | 14 · Store save | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
 | 15 · Grade | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / −1 |
-| 16 · Outcome | 0 / 8 | 0 / 5 | 0 / 6 | 0 / 6 | 0 / −2 |
-| ✕ · Stop | 0 / 2 | 1 / 2 | 1 / 2 | 1 / 2 | +1 / 0 |
+| 16 · Outcome | 0 / 8 | 0 / 5 | 0 / 7 | 0 / 4 | 0 / −4 |
+| ✕ · Stop | 0 / 2 | 0 / 1 | 1 / 3 | 1 / 1 | +1 / −1 |
 
 Negative changes mean less time. Zero is measured. Close-out was absent from recent traces.
 
