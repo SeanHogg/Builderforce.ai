@@ -80,7 +80,7 @@ The [completed milestones and earlier harness results](../../DONE.md#shared-agen
 - Phase D: verify One Play and `@agent` steering. **Blocked on operator live runs.**
 - AVR-19: complete VSIX validation and capture CI acceptance results.
 - Run the regression gate after every pipeline batch (`.agents/rules/pipeline-regression-check.md`).
-  Latest: 2026-12-29, replay, 5 runs, commit `3a66def26` on a GitHub Ubuntu runner ([run 52600567493](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52600567493)): exit 0, all 7 surfaces inside budget, no new findings, 12 known. The nearest p50 to a whole-stage budget was cloud `surface:host_model_setup` (`single-edit`), 13 of 15 ms.
+  Latest: 2026-12-29, replay, 5 runs, commit `3a66def26` on a GitHub Ubuntu runner ([run 52600567493](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52600567493)): exit 0, all 7 surfaces inside budget, no new findings, 12 known. The nearest p50 to a whole-stage budget was cloud `surface:host_model_setup` (`single-edit`), 13 of 15 ms. **Open:** the push run on `2b278e1a1`, which adds only this note, breached one budget ([run 52605283097](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52605283097)): vscode `spawn-child` `kernel` p50 65 ms against 62 (p95 102). The passing run measured 47 (p95 79), and the four main runs before it 39–55. Re-run it before closing this.
 - REL-16 test environment: run `node scripts/ensure-linked-builds.mjs clients/vscode`, then `activationStartupBudget.test.ts`.
 - `AE-G076`: remove the remaining on-prem, subagent, cloud and Brain policy copies. Next batch: port `tool-result-context-guard.ts` and `continuation-policy.ts` into `packages/agent-run`.
 - `AE-G082`: World P6–P8. Next batch: P6.1.
