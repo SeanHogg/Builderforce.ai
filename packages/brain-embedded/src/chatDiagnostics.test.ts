@@ -88,7 +88,7 @@ describe('formatChatDiagnostics — account block', () => {
   it('states plan, billing, quota and entitlement for a healthy paid tenant', () => {
     const out = render(baseline());
     expect(out).toContain('- Plan: pro · billing active · premium models entitled');
-    expect(out).toContain('AI tokens: 1,000 / 1,000,000 (0%) · 999,000 left');
+    expect(out).toContain('AI credits: 1,000 / 1,000,000 (0%) · 999,000 left');
     expect(out).toContain('BYO accounts: anthropic');
     // A healthy account must not manufacture alarm.
     expect(signals(baseline())).not.toContain('Free plan');
@@ -167,6 +167,16 @@ describe('formatChatDiagnostics — account signals', () => {
       account: { ...baseline().account!, meters: [{ key: 'ai_credits', unit: 'credits', used: 9e9, limit: -1, unlimited: true, remaining: -1, percentUsed: 0 }] },
     }));
     expect(s).not.toContain('AI credit allowance');
+  });
+
+  it('keeps local Qwen out of plan funding warnings', () => {
+    const model = 'local/webllm/Qwen3-4B-q4f16_1-MLC';
+    const modelFunding = classifyModelFunding(model, {});
+    expect(modelFunding).toBe('local');
+    const report = signals(baseline({
+      account: { ...baseline().account!, model, modelFunding, plan: 'free', billingStatus: 'none', canUsePremiumModels: false, byoProviders: [] },
+    }));
+    expect(report).not.toMatch(/shared free pool|configured premium model|every turn spends/);
   });
 
   it('flags a premium model picked without premium entitlement', () => {

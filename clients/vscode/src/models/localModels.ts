@@ -52,6 +52,8 @@ export type { LocalEndpoint, LocalModel } from "@seanhogg/builderforce-local-inf
  *  `gateway.ts`. Runtimes absent from `endpoints` are simply not offered. */
 export interface LocalModelsConfig {
   enabled: boolean;
+  /** Restrict automatic inference only. Explicit pins keep their own runtime. */
+  engine?: string;
   /** Serve an UNPINNED turn from a capable on-device model first and fail over to the
    *  gateway. Only meaningful while `enabled`; absent = off. */
   localFirst?: boolean;
@@ -121,6 +123,10 @@ export function declaredLocalModels(config: LocalModelsConfig): LocalModel[] {
  */
 const localFirstProber = createLocalRuntimeProber(globalFetch, { capabilities: true });
 
+export function allowsAutomaticEngine(config: LocalModelsConfig, provider: LocalRuntimeId): boolean {
+  return !config.engine || config.engine === "auto" || config.engine === provider;
+}
+
 /**
  * The runtimes a local-first route may try, or none while the feature or the mode is off:
  * the HTTP runtimes on this machine, then the page engines the chat webview runs on
@@ -131,7 +137,8 @@ export async function probeLocalFirstRuntimes(
   pageProbe: () => Promise<LocalRuntimeProbe[]> = () => hostPageEngines.probe(),
 ): Promise<LocalRuntimeProbe[]> {
   if (!config.localFirst) return [];
-  return probeOnDeviceRuntimes(config, pageProbe);
+  const probes = await probeOnDeviceRuntimes(config, pageProbe);
+  return probes.filter(p => allowsAutomaticEngine(config, p.provider));
 }
 
 /**

@@ -14,7 +14,7 @@ import {
 /** The kinds are read off the registry rows — these hold the registry to what hosts used to restate. */
 describe('runtime kinds derived from the registry', () => {
   it('on-device ids are every runtime but the hosted Kimi Code', () => {
-    expect([...ON_DEVICE_RUNTIME_IDS].sort()).toEqual(['bfi', 'bfi-serve', 'browser', 'freetoken', 'ollama', 'webllm']);
+    expect([...ON_DEVICE_RUNTIME_IDS].sort()).toEqual(['bfi', 'bfi-serve', 'browser', 'freetoken', 'llamacpp', 'ollama', 'unsloth', 'webllm']);
     expect(isOnDeviceRuntimeId('kimi-code')).toBe(false);
     expect(isOnDeviceRuntimeId('ollama')).toBe(true);
     for (const runtime of LOCAL_RUNTIMES) expect(isOnDeviceRuntimeId(runtime.id)).toBe(runtime.onDevice);

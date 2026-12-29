@@ -3,7 +3,7 @@
  * directly, as data.
  *
  * Membership means "the CLIENT performs this call itself", not "the weights are on this
- * disk". Six entries are on-device engines (the native `bfi` engine over `bfi serve`, Ollama, FreeToken,
+ * disk". Eight entries are on-device engines (the native `bfi` engine over `bfi serve`, Ollama, llama.cpp, Unsloth, FreeToken,
  * and three engines inside the page: our `bfi` compiled to WebAssembly over WebGPU,
  * WebLLM, and the browser's own built-in model): no account, no metering, available
  * offline, and the only ones local-first routing will try. `kimi-code` is Kimi's hosted API and belongs here anyway: its edge
@@ -94,8 +94,8 @@ interface LocalRuntimeShape<Id extends string> {
   id: Id;
   /**
    * Automatic local-first preference, lowest first. Explicit model pins never consult it.
-   * The engines we ship and size ourselves come first — WebLLM and our `bfi` on WebGPU,
-   * then the native `bfi` engine (`bfi serve`) — then the browser's built-in model. A third-party server
+   * The engines we ship and size ourselves come first — our `bfi` on WebGPU,
+   * then the native `bfi` engine (`bfi serve`), WebLLM — then the browser's built-in model. A third-party server
    * the person runs (Ollama, FreeToken) is tried LAST: it is still a real local engine,
    * but only as good as the window it reports (`probe.ts` reads the one it SERVES) and
    * the tool-call dialect its model writes (`xmlToolCalls.ts` lifts the inline ones).
@@ -199,7 +199,7 @@ const KIMI_CODE_CATALOG_ALIASES: Readonly<Record<string, string>> = {
  * unions above are read off them. `automaticRank`, not array position, owns automatic preference.
  */
 const RUNTIME_DATA = [
-  { id: 'bfi-serve', automaticRank: 30, label: 'Synapse', onDevice: true, catalog: 'probe', tools: 'all', reach: 'http', ownedBy: ['bfi', 'tenant'], serverStamped: true },
+  { id: 'bfi-serve', automaticRank: 15, label: 'Synapse', onDevice: true, catalog: 'probe', tools: 'all', reach: 'http', ownedBy: ['bfi', 'tenant'], serverStamped: true },
   {
     id: 'ollama',
     automaticRank: 50,
@@ -210,6 +210,8 @@ const RUNTIME_DATA = [
     tools: 'probe',
     reach: 'http',
   },
+  { id: 'llamacpp', automaticRank: 52, label: 'llama.cpp', onDevice: true, catalog: 'probe', tools: 'unknown', reach: 'http' },
+  { id: 'unsloth', automaticRank: 54, label: 'Unsloth', onDevice: true, catalog: 'probe', tools: 'unknown', reach: 'http' },
   {
     id: 'freetoken',
     automaticRank: 60,
@@ -222,8 +224,8 @@ const RUNTIME_DATA = [
   },
   {
     id: 'bfi',
-    automaticRank: 20,
-    label: 'Builderforce engine',
+    automaticRank: 10,
+    label: 'BuilderForce Inference (BFI)',
     onDevice: true,
     defaultBaseUrl: BFI_ENGINE_BASE_URL,
     catalog: 'declared',
@@ -234,7 +236,7 @@ const RUNTIME_DATA = [
   },
   {
     id: 'webllm',
-    automaticRank: 10,
+    automaticRank: 20,
     label: 'WebLLM',
     onDevice: true,
     defaultBaseUrl: WEBLLM_ENGINE_BASE_URL,

@@ -2,6 +2,7 @@
  * The account half of the "Copy diagnostics" report (split out of `chatDiagnostics.ts`, which re-exports the public names here):
  * model funding classification, the token-allowance thresholds, and the meter / spend line formatters.
  */
+import { localRuntime, parseLocalModelRef } from '@seanhogg/builderforce-local-inference';
 import { formatBytes } from '@builderforce/format-bytes';
 import type { SpendSavingsSummary } from './spendSavings';
 import type { ChatDiagnosticsAccount, ChatDiagnosticsMeter } from './chatDiagnosticsTypes';
@@ -22,6 +23,8 @@ export function classifyModelFunding(
   surface: { data?: Array<{ id?: string }>; byo?: { models?: Array<{ id?: string; vendor?: string }> } } | null | undefined,
 ): string {
   if (!model) return 'auto';
+  const local = parseLocalModelRef(model);
+  if (local && localRuntime(local.provider).onDevice) return 'local';
   // A `project_evermind:<id>` pin is a plan FEATURE — the gateway expands it to the
   // project's current learned head — not a catalog model. It is in no pool, so the
   // fall-through below used to call it `premium`, which on a free plan raised a

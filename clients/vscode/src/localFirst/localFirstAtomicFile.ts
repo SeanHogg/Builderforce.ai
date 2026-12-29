@@ -15,7 +15,7 @@ const fs = nodeFs.promises;
 
 const WINDOWS_DIRECTORY_OPEN_ERRORS = new Set(["EISDIR", "EPERM", "EACCES", "EINVAL", "ENOTSUP"]);
 
-/** Windows can refuse directory handles. Once open succeeds, every platform must complete the durability barrier. */
+/** Windows can refuse directory handles. Some Windows hosts allow read-only directory opens but reject FlushFileBuffers. */
 export async function fsyncDirectory(directory: string): Promise<void> {
   let handle: FileHandle;
   try {
@@ -32,6 +32,8 @@ export async function fsyncDirectory(directory: string): Promise<void> {
     } catch (closeError) {
       throw new AggregateError([syncError, closeError], "Directory sync and close both failed");
     }
+    // Only the directory metadata barrier is unsupported. File syncs must still fail closed.
+    if (os.platform() === "win32" && (syncError as NodeJS.ErrnoException).code === "EPERM") return;
     throw syncError;
   }
   await handle.close();

@@ -148,16 +148,21 @@ export function getLocalModelsConfig(): LocalModelsConfig {
   const kimi = kimiSource();
   // The tenant's own models (`tenantModelRows.ts`): the host bfi engine serves them.
   const tenant = tenantLocalModels();
+  const llamacpp = cfg.get<string>("localModels.llamacppUrl")?.trim();
+  const unsloth = cfg.get<string>("localModels.unslothUrl")?.trim();
   const bfiServe = resolveBfiServeEndpoint(
     cfg.get<string>("localModels.bfiServeUrl") || cfg.get<string>("localModels.synapseUrl") || "",
   );
   return {
+    engine: cfg.get<string>("localModels.engine") || "auto",
     enabled: cfg.get<boolean>("localModels.enabled") === true,
     // Default ON once local inference is enabled: "local first, failover to cloud" is
     // the product behaviour, and an explicit model pick still wins over it.
     localFirst: cfg.get<boolean>("localModels.localFirst") !== false,
     endpoints: {
       ...localApiKeyEndpoints(),
+      ...(llamacpp ? { llamacpp: { baseUrl: llamacpp } } : {}),
+      ...(unsloth ? { unsloth: { baseUrl: unsloth } } : {}),
       ollama: { baseUrl: cfg.get<string>("localModels.ollamaUrl") || localRuntime("ollama").defaultBaseUrl! },
       freetoken: { baseUrl: cfg.get<string>("localModels.freetokenUrl") || localRuntime("freetoken").defaultBaseUrl! },
       // Endpoint only — deliberately NO token. Kimi's access tokens last fifteen minutes,

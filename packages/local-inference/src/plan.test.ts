@@ -76,15 +76,15 @@ describe('localFirstPlan', () => {
     ]);
   });
 
-  it('prefers an installed workload-compatible WebLLM model before other local runtimes', () => {
+  it('prefers compatible BFI engines before WebLLM and respects explicit preferences', () => {
     const webllm: LocalRuntimeProbe = {
       provider: 'webllm',
       endpoint: { baseUrl: 'http://webllm.local' },
       reachable: true,
       models: [{ ref: 'local/webllm/hermes', provider: 'webllm', model: 'hermes', tools: true, contextTokens: 8_000 }],
     };
-    expect(refs(localFirstPlan({ probes: [SYNAPSE, webllm, BFI], workload: TOOL_TURN, cloud: null }))).toEqual([
-      'local/webllm/hermes',
+    expect(refs(localFirstPlan({ probes: [SYNAPSE, webllm, BFI], workload: TOOL_TURN, cloud: null, maxLocalAttempts: 3 }))).toEqual([
+      'local/bfi/bonsai', 'local/bfi-serve/qwen3-8b', 'local/webllm/hermes',
     ]);
     expect(refs(localFirstPlan({ probes: [SYNAPSE, webllm, BFI], workload: TOOL_TURN, cloud: null, preferred: 'local/bfi-serve/qwen3-8b' }))).toEqual([
       'local/bfi-serve/qwen3-8b',

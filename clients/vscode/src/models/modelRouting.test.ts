@@ -202,7 +202,7 @@ describe("the platform stays on the gateway when the model does not", () => {
     const extension = stripComments(fs.readFileSync(path.join(SRC, "extension.ts"), "utf8"));
     for (const source of [init, extension]) expect(source).not.toContain("turn: true");
     const routing = stripComments(fs.readFileSync(path.join(SRC, "models/modelRouting.ts"), "utf8"));
-    expect(routing).toContain("if (request.turn && config.enabled && config.localFirst) hostModelProvisioner.ensure();");
+    expect(routing).toContain('if (request.turn && config.enabled && config.localFirst && allowsAutomaticEngine(config, "bfi")) hostModelProvisioner.ensure();');
   });
 
   it("never lets a Hybrid fallback be silent — both chat surfaces hear onFallback", () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { LOCAL_MODEL_PREFIX, parseLocalModelRef } from "@seanhogg/builderforce-local-inference";
-import { resolveLocalChatEndpoint, listLocalModels, localModelOptions, declaredLocalModels, lastProbedLocalModels, probeOnDeviceRuntimes } from "./localModels";
+import { readFileSync } from "node:fs";
+import { ON_DEVICE_RUNTIME_IDS, LOCAL_MODEL_PREFIX, parseLocalModelRef } from "@seanhogg/builderforce-local-inference";
+import { probeLocalFirstRuntimes, resolveLocalChatEndpoint, listLocalModels, localModelOptions, declaredLocalModels, lastProbedLocalModels, probeOnDeviceRuntimes } from "./localModels";
 import { kimiModelOf, parseKimiCodeConfig } from "../auth/kimiCodeInstall";
 
 /**
@@ -64,6 +65,19 @@ describe("the host-proxy destination fence", () => {
 });
 
 describe("catalog discovery", () => {
+  it.each(["llamacpp", "unsloth"] as const)("keeps %s discovery and chat on the configured server", async provider => {
+    const baseUrl = "http://127.0.0.1:9876/v1";
+    const config = { enabled: true, endpoints: { [provider]: { baseUrl } } };
+    const fetchModels = vi.fn(async (url: string) => {
+      expect(url).toBe(baseUrl + "/models");
+      return new Response(JSON.stringify({ data: [{ id: "qwen3" }] }));
+    });
+    const models = await listLocalModels(config, fetchModels);
+    expect(models.map(m => m.ref)).toEqual([`local/${provider}/qwen3`]);
+    expect(resolveLocalChatEndpoint(config, baseUrl + "/chat/completions")?.provider).toBe(provider);
+    expect(resolveLocalChatEndpoint(config, "http://127.0.0.1:9877/v1/chat/completions")).toBeNull();
+  });
+
   it("lists every probed runtime's models as pinnable refs", async () => {
     globalThis.fetch = vi.fn(async () =>
       new Response(JSON.stringify({ data: [{ id: "gpt-oss-20b" }, { id: "qwen3:8b" }] }), { status: 200 }),
@@ -283,4 +297,30 @@ describe("kimi-code as a locally-served provider", () => {
     expect(resolved?.provider).toBe("freetoken");
     expect(resolved?.endpoint.token).toBeUndefined();
   });
+});
+
+it("restricts automatic routing without hiding other engines from pinned models", async () => {
+  const config = { enabled: true, localFirst: true, endpoints: {}, engine: "bfi" };
+  const page = async () => (["webllm", "bfi"] as const).map(provider => ({
+    provider, models: [], reachable: true, endpoint: { baseUrl: "http://" + provider + ".local" },
+  }));
+  expect((await probeLocalFirstRuntimes(config, page)).map(p => p.provider)).toEqual(["bfi"]);
+  expect(await probeLocalFirstRuntimes({ ...config, engine: "auto" }, page)).toHaveLength(2);
+  expect(await probeLocalFirstRuntimes({ ...config, engine: "ollama" }, page)).toEqual([]);
+  expect(await probeOnDeviceRuntimes(config, page)).toHaveLength(2);
+});
+
+it("offers every on-device engine and explains the settings in all extension locales", () => {
+  const read = (file: string) => JSON.parse(readFileSync(new URL("../../" + file, import.meta.url), "utf8"));
+  const settings = read("package.json").contributes.configuration.properties;
+  const engine = settings["builderforce.localModels.engine"];
+  expect(engine.default).toBe("auto");
+  expect([...engine.enum].sort()).toEqual(["auto", ...ON_DEVICE_RUNTIME_IDS].sort());
+  for (const suffix of ["", ".de", ".es", ".fr", ".zh-cn"]) {
+    const messages = read("package.nls" + suffix + ".json");
+    for (const key of ["engine", "llamacppUrl", "unslothUrl"]) {
+      const description = settings["builderforce.localModels." + key].markdownDescription;
+      expect(messages[description.slice(1, -1)]).toBeTruthy();
+    }
+  }
 });

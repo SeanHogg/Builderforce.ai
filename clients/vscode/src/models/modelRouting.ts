@@ -67,7 +67,7 @@ import { hasImageParts, IMAGE_NEEDS_GATEWAY, textOnly } from "../chat/chatConten
 import { authorizeLocalEndpoint } from "../auth/localEndpointAuth";
 import { editorAccounts } from "../auth/providerConnect";
 import { logLine } from "../diagnostics/errorReporter";
-import { declaredLocalModels, lastProbedLocalModels, probeLocalFirstRuntimes, probeOnDeviceRuntimes, type LocalModelsConfig } from "./localModels";
+import { allowsAutomaticEngine, declaredLocalModels, lastProbedLocalModels, probeLocalFirstRuntimes, probeOnDeviceRuntimes, type LocalModelsConfig } from "./localModels";
 import { resolveEffectiveModelChoice } from "./modelState";
 import { createNativeStream } from "../native/nativeGatewayStream";
 import { gatewayWorkspaceHeaders } from "../auth/gatewayAuth";
@@ -110,7 +110,7 @@ export async function resolveModelRoute(secrets: vscode.SecretStorage, request: 
  * local-first on.
  */
 async function unpinnedLocalProbes(config: LocalModelsConfig, request: RouteRequest): Promise<LocalRuntimeProbe[]> {
-  if (request.turn && config.enabled && config.localFirst) hostModelProvisioner.ensure();
+  if (request.turn && config.enabled && config.localFirst && allowsAutomaticEngine(config, "bfi")) hostModelProvisioner.ensure();
   return probeLocalFirstRuntimes(config);
 }
 

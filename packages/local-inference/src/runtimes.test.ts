@@ -37,12 +37,14 @@ const json = (body: unknown, status = 200): Response => new Response(JSON.string
 describe('registry', () => {
   it('lists every runtime once, on-device engines first', () => {
     expect(LOCAL_RUNTIME_IDS).toEqual([
-      'bfi-serve', 'ollama', 'freetoken', 'bfi', 'webllm', 'browser', 'kimi-code',
+      'bfi-serve', 'ollama', 'llamacpp', 'unsloth', 'freetoken', 'bfi', 'webllm', 'browser', 'kimi-code',
       'key-openai', 'key-anthropic', 'key-xai', 'key-openrouter', 'key-moonshot', 'key-gemini', 'key-deepseek', 'key-groq',
     ]);
     expect(LOCAL_RUNTIMES.filter((r) => r.onDevice).map((r) => r.id)).toEqual([
       'bfi-serve',
       'ollama',
+      'llamacpp',
+      'unsloth',
       'freetoken',
       'bfi',
       'webllm',
@@ -52,7 +54,7 @@ describe('registry', () => {
 
   it('ranks our engines first and a third-party server last for automatic local-first', () => {
     const ranked = LOCAL_RUNTIMES.filter((r) => r.onDevice).sort((a, b) => a.automaticRank - b.automaticRank);
-    expect(ranked.map((r) => r.id)).toEqual(['webllm', 'bfi', 'bfi-serve', 'browser', 'ollama', 'freetoken']);
+    expect(ranked.map((r) => r.id)).toEqual(['bfi', 'bfi-serve', 'webllm', 'browser', 'ollama', 'llamacpp', 'unsloth', 'freetoken']);
   });
 
   it('lets only bfi fall back to the host (its wasm has a CPU backend), and only as a fallback', () => {
@@ -63,7 +65,7 @@ describe('registry', () => {
   it('marks the in-page engines as reached by the page, never over HTTP', () => {
     expect(LOCAL_RUNTIMES.filter((r) => r.reach === 'page').map((r) => r.id)).toEqual(['bfi', 'webllm', 'browser']);
     expect(HTTP_LOCAL_RUNTIMES.map((r) => r.id)).toEqual([
-      'bfi-serve', 'ollama', 'freetoken', 'kimi-code',
+      'bfi-serve', 'ollama', 'llamacpp', 'unsloth', 'freetoken', 'kimi-code',
       'key-openai', 'key-anthropic', 'key-xai', 'key-openrouter', 'key-moonshot', 'key-gemini', 'key-deepseek', 'key-groq',
     ]);
     expect(LOCAL_RUNTIMES.find((r) => r.id === 'browser')).toMatchObject({
@@ -86,8 +88,10 @@ describe('registry', () => {
     expect(Object.fromEntries(LOCAL_RUNTIMES.map((r) => [r.id, r.label]))).toEqual({
       'bfi-serve': 'Synapse',
       ollama: 'Ollama',
+      llamacpp: 'llama.cpp',
+      unsloth: 'Unsloth',
       freetoken: 'FreeToken',
-      bfi: 'Builderforce engine',
+      bfi: 'BuilderForce Inference (BFI)',
       webllm: 'WebLLM',
       browser: 'Built-in model',
       'kimi-code': 'Kimi Code',

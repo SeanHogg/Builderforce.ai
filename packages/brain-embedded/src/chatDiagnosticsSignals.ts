@@ -229,7 +229,8 @@ export function diagnosticsSignals(d: ChatDiagnosticsData): string[] {
     // when some were and some were not — in which case neither funding claim is made.
     const mixed = acct.servedBy === 'mixed';
     const ownFunded = acct.servedBy === 'own' || (!mixed && (acct.modelFunding ?? '').startsWith('byo:'));
-    if (free && noCard) {
+    const local = acct.modelFunding === 'local';
+    if (!local && free && noCard) {
       const expect = ['the smaller monthly credit allowance'];
       if (!premium) expect.push('no premium/frontier models');
       if (!ownFunded && !mixed) expect.push('turns funded by the shared free pool');
@@ -243,7 +244,7 @@ export function diagnosticsSignals(d: ChatDiagnosticsData): string[] {
           + (facts.length ? ` (${facts.join('; ')}.)` : '')
           + ` Adding a card (or connecting your own provider account) lifts ${expect.length === 3 ? 'all three' : 'these limits'}.`,
       );
-    } else if (free) {
+    } else if (!local && free) {
       out.push(`ℹ️ Free plan — ${premium ? 'premium/frontier models ARE entitled on this tenant' : 'premium/frontier models are not entitled'} and the monthly credit allowance is the free tier's.`);
     }
     if (acct.billingStatus === 'past_due') {
@@ -264,7 +265,7 @@ export function diagnosticsSignals(d: ChatDiagnosticsData): string[] {
         `ℹ️ The shared plan does not cover the configured premium model "${acct.model}". See the run trace for the model served and any provider failure or fallback.`,
       );
     }
-    if ((acct.byoProviders?.length ?? 0) === 0 && free && !ownFunded) {
+    if ((acct.byoProviders?.length ?? 0) === 0 && free && !local && !ownFunded) {
       out.push('ℹ️ No bring-your-own provider accounts connected, so every turn spends the plan allowance above. Connecting your own Claude/OpenAI account makes turns $0 against the plan.');
     }
   }

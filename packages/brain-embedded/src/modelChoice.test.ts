@@ -156,7 +156,7 @@ describe('on-device page models', () => {
     const items = buildModelItems(withReadyPageModels(options, rows), L, FREE);
     const local = items.filter((item) => item.category === 'local');
     expect(local.map((item) => item.selection)).toEqual([{ mode: 'model', model: bonsai!.ref }]);
-    expect(local[0]!.detail).toContain('Builderforce engine');
+    expect(local[0]!.detail).toContain('BuilderForce Inference (BFI)');
     expect(withReadyPageModels(options, [])).toBe(options);
   });
 

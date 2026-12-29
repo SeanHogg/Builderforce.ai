@@ -2,7 +2,7 @@
   "name": "builderforce-ai",
   "displayName": "BuilderForce.ai",
   "description": "%extension.description%",
-  "version": "2026.11.351",
+  "version": "2026.11.353",
   "publisher": "builderforce",
   "license": "MIT",
   "author": "Sean Hogg",
@@ -1383,6 +1383,25 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "%config.localModels.enabled.desc%"
+        },
+        "builderforce.localModels.engine": {
+          "scope": "application",
+          "type": "string",
+          "enum": ["auto", "bfi", "bfi-serve", "ollama", "llamacpp", "unsloth", "webllm", "freetoken", "browser"],
+          "default": "auto",
+          "markdownDescription": "%config.localModels.engine.desc%"
+        },
+        "builderforce.localModels.llamacppUrl": {
+          "scope": "application",
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%config.localModels.llamacppUrl.desc%"
+        },
+        "builderforce.localModels.unslothUrl": {
+          "scope": "application",
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%config.localModels.unslothUrl.desc%"
         },
         "builderforce.localModels.ollamaUrl": {
           "scope": "application",
