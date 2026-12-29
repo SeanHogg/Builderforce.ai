@@ -62,7 +62,7 @@ export async function loadEvermindMediaModel(store: ArtifactStore, ref: string):
 
   const { pkg, modality } = await readEvermindPackage(store, ref);
   if (modality !== 'video' && modality !== 'image') {
-    throw new Error(`Evermind artifact at ${ref} is a '${modality}' model, not video/image`);
+    throw new Error(`BuilderForce model artifact at ${ref} is a '${modality}' model, not video/image`);
   }
   const { lm, codec } = pkg.loadMediaLM();
   const loaded: LoadedMediaModel = { lm, codec, modality };

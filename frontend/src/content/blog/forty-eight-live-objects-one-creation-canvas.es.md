@@ -12,7 +12,7 @@ Work, People, Agents, Models y Collaborate reúnen los artefactos de planificaci
 
 ## Cada objeto declara qué puede hacer Brain
 
-El registro aporta datos por defecto, acciones nativas y una lista de campos mutables permitidos. Un Website puede editarse, previsualizarse y publicarse. Un Dataset puede importarse, perfilarse y visualizarse. Un Project puede expandirse y compararse. Un Agent puede inspeccionarse, configurarse y asignarse. Evermind puede enseñar, entrenar, evaluar y publicar. Un objeto MCP puede autenticarse y ejecutarse.
+El registro aporta datos por defecto, acciones nativas y una lista de campos mutables permitidos. Un Website puede editarse, previsualizarse y publicarse. Un Dataset puede importarse, perfilarse y visualizarse. Un Project puede expandirse y compararse. Un Agent puede inspeccionarse, configurarse y asignarse. Un modelo BuilderForce puede enseñar, entrenar, evaluar y publicar. Un objeto MCP puede autenticarse y ejecutarse.
 
 Brain lee las mismas declaraciones que alimentan el inspector. No puede inventarse un campo o una acción no admitidos y esperar que el lienzo los acepte en silencio.
 
@@ -33,7 +33,7 @@ La proximidad espacial sigue siendo solo visual. El significado vive en la arist
 
 ## Las puertas de capacidad preservan la política del tenant
 
-Algunos tipos —Evermind, MCP, Agent, LLM, Voice y Video— declaran capacidades de la plataforma. La paleta los filtra según el conjunto de capacidades disponible. Una plantilla solo puede referirse a tipos registrados, pero instalarla nunca esquiva el acceso ni la autenticación del tenant.
+Algunos tipos —modelo BuilderForce, MCP, Agent, LLM, Voice y Video— declaran capacidades de la plataforma. La paleta los filtra según el conjunto de capacidades disponible. Una plantilla solo puede referirse a tipos registrados, pero instalarla nunca esquiva el acceso ni la autenticación del tenant.
 
 ## Un contrato neutral respecto al transporte abarca todas las superficies
 

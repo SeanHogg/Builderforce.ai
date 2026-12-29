@@ -1,7 +1,7 @@
 ---
 title: "The VS Code Command Center: Run Your Whole Agentic Workforce Without Leaving the Editor"
 date: 2026-07-05
-description: The BuilderForce VS Code extension is a full command center for a workforce of humans and AI agents — multi-party team chat, live at-a-glance status showing which sessions are executing or need your answer, a Meetings tree you can join natively, an Evermind sidebar to inspect and train your project's self-updating model, project and task trees, and human-in-the-loop approvals. Everything, in your editor.
+description: The BuilderForce VS Code extension is a full command center for a workforce of humans and AI agents — multi-party team chat, live at-a-glance status showing which sessions are executing or need your answer, a Meetings tree you can join natively, a BuilderForce model sidebar to inspect and train your project's self-updating model, project and task trees, and human-in-the-loop approvals. Everything, in your editor.
 tags: [vs-code, collaboration, workforce, agents, evermind, meetings, real-time]
 author: Sean Hogg
 ---
@@ -10,9 +10,9 @@ author: Sean Hogg
 
 Developers live in their editor. So instead of asking you to leave it, Builderforce.ai brings the entire platform *into* VS Code. The extension is no longer just a chat panel — it's a **command center** for running a mixed workforce of humans and AI agents, with collaboration, meetings, live status, and model training all in the sidebar.
 
-> The BuilderForce VS Code extension runs the whole platform in your editor: multi-party team chat, live session status, native video meetings, an Evermind training console, project and task trees, and human-in-the-loop approvals — so you manage an entire agentic workforce without leaving VS Code.
+> The BuilderForce VS Code extension runs the whole platform in your editor: multi-party team chat, live session status, native video meetings, a BuilderForce model training console, project and task trees, and human-in-the-loop approvals — so you manage an entire agentic workforce without leaving VS Code.
 
-![The BuilderForce VS Code sidebar showing its surfaces — Sessions team chat, Project & Tasks with live status, Meetings, Evermind, Inbox approvals, and Insights — beside an editor pane listing the governance guarantees](/blog/vscode-command-center.svg)
+![The BuilderForce VS Code sidebar showing its surfaces — Sessions team chat, Project & Tasks with live status, Meetings, BuilderForce Models, Inbox approvals, and Insights — beside an editor pane listing the governance guarantees](/blog/vscode-command-center.svg)
 
 Here's what each sidebar surface gives you.
 
@@ -21,7 +21,7 @@ Here's what each sidebar surface gives you.
 | **Sessions** | Multi-party team chat — humans + `@agents`, directed messages, avatars |
 | **Project & Tasks** | Your board and assigned work, with a live status overlay per row |
 | **Meetings** | Upcoming and live calls — join in browser or natively in a webview |
-| **Evermind** | Inspect and train your project's self-updating model |
+| **BuilderForce Models** | Inspect and train your project's self-updating model |
 | **Inbox** | Human-in-the-loop approvals and decisions |
 | **Insights & Diagnostics** | The operating picture and one-click scans |
 
@@ -45,9 +45,9 @@ The Sessions panel is real team chat, not a solo prompt box. Threads are shared 
 
 A **Meetings** tree lists your upcoming and live calls. **Join in browser** opens the authenticated web meeting; **Join here** runs the mesh WebRTC video call *natively in a VS Code webview*. Standups, planning, and retros happen without ever tabbing away from your code.
 
-## Inspect and train Evermind
+## Inspect and train BuilderForce Models
 
-Each project has its own **Evermind** — a self-updating model that learns from your team's work. Now it's a first-class sidebar view. Open the Evermind console to see what it has learned (version, learned/queued counts, last-learned time), steer its training (seed from a published model, connect or freeze learning, pick a teacher model), **teach it from a transcript** by pasting an exemplar, and flush the learning queue on demand. Managers get the controls; everyone can inspect. The same console renders on the web — one component, two hosts.
+Each project has its own **BuilderForce model** — a self-updating model that learns from your team's work. Now it's a first-class sidebar view. Open the BuilderForce model console to see what it has learned (version, learned/queued counts, last-learned time), steer its training (seed from a published model, connect or freeze learning, pick a teacher model), **teach it from a transcript** by pasting an exemplar, and flush the learning queue on demand. Managers get the controls; everyone can inspect. The same console renders on the web — one component, two hosts.
 
 ## The trees that run the work
 
@@ -74,6 +74,6 @@ Context-switching is the tax on managing agents. Every time you leave the editor
 
 **Can I join video meetings inside VS Code?** Yes. The Meetings tree lets you join in the browser or run the WebRTC call natively in a VS Code webview.
 
-**Can I train my project's model from the editor?** Yes. The Evermind sidebar view lets managers inspect what the model learned, steer training, teach it from a pasted transcript, and flush the learning queue — the same console that appears on the web.
+**Can I train my project's model from the editor?** Yes. The BuilderForce model sidebar view lets managers inspect what the model learned, steer training, teach it from a pasted transcript, and flush the learning queue — the same console that appears on the web.
 
 **Do agent actions in VS Code bypass governance?** Supported execution paths use their configured platform policy. Verify the capability matrix for the action you intend to run because web-to-extension coverage is not universal.

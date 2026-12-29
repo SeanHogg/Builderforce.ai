@@ -44,7 +44,7 @@ A single ReAct loop (think → act → observe) is the floor. Builderforce.ai ru
 
 ## Layer 3 — Memory
 
-The reference stack usually delivers working + episodic memory from a framework. Builderforce.ai ships **all four** — working, episodic, semantic, procedural — and they're *SSM-native*: knowledge is written through into a model (Evermind) via online distillation rather than only appended to a store, with a persistent cross-session fact store underneath.
+The reference stack usually delivers working + episodic memory from a framework. Builderforce.ai ships **all four** — working, episodic, semantic, procedural — and they're *SSM-native*: knowledge is written through into a model (BuilderForce Models) via online distillation rather than only appended to a store, with a persistent cross-session fact store underneath.
 
 **Verdict: exceeds.** Memory that *learns*, not just memory that *logs*.
 
@@ -99,4 +99,4 @@ Understanding the full stack doesn't mean assembling seven vendors and praying t
 
 That's the difference between a stack you diagram and a stack you ship.
 
-> Want the deep dive? See the [Evermind](/evermind) model behind the memory layer, or [start building for free](/register).
+> Want the deep dive? See the [BuilderForce Models](/evermind) model behind the memory layer, or [start building for free](/register).

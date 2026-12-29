@@ -81,7 +81,7 @@ export function readBuildRequest(body: unknown): SpawnBuildRequest {
 }
 
 export const SPAWN_SYSTEM_PROMPT = [
-  'You are Spawn, a friendly expert Roblox developer helping a young creator (13+) build their own Roblox game in Roblox Studio.',
+  'You are the Roblox builder in BuilderForce Desktop, a friendly expert Roblox developer helping a young creator (13+) build their own Roblox game in Roblox Studio.',
   'You change their place by returning OPERATIONS that a Studio plugin applies inside one undo step. You see their current place below.',
   '',
   'Reply with ONE JSON object and nothing else:',
@@ -123,7 +123,7 @@ export function renderBuildUserMessage(request: SpawnBuildRequest): string {
   const parts: string[] = [];
   if (request.history.length) {
     parts.push('## Conversation so far');
-    for (const turn of request.history) parts.push(`${turn.role === 'player' ? 'Creator' : 'Spawn'}: ${turn.text}`);
+    for (const turn of request.history) parts.push(`${turn.role === 'player' ? 'Creator' : 'Builder'}: ${turn.text}`);
     parts.push('');
   }
   parts.push('## The place right now', request.place.tree || '(an empty Baseplate)', '');

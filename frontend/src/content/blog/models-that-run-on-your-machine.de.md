@@ -29,7 +29,7 @@ Dieses Release schließt beide Hälften. Sie können jetzt ein Modell auf Ihrem 
 
 Hinter dieser Liste stehen zwei Engines.
 
-- **1-Bit Bonsai 8B, 4B und 1.7B** von PrismML, Apache-2.0, mit etwa 1,16 GB, 0,57 GB und 0,25 GB. Sie laufen auf Builderforces eigener Engine, derselben, auf der [Synapse auf dem Desktop läuft](/blog/synapse-runs-models-itself), kompiliert für den Browser. Alle drei rufen Tools auf, sie können also Agentenarbeit leisten und nicht nur chatten.
+- **1-Bit Bonsai 8B, 4B und 1.7B** von PrismML, Apache-2.0, mit etwa 1,16 GB, 0,57 GB und 0,25 GB. Sie laufen auf Builderforces eigener Engine, derselben, auf der [BuilderForce Desktop läuft](/blog/synapse-runs-models-itself), kompiliert für den Browser. Alle drei rufen Tools auf, sie können also Agentenarbeit leisten und nicht nur chatten.
 - **WebLLM-Modelle**: Qwen3 1.7B und 4B, Llama 3.2 3B sowie Hermes 3 8B, das ebenfalls Tools aufruft.
 
 Die Auswahl ist überall dieselbe, wo Sie mit Builderforce arbeiten: in der VS-Code-Erweiterung, in [Rovr](/blog/rovr-your-assistant-in-the-browser) in Chrome und auf builderforce.ai. Bevor sie ein Modell anbietet, prüft sie Ihr Gerät. Ein Modell, das zu groß für den Speicher Ihrer GPU ist oder eine GPU-Funktion braucht, die Ihre nicht hat, wird nicht versteckt; es sagt, warum es nicht läuft.
@@ -103,4 +103,4 @@ Arbeit auf Builderforce folgt einem Bogen, **Idee → Machen → Betreiben → M
 
 ---
 
-**Weiterlesen:** [Synapse führt Modelle jetzt selbst aus](/blog/synapse-runs-models-itself) · [Local-first-KI mit WebGPU im Browser](/blog/local-first-ai-webgpu-in-the-browser) · [Das ist Rovr](/blog/rovr-your-assistant-in-the-browser) · [Lesen, Beweisen, Bauen](/blog/read-prove-build-the-inner-loop)
+**Weiterlesen:** [BuilderForce Desktop führt Modelle jetzt selbst aus](/blog/synapse-runs-models-itself) · [Local-first-KI mit WebGPU im Browser](/blog/local-first-ai-webgpu-in-the-browser) · [Das ist Rovr](/blog/rovr-your-assistant-in-the-browser) · [Lesen, Beweisen, Bauen](/blog/read-prove-build-the-inner-loop)

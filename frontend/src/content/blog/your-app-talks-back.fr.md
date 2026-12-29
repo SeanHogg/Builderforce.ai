@@ -81,6 +81,6 @@ Chacune des lacunes ci-dessus était un endroit où ce trajet se rompait. Soit l
 
 ---
 
-**À lire aussi :** [Exécutez l’app que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers est open source](/blog/builderforce-webcontainers-open-source)
+**À lire aussi :** [Exécutez l’app que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime est open source](/blog/builderforce-webcontainers-open-source)
 
 [Ouvrez un canvas](/create) et construisez quelque chose qui doit rester connecté.

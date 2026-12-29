@@ -7,7 +7,7 @@ Wir haben StackBlitz WebContainers (`@webcontainer/api`) verwendet. Das ist beei
 - **Session-Limits.** 25.000 API-Sessions pro Monat in der kostenlosen Stufe. Ein Canvas, der jedes Mal eine Vorschau öffnet, wenn jemand eine App ansieht, verbraucht Sessions schnell.
 - **Kein Zugang.** Wenn eine Vorschau in der Runtime kaputtging, konnten wir es melden und warten. Den Code lesen, reparieren oder forken konnten wir nicht.
 
-Also haben wir unsere eigene gebaut, und ab heute ist sie Open Source unter MIT-Lizenz: **BuilderForce WebContainers**, auf [GitHub](https://github.com/SeanHogg/builderforce-webcontainers) und auf npm als [`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers).
+Also haben wir unsere eigene gebaut, und ab heute ist sie Open Source unter MIT-Lizenz: **BuilderForce Runtime**, auf [GitHub](https://github.com/SeanHogg/builderforce-webcontainers) und auf npm als [`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers).
 
 ## Was Sie jetzt damit machen können
 
@@ -26,7 +26,7 @@ Geben Sie ihr ein Projekt als Dateien, und sie liefert eine Live-Vorschau in ein
   "title": "Die beiden Runtimes im Vergleich",
   "columns": [
     { "title": "StackBlitz WebContainers", "hue": "muted", "items": ["Proprietäre Lizenz; kostenlose Stufe nicht kommerziell", "25.000 API-Sessions pro Monat in der kostenlosen Stufe", "Verlangt COOP und COEP auf der Host-Seite", "Fester Compiler und feste Paketquelle", "Build und Typprüfung über npm run build und tsc im Container", "Node, npm und eine Shell"] },
-    { "title": "BuilderForce WebContainers", "hue": "make", "items": ["MIT: forken, ausliefern, verkaufen", "Kein Session-Limit", "Keine Cross-Origin-Isolation nötig; Einbettungen funktionieren weiter", "Austauschbare Ports für Compiler, Paket-CDN und Transport", "runtime.build() und createChecker() im Browser", "Node, npm und eine Shell, ein Web Worker pro Prozess"] }
+    { "title": "BuilderForce Runtime", "hue": "make", "items": ["MIT: forken, ausliefern, verkaufen", "Kein Session-Limit", "Keine Cross-Origin-Isolation nötig; Einbettungen funktionieren weiter", "Austauschbare Ports für Compiler, Paket-CDN und Transport", "runtime.build() und createChecker() im Browser", "Node, npm und eine Shell, ein Web Worker pro Prozess"] }
   ],
   "caption": "Was unsere braucht: einen sicheren Kontext (https oder localhost) für den Service Worker. Das ist alles."
 }
@@ -57,7 +57,7 @@ Node-Programme nehmen einen anderen Weg. `runtime.run('node', …)` startet eine
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Eine App auf dem Canvas, ausgeführt von BuilderForce WebContainers",
+  "frame": "Eine App auf dem Canvas, ausgeführt von BuilderForce Runtime",
   "ratio": 1.62,
   "regions": [
     { "label": "Vorschau", "note": "Ausgeliefert von preview.builderforce.ai, getrennt von Ihrer Session", "x": 4, "y": 8, "w": 58, "h": 62, "hue": "make" },

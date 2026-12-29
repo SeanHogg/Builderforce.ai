@@ -329,7 +329,7 @@ describe('EvermindConsole — diagnostics export', () => {
     await waitFor(() => expect(copyText).toHaveBeenCalled());
 
     const report = copyText.mock.calls[0]![0] as string;
-    expect(report).toContain('# Evermind diagnostics — EverMind');
+    expect(report).toContain('# Project model diagnostics — EverMind');
     expect(report).toContain('- Version: v100');
     expect(report).toContain('- Learned contributions: 1837');
     // The evidence, verbatim, produced on a DIFFERENT tab.
@@ -378,6 +378,6 @@ describe('EvermindConsole — diagnostics export', () => {
 
     expect(await screen.findByText(/Copying automatically was blocked/i)).toBeInTheDocument();
     expect(screen.queryByText(/Copied to your clipboard/i)).not.toBeInTheDocument();
-    expect((await screen.findByRole('textbox', { name: /Diagnostics/i })).textContent).toContain('# Evermind diagnostics');
+    expect((await screen.findByRole('textbox', { name: /Diagnostics/i })).textContent).toContain('# Project model diagnostics');
   });
 });

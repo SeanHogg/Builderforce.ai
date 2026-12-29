@@ -78,7 +78,7 @@ function verdictText(d: BrainDiagnostics): string {
     case 'client-build-stale':
       return clientBuildStaleVerdict(d.clientBuildStale);
     case 'memory-answered':
-      return `ANSWERED FROM MEMORY — no model ran this turn. The reply was served by the memory-first short-circuit (${(d.memoryAnswers ?? []).map((m) => m.source === 'evermind' ? `the project Evermind SSM${m.projectId != null ? ` of project #${m.projectId}` : ''}${m.version != null ? ` v${m.version}` : ''}` : m.source === 'symbol-index' ? 'the workspace symbol index' : m.source === 'deterministic' ? `the deterministic workspace action ${m.actionId ?? ''}`.trim() : 'the Q&A cache').join(', ')}), so zero turns, zero tokens and zero tool calls is EXPECTED, not a fault. ${evermindAnswers.length ? 'The Evermind SSM cannot call tools and answers only from what it has learned, so it can neither fetch live data nor do work — if the reply was wrong, garbled or stale, that is the cause. Turn Memory off for this chat, or disable inference on that head.' : (d.memoryAnswers ?? []).every((m) => m.source === 'symbol-index') ? 'The request was only "where is X defined?" and the symbol index resolved every name, so the definitions were listed without a model; ask for anything more to reach the model.' : (d.memoryAnswers ?? []).every((m) => m.source === 'symbol-index' || m.source === 'deterministic') ? 'A deterministic workspace action (the PreFetch gate) settled the request without a model; ask for anything more to reach the model.' : 'The reply is a replay of an earlier answer to the same question; ask a differently-worded question to reach the model.'} Switching models changes nothing here.`;
+      return `ANSWERED FROM MEMORY — no model ran this turn. The reply was served by the memory-first short-circuit (${(d.memoryAnswers ?? []).map((m) => m.source === 'evermind' ? `the project BuilderForce model (SSM)${m.projectId != null ? ` of project #${m.projectId}` : ''}${m.version != null ? ` v${m.version}` : ''}` : m.source === 'symbol-index' ? 'the workspace symbol index' : m.source === 'deterministic' ? `the deterministic workspace action ${m.actionId ?? ''}`.trim() : 'the Q&A cache').join(', ')}), so zero turns, zero tokens and zero tool calls is EXPECTED, not a fault. ${evermindAnswers.length ? 'The BuilderForce model (SSM) cannot call tools and answers only from what it has learned, so it can neither fetch live data nor do work — if the reply was wrong, garbled or stale, that is the cause. Turn Memory off for this chat, or disable inference on that head.' : (d.memoryAnswers ?? []).every((m) => m.source === 'symbol-index') ? 'The request was only "where is X defined?" and the symbol index resolved every name, so the definitions were listed without a model; ask for anything more to reach the model.' : (d.memoryAnswers ?? []).every((m) => m.source === 'symbol-index' || m.source === 'deterministic') ? 'A deterministic workspace action (the PreFetch gate) settled the request without a model; ask for anything more to reach the model.' : 'The reply is a replay of an earlier answer to the same question; ask a differently-worded question to reach the model.'} Switching models changes nothing here.`;
     case 'provider-failure':
       return d.providerFailure ? providerFailureVerdict(d.providerFailure) : 'PROVIDER FAILURE — the run\'s last completion failed and was not recovered.';
     case 'spec-validation-incomplete':
@@ -104,7 +104,7 @@ function verdictText(d: BrainDiagnostics): string {
     case 'context-exhaustion':
       return `Likely CONTEXT EXHAUSTION (case A) — ${contextEvidence(d)}.`;
     case 'model-degradation':
-      return 'Likely MODEL DEGRADATION (case B) — an Evermind/SSM turn returned empty while tokens stayed low.';
+      return 'Likely MODEL DEGRADATION (case B) — a BuilderForce model (SSM) turn returned empty while tokens stayed low.';
     case 'app-errors-unresolved':
       return `APP STILL BROKEN — every tool call succeeded, but the run's last diagnostics read still reported ${d.unresolvedAppFailures} build/runtime failure(s) in the app it was working on. The tools are fine; the app is not. Read that diagnostics result in the trace below for the error — if it points into a package CDN or the preview runtime rather than the project's own files, the fault is the platform's, and rewriting project files will not fix it.`;
     case 'work-filed-not-staffed':
@@ -227,7 +227,7 @@ export function formatBrainDiagnostics(d: BrainDiagnostics): string[] {
   lines.push(...formatModelTurnLog(d.modelTurns ?? []));
   if (d.downgradeEvents > 0) lines.push(`Model downgrades: ${d.downgradeEvents} turn(s) answered by a different model than requested (gateway failover).`);
   if (d.emptyOrLengthFinishes > 0) lines.push(`Degenerate turns: ${d.emptyOrLengthFinishes} ended on \`length\` or returned empty text.`);
-  if (d.evermindUsed.length) lines.push(`Evermind/SSM answered: ${d.evermindUsed.join(', ')}`);
+  if (d.evermindUsed.length) lines.push(`BuilderForce model answered: ${d.evermindUsed.join(', ')}`);
   // Always reported when it happened, even on a mixed run where the model handled the
   // other turns — otherwise a memory-answered reply is invisible in the numbers and the
   // reader attributes its (tool-less, token-less) shape to the model.
@@ -236,7 +236,7 @@ export function formatBrainDiagnostics(d: BrainDiagnostics): string[] {
       `Answered from memory (LLM skipped): ${d.memoryAnswers.length} turn(s) — `
       + d.memoryAnswers
         .map((m) => m.source === 'evermind'
-          ? `Evermind SSM${m.projectId != null ? ` (project #${m.projectId}` : ''}${m.version != null ? `${m.projectId != null ? ', ' : ' ('}v${m.version}` : ''}${m.projectId != null || m.version != null ? ')' : ''}`
+          ? `BuilderForce model (SSM)${m.projectId != null ? ` (project #${m.projectId}` : ''}${m.version != null ? `${m.projectId != null ? ', ' : ' ('}v${m.version}` : ''}${m.projectId != null || m.version != null ? ')' : ''}`
           : m.source === 'symbol-index' ? 'symbol index' : m.source === 'deterministic' ? `workspace action ${m.actionId ?? ''}`.trim() : 'Q&A cache')
         .join(', '),
     );

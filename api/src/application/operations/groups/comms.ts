@@ -88,7 +88,7 @@ export const COMMS_OPERATIONS: readonly OperationDef[] = [
     key: 'spawn-trial-reminders', group: 'comms', mode: 'manual',
     // The notices are day-granular and `dueTrialNotice` sends only the latest one due, so a missed day
     // never doubles up.
-    description: "Email each Spawn free trial's grown-up when it is halfway, on its last day and when it ends; mark ended trials",
+    description: "Email each Roblox builder free trial's grown-up when it is halfway, on its last day and when it ends; mark ended trials",
     run: async ({ env, db }) => described(describeTrialReminders(await runSpawnTrialReminderSweep(db, env))),
   },
 ];

@@ -2,7 +2,7 @@ Un entorno de ejecución en el navegador siempre ha tenido una dependencia silen
 
 Esta versión quita la nota al pie. También adelanta más problemas a antes de la vista previa, en lugar de mostrarlos después, y arranca un proyecto desde una carpeta de tu equipo con un único archivo de ajustes.
 
-Si aún no conoces el entorno, empieza por [BuilderForce WebContainers es de código abierto](/blog/builderforce-webcontainers-open-source). Lo que sigue supone que construyes con Builderforce o que integras el entorno en tu propio producto.
+Si aún no conoces el entorno, empieza por [BuilderForce Runtime es de código abierto](/blog/builderforce-webcontainers-open-source). Lo que sigue supone que construyes con Builderforce o que integras el entorno en tu propio producto.
 
 ## Recargar sin red
 

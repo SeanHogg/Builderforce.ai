@@ -66,7 +66,7 @@ export async function runSpawnBuild(
   input: { tenantId: number; userId: string; body: unknown },
 ): Promise<SpawnBuildResult> {
   const request = readBuildRequest(input.body);
-  if (!request.prompt) throw new SpawnError('Tell Spawn what to build', 400, 'prompt_empty');
+  if (!request.prompt) throw new SpawnError('Tell us what to build', 400, 'prompt_empty');
 
   await assertSpawnMember(db, env, { tenantId: input.tenantId, userId: input.userId });
   const affordable = await aiCreditsWallet.reserve(db, env, input.tenantId, MIN_BUILD_CREDITS);
@@ -88,8 +88,8 @@ export async function runSpawnBuild(
   );
 
   if (!out.ok) {
-    if (out.reason === 'gateway') throw new SpawnError('Spawn could not reach its builder. Try again in a moment.', 502, 'generator_unavailable');
-    throw new SpawnError('Spawn got muddled on that one. Try saying it a different way.', 502, 'generator_unreadable');
+    if (out.reason === 'gateway') throw new SpawnError('The Roblox builder could not be reached. Try again in a moment.', 502, 'generator_unavailable');
+    throw new SpawnError('The Roblox builder got muddled on that one. Try saying it a different way.', 502, 'generator_unreadable');
   }
 
   const answer = out.value;
@@ -97,7 +97,7 @@ export async function runSpawnBuild(
   const proposedAny = Array.isArray(answer.ops) && answer.ops.length > 0;
   // Every operation refused: nothing reaches the place, so the build is not delivered.
   if (!answer.refused && proposedAny && ops.length === 0) {
-    throw new SpawnError('Spawn could not build that safely. Try asking a different way.', 502, 'generator_unreadable');
+    throw new SpawnError('The Roblox builder could not build that safely. Try asking a different way.', 502, 'generator_unreadable');
   }
 
   const usage = out.result?.usage;

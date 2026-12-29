@@ -4,13 +4,13 @@ title: "Fine-Tuning Cookbook"
 
 # Fine-Tuning Cookbook
 
-A practical, recipe-first guide to adapting a model **on your own data** with Builderforce — the same workflow Meta's llama-cookbook teaches for Llama, mapped onto the Evermind engine and the Builderforce API.
+A practical, recipe-first guide to adapting a model **on your own data** with Builderforce — the same workflow Meta's llama-cookbook teaches for Llama, mapped onto the BuilderForce model engine and the Builderforce API.
 
 The premise is the same as any fine-tuning guide: *prompting and RAG take you far, but when you have your own labeled data, adapting the weights takes you further.* Builderforce is unusual in that the labeled data is already there — every agent run is scored and its prompt/completion retained — so the "collect a dataset" step is a query, not a project.
 
 This cookbook is organized as three arcs:
 
-1. **Efficient training** — LoRA, QLoRA, mixed precision, activation checkpointing, gradient accumulation, and optimizer-state sharding on the Evermind engine (`@seanhogg/builderforce-memory-engine`).
+1. **Efficient training** — LoRA, QLoRA, mixed precision, activation checkpointing, gradient accumulation, and optimizer-state sharding on the BuilderForce model engine (`@seanhogg/builderforce-memory-engine`).
 2. **Your data → a dataset** — turn the run-outcome ledger into SFT and DPO datasets over the API.
 3. **Close the loop** — train an adapter, then gate it against the base model before you ship it.
 
@@ -26,13 +26,13 @@ Full fine-tuning updates every weight and must hold, in memory, the **parameters
 - **Composable** — an adapter is KB–MB, so a persona / tenant / project is an artifact you *swap*, not a whole checkpoint.
 - **Forgetting-safe** — the base never moves, so an adapter can't catastrophically overwrite the pretrained model.
 
-Everything in Arc 1 is PEFT or a memory technique that makes training fit a single device — Evermind's target.
+Everything in Arc 1 is PEFT or a memory technique that makes training fit a single device — BuilderForce Models' target.
 
 ---
 
 ## Recipe 1 — LoRA fine-tune EvermindLM
 
-LoRA adds a low-rank delta `ΔW = (α/r)·B·A` on top of a frozen weight. In Evermind it rides the tied token embedding (the dominant parameter, shared by the input lookup and the output head).
+LoRA adds a low-rank delta `ΔW = (α/r)·B·A` on top of a frozen weight. In BuilderForce Models it rides the tied token embedding (the dominant parameter, shared by the input lookup and the output head).
 
 ```ts
 import { EvermindLM, EvermindLMLoRA, BPETokenizer } from '@seanhogg/builderforce-memory-engine';
@@ -71,7 +71,7 @@ const merged = lora.merge({ fp16: true });             // EVL0 checkpoint bytes
 
 ## Recipe 2 — QLoRA on a constrained device
 
-QLoRA keeps the frozen base **quantized** (int8 or fp16) and trains the adapter in full precision. On a single device — Evermind's WebGPU target — the frozen base is where most bytes live, so quantizing it is the biggest memory win.
+QLoRA keeps the frozen base **quantized** (int8 or fp16) and trains the adapter in full precision. On a single device — BuilderForce Models' WebGPU target — the frozen base is where most bytes live, so quantizing it is the biggest memory win.
 
 ```ts
 // int8 base ≈ ¼ the fp32 bytes; fp16 ≈ ½. The adapter still trains full-precision.

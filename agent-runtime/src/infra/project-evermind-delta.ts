@@ -205,7 +205,7 @@ async function pushDelta(cfg: ProjectEvermindSyncConfig, payload: DeltaLearnPayl
         terminal: true,
         reason: typeof body["error"] === "string"
           ? (body["error"] as string)
-          : `this build inherits project ${String(body["inheritedFromProjectId"] ?? "?")}'s Evermind`,
+          : `this build inherits project ${String(body["inheritedFromProjectId"] ?? "?")}'s model`,
       };
     }
     return { ok: false, reason: typeof body["error"] === "string" ? (body["error"] as string) : `learn ${res.status}` };

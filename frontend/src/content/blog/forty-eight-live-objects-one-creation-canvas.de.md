@@ -12,7 +12,7 @@ Work, People, Agents, Models und Collaborate enthalten die Planungs-, Belegschaf
 
 ## Jedes Objekt deklariert, was Brain tun darf
 
-Die Registry liefert Standarddaten, native Aktionen und eine Allowlist veränderbarer Felder. Eine Website kann bearbeitet, in der Vorschau angezeigt und veröffentlicht werden. Ein Dataset kann importiert, profiliert und visualisiert werden. Ein Project kann erweitert und verglichen werden. Ein Agent kann inspiziert, konfiguriert und zugewiesen werden. Evermind kann lehren, trainieren, evaluieren und veröffentlichen. Ein MCP-Objekt kann sich authentifizieren und ausführen.
+Die Registry liefert Standarddaten, native Aktionen und eine Allowlist veränderbarer Felder. Eine Website kann bearbeitet, in der Vorschau angezeigt und veröffentlicht werden. Ein Dataset kann importiert, profiliert und visualisiert werden. Ein Project kann erweitert und verglichen werden. Ein Agent kann inspiziert, konfiguriert und zugewiesen werden. Ein BuilderForce-Modell kann lehren, trainieren, evaluieren und veröffentlichen. Ein MCP-Objekt kann sich authentifizieren und ausführen.
 
 Brain liest dieselben Deklarationen, die auch den Inspector antreiben. Es kann kein nicht unterstütztes Feld und keine nicht unterstützte Aktion erfinden und darauf hoffen, dass der Canvas sie stillschweigend akzeptiert.
 
@@ -33,7 +33,7 @@ Räumliche Nähe bleibt rein visuell. Bedeutung steckt in der expliziten Kante.
 
 ## Capability Gates wahren die Tenant-Richtlinie
 
-Einige Arten – Evermind, MCP, Agent, LLM, Voice und Video – deklarieren Plattform-Capabilities. Die Palette filtert sie gegen die verfügbare Capability-Menge. Ein Template kann nur auf registrierte Arten verweisen, aber seine Installation umgeht nie den Tenant-Zugriff oder die Authentifizierung.
+Einige Arten – BuilderForce-Modell, MCP, Agent, LLM, Voice und Video – deklarieren Plattform-Capabilities. Die Palette filtert sie gegen die verfügbare Capability-Menge. Ein Template kann nur auf registrierte Arten verweisen, aber seine Installation umgeht nie den Tenant-Zugriff oder die Authentifizierung.
 
 ## Ein transportneutraler Vertrag über alle Oberflächen
 

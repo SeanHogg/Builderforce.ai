@@ -33,7 +33,7 @@ export function createAgentsGate(ctx: Pick<vscode.ExtensionContext, "globalState
     if (consented()) return true;
     const allow = vscode.l10n.t("Allow");
     const answer = await vscode.window.showWarningMessage(
-      vscode.l10n.t("Let Synapse operate this computer?"),
+      vscode.l10n.t("Let BuilderForce Desktop operate this computer?"),
       {
         modal: true,
         detail: vscode.l10n.t(

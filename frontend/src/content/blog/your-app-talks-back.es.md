@@ -81,6 +81,6 @@ Cada una de las brechas anteriores era un punto donde ese camino se rompía. O l
 
 ---
 
-**Lecturas relacionadas:** [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers es de código abierto](/blog/builderforce-webcontainers-open-source)
+**Lecturas relacionadas:** [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime es de código abierto](/blog/builderforce-webcontainers-open-source)
 
 [Abre un lienzo](/create) y construye algo que necesite seguir conectado.

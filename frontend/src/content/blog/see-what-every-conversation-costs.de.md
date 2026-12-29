@@ -48,7 +48,7 @@ Nur ein Teil der Ersparnis lässt sich messen. Wir zeigen beide Arten getrennt u
       "title": "Geschätzt (mit ≈ gekennzeichnet)",
       "hue": "idea",
       "items": [
-        "Von Evermind beantwortet. Kein kostenpflichtiges Modell hat diese Antwort erzeugt, also zählen wir Frage und Antwort mit etwa vier Zeichen pro Token.",
+        "Vom Projektmodell beantwortet. Kein kostenpflichtiges Modell hat diese Antwort erzeugt, also zählen wir Frage und Antwort mit etwa vier Zeichen pro Token.",
         "Schlanker Kontext. Die Verdichtung hat ältere Durchgänge aus jedem Aufruf herausgehalten.",
         "Hinzugefügte Erinnerungen. Die Kostenseite: was abgerufene Erinnerungen jedem Prompt hinzugefügt haben. Das wird von der Schätzung abgezogen."
       ]
@@ -78,7 +78,7 @@ Das `/`-Panel im Eingabefeld ist auf jeder Oberfläche dasselbe: im Brain im Web
 }
 ```
 
-**Status** zeigt jetzt die KI-Ausgaben und -Ersparnisse Ihres Arbeitsbereichs der letzten 30 Tage, neben dem Tarif und seinen Verbrauchsanzeigen. Außerdem steht dort klar, wenn alle Limits aufgehoben sind, weil Sie Superadmin-Operator sind – statt „Free“ neben einer Spalte voller „Unbegrenzt“ anzuzeigen. Das Evermind des Projekts erscheint als die zwei getrennten Tatsachen, die es tatsächlich sind: ob es aus den Chats dieses Projekts **lernt** und ob es anstelle eines kostenpflichtigen Modells **antworten** darf.
+**Status** zeigt jetzt die KI-Ausgaben und -Ersparnisse Ihres Arbeitsbereichs der letzten 30 Tage, neben dem Tarif und seinen Verbrauchsanzeigen. Außerdem steht dort klar, wenn alle Limits aufgehoben sind, weil Sie Superadmin-Operator sind – statt „Free“ neben einer Spalte voller „Unbegrenzt“ anzuzeigen. Das Modell des Projekts erscheint als die zwei getrennten Tatsachen, die es tatsächlich sind: ob es aus den Chats dieses Projekts **lernt** und ob es anstelle eines kostenpflichtigen Modells **antworten** darf.
 
 **Gedächtnis** im Tab Modus ist jetzt eine Einstellung der Unterhaltung selbst. Schalten Sie es im Editor aus, ist es auch im Web aus. Aus heißt außerdem, dass die eigenen Werkzeuge des Agenten zum Abrufen und Merken abgeschaltet sind – nicht nur der Abruf, der vor jeder Antwort stattfindet.
 

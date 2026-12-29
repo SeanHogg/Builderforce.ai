@@ -1,12 +1,12 @@
 ---
-title: BuilderForce WebContainers is open source — the in-browser dev runtime you can fork
+title: BuilderForce Runtime is open source — the in-browser dev runtime you can fork
 date: 2026-10-16
 description: The runtime behind Builderforce canvas previews, Publish and Check is now MIT on GitHub and npm. It previews, builds and type-checks Vite, React, Vue and Svelte apps and runs Node, npm and a shell in the tab, without requiring COOP/COEP headers, and with no session caps.
 tags: [open-source, webcontainers, developer-tools, ide, browser, preview]
 author: Sean Hogg
 ---
 
-# BuilderForce WebContainers is open source — the in-browser dev runtime you can fork
+# BuilderForce Runtime is open source — the in-browser dev runtime you can fork
 
 Every app you build on a Builderforce canvas runs in your browser before it runs anywhere else. Until this month, the thing that ran it was not ours.
 
@@ -17,7 +17,7 @@ We used StackBlitz WebContainers (`@webcontainer/api`). It is impressive technol
 - **Session caps.** 25,000 API sessions a month on the free tier. A canvas that opens a preview every time someone looks at an app spends sessions fast.
 - **No way in.** When a preview broke inside the runtime, we could report it and wait. We could not read the code, fix it, or fork it.
 
-So we built our own, and today it is open source under MIT: **BuilderForce WebContainers**, on [GitHub](https://github.com/SeanHogg/builderforce-webcontainers) and npm as [`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers).
+So we built our own, and today it is open source under MIT: **BuilderForce Runtime**, on [GitHub](https://github.com/SeanHogg/builderforce-webcontainers) and npm as [`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers).
 
 ## What you can do with it now
 
@@ -36,7 +36,7 @@ Hand it a project as files, and it serves a live preview in an iframe, with Type
   "title": "The two runtimes, side by side",
   "columns": [
     { "title": "StackBlitz WebContainers", "hue": "muted", "items": ["Proprietary licence; free tier is non-commercial", "25,000 API sessions a month on the free tier", "Requires COOP and COEP on the host page", "Fixed compiler and package source", "Build and type-check by running npm run build and tsc in the container", "Node, npm and a shell"] },
-    { "title": "BuilderForce WebContainers", "hue": "make", "items": ["MIT: fork it, ship it, sell it", "No session cap", "No cross-origin isolation required; embeds keep working", "Pluggable ports for the compiler, the package CDN and the transport", "runtime.build() and createChecker() in the browser", "Node, npm and a shell, one Web Worker per process"] }
+    { "title": "BuilderForce Runtime", "hue": "make", "items": ["MIT: fork it, ship it, sell it", "No session cap", "No cross-origin isolation required; embeds keep working", "Pluggable ports for the compiler, the package CDN and the transport", "runtime.build() and createChecker() in the browser", "Node, npm and a shell, one Web Worker per process"] }
   ],
   "caption": "Requirements for ours: a secure context (https or localhost) for the service worker. That is all."
 }
@@ -67,7 +67,7 @@ Node programs take a different path. `runtime.run('node', …)` starts a Web Wor
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "An app on the canvas, running on BuilderForce WebContainers",
+  "frame": "An app on the canvas, running on BuilderForce Runtime",
   "ratio": 1.62,
   "regions": [
     { "label": "Preview", "note": "Served from preview.builderforce.ai, isolated from your session", "x": 4, "y": 8, "w": 58, "h": 62, "hue": "make" },

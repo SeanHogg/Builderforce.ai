@@ -21,7 +21,7 @@ export const EVERMIND_STEP_KINDS: NodeKindMeta[] = [
     icon: '🎓',
     group: 'LLM Logic',
     accent: 'var(--cyan-bright)',
-    blurb: 'Train an Evermind model on a dataset (tokenizer → train → package).',
+    blurb: 'Train a BuilderForce model on a dataset (tokenizer → train → package).',
     defaultConfig: { model: '', dataset: '', epochs: 1 },
     fields: [
       { key: 'model', label: 'Model name', type: 'text', placeholder: 'Output model name' },

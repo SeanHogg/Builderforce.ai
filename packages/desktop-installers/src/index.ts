@@ -1,7 +1,7 @@
 /**
- * The Synapse desktop installers, declared once.
+ * The BuilderForce Desktop installers, declared once.
  *
- * Synapse is THE desktop download (Spawn is a project type inside it, not a separate
+ * BuilderForce Desktop is THE desktop download (Roblox games are a project type inside it, not a separate
  * app). The api reads the releases of `SYNAPSE_REPO`, folds them through
  * `pickDesktopInstallers` and answers `GET /api/spawn/downloads` with a
  * `DesktopInstallers`; the frontend's typed client and its one download button read the
@@ -66,7 +66,7 @@ function assetEndingWith(release: PublicRelease, suffixes: string[]): string | n
 
 /**
  * The newest published release that carries installers (`releases` is newest first).
- * Tauri-style names: `Synapse_<v>_x64-setup.exe` / `_x64_en-US.msi`, `_aarch64.dmg`,
+ * Names: `BuilderForce-Desktop_<v>_x64-setup.exe` (`Synapse_<v>_…` before the rename) / `_x64_en-US.msi`, `_aarch64.dmg`,
  * `_x64.dmg`, `_amd64.deb`; the setup .exe is preferred because it installs per user,
  * no admin. Drafts and pre-releases never reach a visitor.
  */

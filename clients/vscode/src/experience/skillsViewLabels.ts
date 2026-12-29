@@ -9,9 +9,9 @@ import * as vscode from "vscode";
 export function skillsLabels(): Record<string, string> {
   return {
     unsupportedTitle: vscode.l10n.t("Not available on this system"),
-    unsupportedBody: vscode.l10n.t("Teach and Run need Windows or macOS and the Synapse helper, which this install does not have."),
+    unsupportedBody: vscode.l10n.t("Teach and Run need Windows or macOS and the BuilderForce Desktop helper, which this install does not have."),
     disabledTitle: vscode.l10n.t("Self-directed agents are off"),
-    disabledBody: vscode.l10n.t("Teach Synapse a task once, then let it repeat that task on your desktop. It never calls a model while it runs."),
+    disabledBody: vscode.l10n.t("Teach BuilderForce Desktop a task once, then let it repeat that task on your desktop. It never calls a model while it runs."),
     turnOn: vscode.l10n.t("Turn on"),
     teach: vscode.l10n.t("Teach a task"),
     chooseProgram: vscode.l10n.t("Choose program…"),

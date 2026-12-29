@@ -12,7 +12,7 @@ Dadurch sind „bewerte das“ und „bewerte den gesamten Launch-Plan“ substa
 
 ## Brain arbeitet über explizite Canvas-Tools
 
-Brain kann einen Snapshot lesen; ein Objekt hinzufügen, aktualisieren, löschen, anordnen, ausblenden oder sperren; Objekte verbinden; eine Verbindung aktualisieren oder entfernen; und Aktionen aufrufen, die eine Objektart deklariert. Vor dem Erstellen liest es die Registry, sodass ein Chart, ein Agent, eine Roadmap, eine Website und ein Evermind jeweils unterschiedliche unterstützte Felder und Aktionen bereitstellen.
+Brain kann einen Snapshot lesen; ein Objekt hinzufügen, aktualisieren, löschen, anordnen, ausblenden oder sperren; Objekte verbinden; eine Verbindung aktualisieren oder entfernen; und Aktionen aufrufen, die eine Objektart deklariert. Vor dem Erstellen liest es die Registry, sodass ein Chart, ein Agent, eine Roadmap, eine Website und ein BuilderForce-Modell jeweils unterschiedliche unterstützte Felder und Aktionen bereitstellen.
 
 Unbekannte Mutationsfelder werden abgelehnt. Sensible Schlüssel wie Secrets, Tokens, Passwörter, Zugangsdaten, Autorisierungswerte, API-Schlüssel und Cookies werden sowohl aus Mutations-Payloads als auch aus dem KI-Kontext herausgefiltert. Grenzen für Strings, Arrays, Objekte und Verschachtelungstiefe halten den Kontext begrenzt.
 
@@ -28,7 +28,7 @@ Operative Aktionen erhalten eine zusätzliche Grenze. Hinweise zum Prüfen und B
 
 ## Native Fähigkeiten bleiben beim Objekt
 
-Brain simuliert nicht jede Funktion innerhalb einer Chat-Antwort. Es ruft Fähigkeiten auf, die das ausgewählte Objekt deklariert. Ein Dataset kann profilieren oder visualisieren. Ein Projekt kann sich erweitern oder verglichen werden. Ein Mockup kann ausgeliefert werden. Ein Evermind kann trainieren, evaluieren oder veröffentlichen. Ein Stand-up kann starten.
+Brain simuliert nicht jede Funktion innerhalb einer Chat-Antwort. Es ruft Fähigkeiten auf, die das ausgewählte Objekt deklariert. Ein Dataset kann profilieren oder visualisieren. Ein Projekt kann sich erweitern oder verglichen werden. Ein Mockup kann ausgeliefert werden. Ein BuilderForce-Modell kann trainieren, evaluieren oder veröffentlichen. Ein Stand-up kann starten.
 
 So bleibt es bei einem einzigen Vertrag zwischen manueller und KI-gestützter Nutzung. Die Schaltfläche im Inspector und die Brain-Aktion adressieren dieselbe Objektfähigkeit, dieselben Berechtigungen und dasselbe resultierende Artefakt.
 

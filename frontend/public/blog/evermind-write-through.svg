@@ -23,7 +23,7 @@
   <line x1="215" y1="246" x2="215" y2="254" stroke="#5a3a44" stroke-width="1.5" marker-end="url(#ewa)"/>
 
   <!-- Evermind column -->
-  <text x="645" y="78" fill="#7fd6b3" font-size="15" font-weight="700" text-anchor="middle">Evermind — write-through</text>
+  <text x="645" y="78" fill="#7fd6b3" font-size="15" font-weight="700" text-anchor="middle">BuilderForce Models — write-through</text>
   <g>
     <rect x="490" y="92" width="310" height="46" rx="9" fill="#15203A" stroke="#1f8f63"/>
     <text x="508" y="120" fill="#DCE6F7" font-size="13">learn → write through</text>

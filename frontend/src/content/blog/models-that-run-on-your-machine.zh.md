@@ -29,7 +29,7 @@
 
 这个列表背后有两个引擎。
 
-- **1 比特 Bonsai 8B、4B 和 1.7B**，来自 PrismML，Apache-2.0 许可，大小约为 1.16 GB、0.57 GB 和 0.25 GB。它们运行在 Builderforce 自己的引擎上，也就是 [Synapse 在桌面端使用的同一个引擎](/blog/synapse-runs-models-itself)，只是编译成了浏览器版本。三个模型都支持工具调用，所以不只是聊天，也能做智能体的工作。
+- **1 比特 Bonsai 8B、4B 和 1.7B**，来自 PrismML，Apache-2.0 许可，大小约为 1.16 GB、0.57 GB 和 0.25 GB。它们运行在 Builderforce 自己的引擎上，也就是 [BuilderForce Desktop 在桌面端使用的同一个引擎](/blog/synapse-runs-models-itself)，只是编译成了浏览器版本。三个模型都支持工具调用，所以不只是聊天，也能做智能体的工作。
 - **WebLLM 模型**：Qwen3 1.7B 和 4B、Llama 3.2 3B，以及同样支持工具调用的 Hermes 3 8B。
 
 在你使用 Builderforce 的每个地方，这个选择器都一样：VS Code 扩展、Chrome 里的 [Rovr](/blog/rovr-your-assistant-in-the-browser)，以及 builderforce.ai。在提供某个模型之前，它会先检查你的设备。一个对你的 GPU 显存来说太大的模型，或者需要你的 GPU 不具备的功能的模型，不会被藏起来，而是会说明它为什么无法运行。
@@ -103,4 +103,4 @@
 
 ---
 
-**相关阅读：** [Synapse 现在可以自己运行模型](/blog/synapse-runs-models-itself) · [在浏览器中用 WebGPU 实现本地优先的 AI](/blog/local-first-ai-webgpu-in-the-browser) · [认识 Rovr](/blog/rovr-your-assistant-in-the-browser) · [阅读、证明、构建](/blog/read-prove-build-the-inner-loop)
+**相关阅读：** [BuilderForce Desktop 现在可以自己运行模型](/blog/synapse-runs-models-itself) · [在浏览器中用 WebGPU 实现本地优先的 AI](/blog/local-first-ai-webgpu-in-the-browser) · [认识 Rovr](/blog/rovr-your-assistant-in-the-browser) · [阅读、证明、构建](/blog/read-prove-build-the-inner-loop)

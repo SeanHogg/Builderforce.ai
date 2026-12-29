@@ -137,8 +137,8 @@ export const DEFAULT_MODEL_CHOICE_LABELS: ModelChoiceLabels = {
   categoryLocal: 'On this device',
   localDetail: 'Runs on this machine via {runtime} — no plan usage, works offline.',
   hostedTip: 'Sent to {vendor} with your own account from this machine. The model does not run here.',
-  evermindLabel: 'Project Evermind',
-  evermindDetail: "Your project's own learned Evermind model.",
+  evermindLabel: 'Project model',
+  evermindDetail: "Your project's own learned BuilderForce model.",
 };
 
 /** Human-facing provider names for the BYO groups. One map, so a connected

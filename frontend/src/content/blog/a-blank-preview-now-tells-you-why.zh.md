@@ -4,7 +4,7 @@
 
 在此之前，浏览器内的运行时几乎没给你任何线索。预览运行在严格的安全策略之下，所以一个从第三方服务器加载瓦片的地图，或从 CDN 加载的字体，都会被拦截，页面看起来就是坏的。一次缓慢的首次加载，看上去和一次卡住的快速加载没有区别。如果你的 API 用的是 Laravel，`php artisan serve` 在处理第一个请求之前就失败了。
 
-BuilderForce WebContainers 2026.11.9 补上了这些缺口。**空白或缓慢的预览现在会附带原因，Laravel API 现在也能在标签页里启动。**
+BuilderForce Runtime 2026.11.9 补上了这些缺口。**空白或缓慢的预览现在会附带原因，Laravel API 现在也能在标签页里启动。**
 
 ## 一次调用，看清时间花在哪里
 
@@ -140,6 +140,6 @@ Idea to Real 是一道弧线，**Idea → Make → Run → Measure**，其中有
 
 ---
 
-**相关阅读：** [BuilderForce WebContainers 开源了](/blog/builderforce-webcontainers-open-source) · [你的全栈应用现在就在你构建它的浏览器标签页里运行](/blog/your-full-stack-app-now-runs-in-your-browser-tab) · [Read、Prove、Build：内循环](/blog/read-prove-build-the-inner-loop)
+**相关阅读：** [BuilderForce Runtime 开源了](/blog/builderforce-webcontainers-open-source) · [你的全栈应用现在就在你构建它的浏览器标签页里运行](/blog/your-full-stack-app-now-runs-in-your-browser-tab) · [Read、Prove、Build：内循环](/blog/read-prove-build-the-inner-loop)
 
 [在 GitHub 上阅读运行时源码](https://github.com/SeanHogg/builderforce-webcontainers)，或者[打开一个画布](/create)，描述一个带 Laravel API 的应用，然后按下 Run。

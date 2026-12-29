@@ -1,6 +1,6 @@
 Une conversation avec une équipe d’agents pose deux questions à chaque tour. **À qui est-ce que je parle ?** Et **qui me répond ?**
 
-La première a un réglage depuis un moment. « À » dans la zone de saisie, ou une @-mention, envoie un message à un agent invité ou à un coéquipier plutôt qu’au Brain. La seconde n’existait que sur le web. Là, « En tant que » permettait de faire répondre le Brain en tant que constructeur de sites, développeur mobile ou enseignant Evermind, ou en tant que l’un des agents attribués à votre espace de travail. Dans VS Code, là où l’essentiel se construit, vous aviez l’assistant par défaut, à chaque fois.
+La première a un réglage depuis un moment. « À » dans la zone de saisie, ou une @-mention, envoie un message à un agent invité ou à un coéquipier plutôt qu’au Brain. La seconde n’existait que sur le web. Là, « En tant que » permettait de faire répondre le Brain en tant que constructeur de sites, développeur mobile ou enseignant de modèles BuilderForce, ou en tant que l’un des agents attribués à votre espace de travail. Dans VS Code, là où l’essentiel se construit, vous aviez l’assistant par défaut, à chaque fois.
 
 Cet écart est comblé.
 
@@ -26,7 +26,7 @@ La zone de saisie de l’éditeur porte désormais les deux mêmes réglages que
 « En tant que » propose trois sortes de réponse :
 
 - **Le Brain par défaut** — votre assistant de code, ancré dans l’espace de travail ouvert.
-- **Une persona** — Site web, Mobile, Web + Mobile, Evermind, Réglage fin ou Voix. Ce sont les personas du constructeur web : la persona Mobile écrit du React Native avec des zones tactiles de 44 points et des marges de sécurité, et la persona Evermind enseigne au lieu d’entraîner.
+- **Une persona** — Site web, Mobile, Web + Mobile, BuilderForce Models, Réglage fin ou Voix. Ce sont les personas du constructeur web : la persona Mobile écrit du React Native avec des zones tactiles de 44 points et des marges de sécurité, et la persona de BuilderForce Models enseigne au lieu d’entraîner.
 - **Un agent attribué au Brain** — n’importe lequel. Le Brain répond dans le rôle et avec la voix de cet agent, et s’exécute sur le modèle propre de l’agent, sauf si vous avez épinglé un modèle dans le menu `/`.
 
 ## La persona se pose sur votre espace de travail
@@ -72,7 +72,7 @@ Choisir qui répond compte surtout dans **Make**, l’étape de l’[arc](/blog/
 
 ## Ce que vous pouvez en faire aujourd’hui
 
-- **Lancer un tour en tant que spécialiste, dans votre éditeur** — Site web, Mobile, Web + Mobile, Evermind, Réglage fin ou Voix — sans quitter vos fichiers.
+- **Lancer un tour en tant que spécialiste, dans votre éditeur** — Site web, Mobile, Web + Mobile, BuilderForce Models, Réglage fin ou Voix — sans quitter vos fichiers.
 - **Répondre en tant que l’un de vos agents**, sur le modèle propre de cet agent, depuis la zone de saisie où vous tapez déjà.
 - **Adresser un message à un coéquipier ou à un agent invité** avec le même réglage « À » sur le web et dans VS Code.
 - **Voir tous ceux à qui une question a été posée** quand vous interrogez tout le tableau d’un coup.

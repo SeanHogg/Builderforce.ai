@@ -1,7 +1,7 @@
 ---
 title: "Incidents That Teach: On-Call, War Rooms, and RCAs Your Agents Learn From"
 date: 2026-07-12
-description: Builderforce.ai runs incidents end-to-end — a help-desk agent, on-call rotations, timed escalation, Teams/Slack/email paging, and a per-incident war-room — then feeds the root-cause analysis to your Knowledge base and the project's Evermind, so the workforce stops repeating the same failure.
+description: Builderforce.ai runs incidents end-to-end — a help-desk agent, on-call rotations, timed escalation, Teams/Slack/email paging, and a per-incident war-room — then feeds the root-cause analysis to your Knowledge base and the project's model, so the workforce stops repeating the same failure.
 tags: [incidents, on-call, monitoring, agents, reliability, system-of-record]
 author: Sean Hogg
 ---
@@ -30,7 +30,7 @@ Every incident gets a war-room feed: a shared timeline of events, actions, and m
 Here's the difference that compounds. When an incident resolves, its root-cause analysis doesn't just close a ticket:
 
 - It's **published to your Knowledge base** as a versioned article — audit-ready, searchable, and acknowledged by the people who need to know.
-- It's **fed to the project's Evermind**, the self-updating model that grounds your agents. The next time an agent works near that system, the lesson is already in the model — so the fix that took a war-room to find is knowledge the workforce starts with.
+- It's **fed to the project's model**, the self-updating model that grounds your agents. The next time an agent works near that system, the lesson is already in the model — so the fix that took a war-room to find is knowledge the workforce starts with.
 
 Reliability stops being a function of who happened to be on call and starts being a function of what the system has already learned.
 

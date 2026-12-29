@@ -75,7 +75,7 @@ function basePackage(examples: string[], imported?: ArrayBuffer): ArrayBuffer {
   // Both controls and the trainer start from the same precision as the frozen LoRA base.
   return EvermindModelPackage.fromLM(model, {
     name: modelId, version: '1.0.0', tokenizer, fp16: true,
-    card: { description: imported ? 'Local FP16 copy of imported Evermind' : 'Untrained seeded Evermind' },
+    card: { description: imported ? 'Local FP16 copy of imported BuilderForce model' : 'Untrained seeded BuilderForce model' },
   }).toBlob();
 }
 

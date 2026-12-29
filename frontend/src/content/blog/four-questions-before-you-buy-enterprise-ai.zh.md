@@ -62,6 +62,6 @@
 
 ---
 
-**相关阅读：**[Evermind——自更新模型](/blog/evermind-self-updating-model) · [深入 Evermind 架构](/blog/inside-evermind-architecture) · [安全与多租户架构](/blog/security-and-multi-tenant-architecture)
+**相关阅读：**[BuilderForce Models——自更新模型](/blog/evermind-self-updating-model) · [深入 BuilderForce Models 架构](/blog/inside-evermind-architecture) · [安全与多租户架构](/blog/security-and-multi-tenant-architecture)
 
-阅读 [Evermind 概览](/evermind)，或者带着这些问题来一场[对话](/book-demo)。
+阅读 [BuilderForce Models 概览](/evermind)，或者带着这些问题来一场[对话](/book-demo)。

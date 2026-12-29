@@ -199,7 +199,7 @@ const KIMI_CODE_CATALOG_ALIASES: Readonly<Record<string, string>> = {
  * unions above are read off them. `automaticRank`, not array position, owns automatic preference.
  */
 const RUNTIME_DATA = [
-  { id: 'bfi-serve', automaticRank: 15, label: 'BFI Server (Synapse)', onDevice: true, catalog: 'probe', tools: 'all', reach: 'http', ownedBy: ['bfi', 'tenant'], serverStamped: true },
+  { id: 'bfi-serve', automaticRank: 15, label: 'BFI Server (BuilderForce Desktop)', onDevice: true, catalog: 'probe', tools: 'all', reach: 'http', ownedBy: ['bfi', 'tenant'], serverStamped: true },
   {
     id: 'ollama',
     automaticRank: 50,

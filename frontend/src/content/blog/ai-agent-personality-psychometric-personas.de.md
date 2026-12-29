@@ -30,7 +30,7 @@ Persönlichkeit ist also nicht kosmetisch. Sie verändert, *was dem Agent aufget
 
 ## Persönlichkeit ist der Sollwert; das limbische System ist die Dynamik
 
-Eine statische Persönlichkeit wäre eine Karikatur. Builderforce kombiniert die Persona mit einer trainierbaren **limbischen Schicht** – einem affektiven Modell, das die Dynamik von Moment zu Moment liefert. Die Persönlichkeit legt die **Sollwerte** fest (wer der Agent grundsätzlich ist); die limbische Schicht steuert die **Dynamik** (wie er im Augenblick reagiert) und nutzt dasselbe sich selbst aktualisierende Modell, [Evermind](/blog/evermind-self-updating-model), das auch das übrige Lernen Ihres Projekts trägt. Das Ergebnis ist ein Agent, der über Sitzungen hinweg *in seiner Rolle* bleibt, statt abzudriften.
+Eine statische Persönlichkeit wäre eine Karikatur. Builderforce kombiniert die Persona mit einer trainierbaren **limbischen Schicht** – einem affektiven Modell, das die Dynamik von Moment zu Moment liefert. Die Persönlichkeit legt die **Sollwerte** fest (wer der Agent grundsätzlich ist); die limbische Schicht steuert die **Dynamik** (wie er im Augenblick reagiert) und nutzt dasselbe sich selbst aktualisierende Modell, [BuilderForce Models](/blog/evermind-self-updating-model), das auch das übrige Lernen Ihres Projekts trägt. Das Ergebnis ist ein Agent, der über Sitzungen hinweg *in seiner Rolle* bleibt, statt abzudriften.
 
 ## Wo Personas leben
 
@@ -53,6 +53,6 @@ Teams wissen längst, dass Temperament Ergebnisse prägt – eine heikle Migrati
 
 **Verändert die Persönlichkeit tatsächlich das Verhalten, oder ist sie nur ein Etikett?** Sie verändert das Verhalten. Der Merkmalsvektor wird zu Prompt-Direktiven (was der Agent tun soll) und Ausführungsparametern (Temperatur, Ausführlichkeit, Freigabesuche, Eskalation) kompiliert, sodass verschiedene Personas unterschiedlich handeln.
 
-**Bleibt der Agent über Sitzungen hinweg in seiner Rolle?** Ja. Die Persönlichkeit liefert stabile Sollwerte, und eine trainierbare limbische Schicht liefert eine konsistente Dynamik, beide getragen vom Evermind-Modell des Projekts – das Verhalten ist also wiederholbar statt von Lauf zu Lauf abzudriften.
+**Bleibt der Agent über Sitzungen hinweg in seiner Rolle?** Ja. Die Persönlichkeit liefert stabile Sollwerte, und eine trainierbare limbische Schicht liefert eine konsistente Dynamik, beide getragen vom BuilderForce-Modell des Projekts – das Verhalten ist also wiederholbar statt von Lauf zu Lauf abzudriften.
 
 **Ist das im kostenlosen Tarif verfügbar?** Psychometrische Personas sind eine Pro-Funktion. Die Plattform zeigt im Upsell den erforderlichen Tarif an und wendet die Sperre für kostenpflichtige Funktionen einheitlich an.

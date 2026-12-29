@@ -75,6 +75,6 @@ Hot updates take the reload out of that trip, and keeping your place takes out t
 
 ---
 
-**Related reading:** [Your app now talks back](/blog/your-app-talks-back) · [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers is open source](/blog/builderforce-webcontainers-open-source)
+**Related reading:** [Your app now talks back](/blog/your-app-talks-back) · [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime is open source](/blog/builderforce-webcontainers-open-source)
 
 [Open a canvas](/create) and change something while it runs.

@@ -64,6 +64,6 @@ Nous ne terminons délibérément pas SAML nous-mêmes. La partie difficile de S
 
 ---
 
-**À lire aussi :** [Evermind — le modèle auto-actualisé](/blog/evermind-self-updating-model) · [Dans l’architecture d’Evermind](/blog/inside-evermind-architecture) · [Sécurité et architecture multi-tenant](/blog/security-and-multi-tenant-architecture)
+**À lire aussi :** [BuilderForce Models — le modèle auto-actualisé](/blog/evermind-self-updating-model) · [Dans l’architecture de BuilderForce Models](/blog/inside-evermind-architecture) · [Sécurité et architecture multi-tenant](/blog/security-and-multi-tenant-architecture)
 
-Lisez la [présentation d’Evermind](/evermind), ou apportez ces questions dans une [conversation](/book-demo).
+Lisez la [présentation de BuilderForce Models](/evermind), ou apportez ces questions dans une [conversation](/book-demo).

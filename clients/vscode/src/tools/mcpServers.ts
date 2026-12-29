@@ -132,7 +132,7 @@ async function reviewLocalInstall(name: string, launch: LaunchSpec): Promise<voi
 
 async function importSynapseConnector(): Promise<void> {
   const root = process.env.BUILDERFORCE_DESKTOP_HOME || join(homedir(), ".builderforce", "desktop");
-  const title = vscode.l10n.t("Import a Synapse connector");
+  const title = vscode.l10n.t("Import a BuilderForce Desktop connector");
   const files = await vscode.window.showOpenDialog({
     title,
     filters: { JSON: ["json"] },
@@ -229,7 +229,7 @@ export async function manageMcpServers(
   const hasNativeManager = commands.includes(NATIVE_MCP_LIST);
   if (hasNativeManager) {
     picks.unshift(
-      { action: "import", label: `$(import) ${vscode.l10n.t("Import a Synapse connector")}` },
+      { action: "import", label: `$(import) ${vscode.l10n.t("Import a BuilderForce Desktop connector")}` },
       { action: "native", label: vscode.l10n.t("$(gear) Manage local MCP servers") },
     );
   }

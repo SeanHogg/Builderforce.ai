@@ -86,7 +86,7 @@ describe('registry', () => {
 
   it('names runtimes with brand tokens', () => {
     expect(Object.fromEntries(LOCAL_RUNTIMES.map((r) => [r.id, r.label]))).toEqual({
-      'bfi-serve': 'BFI Server (Synapse)',
+      'bfi-serve': 'BFI Server (BuilderForce Desktop)',
       ollama: 'Ollama',
       llamacpp: 'llama.cpp',
       unsloth: 'Unsloth',

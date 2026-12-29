@@ -27,7 +27,7 @@ export interface EvermindNextAction {
 export function evermindNextAction(input: EvermindActionGuideInput): EvermindNextAction {
   if (!input.seeded) return { id: 'seed', tone: 'attention', title: 'Set up the model', detail: 'Choose a known-good base before teaching or serving replies.', destination: 'Setup', cta: 'Choose base model' };
   if (input.quarantinedAt) {
-    if (input.probe?.ready) return { id: 'enable', tone: 'good', title: 'Readiness passed — enable replies', detail: 'The current version passed the coherence gate and can be promoted back to serving.', destination: 'Run on Evermind', cta: 'Enable replies' };
+    if (input.probe?.ready) return { id: 'enable', tone: 'good', title: 'Readiness passed — enable replies', detail: 'The current version passed the coherence gate and can be promoted back to serving.', destination: 'Run on the project model', cta: 'Enable replies' };
     if (input.probe && !input.probe.ready && !input.teacherModel) return { id: 'teacher', tone: 'danger', title: 'Readiness failed — add a teacher', detail: 'Pin a frontier teacher so future tasks become clean exemplars instead of raw run transcripts, then teach and test again.', destination: 'Teach → Teacher model', cta: 'Choose teacher' };
     if (input.probe && !input.probe.ready) return { id: 'check', tone: 'danger', title: 'Readiness failed — check learned knowledge', detail: 'Audit recent learnings, repair bad memories, then rerun the readiness check.', destination: 'Check', cta: 'Check knowledge' };
     return { id: 'test', tone: 'danger', title: 'Quarantined — run readiness first', detail: 'Replies are safely off. Test the current version before changing inference or replacing the model.', destination: 'Test → Readiness check', cta: 'Run readiness check' };

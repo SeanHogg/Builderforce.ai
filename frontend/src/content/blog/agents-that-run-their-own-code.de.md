@@ -23,7 +23,7 @@ Bitten Sie um eine Änderung an einem Build, und das Brain kann echte Befehle da
 }
 ```
 
-Alles läuft in Ihrem Browser. Builderforce hat eine eigene Laufzeitumgebung im Browser, [BuilderForce WebContainers](/blog/builderforce-webcontainers-open-source), auf der bereits die Live-Vorschau läuft. Die Befehle des Brain laufen in derselben Umgebung, auf denselben Dateien, im selben Tab. Nichts wird an einen Build-Server geschickt, und es muss keine Maschine bereitgestellt werden. Dateien, die ein Befehl ändert, etwa eine aktualisierte `package.json` oder eine generierte Quelldatei, werden in Ihr Projekt zurückgespeichert; installierte Pakete und Build-Ausgaben bleiben dort, wo sie hingehören, außerhalb Ihres Quellcodes.
+Alles läuft in Ihrem Browser. Builderforce hat eine eigene Laufzeitumgebung im Browser, [BuilderForce Runtime](/blog/builderforce-webcontainers-open-source), auf der bereits die Live-Vorschau läuft. Die Befehle des Brain laufen in derselben Umgebung, auf denselben Dateien, im selben Tab. Nichts wird an einen Build-Server geschickt, und es muss keine Maschine bereitgestellt werden. Dateien, die ein Befehl ändert, etwa eine aktualisierte `package.json` oder eine generierte Quelldatei, werden in Ihr Projekt zurückgespeichert; installierte Pakete und Build-Ausgaben bleiben dort, wo sie hingehören, außerhalb Ihres Quellcodes.
 
 Weil es in Ihrem eigenen Browser läuft, funktioniert es schon, bevor Sie ein Konto haben. Starten Sie ein Gast-Board, beschreiben Sie eine App, und das Brain beweist auch dort seine eigene Arbeit.
 
@@ -83,4 +83,4 @@ Arbeit auf Builderforce folgt einem Bogen, **Idee → Machen → Betreiben → M
 
 ---
 
-**Weiterlesen:** [Die App ausführen, die Ihr Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers ist Open Source](/blog/builderforce-webcontainers-open-source) · [Das ist Rovr](/blog/rovr-your-assistant-in-the-browser) · [Lesen, Beweisen, Bauen](/blog/read-prove-build-the-inner-loop)
+**Weiterlesen:** [Die App ausführen, die Ihr Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime ist Open Source](/blog/builderforce-webcontainers-open-source) · [Das ist Rovr](/blog/rovr-your-assistant-in-the-browser) · [Lesen, Beweisen, Bauen](/blog/read-prove-build-the-inner-loop)

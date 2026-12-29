@@ -22,7 +22,8 @@ const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((mat
 describe("the launcher page's labels", () => {
   it("covers every label the installed runtime has, worded as its English defaults, placeholders intact", () => {
     const labels = launcherPageLabels() as unknown as Record<string, string>;
-    for (const [key, english] of Object.entries(DEFAULT_LAUNCHER_LABELS)) expect(labels[key], key).toBe(english);
+    // The published runtime still calls itself "WebContainers"; the editor shows its current name.
+    for (const [key, english] of Object.entries(DEFAULT_LAUNCHER_LABELS)) expect(labels[key], key).toBe(english.replace("WebContainers", "BuilderForce Runtime"));
   });
 
   it("includes the newer runtime's copy-diagnostics labels", () => {

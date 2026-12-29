@@ -2,7 +2,7 @@
 
 这个版本去掉了这条脚注。它还把更多问题提前到预览之前暴露，而不是留到预览之后，并且只需一个设置文件，就能从你本机的文件夹启动项目。
 
-如果你还不了解这个运行时，请先读 [BuilderForce WebContainers 已开源](/blog/builderforce-webcontainers-open-source)。下文假定你正在用 Builderforce 构建，或者要把这个运行时嵌入自己的产品。
+如果你还不了解这个运行时，请先读 [BuilderForce Runtime 已开源](/blog/builderforce-webcontainers-open-source)。下文假定你正在用 Builderforce 构建，或者要把这个运行时嵌入自己的产品。
 
 ## 断网也能刷新
 

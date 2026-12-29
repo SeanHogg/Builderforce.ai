@@ -57,7 +57,7 @@
 
     <!-- Evermind -->
     <text x="164" y="606" font-size="26">🧠</text>
-    <text x="206" y="599" font-size="22" font-weight="700" fill="#EEF0FA">Evermind</text>
+    <text x="206" y="599" font-size="22" font-weight="700" fill="#EEF0FA">BuilderForce Models</text>
     <text x="206" y="623" font-size="16" fill="#8891AE">inspect &amp; train your project's model</text>
 
     <!-- Inbox -->

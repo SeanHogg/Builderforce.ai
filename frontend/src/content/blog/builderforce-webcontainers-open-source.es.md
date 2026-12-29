@@ -7,7 +7,7 @@ Usábamos StackBlitz WebContainers (`@webcontainer/api`). Es una tecnología imp
 - **Límites de sesiones.** 25.000 sesiones de API al mes en el plan gratuito. Un lienzo que abre una vista previa cada vez que alguien mira una app gasta sesiones muy rápido.
 - **Sin forma de entrar.** Cuando una vista previa fallaba dentro del runtime, podíamos reportarlo y esperar. No podíamos leer el código, arreglarlo ni hacer un fork.
 
-Así que construimos el nuestro, y hoy es código abierto con licencia MIT: **BuilderForce WebContainers**, en [GitHub](https://github.com/SeanHogg/builderforce-webcontainers) y en npm como [`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers).
+Así que construimos el nuestro, y hoy es código abierto con licencia MIT: **BuilderForce Runtime**, en [GitHub](https://github.com/SeanHogg/builderforce-webcontainers) y en npm como [`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers).
 
 ## Lo que puedes hacer con él ahora
 
@@ -26,7 +26,7 @@ Entrégale un proyecto como archivos y sirve una vista previa en vivo en un ifra
   "title": "Los dos runtimes, lado a lado",
   "columns": [
     { "title": "StackBlitz WebContainers", "hue": "muted", "items": ["Licencia propietaria; el plan gratuito es no comercial", "25.000 sesiones de API al mes en el plan gratuito", "Exige COOP y COEP en la página anfitriona", "Compilador y origen de paquetes fijos", "Build y comprobación de tipos ejecutando npm run build y tsc en el contenedor", "Node, npm y una shell"] },
-    { "title": "BuilderForce WebContainers", "hue": "make", "items": ["MIT: haz un fork, publícalo, véndelo", "Sin límite de sesiones", "No requiere aislamiento entre orígenes; los embeds siguen funcionando", "Puertos intercambiables para el compilador, el CDN de paquetes y el transporte", "runtime.build() y createChecker() en el navegador", "Node, npm y una shell, un Web Worker por proceso"] }
+    { "title": "BuilderForce Runtime", "hue": "make", "items": ["MIT: haz un fork, publícalo, véndelo", "Sin límite de sesiones", "No requiere aislamiento entre orígenes; los embeds siguen funcionando", "Puertos intercambiables para el compilador, el CDN de paquetes y el transporte", "runtime.build() y createChecker() en el navegador", "Node, npm y una shell, un Web Worker por proceso"] }
   ],
   "caption": "Lo que necesita el nuestro: un contexto seguro (https o localhost) para el service worker. Nada más."
 }
@@ -57,7 +57,7 @@ Los programas Node siguen otro camino. `runtime.run('node', …)` inicia un Web 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Una app en el lienzo, ejecutándose sobre BuilderForce WebContainers",
+  "frame": "Una app en el lienzo, ejecutándose sobre BuilderForce Runtime",
   "ratio": 1.62,
   "regions": [
     { "label": "Vista previa", "note": "Servida desde preview.builderforce.ai, aislada de tu sesión", "x": 4, "y": 8, "w": 58, "h": 62, "hue": "make" },

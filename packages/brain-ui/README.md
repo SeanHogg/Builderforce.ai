@@ -37,7 +37,7 @@ Import the stylesheet once. Colours come from CSS variables, so the host sets th
 | Chat surface and history | `AiSurface`, `SurfaceHeader`, `SurfaceTabs`, `ChatHistoryList` |
 | Tickets | `ChatTicketsPanel`, `OriginalRequest` |
 | Uncommitted changes | `PendingChangesList` |
-| Evermind console | `EvermindConsole` |
+| BuilderForce model console | `EvermindConsole` |
 | Projects | `Project360View`, `Sunburst`, `ProjectListView`, `HealthRing` |
 | Connections, work status and spend | `ConnectionsPanel`, `WorkStatusPanel`, `WorkSpendPanel`, `SpendPill`, `SpendBreakdown` |
 | Attachments | `AttachmentPreview` |

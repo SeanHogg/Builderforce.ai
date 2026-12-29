@@ -233,8 +233,8 @@ export class ProjectEvermindCoordinatorDO implements DurableObject {
     if (text.length < 20) return jsonResponse({ ok: false, error: 'text too short' }, 400);
 
     const head = await getProjectEvermindHead(this.env, this.db, body.tenantId, body.projectId);
-    if (head.version === 0) return jsonResponse({ ok: false, error: 'project Evermind not seeded — no base model to learn against' }, 409);
-    if (head.mode === 'offline-frozen') return jsonResponse({ ok: false, error: 'project Evermind is offline-frozen (read-only); learning disabled', mode: head.mode }, 423);
+    if (head.version === 0) return jsonResponse({ ok: false, error: 'project model not seeded — no base model to learn against' }, 409);
+    if (head.mode === 'offline-frozen') return jsonResponse({ ok: false, error: 'project model is offline-frozen (read-only); learning disabled', mode: head.mode }, 423);
 
     const prompt = typeof body.prompt === 'string' && body.prompt.trim() ? body.prompt.trim().slice(0, MAX_TEXT_CHARS) : undefined;
     const distillation = readPreDistillation(body.distillation);

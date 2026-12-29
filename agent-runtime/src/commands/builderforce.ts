@@ -477,7 +477,7 @@ const PROVIDERS: ProviderMeta[] = [
   { id: WEBLLM_PROVIDER, label: "Local WebGPU / WebLLM", defaultModel: "" },
   {
     id: SYNAPSE_PROVIDER,
-    label: "Evermind / Synapse (local)",
+    label: "BuilderForce Desktop (local)",
     defaultModel: "",
   },
   {

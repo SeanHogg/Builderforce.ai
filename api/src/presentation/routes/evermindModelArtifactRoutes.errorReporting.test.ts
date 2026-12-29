@@ -43,7 +43,7 @@ describe('Evermind benchmark / export failures (L6)', () => {
     const body = await res.json() as { error: string; errorId: string };
     expect(JSON.stringify(body)).not.toContain('secret_internal_table');
     expect(body).not.toHaveProperty('detail');
-    expect(body.error).toMatch(/^Evermind benchmark failed\. Reference: [0-9a-f]{12}$/);
+    expect(body.error).toMatch(/^BuilderForce model benchmark failed\. Reference: [0-9a-f]{12}$/);
     expect(reporter.reportCaughtError).toHaveBeenCalledTimes(1);
     expect(reporter.reportCaughtError.mock.calls[0]![1]).toMatchObject({ operation: 'benchmark', context: { slug: 'mine', errorId: body.errorId } });
   });
@@ -54,7 +54,7 @@ describe('Evermind benchmark / export failures (L6)', () => {
     const body = await res.json() as { error: string; errorId: string };
     expect(JSON.stringify(body)).not.toContain('secret_internal_table');
     expect(body).not.toHaveProperty('detail');
-    expect(body.error).toMatch(/^Evermind export failed\. Reference: /);
+    expect(body.error).toMatch(/^BuilderForce model export failed\. Reference: /);
     expect(reporter.reportCaughtError).toHaveBeenCalledTimes(1);
     expect(reporter.reportCaughtError.mock.calls[0]![1]).toMatchObject({ operation: 'export', context: { slug: 'mine', format: 'gguf' } });
   });

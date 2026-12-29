@@ -18,6 +18,7 @@ const BUILD_MS = 900;
  */
 export function SpawnPlayground() {
   const t = useTranslations('spawn.play');
+  const shell = useTranslations('spawn.shell');
   const games = t.raw('games') as Game[];
   const [gameId, setGameId] = useState(games[0]!.id);
   const [building, setBuilding] = useState(false);
@@ -39,7 +40,7 @@ export function SpawnPlayground() {
       <div className={styles.window}>
         <div className={styles.windowBar}>
           <span className={styles.windowDots} aria-hidden><i /><i /><i /></span>
-          <span className={styles.windowTitle}>Spawn</span>
+          <span className={styles.windowTitle}>{shell('brand')}</span>
           <span className={styles.connected}>{t('connected')}</span>
         </div>
         <div className={styles.windowBody}>

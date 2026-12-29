@@ -1,14 +1,14 @@
-Ya publicamos la versión corta de [por qué existe Evermind](/blog/evermind-self-updating-model): los modelos congelados quedan obsoletos en cuanto se lanzan, y acoplarles un almacén RAG por un lado solo traslada la obsolescencia a otro sitio. Esta es la versión larga: la arquitectura real, las ecuaciones que la sustentan y un relato deliberadamente honesto de lo que hemos *demostrado*, lo que hemos *construido* y lo que sigue siendo una *hipótesis*.
+Ya publicamos la versión corta de [por qué existe BuilderForce Models](/blog/evermind-self-updating-model): los modelos congelados quedan obsoletos en cuanto se lanzan, y acoplarles un almacén RAG por un lado solo traslada la obsolescencia a otro sitio. Esta es la versión larga: la arquitectura real, las ecuaciones que la sustentan y un relato deliberadamente honesto de lo que hemos *demostrado*, lo que hemos *construido* y lo que sigue siendo una *hipótesis*.
 
 Acompaña a un informe técnico completo escrito para revisión por pares. Si quieres el tratamiento a nivel de tesis doctoral, con cada ecuación referenciada a su archivo fuente, ese documento es el lugar indicado. Este artículo es la visita guiada.
 
 ## La tesis, formulada con precisión
 
-Evermind trata la **vigencia**, no la escala, como el eje de diseño principal. La apuesta no es que «un modelo pequeño pueda superar en parámetros a uno grande»: no puede, y no decimos que lo haga. La apuesta es que una arquitectura cuyo *conocimiento está siempre actualizado por construcción*, que *controla su propia generación* y que *cabe dentro del entorno de ejecución donde ocurre el trabajo* gana en los ejes a los que un modelo frontera congelado renuncia por su propia estructura.
+BuilderForce Models trata la **vigencia**, no la escala, como el eje de diseño principal. La apuesta no es que «un modelo pequeño pueda superar en parámetros a uno grande»: no puede, y no decimos que lo haga. La apuesta es que una arquitectura cuyo *conocimiento está siempre actualizado por construcción*, que *controla su propia generación* y que *cabe dentro del entorno de ejecución donde ocurre el trabajo* gana en los ejes a los que un modelo frontera congelado renuncia por su propia estructura.
 
-Evermind es el modelo en sí, no una memoria acoplada al LLM de otro. Son tres capas que cooperan y reflejan, a grandes rasgos, una descomposición neurofuncional.
+BuilderForce Models es el modelo en sí, no una memoria acoplada al LLM de otro. Son tres capas que cooperan y reflejan, a grandes rasgos, una descomposición neurofuncional.
 
-![Arquitectura de tres capas de Evermind: una corteza de espacio de estados selectiva, un hipocampo de escritura directa y una capa límbica entrenable, precedidas por un enrutador de inferencia con un puente opcional a modelos frontera](/blog/evermind-architecture-full.svg)
+![Arquitectura de tres capas de BuilderForce Models: una corteza de espacio de estados selectiva, un hipocampo de escritura directa y una capa límbica entrenable, precedidas por un enrutador de inferencia con un puente opcional a modelos frontera](/blog/evermind-architecture-full.svg)
 
 - **Corteza**: un modelo híbrido de espacio de estados con expertos compartidos que genera lenguaje en tiempo lineal *y* puede dar un paso de gradiente en el mismo dispositivo que lo sirve.
 - **Hipocampo**: una memoria de conocimiento de escritura directa que *sustituye* las creencias al escribir en lugar de ir añadiéndolas.
@@ -60,7 +60,7 @@ Cada hecho candidato pasa por un único pipeline: **canonicalizar** a una clave 
 - **supersede**: hay conflicto y la evidencia respalda la nueva afirmación; se *sustituye* el vigente.
 - **reject**: hay conflicto y la evidencia no la respalda; se conserva el vigente.
 
-El almacén es una función parcial de clave a *un único* contenido. No hay anexado. Eso nos da una propiedad que podemos enunciar como teorema y demostrar: **en cada paso, el almacén contiene como máximo un contenido por clave, y un hecho sustituido desaparece, no se limita a quedar por detrás en el ranking.** Un almacén RAG de solo anexado puede hacer resurgir un hecho obsoleto en el momento de la recuperación; Evermind, por su estructura, no puede, porque el contenido obsoleto ya no existe. Por construcción, la tasa de contradicción es cero.
+El almacén es una función parcial de clave a *un único* contenido. No hay anexado. Eso nos da una propiedad que podemos enunciar como teorema y demostrar: **en cada paso, el almacén contiene como máximo un contenido por clave, y un hecho sustituido desaparece, no se limita a quedar por detrás en el ranking.** Un almacén RAG de solo anexado puede hacer resurgir un hecho obsoleto en el momento de la recuperación; BuilderForce Memory, por su estructura, no puede, porque el contenido obsoleto ya no existe. Por construcción, la tasa de contradicción es cero.
 
 La recuperación se sirve mediante una **caché con token de versión**: la clave de caché incluye un contador de versión global, y cualquier `supersede`/`augment` lo incrementa. Un solo incremento invalida *todas* las recuperaciones en caché en `O(1)`, sin recorrer las entradas una a una. Por tanto, las lecturas siempre están al día.
 
@@ -86,12 +86,12 @@ Esta es la parte que la mayoría de los artículos de arquitectura se saltan, y 
 
 **Medido, no solo afirmado.** La pregunta «¿cómo de bueno es este modelo?» ya no queda a la espera de un protocolo futuro. El motor incluye un arnés de benchmarking que se ejecuta en el dispositivo desde el Studio: reserva una parte del corpus con la que el modelo nunca entrena y después informa de la perplejidad sobre esos datos reservados, los bits por token, la precisión top-1 y top-k del siguiente token y el rendimiento de generación. Además, puede hacer un A/B entre dos checkpoints para que una adaptación tenga que *demostrar* que mejora a la anterior. Todo modelo entrenado en el Studio recibe ese informe de resultados antes de poder publicarse.
 
-**Todavía una hipótesis.** Lo que ese arnés aún no hace es ejecutar la *comparación* a escala. Las afirmaciones comparativas —que Evermind supera a un modelo frontera congelado en *vigencia*, que sostiene una generación interactiva con una fracción de la huella de memoria y que la destilación WSLA mejora sin olvido catastrófico— figuran en el informe como **hipótesis falsables con un protocolo de medición**, no como victorias en benchmarks. El instrumento ya existe y es abierto; enfrentarlo cara a cara con una línea base congelada es el siguiente hito, y hasta que tengamos esas cifras seguiremos llamándolas hipótesis. La contribución honesta de hoy es la formalización, la implementación abierta y los medios para medirla.
+**Todavía una hipótesis.** Lo que ese arnés aún no hace es ejecutar la *comparación* a escala. Las afirmaciones comparativas —que BuilderForce Models supera a un modelo frontera congelado en *vigencia*, que sostiene una generación interactiva con una fracción de la huella de memoria y que la destilación WSLA mejora sin olvido catastrófico— figuran en el informe como **hipótesis falsables con un protocolo de medición**, no como victorias en benchmarks. El instrumento ya existe y es abierto; enfrentarlo cara a cara con una línea base congelada es el siguiente hito, y hasta que tengamos esas cifras seguiremos llamándolas hipótesis. La contribución honesta de hoy es la formalización, la implementación abierta y los medios para medirla.
 
 Creemos que esa es la forma correcta de publicar una afirmación de investigación: hacerla precisa, hacerla abierta y hacer que sea fácil de refutar.
 
 ---
 
-*Evermind se construye sobre la familia de paquetes abiertos `builderforce-memory` (engine / runtime / MCP). El informe técnico completo —con cada ecuación referenciada a su archivo fuente, las demostraciones íntegras y el protocolo de evaluación— está disponible bajo petición.*
+*BuilderForce Models se construye sobre la familia de paquetes abiertos `builderforce-memory` (engine / runtime / MCP). El informe técnico completo —con cada ecuación referenciada a su archivo fuente, las demostraciones íntegras y el protocolo de evaluación— está disponible bajo petición.*
 
-[Explora Evermind →](/evermind) · [Lee la versión corta →](/blog/evermind-self-updating-model) · [Empieza a crear gratis →](/register)
+[Explora BuilderForce Models →](/evermind) · [Lee la versión corta →](/blog/evermind-self-updating-model) · [Empieza a crear gratis →](/register)

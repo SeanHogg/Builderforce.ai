@@ -3,7 +3,7 @@
   "version": "2026.11.1",
   "private": true,
   "type": "module",
-  "description": "The Synapse desktop installers wire contract (`GET /api/spawn/downloads`) and the one pure parser that turns a public release list into it. Declared once: the api fetches and caches the releases and returns this shape, the frontend's typed client and download button read it.",
+  "description": "The BuilderForce Desktop installers wire contract (`GET /api/spawn/downloads`) and the one pure parser that turns a public release list into it. Declared once: the api fetches and caches the releases and returns this shape, the frontend's typed client and download button read it.",
   "exports": {
     ".": "./src/index.ts"
   },

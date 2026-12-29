@@ -75,7 +75,7 @@ export interface ArtifactStore {
 /** The validated `.evermind` package at `ref`, and its modality (text when unset). */
 export async function readEvermindPackage(store: ArtifactStore, ref: string): Promise<{ pkg: EvermindModelPackage; modality: EvermindModality }> {
   const modelObj = await store.get(`${ref}/model.evermind`);
-  if (!modelObj) throw new Error(`Evermind model artifact not found at ${ref}/model.evermind`);
+  if (!modelObj) throw new Error(`BuilderForce model artifact not found at ${ref}/model.evermind`);
   const pkg = EvermindModelPackage.fromBlob(await modelObj.arrayBuffer());
   const verdict = pkg.validate();
   if (!verdict.ok) throw new Error(`invalid .evermind artifact: ${verdict.errors.join('; ')}`);
@@ -104,11 +104,11 @@ export async function loadEvermindModel(store: ArtifactStore, ref: string): Prom
 
   const { pkg, modality } = await readEvermindPackage(store, ref);
   if (modality !== 'text') {
-    throw new Error(`Evermind artifact at ${ref} is a '${modality}' model — use the media generation endpoint, not text chat`);
+    throw new Error(`BuilderForce model artifact at ${ref} is a '${modality}' model — use the media generation endpoint, not text chat`);
   }
   const lm = pkg.loadLM();
   const tok = await readEvermindTokenizer(store, ref);
-  if (!tok) throw new Error(`Evermind tokenizer not found at ${ref}/tokenizer.json`);
+  if (!tok) throw new Error(`BuilderForce model tokenizer not found at ${ref}/tokenizer.json`);
 
   const loaded: LoadedModel = { lm, tok };
   MODEL_CACHE.set(ref, loaded);

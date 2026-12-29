@@ -17,16 +17,16 @@ So the runtimes Builderforce is built on are open source under MIT. There are fo
   "kind": "stack",
   "title": "Four projects, one platform on top",
   "bands": [
-    { "label": "BuilderForce WebContainers", "note": "An in-browser dev runtime: preview, build, type-check, Node, npm and a shell, without requiring COOP/COEP, and with no session caps.", "hue": "make", "tag": "TypeScript · npm" },
+    { "label": "BuilderForce Runtime", "note": "An in-browser dev runtime: preview, build, type-check, Node, npm and a shell, without requiring COOP/COEP, and with no session caps.", "hue": "make", "tag": "TypeScript · npm" },
     { "label": "BuilderForce Memory", "note": "Persistent, browser-trainable SSM memory for any agent, a semantic cache that cuts token spend, and an MCP server.", "hue": "idea", "tag": "TypeScript · npm" },
-    { "label": "BuilderForce Inference", "note": "Synapse, the desktop app, and bfi, a native engine that runs models on your own machine.", "hue": "run", "tag": "Rust" },
-    { "label": "BuilderForce Spawn", "note": "Build Roblox games by talking: a desktop app and a Roblox Studio bridge.", "hue": "reach", "tag": "Rust" }
+    { "label": "BuilderForce Inference", "note": "BuilderForce Desktop and bfi, a native engine that runs models on your own machine.", "hue": "run", "tag": "Rust" },
+    { "label": "BuilderForce Desktop (Roblox)", "note": "Build Roblox games by talking: a desktop app and a Roblox Studio bridge.", "hue": "reach", "tag": "Rust" }
   ],
   "caption": "All four are MIT. The libraries need no account; the desktop apps sign in for the cloud parts."
 }
 ```
 
-## BuilderForce WebContainers — the runtime under every preview
+## BuilderForce Runtime — the runtime under every preview
 
 **What it is.** An open, forkable in-browser dev runtime. Hand it a project as files and it serves a live preview: Vite with React, Vue or Svelte, Create React App and static sites. It builds for deployment (`runtime.build()`) and type-checks (`createChecker()`) in the page, and runs Node programs, `npm install` from the real registry and an interactive shell, one Web Worker per process.
 
@@ -40,21 +40,21 @@ So the runtimes Builderforce is built on are open source under MIT. There are fo
 
 **What it is.** A framework for giving any AI agent persistent memory that can be trained in the browser. Three packages: an engine of WebGPU Mamba state-space kernels with a trainer and tokenizer (`@seanhogg/builderforce-memory-engine`); a runtime with Anthropic, OpenAI and Fetch bridges, an inference router, online distillation and the memory store (`@seanhogg/builderforce-memory`); and an MCP server with an installer that registers it into Claude Code, Claude Desktop, Cursor, Windsurf, VS Code, Cline, Gemini CLI and Codex CLI (`@seanhogg/builderforce-memory-mcp`).
 
-**What it is worth.** Lower token bills and knowledge that stays current. A semantic cache reuses an answer when a new prompt is a paraphrase of one already answered, so the frontier model is not called at all. Write-through cognition replaces a stale fact when a newer one is backed by evidence, instead of piling both up for someone to reconcile. It is the memory layer of Evermind on Builderforce, and it is provider-neutral, so it is just as useful under an agent that has never heard of us.
+**What it is worth.** Lower token bills and knowledge that stays current. A semantic cache reuses an answer when a new prompt is a paraphrase of one already answered, so the frontier model is not called at all. Write-through cognition replaces a stale fact when a newer one is backed by evidence, instead of piling both up for someone to reconcile. It is the memory layer of BuilderForce Models on Builderforce, and it is provider-neutral, so it is just as useful under an agent that has never heard of us.
 
 [Read the project page](/open-source/builderforce-memory) · [GitHub](https://github.com/SeanHogg/builderforce-memory)
 
 ## BuilderForce Inference — models on your own machine
 
-**What it is.** Synapse, the Builderforce desktop app, and the local AI runtime under it. `bfi` is a native engine written in Rust that reads GGUF models, serves OpenAI-, Anthropic- and Ollama-compatible HTTP APIs, and runs on your hardware. Synapse supervises it, so Ollama is not required. The same workspace holds a code index, an MCP host for connectors, an Evermind memory client and secrets kept in the operating system's credential store.
+**What it is.** BuilderForce Desktop and the local AI runtime under it. `bfi` is a native engine written in Rust that reads GGUF models, serves OpenAI-, Anthropic- and Ollama-compatible HTTP APIs, and runs on your hardware. BuilderForce Desktop supervises it, so Ollama is not required. The same workspace holds a code index, an MCP host for connectors, a BuilderForce Memory client and secrets kept in the operating system's credential store.
 
-**What it is worth.** Private work stays private. Local models answer your editor and your scripts without a network call, and what Evermind learns on your machine stays there unless you publish it. The CPU path ships today; we have not claimed GPU parity with llama.cpp, and the README says so.
+**What it is worth.** Private work stays private. Local models answer your editor and your scripts without a network call, and what BuilderForce Models learns on your machine stays there unless you publish it. The CPU path ships today; we have not claimed GPU parity with llama.cpp, and the README says so.
 
 [Read the project page](/open-source/builderforce-inference) · [GitHub](https://github.com/SeanHogg/builderforce-inference)
 
-## BuilderForce Spawn — Roblox games by talking
+## BuilderForce Desktop — Roblox games by talking
 
-**What it is.** Spawn, a desktop app for Roblox creators, and the bridge that connects it to Roblox Studio. Describe the game, and it builds the parts, the Luau and the UI inside Studio. It signs in to Builderforce through the shared client from BuilderForce Inference.
+**What it is.** BuilderForce Desktop's Roblox builder, and the bridge that connects it to Roblox Studio. Describe the game, and it builds the parts, the Luau and the UI inside Studio. It signs in to Builderforce through the shared client from BuilderForce Inference.
 
 **What it is worth.** One thing to install instead of an app, a plugin, a local server and a sync tool. And because it is open, the parents, schools and creators who want to know exactly what a builder for young creators does can read it.
 
@@ -78,10 +78,10 @@ So the runtimes Builderforce is built on are open source under MIT. There are fo
 
 Work on Builderforce follows an arc, **Idea → Make → Run → Measure**, and each act runs through the same inner loop: [Read, Prove, Build](/blog/read-prove-build-the-inner-loop). Each project carries a different part of it.
 
-- **Make** runs on BuilderForce WebContainers. An idea becomes a running app in the tab, and **Prove** stays free because a prototype costs nothing to start.
+- **Make** runs on BuilderForce Runtime. An idea becomes a running app in the tab, and **Prove** stays free because a prototype costs nothing to start.
 - **Run** reaches your machine with BuilderForce Inference. A model you run locally answers without a meter, so leaving an agent running is a choice about time, not money.
 - **Measure** feeds BuilderForce Memory. What worked is remembered, a repeat question is answered from memory, and the next **Idea** starts from what the last one taught.
-- **Make** for games is Spawn: the same loop, inside Roblox Studio.
+- **Make** for games is BuilderForce Desktop: the same loop, inside Roblox Studio.
 
 Being open source does not change the method. It changes who can check the work: every act that runs on your side runs code you can read.
 
@@ -95,6 +95,6 @@ Being open source does not change the method. It changes who can check the work:
 
 ---
 
-**Related reading:** [BuilderForce WebContainers is open source](/blog/builderforce-webcontainers-open-source) · [Synapse now runs models itself](/blog/synapse-runs-models-itself) · [Spawn — build Roblox games by talking](/blog/build-roblox-games-by-talking)
+**Related reading:** [BuilderForce Runtime is open source](/blog/builderforce-webcontainers-open-source) · [BuilderForce Desktop now runs models itself](/blog/synapse-runs-models-itself) · [Build Roblox games by talking](/blog/build-roblox-games-by-talking)
 
 [Open a canvas](/create) and see the runtime at work.

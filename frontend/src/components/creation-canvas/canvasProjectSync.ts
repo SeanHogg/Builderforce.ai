@@ -23,7 +23,7 @@ export async function persistCanonicalProjectPrd(
 export function projectEvermindNodePatch(head: ProjectEvermindHead, activity: ProjectEvermindContributions): Partial<CreationNodeData> {
   const measuredLoss = activity.training.find((point) => point.loss > 0)?.loss;
   return {
-    title: head.name || 'Project Evermind',
+    title: head.name || 'Project model',
     status: head.seeded ? `${head.mode === 'connected' ? 'Learning' : 'Frozen'} · v${head.version}` : 'Ready to seed',
     evermindVersion: head.version,
     evermindSeeded: head.seeded,

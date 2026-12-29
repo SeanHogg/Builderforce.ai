@@ -1,10 +1,10 @@
-# Optimize a model in Synapse
+# Optimize a model in BuilderForce Desktop
 
 Use this starter to teach a repeated behavior, such as asking for missing benchmark evidence before recommending a change. Put facts that change, such as current benchmark results, in a knowledge pack. Keep deterministic checks in the tools and release pipeline.
 
 ## Run an experiment
 
-In Synapse, the desktop app, run **BuilderForce: New Project from Starter** and choose **Optimize a model**. The same starter opens Model Studio on the web. Existing projects can open the Optimize tab directly.
+In BuilderForce Desktop, run **BuilderForce: New Project from Starter** and choose **Optimize a model**. The same starter opens Model Studio on the web. Existing projects can open the Optimize tab directly.
 
 1. **Base model** — Enter a Hugging Face repository such as Qwen/Qwen3-0.6B and its full 40-character commit SHA. Choose an accessible causal language model supported by Transformers and PEFT without custom remote code. Use the original training weights. A local quantized inference file cannot serve as this input.
 2. **Examples** — Select a ready instruction dataset with permission to train, or choose **Build a dataset** and refresh. Include reviewed instructions, optional context and expected answers. The workspace splits the data using its seed and ratio. Both splits need examples. The notebook checks for blank fields, duplicate prompts and overlap after normalizing whitespace and case. Review near-duplicates yourself.

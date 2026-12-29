@@ -119,7 +119,7 @@ export const nativeStreamSimple: StreamFn = (model, context, options) => {
     // The port and bearer may both change when the supervised engine restarts.
     const currentEndpoint = model.provider === WEBLLM_PROVIDER ? webLlmEndpointFor(model.id) : readSynapseEndpoint();
     return currentEndpoint.then((endpoint) => {
-      if (!endpoint) throw new Error("Start Evermind / Synapse or run bfi serve to use this model.");
+      if (!endpoint) throw new Error("Start BuilderForce Desktop or run bfi serve to use this model.");
       const apiKey = endpoint.token ?? "";
       return createGatewayStreamFn({ baseUrl: endpoint.baseUrl, apiKey })(model, context, { ...options, apiKey });
     });

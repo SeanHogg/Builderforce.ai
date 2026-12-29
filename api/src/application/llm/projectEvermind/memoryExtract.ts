@@ -54,8 +54,8 @@ export async function extractMemoriesToEvermind(
   opts?: { persistProjectFacts?: boolean },
 ): Promise<{ ok: true; result: MemoryExtractResult } | { ok: false; status: number; error: string }> {
   const head = await getProjectEvermindHead(env, db, tenantId, projectId);
-  if (head.version < 1) return { ok: false, status: 400, error: 'this project’s Evermind is not set up yet — enable it before importing memories' };
-  if (head.mode !== 'connected') return { ok: false, status: 400, error: 'learning is frozen for this Evermind — set it to Connected before importing' };
+  if (head.version < 1) return { ok: false, status: 400, error: 'this project’s model is not set up yet — enable it before importing memories' };
+  if (head.mode !== 'connected') return { ok: false, status: 400, error: 'learning is frozen for this model — set it to Connected before importing' };
 
   const capped = entries.slice(0, MEMORY_EXTRACT_MAX_ENTRIES);
   const absorbed: string[] = [];

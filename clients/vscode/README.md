@@ -64,7 +64,7 @@ Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([
   gateway choose.
 - **Or run the model on your own machine** — local models are on by default. The built-in
   BuilderForce engine (BFI) needs no other install; models from **Ollama**, **FreeToken**,
-  **llama.cpp**, **Unsloth** and **Synapse** also appear in the picker under **On this device**.
+  **llama.cpp**, **Unsloth** and **BuilderForce Desktop** also appear in the picker under **On this device**.
   The turn has the same tools, edits and approvals as any other chat, and uses none of your
   plan. See [Running the model on your own machine](#running-the-model-on-your-own-machine).
 
@@ -91,7 +91,7 @@ model. To use another runtime, which the extension reaches over its OpenAI-compa
      `http://127.0.0.1:1919`.
    - **llama.cpp** or **Unsloth** — start its server and set its URL in settings; these two are
      not looked for until you do.
-   - **Synapse** — found automatically when it is running.
+   - **BuilderForce Desktop** — found automatically when it is running.
 2. **Check the settings** — **BuilderForce › Local Models: Enabled** is on by default. Only change
    the Ollama and FreeToken URLs if you moved them off their default address; both the bare
    address and the `/v1` form work.

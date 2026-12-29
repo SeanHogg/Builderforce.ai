@@ -1,8 +1,8 @@
 Los desarrolladores viven en su editor. Por eso, en lugar de pedirte que lo abandones, Builderforce.ai lleva la plataforma entera *dentro* de VS Code. La extensión ya no es solo un panel de chat: es un **centro de mando** para dirigir una fuerza de trabajo mixta de personas y agentes de IA, con colaboración, reuniones, estado en vivo y entrenamiento de modelos, todo en la barra lateral.
 
-> La extensión de BuilderForce para VS Code ejecuta toda la plataforma en tu editor: chat de equipo multiparte, estado de sesiones en vivo, videorreuniones nativas, una consola de entrenamiento de Evermind, árboles de proyectos y tareas, y aprobaciones con intervención humana. Así diriges toda una fuerza de trabajo agéntica sin salir de VS Code.
+> La extensión de BuilderForce para VS Code ejecuta toda la plataforma en tu editor: chat de equipo multiparte, estado de sesiones en vivo, videorreuniones nativas, una consola de entrenamiento de modelos BuilderForce, árboles de proyectos y tareas, y aprobaciones con intervención humana. Así diriges toda una fuerza de trabajo agéntica sin salir de VS Code.
 
-![La barra lateral de BuilderForce en VS Code con sus superficies —chat de equipo en Sesiones, Proyecto y tareas con estado en vivo, Reuniones, Evermind, aprobaciones en la Bandeja de entrada y Análisis— junto a un panel del editor que enumera las garantías de gobernanza](/blog/vscode-command-center.svg)
+![La barra lateral de BuilderForce en VS Code con sus superficies —chat de equipo en Sesiones, Proyecto y tareas con estado en vivo, Reuniones, BuilderForce Models, aprobaciones en la Bandeja de entrada y Análisis— junto a un panel del editor que enumera las garantías de gobernanza](/blog/vscode-command-center.svg)
 
 Esto es lo que te ofrece cada superficie de la barra lateral.
 
@@ -11,7 +11,7 @@ Esto es lo que te ofrece cada superficie de la barra lateral.
 | **Sesiones** | Chat de equipo multiparte: personas + `@agents`, mensajes dirigidos, avatares |
 | **Proyecto y tareas** | Tu tablero y el trabajo asignado, con un indicador de estado en vivo en cada fila |
 | **Reuniones** | Llamadas próximas y en curso: únete en el navegador o de forma nativa en un webview |
-| **Evermind** | Inspecciona y entrena el modelo autoactualizable de tu proyecto |
+| **BuilderForce Models** | Inspecciona y entrena el modelo autoactualizable de tu proyecto |
 | **Bandeja de entrada** | Aprobaciones y decisiones con intervención humana |
 | **Análisis y Diagnósticos** | La foto operativa y análisis con un solo clic |
 
@@ -35,9 +35,9 @@ El panel Sesiones es un auténtico chat de equipo, no una caja de prompts para u
 
 Un árbol de **Reuniones** muestra tus llamadas próximas y en curso. **Unirse en el navegador** abre la reunión web autenticada; **Unirse aquí** ejecuta la videollamada WebRTC en malla *de forma nativa en un webview de VS Code*. Las reuniones diarias, la planificación y las retrospectivas suceden sin que tengas que salir de tu código.
 
-## Inspecciona y entrena Evermind
+## Inspecciona y entrena el modelo del proyecto
 
-Cada proyecto tiene su propio **Evermind**: un modelo autoactualizable que aprende del trabajo de tu equipo. Ahora es una vista de primera clase en la barra lateral. Abre la consola de Evermind para ver lo que ha aprendido (versión, recuentos de aprendidos y en cola, hora del último aprendizaje), orientar su entrenamiento (partir de un modelo publicado, conectar o congelar el aprendizaje, elegir un modelo maestro), **enseñarle a partir de una transcripción** pegando un ejemplo y vaciar la cola de aprendizaje cuando quieras. Los managers tienen los controles; todos pueden inspeccionar. La misma consola se muestra en la web: un componente, dos anfitriones.
+Cada proyecto tiene su propio **modelo**: un modelo autoactualizable que aprende del trabajo de tu equipo. Ahora es una vista de primera clase en la barra lateral. Abre la consola del modelo del proyecto para ver lo que ha aprendido (versión, recuentos de aprendidos y en cola, hora del último aprendizaje), orientar su entrenamiento (partir de un modelo publicado, conectar o congelar el aprendizaje, elegir un modelo maestro), **enseñarle a partir de una transcripción** pegando un ejemplo y vaciar la cola de aprendizaje cuando quieras. Los managers tienen los controles; todos pueden inspeccionar. La misma consola se muestra en la web: un componente, dos anfitriones.
 
 ## Los árboles que mueven el trabajo
 
@@ -64,6 +64,6 @@ El cambio de contexto es el impuesto que se paga por gestionar agentes. Cada vez
 
 **¿Puedo unirme a videorreuniones dentro de VS Code?** Sí. El árbol de Reuniones te permite unirte en el navegador o ejecutar la llamada WebRTC de forma nativa en un webview de VS Code.
 
-**¿Puedo entrenar el modelo de mi proyecto desde el editor?** Sí. La vista de Evermind en la barra lateral permite a los managers inspeccionar lo que ha aprendido el modelo, orientar el entrenamiento, enseñarle a partir de una transcripción pegada y vaciar la cola de aprendizaje: es la misma consola que aparece en la web.
+**¿Puedo entrenar el modelo de mi proyecto desde el editor?** Sí. La vista de BuilderForce Models en la barra lateral permite a los managers inspeccionar lo que ha aprendido el modelo, orientar el entrenamiento, enseñarle a partir de una transcripción pegada y vaciar la cola de aprendizaje: es la misma consola que aparece en la web.
 
 **¿Las acciones de los agentes en VS Code se saltan la gobernanza?** Las rutas de ejecución compatibles aplican la política de plataforma que tengan configurada. Comprueba la matriz de capacidades para la acción que quieras ejecutar, porque la cobertura entre la web y la extensión no es universal.

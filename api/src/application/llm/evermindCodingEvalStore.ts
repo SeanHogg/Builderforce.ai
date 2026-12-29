@@ -68,7 +68,7 @@ export async function recordProjectEvermindCodingEval(
       headVersion: head.version,
       error: head.version > 0
         ? `the eval scored v${ev.version} but the head is v${head.version} — re-run it against the current head`
-        : 'this project’s Evermind is not seeded — there is no head to evaluate',
+        : 'this project’s model is not seeded — there is no head to evaluate',
     };
   }
   return { ok: true, gate: evermindQualifiesForCoding(head) };

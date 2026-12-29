@@ -48,7 +48,7 @@ Solo una parte del ahorro se puede medir. Mostramos los dos tipos por separado y
       "title": "Estimado (indicado con ≈)",
       "hue": "idea",
       "items": [
-        "Respondido por Evermind. Ningún modelo de pago generó esta respuesta, así que contamos la pregunta y la respuesta a unos cuatro caracteres por token.",
+        "Respondido por el modelo del proyecto. Ningún modelo de pago generó esta respuesta, así que contamos la pregunta y la respuesta a unos cuatro caracteres por token.",
         "Contexto ligero. La compactación dejó los turnos antiguos fuera de cada llamada.",
         "Recuerdos añadidos. El lado del coste: lo que los recuerdos recuperados añadieron a cada prompt. Se resta de la estimación."
       ]
@@ -78,7 +78,7 @@ El panel `/` del cuadro de texto es el mismo en todas las superficies: el Brain 
 }
 ```
 
-**Estado** muestra ahora el gasto y el ahorro en IA de tu espacio de trabajo en los últimos 30 días, junto al plan y sus contadores. También dice claramente cuándo se levantan todos los límites porque eres operador superadmin, en lugar de mostrar «Free» junto a una columna de «Ilimitado». El Evermind del proyecto aparece como los dos hechos distintos que realmente es: si está **aprendiendo** de los chats de este proyecto y si tiene permiso para **responder** en lugar de un modelo de pago.
+**Estado** muestra ahora el gasto y el ahorro en IA de tu espacio de trabajo en los últimos 30 días, junto al plan y sus contadores. También dice claramente cuándo se levantan todos los límites porque eres operador superadmin, en lugar de mostrar «Free» junto a una columna de «Ilimitado». El modelo del proyecto aparece como los dos hechos distintos que realmente es: si está **aprendiendo** de los chats de este proyecto y si tiene permiso para **responder** en lugar de un modelo de pago.
 
 **Memoria**, en la pestaña Modo, es ahora un ajuste de la propia conversación. Si la desactivas en el editor, también queda desactivada en la web. Desactivarla significa además que se apagan las herramientas de recordar y memorizar del propio agente, no solo la recuperación que ocurre antes de cada respuesta.
 

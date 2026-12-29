@@ -8,17 +8,17 @@ Esa es la brecha: **el trabajo que vive dentro de los programas de escritorio no
 
 ## Enséñalo una vez
 
-Activa los agentes autónomos en Synapse —están desactivados hasta que lo hagas— y elige un programa. Synapse lo abre y observa solo ese programa mientras haces la tarea una vez, como siempre.
+Activa los agentes autónomos en BuilderForce Desktop —están desactivados hasta que lo hagas— y elige un programa. BuilderForce Desktop lo abre y observa solo ese programa mientras haces la tarea una vez, como siempre.
 
 ```bf-figure
 {
   "kind": "flow",
   "title": "De una demostración a una habilidad",
   "steps": [
-    { "label": "Grabar", "note": "Synapse abre el programa y graba los controles que usas y los valores que pones, no un registro de teclas. Los campos de contraseña nunca se capturan.", "hue": "idea" },
+    { "label": "Grabar", "note": "BuilderForce Desktop abre el programa y graba los controles que usas y los valores que pones, no un registro de teclas. Los campos de contraseña nunca se capturan.", "hue": "idea" },
     { "label": "Revisar", "note": "Cada paso con su captura. Quita clics sobrantes, elige qué valores pide en cada ejecución y dónde debe consultarte antes.", "hue": "idea" },
     { "label": "Train Once", "note": "La demostración se convierte en habilidad: lo tecleado pasa a ser valores con nombre, los secretos entradas del almacén, y enviar o eliminar, puntos de aprobación.", "hue": "make", "tag": "una demostración" },
-    { "label": "Ejecutar", "note": "Cuando lo pidas con valores nuevos, o como rutina mientras Synapse está en la bandeja. Esc te devuelve el ratón en cualquier momento.", "hue": "run" }
+    { "label": "Ejecutar", "note": "Cuando lo pidas con valores nuevos, o como rutina mientras BuilderForce Desktop está en la bandeja. Esc te devuelve el ratón en cualquier momento.", "hue": "run" }
   ],
   "caption": "Nada se convierte en habilidad sin que lo revises. La grabación cubre un programa y solo mientras grabas."
 }
@@ -33,7 +33,7 @@ Una habilidad que pulsa **Enviar**, **Pagar**, **Eliminar** o **Presentar** se d
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Synapse — Ejecuciones",
+  "frame": "BuilderForce Desktop — Ejecuciones",
   "ratio": 1.5,
   "regions": [
     { "label": "«Factura mensual» necesita tu visto bueno", "note": "El siguiente paso no se puede deshacer: hacer clic en «Enviar factura» en «Facturas»", "x": 20, "y": 14, "w": 60, "h": 34, "hue": "accent" },
@@ -45,9 +45,9 @@ Una habilidad que pulsa **Enviar**, **Pagar**, **Eliminar** o **Presentar** se d
 
 Cada ejecución guarda su registro —cada paso, cómo se hizo, qué decidiste—, así que «¿la rutina lo archivó de verdad?» tiene una respuesta que puedes leer.
 
-## Tu Evermind aprende el procedimiento
+## Tu modelo aprende el procedimiento
 
-Esto no lo hace ninguna otra herramienta. Cada habilidad que guardas también se escribe como el procedimiento que anotaría una persona —la tarea y luego pasos numerados, con los valores como marcadores— y tu **Evermind privado** aprende de él, una vez, en tu equipo.
+Esto no lo hace ninguna otra herramienta. Cada habilidad que guardas también se escribe como el procedimiento que anotaría una persona —la tarea y luego pasos numerados, con los valores como marcadores— y tu **modelo privado** aprende de él, una vez, en tu equipo.
 
 ```bf-figure
 {
@@ -55,9 +55,9 @@ Esto no lo hace ninguna otra herramienta. Cada habilidad que guardas también se
   "title": "Qué pasa con lo que enseñaste",
   "columns": [
     { "title": "Herramientas de automatización", "hue": "muted", "items": ["Un script que repite clics", "No sabe nada del porqué", "Vive en los ajustes de una app", "Desaparece al cambiar de herramienta"] },
-    { "title": "Synapse", "hue": "make", "items": ["Una habilidad que pide valores nuevos", "Un procedimiento que aprendió tu propio modelo", "Guardado con tus recuerdos y compartido por cada herramienta de IA que conectes", "Olvida cualquier parte, o todo, cuando quieras"] }
+    { "title": "BuilderForce Desktop", "hue": "make", "items": ["Una habilidad que pide valores nuevos", "Un procedimiento que aprendió tu propio modelo", "Guardado con tus recuerdos y compartido por cada herramienta de IA que conectes", "Olvida cualquier parte, o todo, cuando quieras"] }
   ],
-  "caption": "Demostraciones, habilidades, ejecuciones y datos viven en el mismo almacén local de Evermind que ya usan tus agentes de código. Los secretos se quedan en el Administrador de credenciales de Windows."
+  "caption": "Demostraciones, habilidades, ejecuciones y datos viven en el mismo almacén local de BuilderForce Memory que ya usan tus agentes de código. Los secretos se quedan en el Administrador de credenciales de Windows."
 }
 ```
 
@@ -74,11 +74,11 @@ Dentro del bucle, la revisión es **Probar**: antes del acto caro —dejar que u
 ## Qué puedes hacer hoy
 
 - **Enseñar una tarea repetitiva en cualquier programa de Windows** haciéndola una vez, y repetirla con valores nuevos.
-- **Ponerla en una rutina** —cada pocos minutos o cada día a las nueve— y dejar que Synapse la haga desde la bandeja.
+- **Ponerla en una rutina** —cada pocos minutos o cada día a las nueve— y dejar que BuilderForce Desktop la haga desde la bandeja.
 - **Quedarte con los pasos irreversibles**: envíos, pagos y eliminaciones esperan tu aprobación.
 - **Enseñar a tu propio modelo** los procedimientos que le mostraste, en tu equipo, y olvidar cualquier parte cuando quieras.
 
-La grabación y la reproducción llegan primero a Windows; macOS y Linux vendrán después. [Descarga Synapse](https://github.com/SeanHogg/builderforce-inference/releases/latest) y activa los agentes autónomos desde la página Enseñar.
+La grabación y la reproducción llegan primero a Windows; macOS y Linux vendrán después. [Descarga BuilderForce Desktop](https://github.com/SeanHogg/builderforce-inference/releases/latest) y activa los agentes autónomos desde la página Enseñar.
 
 ---
 

@@ -108,7 +108,7 @@
     "message": "Ninguna página web"
   },
   "needModelOrSignIn": {
-    "message": "No hay ningún modelo disponible. Inicia sesión en Builderforce o inicia un modelo en este dispositivo (Synapse, Ollama o FreeToken)."
+    "message": "No hay ningún modelo disponible. Inicia sesión en Builderforce o inicia un modelo en este dispositivo (BuilderForce Desktop, Ollama o FreeToken)."
   },
   "runFailed": {
     "message": "Algo salió mal: $1"
@@ -424,7 +424,7 @@
     "message": "No está en ejecución"
   },
   "synapseAddress": {
-    "message": "Dirección de Synapse"
+    "message": "Dirección de BuilderForce Desktop"
   },
   "tasksHeading": {
     "message": "Tareas"
@@ -754,12 +754,12 @@
     "description": "Model row tooltip: hosted runtime reached with your own account; keep {vendor}"
   },
   "optEvermindLabel": {
-    "message": "Evermind del proyecto",
-    "description": "Model name for a project Evermind pin"
+    "message": "Modelo del proyecto",
+    "description": "Nombre del modelo para un marcador de modelo del proyecto"
   },
   "optEvermindDetail": {
-    "message": "El modelo Evermind aprendido de tu propio proyecto.",
-    "description": "Funding line for a project Evermind"
+    "message": "El modelo BuilderForce que ha aprendido de tu propio proyecto.",
+    "description": "Línea de financiación para un modelo del proyecto"
   },
   "optOptions": {
     "message": "Opciones",
@@ -863,7 +863,7 @@
   },
   "optStatus": {
     "message": "Estado",
-    "description": "Tab: account / usage / Evermind"
+    "description": "Pestaña: cuenta / uso / BuilderForce Models"
   },
   "optInferenceMode": {
     "message": "Ejecutar modelos",
@@ -1180,23 +1180,23 @@
   },
   "stEvermindLearning": {
     "message": "Aprendiendo",
-    "description": "Evermind state"
+    "description": "Estado del modelo BuilderForce"
   },
   "stEvermindFrozen": {
     "message": "Sin aprendizaje",
-    "description": "Evermind state"
+    "description": "Estado del modelo BuilderForce"
   },
   "stEvermindAnswersOn": {
     "message": "Respuestas activadas",
-    "description": "Evermind answers on"
+    "description": "Respuestas del modelo del proyecto activadas"
   },
   "stEvermindAnswersOff": {
     "message": "Respuestas desactivadas",
-    "description": "Evermind answers off"
+    "description": "Respuestas del modelo del proyecto desactivadas"
   },
   "stEvermindHint": {
-    "message": "Aprendizaje: los chats de este proyecto entrenan su Evermind. Respuestas: si el Evermind puede responder en lugar de un modelo de pago. Cambia ambos en la vista Evermind.",
-    "description": "Evermind explanation"
+    "message": "Aprendizaje: los chats de este proyecto enseñan a su modelo. Respuestas: si el modelo del proyecto puede responder en lugar de un modelo de pago. Cambia ambos en la vista de BuilderForce Models.",
+    "description": "Explicación de BuilderForce Models"
   },
   "spSpent": {
     "message": "{amount} gastado",
@@ -1275,7 +1275,7 @@
     "description": "Saving source"
   },
   "spSourceEvermindAnswer": {
-    "message": "Respondido por Evermind",
+    "message": "Respondido por el modelo del proyecto",
     "description": "Saving source"
   },
   "spSourceResponseCache": {
@@ -1299,7 +1299,7 @@
     "description": "Saving source explanation"
   },
   "spHintEvermindAnswer": {
-    "message": "Respondió el Evermind del proyecto, sin llamar a un modelo de pago",
+    "message": "Respondió el modelo del proyecto, sin llamar a un modelo de pago",
     "description": "Saving source explanation"
   },
   "spHintResponseCache": {

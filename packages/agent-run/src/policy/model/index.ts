@@ -275,7 +275,7 @@ export function cascadeReason(outcome: RetryOutcome): string {
   if (!outcome.released) return "gateway request failed — retrying once on the cascade";
   if (outcome.status === 413) return "pinned model context window too small — dropping pin, walking the cascade to a bigger-window model";
   if (outcome.status === 503) return "pinned model unavailable (cooldown / provider outage) — dropping pin, walking the cascade";
-  if (outcome.status === 400) return "project Evermind declined this turn (low tool-choice confidence or incoherent output) — dropping pin, walking the cascade";
+  if (outcome.status === 400) return "project model declined this turn (low tool-choice confidence or incoherent output) — dropping pin, walking the cascade";
   return "pinned model rate-limited — dropping pin, walking the cascade";
 }
 

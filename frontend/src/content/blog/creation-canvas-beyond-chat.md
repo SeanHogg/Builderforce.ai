@@ -28,13 +28,13 @@ That distinction matters. Creativity starts with intent. Structure should enter 
 
 ## Everything becomes a live object
 
-On the canvas, a workflow is not a screenshot of a workflow. It is the saved workflow, with its run controls and canonical settings. A Website object is a live WYSIWYG prototype. A Dataset can profile imported data and feed a Chart or Dashboard. An Agent opens the same settings used by the workforce registry. An Evermind object can expand into the data, teaching, tuning, evaluation, and packaging pipeline for a model.
+On the canvas, a workflow is not a screenshot of a workflow. It is the saved workflow, with its run controls and canonical settings. A Website object is a live WYSIWYG prototype. A Dataset can profile imported data and feed a Chart or Dashboard. An Agent opens the same settings used by the workforce registry. A BuilderForce model object can expand into the data, teaching, tuning, evaluation, and packaging pipeline for a model.
 
 Other objects include Chat, Project, Task, Roadmap, Slides, Voice, Code, Browser Preview, Staff Member, Report, Note, Drawing, and reusable Frame.
 
 Connections have meaning. One object can supply data to another, control it, cite it as evidence, present it, or receive its delivered output. Spatial proximity alone never implies execution.
 
-![Anatomy of a Creation Session: permissioned Dataset and optional Project context supply live Workflow, Website prototype, Evermind, and Agent objects; scoped Brain reasoning produces a reviewable change set that becomes a governed Task and returns status and output to the session](/blog/creation-canvas-session-anatomy.svg)
+![Anatomy of a Creation Session: permissioned Dataset and optional Project context supply live Workflow, Website prototype, BuilderForce model, and Agent objects; scoped Brain reasoning produces a reviewable change set that becomes a governed Task and returns status and output to the session](/blog/creation-canvas-session-anatomy.svg)
 
 ## Brain can reason across the work
 

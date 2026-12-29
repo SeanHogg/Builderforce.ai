@@ -32,7 +32,7 @@ La personnalité n’est donc pas cosmétique. Elle change *ce que l’on dit à
 
 ## La personnalité est le point de consigne ; le système limbique est la dynamique
 
-Une personnalité statique serait une caricature. Builderforce associe au persona une **couche limbique** entraînable — un modèle affectif qui fournit la dynamique d’un instant à l’autre. La personnalité fixe les **points de consigne** (ce qu’est fondamentalement l’agent) ; la couche limbique gouverne la **dynamique** (la manière dont il réagit sur le moment) et s’appuie sur le même modèle auto-actualisé, [Evermind](/blog/evermind-self-updating-model), qui porte le reste de l’apprentissage de votre projet. Au final, l’agent reste *fidèle à son caractère* d’une session à l’autre au lieu de dériver.
+Une personnalité statique serait une caricature. Builderforce associe au persona une **couche limbique** entraînable — un modèle affectif qui fournit la dynamique d’un instant à l’autre. La personnalité fixe les **points de consigne** (ce qu’est fondamentalement l’agent) ; la couche limbique gouverne la **dynamique** (la manière dont il réagit sur le moment) et s’appuie sur le même modèle auto-actualisé, [BuilderForce Models](/blog/evermind-self-updating-model), qui porte le reste de l’apprentissage de votre projet. Au final, l’agent reste *fidèle à son caractère* d’une session à l’autre au lieu de dériver.
 
 ## Où vivent les personas
 
@@ -55,6 +55,6 @@ Les équipes savent déjà que le tempérament façonne les résultats : on n’
 
 **La personnalité change-t-elle réellement le comportement, ou n’est-ce qu’une étiquette ?** Elle change le comportement. Le vecteur de traits est compilé en directives de prompt (ce que l’agent a pour instruction de faire) et en paramètres d’exécution (température, verbosité, recherche d’approbation, escalade), de sorte que des personas différents agissent différemment.
 
-**L’agent restera-t-il fidèle à son caractère d’une session à l’autre ?** Oui. La personnalité fournit des points de consigne stables et une couche limbique entraînable fournit une dynamique cohérente, toutes deux reposant sur le modèle Evermind du projet : le comportement est donc reproductible plutôt que dérivant d’une exécution à l’autre.
+**L’agent restera-t-il fidèle à son caractère d’une session à l’autre ?** Oui. La personnalité fournit des points de consigne stables et une couche limbique entraînable fournit une dynamique cohérente, toutes deux reposant sur le modèle BuilderForce du projet : le comportement est donc reproductible plutôt que dérivant d’une exécution à l’autre.
 
 **Est-ce disponible sur le forfait gratuit ?** Les personas psychométriques sont une fonctionnalité Pro. La plateforme affiche le forfait requis dans l’incitation à la mise à niveau et applique la barrière des fonctionnalités payantes de manière cohérente.

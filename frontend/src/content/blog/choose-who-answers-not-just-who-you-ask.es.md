@@ -1,6 +1,6 @@
 Una conversación con un equipo de agentes plantea dos preguntas en cada turno. **¿Con quién estoy hablando?** Y **¿quién me responde?**
 
-La primera tiene un control desde hace tiempo. «Para» en el compositor, o una @-mención, envía un mensaje a un agente invitado o a un compañero en lugar de al Brain. La segunda solo existía en la web. Allí, «Actuando como» permitía que el Brain respondiera como el constructor de sitios web, el programador móvil o el maestro de Evermind, o como uno de los agentes asignados a tu espacio de trabajo. En VS Code, donde ocurre la mayor parte de la construcción, siempre te tocaba el asistente predeterminado.
+La primera tiene un control desde hace tiempo. «Para» en el compositor, o una @-mención, envía un mensaje a un agente invitado o a un compañero en lugar de al Brain. La segunda solo existía en la web. Allí, «Actuando como» permitía que el Brain respondiera como el constructor de sitios web, el programador móvil o el maestro de modelos BuilderForce, o como uno de los agentes asignados a tu espacio de trabajo. En VS Code, donde ocurre la mayor parte de la construcción, siempre te tocaba el asistente predeterminado.
 
 Esa brecha está cerrada.
 
@@ -26,7 +26,7 @@ El compositor del editor ahora tiene los mismos dos controles que la web, uno ju
 «Actuando como» ofrece tres tipos de respuesta:
 
 - **El Brain predeterminado**: tu asistente de programación, basado en el espacio de trabajo que tienes abierto.
-- **Una persona**: Sitio web, Móvil, Web + Móvil, Evermind, Ajuste fino o Voz. Son las personas con las que trabaja el constructor web, así que la persona Móvil escribe React Native con zonas táctiles de 44 puntos y áreas seguras, y la persona Evermind enseña en lugar de entrenar.
+- **Una persona**: Sitio web, Móvil, Web + Móvil, BuilderForce Models, Ajuste fino o Voz. Son las personas con las que trabaja el constructor web, así que la persona Móvil escribe React Native con zonas táctiles de 44 puntos y áreas seguras, y la persona de modelos BuilderForce enseña en lugar de entrenar.
 - **Un agente asignado al Brain**: cualquiera de ellos. El Brain responde con el rol y la voz de ese agente, y usa el modelo propio del agente salvo que hayas fijado un modelo en el menú `/`.
 
 ## La persona se coloca sobre tu espacio de trabajo
@@ -72,7 +72,7 @@ Elegir quién responde importa sobre todo en **Make**, la etapa del [arco](/blog
 
 ## Qué puedes hacer hoy
 
-- **Ejecutar un turno como especialista, en tu editor** —Sitio web, Móvil, Web + Móvil, Evermind, Ajuste fino o Voz— sin salir de tus archivos.
+- **Ejecutar un turno como especialista, en tu editor** —Sitio web, Móvil, Web + Móvil, BuilderForce Models, Ajuste fino o Voz— sin salir de tus archivos.
 - **Responder como uno de tus agentes**, con el modelo propio de ese agente, desde el mismo compositor en el que ya escribes.
 - **Enviar un mensaje a un compañero o a un agente invitado** con el mismo control «Para» en la web y en VS Code.
 - **Ver a todos los que recibieron una pregunta** cuando preguntas a todo el tablero a la vez.

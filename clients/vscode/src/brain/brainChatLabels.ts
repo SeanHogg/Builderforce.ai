@@ -64,18 +64,18 @@ export const brainChatLabels = webviewLabels({
   // Evermind memory steps — recall before answering, a memory-first answer that skipped
   // the model, and learn / reconcile after. `{count}` / `{version}` / `{name}` /
   // `{projectId}` / `{reason}` are substituted by the renderer, not by l10n.
-  "tl.recallTitle": "Recalled {count} memories from Evermind v{version}",
-  "tl.recallHint": "This project's self-learning Evermind recalled these prior learnings and grounded the answer on them.",
+  "tl.recallTitle": "Recalled {count} memories from BuilderForce Memory v{version}",
+  "tl.recallHint": "BuilderForce Memory recalled this project's prior learnings and grounded the answer on them.",
   "tl.memoryAnswerCache": "Answered from a saved reply — no model was called",
-  "tl.memoryAnswerEvermind": "Answered by Evermind v{version} — no other model was called",
+  "tl.memoryAnswerEvermind": "Answered by the project model v{version} — no other model was called",
   "tl.memoryAnswerHint": "This project's memory already held an answer to this exact question, so it was replayed instead of running a model.",
   "tl.memoryAnswerSymbols": "Answered from the workspace symbol index — no model was called",
   "tl.memoryAnswerSymbolsHint": "The request only asked where these names are defined, and the symbol index resolved every one of them, so the definitions were listed instead of running a model.",
-  "tl.learnTitle": "Contributed this turn to Evermind v{version}",
-  "tl.learnHint": "This turn was contributed back to the project Evermind — it will be merged into the learned model.",
+  "tl.learnTitle": "Contributed this turn to the project model v{version}",
+  "tl.learnHint": "This turn was contributed back to the project model — it will be merged into the learned model.",
   "tl.learnTargetContributed": "Contributed to {name} (project #{projectId} v{version})",
   "tl.learnTargetSkipped": "Skipped {name} (project #{projectId}) — {reason}",
-  "tl.reconcileTitle": "Reconciled {count} learned memories in Evermind v{version}",
+  "tl.reconcileTitle": "Reconciled {count} learned memories in BuilderForce Memory v{version}",
   "tl.reconcileHint": "The answer restated these recalled learnings, so it updates them (write-through cognition).",
   // A run that moved models: the conversation fitted to the next model's window, or a
   // local-first turn that fell over. `{…}` are the renderer's tokens.
@@ -120,7 +120,7 @@ export const brainChatLabels = webviewLabels({
   "app.addCard": "Add a card",
   // The `sign_in` verdict: no model can serve the turn (signed out, nothing local).
   "app.noModel": "No model is available. Sign in, or start a model on this device.",
-  "app.copyChat": "Copy chat diagnostics (plan + usage + identity + Evermind state + transcript)",
+  "app.copyChat": "Copy chat diagnostics (plan + usage + identity + BuilderForce model state + transcript)",
   // A copy that FAILED must read differently from one that never ran — the button
   // used to swallow every rejection, so a broken export looked like a dead control.
   "app.copyFailed": "Could not build the chat diagnostics report.",
@@ -140,7 +140,7 @@ export const brainChatLabels = webviewLabels({
   "app.forkTitle": "Fork of {title}",
   // Per-chat project-Evermind memory switch
   "app.memory": "Memory",
-  "app.memoryOnHint": "Memory on — this chat recalls and learns from the project Evermind",
+  "app.memoryOnHint": "Memory on — this chat recalls and learns from the project model",
   "app.memoryOffHint": "Memory off — this chat is a scratch space (no recall, no learning)",
   "app.memoryUnavailable": "This chat has no project memory to recall from — link it to a project first",
   "app.diagnostics": "Run connection diagnostics",
@@ -346,5 +346,5 @@ export const brainChatLabels = webviewLabels({
 }, {
   "tl.assistant": "BuilderForce",
   "app.brainRecipient": "BuilderForce",
-  "app.persona.modality.evermind": "Evermind",
+  "app.persona.modality.evermind": "BuilderForce Models",
 });

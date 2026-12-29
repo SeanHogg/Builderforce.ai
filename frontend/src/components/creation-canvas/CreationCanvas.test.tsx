@@ -28,7 +28,7 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 // The agent model picker lists the real catalog; a guest canvas has none, so offer one model.
 vi.mock('@/lib/useLlmModels', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/useLlmModels')>();
-  const models = ['Evermind'];
+  const models = ['BuilderForce model'];
   return { ...actual, useLlmModels: () => ({ ...actual.useLlmModels(), models }) };
 });
 
@@ -695,14 +695,14 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // KIND, so the palette carries a card whose accessible name is also "Model" and the
     // inspector's own label was renamed to disambiguate. The picker is the app's themed
     // `Select` (a combobox button over a listbox, fed by the real model catalog — mocked
-    // above to offer 'Evermind'), so the choice is made by opening it and picking the option.
+    // above to offer 'BuilderForce model'), so the choice is made by opening it and picking the option.
     fireEvent.click(screen.getByLabelText('Agent model', { selector: 'button' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Evermind', hidden: true }));
+    fireEvent.click(await screen.findByRole('option', { name: 'BuilderForce model', hidden: true }));
     fireEvent.change(screen.getByLabelText('Instructions'), { target: { value: 'Investigate customer friction.' } });
     fireEvent.change(screen.getByLabelText('Autonomy'), { target: { value: 'high' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Add tool' }));
 
-    expect(screen.getAllByText('Evermind').length).toBeGreaterThan(1);
+    expect(screen.getAllByText('BuilderForce model').length).toBeGreaterThan(1);
     expect(screen.getAllByText('Investigate customer friction.').length).toBeGreaterThan(1);
     expect(screen.getByText('High autonomy')).toBeInTheDocument();
     // Scoped to the agent card's own pill row, by the pill sitting next to it.
@@ -1516,7 +1516,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
     fireEvent.click(screen.getByTestId('canvas-picker-evermind'));
 
-    expect(screen.getByDisplayValue('Untitled Evermind')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Untitled model')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Knowledge map with 0 learned contributions' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Recently learned' })).toHaveTextContent('Nothing learned yet');
     expect(screen.getByText('Hippocampus')).toBeInTheDocument();

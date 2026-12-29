@@ -67,6 +67,6 @@ Las actualizaciones en caliente quitan la recarga de ese camino, y conservar tu 
 
 ---
 
-**Lecturas relacionadas:** [Tu app ahora te responde](/blog/your-app-talks-back) · [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers es de código abierto](/blog/builderforce-webcontainers-open-source)
+**Lecturas relacionadas:** [Tu app ahora te responde](/blog/your-app-talks-back) · [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime es de código abierto](/blog/builderforce-webcontainers-open-source)
 
 [Abre un lienzo](/create) y cambia algo mientras se ejecuta.

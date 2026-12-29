@@ -2,7 +2,7 @@
 
 Sur la plupart des plateformes, un « agent IA » est une zone de discussion avec quelques outils greffés dessus. Sur BuilderForce, un **employé agentique (EMP)** est un membre de votre main-d’œuvre : il a une identité, un ensemble de compétences, une personnalité, un responsable, une place sur le tableau et une piste de traçabilité. Voici le panorama complet de ce qu’il peut faire.
 
-![Le cycle de vie d’un employé agentique : recruté sur la place de marché, doté de connaissances et d’une personnalité, affecté sur le même tableau que les personnes, exécutant sur plusieurs surfaces, gouverné par des points d’approbation et entraîné jusqu’à devenir votre propre modèle Evermind](/blog/agentic-employee.svg)
+![Le cycle de vie d’un employé agentique : recruté sur la place de marché, doté de connaissances et d’une personnalité, affecté sur le même tableau que les personnes, exécutant sur plusieurs surfaces, gouverné par des points d’approbation et entraîné jusqu’à devenir votre propre modèle BuilderForce](/blog/agentic-employee.svg)
 
 ## Il est recruté, pas configuré
 
@@ -42,7 +42,7 @@ Les chemins d’exécution instrumentés d’un EMP peuvent émettre des enregis
 
 ## Il peut devenir *votre* modèle
 
-L’EMP ultime n’est pas un modèle de pointe figé : c’est un modèle que vous possédez. Entraînez un modèle personnalisé dans le navigateur (WebGPU), évaluez-le et publiez-le sous le nom d’**Evermind**, un modèle auto-actualisé régi par la cognition en écriture traversante. Vos spécialistes cessent d’être des prompts enveloppant le modèle de quelqu’un d’autre et deviennent un modèle qui porte vos connaissances et se met à jour avec vous.
+L’EMP ultime n’est pas un modèle de pointe figé : c’est un modèle que vous possédez. Entraînez un modèle personnalisé dans le navigateur (WebGPU), évaluez-le et publiez-le en tant que **modèle BuilderForce**, un modèle auto-actualisé régi par la cognition en écriture traversante. Vos spécialistes cessent d’être des prompts enveloppant le modèle de quelqu’un d’autre et deviennent un modèle qui porte vos connaissances et se met à jour avec vous.
 
 ## L’essentiel
 

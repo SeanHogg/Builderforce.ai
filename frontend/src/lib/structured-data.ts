@@ -276,7 +276,7 @@ export function evermindSchema(t: CopyReader) {
         '@type': 'SoftwareApplication',
         '@id': `${BRAND.url}/#evermind`,
         name: schemaCopy(t, 'evermind.name'),
-        alternateName: ['Evermind', schemaCopy(t, 'evermind.llmAlias'), 'Builderforce LLM'],
+        alternateName: [schemaCopy(t, 'evermind.llmAlias'), 'Builderforce LLM'],
         description: t('evermind.seo.description'),
         url,
         applicationCategory: 'DeveloperApplication',

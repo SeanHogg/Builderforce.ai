@@ -13,7 +13,7 @@ const MESSAGES = {
   notConfigured: 'Payments are not configured',
   notFound: 'That payment could not be found',
   notPaid: 'That payment has not completed',
-  wrongKind: 'That payment was not for Spawn',
+  wrongKind: 'That payment was not for the Roblox builder',
   notYours: 'That payment belongs to a different account',
 } as const;
 

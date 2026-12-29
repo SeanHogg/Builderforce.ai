@@ -47,7 +47,7 @@ async function showRunning(port: number): Promise<void> {
 async function showNoBinary(): Promise<void> {
   const open = vscode.l10n.t("Open the releases page");
   const picked = await vscode.window.showWarningMessage(
-    vscode.l10n.t("The local engine (bfi) is not on this machine. Install Synapse, the desktop app, which includes it, or download bfi from its releases page."),
+    vscode.l10n.t("The local engine (bfi) is not on this machine. Install BuilderForce Desktop, which includes it, or download bfi from its releases page."),
     open,
   );
   if (picked === open) await vscode.env.openExternal(vscode.Uri.parse(BFI_RELEASES_URL));

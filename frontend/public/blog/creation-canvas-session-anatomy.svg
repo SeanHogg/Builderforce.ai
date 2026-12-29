@@ -41,7 +41,7 @@
       <rect x="524" y="354" width="226" height="120" rx="18" fill="#181d44" stroke="#47cfff" stroke-width="2"/>
       <text x="556" y="397" fill="#fff" font-size="21" font-weight="800">Website prototype</text><rect x="557" y="417" width="158" height="29" rx="6" fill="#24305f"/><rect x="568" y="427" width="65" height="8" rx="4" fill="#5ee0ff"/>
       <rect x="524" y="482" width="226" height="120" rx="18" fill="#181d44" stroke="#61e8b8" stroke-width="2"/>
-      <text x="556" y="525" fill="#fff" font-size="21" font-weight="800">Evermind + Agent</text><circle cx="587" cy="563" r="18" fill="url(#mint)"/><path d="M617 550h97M617 570h65" stroke="#60709d" stroke-width="8" stroke-linecap="round"/>
+      <text x="556" y="525" fill="#fff" font-size="21" font-weight="800">Model + Agent</text><circle cx="587" cy="563" r="18" fill="url(#mint)"/><path d="M617 550h97M617 570h65" stroke="#60709d" stroke-width="8" stroke-linecap="round"/>
     </g>
 
     <g filter="url(#glow)"><rect x="896" y="266" width="226" height="128" rx="22" fill="#20195b" stroke="#b49aff" stroke-width="3"/><circle cx="1009" cy="305" r="20" fill="url(#violet)"/><text x="1009" y="312" text-anchor="middle" fill="#fff" font-size="20" font-weight="900">B</text><text x="1009" y="347" text-anchor="middle" fill="#fff" font-size="23" font-weight="800">Brain</text><text x="1009" y="375" text-anchor="middle" fill="#b9c0dc" font-size="14">canvas · selection · frame</text></g>

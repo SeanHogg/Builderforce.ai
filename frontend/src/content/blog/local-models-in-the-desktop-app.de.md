@@ -2,25 +2,25 @@ Ein KI-Modell auf dem eigenen Rechner auszuführen, war immer mit Hausaufgaben v
 
 Die meisten kommen nie über den ersten Schritt hinaus, und so bleibt „lokale KI“ etwas, das andere machen.
 
-Diese Lücke ist jetzt geschlossen. Synapse, die Desktop-App, führt Modelle auf bfi aus, unserer eigenen Engine, und die Engine ist in die KI-Projekttypen der App eingebaut. Sie laden eine App herunter, wählen, was Sie bauen möchten, und ein Modell, das zu Ihrem Rechner passt, läuft bereits.
+Diese Lücke ist jetzt geschlossen. BuilderForce Desktop führt Modelle auf bfi aus, unserer eigenen Engine, und die Engine ist in die KI-Projekttypen der App eingebaut. Sie laden eine App herunter, wählen, was Sie bauen möchten, und ein Modell, das zu Ihrem Rechner passt, läuft bereits.
 
 ## Vom Download zu einem Modell, das offline läuft
 
 ```bf-figure
 {
   "kind": "flow",
-  "title": "Was nach dem Download von Synapse passiert",
+  "title": "Was nach dem Download von BuilderForce Desktop passiert",
   "steps": [
-    { "label": "Synapse herunterladen", "note": "Ein Installationsprogramm für Windows, macOS oder Linux. bfi, die Engine, ist dabei.", "hue": "idea" },
+    { "label": "BuilderForce Desktop herunterladen", "note": "Ein Installationsprogramm für Windows, macOS oder Linux. bfi, die Engine, ist dabei.", "hue": "idea" },
     { "label": "Einen KI-Projekttyp wählen", "note": "Ein Modell von Grund auf bauen, ein vorhandenes anpassen oder ein Wissenspaket erstellen.", "hue": "make" },
-    { "label": "Ein Modell passend zu Ihrem Rechner", "note": "Synapse prüft, was Ihr Rechner verkraftet, und lädt ein passendes Modell.", "hue": "make" },
+    { "label": "Ein Modell passend zu Ihrem Rechner", "note": "BuilderForce Desktop prüft, was Ihr Rechner verkraftet, und lädt ein passendes Modell.", "hue": "make" },
     { "label": "Es läuft offline, ohne Verbrauchsabrechnung", "note": "Lokale Durchläufe laufen auf Ihrem Rechner und zählen nicht gegen Ihren Tarif.", "hue": "run", "tag": "auf Ihrem Rechner" }
   ],
   "caption": "Keine separate Laufzeitumgebung zu installieren und kein Raten, ob ein Modell passt, bevor Sie es herunterladen."
 }
 ```
 
-Die Modellfamilien sind Qwen3 und Bonsai 1-Bit. Auf einem kleineren Rechner lädt Synapse eines der kleinen Bonsai-1-Bit-Modelle mit 248 MB, 572 MB oder 1,16 GB, je nachdem, was Ihr Gerät verkraftet. Sie wählen keine Quantisierung und lesen keine Speichertabelle. Die App rechnet, bevor sie irgendetwas herunterlädt.
+Die Modellfamilien sind Qwen3 und Bonsai 1-Bit. Auf einem kleineren Rechner lädt BuilderForce Desktop eines der kleinen Bonsai-1-Bit-Modelle mit 248 MB, 572 MB oder 1,16 GB, je nachdem, was Ihr Gerät verkraftet. Sie wählen keine Quantisierung und lesen keine Speichertabelle. Die App rechnet, bevor sie irgendetwas herunterlädt.
 
 Mit einem Modell auf dem Gerät können Sie ohne Konto chatten. Für ein Projekt brauchen Sie ein kostenloses Konto.
 
@@ -60,10 +60,10 @@ Die meisten möchten die Desktop-App. Entwickler, die schon eigene Werkzeuge hab
   "kind": "compare",
   "title": "In der Desktop-App oder auf der Befehlszeile",
   "columns": [
-    { "title": "Synapse, die Desktop-App", "hue": "make", "items": ["Ein Installationsprogramm, sonst nichts einzurichten", "Wählt und lädt ein Modell passend zu Ihrem Rechner", "KI-Projekttypen und Wissenspakete", "Funktioniert offline; lokale Durchläufe ohne Verbrauchsabrechnung"] },
+    { "title": "BuilderForce Desktop", "hue": "make", "items": ["Ein Installationsprogramm, sonst nichts einzurichten", "Wählt und lädt ein Modell passend zu Ihrem Rechner", "KI-Projekttypen und Wissenspakete", "Funktioniert offline; lokale Durchläufe ohne Verbrauchsabrechnung"] },
     { "title": "Die bfi-Befehlszeile", "hue": "build", "items": ["Eine Release-Binärdatei oder cargo install aus dem Quellcode", "bfi fit prüft vor dem Download, ob ein Modell passt", "bfi serve beantwortet OpenAI-, Anthropic- und Ollama-Clients", "Open Source unter MIT"] }
   ],
-  "caption": "Die Synapse-Installationsprogramme enthalten auch die Befehlszeile, wer die App wählt, verzichtet also nicht auf die CLI."
+  "caption": "Die Installationsprogramme für BuilderForce Desktop enthalten auch die Befehlszeile, wer die App wählt, verzichtet also nicht auf die CLI."
 }
 ```
 
@@ -85,7 +85,7 @@ Ein lokales Modell verlegt den günstigen Teil dieser Schleife auf Ihren eigenen
 
 ## Was Sie heute damit tun können
 
-- **Synapse herunterladen und am selben Nachmittag ein Modell ausführen**, ohne separate Laufzeitumgebung und ohne Speichertabelle.
+- **BuilderForce Desktop herunterladen und am selben Nachmittag ein Modell ausführen**, ohne separate Laufzeitumgebung und ohne Speichertabelle.
 - **Einen KI-Projekttyp starten**, der ein Modell von Grund auf baut, ein vorhandenes anpasst oder Ihr eigenes Material in ein Wissenspaket verwandelt.
 - **Offline arbeiten.** Durchläufe auf dem Gerät laufen auf Ihrem Rechner und zählen nie gegen Ihren Tarif, ob Free, Pro oder Teams.
 - **Ein eigenes Modell trainieren** mit Pro und Teams.
@@ -97,7 +97,7 @@ Ein lokales Modell verlegt den günstigen Teil dieser Schleife auf Ihren eigenen
   "kind": "launch",
   "title": "Holen Sie es sich",
   "links": [
-    { "label": "Synapse, die Desktop-App, herunterladen", "href": "/download", "note": "Das Installationsprogramm für Ihren Rechner, dazu die bfi-Befehlszeile für Entwickler", "hue": "make" },
+    { "label": "BuilderForce Desktop herunterladen", "href": "/download", "note": "Das Installationsprogramm für Ihren Rechner, dazu die bfi-Befehlszeile für Entwickler", "hue": "make" },
     { "label": "Mehr über die Engine", "href": "/open-source/builderforce-inference", "note": "Was bfi ist, was es unterstützt und wie es lizenziert ist", "hue": "build" }
   ]
 }
@@ -107,6 +107,6 @@ Ein ehrlicher Hinweis, bevor Sie klicken: Die Installationsprogramme sind noch n
 
 ---
 
-**Weiterlesen:** [Synapse führt Modelle jetzt selbst aus](/blog/synapse-runs-models-itself) · [Ihr privates Evermind, auf Ihrem Rechner](/blog/your-private-evermind-on-your-machine)
+**Weiterlesen:** [BuilderForce Desktop führt Modelle jetzt selbst aus](/blog/synapse-runs-models-itself) · [Ihr privates Modell, auf Ihrem Rechner](/blog/your-private-evermind-on-your-machine)
 
-[Laden Sie Synapse herunter](/download) und führen Sie Ihr erstes Modell auf Ihrem eigenen Rechner aus.
+[Laden Sie BuilderForce Desktop herunter](/download) und führen Sie Ihr erstes Modell auf Ihrem eigenen Rechner aus.

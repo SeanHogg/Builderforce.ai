@@ -23,13 +23,13 @@ const capabilities = [
 const specs = [
   ['Session model', 'Local guest draft → account-claimed, tenant-scoped durable session'],
   ['Spatial engine', 'Infinite pan/zoom canvas, minimap, marquee, drag/drop, resizing, typed connections, freehand drawing, and reusable frames'],
-  ['Creation packs', 'Campaign, product discovery, data story, stand-up, Evermind model lab, and executive review Marketplace templates'],
+  ['Creation packs', 'Campaign, product discovery, data story, stand-up, BuilderForce model lab, and executive review Marketplace templates'],
   ['Collaboration', 'Role-based invitations, presence, cursors, selections, comments, mentions, activity, presentation, follow, checkpoints, branches, and reviewed merges'],
   ['AI contract', 'Canvas/selection/frame scope, canonical resource context, inspectable evidence, previewable command sets, and idempotent revisioned saves'],
   ['Safety and plans', 'Underlying-resource permission intersection, redacted tombstones, access requests, edit leases, watch controls, and plan-aware Session, collaborator, history, data, template, and realtime limits'],
   ['Surfaces', 'Cloudflare Edge web route and a native VS Code full-editor Creation Session surface backed by the same APIs'],
   ['Projects', 'Optional context and delivery destinations; add one or many, expand related items, compare evidence, and create roadmaps'],
-  ['Model creation', 'Evermind creation, teaching, tuning, evaluation, versioning, packaging, and publishing on the canvas'],
+  ['Model creation', 'BuilderForce model creation, teaching, tuning, evaluation, versioning, packaging, and publishing on the canvas'],
 ];
 
 export default function CreationCanvasMarketingPage() {

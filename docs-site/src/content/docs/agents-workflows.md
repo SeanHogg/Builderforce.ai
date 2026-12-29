@@ -23,7 +23,7 @@ composing your own workflows from a node palette:
 
 - **Trigger** — manual, webhook, schedule, or board-event entry point
 - **LLM-logic nodes** — **Memory** (recall / write the SSM hippocampus),
-  **Knowledge Base** (query / ingest), and **Train** (train an Evermind model
+  **Knowledge Base** (query / ingest), and **Train** (train a BuilderForce model
   via the builderforce-memory engine)
 - **Agent Run** — run one of your agents (role + runtime + model)
 - **ETL** — transform, filter, branch

@@ -60,7 +60,7 @@ export function diagnosticsSignals(d: ChatDiagnosticsData): string[] {
     // project IS selected and the chat still came up unattached). Branch on it, so the
     // reader is pointed at the right fix instead of guessing between them.
     const unattached =
-      "⚠️ Chat is NOT attached to a project (chat.projectId is null). The learn gate keys on the CHAT's project, so this chat contributes NOTHING to any Evermind — even though the panel shows the selected project as connected.";
+      "⚠️ Chat is NOT attached to a project (chat.projectId is null). The learn gate keys on the CHAT's project, so this chat contributes NOTHING to any model — even though the panel shows the selected project as connected.";
     if (d.selectedProjectId == null) {
       out.push(
         `${unattached} No project is selected in the sidebar either, so there was nothing for the chat to adopt — SELECT a project, then re-open the chat. (Not an adopt bug.)`,
@@ -72,17 +72,17 @@ export function diagnosticsSignals(d: ChatDiagnosticsData): string[] {
     }
   } else if (d.selectedProjectId != null && d.selectedProjectId !== d.projectId) {
     out.push(
-      `⚠️ Chat's project (#${d.projectId}) differs from the panel's selected project (#${d.selectedProjectId}). The Evermind panel reflects the SELECTED project; this chat feeds project #${d.projectId}. They are different models — compare the versions below.`,
+      `⚠️ Chat's project (#${d.projectId}) differs from the panel's selected project (#${d.selectedProjectId}). The BuilderForce Models panel reflects the SELECTED project; this chat feeds project #${d.projectId}. They are different models — compare the versions below.`,
     );
   }
 
   if (ev && ev.version < 1) {
     out.push(
-      `⚠️ The chat's project Evermind is UNSEEDED (v0). Until a base model is seeded (version ≥ 1) the gate returns "not-seeded" and no turn contributes. This is why a learn step can report v0.`,
+      `⚠️ The chat's project model is UNSEEDED (v0). Until a base model is seeded (version ≥ 1) the gate returns "not-seeded" and no turn contributes. This is why a learn step can report v0.`,
     );
   }
   if (ev && ev.version >= 1 && ev.mode !== 'connected') {
-    out.push(`⚠️ The chat's project Evermind is "${ev.mode}" (not connected) — read-only, so turns don't contribute.`);
+    out.push(`⚠️ The chat's project model is "${ev.mode}" (not connected) — read-only, so turns don't contribute.`);
   }
   // The gate reports the head it EVALUATED, and the contribution is queued behind it — so
   // once that learn lands the head is AHEAD of the reported version. That is the learn

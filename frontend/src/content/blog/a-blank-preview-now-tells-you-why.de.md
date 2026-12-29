@@ -4,7 +4,7 @@ Sie drücken Run. Der Vorschaurahmen bleibt weiß. Oder er füllt sich, aber es 
 
 Bisher gab Ihnen die Runtime im Browser dafür kaum Anhaltspunkte. Die Vorschau läuft unter einer strengen Sicherheitsrichtlinie, also wird eine Karte, die Kacheln von einem fremden Server lädt, oder eine Schrift von einem CDN blockiert, und die Seite sieht einfach kaputt aus. Ein langsamer erster Ladevorgang sah genauso aus wie ein schneller, der hängen geblieben war. Und wenn Ihre API Laravel war, scheiterte `php artisan serve`, bevor es eine einzige Anfrage beantwortet hatte.
 
-BuilderForce WebContainers 2026.11.9 schließt diese Lücken. **Eine leere oder langsame Vorschau kommt jetzt mit einem Grund, und eine Laravel-API startet jetzt im Tab.**
+BuilderForce Runtime 2026.11.9 schließt diese Lücken. **Eine leere oder langsame Vorschau kommt jetzt mit einem Grund, und eine Laravel-API startet jetzt im Tab.**
 
 ## Ein Aufruf, der zeigt, wohin die Zeit ging
 
@@ -140,6 +140,6 @@ Ein Beweis hilft nur, wenn seine Antwort klar ist. Führen Sie einen Smoke-Test 
 
 ---
 
-**Weiterlesen:** [BuilderForce WebContainers ist Open Source](/blog/builderforce-webcontainers-open-source) · [Ihre Full-Stack-App läuft jetzt in dem Browser-Tab, in dem Sie sie gebaut haben](/blog/your-full-stack-app-now-runs-in-your-browser-tab) · [Read, Prove, Build: die innere Schleife](/blog/read-prove-build-the-inner-loop)
+**Weiterlesen:** [BuilderForce Runtime ist Open Source](/blog/builderforce-webcontainers-open-source) · [Ihre Full-Stack-App läuft jetzt in dem Browser-Tab, in dem Sie sie gebaut haben](/blog/your-full-stack-app-now-runs-in-your-browser-tab) · [Read, Prove, Build: die innere Schleife](/blog/read-prove-build-the-inner-loop)
 
 [Lesen Sie die Runtime auf GitHub](https://github.com/SeanHogg/builderforce-webcontainers), oder [öffnen Sie ein Canvas](/create), beschreiben Sie eine App mit einer Laravel-API und drücken Sie Run.

@@ -2,6 +2,7 @@
 
 import { CANVAS_NEW_ROUTE } from '@/lib/canvas/canvasHost';
 import { Icon } from '@/components/ui/Icon';
+import { EVERMIND } from '@/lib/content/brand';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -201,7 +202,7 @@ export function MeetCarousel() {
               <div className="meet-panel-head">
                 <div>
                   <span className="meet-eyebrow is-cyan">02 / {t('evermind.eyebrow')}</span>
-                  <h2 className="section-title"><span className="agentHost-accent">⟩</span> Evermind — {t('evermind.tagline')}</h2>
+                  <h2 className="section-title"><span className="agentHost-accent">⟩</span> {EVERMIND.name} — {t('evermind.tagline')}</h2>
                 </div>
                 <p className="meet-slide-lead">{t('evermind.blurb')}</p>
               </div>
@@ -232,7 +233,7 @@ export function MeetCarousel() {
                       <div className="meet-evermind-orbits" aria-hidden="true"><i /><i /><i /></div>
                       <div className="meet-evermind-core-copy">
                         <small>{t('evermind.visual.system')}</small>
-                        <strong>Evermind</strong>
+                        <strong>{EVERMIND.name}</strong>
                         <span>{t('evermind.visual.core')}</span>
                       </div>
                     </div>

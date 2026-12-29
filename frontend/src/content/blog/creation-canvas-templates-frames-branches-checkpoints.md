@@ -22,7 +22,7 @@ Builderforce ships six starter packs through the Canvas template catalog:
 - **Product discovery** — Dataset, Feature Summary, Mockup Set, and Evaluation.
 - **Data story** — Dataset, Chart, Dashboard, and Slides.
 - **Impromptu stand-up** — Stand-up, Staff Member, Agent, and follow-up Task.
-- **Evermind model lab** — Dataset, Evermind, Evaluation, and published-model Agent.
+- **BuilderForce model lab** — Dataset, BuilderForce model, Evaluation, and published-model Agent.
 - **Executive review** — Project, Dashboard, Roadmap, and Slides.
 
 The pack places real registered object kinds and starter relationships. Tenant policy still governs every live resource attached afterward; installing a pack does not grant access to a Project, model, Agent, or integration.

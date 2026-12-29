@@ -67,6 +67,6 @@ Les mises à jour à chaud retirent le rechargement de ce trajet, et garder votr
 
 ---
 
-**À lire aussi :** [Votre app vous répond désormais](/blog/your-app-talks-back) · [Exécutez l'app que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers est open source](/blog/builderforce-webcontainers-open-source)
+**À lire aussi :** [Votre app vous répond désormais](/blog/your-app-talks-back) · [Exécutez l'app que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime est open source](/blog/builderforce-webcontainers-open-source)
 
 [Ouvrez un canvas](/create) et changez quelque chose pendant qu'il tourne.

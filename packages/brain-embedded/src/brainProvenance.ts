@@ -82,7 +82,7 @@ export function formatBrainProvenance(
   const used = modelsUsedInTrace(events);
   if (used.length) lines.push(`Models used: ${used.join(', ')}`);
   const evermind = used.filter(isEvermindModel);
-  if (evermind.length) lines.push(`Evermind: yes — ${evermind.join(', ')}`);
+  if (evermind.length) lines.push(`BuilderForce model: yes — ${evermind.join(', ')}`);
   const account = accountUsedInTrace(events);
   if (account) lines.push(`Account: ${accountLabel(account)}`);
   const byoUnresolved = parseByoUnresolved(byoUnresolvedInTrace(events));

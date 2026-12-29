@@ -4,7 +4,7 @@ Pulsas Run. El marco de la vista previa se queda en blanco. O se llena, pero tar
 
 Hasta ahora, el runtime en el navegador te daba muy poco con lo que trabajar. La vista previa se ejecuta bajo una política de seguridad estricta, así que un mapa que carga teselas desde un servidor de terceros, o una fuente desde un CDN, queda bloqueado, y la página simplemente parece rota. Una primera carga lenta se veía igual que una rápida que se había quedado atascada. Y si tu API era de Laravel, `php artisan serve` fallaba antes de atender una sola petición.
 
-BuilderForce WebContainers 2026.11.9 cierra esos huecos. **Una vista previa en blanco o lenta ahora llega con un motivo, y una API de Laravel ahora arranca en la pestaña.**
+BuilderForce Runtime 2026.11.9 cierra esos huecos. **Una vista previa en blanco o lenta ahora llega con un motivo, y una API de Laravel ahora arranca en la pestaña.**
 
 ## Una sola llamada que dice adónde fue el tiempo
 
@@ -140,6 +140,6 @@ Una prueba solo sirve si su respuesta es clara. Lanza un smoke test o una prueba
 
 ---
 
-**Lecturas relacionadas:** [BuilderForce WebContainers es código abierto](/blog/builderforce-webcontainers-open-source) · [Tu app full-stack ahora se ejecuta en la pestaña del navegador donde la creaste](/blog/your-full-stack-app-now-runs-in-your-browser-tab) · [Read, Prove, Build: el ciclo interior](/blog/read-prove-build-the-inner-loop)
+**Lecturas relacionadas:** [BuilderForce Runtime es código abierto](/blog/builderforce-webcontainers-open-source) · [Tu app full-stack ahora se ejecuta en la pestaña del navegador donde la creaste](/blog/your-full-stack-app-now-runs-in-your-browser-tab) · [Read, Prove, Build: el ciclo interior](/blog/read-prove-build-the-inner-loop)
 
 [Lee el runtime en GitHub](https://github.com/SeanHogg/builderforce-webcontainers), o [abre un canvas](/create), describe una app con una API de Laravel y pulsa Run.

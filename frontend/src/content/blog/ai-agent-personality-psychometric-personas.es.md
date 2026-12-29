@@ -30,7 +30,7 @@ Así que la personalidad no es cosmética. Cambia *lo que se le dice al agente q
 
 ## La personalidad es el punto de consigna; el sistema límbico es la dinámica
 
-Una personalidad estática sería una caricatura. Builderforce empareja la persona con una **capa límbica** entrenable: un modelo afectivo que aporta la dinámica de cada momento. La personalidad fija los **puntos de consigna** (quién es fundamentalmente el agente); la capa límbica gobierna la **dinámica** (cómo responde en el momento) y se apoya en el mismo modelo que se actualiza solo, [Evermind](/blog/evermind-self-updating-model), que acumula el resto del aprendizaje de tu proyecto. El resultado es un agente que se mantiene *en su personaje* entre sesiones en lugar de desviarse.
+Una personalidad estática sería una caricatura. Builderforce empareja la persona con una **capa límbica** entrenable: un modelo afectivo que aporta la dinámica de cada momento. La personalidad fija los **puntos de consigna** (quién es fundamentalmente el agente); la capa límbica gobierna la **dinámica** (cómo responde en el momento) y se apoya en el mismo modelo que se actualiza solo, [BuilderForce Models](/blog/evermind-self-updating-model), que acumula el resto del aprendizaje de tu proyecto. El resultado es un agente que se mantiene *en su personaje* entre sesiones en lugar de desviarse.
 
 ## Dónde viven las personas
 
@@ -53,6 +53,6 @@ Los equipos ya saben que el temperamento condiciona los resultados: se dota de p
 
 **¿La personalidad cambia realmente el comportamiento, o es solo una etiqueta?** Cambia el comportamiento. El vector de rasgos se compila en directivas de prompt (lo que se instruye al agente que haga) y parámetros de ejecución (temperatura, verbosidad, búsqueda de aprobación, escalado), de modo que personas distintas actúan de forma distinta.
 
-**¿El agente se mantendrá en su personaje entre sesiones?** Sí. La personalidad aporta puntos de consigna estables y una capa límbica entrenable aporta una dinámica consistente, ambas apoyadas en el modelo Evermind del proyecto, así que el comportamiento es repetible en lugar de desviarse de una ejecución a otra.
+**¿El agente se mantendrá en su personaje entre sesiones?** Sí. La personalidad aporta puntos de consigna estables y una capa límbica entrenable aporta una dinámica consistente, ambas apoyadas en el modelo BuilderForce del proyecto, así que el comportamiento es repetible en lugar de desviarse de una ejecución a otra.
 
 **¿Está disponible en el plan gratuito?** Las personas psicométricas son una función Pro. La plataforma muestra el plan necesario en la propuesta de mejora y aplica la puerta de funciones de pago de forma coherente.

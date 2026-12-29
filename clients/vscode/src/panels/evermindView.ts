@@ -52,7 +52,7 @@ export class EvermindViewProvider implements vscode.WebviewViewProvider {
     // resolves for the first time exactly then, and a lost `ready` left Evermind
     // stuck on the sign-in wall while the host toast already said "signed in".
     view.webview.onDidReceiveMessage((m) => void this.onMessage(m as { type?: string; id?: string }));
-    view.webview.html = renderWebviewHtml(view.webview, this.ctx, { title: "Project Evermind" });
+    view.webview.html = renderWebviewHtml(view.webview, this.ctx, { title: "Project model" });
     // Re-pull when the view regains visibility (a token may have refreshed while hidden).
     view.onDidChangeVisibility(() => { if (view.visible) void this.sendInit(); });
     view.onDidDispose(() => {
@@ -129,7 +129,7 @@ export class EvermindViewProvider implements vscode.WebviewViewProvider {
       await vscode.env.clipboard.writeText(text);
       // A toast as well as the in-panel confirmation: the sidebar is narrow and the
       // status line can sit below the fold.
-      void vscode.window.setStatusBarMessage(vscode.l10n.t("Evermind diagnostics copied to the clipboard."), 4000);
+      void vscode.window.setStatusBarMessage(vscode.l10n.t("Project model diagnostics copied to the clipboard."), 4000);
       this.respond(id, true, null);
     } catch (e) {
       this.respond(id, false, undefined, messageOf(e));

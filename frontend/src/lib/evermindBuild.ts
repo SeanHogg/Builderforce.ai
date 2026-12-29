@@ -81,7 +81,7 @@ export interface CompileResult {
  * matters: we topologically sort by the wired edges (Kahn's), appending any
  * un-wired build nodes in canvas order.
  */
-export function compileBuildGraph(graph: WorkflowDefinitionGraph, name = 'Evermind build'): CompileResult {
+export function compileBuildGraph(graph: WorkflowDefinitionGraph, name = 'BuilderForce model build'): CompileResult {
   const buildNodes = graph.nodes.filter((n) => isBuildKind(n.kind));
   if (buildNodes.length === 0) {
     return { config: null, error: 'no-build-nodes' };

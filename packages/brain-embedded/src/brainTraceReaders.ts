@@ -300,11 +300,11 @@ export function memoryUsageInTrace(events: BrainTraceEvent[]): MemoryUsageSummar
 export function formatMemoryUsage(m: MemoryUsageSummary): string {
   const used = m.evermindRecalls + m.learnSteps + m.reconcileSteps + m.factsRead + m.factsWritten;
   if (used === 0) {
-    return 'BuilderForce memory: none recorded in this run — no Evermind recall step, no learn/reconcile, no recall_facts/remember_fact. A recall the loop did not trace is indistinguishable from one that never ran.';
+    return 'BuilderForce memory: none recorded in this run — no memory recall step, no learn/reconcile, no recall_facts/remember_fact. A recall the loop did not trace is indistinguishable from one that never ran.';
   }
   const tok = m.evermindPromptTokens > 0 ? `, ~${m.evermindPromptTokens.toLocaleString('en-US')} prompt tok` : '';
   return (
-    `BuilderForce memory: Evermind recalls ${m.evermindRecalls} (${m.evermindItems} item(s)${tok})`
+    `BuilderForce memory: recalls ${m.evermindRecalls} (${m.evermindItems} item(s)${tok})`
     + ` · learn steps ${m.learnSteps} · reconcile ${m.reconcileSteps}`
     + ` · project-fact reads ${m.factsRead} · project-fact writes ${m.factsWritten}`
   );

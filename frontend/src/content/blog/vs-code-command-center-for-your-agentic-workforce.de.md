@@ -1,8 +1,8 @@
 Entwickler leben in ihrem Editor. Statt Sie herauszuholen, bringt Builderforce.ai deshalb die gesamte Plattform *in* VS Code. Die Extension ist längst mehr als ein Chat-Panel – sie ist eine **Kommandozentrale** für eine gemischte Workforce aus Menschen und KI-Agents, mit Zusammenarbeit, Besprechungen, Live-Status und Modelltraining direkt in der Seitenleiste.
 
-> Die BuilderForce-Extension für VS Code bringt die komplette Plattform in Ihren Editor: Team-Chat mit mehreren Beteiligten, Live-Sitzungsstatus, native Videobesprechungen, eine Evermind-Trainingskonsole, Projekt- und Aufgabenbäume sowie Human-in-the-Loop-Freigaben – so steuern Sie eine ganze agentische Workforce, ohne VS Code je zu verlassen.
+> Die BuilderForce-Extension für VS Code bringt die komplette Plattform in Ihren Editor: Team-Chat mit mehreren Beteiligten, Live-Sitzungsstatus, native Videobesprechungen, eine Trainingskonsole für BuilderForce-Modelle, Projekt- und Aufgabenbäume sowie Human-in-the-Loop-Freigaben – so steuern Sie eine ganze agentische Workforce, ohne VS Code je zu verlassen.
 
-![Die BuilderForce-Seitenleiste in VS Code mit ihren Bereichen – Team-Chat in Sitzungen, Projekt & Aufgaben mit Live-Status, Besprechungen, Evermind, Freigaben im Posteingang und Erkenntnisse – neben einem Editorbereich, der die Governance-Garantien auflistet](/blog/vscode-command-center.svg)
+![Die BuilderForce-Seitenleiste in VS Code mit ihren Bereichen – Team-Chat in Sitzungen, Projekt & Aufgaben mit Live-Status, Besprechungen, BuilderForce Models, Freigaben im Posteingang und Erkenntnisse – neben einem Editorbereich, der die Governance-Garantien auflistet](/blog/vscode-command-center.svg)
 
 Das leistet jeder Bereich der Seitenleiste.
 
@@ -11,7 +11,7 @@ Das leistet jeder Bereich der Seitenleiste.
 | **Sitzungen** | Team-Chat mit mehreren Beteiligten – Menschen + `@agents`, gezielt adressierte Nachrichten, Avatare |
 | **Projekt & Aufgaben** | Ihr Board und Ihre zugewiesene Arbeit, mit Live-Status in jeder Zeile |
 | **Besprechungen** | Anstehende und laufende Calls – im Browser oder nativ in einer Webview beitreten |
-| **Evermind** | Das selbstlernende Modell Ihres Projekts einsehen und trainieren |
+| **BuilderForce Models** | Das selbstlernende Modell Ihres Projekts einsehen und trainieren |
 | **Posteingang** | Human-in-the-Loop-Freigaben und Entscheidungen |
 | **Erkenntnisse & Diagnose** | Das operative Gesamtbild und Scans per Klick |
 
@@ -35,9 +35,9 @@ Das Panel „Sitzungen“ ist echter Team-Chat, keine Eingabebox für Einzelkäm
 
 Der Baum **Besprechungen** listet Ihre anstehenden und laufenden Calls. **Im Browser beitreten** öffnet die authentifizierte Web-Besprechung; **Hier beitreten** startet den Mesh-WebRTC-Videocall *nativ in einer VS-Code-Webview*. Stand-ups, Planungen und Retros finden statt, ohne dass Sie Ihren Code je verlassen.
 
-## Evermind einsehen und trainieren
+## Das Projektmodell einsehen und trainieren
 
-Jedes Projekt hat sein eigenes **Evermind** – ein selbstlernendes Modell, das aus der Arbeit Ihres Teams lernt. Jetzt ist es eine vollwertige Ansicht in der Seitenleiste. Öffnen Sie die Evermind-Konsole, um zu sehen, was es gelernt hat (Version, Anzahl gelernter und wartender Einträge, Zeitpunkt des letzten Lernens), steuern Sie das Training (Start von einem veröffentlichten Modell, Lernen verbinden oder einfrieren, ein Lehrermodell wählen), **bringen Sie ihm etwas aus einem Transkript bei**, indem Sie ein Musterbeispiel einfügen, und leeren Sie die Lernwarteschlange bei Bedarf. Manager erhalten die Steuerung; einsehen kann jeder. Dieselbe Konsole erscheint auch im Web – eine Komponente, zwei Hosts.
+Jedes Projekt hat sein eigenes **Modell** – ein selbstlernendes Modell, das aus der Arbeit Ihres Teams lernt. Jetzt ist es eine vollwertige Ansicht in der Seitenleiste. Öffnen Sie die Konsole für das Projektmodell, um zu sehen, was es gelernt hat (Version, Anzahl gelernter und wartender Einträge, Zeitpunkt des letzten Lernens), steuern Sie das Training (Start von einem veröffentlichten Modell, Lernen verbinden oder einfrieren, ein Lehrermodell wählen), **bringen Sie ihm etwas aus einem Transkript bei**, indem Sie ein Musterbeispiel einfügen, und leeren Sie die Lernwarteschlange bei Bedarf. Manager erhalten die Steuerung; einsehen kann jeder. Dieselbe Konsole erscheint auch im Web – eine Komponente, zwei Hosts.
 
 ## Die Bäume, mit denen die Arbeit läuft
 
@@ -64,6 +64,6 @@ Kontextwechsel sind die Steuer, die Sie für das Managen von Agents zahlen. Jede
 
 **Kann ich Videobesprechungen direkt in VS Code beitreten?** Ja. Über den Baum „Besprechungen“ treten Sie im Browser bei oder starten den WebRTC-Call nativ in einer VS-Code-Webview.
 
-**Kann ich das Modell meines Projekts aus dem Editor heraus trainieren?** Ja. In der Evermind-Ansicht der Seitenleiste sehen Manager, was das Modell gelernt hat, steuern das Training, bringen ihm etwas aus einem eingefügten Transkript bei und leeren die Lernwarteschlange – dieselbe Konsole, die auch im Web erscheint.
+**Kann ich das Modell meines Projekts aus dem Editor heraus trainieren?** Ja. In der Seitenleistenansicht von BuilderForce Models sehen Manager, was das Modell gelernt hat, steuern das Training, bringen ihm etwas aus einem eingefügten Transkript bei und leeren die Lernwarteschlange – dieselbe Konsole, die auch im Web erscheint.
 
 **Umgehen Agent-Aktionen in VS Code die Governance?** Unterstützte Ausführungspfade folgen der jeweils konfigurierten Plattformrichtlinie. Prüfen Sie die Funktionsmatrix für die Aktion, die Sie ausführen möchten – die Abdeckung zwischen Web und Extension ist nicht in jedem Fall vollständig.

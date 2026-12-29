@@ -76,4 +76,4 @@ Esto es **Run**, con un pie en **Measure**. Una revisión es la base de código 
 
 ---
 
-**Lecturas relacionadas:** [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [Tu Evermind privado en tu equipo](/blog/your-private-evermind-on-your-machine)
+**Lecturas relacionadas:** [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [Tu modelo privado en tu equipo](/blog/your-private-evermind-on-your-machine)

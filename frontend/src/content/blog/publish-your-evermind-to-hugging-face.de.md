@@ -1,4 +1,4 @@
-Sie haben einem Evermind Ihre Codebasis, Ihren Support-Ton, Ihren Hausstil beigebracht. Er hat den Bereitschaftscheck bestanden. Er antwortet im Workspace. Und dann fragt jemand außerhalb des Workspace, ob er ihn ausprobieren darf.
+Sie haben einem BuilderForce-Modell Ihre Codebasis, Ihren Support-Ton, Ihren Hausstil beigebracht. Es hat den Bereitschaftscheck bestanden. Es antwortet im Workspace. Und dann fragt jemand außerhalb des Workspace, ob er es ausprobieren darf.
 
 Bis heute war die ehrliche Antwort eine Zip-Datei. Das Export-Panel baute das gesamte Hugging-Face-Repository – Gewichte in safetensors, einen ONNX-Graphen, einen GGUF-Container, die Konfiguration, den Tokenizer und eine Model Card – und gab es Ihnen als Download. Es auf den Hub zu bringen, war Ihre Aufgabe: auspacken, die Kommandozeilen-Tools installieren, einloggen, das Repository anlegen, die großen Dateien richtig hochladen und hoffen, dass die Model Card die Reise übersteht. Das ist ein kleines Softwareprojekt zwischen einem fertigen Modell und den Menschen, die es nutzen könnten.
 
@@ -27,7 +27,7 @@ Der Link zum neuen Repository erscheint, sobald der Upload fertig ist. Jeder, mi
   "frame": "Das Export-Panel mit gewähltem Hugging Face",
   "ratio": 1.4,
   "regions": [
-    { "label": "Veröffentlichtes Modell", "note": "Jeder Evermind, den der Workspace veröffentlicht hat", "x": 5, "y": 6, "w": 90, "h": 12, "hue": "make" },
+    { "label": "Veröffentlichtes Modell", "note": "Jedes BuilderForce-Modell, das der Workspace veröffentlicht hat", "x": 5, "y": 6, "w": 90, "h": 12, "hue": "make" },
     { "label": "Format: Hugging Face repo", "x": 5, "y": 21, "w": 90, "h": 12, "hue": "make" },
     { "label": "Exportieren & herunterladen", "note": "Weiterhin da, für eine Offline-Kopie", "x": 5, "y": 36, "w": 40, "h": 9, "hue": "muted" },
     { "label": "Auf Hugging Face veröffentlichen", "note": "Repository · Ihr Token · privat oder öffentlich", "x": 5, "y": 49, "w": 90, "h": 45, "hue": "reach" }
@@ -58,13 +58,13 @@ Der Bogen läuft Idea → Make → Run → Measure und dann **Reach**: das, was 
 
 ## Was Sie heute damit tun können
 
-- **Einen trainierten Evermind öffentlich teilen**, unter Ihrem eigenen Hugging-Face-Konto, mit seiner Model Card, in einem Schritt.
+- **Ein trainiertes BuilderForce-Modell öffentlich teilen**, unter Ihrem eigenen Hugging-Face-Konto, mit seiner Model Card, in einem Schritt.
 - **Privat beginnen** und das Repository für die Welt öffnen, wenn Sie bereit sind.
 - **Eine neue Version veröffentlichen** im selben Repository, nachdem Sie dem Modell mehr beigebracht haben. Erneutes Veröffentlichen fügt dem Repository einen neuen Commit hinzu.
 - **Die Offline-Kopie behalten**: Der Download ist weiterhin einen Klick entfernt, gebaut aus demselben Bundle.
 
 ---
 
-**Weiterführende Lektüre:** [Einen Evermind auf der Creation Canvas bauen und trainieren](/blog/build-and-train-evermind-on-the-creation-canvas) · [Evermind, das sich selbst aktualisierende Modell](/blog/evermind-self-updating-model) · [Im Inneren der Evermind-Architektur](/blog/inside-evermind-architecture)
+**Weiterführende Lektüre:** [Ein BuilderForce-Modell auf der Creation Canvas bauen und trainieren](/blog/build-and-train-evermind-on-the-creation-canvas) · [BuilderForce Models, das sich selbst aktualisierende Modell](/blog/evermind-self-updating-model) · [Im Inneren der Architektur der BuilderForce-Modelle](/blog/inside-evermind-architecture)
 
 Öffnen Sie das LLM Studio, exportieren Sie ein veröffentlichtes Modell und wählen Sie **Hugging Face repo**.

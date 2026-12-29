@@ -34,7 +34,7 @@ Ein einzelner ReAct-Loop (denken → handeln → beobachten) ist die Untergrenze
 
 ## Schicht 3 – Memory
 
-Der Referenz-Stack liefert meist Arbeits- und episodisches Gedächtnis aus einem Framework. Builderforce.ai bringt **alle vier** mit – Arbeits-, episodisches, semantisches und prozedurales Gedächtnis – und zwar *SSM-nativ*: Wissen wird per Online-Distillation direkt in ein Modell (Evermind) geschrieben, statt nur an einen Speicher angehängt zu werden, mit einem persistenten, sitzungsübergreifenden Faktenspeicher darunter.
+Der Referenz-Stack liefert meist Arbeits- und episodisches Gedächtnis aus einem Framework. Builderforce.ai bringt **alle vier** mit – Arbeits-, episodisches, semantisches und prozedurales Gedächtnis – und zwar *SSM-nativ*: Wissen wird per Online-Distillation direkt in ein BuilderForce-Modell geschrieben, statt nur an einen Speicher angehängt zu werden, mit einem persistenten, sitzungsübergreifenden Faktenspeicher darunter.
 
 **Urteil: übertroffen.** Ein Gedächtnis, das *lernt* – nicht nur eines, das *protokolliert*.
 
@@ -89,4 +89,4 @@ Den gesamten Stack zu verstehen, heißt nicht, sieben Anbieter zusammenzustecken
 
 Das ist der Unterschied zwischen einem Stack, den man zeichnet, und einem Stack, den man ausliefert.
 
-> Lust auf den Deep Dive? Werfen Sie einen Blick auf das Modell [Evermind](/evermind) hinter der Memory-Schicht, oder [starten Sie kostenlos](/register).
+> Lust auf den Deep Dive? Werfen Sie einen Blick auf das Modell [BuilderForce Models](/evermind) hinter der Memory-Schicht, oder [starten Sie kostenlos](/register).

@@ -1,7 +1,7 @@
 ---
 title: The In-Browser IDE — Full-Stack Development Without a Local Setup
 date: 2026-03-15
-description: How Builderforce's in-browser IDE works — BuilderForce WebContainers (our open-source runtime), Monaco editor, real-time collaboration, AI-pair programming, and how it connects to your BuilderForce Agents agents for seamless human-AI co-authorship.
+description: How Builderforce's in-browser IDE works — BuilderForce Runtime (our open-source runtime), Monaco editor, real-time collaboration, AI-pair programming, and how it connects to your BuilderForce Agents agents for seamless human-AI co-authorship.
 tags: [ide, webcontainers, collaboration, monaco, ai-coding, browser]
 author: Sean Hogg
 ---
@@ -16,9 +16,9 @@ Builderforce's in-browser IDE eliminates all of it. Open a browser, open a proje
 
 ---
 
-## How It Works: BuilderForce WebContainers
+## How It Works: BuilderForce Runtime
 
-The IDE runs on **BuilderForce WebContainers** — our own in-browser dev runtime, open source under MIT ([source on GitHub](https://github.com/SeanHogg/builderforce-webcontainers) · [what it is](/open-source/builderforce-webcontainers)). It gives the IDE:
+The IDE runs on **BuilderForce Runtime** — our own in-browser dev runtime, open source under MIT ([source on GitHub](https://github.com/SeanHogg/builderforce-webcontainers) · [what it is](/open-source/builderforce-webcontainers)). It gives the IDE:
 
 - **A dev server in the tab.** Each file is compiled on request with esbuild-wasm and served as a native ES module, the way Vite's dev server works, so startup is immediate and an edit recompiles one file. Vite projects (React, Vue, Svelte), Create React App and static sites all preview.
 - **Packages without a wait.** Imports resolve to esm.sh, pinned to the versions in your `package.json` and deduped, so the preview never waits for an install.
@@ -182,7 +182,7 @@ The two are designed to be used together — start a feature in the IDE with AI 
 ## Next Steps
 
 - Open a project in the [IDE](/ide) and explore the three-pane layout
-- Read [BuilderForce WebContainers is open source](/blog/builderforce-webcontainers-open-source) for what the runtime under the IDE can do on its own
+- Read [BuilderForce Runtime is open source](/blog/builderforce-webcontainers-open-source) for what the runtime under the IDE can do on its own
 - Invite a teammate to collaborate — share the session URL from the IDE header
 - Read [BuilderForce Agents and Agent Integration](/blog/agents-and-agent-integration) to understand how BuilderForce Agents extends what you build in the IDE
 - Explore [WebGPU and LoRA Training](/blog/webgpu-lora-explained) if you want to fine-tune models for your specific codebase directly in the browser

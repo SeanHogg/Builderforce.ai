@@ -67,6 +67,6 @@ Next.js 项目现在可以在浏览器标签页里运行它自己的开发服务
 
 ---
 
-**相关阅读：**[你的应用现在会回应你了](/blog/your-app-talks-back) · [运行你的看板刚刚构建的应用](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers 开源了](/blog/builderforce-webcontainers-open-source)
+**相关阅读：**[你的应用现在会回应你了](/blog/your-app-talks-back) · [运行你的看板刚刚构建的应用](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime 开源了](/blog/builderforce-webcontainers-open-source)
 
 [打开一个画布](/create)，在它运行时改点什么。

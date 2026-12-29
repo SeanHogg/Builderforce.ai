@@ -62,6 +62,6 @@ Klar zu sagen, was man bewusst *nicht* implementiert hat, gehört zur Beantwortu
 
 ---
 
-**Weiterführende Lektüre:** [Evermind – das selbstaktualisierende Modell](/blog/evermind-self-updating-model) · [Einblick in die Evermind-Architektur](/blog/inside-evermind-architecture) · [Sicherheit und Multi-Tenant-Architektur](/blog/security-and-multi-tenant-architecture)
+**Weiterführende Lektüre:** [BuilderForce Models – das selbstaktualisierende Modell](/blog/evermind-self-updating-model) · [Einblick in die Architektur der BuilderForce-Modelle](/blog/inside-evermind-architecture) · [Sicherheit und Multi-Tenant-Architektur](/blog/security-and-multi-tenant-architecture)
 
-Lesen Sie die [Evermind-Übersicht](/evermind) oder bringen Sie die Fragen in ein [Gespräch](/book-demo) mit.
+Lesen Sie die [Übersicht zu BuilderForce Models](/evermind) oder bringen Sie die Fragen in ein [Gespräch](/book-demo) mit.

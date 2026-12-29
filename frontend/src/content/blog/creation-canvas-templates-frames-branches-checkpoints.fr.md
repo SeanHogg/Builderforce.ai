@@ -14,7 +14,7 @@ Builderforce livre six packs de démarrage via le catalogue de modèles du canev
 - **Découverte produit** — jeu de données, synthèse de fonctionnalités, ensemble de maquettes et évaluation.
 - **Récit de données** — jeu de données, graphique, tableau de bord et diapositives.
 - **Point quotidien improvisé** — point quotidien, membre du personnel, agent et tâche de suivi.
-- **Laboratoire de modèles Evermind** — jeu de données, Evermind, évaluation et agent de modèle publié.
+- **Laboratoire de modèles BuilderForce** — jeu de données, modèle BuilderForce, évaluation et agent de modèle publié.
 - **Revue exécutive** — projet, tableau de bord, feuille de route et diapositives.
 
 Le pack place de véritables types d’objets enregistrés et des relations de départ. La politique du tenant continue de régir chaque ressource vivante rattachée ensuite ; installer un pack n’accorde pas l’accès à un projet, un modèle, un agent ou une intégration.

@@ -6,9 +6,9 @@ Die In-Browser-IDE von Builderforce macht all das überflüssig. Browser öffnen
 
 ---
 
-## So funktioniert es: BuilderForce WebContainers
+## So funktioniert es: BuilderForce Runtime
 
-Die IDE läuft auf **BuilderForce WebContainers** – unserer eigenen Entwicklungs-Runtime im Browser, Open Source unter MIT-Lizenz ([Quellcode auf GitHub](https://github.com/SeanHogg/builderforce-webcontainers) · [was sie ist](/open-source/builderforce-webcontainers)). Sie gibt der IDE:
+Die IDE läuft auf **BuilderForce Runtime** – unserer eigenen Entwicklungs-Runtime im Browser, Open Source unter MIT-Lizenz ([Quellcode auf GitHub](https://github.com/SeanHogg/builderforce-webcontainers) · [was sie ist](/open-source/builderforce-webcontainers)). Sie gibt der IDE:
 
 - **Einen Dev-Server im Tab.** Jede Datei wird bei Anfrage mit esbuild-wasm kompiliert und als natives ES-Modul ausgeliefert, so wie der Dev-Server von Vite arbeitet – der Start ist sofort da, und eine Änderung kompiliert genau eine Datei neu. Vite-Projekte (React, Vue, Svelte), Create React App und statische Websites haben alle eine Vorschau.
 - **Pakete ohne Wartezeit.** Imports werden zu esm.sh aufgelöst, auf die Versionen in Ihrer `package.json` festgelegt und dedupliziert – die Vorschau wartet nie auf eine Installation.
@@ -172,7 +172,7 @@ Beide sind dafür gemacht, zusammen genutzt zu werden – starten Sie ein Featur
 ## Nächste Schritte
 
 - Öffnen Sie ein Projekt in der [IDE](/ide) und erkunden Sie das dreigeteilte Layout
-- Lesen Sie [BuilderForce WebContainers ist Open Source](/blog/builderforce-webcontainers-open-source), um zu sehen, was die Runtime unter der IDE allein kann
+- Lesen Sie [BuilderForce Runtime ist Open Source](/blog/builderforce-webcontainers-open-source), um zu sehen, was die Runtime unter der IDE allein kann
 - Laden Sie jemanden aus Ihrem Team zur Zusammenarbeit ein – teilen Sie die Session-URL aus dem IDE-Header
 - Lesen Sie [BuilderForce Agents und Agent-Integration](/blog/agents-and-agent-integration), um zu verstehen, wie BuilderForce Agents erweitert, was Sie in der IDE bauen
 - Lesen Sie [WebGPU- und LoRA-Training](/blog/webgpu-lora-explained), wenn Sie Modelle direkt im Browser auf Ihre Codebasis feinabstimmen möchten

@@ -301,7 +301,7 @@ const BASE_CREATION_OBJECT_REGISTRY = [
   // would put somebody else's kanban on a board they have not asked for it on.
   { kind: 'component', label: 'Component', icon: '◲', group: 'Build', createData: () => ({ kind: 'component', title: 'Component', componentId: '' }) },
   { kind: 'mcp', label: 'MCP tool', icon: '⌘', group: 'Integrations', createData: () => ({ kind: 'mcp', title: 'Connected tool', status: 'Choose operation' }) },
-  { kind: 'evermind', label: 'Evermind', icon: '🧠', group: 'Models', createData: () => ({ kind: 'evermind', title: 'Untitled Evermind', status: 'Blueprint', subtitle: 'Create, teach, tune, evaluate, and publish a self-learning model on this canvas.', evermindVersion: 0, contributions: 0 }) },
+  { kind: 'evermind', label: 'BuilderForce model', icon: '🧠', group: 'Models', createData: () => ({ kind: 'evermind', title: 'Untitled model', status: 'Blueprint', subtitle: 'Create, teach, tune, evaluate, and publish a self-learning model on this canvas.', evermindVersion: 0, contributions: 0 }) },
 ] as const satisfies readonly BaseCreationObjectDefinition[];
 
 /**

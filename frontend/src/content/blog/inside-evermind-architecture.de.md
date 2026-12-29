@@ -1,14 +1,14 @@
-Die Kurzfassung, [warum es Evermind gibt](/blog/evermind-self-updating-model), haben wir bereits veröffentlicht: Eingefrorene Modelle veralten in dem Moment, in dem sie ausgeliefert werden, und ein seitlich angeflanschter RAG-Store verlagert das Veralten nur an eine andere Stelle. Dies ist die Langfassung – die tatsächliche Architektur, die Gleichungen dahinter und eine bewusst ehrliche Darstellung dessen, was wir *bewiesen*, was wir *gebaut* haben und was noch eine *Hypothese* ist.
+Die Kurzfassung, [warum es BuilderForce Models gibt](/blog/evermind-self-updating-model), haben wir bereits veröffentlicht: Eingefrorene Modelle veralten in dem Moment, in dem sie ausgeliefert werden, und ein seitlich angeflanschter RAG-Store verlagert das Veralten nur an eine andere Stelle. Dies ist die Langfassung – die tatsächliche Architektur, die Gleichungen dahinter und eine bewusst ehrliche Darstellung dessen, was wir *bewiesen*, was wir *gebaut* haben und was noch eine *Hypothese* ist.
 
 Der Beitrag begleitet einen vollständigen technischen Bericht, der für ein Peer-Review verfasst wurde. Wer die Behandlung auf Dissertationsniveau möchte, bei der jede Gleichung auf ihre Quelldatei verweist, findet sie dort. Dieser Beitrag ist die geführte Tour.
 
 ## Die These, präzise formuliert
 
-Evermind macht **Aktualität** statt Größe zur primären Designachse. Die Wette lautet nicht „ein kleines Modell kann ein großes an Parametern übertreffen“ – das kann es nicht, und das behaupten wir auch nicht. Die Wette lautet: Eine Architektur, deren *Wissen per Konstruktion immer aktuell ist*, die *ihre eigene Generierung besitzt* und die *in die Laufzeitumgebung passt, in der die Arbeit stattfindet*, gewinnt auf genau den Achsen, die ein eingefrorenes Frontier-Modell strukturell aufgibt.
+BuilderForce Models macht **Aktualität** statt Größe zur primären Designachse. Die Wette lautet nicht „ein kleines Modell kann ein großes an Parametern übertreffen“ – das kann es nicht, und das behaupten wir auch nicht. Die Wette lautet: Eine Architektur, deren *Wissen per Konstruktion immer aktuell ist*, die *ihre eigene Generierung besitzt* und die *in die Laufzeitumgebung passt, in der die Arbeit stattfindet*, gewinnt auf genau den Achsen, die ein eingefrorenes Frontier-Modell strukturell aufgibt.
 
-Evermind ist das Modell selbst – kein Gedächtnis, das an das LLM eines anderen angeflanscht wird. Es besteht aus drei kooperierenden Schichten, die einer groben neurofunktionalen Zerlegung nachempfunden sind.
+BuilderForce Models ist das Modell selbst – kein Gedächtnis, das an das LLM eines anderen angeflanscht wird. Es besteht aus drei kooperierenden Schichten, die einer groben neurofunktionalen Zerlegung nachempfunden sind.
 
-![Die dreischichtige Architektur von Evermind: ein selektiver State-Space-Cortex, ein Write-Through-Hippocampus und eine trainierbare limbische Schicht, vorgeschaltet ein Inferenz-Router mit optionaler Frontier-Brücke](/blog/evermind-architecture-full.svg)
+![Die dreischichtige Architektur von BuilderForce Models: ein selektiver State-Space-Cortex, ein Write-Through-Hippocampus und eine trainierbare limbische Schicht, vorgeschaltet ein Inferenz-Router mit optionaler Frontier-Brücke](/blog/evermind-architecture-full.svg)
 
 - **Cortex** – ein hybrides State-Space-Modell mit geteilten Experten, das Sprache in linearer Zeit erzeugt *und* auf dem Gerät, das es ausliefert, einen Gradientenschritt ausführen kann.
 - **Hippocampus** – ein Write-Through-Wissensspeicher, der Überzeugungen beim Schreiben *ersetzt*, statt sie anzuhängen.
@@ -60,7 +60,7 @@ Jeder Faktenkandidat durchläuft eine einzige Pipeline: **kanonisieren** zu eine
 - **supersede** – widerspricht, und die Belege stützen die neue Aussage; die amtierende Überzeugung wird *ersetzt*.
 - **reject** – widerspricht, aber die Belege stützen es nicht; die amtierende Überzeugung bleibt.
 
-Der Speicher ist eine partielle Abbildung von Schlüssel auf *genau einen* Inhalt. Es gibt kein Anhängen. Daraus folgt eine Eigenschaft, die wir als Theorem formulieren und beweisen können: **Zu jedem Zeitpunkt enthält der Speicher höchstens einen Inhalt pro Schlüssel, und ein ersetzter Fakt ist verschwunden – nicht bloß niedriger eingestuft.** Ein Append-only-RAG-Store kann beim Abruf einen veralteten Fakt wieder hervorholen; Evermind kann das strukturell nicht, weil der veraltete Inhalt nicht mehr existiert. Per Konstruktion liegt die Widerspruchsrate bei null.
+Der Speicher ist eine partielle Abbildung von Schlüssel auf *genau einen* Inhalt. Es gibt kein Anhängen. Daraus folgt eine Eigenschaft, die wir als Theorem formulieren und beweisen können: **Zu jedem Zeitpunkt enthält der Speicher höchstens einen Inhalt pro Schlüssel, und ein ersetzter Fakt ist verschwunden – nicht bloß niedriger eingestuft.** Ein Append-only-RAG-Store kann beim Abruf einen veralteten Fakt wieder hervorholen; BuilderForce Memory kann das strukturell nicht, weil der veraltete Inhalt nicht mehr existiert. Per Konstruktion liegt die Widerspruchsrate bei null.
 
 Der Abruf läuft über einen **Version-Token-Cache**: Der Cache-Schlüssel enthält einen globalen Versionszähler, und jedes `supersede`/`augment` erhöht ihn. Ein einziges Inkrement invalidiert *jeden* zwischengespeicherten Abruf in `O(1)` – ohne Durchlauf pro Eintrag. Lesezugriffe sind damit immer aktuell.
 
@@ -86,12 +86,12 @@ Diesen Teil lassen die meisten Architektur-Beiträge weg – dabei ist er für j
 
 **Gemessen, nicht nur behauptet.** Die Frage „Wie gut ist dieses Modell?“ wird nicht länger auf ein künftiges Protokoll vertagt. In der Engine steckt ein Benchmarking-Harness, das auf dem Gerät im Studio läuft: Es hält einen Teil des Korpus zurück, auf dem das Modell nie trainiert, und meldet dann Held-out-Perplexität, Bits pro Token, Top-1- und Top-k-Genauigkeit bei der Next-Token-Vorhersage sowie den Generierungsdurchsatz – und kann zwei Checkpoints per A/B-Vergleich gegeneinander antreten lassen, sodass eine Anpassung *beweisen* muss, dass sie besser ist als die vorige. Jedes im Studio trainierte Modell erhält diese Bewertung, bevor es veröffentlicht werden kann.
 
-**Noch Hypothese.** Was dieses Harness noch nicht leistet, ist der *Vergleich* im großen Maßstab. Die vergleichenden Behauptungen – dass Evermind ein eingefrorenes Frontier-Modell bei der *Aktualität* schlägt, dass es interaktive Generierung mit einem Bruchteil des Speicherbedarfs aufrechterhält, dass WSLA-Destillation Verbesserungen ohne katastrophales Vergessen bringt – sind im Bericht als **falsifizierbare Hypothesen mit Messprotokoll** formuliert, nicht als Benchmark-Siege. Das Instrument existiert jetzt und ist offen; es im direkten Vergleich gegen eine eingefrorene Baseline laufen zu lassen, ist der nächste Meilenstein, und bis diese Zahlen vorliegen, nennen wir sie weiterhin Hypothesen. Der ehrliche Beitrag von heute sind die Formalisierung, die offene Implementierung und die Mittel, sie zu messen.
+**Noch Hypothese.** Was dieses Harness noch nicht leistet, ist der *Vergleich* im großen Maßstab. Die vergleichenden Behauptungen – dass BuilderForce Models ein eingefrorenes Frontier-Modell bei der *Aktualität* schlägt, dass es interaktive Generierung mit einem Bruchteil des Speicherbedarfs aufrechterhält, dass WSLA-Destillation Verbesserungen ohne katastrophales Vergessen bringt – sind im Bericht als **falsifizierbare Hypothesen mit Messprotokoll** formuliert, nicht als Benchmark-Siege. Das Instrument existiert jetzt und ist offen; es im direkten Vergleich gegen eine eingefrorene Baseline laufen zu lassen, ist der nächste Meilenstein, und bis diese Zahlen vorliegen, nennen wir sie weiterhin Hypothesen. Der ehrliche Beitrag von heute sind die Formalisierung, die offene Implementierung und die Mittel, sie zu messen.
 
 Wir halten das für den richtigen Weg, eine Forschungsbehauptung auszuliefern: präzise formulieren, offenlegen und leicht falsifizierbar machen.
 
 ---
 
-*Evermind basiert auf der offenen Paketfamilie `builderforce-memory` (Engine / Runtime / MCP). Der vollständige technische Bericht – mit jeder Gleichung samt Verweis auf ihre Quelldatei, den vollständigen Beweisen und dem Evaluationsprotokoll – ist auf Anfrage erhältlich.*
+*BuilderForce Models basiert auf der offenen Paketfamilie `builderforce-memory` (Engine / Runtime / MCP). Der vollständige technische Bericht – mit jeder Gleichung samt Verweis auf ihre Quelldatei, den vollständigen Beweisen und dem Evaluationsprotokoll – ist auf Anfrage erhältlich.*
 
-[Evermind entdecken →](/evermind) · [Die Kurzfassung lesen →](/blog/evermind-self-updating-model) · [Kostenlos loslegen →](/register)
+[BuilderForce Models entdecken →](/evermind) · [Die Kurzfassung lesen →](/blog/evermind-self-updating-model) · [Kostenlos loslegen →](/register)

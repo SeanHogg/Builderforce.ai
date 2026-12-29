@@ -33,7 +33,7 @@ Ask for a change on a build and the Brain can run real commands against it: `npm
 }
 ```
 
-All of it runs in your browser. Builderforce has its own in-browser runtime, [BuilderForce WebContainers](/blog/builderforce-webcontainers-open-source), which already powers the live preview. The Brain's commands run in that same runtime, against the same files, in the same tab. Nothing is sent to a build server and there is no machine to provision. Files a command changes, such as an updated `package.json` or a generated source file, are saved back to your project; installed packages and build output stay where they belong, out of your source.
+All of it runs in your browser. Builderforce has its own in-browser runtime, [BuilderForce Runtime](/blog/builderforce-webcontainers-open-source), which already powers the live preview. The Brain's commands run in that same runtime, against the same files, in the same tab. Nothing is sent to a build server and there is no machine to provision. Files a command changes, such as an updated `package.json` or a generated source file, are saved back to your project; installed packages and build output stay where they belong, out of your source.
 
 Because it runs in your own browser, it works before you have an account. Start a guest board, ask for an app, and the Brain proves its own work there too.
 
@@ -93,4 +93,4 @@ Open a board, describe the app you want, and watch the Brain prove its own work 
 
 ---
 
-**Related reading:** [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers is open source](/blog/builderforce-webcontainers-open-source) · [Meet Rovr](/blog/rovr-your-assistant-in-the-browser) · [Read, Prove, Build](/blog/read-prove-build-the-inner-loop)
+**Related reading:** [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime is open source](/blog/builderforce-webcontainers-open-source) · [Meet Rovr](/blog/rovr-your-assistant-in-the-browser) · [Read, Prove, Build](/blog/read-prove-build-the-inner-loop)

@@ -26,14 +26,14 @@ export const spawnPackProduct: PrepaidPackProduct = {
   grantKind: 'pack',
   paymentsUnavailableStatus: 400,
   wording: {
-    wrongKind: 'That payment was not for Spawn',
+    wrongKind: 'That payment was not for the Roblox builder',
     notYours: 'That payment belongs to a different account',
     packMissing: 'That credit pack does not exist',
     packGone: 'That credit pack no longer exists',
     notCovered: 'That payment did not cover the credit pack',
   },
-  productName: (pack) => `Spawn AI credits — ${pack.units.toLocaleString('en-US')}`,
-  memo: (pack) => `Spawn AI credits — ${formatUsdCents(pack.amountCents)} pack`,
+  productName: (pack) => `Roblox builder AI credits — ${pack.units.toLocaleString('en-US')}`,
+  memo: (pack) => `Roblox builder AI credits — ${formatUsdCents(pack.amountCents)} pack`,
   returnUrls: (_env, ctx) => {
     const back = spawnReturnUrl(ctx.appUrl, ctx.returnTo as SpawnReturn | undefined);
     return { successUrl: `${back}tokens={CHECKOUT_SESSION_ID}`, cancelUrl: `${back}tokens=cancelled` };

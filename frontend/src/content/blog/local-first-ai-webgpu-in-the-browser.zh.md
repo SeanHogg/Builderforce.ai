@@ -114,4 +114,4 @@ token 与每个 epoch 的进度事件以消息形式传回；训练好的检查�
 
 SitePoint 的指南是一张正确的地图。而 Builderforce 是一个早已走遍这片疆域的平台——并且还在继续前行，走进了端侧训练这片直到最近还被认为浏览器根本无法涉足的领域。
 
-*想看更深入的技术版本？请阅读[深入 Evermind 架构](/blog/inside-evermind-architecture)和 [WebGPU LoRA 微调详解](/blog/webgpu-lora-explained)。*
+*想看更深入的技术版本？请阅读[深入 BuilderForce Models 架构](/blog/inside-evermind-architecture)和 [WebGPU LoRA 微调详解](/blog/webgpu-lora-explained)。*

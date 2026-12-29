@@ -67,6 +67,6 @@ Hot Updates nehmen das Neuladen aus diesem Weg, und dass Ihre Stelle erhalten bl
 
 ---
 
-**Weiterlesen:** [Ihre App antwortet jetzt](/blog/your-app-talks-back) · [Führen Sie die App aus, die Ihr Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers ist Open Source](/blog/builderforce-webcontainers-open-source)
+**Weiterlesen:** [Ihre App antwortet jetzt](/blog/your-app-talks-back) · [Führen Sie die App aus, die Ihr Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime ist Open Source](/blog/builderforce-webcontainers-open-source)
 
 [Öffnen Sie einen Canvas](/create) und ändern Sie etwas, während er läuft.

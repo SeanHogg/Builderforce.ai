@@ -8,15 +8,15 @@ Voilà le manque : **ce à quoi vous parlez ne vous connaît pas, et ne peut pas
 
 ## Interrogez le cerveau qui vous connaît
 
-Synapse se connecte désormais à Builderforce comme l’extension VS Code : vous approuvez un code dans votre navigateur, et la clé reste dans le magasin d’identifiants de votre système. Les discussions de votre espace de travail arrivent avec : les mêmes conversations que sur le web et dans votre éditeur.
+BuilderForce Desktop se connecte désormais à Builderforce comme l’extension VS Code : vous approuvez un code dans votre navigateur, et la clé reste dans le magasin d’identifiants de votre système. Les discussions de votre espace de travail arrivent avec : les mêmes conversations que sur le web et dans votre éditeur.
 
 ```bf-figure
 {
   "kind": "flow",
   "title": "D’une question à un travail fait",
   "steps": [
-    { "label": "Demander", "note": "Écrivez au Brain depuis Synapse, dans n’importe quelle discussion de votre espace de travail.", "hue": "idea" },
-    { "label": "Se souvenir", "note": "Avant de répondre, votre Evermind privé se rappelle ce que vos propres outils ont appris sur la question — sur votre machine.", "hue": "make", "tag": "privé" },
+    { "label": "Demander", "note": "Écrivez au Brain depuis BuilderForce Desktop, dans n’importe quelle discussion de votre espace de travail.", "hue": "idea" },
+    { "label": "Se souvenir", "note": "Avant de répondre, votre modèle privé se rappelle ce que vos propres outils ont appris sur la question — sur votre machine.", "hue": "make", "tag": "privé" },
     { "label": "Assigner", "note": "Si c’est du travail, ajoutez un agent à la discussion et adressez-vous à lui avec @.", "hue": "run" },
     { "label": "Fait par l’agent", "note": "L’agent répond avec ses propres outils, en votre nom — jamais au-delà de ce que vous pourriez faire vous-même.", "hue": "run" }
   ],
@@ -24,7 +24,7 @@ Synapse se connecte désormais à Builderforce comme l’extension VS Code : vou
 }
 ```
 
-La réponse du Brain s’appuie sur votre propre mémoire. Les faits retenus par vos agents de code, les procédures apprises à Synapse, les conventions sur lesquelles vous les avez corrigés : tout cela est rappelé sur votre machine pour cette question, et seuls les quelques éléments utiles l’accompagnent.
+La réponse du Brain s’appuie sur votre propre mémoire. Les faits retenus par vos agents de code, les procédures apprises à BuilderForce Desktop, les conventions sur lesquelles vous les avez corrigés : tout cela est rappelé sur votre machine pour cette question, et seuls les quelques éléments utiles l’accompagnent.
 
 ## Confiez le travail à un agent
 
@@ -33,7 +33,7 @@ Chaque discussion a ses agents : ceux que votre espace de travail a embauchés, 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Synapse — Discussion",
+  "frame": "BuilderForce Desktop — Discussion",
   "ratio": 1.6,
   "regions": [
     { "label": "Vos discussions", "note": "Les mêmes conversations que sur le web et dans VS Code", "x": 3, "y": 8, "w": 24, "h": 86, "hue": "muted" },
@@ -49,7 +49,7 @@ L’agent s’exécute sur la plateforme avec ses propres outils, en votre nom e
 
 ## Regardez-le apprendre
 
-Synapse dessine votre Evermind sous la forme d’un cerveau, et le garde dans la barre latérale, bien en vue.
+BuilderForce Desktop dessine votre modèle sous la forme d’un cerveau, et le garde dans la barre latérale, bien en vue.
 
 ```bf-figure
 {
@@ -63,7 +63,7 @@ Synapse dessine votre Evermind sous la forme d’un cerveau, et le garde dans la
 }
 ```
 
-Ouvrez Evermind et le cerveau occupe la page : ce que le modèle a appris et ce qui attend, la perte d’entraînement de chaque adaptation, trente jours de démonstrations, de compétences, d’exécutions et d’apprentissage, et la liste de ce qu’il a assimilé en dernier — cliquez sur une région pour ne voir que ce qui y est arrivé.
+Ouvrez BuilderForce Models et le cerveau occupe la page : ce que le modèle a appris et ce qui attend, la perte d’entraînement de chaque adaptation, trente jours de démonstrations, de compétences, d’exécutions et d’apprentissage, et la liste de ce qu’il a assimilé en dernier — cliquez sur une région pour ne voir que ce qui y est arrivé.
 
 ## Sa place dans la méthode
 
@@ -77,12 +77,12 @@ La discussion est l’endroit où commence l’**Idée**, et elle commençait à
 
 ## Ce que vous pouvez faire dès aujourd’hui
 
-- **Vous connecter à Builderforce depuis Synapse** et travailler dans les mêmes discussions que sur le web et dans VS Code.
-- **Interroger le Brain** et obtenir des réponses fondées sur ce que votre Evermind privé a appris sur votre machine.
+- **Vous connecter à Builderforce depuis BuilderForce Desktop** et travailler dans les mêmes discussions que sur le web et dans VS Code.
+- **Interroger le Brain** et obtenir des réponses fondées sur ce que votre modèle privé a appris sur votre machine.
 - **Assigner des agents à une discussion et vous adresser à eux avec @** — ils font le travail avec leurs propres outils, en votre nom.
-- **Regarder votre Evermind apprendre** dans la barre latérale, et voir l’ensemble — régions, perte d’entraînement, trente jours d’activité — sur la page Evermind.
+- **Regarder votre modèle apprendre** dans la barre latérale, et voir l’ensemble — régions, perte d’entraînement, trente jours d’activité — sur la page BuilderForce Models.
 
-[Téléchargez Synapse](https://github.com/SeanHogg/builderforce-inference/releases/latest), ouvrez **Discussion** et connectez-vous avec votre navigateur.
+[Téléchargez BuilderForce Desktop](https://github.com/SeanHogg/builderforce-inference/releases/latest), ouvrez **Discussion** et connectez-vous avec votre navigateur.
 
 ---
 

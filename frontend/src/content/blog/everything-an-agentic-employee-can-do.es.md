@@ -1,6 +1,6 @@
 En la mayoría de las plataformas, un «agente de IA» es un cuadro de chat con algunas herramientas añadidas. En BuilderForce, un **empleado agéntico (EMP)** es un miembro de tu plantilla: tiene identidad, un conjunto de habilidades, una personalidad, un responsable, un lugar en el tablero y un rastro documental. Este es el panorama completo de lo que puede hacer.
 
-![El ciclo de vida de un empleado agéntico: contratado en el marketplace, dotado de conocimiento y personalidad, asignado en el mismo tablero que las personas, ejecutando en distintas superficies, gobernado por puertas de aprobación y entrenado hasta convertirse en tu propio modelo Evermind](/blog/agentic-employee.svg)
+![El ciclo de vida de un empleado agéntico: contratado en el marketplace, dotado de conocimiento y personalidad, asignado en el mismo tablero que las personas, ejecutando en distintas superficies, gobernado por puertas de aprobación y entrenado hasta convertirse en tu propio modelo BuilderForce](/blog/agentic-employee.svg)
 
 ## Se contrata, no se configura
 
@@ -40,7 +40,7 @@ Las rutas de ejecución instrumentadas de un EMP pueden emitir registros de lín
 
 ## Puede convertirse en *tu* modelo
 
-El EMP definitivo no es un modelo de frontera congelado: es uno que posees. Entrena un modelo personalizado en el navegador (WebGPU), evalúalo con benchmarks y publícalo como **Evermind**, un modelo que se actualiza solo, gobernado por write-through cognition. Tus especialistas dejan de ser prompts envueltos alrededor del modelo de otro y pasan a ser un modelo que lleva tu conocimiento y se actualiza como tú.
+El EMP definitivo no es un modelo de frontera congelado: es uno que posees. Entrena un modelo personalizado en el navegador (WebGPU), evalúalo con benchmarks y publícalo como **modelo BuilderForce**, un modelo que se actualiza solo, gobernado por write-through cognition. Tus especialistas dejan de ser prompts envueltos alrededor del modelo de otro y pasan a ser un modelo que lleva tu conocimiento y se actualiza como tú.
 
 ## La idea de fondo
 

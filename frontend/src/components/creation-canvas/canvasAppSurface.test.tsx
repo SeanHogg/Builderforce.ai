@@ -188,7 +188,7 @@ describe('the app surface', () => {
   it('offers a board with no account only the kinds that run in the browser', () => {
     renderSurface(<CanvasAppSurface nodes={[]} session={session([])} persistence="local" sessionTitle="" />);
     expect(screen.getByRole('button', { name: /Website/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Evermind/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /BuilderForce model/ })).toBeNull();
   });
 
   it('creates the app from a starter kit as soon as its card is clicked', async () => {

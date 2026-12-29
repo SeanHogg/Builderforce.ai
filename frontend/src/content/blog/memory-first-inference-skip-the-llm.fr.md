@@ -9,13 +9,13 @@ C’est ce que fait l’inférence mémoire d’abord.
 Avant que Brain n’effectue un appel à un modèle payant, il consulte d’abord la mémoire propre du projet :
 
 - **Un cache de questions-réponses à l’identique.** Lorsqu’une question a déjà reçu une réponse fiable, la réponse stockée est renvoyée directement : aucun appel de modèle, aucun jeton. Ces entrées vivent dans le niveau de faits du projet et sont délibérément tenues hors du contexte de récupération afin de ne jamais polluer l’ancrage.
-- **Une inférence optionnelle sur l’Evermind du projet.** Chaque projet peut exécuter son propre modèle auto-actualisé — l’Evermind — et répondre directement à partir de celui-ci lorsqu’il est sûr de lui. C’est le SSM qui exécute lui-même la génération ; le modèle de pointe n’est jamais facturé.
+- **Une inférence optionnelle sur le modèle du projet.** Chaque projet peut exécuter son propre modèle auto-actualisé — le modèle BuilderForce — et répondre directement à partir de celui-ci lorsqu’il est sûr de lui. C’est le SSM qui exécute lui-même la génération ; le modèle de pointe n’est jamais facturé.
 
 En cas de réponse fiable, le LLM est **entièrement court-circuité**. Toute la décision est centralisée dans un seul résolveur : toutes les surfaces — le Brain web et le Brain VS Code aujourd’hui — se comportent donc de façon identique au lieu que chacune réimplémente à sa façon « dois-je éviter le modèle ? ».
 
 ## Une leçon enseignée une fois répond partout
 
-Un projet n’est pas toujours un seul modèle. Un projet peut regrouper plusieurs versions sous lui, chacune avec sa propre tête Evermind. L’apprentissage **se diffuse** donc : lorsqu’un tour produit quelque chose qui mérite d’être retenu, il est transmis à *chaque* Evermind du projet — le sien et ceux de ses versions — par un seul chemin partagé. Enseignez quelque chose à la main-d’œuvre à un endroit, et c’est disponible partout.
+Un projet n’est pas toujours un seul modèle. Un projet peut regrouper plusieurs versions sous lui, chacune avec sa propre tête de modèle BuilderForce. L’apprentissage **se diffuse** donc : lorsqu’un tour produit quelque chose qui mérite d’être retenu, il est transmis à *chaque* modèle du projet — le sien et ceux de ses versions — par un seul chemin partagé. Enseignez quelque chose à la main-d’œuvre à un endroit, et c’est disponible partout.
 
 L’inférence reste à choix unique par conception — une exécution donnée s’effectue sur un seul modèle — mais l’*apprentissage* est délibérément diffusé, car le savoir est peu coûteux à copier et coûteux à redériver.
 
@@ -29,4 +29,4 @@ Associée au [cache de réponses sémantique](/blog/semantic-response-cache), qu
 
 Posséder son intelligence ne tient pas seulement à la confidentialité et à la portabilité : c’est aussi une question d’économie. Un modèle de pointe figé vous facture plein tarif la dix millième fois qu’il répond à votre question la plus courante. Un projet qui se souvient ne vous facture rien. L’inférence mémoire d’abord est la façon dont un modèle auto-actualisé transforme « nous avons déjà répondu à cela » d’une frustration en une économie chiffrée.
 
-[Visitez la plateforme →](/product) · [Découvrez Evermind, le modèle auto-actualisé →](/blog/evermind-self-updating-model) · [Commencez gratuitement →](/register)
+[Visitez la plateforme →](/product) · [Découvrez BuilderForce Models, le modèle auto-actualisé →](/blog/evermind-self-updating-model) · [Commencez gratuitement →](/register)

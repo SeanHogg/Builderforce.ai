@@ -103,7 +103,7 @@ export async function seedProjectEvermind(
 
   await putProjectEvermindVersion(store, tenantId, projectId, 1, params.modelBlob, params.tokenizer);
 
-  const name = params.name?.trim() || 'Project Evermind';
+  const name = params.name?.trim() || 'Project model';
   // Advance an existing version-0 row to 1; if none exists, insert. The insert's
   // onConflictDoNothing covers a concurrent seeder that won the race (its bytes
   // are identical-shaped base weights, so either winner is correct).
@@ -197,10 +197,10 @@ export function generateDefaultEvermindBase(): { modelBlob: ArrayBuffer; tokeniz
   tok.train(DEFAULT_EVERMIND_CORPUS);
   const lm = new EvermindLM({ vocabSize: tok.vocabSize });
   const pkg = EvermindModelPackage.fromLM(lm, {
-    name: 'Project Evermind (starter)',
+    name: 'Project model (starter)',
     version: '1',
     card: {
-      description: 'Default starter Evermind — a small self-learning base that adapts to this project as its agents run.',
+      description: 'Default starter BuilderForce model — a small self-learning base that adapts to this project as its agents run.',
       trainingSummary: 'Randomly initialised EvermindLM with a byte-BPE tokenizer; learns from project runs.',
       license: 'proprietary',
       tags: ['evermind', 'starter', 'project'],

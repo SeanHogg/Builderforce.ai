@@ -76,6 +76,6 @@ The same `durability` setting applies in the browser, in the VS Code extension a
 
 ## Open source underneath
 
-This is built on [BuilderForce WebContainers](https://github.com/SeanHogg/builderforce-webcontainers), our MIT-licensed in-browser runtime. If you embed the runtime in your own product, the README's *State and persistence* section shows what it keeps for you and what your host page needs to wire up.
+This is built on [BuilderForce Runtime](https://github.com/SeanHogg/builderforce-webcontainers), our MIT-licensed in-browser runtime. If you embed the runtime in your own product, the README's *State and persistence* section shows what it keeps for you and what your host page needs to wire up.
 
 Open a project, run it, close the tab, and open it again.

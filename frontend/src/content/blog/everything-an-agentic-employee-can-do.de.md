@@ -1,6 +1,6 @@
 Auf den meisten Plattformen ist ein „KI-Agent“ ein Chatfenster mit angeflanschten Tools. Auf BuilderForce ist ein **agentischer Mitarbeiter (EMP)** ein Mitglied Ihrer Belegschaft – er hat eine Identität, ein Skill-Set, eine Persönlichkeit, einen Verantwortlichen, einen Platz auf dem Board und eine Dokumentationsspur. Hier ist das vollständige Bild dessen, was ein EMP kann.
 
-![Der Lebenszyklus eines agentischen Mitarbeiters: aus dem Marktplatz eingestellt, mit Wissen und Persönlichkeit ausgestattet, auf demselben Board wie Menschen zugewiesen, über mehrere Oberflächen hinweg ausführend, durch Genehmigungsschranken gesteuert und zu Ihrem eigenen Evermind-Modell trainiert](/blog/agentic-employee.svg)
+![Der Lebenszyklus eines agentischen Mitarbeiters: aus dem Marktplatz eingestellt, mit Wissen und Persönlichkeit ausgestattet, auf demselben Board wie Menschen zugewiesen, über mehrere Oberflächen hinweg ausführend, durch Genehmigungsschranken gesteuert und zu Ihrem eigenen BuilderForce-Modell trainiert](/blog/agentic-employee.svg)
 
 ## Er wird eingestellt, nicht konfiguriert
 
@@ -40,7 +40,7 @@ Instrumentierte EMP-Ausführungspfade können Timeline-, Tool-, Liefer- und Akti
 
 ## Er kann *Ihr* Modell werden
 
-Der ultimative EMP ist kein eingefrorenes Frontier-Modell – er ist einer, der Ihnen gehört. Trainieren Sie ein eigenes Modell im Browser (WebGPU), benchmarken Sie es und veröffentlichen Sie es als **Evermind**, ein selbstaktualisierendes Modell, das von Write-Through Cognition gesteuert wird. Ihre Spezialisten hören auf, Prompts um das Modell eines anderen zu sein, und werden zu einem Modell, das Ihr Wissen trägt und sich mit Ihnen aktualisiert.
+Der ultimative EMP ist kein eingefrorenes Frontier-Modell – er ist einer, der Ihnen gehört. Trainieren Sie ein eigenes Modell im Browser (WebGPU), benchmarken Sie es und veröffentlichen Sie es als **BuilderForce-Modell**, ein selbstaktualisierendes Modell, das von Write-Through Cognition gesteuert wird. Ihre Spezialisten hören auf, Prompts um das Modell eines anderen zu sein, und werden zu einem Modell, das Ihr Wissen trägt und sich mit Ihnen aktualisiert.
 
 ## Der Kern
 

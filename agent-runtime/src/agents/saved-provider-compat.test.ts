@@ -31,7 +31,7 @@ describe("normalizeSavedProvider", () => {
     expect(result.refusal.providerId).toBe("local-gguf");
     expect(result.refusal.message).toBe(legacyLlamaMigrationMessage("local-gguf"));
     expect(result.refusal.message).toContain("bfi");
-    expect(result.refusal.message).toContain("Synapse");
+    expect(result.refusal.message).toContain("BuilderForce Desktop");
   });
 
   it("regression: a /v1-suffixed Ollama base URL is trimmed so the client does not append a second /v1", () => {

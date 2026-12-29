@@ -34,7 +34,7 @@ Un único bucle ReAct (pensar → actuar → observar) es el punto de partida. B
 
 ## Capa 3 — Memoria
 
-El stack de referencia suele obtener la memoria de trabajo y la episódica de un framework. Builderforce.ai incluye **las cuatro** —de trabajo, episódica, semántica y procedimental— y todas son *nativas en SSM*: el conocimiento se escribe directamente en un modelo (Evermind) mediante destilación en línea, en lugar de limitarse a añadirse a un almacén, con un almacén persistente de hechos entre sesiones por debajo.
+El stack de referencia suele obtener la memoria de trabajo y la episódica de un framework. Builderforce.ai incluye **las cuatro** —de trabajo, episódica, semántica y procedimental— y todas son *nativas en SSM*: el conocimiento se escribe directamente en un modelo BuilderForce mediante destilación en línea, en lugar de limitarse a añadirse a un almacén, con un almacén persistente de hechos entre sesiones por debajo.
 
 **Veredicto: la supera.** Memoria que *aprende*, no memoria que solo *registra*.
 
@@ -89,4 +89,4 @@ Entender el stack completo no significa ensamblar siete proveedores y rezar para
 
 Esa es la diferencia entre un stack que dibujas y un stack que pones en producción.
 
-> ¿Quieres profundizar? Descubre el modelo [Evermind](/evermind) que hay detrás de la capa de memoria, o [empieza a construir gratis](/register).
+> ¿Quieres profundizar? Descubre el modelo [BuilderForce Models](/evermind) que hay detrás de la capa de memoria, o [empieza a construir gratis](/register).

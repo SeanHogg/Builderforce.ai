@@ -89,6 +89,6 @@ Each gap above was a place where that trip broke. Either the app did something y
 
 ---
 
-**Related reading:** [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers is open source](/blog/builderforce-webcontainers-open-source)
+**Related reading:** [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime is open source](/blog/builderforce-webcontainers-open-source)
 
 [Open a canvas](/create) and build something that needs to stay connected.

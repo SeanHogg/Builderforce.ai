@@ -80,7 +80,7 @@ describe("projectTypeText", () => {
         expect(bundle[key], `${name || "base"} bundle: ${key}`).toBeTruthy();
       }
       for (const stale of [
-        "Grow a new Evermind model that learns from your project.",
+        "Grow a new BuilderForce model that learns from your project.",
         "Pick a local or your own model, then fine-tune it in the Finetune studio.",
         "Fine-tune in the studio",
         "Training your private model…",

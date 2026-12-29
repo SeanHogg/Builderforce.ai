@@ -70,7 +70,7 @@ describe("model resolution with BuilderForce unreachable", () => {
       const pending = state.resolveEffectiveModelChoice({} as never);
       await vi.advanceTimersByTimeAsync(3_100);
       await expect(pending).resolves.toEqual({});
-      expect(mocks.log).toHaveBeenCalledWith(expect.stringContaining("project Evermind head did not answer within 3000 ms"));
+      expect(mocks.log).toHaveBeenCalledWith(expect.stringContaining("project model head did not answer within 3000 ms"));
     } finally {
       vi.useRealTimers();
     }

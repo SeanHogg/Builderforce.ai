@@ -1,24 +1,24 @@
 ---
-title: "Inside Evermind: The Architecture of a Self-Updating Model"
+title: "Inside BuilderForce Models: The Architecture of a Self-Updating Model"
 date: 2026-06-28
-description: A technical deep-dive into Evermind — the selective state-space cortex, the write-through knowledge memory with its single-incumbent invariant, and the trainable limbic layer. The math, the proofs, and an honest account of what is measured versus what is hypothesized.
+description: A technical deep-dive into BuilderForce Models — the selective state-space cortex, the write-through knowledge memory with its single-incumbent invariant, and the trainable limbic layer. The math, the proofs, and an honest account of what is measured versus what is hypothesized.
 tags: [evermind, ssm, mamba, write-through-cognition, architecture, webgpu, research]
 author: Sean Hogg
 ---
 
-# Inside Evermind: The Architecture of a Self-Updating Model
+# Inside BuilderForce Models: The Architecture of a Self-Updating Model
 
-We published the short version of [why Evermind exists](/blog/evermind-self-updating-model): frozen models go stale the moment they ship, and bolting a RAG store on the side just moves the staleness somewhere else. This is the long version — the actual architecture, the equations behind it, and a deliberately honest account of what we have *proven*, what we have *built*, and what is still a *hypothesis*.
+We published the short version of [why BuilderForce Models exists](/blog/evermind-self-updating-model): frozen models go stale the moment they ship, and bolting a RAG store on the side just moves the staleness somewhere else. This is the long version — the actual architecture, the equations behind it, and a deliberately honest account of what we have *proven*, what we have *built*, and what is still a *hypothesis*.
 
 It accompanies a full technical report written for peer review. If you want the dissertation-grade treatment with every equation cited to its source file, that document is the place to go. This post is the guided tour.
 
 ## The thesis, stated precisely
 
-Evermind treats **currency**, not scale, as the primary design axis. The bet is not "a small model can out-parameter a big one" — it can't, and we don't claim it does. The bet is that an architecture whose *knowledge is always current by construction*, that *owns its own generation*, and that *fits inside the runtime where the work happens* wins on the axes a frozen frontier model structurally gives up.
+BuilderForce Models treats **currency**, not scale, as the primary design axis. The bet is not "a small model can out-parameter a big one" — it can't, and we don't claim it does. The bet is that an architecture whose *knowledge is always current by construction*, that *owns its own generation*, and that *fits inside the runtime where the work happens* wins on the axes a frozen frontier model structurally gives up.
 
-Evermind is the model itself — not memory bolted onto someone else's LLM. It is three cooperating layers that mirror a coarse neuro-functional decomposition.
+BuilderForce Models is the model itself — not memory bolted onto someone else's LLM. It is three cooperating layers that mirror a coarse neuro-functional decomposition.
 
-![Evermind's three-layer architecture: a selective state-space cortex, a write-through hippocampus, and a trainable limbic layer, fronted by an inference router with an optional frontier bridge](/blog/evermind-architecture-full.svg)
+![BuilderForce Models' three-layer architecture: a selective state-space cortex, a write-through hippocampus, and a trainable limbic layer, fronted by an inference router with an optional frontier bridge](/blog/evermind-architecture-full.svg)
 
 - **Cortex** — a shared-expert hybrid state-space model that generates language in linear time *and* can take a gradient step on the device that serves it.
 - **Hippocampus** — a write-through knowledge memory that *replaces* beliefs on write instead of appending them.
@@ -70,7 +70,7 @@ Every candidate fact flows through one pipeline: **canonicalize** to a stable su
 - **supersede** — conflicts, and the evidence backs the new claim; *replace* the incumbent.
 - **reject** — conflicts, evidence doesn't back it; keep the incumbent.
 
-The store is a partial map from key to *one* content. There is no append. That gives a property we can state as a theorem and prove: **at every step, the store holds at most one content per key, and a superseded fact is gone — not merely outranked.** An append-only RAG store can resurface a stale fact at retrieval time; Evermind structurally cannot, because the stale content no longer exists. By construction, the contradiction rate is zero.
+The store is a partial map from key to *one* content. There is no append. That gives a property we can state as a theorem and prove: **at every step, the store holds at most one content per key, and a superseded fact is gone — not merely outranked.** An append-only RAG store can resurface a stale fact at retrieval time; BuilderForce Models structurally cannot, because the stale content no longer exists. By construction, the contradiction rate is zero.
 
 Recall is served through a **version-token cache**: the cache key embeds a global version counter, and any `supersede`/`augment` increments it. One increment invalidates *every* cached recall in `O(1)` — no per-entry sweep. Reads are therefore always current.
 
@@ -96,12 +96,12 @@ This is the part most architecture posts skip, and the part that matters most fo
 
 **Measured, not just asserted.** The "how good is this model?" question is no longer left to a future protocol. A benchmarking harness ships in the engine and runs on-device in the Studio: it holds out a slice of the corpus the model never trains on, then reports held-out perplexity, bits-per-token, top-1 and top-k next-token accuracy, and generation throughput — and can A/B two checkpoints so an adaptation has to *prove* it improved on the last one. Every model trained in the Studio gets that scorecard before it can be published.
 
-**Still a hypothesis.** What that harness doesn't yet do is run the *comparison* at scale. The comparative claims — that Evermind beats a frozen frontier model on *currency*, that it sustains interactive generation at a fraction of the memory footprint, that WSLA distillation improves without catastrophic forgetting — are stated in the report as **falsifiable hypotheses with a measurement protocol**, not as benchmark wins. The instrument now exists and is open; running it head-to-head against a frozen baseline is the next milestone, and until those numbers are in we keep calling them hypotheses. The honest contribution today is the formalization, the open implementation, and the means to measure it.
+**Still a hypothesis.** What that harness doesn't yet do is run the *comparison* at scale. The comparative claims — that model beats a frozen frontier model on *currency*, that it sustains interactive generation at a fraction of the memory footprint, that WSLA distillation improves without catastrophic forgetting — are stated in the report as **falsifiable hypotheses with a measurement protocol**, not as benchmark wins. The instrument now exists and is open; running it head-to-head against a frozen baseline is the next milestone, and until those numbers are in we keep calling them hypotheses. The honest contribution today is the formalization, the open implementation, and the means to measure it.
 
 We think that is the right way to ship a research claim: make it precise, make it open, and make it easy to falsify.
 
 ---
 
-*Evermind is built on the open `builderforce-memory` package family (engine / runtime / MCP). The full technical report — with every equation cited to its source file, the proofs in full, and the evaluation protocol — is available on request.*
+*BuilderForce Models is built on the open `builderforce-memory` package family (engine / runtime / MCP). The full technical report — with every equation cited to its source file, the proofs in full, and the evaluation protocol — is available on request.*
 
-[Explore Evermind →](/evermind) · [Read the short version →](/blog/evermind-self-updating-model) · [Start building for free →](/register)
+[Explore BuilderForce Models →](/evermind) · [Read the short version →](/blog/evermind-self-updating-model) · [Start building for free →](/register)

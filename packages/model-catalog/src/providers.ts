@@ -87,12 +87,12 @@ export const LLM_PROVIDER_INFO: readonly LlmProviderInfo[] = [
     id: 'freetoken', label: 'FreeToken', credential: 'local_runtime', keyPlaceholder: '', subscription: null,
     localRuntime: { defaultBaseUrl: 'http://127.0.0.1:1919' },
   },
-  // Synapse's own engine, `bfi serve` — the id is local-inference's `bfi-serve` runtime, and the
+  // BuilderForce Desktop's own engine, `bfi serve` — the id is local-inference's `bfi-serve` runtime, and the
   // label its product name. It binds 11434 (Ollama-compatible) by default, moving to the next free
   // port when that one is taken; it serves the tenant's own GGUF models from the machine store,
   // so there is no conventional example model.
   {
-    id: 'bfi-serve', label: 'Synapse', credential: 'local_runtime', keyPlaceholder: '', subscription: null,
+    id: 'bfi-serve', label: 'BuilderForce Desktop', credential: 'local_runtime', keyPlaceholder: '', subscription: null,
     localRuntime: { defaultBaseUrl: 'http://127.0.0.1:11434' },
   },
 ];

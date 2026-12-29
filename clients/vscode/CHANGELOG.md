@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.356]
+
+- New product names. Synapse is now **BuilderForce Desktop**, Evermind is now **BuilderForce Models** (its facts and recall are **BuilderForce Memory**), and BuilderForce WebContainers is now **BuilderForce Runtime**. Roblox games are a project type in BuilderForce Desktop. Commands, settings, saved models and package names are unchanged.
+
 ## [2026.11.355]
 
 - Updated the bundled local engine to BFI 2026.12.29. Existing Qwen3 r3 and Bonsai r4 search indexes remain compatible on the same host.

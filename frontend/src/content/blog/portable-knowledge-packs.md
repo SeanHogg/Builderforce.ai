@@ -23,7 +23,7 @@ The unit is the portable knowledge pack — a `.bfpack` on disk. It carries the 
   "steps": [
     { "label": "Review a folder", "note": "The review builds a graph of systems, facts and relations, with judgement recorded.", "hue": "make" },
     { "label": "Create the pack", "note": "One command turns the reviewed graph into a portable .bfpack, provenance included.", "hue": "run" },
-    { "label": "Any agent retrieves", "note": "The single PackRegistry → retrieval seam serves chat, Synapse, web and the Canvas Evermind turn.", "hue": "measure" }
+    { "label": "Any agent retrieves", "note": "The single PackRegistry → retrieval seam serves chat, BuilderForce Desktop, web and the Canvas model turn.", "hue": "measure" }
   ],
   "caption": "One review, one pack, every consumer — no second retrieval path."
 }
@@ -31,9 +31,9 @@ The unit is the portable knowledge pack — a `.bfpack` on disk. It carries the 
 
 ## One seam, every consumer
 
-There is exactly one way to retrieve from a pack: the `PackRegistry` → `PackRetrievalPort` seam. VS Code chat, the context pack, Synapse, web `knowledge.ask`, and the Canvas Evermind turn all go through it. A new consumer adds a registry implementation — never a second merge or a second retrieval path — so "which knowledge did the model see" always has one answer.
+There is exactly one way to retrieve from a pack: the `PackRegistry` → `PackRetrievalPort` seam. VS Code chat, the context pack, BuilderForce Desktop, web `knowledge.ask`, and the Canvas model turn all go through it. A new consumer adds a registry implementation — never a second merge or a second retrieval path — so "which knowledge did the model see" always has one answer.
 
-Upload a pack to a project and it becomes a knowledge root there: its facts join the project's and seed its Evermind, and removing it removes only what it brought.
+Upload a pack to a project and it becomes a knowledge root there: its facts join the project's and seed its model, and removing it removes only what it brought.
 
 ## Why it matters
 
@@ -47,4 +47,4 @@ This is **Make** compounding into **Measure**: the review is the investment, the
 
 ## What you can do with it today
 
-Review a folder, create a pack, and watch the same reviewed knowledge answer in chat, Synapse and the Canvas. Upload a pack to a project and see its facts join the project's Evermind.
+Review a folder, create a pack, and watch the same reviewed knowledge answer in chat, BuilderForce Desktop and the Canvas. Upload a pack to a project and see its facts join the project's model.

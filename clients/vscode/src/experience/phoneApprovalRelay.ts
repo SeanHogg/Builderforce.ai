@@ -3,7 +3,7 @@
  *
  * `open` files a self-owned `synapse.step` approval on `/api/approvals` (the owner's
  * phone gets it), `answer` polls it every 3 s until it is decided, and `close` resolves
- * it from this side with the note "Answered in Synapse" when the person answered in the
+ * it from this side with the note "Answered in BuilderForce Desktop" when the person answered in the
  * editor first (or the wait ran out). The runner races `answer` against the in-window
  * prompt; the first answer wins.
  *
@@ -13,7 +13,7 @@
  */
 
 export const POLL_MS = 3000;
-export const CLOSE_NOTE = "Answered in Synapse";
+export const CLOSE_NOTE = "Answered in BuilderForce Desktop";
 
 /** What the relay needs of the approvals client. */
 export interface ApprovalsHttp {

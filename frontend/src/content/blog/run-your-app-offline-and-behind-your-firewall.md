@@ -1,7 +1,7 @@
 ---
 title: Run your app offline, behind your firewall, and from your phone
 date: 2026-11-30
-description: BuilderForce WebContainers now reloads a preview with no network, serves its packages from your own infrastructure, lints and type-checks components before they run, and launches a local project from one manifest, including on your phone over the same network.
+description: BuilderForce Runtime now reloads a preview with no network, serves its packages from your own infrastructure, lints and type-checks components before they run, and launches a local project from one manifest, including on your phone over the same network.
 tags: [webcontainers, open-source, runtime, browser, preview, developer-tools, idea-to-real, product]
 author: Sean Hogg
 ---
@@ -12,7 +12,7 @@ An in-browser runtime has always had a quiet dependency: the public internet. Ev
 
 This release removes the footnote. It also moves more problems in front of the preview instead of behind it, and it lets you start a project from a folder on your own machine with one file of settings.
 
-If you have not met the runtime, start with [BuilderForce WebContainers is open source](/blog/builderforce-webcontainers-open-source). What follows assumes you are building with Builderforce, or embedding the runtime in your own product.
+If you have not met the runtime, start with [BuilderForce Runtime is open source](/blog/builderforce-webcontainers-open-source). What follows assumes you are building with Builderforce, or embedding the runtime in your own product.
 
 ## Reload with the network off
 

@@ -72,6 +72,6 @@ This scaffolds a React and Node app with a coordinator, a developer and a tester
 
 ## Open source, underneath
 
-The tool port, the allowlist checks and the agent contract ship in **BuilderForce WebContainers 2026.11.24**, the MIT-licensed runtime behind Run and the canvas preview. If you embed it in your own product, your agents get the same environment and the same refusals.
+The tool port, the allowlist checks and the agent contract ship in **BuilderForce Runtime 2026.11.24**, the MIT-licensed runtime behind Run and the canvas preview. If you embed it in your own product, your agents get the same environment and the same refusals.
 
 Next: [your agents join the Room](/blog/your-agents-join-the-room), where you can watch each one work and step in.

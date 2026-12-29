@@ -109,7 +109,7 @@ export async function registerArtifact(deps: RegisterArtifactDeps, input: Regist
       const model = live
         ? await deps.models.update(input.tenantId, live.id, { ...fields, ...prompt })
         : await deps.models.create(input.tenantId, input.createdBy ?? null, {
-            name: input.name?.trim() || 'Project Evermind',
+            name: input.name?.trim() || 'Project model',
             ...fields,
             ...prompt,
             visibility: input.visibility ?? 'tenant',

@@ -174,7 +174,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
     });
     if (!result.ok) {
       switch (result.code) {
-        case 'model_not_found': return c.json({ error: 'Published Evermind model not found' }, 404);
+        case 'model_not_found': return c.json({ error: 'Published BuilderForce model not found' }, 404);
         case 'target_required': return c.json({ error: 'A tenant-owned targetSlug or targetEvermindRef is required' }, 400);
         case 'target_not_found': return c.json({ error: 'Rollback target artifact not found' }, 404);
         case 'rollback_failed': throw new InternalError('Model rollback failed');
@@ -239,7 +239,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
       const gen = await evermindGenerate(c.env.UPLOADS, ref, messages, genOpts);
       return c.json(buildEvermindCompletion(gen, tm.baseModel));
     } catch (err) {
-      return c.json({ error: 'Evermind generation failed', detail: errorMessageOf(err) }, 502);
+      return c.json({ error: 'BuilderForce model generation failed', detail: errorMessageOf(err) }, 502);
     }
   });
 
@@ -270,7 +270,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
       });
       return c.json({ model: tm.baseModel, ...media });
     } catch (err) {
-      return c.json({ error: 'Evermind media generation failed', detail: errorMessageOf(err) }, 502);
+      return c.json({ error: 'BuilderForce model media generation failed', detail: errorMessageOf(err) }, 502);
     }
   });
 

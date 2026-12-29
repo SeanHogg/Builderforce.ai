@@ -42,7 +42,7 @@ export function modelChoiceLabels(): ModelChoiceLabels {
     // A hosted runtime reached from this machine (Kimi Code): the row's tooltip says the call uses the person's own
     // account and the model does not run here. Renamed `{provider}` -> `{vendor}` like `byoDetail`.
     hostedTip: t("Sent to {provider} with your own account from this machine. The model does not run here.").replace("{provider}", "{vendor}"),
-    evermindLabel: t("Project Evermind"),
-    evermindDetail: t("Your project's own learned Evermind model."),
+    evermindLabel: t("Project model"),
+    evermindDetail: t("Your project's own learned BuilderForce model."),
   };
 }

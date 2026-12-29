@@ -18,13 +18,13 @@ Diese Unterscheidung ist wichtig. Kreativität beginnt mit Absicht. Struktur sol
 
 ## Alles wird zu einem Live-Objekt
 
-Auf der Canvas ist ein Workflow nicht der Screenshot eines Workflows. Es ist der gespeicherte Workflow mit seinen Ausführungssteuerungen und kanonischen Einstellungen. Ein Website-Objekt ist ein lebendiger WYSIWYG-Prototyp. Ein Dataset kann importierte Daten profilieren und einen Chart oder ein Dashboard speisen. Ein Agent öffnet dieselben Einstellungen, die auch die Workforce Registry verwendet. Ein Evermind-Objekt kann sich zur Pipeline für Daten, Lehre, Tuning, Evaluation und Paketierung eines Modells aufklappen.
+Auf der Canvas ist ein Workflow nicht der Screenshot eines Workflows. Es ist der gespeicherte Workflow mit seinen Ausführungssteuerungen und kanonischen Einstellungen. Ein Website-Objekt ist ein lebendiger WYSIWYG-Prototyp. Ein Dataset kann importierte Daten profilieren und einen Chart oder ein Dashboard speisen. Ein Agent öffnet dieselben Einstellungen, die auch die Workforce Registry verwendet. Ein BuilderForce-Modellobjekt kann sich zur Pipeline für Daten, Lehre, Tuning, Evaluation und Paketierung eines Modells aufklappen.
 
 Weitere Objekte sind Chat, Projekt, Aufgabe, Roadmap, Slides, Voice, Code, Browser-Vorschau, Mitarbeiter, Bericht, Notiz, Zeichnung und wiederverwendbarer Frame.
 
 Verbindungen haben Bedeutung. Ein Objekt kann einem anderen Daten liefern, es steuern, es als Beleg zitieren, es präsentieren oder dessen ausgelieferte Ausgabe empfangen. Räumliche Nähe allein impliziert nie eine Ausführung.
 
-![Anatomie einer Creation Session: Ein berechtigungsgesteuertes Dataset und optionaler Projektkontext speisen lebendige Workflow-, Website-Prototyp-, Evermind- und Agent-Objekte; Brains Schlussfolgern im jeweiligen Scope erzeugt einen prüfbaren Änderungssatz, der zu einer gesteuerten Aufgabe wird und Status und Ausgabe an die Session zurückgibt](/blog/creation-canvas-session-anatomy.svg)
+![Anatomie einer Creation Session: Ein berechtigungsgesteuertes Dataset und optionaler Projektkontext speisen lebendige Workflow-, Website-Prototyp-, BuilderForce-Modell- und Agent-Objekte; Brains Schlussfolgern im jeweiligen Scope erzeugt einen prüfbaren Änderungssatz, der zu einer gesteuerten Aufgabe wird und Status und Ausgabe an die Session zurückgibt](/blog/creation-canvas-session-anatomy.svg)
 
 ## Brain kann über die Arbeit hinweg schlussfolgern
 

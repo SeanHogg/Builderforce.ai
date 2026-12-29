@@ -20,13 +20,13 @@ Cette distinction compte. La créativité commence par une intention. La structu
 
 ## Tout devient un objet vivant
 
-Sur le canevas, un flux de travail n’est pas une capture d’écran d’un flux de travail. C’est le flux de travail enregistré, avec ses commandes d’exécution et ses réglages canoniques. Un objet Site web est un prototype WYSIWYG vivant. Un jeu de données peut profiler des données importées et alimenter un graphique ou un tableau de bord. Un agent ouvre les mêmes réglages que ceux du registre de la main-d’œuvre. Un objet Evermind peut se déployer en pipeline de données, d’enseignement, d’affinage, d’évaluation et de conditionnement pour un modèle.
+Sur le canevas, un flux de travail n’est pas une capture d’écran d’un flux de travail. C’est le flux de travail enregistré, avec ses commandes d’exécution et ses réglages canoniques. Un objet Site web est un prototype WYSIWYG vivant. Un jeu de données peut profiler des données importées et alimenter un graphique ou un tableau de bord. Un agent ouvre les mêmes réglages que ceux du registre de la main-d’œuvre. Un objet de modèle BuilderForce peut se déployer en pipeline de données, d’enseignement, d’affinage, d’évaluation et de conditionnement pour un modèle.
 
 Parmi les autres objets : Chat, Projet, Tâche, Feuille de route, Diapositives, Voix, Code, Aperçu navigateur, Membre du personnel, Rapport, Note, Dessin et Cadre réutilisable.
 
 Les connexions ont un sens. Un objet peut fournir des données à un autre, le contrôler, le citer comme preuve, le présenter ou recevoir sa sortie livrée. La simple proximité spatiale n’implique jamais l’exécution.
 
-![Anatomie d’une session de création : un jeu de données soumis à permissions et un contexte de projet facultatif alimentent des objets vivants (flux de travail, prototype de site web, Evermind, agent) ; le raisonnement délimité de Brain produit un ensemble de modifications relisible qui devient une tâche gouvernée et renvoie statut et sortie à la session](/blog/creation-canvas-session-anatomy.svg)
+![Anatomie d’une session de création : un jeu de données soumis à permissions et un contexte de projet facultatif alimentent des objets vivants (flux de travail, prototype de site web, modèle BuilderForce, agent) ; le raisonnement délimité de Brain produit un ensemble de modifications relisible qui devient une tâche gouvernée et renvoie statut et sortie à la session](/blog/creation-canvas-session-anatomy.svg)
 
 ## Brain peut raisonner sur l’ensemble du travail
 

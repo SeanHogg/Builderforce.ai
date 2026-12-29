@@ -48,7 +48,7 @@ Seule une partie des économies peut être mesurée. Nous affichons les deux typ
       "title": "Estimé (signalé par ≈)",
       "hue": "idea",
       "items": [
-        "Répondu par Evermind. Aucun modèle payant n'a produit cette réponse, nous comptons donc la question et la réponse à environ quatre caractères par token.",
+        "Réponse du modèle du projet. Aucun modèle payant n'a produit cette réponse, nous comptons donc la question et la réponse à environ quatre caractères par token.",
         "Contexte allégé. La compaction a tenu les anciens tours à l'écart de chaque appel.",
         "Souvenirs ajoutés. Le côté coût : ce que les souvenirs rappelés ont ajouté à chaque prompt. C'est déduit de l'estimation."
       ]
@@ -78,7 +78,7 @@ Le panneau `/` de la zone de saisie est le même sur chaque surface : le Brain s
 }
 ```
 
-**Statut** affiche maintenant les dépenses et économies d'IA de votre espace de travail sur les 30 derniers jours, à côté du forfait et de ses compteurs. Il indique aussi clairement quand toutes les limites sont levées parce que vous êtes opérateur superadmin, au lieu d'afficher « Free » à côté d'une colonne d'« Illimité ». L'Evermind du projet apparaît sous la forme des deux faits distincts qu'il recouvre réellement : s'il **apprend** des chats de ce projet, et s'il est autorisé à **répondre** à la place d'un modèle payant.
+**Statut** affiche maintenant les dépenses et économies d'IA de votre espace de travail sur les 30 derniers jours, à côté du forfait et de ses compteurs. Il indique aussi clairement quand toutes les limites sont levées parce que vous êtes opérateur superadmin, au lieu d'afficher « Free » à côté d'une colonne d'« Illimité ». Le modèle du projet apparaît sous la forme des deux faits distincts qu'il recouvre réellement : s'il **apprend** des chats de ce projet, et s'il est autorisé à **répondre** à la place d'un modèle payant.
 
 **Mémoire**, dans l'onglet Mode, est désormais un réglage de la conversation elle-même. Désactivez-la dans l'éditeur, et elle l'est aussi sur le web. Désactivée signifie également que les outils de rappel et de mémorisation de l'agent lui-même sont coupés, et pas seulement le rappel effectué avant chaque réponse.
 

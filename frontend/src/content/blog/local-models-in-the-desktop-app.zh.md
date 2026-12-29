@@ -2,25 +2,25 @@
 
 大多数人连第一步都没走完，于是“本地 AI”一直是别人在做的事。
 
-这道鸿沟现在填平了。Synapse 桌面应用在我们自研的引擎 bfi 上运行模型，而且引擎已内置在应用的 AI 项目类型中。你下载一个应用，选择想做的东西，一个适合你机器的模型就已经在运行了。
+这道鸿沟现在填平了。BuilderForce Desktop 在我们自研的引擎 bfi 上运行模型，而且引擎已内置在应用的 AI 项目类型中。你下载一个应用，选择想做的东西，一个适合你机器的模型就已经在运行了。
 
 ## 从下载到一个离线运行的模型
 
 ```bf-figure
 {
   "kind": "flow",
-  "title": "下载 Synapse 之后会发生什么",
+  "title": "下载 BuilderForce Desktop 之后会发生什么",
   "steps": [
-    { "label": "下载 Synapse", "note": "一个适用于 Windows、macOS 或 Linux 的安装程序。引擎 bfi 随附其中。", "hue": "idea" },
+    { "label": "下载 BuilderForce Desktop", "note": "一个适用于 Windows、macOS 或 Linux 的安装程序。引擎 bfi 随附其中。", "hue": "idea" },
     { "label": "选择一个 AI 项目类型", "note": "从零构建模型、调优现有模型，或制作知识包。", "hue": "make" },
-    { "label": "一个适合你机器的模型", "note": "Synapse 会检查你的电脑能容纳什么，并下载合适的模型。", "hue": "make" },
+    { "label": "一个适合你机器的模型", "note": "BuilderForce Desktop 会检查你的电脑能容纳什么，并下载合适的模型。", "hue": "make" },
     { "label": "离线运行，不计量", "note": "本地对话在你的电脑上运行，不占用套餐额度。", "hue": "run", "tag": "在你的机器上" }
   ],
   "caption": "无需另装运行时，也不用在下载前猜测模型能否装下。"
 }
 ```
 
-模型系列是 Qwen3 和 Bonsai 1-bit。在配置较低的机器上，Synapse 会下载一个小型 Bonsai 1-bit 模型，大小为 248 MB、572 MB 或 1.16 GB，取决于你的设备能容纳哪个。你不用选择量化方式，也不用查内存表。应用会在下载任何东西之前先算好。
+模型系列是 Qwen3 和 Bonsai 1-bit。在配置较低的机器上，BuilderForce Desktop 会下载一个小型 Bonsai 1-bit 模型，大小为 248 MB、572 MB 或 1.16 GB，取决于你的设备能容纳哪个。你不用选择量化方式，也不用查内存表。应用会在下载任何东西之前先算好。
 
 无需账号即可与设备端模型聊天。创建项目需要一个免费账号。
 
@@ -60,10 +60,10 @@
   "kind": "compare",
   "title": "在桌面应用中，还是在命令行上",
   "columns": [
-    { "title": "Synapse 桌面应用", "hue": "make", "items": ["一个安装程序，无需其他设置", "挑选并下载适合你机器的模型", "AI 项目类型和知识包", "可离线使用；本地对话不计量"] },
+    { "title": "BuilderForce Desktop", "hue": "make", "items": ["一个安装程序，无需其他设置", "挑选并下载适合你机器的模型", "AI 项目类型和知识包", "可离线使用；本地对话不计量"] },
     { "title": "bfi 命令行", "hue": "build", "items": ["发布版二进制文件，或从源代码 cargo install", "bfi fit 在下载前检查模型是否装得下", "bfi serve 响应 OpenAI、Anthropic 和 Ollama 客户端", "MIT 许可开源"] }
   ],
-  "caption": "Synapse 安装程序同样包含命令行，所以选择应用绝不会让你失去 CLI。"
+  "caption": "BuilderForce Desktop 安装程序同样包含命令行，所以选择应用绝不会让你失去 CLI。"
 }
 ```
 
@@ -85,7 +85,7 @@ Builderforce 遵循一条弧线：构想 → 构建 → 运营 → 衡量 → �
 
 ## 今天就能用它做什么
 
-- **下载 Synapse，当天下午就跑起一个模型**，无需另装运行时，也不用查内存表。
+- **下载 BuilderForce Desktop，当天下午就跑起一个模型**，无需另装运行时，也不用查内存表。
 - **新建一个 AI 项目类型**：从零构建模型、调优现有模型，或把你自己的资料变成知识包。
 - **离线工作。** 设备端对话在你的电脑上运行，无论是 Free、Pro 还是 Teams，都不会占用套餐额度。
 - **训练你自己的模型**，适用于 Pro 和 Teams 套餐。
@@ -97,7 +97,7 @@ Builderforce 遵循一条弧线：构想 → 构建 → 运营 → 衡量 → �
   "kind": "launch",
   "title": "立即获取",
   "links": [
-    { "label": "下载 Synapse 桌面应用", "href": "/download", "note": "适用于你电脑的安装程序，以及面向开发者的 bfi 命令行", "hue": "make" },
+    { "label": "下载 BuilderForce Desktop", "href": "/download", "note": "适用于你电脑的安装程序，以及面向开发者的 bfi 命令行", "hue": "make" },
     { "label": "了解这个引擎", "href": "/open-source/builderforce-inference", "note": "bfi 是什么、支持什么、采用什么许可", "hue": "build" }
   ]
 }
@@ -107,6 +107,6 @@ Builderforce 遵循一条弧线：构想 → 构建 → 运营 → 衡量 → �
 
 ---
 
-**相关阅读：** [Synapse 现在自己运行模型](/blog/synapse-runs-models-itself) · [你私有的 Evermind，在你自己的机器上](/blog/your-private-evermind-on-your-machine)
+**相关阅读：** [BuilderForce Desktop 现在自己运行模型](/blog/synapse-runs-models-itself) · [你的私有模型，在你自己的机器上](/blog/your-private-evermind-on-your-machine)
 
-[下载 Synapse](/download)，在你自己的电脑上运行第一个模型。
+[下载 BuilderForce Desktop](/download)，在你自己的电脑上运行第一个模型。

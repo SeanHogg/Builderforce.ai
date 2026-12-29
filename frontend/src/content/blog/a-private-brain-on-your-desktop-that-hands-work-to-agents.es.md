@@ -8,15 +8,15 @@ Esa es la carencia: **aquello con lo que hablas no te conoce, y no puede pasar e
 
 ## Pregunta al cerebro que te conoce
 
-Synapse ahora inicia sesión en Builderforce igual que la extensión de VS Code: apruebas un código en tu navegador y la clave queda en el almacén de credenciales de tu sistema. Con ella llegan los chats de tu espacio de trabajo: las mismas conversaciones que ves en la web y en tu editor.
+BuilderForce Desktop ahora inicia sesión en Builderforce igual que la extensión de VS Code: apruebas un código en tu navegador y la clave queda en el almacén de credenciales de tu sistema. Con ella llegan los chats de tu espacio de trabajo: las mismas conversaciones que ves en la web y en tu editor.
 
 ```bf-figure
 {
   "kind": "flow",
   "title": "De una pregunta a un trabajo hecho",
   "steps": [
-    { "label": "Preguntar", "note": "Escribe al Brain desde Synapse, en cualquiera de los chats de tu espacio de trabajo.", "hue": "idea" },
-    { "label": "Recordar", "note": "Antes de responder, tu Evermind privado recuerda lo que tus propias herramientas aprendieron sobre la pregunta, en tu equipo.", "hue": "make", "tag": "privado" },
+    { "label": "Preguntar", "note": "Escribe al Brain desde BuilderForce Desktop, en cualquiera de los chats de tu espacio de trabajo.", "hue": "idea" },
+    { "label": "Recordar", "note": "Antes de responder, tu modelo privado recuerda lo que tus propias herramientas aprendieron sobre la pregunta, en tu equipo.", "hue": "make", "tag": "privado" },
     { "label": "Asignar", "note": "Si es trabajo, añade un agente al chat y dirígete a él con @.", "hue": "run" },
     { "label": "Hecho por el agente", "note": "El agente responde con sus propias herramientas, en tu nombre, y nunca más allá de lo que podrías hacer tú.", "hue": "run" }
   ],
@@ -24,7 +24,7 @@ Synapse ahora inicia sesión en Builderforce igual que la extensión de VS Code:
 }
 ```
 
-La respuesta del Brain se apoya en tu propia memoria. Los datos que recordaron tus agentes de código, los procedimientos que enseñaste a Synapse, las convenciones en las que los corregiste: se recuerdan en tu equipo para esta pregunta, y solo los pocos que importan viajan con ella.
+La respuesta del Brain se apoya en tu propia memoria. Los datos que recordaron tus agentes de código, los procedimientos que enseñaste a BuilderForce Desktop, las convenciones en las que los corregiste: se recuerdan en tu equipo para esta pregunta, y solo los pocos que importan viajan con ella.
 
 ## Pasa el trabajo a un agente
 
@@ -33,7 +33,7 @@ Cada chat tiene sus agentes: los que tu espacio de trabajo contrató, compró o 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Synapse — Chat",
+  "frame": "BuilderForce Desktop — Chat",
   "ratio": 1.6,
   "regions": [
     { "label": "Tus chats", "note": "Las mismas conversaciones que en la web y en VS Code", "x": 3, "y": 8, "w": 24, "h": 86, "hue": "muted" },
@@ -49,7 +49,7 @@ El agente se ejecuta en la plataforma con sus propias herramientas, en tu nombre
 
 ## Míralo aprender
 
-Synapse dibuja tu Evermind como un cerebro y lo mantiene en la barra lateral, donde puedes verlo.
+BuilderForce Desktop dibuja tu modelo como un cerebro y lo mantiene en la barra lateral, donde puedes verlo.
 
 ```bf-figure
 {
@@ -63,7 +63,7 @@ Synapse dibuja tu Evermind como un cerebro y lo mantiene en la barra lateral, do
 }
 ```
 
-Abre Evermind y el cerebro ocupa la página: lo que el modelo ha aprendido y lo que está en cola, la pérdida de entrenamiento de cada adaptación, treinta días de demostraciones, habilidades, ejecuciones y aprendizaje, y una lista de lo último que ha asimilado. Haz clic en una región para ver solo lo que llegó allí.
+Abre BuilderForce Models y el cerebro ocupa la página: lo que el modelo ha aprendido y lo que está en cola, la pérdida de entrenamiento de cada adaptación, treinta días de demostraciones, habilidades, ejecuciones y aprendizaje, y una lista de lo último que ha asimilado. Haz clic en una región para ver solo lo que llegó allí.
 
 ## Su lugar en el método
 
@@ -77,12 +77,12 @@ El chat es donde empieza la **Idea**, y antes empezaba en frío. Ahora la primer
 
 ## Lo que puedes hacer hoy
 
-- **Iniciar sesión en Builderforce desde Synapse** y trabajar en los mismos chats que en la web y en VS Code.
-- **Preguntar al Brain** y obtener respuestas basadas en lo que tu Evermind privado aprendió en tu equipo.
+- **Iniciar sesión en Builderforce desde BuilderForce Desktop** y trabajar en los mismos chats que en la web y en VS Code.
+- **Preguntar al Brain** y obtener respuestas basadas en lo que tu modelo privado aprendió en tu equipo.
 - **Asignar agentes a un chat y dirigirte a ellos con @**: hacen el trabajo con sus propias herramientas, en tu nombre.
-- **Ver aprender a tu Evermind** en la barra lateral, y ver el panorama completo —regiones, pérdida de entrenamiento, treinta días de actividad— en la página de Evermind.
+- **Ver aprender a tu modelo** en la barra lateral, y ver el panorama completo —regiones, pérdida de entrenamiento, treinta días de actividad— en la página de BuilderForce Models.
 
-[Descarga Synapse](https://github.com/SeanHogg/builderforce-inference/releases/latest), abre **Chat** e inicia sesión con tu navegador.
+[Descarga BuilderForce Desktop](https://github.com/SeanHogg/builderforce-inference/releases/latest), abre **Chat** e inicia sesión con tu navegador.
 
 ---
 

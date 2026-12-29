@@ -70,15 +70,15 @@ export const QUOTABLE_IDS = [
 export type QuotableId = (typeof QUOTABLE_IDS)[number];
 
 /**
- * Evermind — Builderforce's self-updating model and the "brain" of the platform.
+ * BuilderForce Models — Builderforce's self-updating model and the "brain" of the platform.
  *
- * `name` is a brand token and never translated. Everything Evermind SAYS — its
+ * `name` is a brand token and never translated. Everything the product SAYS — its
  * SEO copy, pillars, edges and FAQ — is the `evermind` catalog namespace, which
  * `/evermind` renders and `evermindSchema()` emits. The pillar ICONS pair with
  * `evermind.architecture.pillars` by index, so the two stay the same length.
  */
 export const EVERMIND = {
-  name: 'Evermind',
+  name: 'BuilderForce Models',
   pillarIcons: ['🧠', '⚡', '🔁', '❤️'],
 } as const;
 

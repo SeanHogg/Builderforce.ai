@@ -145,7 +145,7 @@ export async function notifyRequesterOfOwnApproval(
   await sendEmailNotification(
     env,
     [row.email],
-    '[Builderforce] Synapse is waiting for your approval',
+    '[Builderforce] BuilderForce Desktop is waiting for your approval',
     `<p>${escapeHtml(args.description)}</p><p><a href="${link}">Approve or decline</a></p>`,
   );
 }

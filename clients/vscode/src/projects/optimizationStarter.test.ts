@@ -12,7 +12,7 @@ const locales = { en: "", de: ".de", es: ".es", fr: ".fr", zh: ".zh-cn" };
 describe("Model Studio optimization starter", () => {
   const type = projectTypeById("ai-optimization")!;
 
-  it("opens the optimize tab directly in Synapse and on the web", () => {
+  it("opens the optimize tab directly in BuilderForce Desktop and on the web", () => {
     expect(firstRunSteps(type)).toEqual([
       { kind: "command", command: "builderforce.openModelStudio", args: { tab: "optimize" } },
     ]);
@@ -26,7 +26,7 @@ describe("Model Studio optimization starter", () => {
     const catalog = JSON.parse(readFileSync(path, "utf8"));
     const { label, description } = catalog.projectType.aiOptimization;
     const { browser, notebook } = catalog.modelStudio.container;
-    expect([browser, notebook]).toEqual(["WebContainer", "Notebook"]);
+    expect([browser, notebook]).toEqual(["BuilderForce Runtime", "Notebook"]);
     expect(description).toContain(browser);
     expect(description).toContain(notebook);
     const bundle = JSON.parse(readFileSync(join(extension, "l10n", `bundle.l10n${suffix}.json`), "utf8"));

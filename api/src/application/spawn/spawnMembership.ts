@@ -124,7 +124,7 @@ export async function assertSpawnMember(db: Db, env: Env | undefined, input: { t
   await assertSpawnAge(db, env, input.userId);
   const membership = await getSpawnMembership(db, env, input.tenantId);
   if (!membershipCanBuild(membership.status)) {
-    throw new SpawnError('Join Spawn to start building', 402, 'membership_required');
+    throw new SpawnError('Become a member to start building', 402, 'membership_required');
   }
 }
 
@@ -134,7 +134,7 @@ export async function assertSpawnPaidMember(db: Db, env: Env | undefined, input:
   await assertSpawnAge(db, env, input.userId);
   const membership = await getSpawnMembership(db, env, input.tenantId);
   if (membership.status !== 'active') {
-    throw new SpawnError('Join Spawn to buy credits', 402, 'membership_required');
+    throw new SpawnError('Become a member to buy credits', 402, 'membership_required');
   }
 }
 
@@ -153,7 +153,7 @@ export async function startSpawnMembership(
     open: (provider, idempotencyKey) => provider.createSubscriptionCheckoutSession({
       amountCents: SPAWN_PLAN.monthlyCents,
       currency: SPAWN_PLAN.currency,
-      productName: 'Spawn membership',
+      productName: 'BuilderForce Desktop Roblox builder membership',
       billingEmail: input.billingEmail ?? null,
       interval: 'month',
       successUrl: `${back}joined={CHECKOUT_SESSION_ID}`,

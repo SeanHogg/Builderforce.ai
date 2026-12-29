@@ -65,9 +65,9 @@ export function readSynapseConnectors(document: string): Array<{ id: string; nam
   try {
     rows = JSON.parse(document);
   } catch {
-    throw new Error("Invalid Synapse connector configuration");
+    throw new Error("Invalid BuilderForce Desktop connector configuration");
   }
-  if (!Array.isArray(rows)) throw new Error("Invalid Synapse connector configuration");
+  if (!Array.isArray(rows)) throw new Error("Invalid BuilderForce Desktop connector configuration");
   return rows.flatMap((row) => {
     const entry = record(row);
     if (!entry || entry.enabled === false || typeof entry.id !== "string" || !entry.id.trim()

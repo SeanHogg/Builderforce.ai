@@ -64,7 +64,7 @@ export function admitDeltaAgainstHead(
   head: { version: number; mode: string },
 ): DeltaRefusal | null {
   if (head.version === 0) {
-    return { status: 409, body: { ok: false, error: 'project Evermind not seeded — no base model to learn against' } };
+    return { status: 409, body: { ok: false, error: 'project model not seeded — no base model to learn against' } };
   }
   return frozenRefusal(head.mode) ?? staleBaseRefusal(payload.baseVersion, head.version);
 }
@@ -75,7 +75,7 @@ export function admitDeltaAgainstHead(
  */
 export function frozenRefusal(mode: string): DeltaRefusal | null {
   if (mode !== 'offline-frozen') return null;
-  return { status: 423, body: { ok: false, error: 'project Evermind is offline-frozen (read-only); learning disabled', mode } };
+  return { status: 423, body: { ok: false, error: 'project model is offline-frozen (read-only); learning disabled', mode } };
 }
 
 /**

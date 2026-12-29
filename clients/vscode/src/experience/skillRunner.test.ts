@@ -29,7 +29,7 @@ function skill(over: Partial<Skill> = {}): Skill {
 }
 
 const messages: RunnerMessages = {
-  orphaned: "Synapse closed during the run",
+  orphaned: "BuilderForce Desktop closed during the run",
   unsupported: "unsupported",
   busy: "busy",
   lockedElsewhere: "locked elsewhere",
@@ -234,8 +234,8 @@ describe("skillRunner.recoverOrphans", () => {
     const mk = (id: string, status: Run["status"]) => ({ id, skillId: "s1", skillName: "Invoice", trigger: "manual", status, startedAt: 0, steps: [] }) as Run;
     const t = setup({ runs: [mk("a", "running"), mk("b", "succeeded"), mk("c", "running")] });
     expect(await t.runner.recoverOrphans()).toBe(2);
-    expect(t.store.finishRun).toHaveBeenCalledWith("a", "failed", "Synapse closed during the run");
-    expect(t.store.finishRun).toHaveBeenCalledWith("c", "failed", "Synapse closed during the run");
+    expect(t.store.finishRun).toHaveBeenCalledWith("a", "failed", "BuilderForce Desktop closed during the run");
+    expect(t.store.finishRun).toHaveBeenCalledWith("c", "failed", "BuilderForce Desktop closed during the run");
     expect(t.store.finishRun).toHaveBeenCalledTimes(2);
   });
 

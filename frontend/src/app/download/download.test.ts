@@ -85,7 +85,7 @@ describe('download copy', () => {
 });
 
 describe('stale local-model copy', () => {
-  it.each(Object.keys(CATALOGS))('regression: %s no longer says Synapse manages Ollama or supervises bfi serve', (locale) => {
+  it.each(Object.keys(CATALOGS))('regression: %s no longer says the desktop app manages Ollama or supervises bfi serve', (locale) => {
     const catalog = CATALOGS[locale];
     const desktopPoint = String(at(catalog, 'desktopApp.points.4.desc'));
     const inferenceGets = String(at(catalog, 'openSource.packages.inference.gets.4'));
@@ -107,7 +107,7 @@ describe('stale local-model copy', () => {
 
   it.each(Object.keys(CATALOGS))('regression: %s pricing FAQ says local models are free and training is on Pro and Teams', (locale) => {
     const pricing = at(CATALOGS[locale], 'marketing.content.faq.pricing') as { question: string; answer: string }[];
-    const local = pricing.find((item) => item.question.includes('Synapse'));
+    const local = pricing.find((item) => item.question.includes('BuilderForce Desktop'));
     expect(local?.answer).toMatch(/Pro/);
     expect(local?.answer).toMatch(/Teams/);
   });

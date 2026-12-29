@@ -96,7 +96,7 @@ describe('registerExistingArtifact', () => {
 });
 
 describe('registerArtifact — live registration', () => {
-  it('creates the live row named Project Evermind when no name is given, and re-points it after', async () => {
+  it('creates the live row named Project model when no name is given, and re-points it after', async () => {
     const { deps, models, writeVersion } = await harness();
     const p1 = await writeVersion(1);
     const p2 = await writeVersion(2);
@@ -104,7 +104,7 @@ describe('registerArtifact — live registration', () => {
     const a2 = await registerExistingArtifact(deps.artifacts, { tenantId: 7, format: 'evermind', r2Prefix: p2, paths: PROJECT_EVERMIND_FILES });
     if (!a1.ok || !a2.ok) throw new Error('fixture');
     const created = await registerArtifact(deps.register, { tenantId: 7, artifactId: a1.artifact.id, liveProjectId: 3 });
-    expect(created.ok && created.model).toMatchObject({ name: 'Project Evermind', live: true, projectId: 3 });
+    expect(created.ok && created.model).toMatchObject({ name: 'Project model', live: true, projectId: 3 });
     const moved = await registerArtifact(deps.register, { tenantId: 7, artifactId: a2.artifact.id, liveProjectId: 3 });
     expect(moved.ok && moved.model.id).toBe(created.ok && created.model.id);
     expect(moved.ok && moved.model.artifactId).toBe(a2.artifact.id);

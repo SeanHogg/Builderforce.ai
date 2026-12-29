@@ -150,6 +150,6 @@ Avant, l’arc se brisait entre Créer et Mesurer : le travail avait lieu et la 
 
 ---
 
-**À lire aussi :** [Exécutez l’application que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [Votre Evermind privé sur votre machine](/blog/your-private-evermind-on-your-machine)
+**À lire aussi :** [Exécutez l’application que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [Votre modèle privé sur votre machine](/blog/your-private-evermind-on-your-machine)
 
 [Ouvrez un tableau](/tasks) et passez un ticket à Terminé.

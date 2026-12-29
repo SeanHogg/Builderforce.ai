@@ -20,7 +20,7 @@ Cada incidente tiene un feed de war-room: una línea de tiempo compartida de eve
 Esta es la diferencia que se acumula. Cuando un incidente se resuelve, su análisis de causa raíz no se limita a cerrar un ticket:
 
 - Se **publica en tu base de Knowledge** como un artículo versionado: listo para auditoría, con búsqueda y reconocido por las personas que necesitan saberlo.
-- Se **alimenta al Evermind del proyecto**, el modelo que se actualiza solo y sirve de base a tus agentes. La próxima vez que un agente trabaje cerca de ese sistema, la lección ya está en el modelo, así que la solución que costó una war-room encontrar es conocimiento con el que la plantilla de trabajo ya empieza.
+- Se **alimenta al modelo del proyecto**, el modelo que se actualiza solo y sirve de base a tus agentes. La próxima vez que un agente trabaje cerca de ese sistema, la lección ya está en el modelo, así que la solución que costó una war-room encontrar es conocimiento con el que la plantilla de trabajo ya empieza.
 
 La fiabilidad deja de depender de quién estuviera de guardia y pasa a depender de lo que el sistema ya ha aprendido.
 

@@ -29,7 +29,7 @@ The engineering roadmap groups the work into ten programs and records how many e
 | Measure | Value | Source |
 |---|---|---|
 | Program entries accepted | **23.1%** (36 of 156). Of the 120 open entries, 51 are in progress, 21 blocked and 48 planned | [ROADMAP › Programs](./ROADMAP.md#programs) |
-| WebContainers program | 85% (17 of 20). The three open entries need deployed SEC-03 enforcement evidence | [01-WEBCONTAINERS](./docs/roadmap/01-WEBCONTAINERS.md) |
+| BuilderForce Runtime program | 85% (17 of 20). The three open entries need deployed SEC-03 enforcement evidence | [01-WEBCONTAINERS](./docs/roadmap/01-WEBCONTAINERS.md) |
 | Idea → Deploy readiness (six modalities) | 55% (46% on 2026-12-02) | [DONE › Idea → Deploy](./DONE.md#idea--deploy-assessment-recorded-2026-12-02) |
 | Zero-cost platform program | 100% coded. Phase 6 finished with migration 1404 (the column drops) on 2026-12-10. The code-size goal was re-baselined on 2026-12-08. Console steps, keys and vendor calibration remain | [zero-cost-platform.md](./docs/specs/zero-cost-platform.md) |
 | Growth Workforce brief | Phase 1 plan 18 of 18 (100%). Whole brief 62% (21 areas, partial counted as half). AVR-16 and AVR-17 not yet accepted | [Workforce assessment §7](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md#7-reported-issues-and-completion-status-2026-12-08) |
@@ -40,7 +40,7 @@ These measures count different things. Only the first one is program acceptance.
 
 ### Capability guides
 
-- [Web Containers](https://builderforce.ai/features/web-containers) (Make): Node, Python, PHP, .NET and Rust behind one execution contract and a `builderforce.json` manifest.
+- [BuilderForce Runtime](https://builderforce.ai/features/web-containers) (Make): Node, Python, PHP, .NET and Rust behind one execution contract and a `builderforce.json` manifest.
 - [Agent Environment](https://builderforce.ai/features/agent-environment) (Make): agents declared on the manifest, running inside the environment and visible in the Room.
 - [Autonomous Execution](https://builderforce.ai/features/autonomous-execution) (Make): ticket admission, evidence before completion, and a ship policy.
 - [Security Shield](https://builderforce.ai/features/security-shield) (Run) covers runtime policy and isolation. Deployed enforcement and SIEM integration are tracked in the [security program](./docs/roadmap/04-SECURITY-SHIELD.md).
@@ -50,7 +50,7 @@ These measures count different things. Only the first one is program acceptance.
 
 ## What's New
 
-- **2026-12-08: agent teams from any chat.** A starter kit (`/starter-kit growth-workforce`, `/starter-kit agents`) or a chat request adds an agent team to the app manifest, in the Creation Canvas, Studio, the web Brain and VS Code. The team appears in the Agent World and the Studio's 3D room. Nothing runs until a person accepts its grants. VS Code can launch the team from chat after approval (`workspace_launch_app`). Shipped in VSIX 2026.11.256–257 with WebContainers 2026.11.55. Acceptance runs for AVR-16 and AVR-17 are still open.
+- **2026-12-08: agent teams from any chat.** A starter kit (`/starter-kit growth-workforce`, `/starter-kit agents`) or a chat request adds an agent team to the app manifest, in the Creation Canvas, Studio, the web Brain and VS Code. The team appears in the Agent World and the Studio's 3D room. Nothing runs until a person accepts its grants. VS Code can launch the team from chat after approval (`workspace_launch_app`). Shipped in VSIX 2026.11.256–257 with BuilderForce Runtime 2026.11.55. Acceptance runs for AVR-16 and AVR-17 are still open.
 - **2026-12-08: one Brain host (PRD 51).** The web Canvas runs the shared Brain driver used by the VS Code extension. Provider failover follows how a turn is funded, runs report execution steps, and the kernel retries truncated or malformed model output.
 - **2026-12-08: per-user plan-limit exemption.** Super Admins can set any user to Default, Exempt or Enforced (`PUT /api/admin/users/:id/usage-limits`, audited). Every plan-limit gate reads the setting.
 
@@ -74,7 +74,7 @@ Builderforce.ai is a **human-in-the-loop, fully agentic cloud** where ideas beco
 
 | Role | What it does |
 |---|---|
-| **Enterprise IDE** | An in-browser dev runtime ([BuilderForce WebContainers](https://github.com/SeanHogg/builderforce-webcontainers), our own MIT runtime) + Monaco + xterm.js; real-time collaboration; AI pair programming |
+| **Enterprise IDE** | An in-browser dev runtime ([BuilderForce Runtime](https://github.com/SeanHogg/builderforce-webcontainers), our own MIT runtime) + Monaco + xterm.js; real-time collaboration; AI pair programming |
 | **AI Training Studio** | In-browser LoRA fine-tuning on instruction datasets; WebGPU-accelerated; models up to 2B parameters; no cloud GPU required |
 | **Orchestration Portal** | BuilderForce Agent fleet management; task assignment; heartbeat monitoring; agent-to-agent mesh relay; approval gates |
 
@@ -83,7 +83,7 @@ Builderforce.ai is a **human-in-the-loop, fully agentic cloud** where ideas beco
 ## Key Capabilities
 
 ### In-Browser IDE
-- **In-browser dev runtime** via [BuilderForce WebContainers](https://github.com/SeanHogg/builderforce-webcontainers) ([`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers)) — our own open-source (MIT) runtime. Previews Vite (React, Vue, Svelte), Create React App, Angular 17–20 and static projects by compiling each file on request with esbuild-wasm and loading packages from esm.sh; runs Node programs, `npm install` from the real registry and a `bfsh` shell, one Web Worker per process. No COOP/COEP headers and no session caps. Previews and processes are served from `preview.builderforce.ai`, isolated from your Builderforce session. Next.js and SvelteKit run their own dev servers as Node processes. Nuxt does not run yet. Remix and Astro need their own server and are not verified. Native-only build tools are swapped for their WebAssembly builds where one exists, and package install scripts are off by default.
+- **In-browser dev runtime** via [BuilderForce Runtime](https://github.com/SeanHogg/builderforce-webcontainers) ([`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers)) — our own open-source (MIT) runtime. Previews Vite (React, Vue, Svelte), Create React App, Angular 17–20 and static projects by compiling each file on request with esbuild-wasm and loading packages from esm.sh; runs Node programs, `npm install` from the real registry and a `bfsh` shell, one Web Worker per process. No COOP/COEP headers and no session caps. Previews and processes are served from `preview.builderforce.ai`, isolated from your Builderforce session. Next.js and SvelteKit run their own dev servers as Node processes. Nuxt does not run yet. Remix and Astro need their own server and are not verified. Native-only build tools are swapped for their WebAssembly builds where one exists, and package install scripts are off by default.
 - **Monaco Editor** with syntax highlighting, IntelliSense, multi-file tabs, and real-time collaborative editing via Yjs CRDT
 - **xterm.js terminal** connected to the runtime's `bfsh` shell (line editing, history, pipes, `npm`, `npx`), shared across collaborators
 - **AI Chat Panel** — streaming AI assistant with full project file context; can apply code changes and create files directly
@@ -219,7 +219,7 @@ Move off a competitor tracker without fear, or just sync data in — a **staged*
 - **Surface** — a Projects **RFP tab** (list / create) + `/projects/rfp/[id]` detail; `/api/rfp` routes.
 
 ### Incident Management & Active Monitoring (mig 0292)
-- **Incidents close the loop** — a Help-Desk / Incident-Manager agent, a Freshdesk connector, on-call rotations, timed escalation, Teams / Slack / email paging, and a per-incident war-room feed. On resolution the RCA is published to Knowledge **and** fed to the project's Evermind, so the workforce learns and stops repeating causes.
+- **Incidents close the loop** — a Help-Desk / Incident-Manager agent, a Freshdesk connector, on-call rotations, timed escalation, Teams / Slack / email paging, and a per-incident war-room feed. On resolution the RCA is published to Knowledge **and** fed to the project's model, so the workforce learns and stops repeating causes.
 - **A monitoring canvas** — pin heartbeat / HTTP / webhook / metric monitors onto an uploaded architecture diagram; a `*/5` sweep evaluates them and a breach **auto-starts the on-call investigation** (monitor → signal → incident → paging), with reporting on the timeline.
 
 ### Meetings & Live Collaboration (mig 0292, 0330) (maintenance)
@@ -229,7 +229,7 @@ Move off a competitor tracker without fear, or just sync data in — a **staged*
 - **Typed managers tied to the role catalog** — Dev / QA / Service-Desk / DevOps manager types map to `roleCatalog` (custom roles become `role:<key>` types); a human → manager **Coaching Session** carries directive | task modes with expiry / done state, steering how a manager agent runs its reports.
 
 ### Memory-First Answering — skip the paid LLM
-- **Answer from the project's own memory before spending a model call** — the web and VS Code webview Brain consult the project's `project_facts` fact tier + its Evermind SSM first and short-circuit the LLM on a confident hit (an exact-repeat Q&A cache + opt-in Evermind-first inference), single-sourced in `resolveMemoryAnswer`. Learning fans out to **every** Evermind under a project (its own head + its IDE builds' heads) via one shared `contributeTextToProjectEverminds`. Endpoints: `GET/POST /api/projects/:id/answer`, `GET /api/projects/:id/evermind/targets`.
+- **Answer from the project's own memory before spending a model call** — the web and VS Code webview Brain consult the project's `project_facts` fact tier + its BuilderForce model first and short-circuit the LLM on a confident hit (an exact-repeat Q&A cache + opt-in inference from that model first), single-sourced in `resolveMemoryAnswer`. Learning fans out to **every** BuilderForce Models under a project (its own head + its IDE builds' heads) via one shared `contributeTextToProjectEverminds`. Endpoints: `GET/POST /api/projects/:id/answer`, `GET /api/projects/:id/evermind/targets`.
 
 ---
 
@@ -585,8 +585,8 @@ time**. Timing also varies with the load on the CI runner. The
 has the history and the open findings.
 
 The runtimes publish their own numbers:
-[Agent Memory](https://github.com/SeanHogg/builderforce-memory#performance),
-[WebContainers](https://github.com/SeanHogg/builderforce-webcontainers#performance) and
+[BuilderForce Memory](https://github.com/SeanHogg/builderforce-memory#performance),
+[BuilderForce Runtime](https://github.com/SeanHogg/builderforce-webcontainers#performance) and
 [Inference](https://github.com/SeanHogg/builderforce-inference#performance).
 
 ---
@@ -598,8 +598,8 @@ The runtimes Builderforce.ai is built on are open source under MIT, and built to
 | Package | What it brings |
 |---|---|
 | [builderforce-webcontainers](https://github.com/SeanHogg/builderforce-webcontainers) | The in-browser dev runtime behind the IDE and canvas previews: live preview, production build, type-check, Node processes, `npm install` and a shell, with no COOP/COEP and no session caps. npm: `@seanhogg/builderforce-webcontainers`. |
-| [builderforce-memory](https://github.com/SeanHogg/builderforce-memory) | Persistent, browser-trainable SSM memory for any agent: WebGPU Mamba engine, runtime, semantic cache and the Evermind write-through memory, plus an MCP server. npm: `@seanhogg/builderforce-memory`. |
-| [builderforce-inference](https://github.com/SeanHogg/builderforce-inference) | Native `bfi` inference, the `bf-context` service, and the Synapse Code-OSS build recipe. The Builderforce VS Code extension provides Workspace MCP and connector setup. npm: `@seanhogg/bfi-node` and `@seanhogg/bfi-web`. |
+| [builderforce-memory](https://github.com/SeanHogg/builderforce-memory) | Persistent, browser-trainable SSM memory for any agent: WebGPU Mamba engine, runtime, semantic cache and write-through memory, plus an MCP server. npm: `@seanhogg/builderforce-memory`. |
+| [builderforce-inference](https://github.com/SeanHogg/builderforce-inference) | Native `bfi` inference, the `bf-context` service, and the BuilderForce Desktop Code-OSS build recipe. The Builderforce VS Code extension provides Workspace MCP and connector setup. npm: `@seanhogg/bfi-node` and `@seanhogg/bfi-web`. |
 | [builderforce-spawn](https://github.com/SeanHogg/builderforce-spawn) | Roblox Studio integration. Spawn is moving from a standalone app to a Builderforce project type for Roblox games. |
 
 ### npm packages
@@ -631,7 +631,7 @@ These are set up for publishing but are not on npm yet:
 The Platform, Workspace and Memory MCP servers share the SDK stack in
 [`packages/builderforce-mcp`](packages/builderforce-mcp) (npm: `@seanhogg/builderforce-mcp`). The hosted Platform MCP
 serves tenant tools, the VS Code extension and headless runtime host Workspace MCP
-for local code tools, and Evermind serves memory and experience tools.
+for local code tools, and BuilderForce Memory serves memory and experience tools.
 [Platform MCP setup](docs-site/src/content/docs/gateway/mcp.md) · [MCP audit and compatibility](docs/specs/tasks/platform-duplication-audit.md#1-mcp)
 
 ```
@@ -711,9 +711,9 @@ pnpm --dir frontend run dev       # :3000
 
 Open [http://localhost:3000](http://localhost:3000). WebGPU training requires Chrome 113+.
 
-### Run in a WebContainer
+### Run in BuilderForce Runtime
 
-Builderforce runs inside its own WebContainer runtime, with nothing hosted: no Neon, no Cloudflare, no Docker.
+Builderforce runs inside its own BuilderForce Runtime, with nothing hosted: no Neon, no Cloudflare, no Docker.
 `.builderforce/builderforce.json` is the manifest that declares it.
 
 **What runs**
@@ -722,12 +722,12 @@ Builderforce runs inside its own WebContainer runtime, with nothing hosted: no N
 |---|---|
 | `db` | A local Postgres (PGlite, with the `vector` extension), kept in the browser's IndexedDB between launches. |
 | `setup` (not a service) | Runs once, before every service, unscoped at the repo root (services cannot write the root `node_modules`, `package.json` or lockfile). First one `pnpm install --frozen-lockfile --ignore-scripts`, with one `--filter "{./<dir>}..."` each for `frontend`, `api`, `documents`, `packages/agent-tools`, `packages/code`, `packages/agent-run`, `packages/builderforce-mcp` and `packages/documents`: each project with its workspace dependencies, installed from its block of the root `pnpm-lock.yaml` into its own `node_modules`. `--frozen-lockfile` fails the launch, naming the dependency, when a `package.json` and the lockfile disagree. Then `pnpm --dir api run gen:container`, which generates the container bundles that api's skipped `prepare` would have generated. |
-| `documents` | The documents Worker (`wrangler dev` in `documents/`), on the WebContainer `workers` runtime. Port 8788. |
+| `documents` | The documents Worker (`wrangler dev` in `documents/`), on the BuilderForce Runtime `workers` runtime. Port 8788. |
 | `migrate` | `pnpm run db:setup` in `api/`: bootstraps an empty `db`, then applies every migration in `api/migrations`. It exits when done. |
-| `api` | The Hono API, as a Cloudflare Worker on the WebContainer `workers` runtime (no workerd), reaching `db` through the runtime's Neon-compatible SQL-over-HTTP gateway. Starts after `migrate` and `documents`. Port 8787. |
+| `api` | The Hono API, as a Cloudflare Worker on the BuilderForce Runtime `workers` runtime (no workerd), reaching `db` through the runtime's Neon-compatible SQL-over-HTTP gateway. Starts after `migrate` and `documents`. Port 8787. |
 | `web` | The Next.js frontend (`pnpm run dev:webcontainer`, webpack, port 3000). It calls the API on its own origin at `/gateway`. `next.config.js` reads the `workspace:` projects the frontend links (`../packages/<x>`), which a scoped service can read, and `../scripts/lib`, which the manifest grants with `reads`. |
 
-KV, R2 and Durable Objects (rooms, relays, the Evermind coordinator) run locally. The Durable Objects that are Cloudflare
+KV, R2 and Durable Objects (rooms, relays, the BuilderForce model coordinator) run locally. The Durable Objects that are Cloudflare
 Containers (the agent, QA and stage sandboxes, and media rendering) answer `503` here, so those features are off.
 
 **How to start it**
@@ -770,7 +770,7 @@ cd api && npm run secrets:from-env && npm run deploy
 
 | Feature | Required |
 |---|---|
-| In-browser IDE runtime ([BuilderForce WebContainers](https://github.com/SeanHogg/builderforce-webcontainers)) | Any modern browser with service workers, in a secure context (https or localhost). No COOP/COEP headers. |
+| In-browser IDE runtime ([BuilderForce Runtime](https://github.com/SeanHogg/builderforce-webcontainers)) | Any modern browser with service workers, in a secure context (https or localhost). No COOP/COEP headers. |
 | WebGPU LoRA training | Chrome 113+ |
 | Collaborative editing | Any modern browser |
 | CPU fallback training | Any browser (via `forceFallbackAdapter`) |

@@ -1,6 +1,6 @@
 Ein Gespräch mit einem Team aus Agenten stellt bei jedem Zug zwei Fragen. **Mit wem spreche ich?** Und **wer antwortet mir?**
 
-Für die erste gibt es schon länger ein Bedienelement. „An“ im Eingabefeld oder eine @-Erwähnung schickt eine Nachricht an einen eingeladenen Agenten oder ein Teammitglied statt an das Brain. Die zweite gab es nur im Web. Dort ließ „Handelt als“ das Brain als Website-Builder, als Mobile-Entwickler oder als Evermind-Lehrer antworten – oder als einen der Agenten, die Ihrem Workspace zugewiesen sind. In VS Code, wo das meiste gebaut wird, bekamen Sie jedes Mal den Standard-Assistenten.
+Für die erste gibt es schon länger ein Bedienelement. „An“ im Eingabefeld oder eine @-Erwähnung schickt eine Nachricht an einen eingeladenen Agenten oder ein Teammitglied statt an das Brain. Die zweite gab es nur im Web. Dort ließ „Handelt als“ das Brain als Website-Builder, als Mobile-Entwickler oder als Lehrer für BuilderForce-Modelle antworten – oder als einen der Agenten, die Ihrem Workspace zugewiesen sind. In VS Code, wo das meiste gebaut wird, bekamen Sie jedes Mal den Standard-Assistenten.
 
 Diese Lücke ist geschlossen.
 
@@ -26,7 +26,7 @@ Das Eingabefeld des Editors trägt jetzt dieselben zwei Bedienelemente wie das W
 „Handelt als“ bietet drei Arten von Antwort:
 
 - **Das Standard-Brain** – Ihr Coding-Assistent, verankert im geöffneten Workspace.
-- **Eine Persona** – Website, Mobil, Web + Mobile, Evermind, Feinabstimmung oder Stimme. Das sind die Personas, mit denen der Web-Builder arbeitet: Die Mobil-Persona schreibt React Native mit 44-Punkt-Tippflächen und sicheren Bereichen, und die Evermind-Persona lehrt, statt zu trainieren.
+- **Eine Persona** – Website, Mobil, Web + Mobile, BuilderForce Models, Feinabstimmung oder Stimme. Das sind die Personas, mit denen der Web-Builder arbeitet: Die Mobil-Persona schreibt React Native mit 44-Punkt-Tippflächen und sicheren Bereichen, und die Persona für BuilderForce-Modelle lehrt, statt zu trainieren.
 - **Ein dem Brain zugewiesener Agent** – jeder davon. Das Brain antwortet in der Rolle und Stimme dieses Agenten und läuft auf dessen eigenem Modell, sofern Sie im `/`-Menü kein Modell festgelegt haben.
 
 ## Die Persona liegt über Ihrem Workspace
@@ -72,7 +72,7 @@ Wer antwortet, zählt am meisten in **Make**, der Stufe des [Bogens](/blog/idea-
 
 ## Was Sie heute damit tun können
 
-- **Einen Zug als Spezialist ausführen, in Ihrem Editor** – Website, Mobil, Web + Mobile, Evermind, Feinabstimmung oder Stimme – ohne Ihre Dateien zu verlassen.
+- **Einen Zug als Spezialist ausführen, in Ihrem Editor** – Website, Mobil, Web + Mobile, BuilderForce Models, Feinabstimmung oder Stimme – ohne Ihre Dateien zu verlassen.
 - **Als einer Ihrer Agenten antworten**, auf dessen eigenem Modell, aus demselben Eingabefeld, in das Sie ohnehin tippen.
 - **Eine Nachricht an ein Teammitglied oder einen eingeladenen Agenten richten** – mit demselben „An“ im Web und in VS Code.
 - **Alle sehen, an die eine Frage ging**, wenn Sie das ganze Board auf einmal fragen.

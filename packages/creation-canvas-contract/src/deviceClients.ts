@@ -6,8 +6,8 @@
  */
 export const DEVICE_CLIENTS = {
   vscode: 'VS Code',
-  synapse: 'Synapse',
-  spawn: 'Spawn',
+  synapse: 'BuilderForce Desktop',
+  spawn: 'BuilderForce Desktop (Roblox)',
   android: 'Builderforce for Android',
   ios: 'Builderforce for iPhone',
   macos: 'Builderforce for Mac',

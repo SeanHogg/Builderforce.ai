@@ -29,7 +29,7 @@ Ouvrez le menu `/` dans le champ de saisie, allez dans **Modèle** et choisissez
 
 Deux moteurs se trouvent derrière cette liste.
 
-- **Bonsai 1 bit 8B, 4B et 1.7B** de PrismML, sous Apache-2.0, d’environ 1,16 Go, 0,57 Go et 0,25 Go. Ils tournent sur le moteur propre à Builderforce, celui-là même sur lequel [Synapse tourne sur le bureau](/blog/synapse-runs-models-itself), compilé pour le navigateur. Tous les trois appellent des outils : ils peuvent donc faire du travail d’agent, pas seulement discuter.
+- **Bonsai 1 bit 8B, 4B et 1.7B** de PrismML, sous Apache-2.0, d’environ 1,16 Go, 0,57 Go et 0,25 Go. Ils tournent sur le moteur propre à Builderforce, celui-là même sur lequel [BuilderForce Desktop tourne sur le bureau](/blog/synapse-runs-models-itself), compilé pour le navigateur. Tous les trois appellent des outils : ils peuvent donc faire du travail d’agent, pas seulement discuter.
 - **Les modèles WebLLM** : Qwen3 1.7B et 4B, Llama 3.2 3B, et Hermes 3 8B, qui appelle lui aussi des outils.
 
 Le sélecteur est le même partout où vous travaillez avec Builderforce : l’extension VS Code, [Rovr](/blog/rovr-your-assistant-in-the-browser) dans Chrome et builderforce.ai. Avant de proposer un modèle, il vérifie votre appareil. Un modèle trop grand pour la mémoire de votre GPU, ou qui exige une fonction GPU que le vôtre n’a pas, n’est pas masqué : il dit pourquoi il ne tournera pas.
@@ -103,4 +103,4 @@ Ouvrez le menu `/`, choisissez **Modèle** puis **Sur cet appareil**, et téléc
 
 ---
 
-**À lire aussi :** [Synapse fait désormais tourner les modèles lui-même](/blog/synapse-runs-models-itself) · [L’IA en local avec WebGPU dans le navigateur](/blog/local-first-ai-webgpu-in-the-browser) · [Voici Rovr](/blog/rovr-your-assistant-in-the-browser) · [Lire, Prouver, Construire](/blog/read-prove-build-the-inner-loop)
+**À lire aussi :** [BuilderForce Desktop fait désormais tourner les modèles lui-même](/blog/synapse-runs-models-itself) · [L’IA en local avec WebGPU dans le navigateur](/blog/local-first-ai-webgpu-in-the-browser) · [Voici Rovr](/blog/rovr-your-assistant-in-the-browser) · [Lire, Prouver, Construire](/blog/read-prove-build-the-inner-loop)

@@ -81,6 +81,6 @@
 
 ---
 
-**相关阅读：** [运行你的看板刚刚搭建的应用](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers 已开源](/blog/builderforce-webcontainers-open-source)
+**相关阅读：** [运行你的看板刚刚搭建的应用](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime 已开源](/blog/builderforce-webcontainers-open-source)
 
 [打开一个画布](/create)，构建一个需要保持连接的东西。

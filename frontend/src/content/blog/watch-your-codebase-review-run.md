@@ -86,4 +86,4 @@ This is **Run**, with a foot in **Measure**. A review is the codebase doing its 
 
 ---
 
-**Related reading:** [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [Your private Evermind on your machine](/blog/your-private-evermind-on-your-machine)
+**Related reading:** [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [Your private model on your machine](/blog/your-private-evermind-on-your-machine)

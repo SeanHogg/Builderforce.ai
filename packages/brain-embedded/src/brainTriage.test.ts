@@ -711,7 +711,7 @@ describe('memory usage and local shipping', () => {
     expect(d.memoryUsage.factsWritten).toBe(1);
     expect(d.memoryUsage.learnSteps).toBe(1);
     const report = formatBrainDiagnostics(d).join('\n');
-    expect(report).toContain('BuilderForce memory: Evermind recalls 1 (3 item(s)');
+    expect(report).toContain('BuilderForce memory: recalls 1 (3 item(s)');
     expect(report).toContain('120 prompt tok');
     expect(report).toContain('project-fact reads 1');
   });

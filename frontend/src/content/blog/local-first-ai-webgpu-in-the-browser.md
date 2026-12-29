@@ -124,4 +124,4 @@ Every piece above is available today:
 
 The SitePoint guide is the right map. Builderforce is a platform that has already walked the whole territory — and kept going, into on-device training that the browser was, until recently, never supposed to be able to do.
 
-*Want the deep technical version? Read [Inside the Evermind Architecture](/blog/inside-evermind-architecture) and [WebGPU LoRA Fine-Tuning Explained](/blog/webgpu-lora-explained).*
+*Want the deep technical version? Read [Inside the model Architecture](/blog/inside-evermind-architecture) and [WebGPU LoRA Fine-Tuning Explained](/blog/webgpu-lora-explained).*

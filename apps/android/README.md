@@ -3,7 +3,7 @@
 The Builderforce phone app has two halves:
 
 - **Chat with the Brain** runs on builderforce.ai, in the same chats as the web app, the VS Code
-  extension and the Synapse desktop app (`/api/brain/chats`). The Brain answers on the phone,
+  extension and the BuilderForce Desktop app (`/api/brain/chats`). The Brain answers on the phone,
   streaming from the LLM gateway with the workspace's platform tools. A tool that changes
   something asks you to approve it first. Messages addressed to an assigned agent (`@Name`, or
   the composer's **To** choice) are answered by that agent on the platform.

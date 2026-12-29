@@ -50,8 +50,8 @@ export const PLATFORM_ROUTE_RULES: readonly PlatformRouteRule[] = Object.freeze(
   { path: '/api/limbic/block', capability: 'connected-feature', content: true, note: "personality block — once per session; the per-turn affect is appraised on the device" },
   { path: '/api/limbic', match: 'prefix', capability: 'connected-feature', content: true, note: 'the personality / affect store' },
   { path: '/api/projects/*/evermind/recall', capability: 'connected-feature', content: true, note: 'memory recall — a read that sends the prompt' },
-  { path: '/api/projects/*/evermind', match: 'contains', capability: 'connected-feature', content: true, note: "a project's Evermind memory" },
-  { path: '/api/evermind', match: 'contains', capability: 'connected-feature', content: true, note: 'Evermind memory' },
+  { path: '/api/projects/*/evermind', match: 'contains', capability: 'connected-feature', content: true, note: "a project's BuilderForce Memory" },
+  { path: '/api/evermind', match: 'contains', capability: 'connected-feature', content: true, note: 'BuilderForce Memory' },
   { path: '/api/sync', match: 'prefix', capability: 'synchronize', content: true, note: 'the local-first sync transport — the records themselves' },
   // PRD 36: a signed-in editor BINDS its local chat to a server chat so the chat's
   // tickets, usage and memory land on it. The bind sends a title and a project — never

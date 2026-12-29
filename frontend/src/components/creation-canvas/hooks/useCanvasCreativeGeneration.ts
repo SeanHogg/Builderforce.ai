@@ -24,7 +24,7 @@ export function useCanvasCreativeGeneration() {
     const target = nodes.find((node) => node.id === videoId && node.data.kind === 'video')
       ?? (selectedNode?.data.kind === 'video' ? selectedNode : nodes.find((node) => node.data.kind === 'video'));
     if (!target) { setNotice(t('noticeNeedVideo')); return; }
-    if (persistence !== 'server') { requireAccount('generate', 'Create an account to generate video', 'Save this session to run a published Evermind video model.'); return; }
+    if (persistence !== 'server') { requireAccount('generate', 'Create an account to generate video', 'Save this session to run a published BuilderForce video model.'); return; }
     const deliveryId = crypto.randomUUID();
     const correlationId = `deliver:${deliveryId}`;
     const startedAt = performance.now();
@@ -35,7 +35,7 @@ export function useCanvasCreativeGeneration() {
     void webModelStudioClient.listEvermindModels().then((models) => {
       const configured = typeof target.data.modelSlug === 'string' ? target.data.modelSlug : typeof target.data.model === 'string' ? target.data.model : '';
       const model = models.find((candidate) => candidate.slug === configured || candidate.name === configured) ?? models[0];
-      if (!model) throw new Error('Publish an Evermind video model before generating this deliverable');
+      if (!model) throw new Error('Publish a BuilderForce video model before generating this deliverable');
       return generateEvermindMedia(model.slug, { prompt: typeof target.data.prompt === 'string' ? target.data.prompt : target.data.content as string | undefined, maxFrames: typeof target.data.maxFrames === 'number' ? target.data.maxFrames : 16 }).then((media) => ({ media, model }));
     }).then(({ media, model }) => {
       const previewUrl = media.frames[0] ? mediaFrameDataUrl(media.frames[0], media.width, media.height, media.channels) : null;

@@ -6,9 +6,9 @@ L'IDE dans le navigateur de Builderforce supprime tout cela. Ouvrez un navigateu
 
 ---
 
-## Comment ça marche : BuilderForce WebContainers
+## Comment ça marche : BuilderForce Runtime
 
-L'IDE tourne sur **BuilderForce WebContainers** — notre propre runtime de développement dans le navigateur, open source sous licence MIT ([code source sur GitHub](https://github.com/SeanHogg/builderforce-webcontainers) · [de quoi il s'agit](/open-source/builderforce-webcontainers)). Il apporte à l'IDE :
+L'IDE tourne sur **BuilderForce Runtime** — notre propre runtime de développement dans le navigateur, open source sous licence MIT ([code source sur GitHub](https://github.com/SeanHogg/builderforce-webcontainers) · [de quoi il s'agit](/open-source/builderforce-webcontainers)). Il apporte à l'IDE :
 
 - **Un serveur de développement dans l'onglet.** Chaque fichier est compilé à la demande avec esbuild-wasm et servi comme module ES natif, comme le fait le serveur de développement de Vite : le démarrage est immédiat et une modification ne recompile qu'un fichier. Les projets Vite (React, Vue, Svelte), Create React App et les sites statiques ont tous un aperçu.
 - **Des paquets sans attente.** Les imports sont résolus vers esm.sh, épinglés aux versions de votre `package.json` et dédoublonnés : l'aperçu n'attend jamais une installation.
@@ -172,7 +172,7 @@ Les deux sont conçus pour être utilisés ensemble — démarrez une fonctionna
 ## Prochaines étapes
 
 - Ouvrez un projet dans l'[IDE](/ide) et explorez la disposition en trois volets
-- Lisez [BuilderForce WebContainers est open source](/blog/builderforce-webcontainers-open-source) pour voir ce que le runtime sous l'IDE sait faire seul
+- Lisez [BuilderForce Runtime est open source](/blog/builderforce-webcontainers-open-source) pour voir ce que le runtime sous l'IDE sait faire seul
 - Invitez un coéquipier à collaborer — partagez l'URL de la session depuis l'en-tête de l'IDE
 - Lisez [BuilderForce Agents et l'intégration des agents](/blog/agents-and-agent-integration) pour comprendre comment BuilderForce Agents prolonge ce que vous construisez dans l'IDE
 - Découvrez [WebGPU et l'entraînement LoRA](/blog/webgpu-lora-explained) si vous voulez affiner des modèles pour votre propre base de code, directement dans le navigateur

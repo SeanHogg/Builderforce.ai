@@ -33,7 +33,7 @@ C'est un outil pour de petites expériences rapides, et les limites sont réelle
 
 - **WebGPU est nécessaire pour la vitesse GPU.** Sans lui, le même script tourne sur le CPU, ce qui est bien plus lent.
 - **Petits modèles uniquement.** Le navigateur garde le modèle de base et l'adaptateur dans la mémoire de votre onglet.
-- **Adaptateurs LoRA uniquement.** L'adaptateur cible l'embedding de tokens des modèles Evermind du navigateur, le module sur lequel les modèles du navigateur chargent les adaptateurs. Dans votre script, cela signifie un `nn.Linear` nommé `embed_tokens` qui contient l'embedding de tokens d'une base Evermind ; un modèle Evermind Python prêt à l'emploi n'est pas encore fourni. Les fine-tunes complets et les autres modules cibles sont hors périmètre.
+- **Adaptateurs LoRA uniquement.** L'adaptateur cible l'embedding de tokens des modèles BuilderForce du navigateur, le module sur lequel les modèles du navigateur chargent les adaptateurs. Dans votre script, cela signifie un `nn.Linear` nommé `embed_tokens` qui contient l'embedding de tokens d'une base de modèle BuilderForce ; un modèle BuilderForce Python prêt à l'emploi n'est pas encore fourni. Les fine-tunes complets et les autres modules cibles sont hors périmètre.
 - **La base accompagne l'adaptateur.** Une sauvegarde peut embarquer sa propre base (`base_model.safetensors` et `tokenizer.json`) ; sinon, vous choisissez dans le panneau le checkpoint de base et le tokenizer sur lesquels il a été entraîné.
 
 Les grands modèles relèvent toujours de l'entraînement dans le cloud. Ceci sert à l'étape d'avant : savoir si les données font bouger les choses, tout simplement.

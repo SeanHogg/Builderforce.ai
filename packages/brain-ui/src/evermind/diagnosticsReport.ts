@@ -96,7 +96,7 @@ function headSection(d: EvermindConsoleData): string[] {
     `- Last learned: ${isoOrNever(d.lastLearnedAt)}`,
   ];
   if (d.inherited) {
-    lines.push(`- INHERITED from project #${d.inheritedFromProjectId ?? '?'} (this build has no Evermind of its own; the console is read-only)`);
+    lines.push(`- INHERITED from project #${d.inheritedFromProjectId ?? '?'} (this build has no model of its own; the console is read-only)`);
   }
   if (d.quarantinedAt) {
     lines.push(`- QUARANTINED at ${isoOrNever(d.quarantinedAt)} — ${d.quarantineReason?.trim() || 'no reason recorded'}`);
@@ -180,7 +180,7 @@ function analysisSection(a: EvermindKnowledgeAnalysis): string[] {
 /** Everminds under this project — catches the "I trained the wrong one" class of bug,
  *  which is invisible from a screenshot of a single head. */
 function targetsSection(targets: EvermindTarget[]): string[] {
-  const lines = ['## Everminds under this project', ''];
+  const lines = ['## Models under this project', ''];
   targets.forEach((tg, i) => {
     const state = [
       tg.seeded ? `v${tg.version}` : 'not seeded',
@@ -320,7 +320,7 @@ export function evermindDiagnosticsSections(input: EvermindDiagnosticsInput): Di
     sections.push({ id, lines });
   };
   add('header', [
-    `# Evermind diagnostics${projectName ? ` — ${projectName}` : ''}`,
+    `# Project model diagnostics${projectName ? ` — ${projectName}` : ''}`,
     '',
     `- Generated: ${new Date(now).toISOString()}`,
     `- Surface: ${SURFACE[host]}`,
@@ -330,7 +330,7 @@ export function evermindDiagnosticsSections(input: EvermindDiagnosticsInput): Di
   if (error) add('last-error', ['## Last error', '', error, '']);
 
   if (!data) {
-    add('model-state', ['## Model state', '', 'The console could not load this project’s Evermind — no head state is available.', '']);
+    add('model-state', ['## Model state', '', 'The console could not load this project’s model — no head state is available.', '']);
     return sections;
   }
 

@@ -60,7 +60,7 @@
   <text x="1400" y="352" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="800" fill="#EEF0FA">Trained</text>
   <circle cx="1400" cy="450" r="52" fill="rgba(169,139,255,0.15)" stroke="url(#violetGrad)" stroke-width="3"/>
   <text x="1400" y="462" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="34" font-weight="900" fill="#A98BFF">6</text>
-  <text x="1400" y="540" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14.5" fill="#A6ADC8"><tspan x="1400" dy="0">Becomes your own</tspan><tspan x="1400" dy="21">Evermind model</tspan></text>
+  <text x="1400" y="540" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="14.5" fill="#A6ADC8"><tspan x="1400" dy="0">Becomes your own</tspan><tspan x="1400" dy="21">BuilderForce model</tspan></text>
 
   <!-- caption band -->
   <rect x="80" y="638" width="1440" height="88" rx="16" fill="rgba(169,139,255,0.08)" stroke="rgba(169,139,255,0.3)" stroke-width="1.5"/>

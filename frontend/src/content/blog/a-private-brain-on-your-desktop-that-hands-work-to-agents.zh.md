@@ -8,15 +8,15 @@
 
 ## 问那个了解你的大脑
 
-Synapse 现在像 VS Code 扩展一样登录 Builderforce——你在浏览器里批准一个代码，密钥保存在系统的凭据存储中。你的工作区聊天也随之而来：就是你在网页和编辑器里看到的那些对话。
+BuilderForce Desktop 现在像 VS Code 扩展一样登录 Builderforce——你在浏览器里批准一个代码，密钥保存在系统的凭据存储中。你的工作区聊天也随之而来：就是你在网页和编辑器里看到的那些对话。
 
 ```bf-figure
 {
   "kind": "flow",
   "title": "从一个问题到把事情做完",
   "steps": [
-    { "label": "提问", "note": "在 Synapse 中，在工作区的任意聊天里给 Brain 写消息。", "hue": "idea" },
-    { "label": "回忆", "note": "回答之前，你的私有 Evermind 会回忆你自己的工具对这个问题学到了什么——就在你的电脑上。", "hue": "make", "tag": "私有" },
+    { "label": "提问", "note": "在 BuilderForce Desktop 中，在工作区的任意聊天里给 Brain 写消息。", "hue": "idea" },
+    { "label": "回忆", "note": "回答之前，你的私有模型会回忆你自己的工具对这个问题学到了什么——就在你的电脑上。", "hue": "make", "tag": "私有" },
     { "label": "指派", "note": "如果这是一项工作，就把一个代理加入聊天，并用 @ 指定它。", "hue": "run" },
     { "label": "由代理完成", "note": "代理以你的身份、用它自己的工具来回答——绝不超出你自己能做的范围。", "hue": "run" }
   ],
@@ -24,7 +24,7 @@ Synapse 现在像 VS Code 扩展一样登录 Builderforce——你在浏览器�
 }
 ```
 
-Brain 的回答建立在你自己的记忆之上。你的编程代理记住的事实、你教给 Synapse 的流程、你纠正过它们的约定——都会在你的电脑上针对这一个问题被回忆出来，只有相关的那几条会随问题一起发送。
+Brain 的回答建立在你自己的记忆之上。你的编程代理记住的事实、你教给 BuilderForce Desktop 的流程、你纠正过它们的约定——都会在你的电脑上针对这一个问题被回忆出来，只有相关的那几条会随问题一起发送。
 
 ## 把工作交给代理
 
@@ -33,7 +33,7 @@ Brain 的回答建立在你自己的记忆之上。你的编程代理记住的�
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Synapse — 聊天",
+  "frame": "BuilderForce Desktop — 聊天",
   "ratio": 1.6,
   "regions": [
     { "label": "你的聊天", "note": "与网页版和 VS Code 相同的对话", "x": 3, "y": 8, "w": 24, "h": 86, "hue": "muted" },
@@ -49,7 +49,7 @@ Brain 的回答建立在你自己的记忆之上。你的编程代理记住的�
 
 ## 看着它学习
 
-Synapse 把你的 Evermind 画成一个大脑，并把它放在侧边栏里，让你随时看得见。
+BuilderForce Desktop 把你的模型画成一个大脑，并把它放在侧边栏里，让你随时看得见。
 
 ```bf-figure
 {
@@ -63,7 +63,7 @@ Synapse 把你的 Evermind 画成一个大脑，并把它放在侧边栏里，�
 }
 ```
 
-打开 Evermind，大脑会铺满整个页面：模型学会了什么、还有什么在排队，每次适配的训练损失，三十天内的演示、技能、运行和学习，以及它最近吸收的内容列表——点击某个区域，就只看落在那里的内容。
+打开 BuilderForce Models，大脑会铺满整个页面：模型学会了什么、还有什么在排队，每次适配的训练损失，三十天内的演示、技能、运行和学习，以及它最近吸收的内容列表——点击某个区域，就只看落在那里的内容。
 
 ## 它在方法中的位置
 
@@ -77,12 +77,12 @@ Builderforce 上的工作沿着一条弧线前进——**想法 → 制作 → �
 
 ## 你今天就能做到
 
-- **在 Synapse 中登录 Builderforce**，与网页版和 VS Code 在同样的聊天里工作。
-- **向 Brain 提问**，得到建立在你的私有 Evermind 在你电脑上学到的内容之上的回答。
+- **在 BuilderForce Desktop 中登录 Builderforce**，与网页版和 VS Code 在同样的聊天里工作。
+- **向 Brain 提问**，得到建立在你的私有模型在你电脑上学到的内容之上的回答。
 - **给聊天指派代理，并用 @ 指定它们**——它们以你的身份、用自己的工具完成工作。
-- **在侧边栏里看着你的 Evermind 学习**，并在 Evermind 页面上看到全貌——各个区域、训练损失、三十天的活动。
+- **在侧边栏里看着你的模型学习**，并在 BuilderForce Models 页面上看到全貌——各个区域、训练损失、三十天的活动。
 
-[下载 Synapse](https://github.com/SeanHogg/builderforce-inference/releases/latest)，打开**聊天**，用浏览器登录。
+[下载 BuilderForce Desktop](https://github.com/SeanHogg/builderforce-inference/releases/latest)，打开**聊天**，用浏览器登录。
 
 ---
 

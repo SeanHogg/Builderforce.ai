@@ -238,7 +238,7 @@ export function formatChatDiagnostics(d: ChatDiagnosticsData): string[] {
   const ev = d.evermind;
   if (ev) {
     lines.push(
-      `- Evermind (chat's project): v${ev.version} · ${ev.mode}`
+      `- Project model (chat's project): v${ev.version} · ${ev.mode}`
         + `${ev.inferenceEnabled != null ? ` · inference ${ev.inferenceEnabled ? 'on' : 'off'}` : ''}`
         + ` · teacher ${ev.teacherModel ? ev.teacherModel : 'none'}`
         + `${ev.contributions != null ? ` · Learned ${ev.contributions}` : ''}`
@@ -246,7 +246,7 @@ export function formatChatDiagnostics(d: ChatDiagnosticsData): string[] {
         + ` · Last learned ${ev.lastLearnedAt ? ev.lastLearnedAt : 'never'}`,
     );
   } else {
-    lines.push(`- Evermind (chat's project): not resolved (no project, or head unavailable)`);
+    lines.push(`- Project model (chat's project): not resolved (no project, or head unavailable)`);
   }
 
   if (d.lastLearn) {

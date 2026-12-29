@@ -22,7 +22,7 @@ Chaque incident dispose d’un fil de cellule de crise : une chronologie partag�
 Voici la différence qui se cumule. Quand un incident est résolu, son analyse de cause racine ne se contente pas de clore un ticket :
 
 - Elle est **publiée dans votre base de connaissances** sous forme d’article versionné — prêt pour l’audit, consultable et accusé de réception par les personnes qui doivent le savoir.
-- Elle est **transmise à l’Evermind du projet**, le modèle auto-actualisé qui ancre vos agents. La prochaine fois qu’un agent travaille près de ce système, la leçon est déjà dans le modèle : la correction qu’il a fallu une cellule de crise pour trouver est une connaissance que la main-d’œuvre possède d’emblée.
+- Elle est **transmise au modèle du projet**, le modèle auto-actualisé qui ancre vos agents. La prochaine fois qu’un agent travaille près de ce système, la leçon est déjà dans le modèle : la correction qu’il a fallu une cellule de crise pour trouver est une connaissance que la main-d’œuvre possède d’emblée.
 
 La fiabilité cesse de dépendre de qui était d’astreinte par hasard et dépend de ce que le système a déjà appris.
 

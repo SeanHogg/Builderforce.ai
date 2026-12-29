@@ -81,5 +81,5 @@ export async function recordBirthMonth(
 export async function assertSpawnAge(db: Db, env: Env | undefined, userId: string): Promise<void> {
   const status = await spawnAgeStatus(db, env, userId);
   if (status === 'unknown') throw new SpawnError('Tell us your age before you start', 403, 'age_required');
-  if (status === 'too_young') throw new SpawnError('Spawn is for players 13 and older', 403, 'too_young');
+  if (status === 'too_young') throw new SpawnError('The Roblox builder is for players 13 and older', 403, 'too_young');
 }

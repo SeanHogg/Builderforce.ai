@@ -57,7 +57,7 @@ export function ProvenanceChip({
       <span className="bf-tl__prov-model" title={modelTitle}>{name}</span>
       {badge && <span className="bf-tl__prov-badge">{badge}</span>}
       {prov.evermind ? (
-        <span className="bf-tl__prov-evermind" title={labels.ranOnEvermind}>{`🧠 Evermind v${prov.evermind.version}`}</span>
+        <span className="bf-tl__prov-evermind" title={labels.ranOnEvermind}>{`🧠 BuilderForce model v${prov.evermind.version}`}</span>
       ) : null}
     </div>
   );

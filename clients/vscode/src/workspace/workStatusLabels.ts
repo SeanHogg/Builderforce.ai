@@ -47,7 +47,7 @@ export const workStatusLabels = webviewLabels({
   "ws.evermindFrozen": "Not learning",
   "ws.evermindAnswersOn": "Answers on",
   "ws.evermindAnswersOff": "Answers off",
-  "ws.evermindHint": "Learning: this project’s chats teach its Evermind. Answers: whether the Evermind may answer for a paid model. Change both in the Evermind view.",
+  "ws.evermindHint": "Learning: this project’s chats teach its model. Answers: whether the project model may answer for a paid model. Change both in the BuilderForce Models view.",
   // Spend & savings — the chat's pill and the breakdown behind it
   "spend.spent": "{amount} spent",
   "spend.saved": "{amount} saved",
@@ -67,7 +67,7 @@ export const workStatusLabels = webviewLabels({
   "spend.periodHeading": "AI spend · last {days} days",
   "spend.source.prompt_cache": "Prompt cache",
   "spend.source.memory_answer": "Answered from memory",
-  "spend.source.evermind_answer": "Answered by Evermind",
+  "spend.source.evermind_answer": "Answered by the project model",
   "spend.source.response_cache": "Repeated request",
   "spend.source.context_trim": "Context kept lean",
   "spend.source.recall_overhead": "Recall added",
@@ -75,7 +75,7 @@ export const workStatusLabels = webviewLabels({
   "spend.source.deterministic": "Answered by a workspace tool",
   "spend.sourceHint.prompt_cache": "The provider served part of the prompt from its cache at a tenth of the price",
   "spend.sourceHint.memory_answer": "A question asked before was answered from memory — no model call",
-  "spend.sourceHint.evermind_answer": "The project’s Evermind answered — no paid model call",
+  "spend.sourceHint.evermind_answer": "The project’s model answered — no paid model call",
   "spend.sourceHint.response_cache": "An identical request was answered from the gateway cache — no model call",
   "spend.sourceHint.context_trim": "Compaction kept earlier turns out of each call",
   "spend.sourceHint.recall_overhead": "What recalled memories added to each prompt — the cost of recall",
@@ -83,7 +83,7 @@ export const workStatusLabels = webviewLabels({
   "spend.sourceHint.deterministic": "A deterministic workspace action answered — no model call (estimated at a median turn)",
 }, {
   "ws.meterOf": "{used} / {limit} {unit}",
-  "ws.evermind": "Evermind",
+  "ws.evermind": "BuilderForce Models",
   "ws.evermindVersion": "v{version}",
   "spend.events": "{count}×",
 });

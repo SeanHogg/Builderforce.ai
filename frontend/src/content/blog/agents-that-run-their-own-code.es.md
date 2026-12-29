@@ -23,7 +23,7 @@ Pide un cambio en una compilación y el Brain puede ejecutar comandos reales sob
 }
 ```
 
-Todo se ejecuta en tu navegador. Builderforce tiene su propio entorno de ejecución en el navegador, [BuilderForce WebContainers](/blog/builderforce-webcontainers-open-source), que ya impulsa la vista previa en vivo. Los comandos del Brain se ejecutan en ese mismo entorno, sobre los mismos archivos, en la misma pestaña. No se envía nada a un servidor de compilación y no hay ninguna máquina que aprovisionar. Los archivos que cambia un comando, como un `package.json` actualizado o un archivo de código generado, se guardan de vuelta en tu proyecto; los paquetes instalados y la salida de compilación se quedan donde deben, fuera de tu código fuente.
+Todo se ejecuta en tu navegador. Builderforce tiene su propio entorno de ejecución en el navegador, [BuilderForce Runtime](/blog/builderforce-webcontainers-open-source), que ya impulsa la vista previa en vivo. Los comandos del Brain se ejecutan en ese mismo entorno, sobre los mismos archivos, en la misma pestaña. No se envía nada a un servidor de compilación y no hay ninguna máquina que aprovisionar. Los archivos que cambia un comando, como un `package.json` actualizado o un archivo de código generado, se guardan de vuelta en tu proyecto; los paquetes instalados y la salida de compilación se quedan donde deben, fuera de tu código fuente.
 
 Como se ejecuta en tu propio navegador, funciona antes de que tengas una cuenta. Empieza un tablero de invitado, pide una app y el Brain también demuestra su trabajo ahí.
 
@@ -83,4 +83,4 @@ Abre un tablero, describe la app que quieres y mira cómo el Brain demuestra su 
 
 ---
 
-**Lecturas relacionadas:** [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers es de código abierto](/blog/builderforce-webcontainers-open-source) · [Te presentamos Rovr](/blog/rovr-your-assistant-in-the-browser) · [Leer, Probar, Construir](/blog/read-prove-build-the-inner-loop)
+**Lecturas relacionadas:** [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime es de código abierto](/blog/builderforce-webcontainers-open-source) · [Te presentamos Rovr](/blog/rovr-your-assistant-in-the-browser) · [Leer, Probar, Construir](/blog/read-prove-build-the-inner-loop)

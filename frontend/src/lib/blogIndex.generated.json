@@ -3,7 +3,7 @@
     "slug": "local-models-in-the-desktop-app",
     "title": "Your own AI models, on your own machine",
     "date": "2026-12-23",
-    "description": "Download Synapse, the desktop app, pick an AI project type, and a model sized for your computer is fetched and runs offline, unmetered. Developers get the same engine, bfi, as an open-source command line.",
+    "description": "Download BuilderForce Desktop, pick an AI project type, and a model sized for your computer is fetched and runs offline, unmetered. Developers get the same engine, bfi, as an open-source command line.",
     "tags": [
       "llm",
       "local-first",
@@ -244,7 +244,7 @@
     "slug": "run-your-app-offline-and-behind-your-firewall",
     "title": "Run your app offline, behind your firewall, and from your phone",
     "date": "2026-11-30",
-    "description": "BuilderForce WebContainers now reloads a preview with no network, serves its packages from your own infrastructure, lints and type-checks components before they run, and launches a local project from one manifest, including on your phone over the same network.",
+    "description": "BuilderForce Runtime now reloads a preview with no network, serves its packages from your own infrastructure, lints and type-checks components before they run, and launches a local project from one manifest, including on your phone over the same network.",
     "tags": [
       "webcontainers",
       "open-source",
@@ -308,7 +308,7 @@
     "slug": "a-blank-preview-now-tells-you-why",
     "title": "A blank preview now tells you why, and a Laravel API comes up in the tab",
     "date": "2026-11-21",
-    "description": "BuilderForce WebContainers 2026.11.9 reports what a preview load spent its time on and which origin its security policy blocked, in one call. A custom package CDN joins the preview policy by itself. And a Vite frontend, a Laravel API and Postgres now start together in the browser tab, with php artisan serve included.",
+    "description": "BuilderForce Runtime 2026.11.9 reports what a preview load spent its time on and which origin its security policy blocked, in one call. A custom package CDN joins the preview policy by itself. And a Vite frontend, a Laravel API and Postgres now start together in the browser tab, with php artisan serve included.",
     "tags": [
       "webcontainers",
       "open-source",
@@ -638,7 +638,7 @@
   },
   {
     "slug": "builderforce-webcontainers-open-source",
-    "title": "BuilderForce WebContainers is open source — the in-browser dev runtime you can fork",
+    "title": "BuilderForce Runtime is open source — the in-browser dev runtime you can fork",
     "date": "2026-10-16",
     "description": "The runtime behind Builderforce canvas previews, Publish and Check is now MIT on GitHub and npm. It previews, builds and type-checks Vite, React, Vue and Svelte apps and runs Node, npm and a shell in the tab, without requiring COOP/COEP headers, and with no session caps.",
     "tags": [
@@ -697,9 +697,9 @@
   },
   {
     "slug": "synapse-runs-models-itself",
-    "title": "Synapse now runs models itself",
+    "title": "BuilderForce Desktop now runs models itself",
     "date": "2026-10-12",
-    "description": "Synapse no longer needs a separately installed Ollama. It supervises bfi, our native engine, so 2-bit PQ2_0 and PTQ1_0 GGUF load on your machine, and VS Code finds those models in ~/.builderforce/desktop.json. The CPU sidecar ships; we have not claimed GPU 70% of llama-bench.",
+    "description": "BuilderForce Desktop no longer needs a separately installed Ollama. It supervises bfi, our native engine, so 2-bit PQ2_0 and PTQ1_0 GGUF load on your machine, and VS Code finds those models in ~/.builderforce/desktop.json. The CPU sidecar ships; we have not claimed GPU 70% of llama-bench.",
     "tags": [
       "llm",
       "local-first",
@@ -794,9 +794,9 @@
   },
   {
     "slug": "your-private-evermind-on-your-machine",
-    "title": "Your private Evermind, on your machine — with local models, connectors and approvals from your phone",
+    "title": "Your private model, on your machine — with local models, connectors and approvals from your phone",
     "date": "2026-10-10",
-    "description": "The October Synapse release introduced local models, connector setup and phone approvals. Local MCP connector setup now lives in the Builderforce VS Code extension.",
+    "description": "The October BuilderForce Desktop release introduced local models, connector setup and phone approvals. Local MCP connector setup now lives in the Builderforce VS Code extension.",
     "tags": [
       "evermind",
       "privacy",
@@ -809,9 +809,9 @@
   },
   {
     "slug": "build-roblox-games-by-talking",
-    "title": "Spawn — build Roblox games by talking",
+    "title": "Build Roblox games by talking — BuilderForce Desktop",
     "date": "2026-10-04",
-    "description": "Spawn is a desktop builder for Roblox creators 13 and up. Describe the game, and it builds the parts, the Luau and the UI inside Roblox Studio. It connects by itself, a build is one undo step, failed builds are free, and safety rules for young creators are built in.",
+    "description": "BuilderForce Desktop has a Roblox builder for creators 13 and up. Describe the game, and it builds the parts, the Luau and the UI inside Roblox Studio. It connects by itself, a build is one undo step, failed builds are free, and safety rules for young creators are built in.",
     "tags": [
       "spawn",
       "roblox",
@@ -896,7 +896,7 @@
     "slug": "publish-your-evermind-to-hugging-face",
     "title": "Put the model you trained on Hugging Face, from the page you trained it on",
     "date": "2026-09-28",
-    "description": "A trained Evermind used to leave Builderforce as a zip on your laptop, and getting it onto the Hugging Face Hub was a separate job with separate tools. Now you pick a repository, paste your own token, and the full model repo lands on the Hub from the export panel.",
+    "description": "A trained BuilderForce model used to leave Builderforce as a zip on your laptop, and getting it onto the Hugging Face Hub was a separate job with separate tools. Now you pick a repository, paste your own token, and the full model repo lands on the Hub from the export panel.",
     "tags": [
       "evermind",
       "hugging-face",
@@ -910,7 +910,7 @@
     "slug": "a-private-brain-on-your-desktop-that-hands-work-to-agents",
     "title": "A private brain on your desktop that hands the work to your agents",
     "date": "2026-09-27",
-    "description": "Synapse now signs in to Builderforce and brings your chats to the desktop. Ask the Brain and it answers with what your private Evermind has learned on your machine; assign an agent and address it with @, and it does the work with its own tools. A live brain in the sidebar shows what you know, what you have done, and what it is learning right now.",
+    "description": "BuilderForce Desktop now signs in to Builderforce and brings your chats to the desktop. Ask the Brain and it answers with what your private model has learned on your machine; assign an agent and address it with @, and it does the work with its own tools. A live brain in the sidebar shows what you know, what you have done, and what it is learning right now.",
     "tags": [
       "agents",
       "evermind",
@@ -923,7 +923,7 @@
     "slug": "teach-it-once-and-it-does-it-again",
     "title": "Teach it once, and it does it again",
     "date": "2026-09-27",
-    "description": "Synapse can now learn a task by watching you do it once in any Windows program, turn it into a skill that asks for new values each time, run it on request or on a schedule, stop for your OK before anything irreversible — and teach your private Evermind the procedure. Opt-in, local, and forgettable.",
+    "description": "BuilderForce Desktop can now learn a task by watching you do it once in any Windows program, turn it into a skill that asks for new values each time, run it on request or on a schedule, stop for your OK before anything irreversible — and teach your private model the procedure. Opt-in, local, and forgettable.",
     "tags": [
       "agents",
       "evermind",
@@ -936,7 +936,7 @@
     "slug": "one-local-index-for-every-ai-tool",
     "title": "One local index for every AI tool on your machine",
     "date": "2026-09-26",
-    "description": "Synapse indexes your repositories on your own computer — its definitions, a map ranked by what the code depends on, search by meaning — and hands that context to the VS Code agent, Claude Code and Cursor alike. Memories that name code you have since deleted are flagged instead of obeyed. The index is built locally and stays on your computer.",
+    "description": "BuilderForce Desktop indexes your repositories on your own computer — its definitions, a map ranked by what the code depends on, search by meaning — and hands that context to the VS Code agent, Claude Code and Cursor alike. Memories that name code you have since deleted are flagged instead of obeyed. The index is built locally and stays on your computer.",
     "tags": [
       "vs-code",
       "agents",
@@ -1638,9 +1638,9 @@
   },
   {
     "slug": "build-and-train-evermind-on-the-creation-canvas",
-    "title": "Build, Tune, and Evaluate an Evermind Model on the Creation Canvas",
+    "title": "Build, Tune, and Evaluate a BuilderForce Model on the Creation Canvas",
     "date": "2026-08-01",
-    "description": "Design an Evermind model pipeline visually, connect datasets and evaluation gates, collaborate with specialists, and deliver a governed model without leaving the Creation Canvas.",
+    "description": "Design a BuilderForce model pipeline visually, connect datasets and evaluation gates, collaborate with specialists, and deliver a governed model without leaving the Creation Canvas.",
     "tags": [
       "creation-canvas",
       "evermind",
@@ -1739,7 +1739,7 @@
     "slug": "incident-management-on-call-and-war-rooms",
     "title": "Incidents That Teach: On-Call, War Rooms, and RCAs Your Agents Learn From",
     "date": "2026-07-12",
-    "description": "Builderforce.ai runs incidents end-to-end — a help-desk agent, on-call rotations, timed escalation, Teams/Slack/email paging, and a per-incident war-room — then feeds the root-cause analysis to your Knowledge base and the project's Evermind, so the workforce stops repeating the same failure.",
+    "description": "Builderforce.ai runs incidents end-to-end — a help-desk agent, on-call rotations, timed escalation, Teams/Slack/email paging, and a per-incident war-room — then feeds the root-cause analysis to your Knowledge base and the project's model, so the workforce stops repeating the same failure.",
     "tags": [
       "incidents",
       "on-call",
@@ -1754,7 +1754,7 @@
     "slug": "memory-first-inference-skip-the-llm",
     "title": "Answer Before You Pay: Memory-First Inference That Skips the LLM",
     "date": "2026-07-12",
-    "description": "Before a paid model call, Builderforce.ai's Brain consults the project's own memory — an exact-repeat Q&A cache plus opt-in inference on the project's Evermind — and skips the LLM call on a confident hit. Learning fans out to the Evermind instances under a project, so a lesson taught once can answer across them and the token bill falls as memory grows.",
+    "description": "Before a paid model call, Builderforce.ai's Brain consults the project's own memory — an exact-repeat Q&A cache plus opt-in inference on the project's model — and skips the LLM call on a confident hit. Learning fans out to the BuilderForce model instances under a project, so a lesson taught once can answer across them and the token bill falls as memory grows.",
     "tags": [
       "evermind",
       "cost",
@@ -1861,7 +1861,7 @@
     "slug": "vs-code-command-center-for-your-agentic-workforce",
     "title": "The VS Code Command Center: Run Your Whole Agentic Workforce Without Leaving the Editor",
     "date": "2026-07-05",
-    "description": "The BuilderForce VS Code extension is a full command center for a workforce of humans and AI agents — multi-party team chat, live at-a-glance status showing which sessions are executing or need your answer, a Meetings tree you can join natively, an Evermind sidebar to inspect and train your project's self-updating model, project and task trees, and human-in-the-loop approvals. Everything, in your editor.",
+    "description": "The BuilderForce VS Code extension is a full command center for a workforce of humans and AI agents — multi-party team chat, live at-a-glance status showing which sessions are executing or need your answer, a Meetings tree you can join natively, a BuilderForce model sidebar to inspect and train your project's self-updating model, project and task trees, and human-in-the-loop approvals. Everything, in your editor.",
     "tags": [
       "vs-code",
       "collaboration",
@@ -1967,9 +1967,9 @@
   },
   {
     "slug": "inside-evermind-architecture",
-    "title": "Inside Evermind: The Architecture of a Self-Updating Model",
+    "title": "Inside BuilderForce Models: The Architecture of a Self-Updating Model",
     "date": "2026-06-28",
-    "description": "A technical deep-dive into Evermind — the selective state-space cortex, the write-through knowledge memory with its single-incumbent invariant, and the trainable limbic layer. The math, the proofs, and an honest account of what is measured versus what is hypothesized.",
+    "description": "A technical deep-dive into BuilderForce Models — the selective state-space cortex, the write-through knowledge memory with its single-incumbent invariant, and the trainable limbic layer. The math, the proofs, and an honest account of what is measured versus what is hypothesized.",
     "tags": [
       "evermind",
       "ssm",
@@ -1983,9 +1983,9 @@
   },
   {
     "slug": "transitioning-to-an-agentic-workforce",
-    "title": "Transitioning to an Agentic Workforce: Why Evermind Changes the Math",
+    "title": "Transitioning to an Agentic Workforce: Why BuilderForce Models Changes the Math",
     "date": "2026-06-28",
-    "description": "A CTO/CEO guide to moving from a team of people to a team of teams. Why a frozen frontier model is the wrong foundation for an agentic workforce, how Evermind's Write-Through Cognition fixes it, and what the owned stack looks like end to end.",
+    "description": "A CTO/CEO guide to moving from a team of people to a team of teams. Why a frozen frontier model is the wrong foundation for an agentic workforce, how BuilderForce Models' Write-Through Cognition fixes it, and what the owned stack looks like end to end.",
     "tags": [
       "evermind",
       "agentic-workforce",
@@ -2028,9 +2028,9 @@
   },
   {
     "slug": "evermind-self-updating-model",
-    "title": "Evermind: A Model That Learns As It Works — And Never Goes Stale",
+    "title": "BuilderForce Models: A Model That Learns As It Works — And Never Goes Stale",
     "date": "2026-06-27",
-    "description": "Frozen frontier models go out of date the moment they ship. Evermind is Builderforce.ai's self-updating model, governed by Write-Through Cognition — new knowledge is written straight through, so an update replaces what came before with no reconciliation step.",
+    "description": "Frozen frontier models go out of date the moment they ship. BuilderForce Models is Builderforce.ai's self-updating model, governed by Write-Through Cognition — new knowledge is written straight through, so an update replaces what came before with no reconciliation step.",
     "tags": [
       "evermind",
       "write-through-cognition",
@@ -2883,7 +2883,7 @@
     "slug": "in-browser-ide-and-collaboration",
     "title": "The In-Browser IDE — Full-Stack Development Without a Local Setup",
     "date": "2026-03-15",
-    "description": "How Builderforce's in-browser IDE works — BuilderForce WebContainers (our open-source runtime), Monaco editor, real-time collaboration, AI-pair programming, and how it connects to your BuilderForce Agents agents for seamless human-AI co-authorship.",
+    "description": "How Builderforce's in-browser IDE works — BuilderForce Runtime (our open-source runtime), Monaco editor, real-time collaboration, AI-pair programming, and how it connects to your BuilderForce Agents agents for seamless human-AI co-authorship.",
     "tags": [
       "ide",
       "webcontainers",

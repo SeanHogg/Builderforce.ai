@@ -58,7 +58,7 @@ Only some savings can be measured. We show the two kinds apart and never add an 
       "title": "Estimated (shown with ≈)",
       "hue": "idea",
       "items": [
-        "Answered by Evermind. No paid model produced this answer, so we count the question and the answer at about four characters per token.",
+        "Answered by the project model. No paid model produced this answer, so we count the question and the answer at about four characters per token.",
         "Context kept lean. Compaction kept older turns out of each call.",
         "Recall added. The cost side: what recalled memories added to each prompt. It is subtracted from the estimate."
       ]
@@ -88,7 +88,7 @@ The `/` panel in the prompt box is the same on every surface. That covers the we
 }
 ```
 
-**Status** now shows your workspace's AI spend and savings over the last 30 days, beside the plan and its meters. It also says plainly when every limit is lifted because you are a superadmin operator, rather than showing "Free" next to a column of "Unlimited". The project's Evermind shows as the two separate facts it really is: whether it is **learning** from this project's chats, and whether it is allowed to **answer** in place of a paid model.
+**Status** now shows your workspace's AI spend and savings over the last 30 days, beside the plan and its meters. It also says plainly when every limit is lifted because you are a superadmin operator, rather than showing "Free" next to a column of "Unlimited". The project's model shows as the two separate facts it really is: whether it is **learning** from this project's chats, and whether it is allowed to **answer** in place of a paid model.
 
 **Memory**, in the Mode tab, is now a setting of the conversation itself. Turn it off in the editor and it is off on the web too. Off also means the agent's own recall and remember tools are switched off, not only the recall that happens before each answer.
 

@@ -140,16 +140,16 @@ export async function configureSynapse({
   const modelId = await promptModelSelection({
     models: [...models, ...available.map((row) => ({ ...row, hint: "Requires bfi pull" }))],
     defaultModel: BONSAI_Q4[0].id,
-    message: "Evermind / Synapse model",
+    message: "BuilderForce Desktop model",
     placeholder: BONSAI_Q4[0].id,
     prompter,
   });
   const preset = available.find((row) => row.id === modelId);
   if (preset) {
-    await prompter.note(`bfi pull ${preset.repo}:Q4_K_M`, "Install on the Synapse host");
+    await prompter.note(`bfi pull ${preset.repo}:Q4_K_M`, "Install on the BuilderForce Desktop host");
   }
   if (!endpoint) {
-    await prompter.note("Start the native engine with bfi serve.", "Evermind / Synapse");
+    await prompter.note("Start the native engine with bfi serve.", "BuilderForce Desktop");
   }
   return configureLocalModel(config, SYNAPSE_PROVIDER, modelId, baseUrl, 16_384);
 }
@@ -316,7 +316,7 @@ async function promptLocalBackend(
       { value: WEBLLM_PROVIDER, label: "Local WebGPU / WebLLM", hint: "Uses the local model panel through the native connector" },
       {
         value: SYNAPSE_PROVIDER,
-        label: "Evermind / Synapse",
+        label: "BuilderForce Desktop",
         hint: "Discovers models served by the native Builderforce engine",
       },
       {

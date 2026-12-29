@@ -69,7 +69,7 @@ export const DEFAULT_SPEND_LABELS: SpendLabels = {
   sources: {
     prompt_cache: 'Prompt cache',
     memory_answer: 'Answered from memory',
-    evermind_answer: 'Answered by Evermind',
+    evermind_answer: 'Answered by the project model',
     response_cache: 'Repeated request',
     context_trim: 'Context kept lean',
     recall_overhead: 'Recall added',
@@ -79,7 +79,7 @@ export const DEFAULT_SPEND_LABELS: SpendLabels = {
   sourceHints: {
     prompt_cache: 'The provider served part of the prompt from its cache at a tenth of the price',
     memory_answer: 'A question asked before was answered from memory — no model call',
-    evermind_answer: 'The project’s Evermind answered — no paid model call',
+    evermind_answer: 'The project’s model answered — no paid model call',
     response_cache: 'An identical request was answered from the gateway cache — no model call',
     context_trim: 'Compaction kept earlier turns out of each call',
     recall_overhead: 'What recalled memories added to each prompt — the cost of recall',

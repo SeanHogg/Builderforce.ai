@@ -22,7 +22,7 @@ Work, People, Agents, Models, and Collaborate hold the planning, workforce, mode
 
 ## Every object declares what Brain may do
 
-The registry supplies default data, native actions, and an allowlist of mutable fields. A Website can edit, preview, and publish. A Dataset can import, profile, and visualize. A Project can expand and compare. An Agent can inspect, configure, and assign. Evermind can teach, train, evaluate, and publish. An MCP object can authenticate and execute.
+The registry supplies default data, native actions, and an allowlist of mutable fields. A Website can edit, preview, and publish. A Dataset can import, profile, and visualize. A Project can expand and compare. An Agent can inspect, configure, and assign. A BuilderForce model can teach, train, evaluate, and publish. An MCP object can authenticate and execute.
 
 Brain reads the same declarations that power the inspector. It cannot invent an unsupported field or action and have the canvas silently accept it.
 
@@ -43,7 +43,7 @@ Spatial proximity remains visual only. Meaning lives in the explicit edge.
 
 ## Capability gates preserve tenant policy
 
-Some kinds—Evermind, MCP, Agent, LLM, Voice, and Video—declare platform capabilities. The palette filters them against the available capability set. A template can refer only to registered kinds, but installing it never bypasses tenant access or authentication.
+Some kinds—BuilderForce model, MCP, Agent, LLM, Voice, and Video—declare platform capabilities. The palette filters them against the available capability set. A template can refer only to registered kinds, but installing it never bypasses tenant access or authentication.
 
 ## One transport-neutral contract spans surfaces
 

@@ -6,9 +6,9 @@ Builderforce 的浏览器内 IDE 把这一切都省掉了。打开浏览器，�
 
 ---
 
-## 工作原理：BuilderForce WebContainers
+## 工作原理：BuilderForce Runtime
 
-IDE 运行在 **BuilderForce WebContainers** 之上——这是我们自己的浏览器内开发运行时，以 MIT 许可开源（[GitHub 源码](https://github.com/SeanHogg/builderforce-webcontainers) · [项目介绍](/open-source/builderforce-webcontainers)）。它为 IDE 提供：
+IDE 运行在 **BuilderForce Runtime** 之上——这是我们自己的浏览器内开发运行时，以 MIT 许可开源（[GitHub 源码](https://github.com/SeanHogg/builderforce-webcontainers) · [项目介绍](/open-source/builderforce-webcontainers)）。它为 IDE 提供：
 
 - **标签页里的开发服务器。** 每个文件在被请求时用 esbuild-wasm 编译，并作为原生 ES 模块提供，与 Vite 开发服务器的工作方式相同，因此启动是即时的，一次修改只重新编译一个文件。Vite 项目（React、Vue、Svelte）、Create React App 和静态网站都可以预览。
 - **无需等待的依赖包。** 导入会解析到 esm.sh，版本锁定为 `package.json` 中的版本并去重，因此预览从不需要等待安装。
@@ -172,7 +172,7 @@ IDE 和 BuilderForce Agents 是与同一个项目交互的两种方式。IDE 是
 ## 后续步骤
 
 - 在 [IDE](/ide) 中打开一个项目，探索三栏布局
-- 阅读 [BuilderForce WebContainers 开源了](/blog/builderforce-webcontainers-open-source)，了解 IDE 底层的运行时单独能做什么
+- 阅读 [BuilderForce Runtime 开源了](/blog/builderforce-webcontainers-open-source)，了解 IDE 底层的运行时单独能做什么
 - 邀请一位队友协作——从 IDE 顶部栏分享会话 URL
 - 阅读 [BuilderForce Agents 与智能体集成](/blog/agents-and-agent-integration)，了解 BuilderForce Agents 如何扩展你在 IDE 中构建的内容
 - 如果你想直接在浏览器中针对自己的代码库微调模型，请探索 [WebGPU 与 LoRA 训练](/blog/webgpu-lora-explained)

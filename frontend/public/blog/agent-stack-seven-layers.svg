@@ -32,7 +32,7 @@
     <rect x="40" y="236" width="270" height="62" rx="10" fill="url(#coral)"/>
     <text x="60" y="264" fill="#fff" font-weight="700">3 · Memory</text>
     <text x="60" y="286" fill="#ffd9d2" font-size="12">working · episodic · semantic · procedural</text>
-    <text x="330" y="263" fill="#DCE6F7" font-size="13">All four, SSM-native: write-through cognition (Evermind),</text>
+    <text x="330" y="263" fill="#DCE6F7" font-size="13">All four, SSM-native: write-through cognition (BuilderForce Models),</text>
     <text x="330" y="282" fill="#DCE6F7" font-size="13">online distillation, persistent cross-session store</text>
 
     <!-- L4 -->

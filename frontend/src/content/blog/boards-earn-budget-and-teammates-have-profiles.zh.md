@@ -150,6 +150,6 @@ Builderforce 把工作排成一条弧线:想法、制作、运行、衡量。这
 
 ---
 
-**相关阅读:** [在画布上运行你的看板刚构建的应用](/blog/run-your-app-on-the-canvas) · [你在自己电脑上的私有 Evermind](/blog/your-private-evermind-on-your-machine)
+**相关阅读:** [在画布上运行你的看板刚构建的应用](/blog/run-your-app-on-the-canvas) · [你在自己电脑上的私有模型](/blog/your-private-evermind-on-your-machine)
 
 [打开一个看板](/tasks),把一张工单移到完成。

@@ -38,7 +38,7 @@ export type SavedProviderResult =
 export function legacyLlamaMigrationMessage(providerId: string): string {
   return (
     `Model provider "${providerId}" uses api "llama", the in-process llama engine, which has been removed. ` +
-    `Run the model with bfi (\`bfi serve\`) or the Synapse desktop app and select it from there, ` +
+    `Run the model with bfi (\`bfi serve\`) or the BuilderForce Desktop app and select it from there, ` +
     `or change this provider to api "openai-completions" pointing at a local OpenAI-compatible server. ` +
     `The provider was not loaded.`
   );

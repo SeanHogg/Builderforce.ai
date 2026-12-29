@@ -7,7 +7,7 @@ import type { CreationBodyProps } from './types';
 import { textValue } from './shared';
 
 /** Product name — never translated, so it stays out of the message catalogs. */
-const EVERMIND_BRAND = 'Evermind';
+const EVERMIND_BRAND = 'BuilderForce Models';
 
 export function EvermindBody({ data }: CreationBodyProps) {
   const t = useTranslations('creationCanvas.node');

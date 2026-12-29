@@ -1,7 +1,7 @@
 ---
 title: A blank preview now tells you why, and a Laravel API comes up in the tab
 date: 2026-11-21
-description: BuilderForce WebContainers 2026.11.9 reports what a preview load spent its time on and which origin its security policy blocked, in one call. A custom package CDN joins the preview policy by itself. And a Vite frontend, a Laravel API and Postgres now start together in the browser tab, with php artisan serve included.
+description: BuilderForce Runtime 2026.11.9 reports what a preview load spent its time on and which origin its security policy blocked, in one call. A custom package CDN joins the preview policy by itself. And a Vite frontend, a Laravel API and Postgres now start together in the browser tab, with php artisan serve included.
 tags: [webcontainers, open-source, runtime, browser, preview, developer-tools, idea-to-real, product]
 author: Sean Hogg
 ---
@@ -12,7 +12,7 @@ You press Run. The preview frame stays white. Or it fills in, but it takes twelv
 
 Until now the in-browser runtime gave you very little to go on. The preview runs under a strict security policy, so a map that loads tiles from a third-party server, or a font from a CDN, is blocked, and the page simply looks broken. A slow first load looked the same as a fast one that happened to be stuck. And if your API was Laravel, `php artisan serve` failed before it served a single request.
 
-BuilderForce WebContainers 2026.11.9 closes those gaps. **A blank or slow preview now comes with a reason, and a Laravel API now starts in the tab.**
+BuilderForce Runtime 2026.11.9 closes those gaps. **A blank or slow preview now comes with a reason, and a Laravel API now starts in the tab.**
 
 ## One call that says where the time went
 
@@ -148,6 +148,6 @@ A proof only helps if its answer is clear. Run a smoke test or a proof of concep
 
 ---
 
-**Related reading:** [BuilderForce WebContainers is open source](/blog/builderforce-webcontainers-open-source) · [Your full-stack app now runs in the browser tab you built it in](/blog/your-full-stack-app-now-runs-in-your-browser-tab) · [Read, Prove, Build: the inner loop](/blog/read-prove-build-the-inner-loop)
+**Related reading:** [BuilderForce Runtime is open source](/blog/builderforce-webcontainers-open-source) · [Your full-stack app now runs in the browser tab you built it in](/blog/your-full-stack-app-now-runs-in-your-browser-tab) · [Read, Prove, Build: the inner loop](/blog/read-prove-build-the-inner-loop)
 
 [Read the runtime on GitHub](https://github.com/SeanHogg/builderforce-webcontainers), or [open a canvas](/create), describe an app with a Laravel API, and press Run.

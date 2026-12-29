@@ -13,7 +13,7 @@ La unidad es el paquete de conocimiento portátil: un `.bfpack` en disco. Lleva 
   "steps": [
     { "label": "Revisa una carpeta", "note": "La revisión construye un grafo de sistemas, hechos y relaciones, con el criterio registrado.", "hue": "make" },
     { "label": "Crea el paquete", "note": "Un comando convierte el grafo revisado en un .bfpack portátil, con la procedencia incluida.", "hue": "run" },
-    { "label": "Cualquier agente recupera", "note": "La única costura PackRegistry → recuperación sirve al chat, a Synapse, a la web y al turno de Evermind del Canvas.", "hue": "measure" }
+    { "label": "Cualquier agente recupera", "note": "La única costura PackRegistry → recuperación sirve al chat, a BuilderForce Desktop, a la web y al turno del modelo BuilderForce del Canvas.", "hue": "measure" }
   ],
   "caption": "Una revisión, un paquete, todos los consumidores: sin una segunda ruta de recuperación."
 }
@@ -21,9 +21,9 @@ La unidad es el paquete de conocimiento portátil: un `.bfpack` en disco. Lleva 
 
 ## Una costura, todos los consumidores
 
-Hay exactamente una forma de recuperar información de un paquete: la costura `PackRegistry` → `PackRetrievalPort`. El chat de VS Code, el paquete de contexto, Synapse, `knowledge.ask` en la web y el turno de Evermind del Canvas pasan todos por ella. Un nuevo consumidor añade una implementación del registro, nunca una segunda fusión ni una segunda ruta de recuperación, así que «qué conocimiento vio el modelo» siempre tiene una sola respuesta.
+Hay exactamente una forma de recuperar información de un paquete: la costura `PackRegistry` → `PackRetrievalPort`. El chat de VS Code, el paquete de contexto, BuilderForce Desktop, `knowledge.ask` en la web y el turno del modelo BuilderForce del Canvas pasan todos por ella. Un nuevo consumidor añade una implementación del registro, nunca una segunda fusión ni una segunda ruta de recuperación, así que «qué conocimiento vio el modelo» siempre tiene una sola respuesta.
 
-Sube un paquete a un proyecto y se convierte allí en una raíz de conocimiento: sus hechos se suman a los del proyecto y alimentan su Evermind, y al quitarlo solo se quita lo que aportó.
+Sube un paquete a un proyecto y se convierte allí en una raíz de conocimiento: sus hechos se suman a los del proyecto y alimentan su modelo, y al quitarlo solo se quita lo que aportó.
 
 ## Por qué importa
 
@@ -37,4 +37,4 @@ Esto es **Make** acumulándose en **Measure**: la revisión es la inversión, el
 
 ## Qué puedes hacer con ello hoy
 
-Revisa una carpeta, crea un paquete y observa cómo el mismo conocimiento revisado responde en el chat, en Synapse y en el Canvas. Sube un paquete a un proyecto y verás cómo sus hechos se suman al Evermind del proyecto.
+Revisa una carpeta, crea un paquete y observa cómo el mismo conocimiento revisado responde en el chat, en BuilderForce Desktop y en el Canvas. Sube un paquete a un proyecto y verás cómo sus hechos se suman al modelo del proyecto.

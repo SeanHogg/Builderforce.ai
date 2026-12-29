@@ -6,7 +6,7 @@ describe('bfi-serve (Synapse) as a BYO local runtime', () => {
     expect(isLlmProvider('bfi-serve')).toBe(true);
     expect(llmProviderInfo('bfi-serve')).toEqual({
       id: 'bfi-serve',
-      label: 'Synapse',
+      label: 'BuilderForce Desktop',
       credential: 'local_runtime',
       keyPlaceholder: '',
       subscription: null,

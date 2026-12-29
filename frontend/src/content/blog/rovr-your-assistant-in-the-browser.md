@@ -43,7 +43,7 @@ Three things make it different from a chat window that happens to sit next to a 
 
 ## Private by default, online when it helps
 
-Rovr runs its model on your own computer first. If you have Synapse, Ollama or FreeToken running, that is where your turns go: no account needed, no meter running, nothing leaving your machine. When a turn needs more than your local model can do — a long task with many tools, say — it hands that turn to Builderforce's cloud models, invisibly, before you have seen a word of the answer.
+Rovr runs its model on your own computer first. If you have BuilderForce Desktop, Ollama or FreeToken running, that is where your turns go: no account needed, no meter running, nothing leaving your machine. When a turn needs more than your local model can do — a long task with many tools, say — it hands that turn to Builderforce's cloud models, invisibly, before you have seen a word of the answer.
 
 ```bf-figure
 {

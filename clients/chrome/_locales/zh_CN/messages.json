@@ -108,7 +108,7 @@
     "message": "没有网页"
   },
   "needModelOrSignIn": {
-    "message": "当前没有可用的模型。请登录 Builderforce，或在本设备上启动一个模型（Synapse、Ollama 或 FreeToken）。"
+    "message": "当前没有可用的模型。请登录 Builderforce，或在本设备上启动一个模型（BuilderForce Desktop、Ollama 或 FreeToken）。"
   },
   "runFailed": {
     "message": "出现问题：$1"
@@ -424,7 +424,7 @@
     "message": "未运行"
   },
   "synapseAddress": {
-    "message": "Synapse 地址"
+    "message": "BuilderForce Desktop 地址"
   },
   "tasksHeading": {
     "message": "任务"
@@ -754,12 +754,12 @@
     "description": "Model row tooltip: hosted runtime reached with your own account; keep {vendor}"
   },
   "optEvermindLabel": {
-    "message": "项目 Evermind",
-    "description": "Model name for a project Evermind pin"
+    "message": "项目模型",
+    "description": "项目模型固定项的模型名称"
   },
   "optEvermindDetail": {
-    "message": "你的项目自己学习得到的 Evermind 模型。",
-    "description": "Funding line for a project Evermind"
+    "message": "由你的项目自行学习得出的 BuilderForce 模型。",
+    "description": "项目模型的资金条目"
   },
   "optOptions": {
     "message": "选项",
@@ -863,7 +863,7 @@
   },
   "optStatus": {
     "message": "状态",
-    "description": "Tab: account / usage / Evermind"
+    "description": "选项卡：账户 / 用量 / BuilderForce Models"
   },
   "optInferenceMode": {
     "message": "模型运行方式",
@@ -1180,23 +1180,23 @@
   },
   "stEvermindLearning": {
     "message": "学习中",
-    "description": "Evermind state"
+    "description": "BuilderForce 模型状态"
   },
   "stEvermindFrozen": {
     "message": "未学习",
-    "description": "Evermind state"
+    "description": "BuilderForce 模型状态"
   },
   "stEvermindAnswersOn": {
     "message": "回答已开启",
-    "description": "Evermind answers on"
+    "description": "项目模型回答已开启"
   },
   "stEvermindAnswersOff": {
     "message": "回答已关闭",
-    "description": "Evermind answers off"
+    "description": "项目模型回答已关闭"
   },
   "stEvermindHint": {
-    "message": "学习：本项目的对话会训练其 Evermind。回答：是否允许 Evermind 代替付费模型作答。两者都可在 Evermind 视图中更改。",
-    "description": "Evermind explanation"
+    "message": "学习：本项目的对话会训练项目模型。回答：是否允许项目模型代替付费模型作答。两者都可在 BuilderForce Models 视图中更改。",
+    "description": "BuilderForce Models 说明"
   },
   "spSpent": {
     "message": "已花费 {amount}",
@@ -1275,7 +1275,7 @@
     "description": "Saving source"
   },
   "spSourceEvermindAnswer": {
-    "message": "由 Evermind 作答",
+    "message": "由项目模型作答",
     "description": "Saving source"
   },
   "spSourceResponseCache": {
@@ -1299,7 +1299,7 @@
     "description": "Saving source explanation"
   },
   "spHintEvermindAnswer": {
-    "message": "项目的 Evermind 作答——未调用付费模型",
+    "message": "项目模型作答——未调用付费模型",
     "description": "Saving source explanation"
   },
   "spHintResponseCache": {

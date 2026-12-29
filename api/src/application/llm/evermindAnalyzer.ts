@@ -363,7 +363,7 @@ export async function applyKnowledgeRepairs(
     const correction = f.correction?.trim();
     if (!correction) continue;
     if (frozen) {
-      skipped.push({ id: f.id, reason: 'learning is frozen — set this Evermind to Connected to re-teach corrections' });
+      skipped.push({ id: f.id, reason: 'learning is frozen — set this model to Connected to re-teach corrections' });
       continue;
     }
     const res = await dispatchProjectEvermindLearnText(env, tenantId, projectId, correction, undefined, f.prompt ?? undefined);

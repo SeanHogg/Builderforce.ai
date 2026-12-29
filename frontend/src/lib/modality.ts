@@ -154,7 +154,7 @@ const BASE_MODALITIES: ModalityEntry[] = [
   },
   {
     id: 'evermind',
-    tagline: 'Grow a living Evermind model that learns from every project — teach it and watch its Knowledge Map fill in.',
+    tagline: 'Grow a living BuilderForce model that learns from every project — teach it and watch its Knowledge Map fill in.',
     rightTabs: ['files', 'versions', 'publish', 'state'],
     showRunButton: false,
     runLabel: 'Run',

@@ -139,7 +139,7 @@ export function readPath(value: unknown): { path: string } | { reason: string } 
   if (segments.length < 2) return { reason: `"${value}" must name something inside a service` };
   if (segments.length > MAX_PATH_SEGMENTS) return { reason: `"${value}" is nested too deeply` };
   if (!(SPAWN_ROOTS as readonly string[]).includes(segments[0]!)) {
-    return { reason: `"${segments[0]}" is not a place Spawn builds in` };
+    return { reason: `"${segments[0]}" is not a place the Roblox builder builds in` };
   }
   for (const segment of segments) {
     if (segment.length > MAX_NAME_CHARS) return { reason: `"${segment.slice(0, 20)}…" is too long a name` };
@@ -205,7 +205,7 @@ function readProperties(value: unknown): { properties: Record<string, SpawnValue
       return { reason: `${name} would load an asset by id; build it from parts and colours instead` };
     }
     const parsed = readValue(raw);
-    if (parsed === null) return { reason: `${name} has a value Spawn cannot apply` };
+    if (parsed === null) return { reason: `${name} has a value the Roblox builder cannot apply` };
     if (typeof parsed === 'string' && /rbxassetid:\/\/|roblox\.com\/asset/i.test(parsed)) {
       return { reason: `${name} would load an asset by id` };
     }
@@ -230,7 +230,7 @@ function readOne(raw: unknown): SpawnOp | { reason: string } {
     }
     case 'instance': {
       if (typeof raw.className !== 'string' || !SPAWN_CLASSES.has(raw.className)) {
-        return { reason: `${String(raw.className)} is not something Spawn builds` };
+        return { reason: `${String(raw.className)} is not something the Roblox builder builds` };
       }
       const props = readProperties(raw.properties);
       if ('reason' in props) return props;

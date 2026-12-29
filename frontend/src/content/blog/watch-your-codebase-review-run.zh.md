@@ -76,4 +76,4 @@ Review 和 Re-review 现在会打开一个名为 Run details 的运行面板。�
 
 ---
 
-**相关阅读：** [运行你的看板刚刚构建的应用](/blog/run-your-app-on-the-canvas) · [你自己的私有 Evermind，就在你的电脑上](/blog/your-private-evermind-on-your-machine)
+**相关阅读：** [运行你的看板刚刚构建的应用](/blog/run-your-app-on-the-canvas) · [你自己的私有模型，就在你的电脑上](/blog/your-private-evermind-on-your-machine)

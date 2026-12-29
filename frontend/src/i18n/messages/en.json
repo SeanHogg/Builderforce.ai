@@ -35,7 +35,7 @@
     },
     "aiOptimization": {
       "label": "Optimize a model",
-      "description": "Train a small model on your CPU with WebContainer or use Notebook for Qwen. Compare quality and speed. Notebook also measures peak memory."
+      "description": "Train a small model on your CPU with BuilderForce Runtime or use Notebook for Qwen. Compare quality and speed. Notebook also measures peak memory."
     },
     "aiKnowledgePack": {
       "label": "Knowledge pack",
@@ -46,10 +46,10 @@
     "container": {
       "mode": "Training mode",
       "notebook": "Notebook",
-      "browser": "WebContainer",
-      "title": "Train a small Evermind model locally",
+      "browser": "BuilderForce Runtime",
+      "title": "Train a small BuilderForce model locally",
       "privacy": "Training runs on your CPU. Files stay on your device. Save the results you want to keep before switching modes or starting over. Both actions discard the current results.",
-      "seed": "Start with an untrained Evermind model initialized from a fixed random seed, or import a small model. For Qwen, choose Notebook.",
+      "seed": "Start with an untrained BuilderForce model initialized from a fixed random seed, or import a small model. For Qwen, choose Notebook.",
       "checkpoint": "Optional .evermind model (up to 8 MiB)",
       "help": "Use JSONL with one example per line. Include instruction and output, with input if needed. Limits are {train} training examples, {count} evaluation examples and {chars} characters per example. If you omit the evaluation file, a split is created automatically.",
       "examples": "Training examples (.jsonl)",
@@ -57,7 +57,7 @@
       "approved": "Approved examples selected · {count}",
       "holdout": "Separate evaluation examples (.jsonl, optional)",
       "epochs": "Epochs",
-      "fresh": "Untrained Evermind model",
+      "fresh": "Untrained BuilderForce model",
       "train": "Train locally",
       "running": "Training and comparing models on your CPU…",
       "stop": "Stop",
@@ -675,8 +675,8 @@
     "paidDetail": "Premium — uses your AI credits",
     "byoDetail": "Billed to your own {vendor} account — no plan credit used.",
     "configuredDetail": "Saved workspace LLM configuration",
-    "evermindLabel": "Project Evermind",
-    "evermindDetail": "Your project's own learned Evermind model.",
+    "evermindLabel": "Project model",
+    "evermindDetail": "Your project's own learned BuilderForce model.",
     "modelLocked": "Model choice needs a paid plan or a connected provider account.",
     "effortDesc_quick": "Fastest and cheapest — short, direct answers. Up to {answer, number} answer tokens.",
     "effortDesc_balanced": "The default — normal depth. Up to {answer, number} answer tokens.",
@@ -1855,8 +1855,8 @@
         "runLabel": "Run"
       },
       "evermind": {
-        "label": "Evermind",
-        "tagline": "Grow a living Evermind model that learns from every project — teach it and watch its Knowledge Map fill in.",
+        "label": "BuilderForce Models",
+        "tagline": "Grow a living BuilderForce model that learns from every project — teach it and watch its Knowledge Map fill in.",
         "runLabel": "Run"
       },
       "finetune": {
@@ -1942,16 +1942,16 @@
     "workflowForked": "Forked into a custom workflow for this project.",
     "workflowRunStarted": "Workflow run started.",
     "recipeLabel": "Start from a recipe",
-    "recipeHint": "Pick a starting point — your project opens with a working Evermind you can teach, benchmark, and publish.",
+    "recipeHint": "Pick a starting point — your project opens with a working BuilderForce model you can teach, benchmark, and publish.",
     "recipeRecommended": "Recommended",
-    "recipeCodingName": "Coding Evermind",
+    "recipeCodingName": "Coding model",
     "recipeCodingDesc": "Learns your codebase and coding style as your agents work.",
-    "recipeAssistantName": "Assistant Evermind",
+    "recipeAssistantName": "Assistant model",
     "recipeAssistantDesc": "A chat & support model that adapts to your product and tone.",
-    "recipeDocsName": "Docs-grounded Evermind",
+    "recipeDocsName": "Docs-grounded model",
     "recipeDocsDesc": "Grounds answers in your documents — teach it your docs after setup.",
     "recipeSeedName": "Seed from a published model",
-    "recipeSeedDesc": "Start from one of your published Evermind models.",
+    "recipeSeedDesc": "Start from one of your published BuilderForce models.",
     "recipeBlankName": "Blank starter",
     "recipeBlankDesc": "A minimal model you train from scratch in the Studio.",
     "recipeSeedModelLabel": "Published model to seed from",
@@ -7526,7 +7526,7 @@
       "train": "Train fresh",
       "score": "Score a trained model"
     },
-    "subtitleScore": "Score one of your published Evermind models on held-out text — perplexity, accuracy, and speed, computed on the server against the model's own tokenizer.",
+    "subtitleScore": "Score one of your published BuilderForce models on held-out text — perplexity, accuracy, and speed, computed on the server against the model's own tokenizer.",
     "modelLabel": "Published model",
     "noModels": "No published models yet — train and publish one first, then score it here.",
     "corpusLabelScore": "Held-out text",
@@ -7546,8 +7546,8 @@
     "loading": "Mapping the brain…",
     "error": "Couldn't load the knowledge map.",
     "retry": "Retry",
-    "coreLabel": "Evermind",
-    "dormantHint": "Enable this project's Evermind to start mapping what it learns.",
+    "coreLabel": "BuilderForce Models",
+    "dormantHint": "Enable this project's model to start mapping what it learns.",
     "tierMemory": "Memory & reasoning",
     "tierLimbic": "Limbic system",
     "tierPersonality": "Personality",
@@ -7660,18 +7660,18 @@
     "regTooltip": "Regression check on v{version}: held-out loss {base} → {next} across {size, plural, one {# prior task} other {# prior tasks}}."
   },
   "evermindStatus": {
-    "label": "Evermind",
+    "label": "BuilderForce Models",
     "learning": "Learning",
     "frozen": "Frozen"
   },
   "evermindRun": {
-    "title": "This run executed on the project's own Evermind model",
+    "title": "This run executed on the project's own BuilderForce model",
     "contributed": "contributed"
   },
   "evermindStudio": {
-    "title": "Grow your Evermind",
-    "intro": "Teach your Evermind and it learns in place — no training runs, no adapters. Use the console to teach it facts, skills, and examples; each lesson lands on the live Knowledge Map. Chat happens in the Brain — open it from the button in the bottom-right corner.",
-    "footer": "☁️ Your Evermind learns from every project. Teach it here, then hire it into the Workforce or publish it from the Publish tab."
+    "title": "Grow your model",
+    "intro": "Teach your model and it learns in place — no training runs, no adapters. Use the console to teach it facts, skills, and examples; each lesson lands on the live Knowledge Map. Chat happens in the Brain — open it from the button in the bottom-right corner.",
+    "footer": "☁️ Your model learns from every project. Teach it here, then hire it into the Workforce or publish it from the Publish tab."
   },
   "finetuneStudio": {
     "title": "Fine-tune a Custom Model",
@@ -7969,7 +7969,7 @@
       },
       "quotable": {
         "creativeCanvas": "Turn any idea into something real on Builderforce.ai. It’s one creative canvas where your team and AI agents design, build, review, and deliver websites, workflows, models, data stories, and products—without the tool sprawl.",
-        "evermind": "Evermind is Builderforce.ai's project model and memory system. Keyed write-through updates are designed to replace superseded project facts for supported browser and agent workflows.",
+        "evermind": "BuilderForce Models is Builderforce.ai's project model and memory system. Keyed write-through updates are designed to replace superseded project facts for supported browser and agent workflows.",
         "systemOfRecord": "Builderforce.ai keeps the creative journey connected from the first idea through review and delivery, giving teams one shared record of what humans and AI agents created, changed, approved, and shipped.",
         "defineANeed": "Builderforce.ai lets any human define a need in any modality — plain language, a dataset, a process chart, or a persona — and compiles it into an agent that runs on Canvas, on the desktop, or in the cloud: one AgentSpec spine, compiled from many inputs and deployed to many surfaces.",
         "enterpriseInnovation": "Builderforce.ai connects creative work to delivery: teams can shape an idea with AI, organize it into projects and workflows, and add governance and measurement as the work grows.",
@@ -7983,7 +7983,7 @@
         "collaboration": "Builderforce.ai is a real-time collaboration platform for a mixed workforce of humans and AI agents: they share one Kanban board, chat in multi-party threads addressable to a person or an @agent, meet over live WebRTC video, and coordinate on shared calendars — from the web or inside VS Code.",
         "teamChat": "Builderforce.ai team chat is multi-party: threads are shared across a project, you invite humans by email and AI agents into the room, and you address each message to a specific participant — a message to a human just talks to them, while an @agent mention makes that agent reply and act on the board within your own permissions.",
         "meetings": "Builderforce.ai runs live video meetings over mesh WebRTC directly on your project board — cameras in standups and retros, a bookable team calendar with per-user availability and \"Find a time\", and Google/Microsoft calendar sync — joinable from the web or natively inside VS Code, with media flowing peer-to-peer rather than through the application server.",
-        "vsCodeCommandCenter": "The BuilderForce VS Code extension is a command center for a workforce of humans and AI agents: multi-party team chat, live session status showing which runs are executing or need your answer, native video meetings, an Evermind training console, and human-in-the-loop approvals — all without leaving the editor.",
+        "vsCodeCommandCenter": "The BuilderForce VS Code extension is a command center for a workforce of humans and AI agents: multi-party team chat, live session status showing which runs are executing or need your answer, native video meetings, a BuilderForce model training console, and human-in-the-loop approvals — all without leaving the editor.",
         "zeroGpuBills": "Supported WebGPU training steps run on a compatible local device; hosted and connected steps are disclosed separately.",
         "browserNative": "Fine-tune models up to 2 billion parameters directly in Chrome with WebGPU.",
         "datasetSpeed": "Generate an instruction-tuning dataset in under 30 seconds from a single capability prompt.",
@@ -7998,8 +7998,8 @@
       "faq": {
         "homepage": [
           {
-            "question": "What is Evermind?",
-            "answer": "Evermind is the brain of Builderforce.ai — a self-updating model governed by Write-Through Cognition. Instead of freezing knowledge at training time like a conventional frontier model, Evermind writes new knowledge straight through into the model, so an update replaces what came before with no separate reconciliation step, and a read returns the latest written value. It is built from a shared-expert hybrid generator (a dense backbone that learns online plus routed SSM experts that page in on demand), a write-through knowledge memory that upserts by stable key, and a trainable limbic layer for dynamics. It runs on WebGPU in the browser, on-device, or inside every agent, and is designed to win on currency, footprint, and ownership rather than raw scale."
+            "question": "What is BuilderForce Models?",
+            "answer": "BuilderForce Models is the brain of Builderforce.ai — a self-updating model governed by Write-Through Cognition. Instead of freezing knowledge at training time like a conventional frontier model, BuilderForce Models writes new knowledge straight through into the model, so an update replaces what came before with no separate reconciliation step, and a read returns the latest written value. It is built from a shared-expert hybrid generator (a dense backbone that learns online plus routed SSM experts that page in on demand), a write-through knowledge memory that upserts by stable key, and a trainable limbic layer for dynamics. It runs on WebGPU in the browser, on-device, or inside every agent, and is designed to win on currency, footprint, and ownership rather than raw scale."
           },
           {
             "question": "What is Builderforce.ai?",
@@ -8075,7 +8075,7 @@
           },
           {
             "question": "Can Builderforce manage incidents and on-call?",
-            "answer": "Yes. Builderforce covers incident response: a Help-Desk / Incident-Manager agent triages, on-call rotations decide who is paged, timed escalation walks the chain, and Teams, Slack, or email paging reaches the responder — with a per-incident war-room feed for humans and agents. Monitors pinned onto your architecture diagram are swept on a five-minute cycle, and a breach starts the investigation. When an incident resolves, its root-cause analysis is published to your Knowledge base and fed to the project's Evermind, so the workforce can learn from it."
+            "answer": "Yes. Builderforce covers incident response: a Help-Desk / Incident-Manager agent triages, on-call rotations decide who is paged, timed escalation walks the chain, and Teams, Slack, or email paging reaches the responder — with a per-incident war-room feed for humans and agents. Monitors pinned onto your architecture diagram are swept on a five-minute cycle, and a breach starts the investigation. When an incident resolves, its root-cause analysis is published to your Knowledge base and fed to the project's model, so the workforce can learn from it."
           },
           {
             "question": "How does Builderforce prove the right role did each part of the work?",
@@ -8083,7 +8083,7 @@
           },
           {
             "question": "Can Builderforce answer without spending tokens on a model?",
-            "answer": "Yes. Before a paid model call, the Brain can consult the project's own memory — an exact-repeat question-and-answer cache plus opt-in inference on the project's Evermind — and skip the LLM call on a confident hit. Learning fans out to the Evermind instances under a project, so a lesson taught once can answer across them. Combined with the semantic response cache, the token bill falls as the project's memory grows."
+            "answer": "Yes. Before a paid model call, the Brain can consult the project's own memory — an exact-repeat question-and-answer cache plus opt-in inference on the project's model — and skip the LLM call on a confident hit. Learning fans out to the BuilderForce model instances under a project, so a lesson taught once can answer across them. Combined with the semantic response cache, the token bill falls as the project's memory grows."
           },
           {
             "question": "Can Builderforce respond to an RFP or RFQ?",
@@ -8099,15 +8099,15 @@
           },
           {
             "question": "Can I integrate Builderforce agents with BuilderForce Agents?",
-            "answer": "Yes — models trained on Builderforce can be exported and published as Evermind models that your self-hosted BuilderForce Agents gateway calls directly as the model, not just as a memory layer. The platform supports the full pipeline: train a custom SSM in the browser, publish it, and route live traffic to it over the OpenAI-compatible API."
+            "answer": "Yes — models trained on Builderforce can be exported and published as BuilderForce models that your self-hosted BuilderForce Agents gateway calls directly as the model, not just as a memory layer. The platform supports the full pipeline: train a custom SSM in the browser, publish it, and route live traffic to it over the OpenAI-compatible API."
           },
           {
             "question": "Can I train my own model on a frontier model's answers?",
-            "answer": "Yes — that is teacher distillation. Pin a frontier LLM (Opus, Mistral, GLM and more) as a teacher for a project's Evermind. For each real piece of work your team ships, the teacher produces an ideal answer to that task, and your own model learns from that exemplar instead of the raw text — so it can absorb frontier-level quality into a small model you own and run on supported devices. It is cost-gated (it only spends when you have token budget) and best-effort (a teacher miss falls back to learning from the raw work), so a miss does not drop the lesson."
+            "answer": "Yes — that is teacher distillation. Pin a frontier LLM (Opus, Mistral, GLM and more) as a teacher for a project's model. For each real piece of work your team ships, the teacher produces an ideal answer to that task, and your own model learns from that exemplar instead of the raw text — so it can absorb frontier-level quality into a small model you own and run on supported devices. It is cost-gated (it only spends when you have token budget) and best-effort (a teacher miss falls back to learning from the raw work), so a miss does not drop the lesson."
           },
           {
             "question": "Does each project get its own model?",
-            "answer": "Yes. Every project is provisioned with its own Evermind on creation — a self-updating model that learns from every run across all four studios (design, voice, LLM, and video) through one shared learning mechanism. Corrected facts persist across sessions in a write-through fact store shared by the web app, VS Code, cloud, and on-prem agents, so the brain that helped yesterday is smarter today. Inference stays off until you opt in, and the model is editable in the LLM Studio."
+            "answer": "Yes. Every project is provisioned with its own model on creation — a self-updating model that learns from every run across all four studios (design, voice, LLM, and video) through one shared learning mechanism. Corrected facts persist across sessions in a write-through fact store shared by the web app, VS Code, cloud, and on-prem agents, so the brain that helped yesterday is smarter today. Inference stays off until you opt in, and the model is editable in the LLM Studio."
           },
           {
             "question": "Can I gate my board so only the right role can finish a ticket?",
@@ -8152,8 +8152,8 @@
             "answer": "Yes — yearly billing is available for both Pro and Teams plans with savings of up to 20%. Select the yearly option during checkout."
           },
           {
-            "question": "Do local models in Synapse cost anything?",
-            "answer": "No. You can run models on your computer with the Synapse desktop app, including on the Free plan. Local turns do not count against your plan. Training your own model requires Pro or Teams."
+            "question": "Do local models in BuilderForce Desktop cost anything?",
+            "answer": "No. You can run models on your computer with the BuilderForce Desktop app, including on the Free plan. Local turns do not count against your plan. Training your own model requires Pro or Teams."
           }
         ],
         "login": [
@@ -8269,7 +8269,7 @@
           },
           "bullets": {
             "evermind": {
-              "title": "Evermind",
+              "title": "BuilderForce Models",
               "desc": "A project model and memory system with keyed updates for supported workflows."
             },
             "agents": {
@@ -8497,12 +8497,12 @@
       },
       "definedTerms": {
         "evermind": {
-          "name": "Evermind",
+          "name": "BuilderForce Models",
           "description": "Builderforce.ai's self-updating model and the brain of the platform. It is governed by Write-Through Cognition, built from a shared-expert hybrid SSM generator (a dense always-on backbone plus lazily-loaded routed experts), a write-through knowledge memory, and a trainable limbic layer for dynamics. It runs on WebGPU in the browser, on-device, or inside every agent, and is designed to beat frozen frontier models on currency, footprint, and ownership rather than raw scale."
         },
         "writeThroughCognition": {
           "name": "Write-Through Cognition",
-          "description": "The governing principle of Evermind: knowledge is written straight through into the model, so an update replaces what came before instead of being appended alongside it. A read returns the latest written value, and a write invalidates the old recall instead of leaving a stale copy to reconcile later — the same invalidate-on-write rule used for caching, applied to a model's knowledge tier to keep it from drifting out of date."
+          "description": "The governing principle of BuilderForce Models: knowledge is written straight through into the model, so an update replaces what came before instead of being appended alongside it. A read returns the latest written value, and a write invalidates the old recall instead of leaving a stale copy to reconcile later — the same invalidate-on-write rule used for caching, applied to a model's knowledge tier to keep it from drifting out of date."
         },
         "webgpuLora": {
           "name": "WebGPU LoRA Fine-Tuning",
@@ -8582,11 +8582,11 @@
         },
         "teacherDistillation": {
           "name": "Frontier-model teacher distillation",
-          "description": "A training mode on Builderforce.ai where a frontier LLM (such as Opus, Mistral, or GLM) is pinned as a teacher for a project's Evermind. For each real task the team ships, the teacher is asked for the ideal answer through the metered gateway, and the self-updating model adapts on the pair of (task context → teacher exemplar) rather than on the raw run text — so a small, on-device model can absorb the quality of a much larger one. The teacher call is cost-gated to the tenant's token budget and best-effort, falling back to raw-text learning on a miss so a miss does not stall the learning loop."
+          "description": "A training mode on Builderforce.ai where a frontier LLM (such as Opus, Mistral, or GLM) is pinned as a teacher for a project's model. For each real task the team ships, the teacher is asked for the ideal answer through the metered gateway, and the self-updating model adapts on the pair of (task context → teacher exemplar) rather than on the raw run text — so a small, on-device model can absorb the quality of a much larger one. The teacher call is cost-gated to the tenant's token budget and best-effort, falling back to raw-text learning on a miss so a miss does not stall the learning loop."
         },
         "projectEvermind": {
-          "name": "Project Evermind",
-          "description": "A per-project instance of Builderforce.ai's self-updating Evermind model, provisioned automatically when a project is created. It learns from every run across all four studios (design, voice, LLM, and video) through one shared learning mechanism and a single-writer coordinator, and reads corrected facts from a write-through fact store shared by the web app, VS Code, cloud, and on-prem agents. Inference is opt-in per project, and the model is editable in the LLM Studio."
+          "name": "Project model",
+          "description": "A per-project instance of Builderforce.ai's self-updating BuilderForce model, provisioned automatically when a project is created. It learns from every run across all four studios (design, voice, LLM, and video) through one shared learning mechanism and a single-writer coordinator, and reads corrected facts from a write-through fact store shared by the web app, VS Code, cloud, and on-prem agents. Inference is opt-in per project, and the model is editable in the LLM Studio."
         },
         "workforceKanban": {
           "name": "Agentic Workforce Kanban",
@@ -8602,7 +8602,7 @@
         },
         "memoryFirst": {
           "name": "Memory-first inference",
-          "description": "A token-saving pattern on Builderforce.ai where, before a paid model call, the Brain consults the project's own memory — an exact-repeat question-and-answer cache plus opt-in inference on the project's Evermind — and skips the frontier LLM call on a confident hit. The decision is single-sourced so the web and VS Code surfaces behave identically, and learning fans out to the Evermind instances under a project (its own head and its Canvas builds), so a lesson taught once can answer across them and the token bill falls as memory grows."
+          "description": "A token-saving pattern on Builderforce.ai where, before a paid model call, the Brain consults the project's own memory — an exact-repeat question-and-answer cache plus opt-in inference on the project's model — and skips the frontier LLM call on a confident hit. The decision is single-sourced so the web and VS Code surfaces behave identically, and learning fans out to the BuilderForce model instances under a project (its own head and its Canvas builds), so a lesson taught once can answer across them and the token bill falls as memory grows."
         },
         "roleGatedAccountability": {
           "name": "Role-gated accountability",
@@ -8610,7 +8610,7 @@
         },
         "incidentRca": {
           "name": "Incident management with learned RCA",
-          "description": "Builderforce.ai's end-to-end incident response: a Help-Desk / Incident-Manager agent triages, on-call rotations decide who is paged, timed escalation walks the chain, Teams/Slack/email paging reaches the responder, and a per-incident war-room feed coordinates humans and agents. Active monitors pinned onto an uploaded architecture diagram are swept on a five-minute cycle, and a breach starts the investigation. On resolution the root-cause analysis is published to the Knowledge base and fed to the project's Evermind, so the workforce can learn from it."
+          "description": "Builderforce.ai's end-to-end incident response: a Help-Desk / Incident-Manager agent triages, on-call rotations decide who is paged, timed escalation walks the chain, Teams/Slack/email paging reaches the responder, and a per-incident war-room feed coordinates humans and agents. Active monitors pinned onto an uploaded architecture diagram are swept on a five-minute cycle, and a breach starts the investigation. On resolution the root-cause analysis is published to the Knowledge base and fed to the project's model, so the workforce can learn from it."
         },
         "rfpResponse": {
           "name": "Automated RFP response",
@@ -8914,7 +8914,7 @@
           "home": "Home",
           "blog": "Blog",
           "product": "Product",
-          "evermind": "Evermind",
+          "evermind": "BuilderForce Models",
           "projectsTasks": "Projects / Tasks",
           "compare": "Compare",
           "pricing": "Pricing",
@@ -8936,10 +8936,10 @@
           "capabilitiesName": "Builderforce.ai product capabilities"
         },
         "evermind": {
-          "name": "Evermind — the Builderforce.ai LLM",
+          "name": "BuilderForce Models",
           "llmAlias": "Builderforce.ai LLM",
-          "architectureName": "Evermind architecture",
-          "conceptsName": "Evermind concepts"
+          "architectureName": "BuilderForce model architecture",
+          "conceptsName": "BuilderForce model concepts"
         },
         "projectsTasks": {
           "name": "Builderforce.ai — Projects / Tasks",
@@ -8984,14 +8984,14 @@
   },
   "evermind": {
     "seo": {
-      "title": "Evermind — The Builderforce.ai LLM, a Self-Updating Model",
-      "description": "Evermind is Builderforce.ai's project model and memory system. Its keyed write-through updates are designed to replace superseded project facts and make current context available to supported browser and agent workflows.",
-      "ogTitle": "Evermind — The Self-Updating Builderforce.ai LLM"
+      "title": "BuilderForce Models — AI that keeps learning your business",
+      "description": "BuilderForce Models is Builderforce.ai's project model and memory system. Its keyed write-through updates are designed to replace superseded project facts and make current context available to supported browser and agent workflows.",
+      "ogTitle": "BuilderForce Models — AI that keeps learning your business"
     },
-    "eyebrow": "Meet Evermind",
+    "eyebrow": "Meet BuilderForce Models",
     "tagline": "A project model designed to learn as the work changes",
     "visual": {
-      "aria": "Live diagram of Evermind accepting a keyed project update through its four cooperating systems",
+      "aria": "Live diagram of BuilderForce Models accepting a keyed project update through its four cooperating systems",
       "kicker": "Live project memory",
       "runtime": "WebGPU / on-device",
       "system": "Builderforce / 02",
@@ -9003,17 +9003,17 @@
       "previousValue": "Blocked",
       "currentValue": "Ready"
     },
-    "title": "Evermind — the <grad>Builderforce.ai LLM</grad>",
+    "title": "BuilderForce Models — <grad>AI that keeps learning your business</grad>",
     "law": {
       "heading": "Write-Through Cognition",
-      "lead": "Every frozen frontier model shares one flaw: its knowledge is fixed at training time, and every update is a bolt-on. Evermind is governed by a single principle that removes the bolt-on entirely.",
-      "quote": "Evermind is Builderforce.ai's project model and memory system, designed to keep maintained project facts current through keyed updates that replace superseded context.",
-      "figcap": "Conventional models append and reconcile; Evermind upserts by key and invalidates — there is no reconcile step."
+      "lead": "Every frozen frontier model shares one flaw: its knowledge is fixed at training time, and every update is a bolt-on. BuilderForce Models is governed by a single principle that removes the bolt-on entirely.",
+      "quote": "BuilderForce Models is Builderforce.ai's project model and memory system, designed to keep maintained project facts current through keyed updates that replace superseded context.",
+      "figcap": "Conventional models append and reconcile; BuilderForce Models upserts by key and invalidates — there is no reconcile step."
     },
     "architecture": {
       "heading": "One brain, three cooperating layers",
-      "lead": "Evermind isn't a monolith. It's three layers working together — the same three the hero animation lights up as information travels through it.",
-      "figcap": "One brain, all yours: Evermind's own generator as the cortex, its write-through hippocampus for memory, and a limbic layer for dynamics. (External frontier models stay routable when you want them — just not required.)",
+      "lead": "BuilderForce Models isn't a monolith. It's three layers working together — the same three the hero animation lights up as information travels through it.",
+      "figcap": "One brain, all yours: BuilderForce Models' own generator as the cortex, its write-through hippocampus for memory, and a limbic layer for dynamics. (External frontier models stay routable when you want them — just not required.)",
       "pillars": [
         {
           "title": "Write-Through Cognition",
@@ -9034,12 +9034,12 @@
       ]
     },
     "contrast": {
-      "heading": "Evermind vs. a frozen frontier model",
-      "lead": "Evermind isn't built to out-parameter the biggest models. It wins on the axes their architecture structurally trades away.",
-      "figcap": "The whole argument in one frame — a frozen model needs a bolt-on for every update; Evermind inverts all five axes.",
+      "heading": "BuilderForce Models vs. a frozen frontier model",
+      "lead": "BuilderForce Models isn't built to out-parameter the biggest models. It wins on the axes their architecture structurally trades away.",
+      "figcap": "The whole argument in one frame — a frozen model needs a bolt-on for every update; BuilderForce Models inverts all five axes.",
       "colAspect": "Aspect",
       "colFrozen": "Frozen frontier model",
-      "colEvermind": "Evermind",
+      "colEvermind": "BuilderForce Models",
       "rows": [
         {
           "aspect": "Knowledge updates",
@@ -9116,54 +9116,54 @@
       "heading": "Call your model over the API",
       "lead": "Your published model speaks the OpenAI standard, so the official SDKs work by pointing them at the gateway — and there's a dedicated endpoint for calling your model by id. Same chat shape either way."
     },
-    "faqHeading": "Evermind FAQ",
+    "faqHeading": "BuilderForce model FAQ",
     "faq": [
       {
-        "question": "What is Evermind?",
-        "answer": "Evermind is the Builderforce.ai LLM — the self-updating model at the brain of the platform. It is governed by Write-Through Cognition: new knowledge is written straight through into the model, so an update replaces what came before with no separate reconciliation step, and a read returns the latest written value. Evermind is built from a shared-expert hybrid SSM generator (a dense always-on backbone plus lazily-loaded routed experts), a write-through knowledge memory, and a trainable limbic layer for dynamics, and it runs on WebGPU in the browser, on-device, or inside every agent."
+        "question": "What is BuilderForce Models?",
+        "answer": "BuilderForce Models is the Builderforce.ai LLM — the self-updating model at the brain of the platform. It is governed by Write-Through Cognition: new knowledge is written straight through into the model, so an update replaces what came before with no separate reconciliation step, and a read returns the latest written value. BuilderForce Models is built from a shared-expert hybrid SSM generator (a dense always-on backbone plus lazily-loaded routed experts), a write-through knowledge memory, and a trainable limbic layer for dynamics, and it runs on WebGPU in the browser, on-device, or inside every agent."
       },
       {
         "question": "What is the Builderforce.ai LLM?",
-        "answer": "The Builderforce.ai LLM is Evermind. Rather than relying on a frozen third-party frontier model, Builderforce.ai runs its own self-updating model that learns as it works. Frontier LLMs can still be routed to when you want them, but Evermind is the native model that gives the platform currency (kept up to date), a small footprint (runs on-device), and full ownership (your data, open packages, no third-party model dependency)."
+        "answer": "The Builderforce.ai LLM is BuilderForce Models. Rather than relying on a frozen third-party frontier model, Builderforce.ai runs its own self-updating model that learns as it works. Frontier LLMs can still be routed to when you want them, but BuilderForce Models is the native model that gives the platform currency (kept up to date), a small footprint (runs on-device), and full ownership (your data, open packages, no third-party model dependency)."
       },
       {
-        "question": "Can my Evermind run on my own computer?",
-        "answer": "Yes — that is what Synapse, the Builderforce desktop app, is for. It keeps your own Evermind on your machine: the facts, demonstrations and skills your AI tools learn are stored and trained there, in a model you own, and leave only if you publish them. Synapse also gives the AI tools on the machine a shared code index, runs local models sized to your memory on supported devices, and hosts MCP connectors for the Brain."
+        "question": "Can my model run on my own computer?",
+        "answer": "Yes — that is what BuilderForce Desktop is for. It keeps your own model on your machine: the facts, demonstrations and skills your AI tools learn are stored and trained there, in a model you own, and leave only if you publish them. BuilderForce Desktop also gives the AI tools on the machine a shared code index, runs local models sized to your memory on supported devices, and hosts MCP connectors for the Brain."
       },
       {
         "question": "What is Write-Through Cognition?",
-        "answer": "Write-Through Cognition is the governing principle of Evermind. Knowledge is written straight through into the model, so an update is an upsert by a stable key plus an invalidation of the old recall — an update means replace, not append. A read returns the latest written value, and a write invalidates the old recall instead of leaving a stale copy to reconcile later. It is the same invalidate-on-write rule used for caching, applied to a model's knowledge tier to keep it from quietly drifting out of date."
+        "answer": "Write-Through Cognition is the governing principle of BuilderForce Models. Knowledge is written straight through into the model, so an update is an upsert by a stable key plus an invalidation of the old recall — an update means replace, not append. A read returns the latest written value, and a write invalidates the old recall instead of leaving a stale copy to reconcile later. It is the same invalidate-on-write rule used for caching, applied to a model's knowledge tier to keep it from quietly drifting out of date."
       },
       {
-        "question": "How is Evermind different from a frozen LLM like GPT or Claude?",
-        "answer": "Frozen frontier models fix their knowledge at training time; updating them means a bolt-on retrain, fine-tune, RAG pipeline, or hand-edit — each a separate reconciliation step. Evermind writes new knowledge directly into the model, so a fact is not held as separate, contradictory copies and no reconcile pass is needed. It is designed to compete not on raw parameter count but on three axes a frozen model structurally trades away: currency, footprint, and ownership."
+        "question": "How is BuilderForce Models different from a frozen LLM like GPT or Claude?",
+        "answer": "Frozen frontier models fix their knowledge at training time; updating them means a bolt-on retrain, fine-tune, RAG pipeline, or hand-edit — each a separate reconciliation step. BuilderForce Models writes new knowledge directly into the model, so a fact is not held as separate, contradictory copies and no reconcile pass is needed. It is designed to compete not on raw parameter count but on three axes a frozen model structurally trades away: currency, footprint, and ownership."
       },
       {
-        "question": "Does Evermind run on-device or in the browser?",
-        "answer": "Yes. Evermind runs on WebGPU, so it executes in the browser, on-device, or embedded inside every agent, with zero runtime dependencies. The same model and its write-through memory travel wherever the agent runs, which is what lets agents carry correct knowledge across sessions without a cloud round-trip."
+        "question": "Does BuilderForce Models run on-device or in the browser?",
+        "answer": "Yes. BuilderForce Models runs on WebGPU, so it executes in the browser, on-device, or embedded inside every agent, with zero runtime dependencies. The same model and its write-through memory travel wherever the agent runs, which is what lets agents carry correct knowledge across sessions without a cloud round-trip."
       },
       {
-        "question": "Can I use Evermind inside my own agents?",
-        "answer": "Yes. Evermind is the model behind the platform's agents, and its write-through memory and recall are available to the agents you run — so a corrected fact stays corrected across sessions. You can also train custom specialist models in the browser (WebGPU LoRA) and publish them to the Workforce Registry to call from inside your own agent."
+        "question": "Can I use BuilderForce Models inside my own agents?",
+        "answer": "Yes. BuilderForce Models is the model behind the platform's agents, and its write-through memory and recall are available to the agents you run — so a corrected fact stays corrected across sessions. You can also train custom specialist models in the browser (WebGPU LoRA) and publish them to the Workforce Registry to call from inside your own agent."
       },
       {
-        "question": "How does Evermind stay up to date without retraining?",
+        "question": "How does BuilderForce Models stay up to date without retraining?",
         "answer": "Through its shared-expert hybrid generator and write-through memory. A dense always-on backbone carries continuous online learning while routed experts page in on demand, and every new fact upserts by a stable key and invalidates its prior recall. New knowledge lands in the model the moment it happens, so there is no retrain cycle and no knowledge cutoff you do not control."
       },
       {
-        "question": "Does Evermind have benchmarks — how do I know a model I train is any good?",
-        "answer": "Yes. A model you train in the Studio is scored on-device before you publish it, on supported devices. The built-in benchmarking harness holds out a slice of your corpus the model does not train on, then reports the standard language-model yardsticks — held-out perplexity, bits-per-token, top-1 and top-k next-token accuracy, and generation throughput — and can A/B two checkpoints so you can see whether a fresh adaptation actually improved on the last one. On supported WebGPU devices it runs in your browser with no GPU bill and without sending your corpus to a server, so you publish on evidence, not vibes. The same harness is the open measurement instrument behind the Evermind technical report."
+        "question": "Does BuilderForce Models have benchmarks — how do I know a model I train is any good?",
+        "answer": "Yes. A model you train in the Studio is scored on-device before you publish it, on supported devices. The built-in benchmarking harness holds out a slice of your corpus the model does not train on, then reports the standard language-model yardsticks — held-out perplexity, bits-per-token, top-1 and top-k next-token accuracy, and generation throughput — and can A/B two checkpoints so you can see whether a fresh adaptation actually improved on the last one. On supported WebGPU devices it runs in your browser with no GPU bill and without sending your corpus to a server, so you publish on evidence, not vibes. The same harness is the open measurement instrument behind the BuilderForce Models technical report."
       },
       {
-        "question": "Can Evermind learn from a frontier model like Opus or Mistral?",
-        "answer": "Yes — through teacher distillation. You can pin a frontier LLM (Opus, Mistral, GLM and more) as a teacher for a project’s Evermind. For real tasks your team ships, the teacher is asked for the ideal answer through the metered gateway, and the SSM adapts on the pair of (task context → teacher exemplar) rather than on the raw run text. Over time your own small, on-device model can absorb the quality of a much larger one, while you keep ownership and currency. The teacher call is cost-gated to your token budget and best-effort — a miss falls back to learning from the raw work — so a distillation miss does not stall the learning loop."
+        "question": "Can BuilderForce Models learn from a frontier model like Opus or Mistral?",
+        "answer": "Yes — through teacher distillation. You can pin a frontier LLM (Opus, Mistral, GLM and more) as a teacher for a project’s model. For real tasks your team ships, the teacher is asked for the ideal answer through the metered gateway, and the SSM adapts on the pair of (task context → teacher exemplar) rather than on the raw run text. Over time your own small, on-device model can absorb the quality of a much larger one, while you keep ownership and currency. The teacher call is cost-gated to your token budget and best-effort — a miss falls back to learning from the raw work — so a distillation miss does not stall the learning loop."
       }
     ],
     "adoption": {
-      "heading": "What adopting Evermind looks like",
+      "heading": "What adopting BuilderForce Models looks like",
       "lead": "Adopting agent-assisted work does not need to be a rip-and-replace. Humans and AI agents can share a board, while teams choose the models, assignments, and approval controls appropriate to each workflow.",
       "figcapBoard": "The same board, a bigger team — orchestrated, metered, and governed by Builderforce.ai.",
-      "figcapStack": "One owned stack, from the brain to the editor — Evermind, the agent runtime, orchestration, and your surfaces.",
+      "figcapStack": "One owned stack, from the brain to the editor — BuilderForce Models, the agent runtime, orchestration, and your surfaces.",
       "readLink": "Read: Transitioning to an Agentic Workforce →"
     },
     "cta": {
@@ -9172,41 +9172,41 @@
     },
     "relatedHeading": "Go deeper",
     "alt": {
-      "writeThrough": "Conventional append-then-reconcile knowledge vs Evermind's upsert-by-key and invalidate",
-      "architecture": "Evermind's three layers, all its own: a generator cortex, a self-updating write-through hippocampus, and a trainable limbic layer",
-      "frozenVsEvermind": "A frozen frontier model versus Evermind across five axes: knowledge updates, reconciliation, currency, footprint, and ownership",
+      "writeThrough": "Conventional append-then-reconcile knowledge vs BuilderForce Models' upsert-by-key and invalidate",
+      "architecture": "BuilderForce Models' three layers, all its own: a generator cortex, a self-updating write-through hippocampus, and a trainable limbic layer",
+      "frozenVsEvermind": "A frozen frontier model versus BuilderForce Models across five axes: knowledge updates, reconciliation, currency, footprint, and ownership",
       "threeEdges": "Currency, footprint, and ownership — the three edges that decide an enterprise rollout",
       "workforce": "Humans and AI agents on one Kanban board, orchestrated by Builderforce.ai — the same board, a bigger team",
-      "platformStack": "One owned stack: Evermind at the base, the agent runtime, Builderforce.ai orchestration, and the surfaces your team already uses"
+      "platformStack": "One owned stack: BuilderForce Models at the base, the agent runtime, Builderforce.ai orchestration, and the surfaces your team already uses"
     },
-    "blurb": "Evermind is Builderforce's project model and memory system. Its Write-Through Cognition design stores project knowledge under stable keys so a newer fact can supersede an older one. Supported WebGPU and agent workflows can use that maintained context while external frontier models remain available when needed.",
-    "exploreCta": "Explore Evermind"
+    "blurb": "BuilderForce Models is Builderforce's project model and memory system. Its Write-Through Cognition design stores project knowledge under stable keys so a newer fact can supersede an older one. Supported WebGPU and agent workflows can use that maintained context while external frontier models remain available when needed.",
+    "exploreCta": "Explore BuilderForce Models"
   },
   "features": [
     {
       "title": "Creation Canvas — From Idea to Deliverable",
       "shortDesc": "Chat, workflows, websites, data, models, people, and delivery on one multiplayer canvas.",
-      "longDesc": "Start with a prompt—without choosing a project or creating an account—and build in a durable spatial session. Drag in workflows, live websites, datasets, dashboards, Evermind models, voice, humans, and agents; ask Brain to reason across them; review proposed changes; then deliver approved mockups into projects, tasks, and agent execution. Sessions support local-to-account claiming, live cursors and comments, presentation/follow mode, version checkpoints, reusable Marketplace packs, freehand drawing, and reviewed branch merges on the web. VS Code opens the same graph in a native full-editor surface and can add files, selections, diagnostics, repositories, terminal output, services, and previews."
+      "longDesc": "Start with a prompt—without choosing a project or creating an account—and build in a durable spatial session. Drag in workflows, live websites, datasets, dashboards, BuilderForce models, voice, humans, and agents; ask Brain to reason across them; review proposed changes; then deliver approved mockups into projects, tasks, and agent execution. Sessions support local-to-account claiming, live cursors and comments, presentation/follow mode, version checkpoints, reusable Marketplace packs, freehand drawing, and reviewed branch merges on the web. VS Code opens the same graph in a native full-editor surface and can add files, selections, diagnostics, repositories, terminal output, services, and previews."
     },
     {
-      "title": "Evermind — The Self-Updating Model",
+      "title": "BuilderForce Models — The Self-Updating Model",
       "shortDesc": "A project model designed to learn as the work changes.",
-      "longDesc": "Evermind is the brain of the platform — a self-updating model governed by Write-Through Cognition: new knowledge is written straight through, so an update replaces what came before with no reconciliation step. A shared-expert hybrid generator (dense backbone + routed SSM experts) learns online and runs on WebGPU, so it wins on currency, footprint, and ownership rather than raw scale — in the browser, on-device, or inside every agent."
+      "longDesc": "BuilderForce Models is the brain of the platform — a self-updating model governed by Write-Through Cognition: new knowledge is written straight through, so an update replaces what came before with no reconciliation step. A shared-expert hybrid generator (dense backbone + routed SSM experts) learns online and runs on WebGPU, so it wins on currency, footprint, and ownership rather than raw scale — in the browser, on-device, or inside every agent."
     },
     {
       "title": "Distill a Frontier Model Into Your Own",
       "shortDesc": "Pin any frontier model as a teacher and train your own private model on its best answers.",
-      "longDesc": "Pin a frontier LLM — Opus, Mistral, GLM and more — as a teacher for a project’s Evermind. For real pieces of work your team ships, the teacher produces an ideal answer to that task and your own model learns from it, absorbing frontier-level quality into a small model you own and run on supported devices. It’s cost-gated and best-effort: it only spends when there’s token budget, and a teacher miss falls back to learning from the raw work so a miss does not drop the lesson."
+      "longDesc": "Pin a frontier LLM — Opus, Mistral, GLM and more — as a teacher for a project’s model. For real pieces of work your team ships, the teacher produces an ideal answer to that task and your own model learns from it, absorbing frontier-level quality into a small model you own and run on supported devices. It’s cost-gated and best-effort: it only spends when there’s token budget, and a teacher miss falls back to learning from the raw work so a miss does not drop the lesson."
     },
     {
       "title": "A Learning Brain for Every Project",
       "shortDesc": "Every project gets its own self-updating model that learns from your team’s work.",
-      "longDesc": "Each project is provisioned with its own Evermind on day one — a self-updating model that learns from every run across all four studios: design, voice, LLM, and video. Corrections stick across sessions through a shared write-through fact store, so the brain that helped yesterday is smarter today. Inference stays off until you opt in, and the model is editable right in the LLM Studio."
+      "longDesc": "Each project is provisioned with its own model on day one — a self-updating model that learns from every run across all four studios: design, voice, LLM, and video. Corrections stick across sessions through a shared write-through fact store, so the brain that helped yesterday is smarter today. Inference stays off until you opt in, and the model is editable right in the LLM Studio."
     },
     {
-      "title": "Evermind Generative Media",
+      "title": "BuilderForce Models Generative Media",
       "shortDesc": "Generate images and video from your own on-device model — not just text.",
-      "longDesc": "Evermind is more than a text model. The same self-updating engine generates images and video end-to-end — a trainable codec and acoustic stack running on WebGPU, with the API serving the rendered media. Build a generation pipeline visually in the Workflow Builder, keep the weights and outputs yours, and produce media without a per-frame cloud bill or a third-party model dependency."
+      "longDesc": "BuilderForce Models is more than a text model. The same self-updating engine generates images and video end-to-end — a trainable codec and acoustic stack running on WebGPU, with the API serving the rendered media. Build a generation pipeline visually in the Workflow Builder, keep the weights and outputs yours, and produce media without a per-frame cloud bill or a third-party model dependency."
     },
     {
       "title": "Native GitHub App — Checks, Actions & CI Gates",
@@ -9311,7 +9311,7 @@
     {
       "title": "Incident Management & On-Call",
       "shortDesc": "A help-desk agent, on-call rotations, escalation, paging, and a war-room — that learn.",
-      "longDesc": "Run incidents where the work already lives. A Help-Desk / Incident-Manager agent triages, on-call rotations decide who is paged, timed escalation walks the chain, and Teams, Slack, or email paging reaches the responder — with a per-incident war-room feed for humans and agents together. When it resolves, the root-cause analysis is published to your Knowledge base and fed to the project's Evermind, so the workforce learns and stops repeating the same failure."
+      "longDesc": "Run incidents where the work already lives. A Help-Desk / Incident-Manager agent triages, on-call rotations decide who is paged, timed escalation walks the chain, and Teams, Slack, or email paging reaches the responder — with a per-incident war-room feed for humans and agents together. When it resolves, the root-cause analysis is published to your Knowledge base and fed to the project's model, so the workforce learns and stops repeating the same failure."
     },
     {
       "title": "Active Monitoring Canvas",
@@ -9336,7 +9336,7 @@
     {
       "title": "Memory-First Answering",
       "shortDesc": "Answer from the project's own memory before spending a paid model call.",
-      "longDesc": "The cheapest token is the one you don't spend. Before a paid model call, the Brain consults the project's own memory — an exact-repeat question-and-answer cache plus opt-in inference on the project's Evermind — and skips the LLM call on a confident hit. Learning fans out to the Evermind instances under the project (its own and its Canvas builds), so a lesson taught once can answer across them. Your token bill falls as the project's memory grows."
+      "longDesc": "The cheapest token is the one you don't spend. Before a paid model call, the Brain consults the project's own memory — an exact-repeat question-and-answer cache plus opt-in inference on the project's model — and skips the LLM call on a confident hit. Learning fans out to the BuilderForce model instances under the project (its own and its Canvas builds), so a lesson taught once can answer across them. Your token bill falls as the project's memory grows."
     },
     {
       "title": "AI Dataset Generation",
@@ -9868,7 +9868,7 @@
               },
               {
                 "feature": "Self-updating model per project",
-                "note": "Evermind, runs on-device",
+                "note": "BuilderForce Models, runs on-device",
                 "values": {
                   "builderforce": "✅",
                   "copilot": "❌",
@@ -10371,7 +10371,7 @@
           },
           {
             "question": "Can Builderforce.ai run fully offline or air-gapped?",
-            "answer": "Yes. Builderforce.ai is self-hosted and supports air-gapped deployment. With local models running on bfi, our own engine, in Synapse, you can run the agent workforce with code and prompts staying inside your network. Check each tool's current deployment options against your requirements. Project memory persists locally in .builderforce/ so context survives across sessions without a cloud dependency."
+            "answer": "Yes. Builderforce.ai is self-hosted and supports air-gapped deployment. With local models running on bfi, our own engine, in BuilderForce Desktop, you can run the agent workforce with code and prompts staying inside your network. Check each tool's current deployment options against your requirements. Project memory persists locally in .builderforce/ so context survives across sessions without a cloud dependency."
           },
           {
             "question": "Does Builderforce.ai lock me into one model or IDE?",
@@ -11510,8 +11510,8 @@
       },
       {
         "category": "ai",
-        "label": "Evermind model",
-        "prompt": "Create an Evermind model lab with training knowledge, teaching and tuning stages, evaluation, and a publishable agent."
+        "label": "BuilderForce model",
+        "prompt": "Create a BuilderForce model lab with training knowledge, teaching and tuning stages, evaluation, and a publishable agent."
       },
       {
         "category": "ai",
@@ -11766,7 +11766,7 @@
       "previous": "Previous slide",
       "next": "Next slide",
       "chooseSlide": "Choose a slide",
-      "evermindDifference": "Evermind / Difference"
+      "evermindDifference": "BuilderForce Models / Difference"
     },
     "evermindHeadingSuffix": "A project model designed to learn as the work changes",
     "pillarsHeading": "Create freely. Deliver with control.",
@@ -11948,8 +11948,8 @@
     ],
     "faq": [
       {
-        "question": "What is Evermind?",
-        "answer": "Evermind is the brain of Builderforce.ai — a self-updating model governed by Write-Through Cognition. Instead of freezing knowledge at training time like a conventional frontier model, Evermind writes new knowledge straight through into the model, so an update replaces what came before with no separate reconciliation step, and a read returns the latest written value. It is built from a shared-expert hybrid generator (a dense backbone that learns online plus routed SSM experts that page in on demand), a write-through knowledge memory that upserts by stable key, and a trainable limbic layer for dynamics. It runs on WebGPU in the browser, on-device, or inside every agent, and is designed to win on currency, footprint, and ownership rather than raw scale."
+        "question": "What is BuilderForce Models?",
+        "answer": "BuilderForce Models is the brain of Builderforce.ai — a self-updating model governed by Write-Through Cognition. Instead of freezing knowledge at training time like a conventional frontier model, BuilderForce Models writes new knowledge straight through into the model, so an update replaces what came before with no separate reconciliation step, and a read returns the latest written value. It is built from a shared-expert hybrid generator (a dense backbone that learns online plus routed SSM experts that page in on demand), a write-through knowledge memory that upserts by stable key, and a trainable limbic layer for dynamics. It runs on WebGPU in the browser, on-device, or inside every agent, and is designed to win on currency, footprint, and ownership rather than raw scale."
       },
       {
         "question": "What is Builderforce.ai?",
@@ -12025,15 +12025,15 @@
       },
       {
         "question": "Can I integrate Builderforce agents with BuilderForce Agents?",
-        "answer": "Yes — models trained on Builderforce can be exported and published as Evermind models that your self-hosted BuilderForce Agents gateway calls directly as the model, not just as a memory layer. The platform supports the full pipeline: train a custom SSM in the browser, publish it, and route live traffic to it over the OpenAI-compatible API."
+        "answer": "Yes — models trained on Builderforce can be exported and published as BuilderForce models that your self-hosted BuilderForce Agents gateway calls directly as the model, not just as a memory layer. The platform supports the full pipeline: train a custom SSM in the browser, publish it, and route live traffic to it over the OpenAI-compatible API."
       },
       {
         "question": "Can I train my own model on a frontier model’s answers?",
-        "answer": "Yes — that is teacher distillation. Pin a frontier LLM (Opus, Mistral, GLM and more) as a teacher for a project’s Evermind. For each real piece of work your team ships, the teacher produces an ideal answer to that task, and your own model learns from that exemplar instead of the raw text — so it can absorb frontier-level quality into a small model you own and run on supported devices. It is cost-gated (it only spends when you have token budget) and best-effort (a teacher miss falls back to learning from the raw work), so a miss does not drop the lesson."
+        "answer": "Yes — that is teacher distillation. Pin a frontier LLM (Opus, Mistral, GLM and more) as a teacher for a project’s model. For each real piece of work your team ships, the teacher produces an ideal answer to that task, and your own model learns from that exemplar instead of the raw text — so it can absorb frontier-level quality into a small model you own and run on supported devices. It is cost-gated (it only spends when you have token budget) and best-effort (a teacher miss falls back to learning from the raw work), so a miss does not drop the lesson."
       },
       {
         "question": "Does each project get its own model?",
-        "answer": "Yes. Every project is provisioned with its own Evermind on creation — a self-updating model that learns from every run across all four studios (design, voice, LLM, and video) through one shared learning mechanism. Corrected facts persist across sessions in a write-through fact store shared by the web app, VS Code, cloud, and on-prem agents, so the brain that helped yesterday is smarter today. Inference stays off until you opt in, and the model is editable in the LLM Studio."
+        "answer": "Yes. Every project is provisioned with its own model on creation — a self-updating model that learns from every run across all four studios (design, voice, LLM, and video) through one shared learning mechanism. Corrected facts persist across sessions in a write-through fact store shared by the web app, VS Code, cloud, and on-prem agents, so the brain that helped yesterday is smarter today. Inference stays off until you opt in, and the model is editable in the LLM Studio."
       },
       {
         "question": "Can I gate my board so only the right role can finish a ticket?",
@@ -12432,7 +12432,7 @@
             "desc": "Import datasets, build live charts and dashboards, create WYSIWYG interactive prototypes, and bind evidence to the experience on one canvas."
           },
           {
-            "title": "Evermind, LLM & Voice",
+            "title": "BuilderForce Models, LLM & Voice",
             "desc": "Create, teach, tune, evaluate, package, and operate models and voice experiences as connected canvas objects."
           },
           {
@@ -12654,7 +12654,7 @@
       },
       {
         "question": "Is BuilderForce Agents open source and self-hosted?",
-        "answer": "Yes. It is MIT-licensed and runs on your own infrastructure — no vendor lock-in or subscription ceiling. You can run it fully air-gapped, and with local models running on bfi, our own engine, in Synapse, no code or prompt has to leave your network."
+        "answer": "Yes. It is MIT-licensed and runs on your own infrastructure — no vendor lock-in or subscription ceiling. You can run it fully air-gapped, and with local models running on bfi, our own engine, in BuilderForce Desktop, no code or prompt has to leave your network."
       },
       {
         "question": "How do agents coordinate across machines?",
@@ -13729,7 +13729,7 @@
       "learning": "Learning",
       "teamwork": "Teamwork",
       "methodology": "Methodology",
-      "evermind": "Evermind & models",
+      "evermind": "BuilderForce Models",
       "agents": "Agents",
       "devtools": "Developer tools",
       "delivery": "Delivery & governance",
@@ -13871,7 +13871,7 @@
       },
       "in-browser-ide-and-collaboration": {
         "title": "The In-Browser IDE — Full-Stack Development Without a Local Setup",
-        "description": "How Builderforce's in-browser IDE works — BuilderForce WebContainers (our open-source runtime), Monaco editor, real-time collaboration, AI-pair programming, and how it connects to your BuilderForce Agents agents for seamless human-AI co-authorship."
+        "description": "How Builderforce's in-browser IDE works — BuilderForce Runtime (our open-source runtime), Monaco editor, real-time collaboration, AI-pair programming, and how it connects to your BuilderForce Agents agents for seamless human-AI co-authorship."
       },
       "specs-and-planning-with-ai": {
         "title": "Specs and Planning — From Idea to Executable Task with AI",
@@ -13954,12 +13954,12 @@
         "description": "Any human defines a need in plain language, a dataset, a process chart, or a persona — and Builderforce.ai compiles it into an agent that runs in the IDE, on the desktop, or in the cloud. The compile primitive that unifies the platform is now live, end to end."
       },
       "inside-evermind-architecture": {
-        "title": "Inside Evermind: The Architecture of a Self-Updating Model",
-        "description": "A technical deep-dive into Evermind — the selective state-space cortex, the write-through knowledge memory with its single-incumbent invariant, and the trainable limbic layer. The math, the proofs, and an honest account of what is measured versus what is hypothesized."
+        "title": "Inside BuilderForce Models: The Architecture of a Self-Updating Model",
+        "description": "A technical deep-dive into BuilderForce Models — the selective state-space cortex, the write-through knowledge memory with its single-incumbent invariant, and the trainable limbic layer. The math, the proofs, and an honest account of what is measured versus what is hypothesized."
       },
       "transitioning-to-an-agentic-workforce": {
-        "title": "Transitioning to an Agentic Workforce: Why Evermind Changes the Math",
-        "description": "A CTO/CEO guide to moving from a team of people to a team of teams. Why a frozen frontier model is the wrong foundation for an agentic workforce, how Evermind's Write-Through Cognition fixes it, and what the owned stack looks like end to end."
+        "title": "Transitioning to an Agentic Workforce: Why BuilderForce Models Changes the Math",
+        "description": "A CTO/CEO guide to moving from a team of people to a team of teams. Why a frozen frontier model is the wrong foundation for an agentic workforce, how BuilderForce Models' Write-Through Cognition fixes it, and what the owned stack looks like end to end."
       },
       "agent-tech-stack-all-seven-layers": {
         "title": "The AI Agent Tech Stack, Built — How Builderforce.ai Implements All Seven Layers",
@@ -13970,8 +13970,8 @@
         "description": "Point the Agentic Tester at your app, give it logins, and it ranks what to test from real usage heatmaps, generates Playwright specs, drives a real authenticated browser through your hottest flows on a schedule, and files every bug it finds straight onto your board — where a fix agent picks it up."
       },
       "evermind-self-updating-model": {
-        "title": "Evermind: A Model That Learns As It Works — And Never Goes Stale",
-        "description": "Frozen frontier models go out of date the moment they ship. Evermind is Builderforce.ai's self-updating model, governed by Write-Through Cognition — new knowledge is written straight through, so an update replaces what came before with no reconciliation step."
+        "title": "BuilderForce Models: A Model That Learns As It Works — And Never Goes Stale",
+        "description": "Frozen frontier models go out of date the moment they ship. BuilderForce Models is Builderforce.ai's self-updating model, governed by Write-Through Cognition — new knowledge is written straight through, so an update replaces what came before with no reconciliation step."
       },
       "knowledge-management-sops-and-compliance": {
         "title": "SOPs Your Agents Can Read and Your Auditor Can Trust",
@@ -14206,8 +14206,8 @@
         "description": "Gather staff and agents into a shared stand-up object, surface progress and blockers, and turn approved follow-ups into connected work without losing the context of the ritual."
       },
       "build-and-train-evermind-on-the-creation-canvas": {
-        "title": "Build, Tune, and Evaluate an Evermind Model on the Creation Canvas",
-        "description": "Design an Evermind model pipeline visually, connect datasets and evaluation gates, collaborate with specialists, and deliver a governed model without leaving the Creation Canvas."
+        "title": "Build, Tune, and Evaluate a BuilderForce Model on the Creation Canvas",
+        "description": "Design a BuilderForce model pipeline visually, connect datasets and evaluation gates, collaborate with specialists, and deliver a governed model without leaving the Creation Canvas."
       },
       "compare-projects-and-build-an-executive-roadmap": {
         "title": "Compare Projects Visually and Build an Evidence-Backed Executive Roadmap",
@@ -14235,11 +14235,11 @@
       },
       "incident-management-on-call-and-war-rooms": {
         "title": "Incidents That Teach: On-Call, War Rooms, and RCAs Your Agents Learn From",
-        "description": "Builderforce.ai runs incidents end-to-end — a help-desk agent, on-call rotations, timed escalation, Teams/Slack/email paging, and a per-incident war-room — then feeds the root-cause analysis to your Knowledge base and the project's Evermind, so the workforce stops repeating the same failure."
+        "description": "Builderforce.ai runs incidents end-to-end — a help-desk agent, on-call rotations, timed escalation, Teams/Slack/email paging, and a per-incident war-room — then feeds the root-cause analysis to your Knowledge base and the project's model, so the workforce stops repeating the same failure."
       },
       "memory-first-inference-skip-the-llm": {
         "title": "Answer Before You Pay: Memory-First Inference That Skips the LLM",
-        "description": "Before a paid model call, Builderforce.ai's Brain consults the project's own memory — an exact-repeat Q&A cache plus opt-in inference on the project's Evermind — and skips the LLM call on a confident hit. Learning fans out to the Evermind instances under a project, so a lesson taught once can answer across them and the token bill falls as memory grows."
+        "description": "Before a paid model call, Builderforce.ai's Brain consults the project's own memory — an exact-repeat Q&A cache plus opt-in inference on the project's model — and skips the LLM call on a confident hit. Learning fans out to the BuilderForce model instances under a project, so a lesson taught once can answer across them and the token bill falls as memory grows."
       },
       "role-gated-accountability-proof-of-participation": {
         "title": "Proof of Participation: Role-Gated Delivery and the Accountability Report",
@@ -14267,7 +14267,7 @@
       },
       "vs-code-command-center-for-your-agentic-workforce": {
         "title": "The VS Code Command Center: Run Your Whole Agentic Workforce Without Leaving the Editor",
-        "description": "The BuilderForce VS Code extension is a full command center for a workforce of humans and AI agents — multi-party team chat, live at-a-glance status showing which sessions are executing or need your answer, a Meetings tree you can join natively, an Evermind sidebar to inspect and train your project's self-updating model, project and task trees, and human-in-the-loop approvals. Everything, in your editor."
+        "description": "The BuilderForce VS Code extension is a full command center for a workforce of humans and AI agents — multi-party team chat, live at-a-glance status showing which sessions are executing or need your answer, a Meetings tree you can join natively, a BuilderForce model sidebar to inspect and train your project's self-updating model, project and task trees, and human-in-the-loop approvals. Everything, in your editor."
       },
       "hire-assign-and-pay-for-work-in-one-place": {
         "title": "Hire, Assign, Track, and Pay for Work — All in One Place",
@@ -14327,11 +14327,11 @@
       },
       "local-models-in-the-desktop-app": {
         "title": "Your own AI models, on your own machine",
-        "description": "Download Synapse, the desktop app, pick an AI project type, and a model sized for your computer is fetched and runs offline, unmetered. Developers get the same engine, bfi, as an open-source command line."
+        "description": "Download BuilderForce Desktop, pick an AI project type, and a model sized for your computer is fetched and runs offline, unmetered. Developers get the same engine, bfi, as an open-source command line."
       },
       "synapse-runs-models-itself": {
-        "title": "Synapse now runs models itself",
-        "description": "Synapse no longer needs a separately installed Ollama. It supervises bfi, our native engine, so 2-bit PQ2_0 and PTQ1_0 GGUF load on your machine, and VS Code finds those models in ~/.builderforce/desktop.json. The CPU sidecar ships; we have not claimed GPU 70% of llama-bench."
+        "title": "BuilderForce Desktop now runs models itself",
+        "description": "BuilderForce Desktop no longer needs a separately installed Ollama. It supervises bfi, our native engine, so 2-bit PQ2_0 and PTQ1_0 GGUF load on your machine, and VS Code finds those models in ~/.builderforce/desktop.json. The CPU sidecar ships; we have not claimed GPU 70% of llama-bench."
       },
       "workspace-hooks-your-team-commits": {
         "title": "Tell the agent what every run must do, and commit it with the code",
@@ -14350,8 +14350,8 @@
         "description": "Report schedules have run on a cron for a while, but you couldn't see them, change them or make one from a page. Finance now has a Reports tab. Pick a report, a cadence and the people it goes to. A board pack sends a frame from one of your boards, picked board first and then frame. The experiments behind your numbers sit on the same page."
       },
       "build-roblox-games-by-talking": {
-        "title": "Spawn — build Roblox games by talking",
-        "description": "Spawn is a desktop builder for Roblox creators 13 and up. Describe the game, and it builds the parts, the Luau and the UI inside Roblox Studio. It connects by itself, a build is one undo step, failed builds are free, and safety rules for young creators are built in."
+        "title": "Build Roblox games by talking — BuilderForce Desktop",
+        "description": "BuilderForce Desktop has a Roblox builder for creators 13 and up. Describe the game, and it builds the parts, the Luau and the UI inside Roblox Studio. It connects by itself, a build is one undo step, failed builds are free, and safety rules for young creators are built in."
       },
       "make-video-scenes-and-movies-on-the-canvas": {
         "title": "Describe a story, get a movie — video on the canvas",
@@ -14371,7 +14371,7 @@
       },
       "publish-your-evermind-to-hugging-face": {
         "title": "Put the model you trained on Hugging Face, from the page you trained it on",
-        "description": "A trained Evermind used to leave Builderforce as a zip on your laptop, and getting it onto the Hugging Face Hub was a separate job with separate tools. Now you pick a repository, paste your own token, and the full model repo lands on the Hub from the export panel."
+        "description": "A trained BuilderForce model used to leave Builderforce as a zip on your laptop, and getting it onto the Hugging Face Hub was a separate job with separate tools. Now you pick a repository, paste your own token, and the full model repo lands on the Hub from the export panel."
       },
       "ideas-scratchpad-on-the-canvas": {
         "title": "Write the idea down before it's gone — and know which ones you've actually tested",
@@ -14499,7 +14499,7 @@
       },
       "a-private-brain-on-your-desktop-that-hands-work-to-agents": {
         "title": "A private brain on your desktop that hands the work to your agents",
-        "description": "Synapse now signs in to Builderforce and brings your chats to the desktop. Ask the Brain and it answers with what your private Evermind has learned on your machine; assign an agent and address it with @, and it does the work with its own tools. A live brain in the sidebar shows what you know, what you have done, and what it is learning right now."
+        "description": "BuilderForce Desktop now signs in to Builderforce and brings your chats to the desktop. Ask the Brain and it answers with what your private model has learned on your machine; assign an agent and address it with @, and it does the work with its own tools. A live brain in the sidebar shows what you know, what you have done, and what it is learning right now."
       },
       "one-chat-a-whole-team-working": {
         "title": "One chat, a whole team working",
@@ -14507,11 +14507,11 @@
       },
       "teach-it-once-and-it-does-it-again": {
         "title": "Teach it once, and it does it again",
-        "description": "Synapse can now learn a task by watching you do it once in any Windows program, turn it into a skill that asks for new values each time, run it on request or on a schedule, stop for your OK before anything irreversible — and teach your private Evermind the procedure. Opt-in, local, and forgettable."
+        "description": "BuilderForce Desktop can now learn a task by watching you do it once in any Windows program, turn it into a skill that asks for new values each time, run it on request or on a schedule, stop for your OK before anything irreversible — and teach your private model the procedure. Opt-in, local, and forgettable."
       },
       "one-local-index-for-every-ai-tool": {
         "title": "One local index for every AI tool on your machine",
-        "description": "Synapse indexes your repositories on your own computer — its definitions, a map ranked by what the code depends on, search by meaning — and hands that context to the VS Code agent, Claude Code and Cursor alike. Memories that name code you have since deleted are flagged instead of obeyed. The index is built locally and stays on your computer."
+        "description": "BuilderForce Desktop indexes your repositories on your own computer — its definitions, a map ranked by what the code depends on, search by meaning — and hands that context to the VS Code agent, Claude Code and Cursor alike. Memories that name code you have since deleted are flagged instead of obeyed. The index is built locally and stays on your computer."
       },
       "install-your-verticals-kpi-dashboard": {
         "title": "The metrics your vertical actually runs on, installed in one click",
@@ -14530,15 +14530,15 @@
         "description": "Chats now show what they cost, split between your Builderforce plan and your own provider keys at list price, and what memory kept off the bill: answers replayed from memory, the provider's prompt cache, and context kept lean. Recorded figures and estimates are shown apart. The same panel now appears in the web app, the editor and Rovr."
       },
       "your-private-evermind-on-your-machine": {
-        "title": "Your private Evermind, on your machine — with local models, connectors and approvals from your phone",
-        "description": "The October Synapse release introduced local models, connector setup and phone approvals. Local MCP connector setup now lives in the Builderforce VS Code extension."
+        "title": "Your private model, on your machine — with local models, connectors and approvals from your phone",
+        "description": "The October BuilderForce Desktop release introduced local models, connector setup and phone approvals. Local MCP connector setup now lives in the Builderforce VS Code extension."
       },
       "fix-what-visitors-tell-you": {
         "title": "Insights tells you what to fix — and proves it worked",
         "description": "Recordings and heatmaps showed you the problem and left the next step to you. Insights now names the change, renders it on your page, hands it to an AI as a prompt or applies it, and grades it on the next release."
       },
       "builderforce-webcontainers-open-source": {
-        "title": "BuilderForce WebContainers is open source — the in-browser dev runtime you can fork",
+        "title": "BuilderForce Runtime is open source — the in-browser dev runtime you can fork",
         "description": "The runtime behind Builderforce canvas previews, Publish and Check is now MIT on GitHub and npm. It previews, builds and type-checks Vite, React, Vue and Svelte apps and runs Node, npm and a shell in the tab, without requiring COOP/COEP headers, and with no session caps."
       },
       "open-source-at-builderforce": {
@@ -14595,11 +14595,11 @@
       },
       "run-your-app-offline-and-behind-your-firewall": {
         "title": "Run your app offline, behind your firewall, and from your phone",
-        "description": "BuilderForce WebContainers now reloads a preview with no network, serves its packages from your own infrastructure, lints and type-checks components before they run, and launches a local project from one manifest, including on your phone over the same network."
+        "description": "BuilderForce Runtime now reloads a preview with no network, serves its packages from your own infrastructure, lints and type-checks components before they run, and launches a local project from one manifest, including on your phone over the same network."
       },
       "a-blank-preview-now-tells-you-why": {
         "title": "A blank preview now tells you why, and a Laravel API comes up in the tab",
-        "description": "BuilderForce WebContainers 2026.11.9 reports what a preview load spent its time on and which origin its security policy blocked, in one call. A custom package CDN joins the preview policy by itself. And a Vite frontend, a Laravel API and Postgres now start together in the browser tab, with php artisan serve included."
+        "description": "BuilderForce Runtime 2026.11.9 reports what a preview load spent its time on and which origin its security policy blocked, in one call. A custom package CDN joins the preview policy by itself. And a Vite frontend, a Laravel API and Postgres now start together in the browser tab, with php artisan serve included."
       }
     }
   },
@@ -14657,22 +14657,22 @@
       "accountOnDevice": "On this device",
       "accountShared": "Shared pool",
       "accountByoUnused": "Your connected account wasn't used",
-      "ranOnEvermind": "Generated by this project's Evermind model",
-      "recallTitle": "Recalled {count} memories from Evermind v{version}",
-      "recallHint": "This project's self-learning Evermind recalled these prior learnings and grounded the answer on them.",
+      "ranOnEvermind": "Generated by this project's BuilderForce model",
+      "recallTitle": "Recalled {count} memories from BuilderForce Memory v{version}",
+      "recallHint": "BuilderForce Memory recalled this project's prior learnings and grounded the answer on them.",
       "memoryAnswerCache": "Answered from a saved reply — no model was called",
-      "memoryAnswerEvermind": "Answered by Evermind v{version} — no other model was called",
+      "memoryAnswerEvermind": "Answered by the project model v{version} — no other model was called",
       "memoryAnswerHint": "This project's memory already held an answer to this exact question, so it was replayed instead of running a model.",
       "memoryAnswerSymbols": "Answered from the workspace symbol index — no model was called",
       "memoryAnswerSymbolsHint": "The request only asked where these names are defined, and the symbol index resolved every one of them, so the definitions were listed instead of running a model.",
-      "learnTitle": "Contributed this turn to Evermind v{version}",
-      "learnHint": "This turn was contributed back to the project Evermind — it will be merged into the learned model.",
+      "learnTitle": "Contributed this turn to the project model v{version}",
+      "learnHint": "This turn was contributed back to the project model — it will be merged into the learned model.",
       "learnSkippedTitle": "Not learned this turn — {reason}",
-      "learnSkippedHint": "This turn wasn't contributed to the project Evermind. “Learning — Connected” reflects the selected project's model, not whether this chat feeds it.",
+      "learnSkippedHint": "This turn wasn't contributed to the project model. “Learning — Connected” reflects the selected project's model, not whether this chat feeds it.",
       "learnSkipReasonNotAttached": "this chat isn’t attached to a project",
-      "learnSkipReasonNotSeeded": "this project has no Evermind model yet",
-      "learnSkipReasonFrozen": "this project’s Evermind is frozen (read-only)",
-      "reconcileTitle": "Reconciled {count} learned memories in Evermind v{version}",
+      "learnSkipReasonNotSeeded": "this project has no BuilderForce model yet",
+      "learnSkipReasonFrozen": "this project’s model is frozen (read-only)",
+      "reconcileTitle": "Reconciled {count} learned memories in BuilderForce Memory v{version}",
       "reconcileHint": "The answer restated these recalled learnings, so it updates them (write-through cognition).",
       "modelMovePacked": "Conversation fitted to {models} — {dropped} earlier messages {how}, ~{tokens} tokens",
       "modelMoveVerbatim": "Conversation handed to {models} in full, ~{tokens} tokens",
@@ -15454,19 +15454,19 @@
     "noWordTiming": "(no word timing)"
   },
   "projectEvermind": {
-    "title": "Project Evermind",
+    "title": "Project model",
     "description": "Give this project its own self-learning model. Once enabled, the project's agents run on it and get sharper with every task they finish — shared across cloud, on-premise, and the editor.",
     "statusSeeded": "Active · v{version}",
     "statusUnseeded": "Not set up",
     "quarantinedBadge": "Quarantined",
-    "quarantinedHint": "This Evermind auto-disabled after producing incoherent output ({reason}). Retrain it past the coherence bar to re-enable inference.",
+    "quarantinedHint": "This model auto-disabled after producing incoherent output ({reason}). Retrain it past the coherence bar to re-enable inference.",
     "codingGateQualified": "Coding eval {pct}% of baseline — qualified to serve IDE coding turns (needs {bar}%).",
     "codingGateBelowBar": "Coding eval {pct}% of baseline, needs {bar}% — IDE coding turns stay on the frontier model.",
     "codingGateNoEval": "No coding eval recorded for this version — needs {bar}% of the frontier baseline before it can serve IDE coding turns.",
     "codingGateStale": "Coding eval was recorded for v{evaluated}; the head is now v{head}. Re-run it — needs {bar}% of the frontier baseline to serve IDE coding turns.",
-    "targetsTitle": "Everminds under this project",
-    "targetsHint": "Every Evermind this project contributes learning to.",
-    "targetsEmpty": "No Everminds resolved for this project yet.",
+    "targetsTitle": "Models under this project",
+    "targetsHint": "Every model this project contributes learning to.",
+    "targetsEmpty": "No models resolved for this project yet.",
     "targetSelfBadge": "This project",
     "targetBuildBadge": "Canvas build",
     "targetSeeded": "v{version}",
@@ -15480,7 +15480,7 @@
     "enableCta": "Enable",
     "working": "Working…",
     "inferenceLabel": "Run agents on this model",
-    "inferenceHint": "This project's agent runs execute on its Evermind instead of the default model.",
+    "inferenceHint": "This project's agent runs execute on its model instead of the default model.",
     "learningLabel": "Learn from every run",
     "learningHint": "Each run teaches the model, shared instantly across every surface.",
     "on": "On",
@@ -15488,14 +15488,14 @@
     "connected": "Learning",
     "frozen": "Frozen",
     "teacherLabel": "Teach from a frontier model",
-    "teacherHint": "Distil a top model (Opus, Mistral, GLM…) into this project's Evermind — pick one and every agent run learns from the frontier model's ideal answer instead of the raw run. You can also teach it a task directly below.",
+    "teacherHint": "Distil a top model (Opus, Mistral, GLM…) into this project's model — pick one and every agent run learns from the frontier model's ideal answer instead of the raw run. You can also teach it a task directly below.",
     "teacherNone": "None — learn from runs only",
     "teacherPaidOnly": "Available on paid plans, or connect your own frontier account in Settings ▸ API Keys — teaching uses frontier-model tokens.",
-    "teacherActiveHint": "Teaching from {model}. Every agent run — and each task you teach below — is answered by {model}, and your Evermind learns from its ideal answer. There's nothing else to switch on.",
+    "teacherActiveHint": "Teaching from {model}. Every agent run — and each task you teach below — is answered by {model}, and your model learns from its ideal answer. There's nothing else to switch on.",
     "errorGeneric": "Something went wrong. Please try again.",
     "loading": "Loading…",
     "managerOnlyHint": "Only a project manager can change these settings.",
-    "notSetUp": "This project's Evermind isn't set up yet. A project manager can enable it.",
+    "notSetUp": "This project's model isn't set up yet. A project manager can enable it.",
     "versionLabel": "Version",
     "contributionsLabel": "Learned",
     "pendingLabel": "Queued",
@@ -15514,7 +15514,7 @@
     "taughtDropped": "Not learned: the merge could not use this contribution.",
     "taughtStillPending": "Still queued — this will merge on the next learning pass.",
     "teachTeacherTitle": "Teach a task",
-    "teachTeacherHint": "Describe a task and {model} answers it — your Evermind learns from the ideal answer. No transcript needed.",
+    "teachTeacherHint": "Describe a task and {model} answers it — your model learns from the ideal answer. No transcript needed.",
     "teachTaskPlaceholder": "Describe a task to teach — the teacher will answer it…",
     "teachTeacherCta": "Teach from teacher",
     "flushCta": "Learn now",
@@ -15545,7 +15545,7 @@
     "evalDelta": "{pct}% vs prev",
     "evalFlat": "no change",
     "evalTooltip": "Regression check on v{version}: held-out loss {base} → {next} across {size, plural, one {# prior task} other {# prior tasks}}.",
-    "inheritedHint": "This build shares its parent project’s Evermind, so everything it has learned is available here. Training and settings live on the parent project.",
+    "inheritedHint": "This build shares its parent project’s model, so everything it has learned is available here. Training and settings live on the parent project.",
     "testTitle": "Test bench",
     "testHint": "Run a prompt through the model and see exactly what it writes, graded the same way a real reply is. This is how you check the model is worth switching on — before anyone chats with it.",
     "testPlaceholder": "Ask the model something, e.g. “Summarise where this project stands.”",
@@ -15592,7 +15592,7 @@
     "analyzeApplying": "Fixing…",
     "analyzeApplied": "{corrected} corrected and re-taught, {forgotten} removed from recall (already-learned influence is superseded by the correction, not erased). Model is now at v{version}.",
     "analyzeSkipped": "{count} could not be applied: {reasons}",
-    "tabsLabel": "Evermind controls",
+    "tabsLabel": "Project model controls",
     "tabTeach": "Teach",
     "tabTest": "Test",
     "tabCheck": "Check",
@@ -15700,7 +15700,7 @@
     },
     "autonomyPaused": {
       "title": "Autonomous management paused",
-      "daily": "This workspace has run out of AI credits, so the automatic manager and agents are paused until they renew. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the Evermind won’t learn from new runs. You can still run the manager manually below. Buy AI credits or upgrade your plan to continue."
+      "daily": "This workspace has run out of AI credits, so the automatic manager and agents are paused until they renew. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the model won’t learn from new runs. You can still run the manager manually below. Buy AI credits or upgrade your plan to continue."
     },
     "runNow": "Run manager now",
     "running": "Managing…",
@@ -18876,7 +18876,7 @@
         "sequence-cadence": { "label": "Sequence cadence", "description": "Advance every running sales sequence by the step each enrolled person is due; stops on reply." },
         "signature-reminders": { "label": "Signature reminders", "description": "Expire signature requests past their date and nudge every party who still owes an answer." },
         "social-publish": { "label": "Social publishing", "description": "Publish due scheduled social campaigns and advance any still mid-publish." },
-        "spawn-trial-reminders": { "label": "Spawn trial reminders", "description": "Email each Spawn trial's grown-up at the halfway point, on the last day and at the end." },
+        "spawn-trial-reminders": { "label": "Roblox builder trial reminders", "description": "Email each Roblox builder trial's grown-up at the halfway point, on the last day and at the end." },
         "specialist-evals": { "label": "Specialist evals", "description": "Score small models per narrow job against frontier references; admit at parity and revoke on drift." },
         "sso-domains": { "label": "SSO domain checks", "description": "Re-check unverified SSO domain claims and verify the ones that published their proof." },
         "stage-sandbox-reap": { "label": "Sandbox run cleanup", "description": "Retire stage-sandbox runs left running past their heartbeat so capacity is released." },
@@ -21117,7 +21117,7 @@
     "modelReturnedNoText": "Model returned no text.",
     "noBaseSelected": "No base selected",
     "noTokenizerSelected": "No tokenizer selected",
-    "publishCallableModel": "Publish callable Evermind model",
+    "publishCallableModel": "Publish callable BuilderForce model",
     "publishNeedsDataset": "Choose a dataset first: the model is scored on its held-out rows before it is published.",
     "publishDescription": "LoRA adapter merged from {model}",
     "publishNewVersion": "Publish new version",
@@ -21133,7 +21133,7 @@
     "testPromptDefault": "Explain what you learned.",
     "testPublishedRuntime": "Test published runtime",
     "testing": "Testing…",
-    "warmStartSummary": "Warm-start from a compatible Evermind checkpoint",
+    "warmStartSummary": "Warm-start from a compatible BuilderForce model checkpoint",
     "title": "AI Model Training",
     "tabConfigure": "Configure",
     "tabDatasets": "Datasets",
@@ -21254,9 +21254,9 @@
     }
   },
   "evermindBuild": {
-    "title": "Evermind build",
+    "title": "BuilderForce model build",
     "subtitle": "Run this pipeline in your browser to train, validate, and package a .evermind model — no server needed.",
-    "noBuildNodes": "Add Evermind build steps (or load a template) to run a build.",
+    "noBuildNodes": "Add BuilderForce model build steps (or load a template) to run a build.",
     "stepsReady": "{count, plural, one {# build step} other {# build steps}} ready",
     "run": "Run build",
     "running": "Building…",
@@ -21282,21 +21282,21 @@
     "artifactTitle": "Model artifact",
     "artifactReady": "A .evermind model was produced.",
     "artifactNone": "This pipeline didn't emit a .evermind artifact — add a Package (round-trip) step.",
-    "seed": "Seed project Evermind",
+    "seed": "Seed project model",
     "seeding": "Seeding…",
-    "seeded": "Seeded the project Evermind (v{version}).",
-    "seedNeedsProject": "Bind this workflow to a project to seed its Evermind.",
+    "seeded": "Seeded the project model (v{version}).",
+    "seedNeedsProject": "Bind this workflow to a project to seed its model.",
     "seedFailed": "Seed failed: {error}",
     "download": "Download .evermind",
     "errUnknown": "Unknown error",
-    "templatesTitle": "Load a ready-made Evermind build pipeline",
-    "templatePlaceholder": "Evermind template…",
+    "templatesTitle": "Load a ready-made BuilderForce model build pipeline",
+    "templatePlaceholder": "BuilderForce model template…",
     "templateTrainLlm": "Create an LLM",
-    "templateTeachCode": "Teach Evermind to Code",
+    "templateTeachCode": "Teach a BuilderForce model to code",
     "templateLoadFailed": "Couldn't load the template.",
     "replaceConfirm": "Replace the current canvas with this template?",
     "builderBuild": "Build",
-    "builderBuildTitle": "Run the Evermind build pipeline in your browser",
+    "builderBuildTitle": "Run the BuilderForce model build pipeline in your browser",
     "loadingWorkflow": "Loading workflow…",
     "workflowNamePlaceholder": "Workflow name",
     "runTargetTitle": "Run on a self-hosted agentHost or a cloud agent",
@@ -21336,7 +21336,7 @@
     "nodeGroup": {
       "trigger": "Trigger",
       "llmLogic": "LLM logic",
-      "evermindBuild": "Evermind build",
+      "evermindBuild": "BuilderForce model build",
       "integrations": "Integrations",
       "agent": "Agent",
       "etl": "ETL",
@@ -21400,7 +21400,7 @@
       },
       "train": {
         "label": "Train",
-        "blurb": "Train an Evermind model on a dataset (tokenizer → train → package)."
+        "blurb": "Train a BuilderForce model on a dataset (tokenizer → train → package)."
       },
       "trainTokenizer": {
         "label": "Train Tokenizer",
@@ -23058,7 +23058,7 @@
       "buildWith": "Build with"
     },
     "megaFoot": "Signed out, every item here is a real page with a real URL. Signed in, the same route opens over your board — your session keeps running.",
-    "megaFootLearn": "Read anywhere. The evidence pages — diagnostics, SOC 2, Evermind — open over your board, so you can answer an auditor without closing what you were building.",
+    "megaFootLearn": "Read anywhere. The evidence pages — diagnostics, SOC 2, BuilderForce Models — open over your board, so you can answer an auditor without closing what you were building.",
     "dest": {
       "canvas": {
         "title": "Canvas",
@@ -23093,7 +23093,7 @@
         "tagline": "Controls, evidence and subprocessors."
       },
       "evermind": {
-        "title": "Evermind",
+        "title": "BuilderForce Models",
         "tagline": "The model behind the agents."
       },
       "embedded": {
@@ -23133,7 +23133,7 @@
         "title": "Sign in"
       },
       "spawn": {
-        "title": "Spawn",
+        "title": "Roblox games",
         "tagline": "Build Roblox games by talking."
       },
       "openSource": {
@@ -23142,7 +23142,7 @@
       },
       "download": {
         "title": "Download",
-        "tagline": "Synapse, the desktop app, and the bfi command line."
+        "tagline": "BuilderForce Desktop and the bfi command line."
       }
     },
     "tagline": {
@@ -24372,10 +24372,10 @@
       "insertNamed": "Copy the in-text citation for {title}"
     },
     "evermind": {
-      "title": "Evermind",
+      "title": "BuilderForce Models",
       "summaryLive": "{count, plural, =0 {Nothing learned yet} one {# learning} other {# learnings}} · v{version}",
       "summaryBlueprint": "Blueprint · not learning yet",
-      "blueprintHint": "This Evermind is still a blueprint, so its learning centres are dormant. Attach it to a project to watch each centre light up as it learns."
+      "blueprintHint": "This model is still a blueprint, so its learning centres are dormant. Attach it to a project to watch each centre light up as it learns."
     },
     "evidence": {
       "title": "Evidence",
@@ -24411,7 +24411,7 @@
   },
   "evermindPacks": {
     "title": "Knowledge packs",
-    "hint": "Choose the uploaded knowledge packs this Evermind retrieves from when it answers.",
+    "hint": "Choose the uploaded knowledge packs this model retrieves from when it answers.",
     "loading": "Loading knowledge packs…",
     "failed": "The knowledge packs could not be loaded.",
     "empty": "No knowledge packs have been uploaded to this project yet. In VS Code, run “BuilderForce: Upload Knowledge Pack” to add one.",
@@ -25161,7 +25161,7 @@
       "noDiagnosticsRecorded": "No individual diagnostics recorded.",
       "runDiagnostics": "Run the diagnostics to capture results.",
       "noFollowUp": "No follow-up action recorded.",
-      "evermindSyncing": "Syncing active project Evermind…",
+      "evermindSyncing": "Syncing active project model…",
       "evermindSyncingDetail": "Loading the current version, learning activity, readiness, and recent contributions.",
       "learned": "Learned",
       "queued": "Queued",
@@ -25169,7 +25169,7 @@
       "blueprint": "Blueprint",
       "knowledgeMap": "Knowledge map",
       "knowledgeMapAria": "Knowledge map with {count} learned contributions",
-      "evermindBrainAria": "Evermind cognitive regions and learned knowledge",
+      "evermindBrainAria": "BuilderForce Models cognitive regions and learned knowledge",
       "learning": "Learning",
       "waiting": "Waiting",
       "teacherPrefix": "Teacher · {model}",
@@ -25206,7 +25206,7 @@
       "openDetails": "Open Details → {destination}",
       "connected": "Connected",
       "replies": "Replies",
-      "onEvermind": "On Evermind",
+      "onEvermind": "On the BuilderForce model",
       "off": "Off",
       "lastLearned": "Last learned",
       "notYet": "Not yet",
@@ -25889,7 +25889,7 @@
     "createTypeTitle": "What do you want to create?",
     "createTypeSubtitle": "Every one of these opens the same Canvas — the only difference is what it opens by asking for. Add Workflows, data, people and Brain once you are in.",
     "existingCreations": "Your existing creations",
-    "existingCreationsSubtitle": "Open an existing Project, Agent, Website, App, Evermind, LLM, Voice, Video, Workflow, or Brain session inside its Canvas.",
+    "existingCreationsSubtitle": "Open an existing Project, Agent, Website, App, BuilderForce model, LLM, Voice, Video, Workflow, or Brain session inside its Canvas.",
     "loadingCreations": "Loading creations…",
     "loadMoreSessions": "Load more",
     "loadingMore": "Loading…",
@@ -25951,7 +25951,7 @@
       "team": "Team",
       "role": "Role",
       "mcp": "Connected tool",
-      "evermind": "Evermind",
+      "evermind": "BuilderForce model",
       "projectComparison": "Project comparison",
       "standup": "Stand-up",
       "repository": "Repository",
@@ -26361,12 +26361,12 @@
     "tourBody4": "Connect two objects to define a real data, control, reference, presentation, or delivery relationship.",
     "tourBody5": "Share the session, comment on objects, and see live cursors without moving anyone else’s viewport.",
     "tourBody6": "Projects are optional. Add one only when you want to turn an artifact into a Task and assign an Agent.",
-    "evermindAdapterStudio": "Evermind adapter studio",
+    "evermindAdapterStudio": "BuilderForce model adapter studio",
     "closeAdapterStudio": "Close adapter studio",
-    "trainEvermindOnCanvas": "Train Evermind on Canvas",
+    "trainEvermindOnCanvas": "Train the BuilderForce model on Canvas",
     "trainEvermindHint": "Real frozen-base LoRA, evaluation-ready job evidence, and portable safetensors output.",
-    "adapterTrained": "Evermind adapter trained and linked to this canvas object",
-    "localAdapterTrained": "Local Evermind adapter trained, downloaded, and linked to this canvas object",
+    "adapterTrained": "BuilderForce model adapter trained and linked to this canvas object",
+    "localAdapterTrained": "Local BuilderForce model adapter trained, downloaded, and linked to this canvas object",
     "versionHistory": "Version history",
     "versionHistoryHint": "Restore creates a new revision",
     "closeHistory": "Close history",
@@ -26429,8 +26429,8 @@
     "redactedObject": "You can see this object’s position, but its source is no longer available to you.",
     "accessRequested": "Access requested",
     "requestFailed": "Request failed",
-    "evermindSetupStep": "Evermind setup step {step}",
-    "evermindSetupOf5": "Evermind setup · {step} of 5",
+    "evermindSetupStep": "BuilderForce model setup step {step}",
+    "evermindSetupOf5": "BuilderForce model setup · {step} of 5",
     "pipelineStageHint": "Complete this stage, then follow the numbered connection to the next card.",
     "useFilePicker": "Use the file picker directly below to begin.",
     "dataReadyNext": "Data is ready. Follow “2 · examples” to Tokenize examples.",
@@ -26492,7 +26492,7 @@
     "openPublishedSite": "Open published site ↗",
     "websiteLiveHint": "Changes render live in the interactive prototype on the canvas.",
     "videoPromptPlaceholder": "Describe the video to generate",
-    "publishedEvermindModel": "Published Evermind model (optional)",
+    "publishedEvermindModel": "Published BuilderForce model (optional)",
     "mediaModelPlaceholder": "First published media model",
     "generateVideo": "Generate video",
     "videoFirstFrame": "Generated video first frame",
@@ -26620,7 +26620,7 @@
     "scopeLabelConnected": "Connected objects ({count})",
     "scopeLabelFrame": "Current frame: {title}",
     "scopeLabelSelected": "Selected: {title}",
-    "memoryNeedsProject": "Add a saved Project to connect its Evermind",
+    "memoryNeedsProject": "Add a saved Project to connect its model",
     "agentExisting": "Existing collaborator",
     "agentPrepareNew": "Prepare this new collaborator",
     "agentBuiltin": "Built-in collaborator",
@@ -26742,7 +26742,7 @@
     "imageFoundProposal": "Add found image “{title}”",
     "imageGeneratedProposal": "Add generated image “{title}”",
     "creativeApplied": "Applied",
-    "creativeNoMediaModel": "Publish an Evermind media model to render this object",
+    "creativeNoMediaModel": "Publish a BuilderForce media model to render this object",
     "creativeNoFrames": "The model returned no readable frames",
     "modeSaveFailed": "Could not save the session mode",
     "objectsRejected": "{count, plural, one {# object could not be opened} other {# objects could not be opened}} — this build does not know the kind {kinds}. The rest of the board loaded.",
@@ -26825,7 +26825,7 @@
     "noticeMockupDelivered": "Mockup delivered to the project as a task",
     "noticeNeedProjectForDelivery": "Add a real project to deliver this task",
     "noticeNeedSavedProject": "Add a saved project to the canvas first",
-    "noticeEvermindAttached": "Evermind attached to project",
+    "noticeEvermindAttached": "BuilderForce model attached to project",
     "noticeDatasetStepOne": "Step 1 of 5 — choose a CSV or TSV in the Details panel",
     "noticeNeedProjectForTraining": "Add or attach a saved project before creating a workspace training job",
     "noticeTrainBeforeEval": "Train a workspace adapter before running the model evaluation",
@@ -26885,8 +26885,8 @@
     "noticeWebsiteProjectFailed": "Could not create a Project for this Website — publish was not started",
     "noticePublishingWebsite": "Building and publishing the Website…",
     "noticeNeedVideo": "Add a Video object to generate",
-    "noticeGeneratingVideo": "Generating video with Evermind…",
-    "noticeUseTrainedPackage": "Use the trained package section to publish and test this Evermind",
+    "noticeGeneratingVideo": "Generating video with the BuilderForce model…",
+    "noticeUseTrainedPackage": "Use the trained package section to publish and test this model",
     "noticePreparingExport": "Preparing Canvas export…",
     "noticeExportDownloaded": "Canvas export downloaded",
     "noticeViewportChanged": "Website viewport changed to {viewport}",
@@ -26901,7 +26901,7 @@
     "noticeDecisionsReady": "{count, plural, one {# object decision ready for review} other {# object decisions ready for review}}",
     "noticeAgentDelivery": "Agent delivery {status}",
     "noticeMockupsExpanded": "{count, plural, one {# mockup expanded on the canvas} other {# mockups expanded on the canvas}}",
-    "noticeEvermindEvalComplete": "Evermind evaluation complete: {score}%",
+    "noticeEvermindEvalComplete": "BuilderForce model evaluation complete: {score}%",
     "noticeTestingAgent": "Testing {name}…",
     "noticeAgentTestResult": "{name} test {status}",
     "noticeWorkflowStarted": "Workflow started · {count, plural, one {# task} other {# tasks}}",
@@ -26912,7 +26912,7 @@
     "noticeRevisionRestored": "Revision {revision} restored; saving as a new revision…",
     "noticeCheckpointSaved": "Checkpoint “{label}” saved",
     "noticeWorkflowRunStarted": "Workflow run {id} started",
-    "noticeEvermindPublished": "Evermind published and callable as {ref}",
+    "noticeEvermindPublished": "BuilderForce model published and callable as {ref}",
     "noticeDeliveryAgentFailed": "Delivery task {id} was created, but the agent could not start: {reason}",
     "noticeNoDeliveryAdapter": "{action} did not run because this {kind} has no connected delivery adapter",
     "noticeRosterImported": "{count, plural, one {# learner imported to the roster} other {# learners imported to the roster}}",
@@ -26944,7 +26944,7 @@
     "noticeSubmissionScorePushFailed": "Marked locally, but the connected LMS rejected the score: {reason}",
     "noticeCurriculumMapValidated": "Validated: {coverage}% of outcomes assured, {issues, plural, =0 {no issues} one {# issue} other {# issues}}",
     "runtimeUnavailable": "runtime unavailable",
-    "noticeAdapterStudioOpened": "Adapter studio opened for this Evermind",
+    "noticeAdapterStudioOpened": "Adapter studio opened for this model",
     "noticeBrainFailed": "Brain could not complete this request",
     "noticeBrainFinished": "Brain finished evaluating the canvas",
     "noticeBrainStopped": "You stopped this run. Nothing further was sent.",
@@ -26954,7 +26954,7 @@
     "noticeCompareProjectsFailed": "Could not compare projects",
     "noticeCreateBranchFailed": "Could not create branch",
     "noticeExpandProjectFailed": "Could not expand project",
-    "noticeLoadEvermindFailed": "Could not load Evermind",
+    "noticeLoadEvermindFailed": "Could not load the BuilderForce model",
     "noticeLoadActivityFailed": "Could not load activity",
     "noticeLoadHistoryFailed": "Could not load history",
     "noticeLoadQualityFailed": "Could not load project quality",
@@ -26964,7 +26964,7 @@
     "noticeSaveCheckpointFailed": "Could not save checkpoint",
     "noticeSaveTemplateFailed": "Could not save template",
     "noticeStartStandupFailed": "Could not start stand-up",
-    "noticeEvermindEvalFailed": "Evermind evaluation failed",
+    "noticeEvermindEvalFailed": "BuilderForce model evaluation failed",
     "noticeInvitationsFailed": "Invitations could not be loaded",
     "noticeLoadingActivity": "Loading activity…",
     "noticeMergeFailed": "Merge could not be applied",
@@ -27077,7 +27077,7 @@
         "o0": { "title": "Team stand-up" }, "o1": { "title": "Team member" }, "o2": { "title": "Delivery agent" }, "o3": { "title": "Follow-up action" }
       },
       "model-build": {
-        "o0": { "title": "Training corpus" }, "o1": { "title": "Evermind model" }, "o2": { "title": "Model evaluation" }, "o3": { "title": "Published model agent" },
+        "o0": { "title": "Training corpus" }, "o1": { "title": "BuilderForce model" }, "o2": { "title": "Model evaluation" }, "o3": { "title": "Published model agent" },
         "e0": "trains", "e1": "evaluates", "e2": "packages"
       },
       "executive-review": {
@@ -27183,8 +27183,8 @@
         "description": "Gather humans and agents, surface blockers, and create follow-up work."
       },
       "model-build": {
-        "name": "Evermind model lab",
-        "description": "Prepare data, teach and tune Evermind, evaluate it, and package the result."
+        "name": "BuilderForce model lab",
+        "description": "Prepare data, teach and tune a BuilderForce model, evaluate it, and package the result."
       },
       "executive-review": {
         "name": "Executive review",
@@ -34101,8 +34101,8 @@
         ]
       },
       "webContainers": {
-        "title": "Web Containers",
-        "tagline": "One execution environment, from browser to cloud",
+        "title": "BuilderForce Runtime",
+        "tagline": "Run apps, agents and containers in the browser and beyond",
         "hero": "Build and run real applications in a portable, isolated environment",
         "description": "Node, Python, PHP, .NET and Rust runtimes behind one execution contract, described by a builderforce.json manifest and run in the browser, IDE, desktop or cloud.",
         "features": [
@@ -34333,7 +34333,7 @@
       },
       {
         "q": "Is there a desktop app?",
-        "a": "Yes. Synapse runs on Windows, macOS and Linux and keeps your private Evermind on your own machine — memory and learning that stay there unless you publish them. It also chats with the Brain, runs agents you teach once (with approvals you can answer from your phone), manages local models and hosts MCP connectors."
+        "a": "Yes. BuilderForce Desktop runs on Windows, macOS and Linux and keeps your private model on your own machine — memory and learning that stay there unless you publish them. It also chats with the Brain, runs agents you teach once (with approvals you can answer from your phone), manages local models and hosts MCP connectors."
       }
     ],
     "closeTitle": "Ready to replace the stack?",
@@ -38717,11 +38717,11 @@
   },
   "desktopApp": {
     "eyebrow": "Desktop app · Windows, macOS, Linux",
-    "heading": "Synapse — your private Evermind, on your machine",
-    "intro": "Synapse is where your own Evermind lives. Everything your AI tools learn about you and your work — facts, demonstrations, skills — is kept and trained on your computer, in a model you own. It leaves only if you choose to publish it.",
+    "heading": "BuilderForce Desktop — your private model, on your machine",
+    "intro": "BuilderForce Desktop is where your own model lives. Everything your AI tools learn about you and your work — facts, demonstrations, skills — is kept and trained on your computer, in a model you own. It leaves only if you choose to publish it.",
     "points": [
       {
-        "title": "A private Evermind",
+        "title": "A private BuilderForce model",
         "desc": "Memories, Train Once skills and the experience behind them are stored on your machine and trained into your own `.evermind` model. Start from one of your workspace's models and it learns here only."
       },
       {
@@ -38730,22 +38730,22 @@
       },
       {
         "title": "Chat with the Brain",
-        "desc": "Your workspace's chats and agents on the desktop. Answers draw on what your Evermind recalls, and can use the platform's tools and your connectors — anything that changes something asks first."
+        "desc": "Your workspace's chats and agents on the desktop. Answers draw on what your model recalls, and can use the platform's tools and your connectors — anything that changes something asks first."
       },
       {
         "title": "Agents you teach once",
-        "desc": "Show Synapse a task in any desktop app; it replays it, pausing for your approval at the steps that matter. Approve those steps from your phone, through your Builderforce account."
+        "desc": "Show BuilderForce Desktop a task in any desktop app; it replays it, pausing for your approval at the steps that matter. Approve those steps from your phone, through your Builderforce account."
       },
       {
         "title": "Local models, sized for your machine",
-        "desc": "Synapse runs models itself, on bfi, its own engine, with no Ollama install. It picks a model size your machine can hold and serves it in the OpenAI and Anthropic formats, so Claude Code and your scripts can use it too."
+        "desc": "BuilderForce Desktop runs models itself, on bfi, its own engine, with no Ollama install. It picks a model size your machine can hold and serves it in the OpenAI and Anthropic formats, so Claude Code and your scripts can use it too."
       },
       {
         "title": "One-click connectors",
         "desc": "GitHub, Slack, Playwright, your files and any MCP server, run on your machine so the Brain can use their tools. Tokens stay in your system's credential store."
       }
     ],
-    "privacy": "Indexing, embeddings, memory and training run locally. Your code is never uploaded, and nothing your Evermind learns leaves the machine unless you publish it.",
+    "privacy": "Indexing, embeddings, memory and training run locally. Your code is never uploaded, and nothing your model learns leaves the machine unless you publish it.",
     "download": "Download for Windows, macOS or Linux",
     "readMore": "How it works",
     "installer": {
@@ -38910,16 +38910,17 @@
   },
   "spawn": {
     "meta": {
-      "title": "Spawn — build Roblox games by talking",
-      "description": "Spawn is the AI game builder for Roblox creators 13 and up. Describe your game, and Spawn builds the parts, scripts and UI right inside Roblox Studio."
+      "title": "Build Roblox games by talking — BuilderForce Desktop",
+      "description": "BuilderForce Desktop has an AI game builder for Roblox creators 13 and up. Describe your game, and it builds the parts, scripts and UI right inside Roblox Studio."
     },
     "shell": {
-      "home": "Spawn home",
+      "brand": "BuilderForce Desktop",
+      "home": "Roblox games home",
       "by": "by Builderforce",
       "builderforce": "Builderforce.ai home",
       "account": "My account",
       "signIn": "Sign in",
-      "madeBy": "Spawn is made by Builderforce.ai",
+      "madeBy": "BuilderForce Desktop is made by Builderforce.ai",
       "terms": "Terms",
       "privacy": "Privacy",
       "notAffiliated": "Not affiliated with or endorsed by Roblox Corporation."
@@ -38927,8 +38928,8 @@
     "hero": {
       "badge": "🎮 For Roblox creators 13+",
       "titleLead": "Say it.",
-      "titleAccent": "Spawn it.",
-      "lede": "Type the game you want. Spawn builds it in Roblox Studio.",
+      "titleAccent": "Play it.",
+      "lede": "Type the game you want. BuilderForce Desktop builds it in Roblox Studio.",
       "start": "Start your free week",
       "fine": "7 days free · then monthly · no card to start"
     },
@@ -39020,7 +39021,7 @@
       "loadFailed": "Prices didn't load. Refresh to try again.",
       "planName": "Membership · first 7 days free",
       "perMonth": "/ month",
-      "join": "Join Spawn",
+      "join": "Become a member",
       "credits": "{count} credits",
       "builds": "About {count} builds",
       "buy": "Get credits",
@@ -39031,23 +39032,23 @@
       "items": [
         {
           "q": "Is there a free trial?",
-          "a": "Yes. A free week with starter AI credits, no card. A grown-up gets an email so they can keep Spawn going after it. One free trial per person."
+          "a": "Yes. A free week with starter AI credits, no card. A grown-up gets an email so they can keep it going after that. One free trial per person."
         },
         {
           "q": "Do I need to know how to code?",
-          "a": "No. You describe what you want and Spawn writes the Luau. The scripts are tidy and named clearly, so if you want to learn, you can open them and see how they work."
+          "a": "No. You describe what you want and BuilderForce Desktop writes the Luau. The scripts are tidy and named clearly, so if you want to learn, you can open them and see how they work."
         },
         {
           "q": "Does it work with a game I already started?",
-          "a": "Yes. Spawn reads the place you have open (the Explorer and the scripts) before it builds, so new parts and scripts fit what's already there."
+          "a": "Yes. BuilderForce Desktop reads the place you have open (the Explorer and the scripts) before it builds, so new parts and scripts fit what's already there."
         },
         {
           "q": "What if a build goes wrong?",
-          "a": "If Spawn can't finish a build, it costs nothing. If you don't like a build, press Undo in Studio. The whole build comes back out in one step."
+          "a": "If a build can't be finished, it costs nothing. If you don't like a build, press Undo in Studio. The whole build comes back out in one step."
         },
         {
-          "q": "Is Spawn made by Roblox?",
-          "a": "No. Spawn is made by Builderforce.ai and isn't affiliated with or endorsed by Roblox Corporation. It works with Roblox Studio through a normal Studio plugin."
+          "q": "Is BuilderForce Desktop made by Roblox?",
+          "a": "No. BuilderForce Desktop is made by Builderforce.ai and isn't affiliated with or endorsed by Roblox Corporation. It works with Roblox Studio through a normal Studio plugin."
         }
       ]
     },
@@ -39055,15 +39056,15 @@
       "title": "Ready to build?"
     },
     "account": {
-      "eyebrow": "Spawn",
+      "eyebrow": "Roblox games",
       "title": "Your account",
-      "signInBody": "Sign in to join Spawn, get credits and connect the desktop app.",
+      "signInBody": "Sign in to become a member, get credits and connect the desktop app.",
       "signIn": "Sign in",
       "loading": "Loading your account…",
-      "tooYoungTitle": "Spawn is for players 13 and up",
-      "tooYoungBody": "Thanks for being honest! Spawn is only for players {age} and older. Come back when you're {age}. We'll be here.",
+      "tooYoungTitle": "The Roblox builder is for players 13 and up",
+      "tooYoungBody": "Thanks for being honest! The Roblox builder is only for players {age} and older. Come back when you're {age}. We'll be here.",
       "notice": {
-        "joined": "Welcome to Spawn! Your membership is active.",
+        "joined": "Welcome! Your membership is active.",
         "creditsAdded": "Credits added. Happy building!",
         "cancelled": "Checkout was cancelled. Nothing was charged.",
         "trialStarted": "Your free week has started! Get the app and start building."
@@ -39071,23 +39072,23 @@
       "errors": {
         "generic": "Something went wrong. Please try again.",
         "age_required": "Tell us your birth month and year first.",
-        "too_young": "Spawn is for players 13 and up.",
-        "membership_required": "Join Spawn first to do that.",
+        "too_young": "The Roblox builder is for players 13 and up.",
+        "membership_required": "You need a membership to do that.",
         "insufficient_credits": "You're out of AI credits. Grab a pack to keep building.",
         "pack_not_found": "That credit pack isn't available any more.",
         "payments_unavailable": "Payments aren't available right now. Please try again later.",
         "payment_not_found": "We couldn't find that payment.",
         "payment_not_paid": "That payment hasn't gone through yet.",
-        "payment_wrong_kind": "That payment wasn't for Spawn.",
+        "payment_wrong_kind": "That payment wasn't for the Roblox builder.",
         "payment_not_yours": "That payment belongs to a different account.",
         "payment_short": "That payment didn't cover the full price.",
         "trial_used": "The free trial has already been used (one per player and one per grown-up). Join to keep building.",
         "parent_email_invalid": "Enter a grown-up’s email address (not your own).",
-        "parent_link_invalid": "This link isn’t valid any more. Open the newest Spawn email, or ask your player to start again."
+        "parent_link_invalid": "This link isn’t valid any more. Open the newest email from us, or ask your player to start again."
       },
       "age": {
         "title": "When were you born?",
-        "body": "Spawn is for players {age} and up. We only ask for the month and year, once.",
+        "body": "The Roblox builder is for players {age} and up. We only ask for the month and year, once.",
         "month": "Month",
         "year": "Year",
         "choose": "Choose…",
@@ -39119,7 +39120,7 @@
       "credits": {
         "title": "Credits",
         "balanceLabel": "credits left",
-        "joinFirst": "Join Spawn to buy credit packs.",
+        "joinFirst": "Become a member to buy credit packs.",
         "noChargeOnFail": "Builds that fail never use credits.",
         "activity": "Recent activity",
         "kind": {
@@ -39131,30 +39132,30 @@
         "title": "Get building",
         "ready": "Ready",
         "steps": [
-          "Download and open the Spawn app.",
+          "Download and open BuilderForce Desktop.",
           "Click Sign in. Your browser opens; approve the code it shows.",
-          "Open Roblox Studio and any place. Spawn connects by itself.",
+          "Open Roblox Studio and any place. BuilderForce Desktop connects by itself.",
           "Type what you want to build, then press Play."
         ]
       },
       "trial": {
         "badge": "🎁 Free trial",
-        "title": "Try Spawn free for {days} days",
+        "title": "Try it free for {days} days",
         "body": "{credits} free credits, about {builds} builds. No card needed.",
         "emailLabel": "A grown-up’s email",
         "emailPlaceholder": "grownup@example.com",
         "start": "Start my free week",
         "starting": "Starting…",
-        "why": "We’ll email them what Spawn is and how to keep it going after your free week. One free trial per person.",
+        "why": "We’ll email them what the Roblox builder is and how to keep it going after your free week. One free trial per person.",
         "liveTitle": "{count, plural, one {# day} other {# days}} left in your free trial",
-        "liveBody": "We emailed {email} so they can keep Spawn going when your trial ends."
+        "liveBody": "We emailed {email} so they can keep it going when your trial ends."
       }
     },
     "parent": {
-      "title": "Spawn for grown-ups",
+      "title": "The Roblox builder, for grown-ups",
       "loading": "Loading…",
       "badge": "For grown-ups",
-      "heading": "{player}’s Spawn",
+      "heading": "{player}’s Roblox builder",
       "status": {
         "trial": "Free trial: {count, plural, one {# day} other {# days}} left.",
         "active": "Membership active. Thank you!",
@@ -39175,14 +39176,14 @@
           "label": "You choose every top-up"
         }
       ],
-      "joinTitle": "Keep Spawn going for {player}",
+      "joinTitle": "Keep the Roblox builder going for {player}",
       "join": "Join for {price}/month",
       "opening": "Opening checkout…",
       "joinFine": "Secure Stripe checkout. Cancel any time.",
       "creditsTitle": "Credits",
       "creditsBody": "Each build uses credits. Builds that fail are free.",
       "notice": {
-        "joined": "Thank you! Spawn is unlocked.",
+        "joined": "Thank you! The Roblox builder is unlocked.",
         "creditsAdded": "Credits added. Thank you!",
         "cancelled": "Checkout was cancelled. Nothing was charged."
       }
@@ -39205,7 +39206,7 @@
     "proofLabel": "Check our work",
     "proof": {
       "method": "The method, in full",
-      "architecture": "Evermind architecture write-up",
+      "architecture": "BuilderForce model architecture write-up",
       "compare": "Head-to-head comparisons",
       "diagnostics": "Run a free diagnostic"
     },
@@ -40155,7 +40156,7 @@
   "openSource": {
     "seo": {
       "title": "Open source — the MIT-licensed foundations of Builderforce",
-      "description": "The in-browser dev runtime behind every Builderforce canvas preview, the persistent memory our agents use, the native engine that runs models on your machine, and Spawn. All MIT licensed.",
+      "description": "The in-browser dev runtime behind every Builderforce canvas preview, the persistent memory our agents use, the native engine that runs models on your machine, and the Roblox Studio bridge. All MIT licensed.",
       "ogTitle": "Builderforce open source"
     },
     "hero": {
@@ -40231,7 +40232,7 @@
         "comparison": {
           "title": "Compared with StackBlitz WebContainers",
           "intro": "The comparison from the project's README, row for row.",
-          "ours": "BuilderForce WebContainers",
+          "ours": "BuilderForce Runtime",
           "theirs": "StackBlitz WebContainers",
           "rows": [
             {
@@ -40281,16 +40282,16 @@
           "An MCP server with memory_recall, memory_get, memory_recall_by_tag, memory_remember and memory_forget. Recall returns a ranked top-K with each entry truncated, enforced server-side, and there is deliberately no tool that returns everything.",
           "A Claude Code plugin whose four hooks make memory self-driving: a digest at session start, relevant memories injected per prompt, durable corrections captured before the session stops, and learnings flushed before the context is compacted.",
           "A one-command installer that registers the server in Claude Code, Claude Desktop, Cursor, Windsurf, VS Code, Cline, Gemini CLI and Codex CLI, idempotently and with .bak backups, all sharing ~/.builderforce-memory/memory.json.",
-          "Lexical (BM25) recall out of the box. Point it at an Evermind checkpoint and ranking fuses SSM-embedding similarity with the lexical score, on CPU, with no GPU required.",
+          "Lexical (BM25) recall out of the box. Point it at a BuilderForce model checkpoint and ranking fuses SSM-embedding similarity with the lexical score, on CPU, with no GPU required.",
           "The runtime library: a semantic response cache, write-through cognition that replaces a stale belief instead of appending beside it, enterprise RAG ports, agent-graph orchestration, telemetry and an evaluation harness.",
           "The engine: dependency-free WebGPU Mamba SSM kernels, autograd, a trainer and a BPE tokenizer."
         ],
         "status": "Without a model configured, the stdio and HTTP servers rank recall lexically, and every result says which ranker it used. The vector-store dialects for Qdrant, Pinecone and Vertex AI are unit-tested but have not been exercised against live services.",
         "quickStartNote": "Install the plugin in Claude Code, or run the installer to register the same memory server in every MCP host it finds.",
-        "usage": "It is Builderforce's memory subsystem. The canvas trains Evermind in the browser on the engine, cloud and on-prem agents recall and remember through the runtime while they work, and the Builderforce VS Code extension works on the same on-disk store as the MCP server."
+        "usage": "It is Builderforce's memory subsystem. The canvas trains BuilderForce Models in the browser on the engine, cloud and on-prem agents recall and remember through the runtime while they work, and the Builderforce VS Code extension works on the same on-disk store as the MCP server."
       },
       "inference": {
-        "tagline": "Synapse, the Builderforce desktop app, and bfi, its native Rust engine for running LLMs on your own machine.",
+        "tagline": "BuilderForce Desktop and bfi, its native Rust engine for running LLMs on your own machine.",
         "summary": "Pull a GGUF model sized to your hardware and serve it over OpenAI-, Anthropic- and Ollama-compatible APIs, so the clients you already use work unchanged. No separate Ollama install.",
         "problem": "Running models locally usually means installing someone else's runtime, hoping it is on the PATH, guessing whether a model will fit in memory, and living with whichever GGUF types that runtime accepts. Stock llama.cpp rejects the 2-bit PQ2_0 and PTQ1_0 formats that PrismML's Ternary Bonsai models ship in.",
         "gets": [
@@ -40298,24 +40299,24 @@
           "One HTTP server speaking the OpenAI, Anthropic and Ollama dialects, on port 11434 by default, with an optional bearer key.",
           "bfi fit: the memory a model needs against this machine (weights, KV cache, recurrent state and overhead), read from the file header before you download.",
           "Resumable Hugging Face downloads with sha256 verification, and import-ollama to reuse an existing Ollama library without downloading it again.",
-          "Synapse, the desktop app, which runs bfi for you inside its AI project types, fits the model to your machine, and hosts MCP connectors, a private Evermind memory and a local code index."
+          "BuilderForce Desktop, which runs bfi for you inside its AI project types, fits the model to your machine, and hosts MCP connectors, a private BuilderForce Memory store and a local code index."
         ],
         "status": "The CPU path ships. GPU backends (CUDA, ROCm, Metal, Vulkan) compile, but GPU throughput against llama-bench has not been measured, and release binaries are not signed yet. Bonsai 2, Qwen3.5 and Llama models do not load in the current release.",
         "quickStartNote": "Install the CLI from source with Cargo, check that a model fits this machine, pull it and start the server.",
-        "usage": "Synapse is Builderforce on the desktop. It serves local models to Claude Code, your scripts and the Builderforce extension. The extension finds the bf-context service through ~/.builderforce/desktop.json and a bfi serve engine through ~/.builderforce/bfi.json, and the context service and code index feed it as well."
+        "usage": "BuilderForce Desktop serves local models to Claude Code, your scripts and the Builderforce extension. The extension finds the bf-context service through ~/.builderforce/desktop.json and a bfi serve engine through ~/.builderforce/bfi.json, and the context service and code index feed it as well."
       },
       "spawn": {
         "tagline": "Build Roblox games by talking: a desktop app and a Roblox Studio bridge.",
-        "summary": "Describe the game and Spawn builds the parts, the Luau and the UI inside Roblox Studio. One thing to install; the Studio plugin connects by itself.",
+        "summary": "Describe the game and the Roblox builder makes the parts, the Luau and the UI inside Roblox Studio. One thing to install; the Studio plugin connects by itself.",
         "problem": "AI tools for Roblox ask a young creator to download an app, install a Studio plugin, start a local server and connect a sync tool, then keep all four running, before the first prompt.",
         "gets": [
           "A Tauri desktop app that runs beside Roblox Studio.",
-          "bf-roblox, the bridge: it installs the Spawn Studio plugin and serves the loopback bridge the plugin polls for builds, so nothing is reachable from outside the machine.",
+          "bf-roblox, the bridge: it installs the Studio plugin and serves the loopback bridge the plugin polls for builds, so nothing is reachable from outside the machine.",
           "Builderforce sign-in and API access through bf-cloud, with bf-vault beside it, both living in the builderforce-spawn repository itself."
         ],
         "status": "Release binaries are not signed yet.",
         "quickStartNote": "Clone the repository and build the workspace with Cargo.",
-        "usage": "Spawn is Builderforce's Roblox builder for creators 13 and up, offered as its own product. The open repository is the desktop app and the Studio bridge; sign-in and model calls go through Builderforce."
+        "usage": "It powers the Roblox game project type in BuilderForce Desktop, for creators 13 and up. The open repository is the desktop app and the Studio bridge; sign-in and model calls go through Builderforce."
       }
     }
   },
@@ -40348,7 +40349,7 @@
     "evermindVersion": "v{version}",
     "evermindAnswersOn": "Answers on",
     "evermindAnswersOff": "Answers off",
-    "evermindHint": "Learning: this project’s chats teach its Evermind. Answers: whether the Evermind may answer for a paid model. Change both in the Evermind view."
+    "evermindHint": "Learning: this project’s chats teach its model. Answers: whether the project model may answer for a paid model. Change both in the BuilderForce Models view."
   },
   "spend": {
     "spent": "{amount} spent",
@@ -40371,7 +40372,7 @@
     "sources": {
       "prompt_cache": "Prompt cache",
       "memory_answer": "Answered from memory",
-      "evermind_answer": "Answered by Evermind",
+      "evermind_answer": "Answered by the project model",
       "response_cache": "Repeated request",
       "context_trim": "Context kept lean",
       "recall_overhead": "Recall added",
@@ -40381,7 +40382,7 @@
     "sourceHints": {
       "prompt_cache": "The provider served part of the prompt from its cache at a tenth of the price",
       "memory_answer": "A question asked before was answered from memory — no model call",
-      "evermind_answer": "The project’s Evermind answered — no paid model call",
+      "evermind_answer": "The project’s model answered — no paid model call",
       "response_cache": "An identical request was answered from the gateway cache — no model call",
       "context_trim": "Compaction kept earlier turns out of each call",
       "recall_overhead": "What recalled memories added to each prompt — the cost of recall",
@@ -43669,23 +43670,24 @@
   },
   "download": {
     "seo": {
-      "title": "Download Synapse, the desktop app, and the bfi command line | Builderforce",
-      "description": "Get Synapse, the Builderforce desktop app: local AI models fitted to your machine, AI project types, knowledge packs and offline use. Developers can install bfi, our open-source engine, as a command line.",
-      "ogTitle": "Download Synapse, the desktop app"
+      "title": "Download BuilderForce Desktop and the bfi command line | Builderforce",
+      "description": "Get BuilderForce Desktop: local AI models fitted to your machine, AI project types, knowledge packs and offline use. Developers can install bfi, our open-source engine, as a command line.",
+      "ogTitle": "Download BuilderForce Desktop"
     },
     "hero": {
       "eyebrow": "Download",
       "title": "Run AI models on your own machine",
-      "subtitle": "Synapse, the desktop app, runs models on bfi, our own engine. It picks a model your computer can hold, fetches it, and keeps working offline. There is nothing else to install.",
+      "subtitle": "BuilderForce Desktop runs models on bfi, our own engine. It picks a model your computer can hold, fetches it, and keeps working offline. There is nothing else to install.",
       "developersLink": "For developers: the bfi command line"
     },
     "app": {
-      "title": "Synapse, the desktop app",
-      "intro": "The easiest way to get bfi. Install Synapse and the engine comes with it, together with the bfi command line.",
+      "title": "BuilderForce Desktop",
+      "formerly": "Formerly Synapse.",
+      "intro": "The easiest way to get bfi. Install BuilderForce Desktop and the engine comes with it, together with the bfi command line.",
       "points": [
         {
           "title": "Local models fitted to your machine",
-          "desc": "Synapse checks what your computer can hold and fetches a model that fits: Qwen3, or a small Bonsai 1-bit model of 248 MB, 572 MB or 1.16 GB."
+          "desc": "BuilderForce Desktop checks what your computer can hold and fetches a model that fits: Qwen3, or a small Bonsai 1-bit model of 248 MB, 572 MB or 1.16 GB."
         },
         {
           "title": "AI project types",
@@ -43707,7 +43709,7 @@
       "title": "For developers: the bfi command line",
       "intro": "bfi is the same engine on its own: an open-source (MIT) command line and server for running GGUF models. Use it in scripts, on a server, or with the tools you already have.",
       "installTitle": "Install",
-      "installReleases": "Download the binary for your platform from the releases page, and check it against the SHA256SUMS file published with it. The Synapse installers include the command line too.",
+      "installReleases": "Download the binary for your platform from the releases page, and check it against the SHA256SUMS file published with it. The BuilderForce Desktop installers include the command line too.",
       "releasesLink": "Open the releases page",
       "sourceLink": "Read the source",
       "installCargo": "Or build it from source with Cargo:",
@@ -43723,11 +43725,11 @@
       "items": [
         {
           "question": "Do I need to install Ollama?",
-          "answer": "No. Synapse runs models on bfi, our own engine, which comes with the app. There is nothing else to install."
+          "answer": "No. BuilderForce Desktop runs models on bfi, our own engine, which comes with the app. There is nothing else to install."
         },
         {
           "question": "Does running models locally cost anything?",
-          "answer": "No. Synapse and bfi are free, and on-device models in Synapse are unmetered on every plan: local turns do not count against your plan. Training your own model is on Pro and Teams."
+          "answer": "No. BuilderForce Desktop and bfi are free, and on-device models in BuilderForce Desktop are unmetered on every plan: local turns do not count against your plan. Training your own model is on Pro and Teams."
         },
         {
           "question": "Do I need an account?",
@@ -43735,7 +43737,7 @@
         },
         {
           "question": "Which models can I run?",
-          "answer": "The Qwen3 and Bonsai 1-bit families. Synapse fetches a size that fits your device, down to small Bonsai 1-bit models of 248 MB, 572 MB or 1.16 GB."
+          "answer": "The Qwen3 and Bonsai 1-bit families. BuilderForce Desktop fetches a size that fits your device, down to small Bonsai 1-bit models of 248 MB, 572 MB or 1.16 GB."
         },
         {
           "question": "Why does my computer warn me when I open the installer?",

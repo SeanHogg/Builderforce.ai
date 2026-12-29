@@ -2,9 +2,9 @@
 
 Les développeurs vivent dans leur éditeur. Au lieu de vous demander de le quitter, Builderforce.ai amène toute la plateforme *dans* VS Code. L’extension n’est plus seulement un panneau de discussion : c’est un **centre de commande** pour piloter une main-d’œuvre mixte d’humains et d’agents IA, avec collaboration, réunions, état en direct et entraînement de modèles, le tout dans la barre latérale.
 
-> L’extension VS Code BuilderForce exécute toute la plateforme dans votre éditeur : discussion d’équipe multi-participants, état des sessions en direct, réunions vidéo natives, console d’entraînement Evermind, arborescences de projets et de tâches, et approbations avec l’humain dans la boucle : vous gérez toute une main-d’œuvre agentique sans quitter VS Code.
+> L’extension VS Code BuilderForce exécute toute la plateforme dans votre éditeur : discussion d’équipe multi-participants, état des sessions en direct, réunions vidéo natives, console d’entraînement de modèles BuilderForce, arborescences de projets et de tâches, et approbations avec l’humain dans la boucle : vous gérez toute une main-d’œuvre agentique sans quitter VS Code.
 
-![La barre latérale VS Code de BuilderForce montrant ses surfaces — discussion d’équipe Sessions, Projet et tâches avec état en direct, Réunions, Evermind, approbations de la Boîte de réception et Analyses — à côté d’un volet d’éditeur listant les garanties de gouvernance](/blog/vscode-command-center.svg)
+![La barre latérale VS Code de BuilderForce montrant ses surfaces — discussion d’équipe Sessions, Projet et tâches avec état en direct, Réunions, BuilderForce Models, approbations de la Boîte de réception et Analyses — à côté d’un volet d’éditeur listant les garanties de gouvernance](/blog/vscode-command-center.svg)
 
 Voici ce que chaque surface de la barre latérale vous apporte.
 
@@ -13,7 +13,7 @@ Voici ce que chaque surface de la barre latérale vous apporte.
 | **Sessions** | Discussion d’équipe multi-participants — humains + `@agents`, messages dirigés, avatars |
 | **Projet et tâches** | Votre tableau et le travail qui vous est affecté, avec une surcouche d’état en direct par ligne |
 | **Réunions** | Appels à venir et en cours — rejoindre dans le navigateur ou nativement dans une vue web |
-| **Evermind** | Inspecter et entraîner le modèle auto-actualisé de votre projet |
+| **BuilderForce Models** | Inspecter et entraîner le modèle auto-actualisé de votre projet |
 | **Boîte de réception** | Approbations et décisions avec l’humain dans la boucle |
 | **Analyses et diagnostics** | La vue d’ensemble opérationnelle et des analyses en un clic |
 
@@ -37,9 +37,9 @@ Le panneau Sessions est une vraie discussion d’équipe, et non une zone de pro
 
 Une arborescence **Réunions** liste vos appels à venir et en cours. **Rejoindre dans le navigateur** ouvre la réunion web authentifiée ; **Rejoindre ici** exécute l’appel vidéo WebRTC maillé *nativement dans une vue web de VS Code*. Points quotidiens, planification et rétrospectives se déroulent sans jamais quitter votre code des yeux.
 
-## Inspectez et entraînez Evermind
+## Inspectez et entraînez le modèle du projet
 
-Chaque projet possède son propre **Evermind**, un modèle auto-actualisé qui apprend du travail de votre équipe. C’est désormais une vue de premier ordre de la barre latérale. Ouvrez la console Evermind pour voir ce qu’il a appris (version, nombres appris/en file, date du dernier apprentissage), orienter son entraînement (partir d’un modèle publié, connecter ou geler l’apprentissage, choisir un modèle enseignant), **lui enseigner à partir d’une transcription** en collant un exemple, et vider la file d’apprentissage à la demande. Les responsables disposent des commandes ; tout le monde peut inspecter. La même console s’affiche sur le web : un seul composant, deux hôtes.
+Chaque projet possède son propre **modèle**, un modèle auto-actualisé qui apprend du travail de votre équipe. C’est désormais une vue de premier ordre de la barre latérale. Ouvrez la console du modèle du projet pour voir ce qu’il a appris (version, nombres appris/en file, date du dernier apprentissage), orienter son entraînement (partir d’un modèle publié, connecter ou geler l’apprentissage, choisir un modèle enseignant), **lui enseigner à partir d’une transcription** en collant un exemple, et vider la file d’apprentissage à la demande. Les responsables disposent des commandes ; tout le monde peut inspecter. La même console s’affiche sur le web : un seul composant, deux hôtes.
 
 ## Les arborescences qui font tourner le travail
 
@@ -66,6 +66,6 @@ Le changement de contexte est la taxe de la gestion d’agents. Chaque fois que 
 
 **Puis-je rejoindre des réunions vidéo dans VS Code ?** Oui. L’arborescence Réunions vous permet de rejoindre dans le navigateur ou d’exécuter l’appel WebRTC nativement dans une vue web de VS Code.
 
-**Puis-je entraîner le modèle de mon projet depuis l’éditeur ?** Oui. La vue Evermind de la barre latérale permet aux responsables d’inspecter ce que le modèle a appris, d’orienter l’entraînement, de lui enseigner à partir d’une transcription collée et de vider la file d’apprentissage — la même console que celle qui apparaît sur le web.
+**Puis-je entraîner le modèle de mon projet depuis l’éditeur ?** Oui. La vue BuilderForce Models de la barre latérale permet aux responsables d’inspecter ce que le modèle a appris, d’orienter l’entraînement, de lui enseigner à partir d’une transcription collée et de vider la file d’apprentissage — la même console que celle qui apparaît sur le web.
 
 **Les actions d’agents dans VS Code contournent-elles la gouvernance ?** Les chemins d’exécution pris en charge utilisent la politique de plateforme configurée pour eux. Vérifiez la matrice des capacités pour l’action que vous comptez exécuter, car la couverture entre le web et l’extension n’est pas universelle.

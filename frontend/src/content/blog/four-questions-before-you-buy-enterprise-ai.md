@@ -72,6 +72,6 @@ Being clear about what you have chosen *not* to implement is part of answering q
 
 ---
 
-**Related reading:** [Evermind — the self-updating model](/blog/evermind-self-updating-model) · [Inside the Evermind architecture](/blog/inside-evermind-architecture) · [Security and multi-tenant architecture](/blog/security-and-multi-tenant-architecture)
+**Related reading:** [BuilderForce Models — the self-updating model](/blog/evermind-self-updating-model) · [Inside the BuilderForce model architecture](/blog/inside-evermind-architecture) · [Security and multi-tenant architecture](/blog/security-and-multi-tenant-architecture)
 
-Read the [Evermind overview](/evermind), or bring the questions to a [conversation](/book-demo).
+Read the [BuilderForce Models overview](/evermind), or bring the questions to a [conversation](/book-demo).

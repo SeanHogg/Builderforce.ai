@@ -114,4 +114,4 @@ Alles oben Beschriebene ist heute verfügbar:
 
 Der SitePoint-Leitfaden ist die richtige Landkarte. Builderforce ist eine Plattform, die das gesamte Gelände bereits durchschritten hat – und weitergegangen ist, bis ins On-Device-Training, das der Browser bis vor Kurzem eigentlich nie beherrschen sollte.
 
-*Sie möchten die technische Tiefe? Lesen Sie [Inside the Evermind Architecture](/blog/inside-evermind-architecture) und [WebGPU LoRA Fine-Tuning Explained](/blog/webgpu-lora-explained).*
+*Sie möchten die technische Tiefe? Lesen Sie [Inside the BuilderForce Model Architecture](/blog/inside-evermind-architecture) und [WebGPU LoRA Fine-Tuning Explained](/blog/webgpu-lora-explained).*

@@ -146,11 +146,11 @@ export const CREATION_TEMPLATES: readonly CreationTemplate[] = [
     ],
   },
   {
-    id: 'model-build', name: 'Evermind model lab', category: 'Marketplace template',
-    description: 'Prepare data, teach and tune Evermind, evaluate it, and package the result.',
+    id: 'model-build', name: 'BuilderForce model lab', category: 'Marketplace template',
+    description: 'Prepare data, teach and tune a BuilderForce model, evaluate it, and package the result.',
     objects: [
       { kind: 'dataset', title: 'Training corpus', x: 0, y: 0 },
-      { kind: 'evermind', title: 'Evermind model', x: 430, y: 0 },
+      { kind: 'evermind', title: 'BuilderForce model', x: 430, y: 0 },
       { kind: 'evaluation', title: 'Model evaluation', x: 950, y: 0 },
       { kind: 'agent', title: 'Published model agent', x: 520, y: 330 },
     ], connections: [{ source: 0, target: 1, label: 'trains' }, { source: 1, target: 2, label: 'evaluates' }, { source: 1, target: 3, label: 'packages' }],

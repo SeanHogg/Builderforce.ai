@@ -33,7 +33,7 @@ Tres cosas lo distinguen de una ventana de chat que casualmente está al lado de
 
 ## Privado por defecto, en línea cuando ayuda
 
-Rovr ejecuta su modelo primero en tu propio ordenador. Si tienes Synapse, Ollama o FreeToken en marcha, tus peticiones van allí: sin cuenta, sin contador, sin que nada salga de tu equipo. Cuando un paso necesita más de lo que puede dar tu modelo local —una tarea larga con muchas herramientas, por ejemplo—, Rovr pasa ese paso a los modelos en la nube de Builderforce, de forma invisible, antes de que hayas visto una sola palabra de la respuesta.
+Rovr ejecuta su modelo primero en tu propio ordenador. Si tienes BuilderForce Desktop, Ollama o FreeToken en marcha, tus peticiones van allí: sin cuenta, sin contador, sin que nada salga de tu equipo. Cuando un paso necesita más de lo que puede dar tu modelo local —una tarea larga con muchas herramientas, por ejemplo—, Rovr pasa ese paso a los modelos en la nube de Builderforce, de forma invisible, antes de que hayas visto una sola palabra de la respuesta.
 
 ```bf-figure
 {

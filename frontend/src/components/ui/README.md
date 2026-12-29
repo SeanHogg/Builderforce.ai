@@ -36,7 +36,7 @@ incrementally without visual drift.
 ## Page patterns
 
 - Marketing: comfortable density, large type, deliberate whitespace. The homepage
-  keeps the Creation Canvas as the centerpiece and uses Evermind as its foundation.
+  keeps the Creation Canvas as the centerpiece and uses BuilderForce Models as its foundation.
 - Product: compact controls and tables, persistent navigation, the same surface and
   state semantics as marketing.
 - Editorial/media: readable line length, raised media surface, quiet metadata.

@@ -33,7 +33,7 @@ Drei Dinge unterscheiden Rovr von einem Chatfenster, das zufällig neben einem B
 
 ## Standardmäßig privat, online wenn es hilft
 
-Rovr führt sein Modell zuerst auf Ihrem eigenen Computer aus. Wenn Synapse, Ollama oder FreeToken läuft, gehen Ihre Anfragen dorthin: kein Konto nötig, kein Zähler, nichts verlässt Ihren Rechner. Braucht ein Schritt mehr, als Ihr lokales Modell leisten kann – etwa eine lange Aufgabe mit vielen Werkzeugen –, übergibt Rovr diesen Schritt unsichtbar an die Cloud-Modelle von Builderforce, bevor Sie ein Wort der Antwort gesehen haben.
+Rovr führt sein Modell zuerst auf Ihrem eigenen Computer aus. Wenn BuilderForce Desktop, Ollama oder FreeToken läuft, gehen Ihre Anfragen dorthin: kein Konto nötig, kein Zähler, nichts verlässt Ihren Rechner. Braucht ein Schritt mehr, als Ihr lokales Modell leisten kann – etwa eine lange Aufgabe mit vielen Werkzeugen –, übergibt Rovr diesen Schritt unsichtbar an die Cloud-Modelle von Builderforce, bevor Sie ein Wort der Antwort gesehen haben.
 
 ```bf-figure
 {

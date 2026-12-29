@@ -10,7 +10,7 @@ author: Sean Hogg
 
 A conversation with a team of agents asks two questions on every turn. **Who am I talking to?** And **who is answering me?**
 
-The first has had a control for a while. "To" in the composer, or an @-mention, sends a message to an invited agent or a teammate instead of the Brain. The second lived only on the web. There, "Acting as" let you run the Brain as the Website builder, the Mobile coder or the Evermind teacher, or as one of the agents assigned to your workspace. In VS Code, where most of the building happens, you got the default assistant every time.
+The first has had a control for a while. "To" in the composer, or an @-mention, sends a message to an invited agent or a teammate instead of the Brain. The second lived only on the web. There, "Acting as" let you run the Brain as the Website builder, the Mobile coder or the BuilderForce model teacher, or as one of the agents assigned to your workspace. In VS Code, where most of the building happens, you got the default assistant every time.
 
 That gap is closed.
 
@@ -36,7 +36,7 @@ The editor's composer now carries the same two controls as the web, side by side
 "Acting as" offers three kinds of answer:
 
 - **The default Brain** — your coding assistant, grounded on the workspace you have open.
-- **A persona** — Website, Mobile, Web + Mobile, Evermind, Fine-tune or Voice. These are the personas the web Builder runs on, so the Mobile persona writes React Native with 44-point tap targets and safe areas, and the Evermind persona teaches rather than trains.
+- **A persona** — Website, Mobile, Web + Mobile, BuilderForce Models, Fine-tune or Voice. These are the personas the web Builder runs on, so the Mobile persona writes React Native with 44-point tap targets and safe areas, and the model persona teaches rather than trains.
 - **An agent assigned to the Brain** — any of them. The Brain answers in that agent's role and voice, and runs on the agent's own model unless you have pinned a model in the `/` menu.
 
 ## The persona sits on top of your workspace
@@ -82,7 +82,7 @@ Choosing who answers matters most in **Make**, the stage of the [arc](/blog/idea
 
 ## What you can do with it today
 
-- **Run a turn as a specialist, in your editor** — Website, Mobile, Web + Mobile, Evermind, Fine-tune or Voice — without leaving your files.
+- **Run a turn as a specialist, in your editor** — Website, Mobile, Web + Mobile, BuilderForce Models, Fine-tune or Voice — without leaving your files.
 - **Answer as one of your agents**, on that agent's own model, from the same composer you already type in.
 - **Route a message to a teammate or an invited agent** with the same "To" control on the web and in VS Code.
 - **See everyone a question went to** when you ask the whole board at once.

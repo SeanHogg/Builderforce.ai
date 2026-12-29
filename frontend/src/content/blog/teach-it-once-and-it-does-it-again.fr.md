@@ -8,17 +8,17 @@ Voilà le manque : **le travail qui vit dans les programmes de bureau ne pouvait
 
 ## Montrez-le une fois
 
-Activez les agents autonomes dans Synapse — ils sont désactivés tant que vous ne le faites pas — et choisissez un programme. Synapse le lance et n’observe que ce programme pendant que vous faites la tâche une fois, comme d’habitude.
+Activez les agents autonomes dans BuilderForce Desktop — ils sont désactivés tant que vous ne le faites pas — et choisissez un programme. BuilderForce Desktop le lance et n’observe que ce programme pendant que vous faites la tâche une fois, comme d’habitude.
 
 ```bf-figure
 {
   "kind": "flow",
   "title": "D’une démonstration à une compétence",
   "steps": [
-    { "label": "Enregistrer", "note": "Synapse lance le programme et enregistre les contrôles utilisés et les valeurs saisies — pas un journal des frappes. Les champs de mot de passe ne sont jamais capturés.", "hue": "idea" },
+    { "label": "Enregistrer", "note": "BuilderForce Desktop lance le programme et enregistre les contrôles utilisés et les valeurs saisies — pas un journal des frappes. Les champs de mot de passe ne sont jamais capturés.", "hue": "idea" },
     { "label": "Vérifier", "note": "Chaque étape avec sa capture. Retirez les clics inutiles, choisissez les valeurs demandées à chaque exécution et où il faut d’abord vous demander.", "hue": "idea" },
     { "label": "Train Once", "note": "La démonstration devient une compétence : les saisies deviennent des valeurs nommées, les secrets des entrées du coffre, envoyer et supprimer des points de validation.", "hue": "make", "tag": "une démo" },
-    { "label": "Exécuter", "note": "À la demande avec de nouvelles valeurs, ou en routine pendant que Synapse reste dans la barre des tâches. Échap vous rend la souris à tout moment.", "hue": "run" }
+    { "label": "Exécuter", "note": "À la demande avec de nouvelles valeurs, ou en routine pendant que BuilderForce Desktop reste dans la barre des tâches. Échap vous rend la souris à tout moment.", "hue": "run" }
   ],
   "caption": "Rien ne devient une compétence sans votre vérification. L’enregistrement couvre un programme, et seulement pendant l’enregistrement."
 }
@@ -33,7 +33,7 @@ Une compétence qui clique sur **Envoyer**, **Payer**, **Supprimer** ou **Valide
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Synapse — Exécutions",
+  "frame": "BuilderForce Desktop — Exécutions",
   "ratio": 1.5,
   "regions": [
     { "label": "« Facture mensuelle » attend votre accord", "note": "L’étape suivante est irréversible : cliquer sur « Envoyer la facture » dans « Factures »", "x": 20, "y": 14, "w": 60, "h": 34, "hue": "accent" },
@@ -45,9 +45,9 @@ Une compétence qui clique sur **Envoyer**, **Payer**, **Supprimer** ou **Valide
 
 Chaque exécution garde son journal — chaque étape, comment elle a été faite, ce que vous avez décidé — pour que « la routine l’a-t-elle vraiment classé ? » ait une réponse lisible.
 
-## Votre Evermind apprend la procédure
+## Votre modèle apprend la procédure
 
-C’est ce qu’aucun autre outil ne fait. Chaque compétence enregistrée est aussi écrite comme la procédure qu’une personne noterait — la tâche, puis des étapes numérotées, avec les valeurs en espaces réservés — et votre **Evermind privé** en apprend, une fois, sur votre machine.
+C’est ce qu’aucun autre outil ne fait. Chaque compétence enregistrée est aussi écrite comme la procédure qu’une personne noterait — la tâche, puis des étapes numérotées, avec les valeurs en espaces réservés — et votre **modèle privé** en apprend, une fois, sur votre machine.
 
 ```bf-figure
 {
@@ -55,9 +55,9 @@ C’est ce qu’aucun autre outil ne fait. Chaque compétence enregistrée est a
   "title": "Ce que devient ce que vous avez appris",
   "columns": [
     { "title": "Outils d’automatisation", "hue": "muted", "items": ["Un script qui rejoue des clics", "Ne sait rien du pourquoi", "Vit dans les réglages d’une appli", "Perdu quand vous changez d’outil"] },
-    { "title": "Synapse", "hue": "make", "items": ["Une compétence qui demande de nouvelles valeurs", "Une procédure apprise par votre propre modèle", "Rangée avec vos souvenirs, partagée par chaque outil d’IA connecté", "Oubliez-en une partie, ou tout, quand vous voulez"] }
+    { "title": "BuilderForce Desktop", "hue": "make", "items": ["Une compétence qui demande de nouvelles valeurs", "Une procédure apprise par votre propre modèle", "Rangée avec vos souvenirs, partagée par chaque outil d’IA connecté", "Oubliez-en une partie, ou tout, quand vous voulez"] }
   ],
-  "caption": "Démonstrations, compétences, exécutions et faits vivent dans le même magasin Evermind local que vos agents de code utilisent déjà. Les secrets restent dans le Gestionnaire d’identification Windows."
+  "caption": "Démonstrations, compétences, exécutions et faits vivent dans le même magasin BuilderForce Memory local que vos agents de code utilisent déjà. Les secrets restent dans le Gestionnaire d’identification Windows."
 }
 ```
 
@@ -74,11 +74,11 @@ Dans la boucle, la vérification est l’étape **Prouver** : avant l’acte co�
 ## Ce que vous pouvez faire dès aujourd’hui
 
 - **Apprendre une tâche répétitive dans n’importe quel programme Windows** en la faisant une fois, et la relancer avec de nouvelles valeurs.
-- **La mettre en routine** — toutes les quelques minutes ou chaque jour à neuf heures — et laisser Synapse s’en charger depuis la barre des tâches.
+- **La mettre en routine** — toutes les quelques minutes ou chaque jour à neuf heures — et laisser BuilderForce Desktop s’en charger depuis la barre des tâches.
 - **Garder la main sur les étapes irréversibles** : envois, paiements et suppressions attendent votre accord.
 - **Apprendre à votre propre modèle** les procédures montrées, sur votre machine, et en oublier ce que vous voulez, quand vous voulez.
 
-L’enregistrement et la relecture arrivent d’abord sur Windows ; macOS et Linux suivront. [Téléchargez Synapse](https://github.com/SeanHogg/builderforce-inference/releases/latest) et activez les agents autonomes depuis la page Apprendre.
+L’enregistrement et la relecture arrivent d’abord sur Windows ; macOS et Linux suivront. [Téléchargez BuilderForce Desktop](https://github.com/SeanHogg/builderforce-inference/releases/latest) et activez les agents autonomes depuis la page Apprendre.
 
 ---
 

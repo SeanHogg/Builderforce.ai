@@ -150,6 +150,6 @@ Zuvor riss der Bogen zwischen Erstellen und Messen: Die Arbeit geschah, der Bele
 
 ---
 
-**Weiterlesen:** [Starte die App, die dein Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [Dein privates Evermind auf deinem Rechner](/blog/your-private-evermind-on-your-machine)
+**Weiterlesen:** [Starte die App, die dein Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [Dein privates Modell auf deinem Rechner](/blog/your-private-evermind-on-your-machine)
 
 [Öffne ein Board](/tasks) und verschiebe ein Ticket auf Erledigt.

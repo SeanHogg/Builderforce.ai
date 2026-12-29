@@ -18,13 +18,13 @@ Project 依然重要——但是可选的。当你需要组织上下文、投资
 
 ## 一切都成为实时对象
 
-在画布上，工作流不是工作流的截图。它是已保存的工作流，带有它的运行控件和规范设置。Website 对象是一个实时的所见即所得原型。Dataset 可以对导入的数据做画像，并为 Chart 或 Dashboard 提供数据。Agent 打开的是与劳动力注册表相同的设置。Evermind 对象可以展开为模型的数据、教学、调优、评估和打包流水线。
+在画布上，工作流不是工作流的截图。它是已保存的工作流，带有它的运行控件和规范设置。Website 对象是一个实时的所见即所得原型。Dataset 可以对导入的数据做画像，并为 Chart 或 Dashboard 提供数据。Agent 打开的是与劳动力注册表相同的设置。BuilderForce 模型对象可以展开为模型的数据、教学、调优、评估和打包流水线。
 
 其他对象包括 Chat、Project、Task、Roadmap、Slides、Voice、Code、Browser Preview、Staff Member、Report、Note、Drawing，以及可复用的 Frame。
 
 连接是有意义的。一个对象可以向另一个对象提供数据、控制它、把它作为证据引用、展示它，或接收它交付的输出。仅凭空间上的邻近，绝不意味着执行。
 
-![Creation Session 的剖析：有权限管控的 Dataset 和可选的 Project 上下文，为实时的 Workflow、Website 原型、Evermind 和 Agent 对象提供输入；有范围的 Brain 推理产生一个可审阅的变更集，该变更集成为受治理的 Task，并把状态和输出返回给会话](/blog/creation-canvas-session-anatomy.svg)
+![Creation Session 的剖析：有权限管控的 Dataset 和可选的 Project 上下文，为实时的 Workflow、Website 原型、BuilderForce 模型和 Agent 对象提供输入；有范围的 Brain 推理产生一个可审阅的变更集，该变更集成为受治理的 Task，并把状态和输出返回给会话](/blog/creation-canvas-session-anatomy.svg)
 
 ## Brain 可以跨越整个工作进行推理
 

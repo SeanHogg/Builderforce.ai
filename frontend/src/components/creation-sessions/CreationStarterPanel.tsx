@@ -40,7 +40,7 @@ const CANVAS_TEMPLATES = [
 /** What a modality's board opens by asking for. Evermind names its own pipeline
  *  because "create an Evermind" does not say what the board should contain. */
 function modalityStarterPrompt(id: string, label: string, tagline: string): string {
-  if (id === 'evermind') return 'Create an Evermind dataset, tokenizer, tuning, evaluation, and telemetry pipeline on this Canvas.';
+  if (id === 'evermind') return 'Create a BuilderForce model dataset, tokenizer, tuning, evaluation, and telemetry pipeline on this Canvas.';
   return `Create a ${label} in this Canvas. ${tagline}`;
 }
 

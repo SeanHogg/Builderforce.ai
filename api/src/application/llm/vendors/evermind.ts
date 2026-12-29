@@ -76,8 +76,8 @@ function assertServable(content: string, messages: Array<Record<string, unknown>
   throw new VendorFatalError(
     'evermind',
     400,
-    `Evermind produced incoherent output and refused to serve it: ${verdict.detail}. `
-    + 'Retrain or re-seed this model past the coherence bar (Project Evermind → Test bench), '
+    `The BuilderForce model produced incoherent output and refused to serve it: ${verdict.detail}. `
+    + 'Retrain or re-seed this model past the coherence bar (Project model → Test bench), '
     + 'or run this request on a different model.',
   );
 }
@@ -213,9 +213,9 @@ async function serveEvermind(
           throw new VendorFatalError(
             'evermind',
             400,
-            `Evermind refused a guessed tool call: it ranked "${planned.call.name}" no higher than the alternatives `
+            `The BuilderForce model refused a guessed tool call: it ranked "${planned.call.name}" no higher than the alternatives `
             + `(margin ${planned.margin.toFixed(4)} < ${bar}). This head is not trained enough to choose `
-            + 'tools reliably — run tool-driven work on a tool-capable model (the project Evermind still learns from the run).',
+            + 'tools reliably — run tool-driven work on a tool-capable model (the project model still learns from the run).',
           );
         }
         // The call rides in `raw` (the OpenAI completion), exactly as every HTTP

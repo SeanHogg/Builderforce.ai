@@ -10,7 +10,7 @@ export function explainError(error: unknown): string {
   if (error instanceof HelperError) {
     switch (error.code) {
       case "busy":
-        return vscode.l10n.t("Synapse is already recording or running something.");
+        return vscode.l10n.t("BuilderForce Desktop is already recording or running something.");
       case "missing_value":
         return vscode.l10n.t("A secret value is missing. Type it in, or tick Remember on this computer.");
       case "unsupported":

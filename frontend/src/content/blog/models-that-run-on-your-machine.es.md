@@ -29,7 +29,7 @@ Abre el menú `/` en el compositor, ve a **Modelo** y elige **En este dispositiv
 
 Detrás de esa lista hay dos motores.
 
-- **Bonsai de 1 bit 8B, 4B y 1.7B** de PrismML, Apache-2.0, con unos 1,16 GB, 0,57 GB y 0,25 GB. Se ejecutan en el motor propio de Builderforce, el mismo con el que [Synapse funciona en el escritorio](/blog/synapse-runs-models-itself), compilado para el navegador. Los tres llaman a herramientas, así que pueden hacer trabajo de agente, no solo conversar.
+- **Bonsai de 1 bit 8B, 4B y 1.7B** de PrismML, Apache-2.0, con unos 1,16 GB, 0,57 GB y 0,25 GB. Se ejecutan en el motor propio de Builderforce, el mismo con el que [BuilderForce Desktop funciona en el escritorio](/blog/synapse-runs-models-itself), compilado para el navegador. Los tres llaman a herramientas, así que pueden hacer trabajo de agente, no solo conversar.
 - **Modelos de WebLLM**: Qwen3 1.7B y 4B, Llama 3.2 3B y Hermes 3 8B, que también llama a herramientas.
 
 El selector es el mismo en todos los sitios donde trabajas con Builderforce: la extensión de VS Code, [Rovr](/blog/rovr-your-assistant-in-the-browser) en Chrome y builderforce.ai. Antes de ofrecer un modelo, comprueba tu dispositivo. Un modelo demasiado grande para la memoria de tu GPU, o que necesita una función de GPU que la tuya no tiene, no se oculta: dice por qué no se ejecutará.
@@ -103,4 +103,4 @@ Abre el menú `/`, elige **Modelo** y luego **En este dispositivo**, y descarga 
 
 ---
 
-**Lecturas relacionadas:** [Synapse ya ejecuta los modelos por sí mismo](/blog/synapse-runs-models-itself) · [IA local con WebGPU en el navegador](/blog/local-first-ai-webgpu-in-the-browser) · [Te presentamos Rovr](/blog/rovr-your-assistant-in-the-browser) · [Leer, Probar, Construir](/blog/read-prove-build-the-inner-loop)
+**Lecturas relacionadas:** [BuilderForce Desktop ya ejecuta los modelos por sí mismo](/blog/synapse-runs-models-itself) · [IA local con WebGPU en el navegador](/blog/local-first-ai-webgpu-in-the-browser) · [Te presentamos Rovr](/blog/rovr-your-assistant-in-the-browser) · [Leer, Probar, Construir](/blog/read-prove-build-the-inner-loop)

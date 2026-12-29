@@ -7,7 +7,7 @@
 - **会话上限。** 免费版每月 25,000 次 API 会话。一个每次有人查看应用就打开一次预览的画布，会很快用完这些会话。
 - **无从下手。** 当预览在运行时内部出错时，我们只能报告问题然后等待。我们无法阅读代码、修复它或复刻它。
 
-所以我们构建了自己的运行时，今天它以 MIT 许可开源：**BuilderForce WebContainers**，代码在 [GitHub](https://github.com/SeanHogg/builderforce-webcontainers)，npm 包为 [`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers)。
+所以我们构建了自己的运行时，今天它以 MIT 许可开源：**BuilderForce Runtime**，代码在 [GitHub](https://github.com/SeanHogg/builderforce-webcontainers)，npm 包为 [`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers)。
 
 ## 现在你可以用它做什么
 
@@ -26,7 +26,7 @@
   "title": "两种运行时，并排对比",
   "columns": [
     { "title": "StackBlitz WebContainers", "hue": "muted", "items": ["专有许可证；免费版仅限非商业用途", "免费版每月 25,000 次 API 会话", "要求宿主页面设置 COOP 和 COEP", "编译器和包来源固定", "构建和类型检查需要在容器中运行 npm run build 和 tsc", "Node、npm 和 shell"] },
-    { "title": "BuilderForce WebContainers", "hue": "make", "items": ["MIT：复刻、发布、出售都可以", "没有会话上限", "无需跨源隔离；嵌入内容照常工作", "编译器、包 CDN 和传输层都是可插拔端口", "在浏览器中使用 runtime.build() 和 createChecker()", "Node、npm 和 shell，每个进程一个 Web Worker"] }
+    { "title": "BuilderForce Runtime", "hue": "make", "items": ["MIT：复刻、发布、出售都可以", "没有会话上限", "无需跨源隔离；嵌入内容照常工作", "编译器、包 CDN 和传输层都是可插拔端口", "在浏览器中使用 runtime.build() 和 createChecker()", "Node、npm 和 shell，每个进程一个 Web Worker"] }
   ],
   "caption": "我们的运行时只需要：一个供 Service Worker 使用的安全上下文（https 或 localhost）。仅此而已。"
 }
@@ -57,7 +57,7 @@ Node 程序走的是另一条路径。`runtime.run('node', …)` 会启动一个
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "画布上的应用，运行在 BuilderForce WebContainers 之上",
+  "frame": "画布上的应用，运行在 BuilderForce Runtime 之上",
   "ratio": 1.62,
   "regions": [
     { "label": "预览", "note": "由 preview.builderforce.ai 提供，与你的会话隔离", "x": 4, "y": 8, "w": 58, "h": 62, "hue": "make" },

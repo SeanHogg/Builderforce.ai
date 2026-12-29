@@ -114,4 +114,4 @@ Todo lo anterior está disponible hoy:
 
 La guía de SitePoint es el mapa correcto. Builderforce es una plataforma que ya ha recorrido todo el territorio, y ha seguido avanzando, hasta el entrenamiento en el dispositivo, algo que hasta hace poco se suponía que el navegador nunca podría hacer.
 
-*¿Quieres la versión técnica a fondo? Lee [Dentro de la arquitectura de Evermind](/blog/inside-evermind-architecture) y [El ajuste fino LoRA con WebGPU, explicado](/blog/webgpu-lora-explained).*
+*¿Quieres la versión técnica a fondo? Lee [Dentro de la arquitectura de BuilderForce Models](/blog/inside-evermind-architecture) y [El ajuste fino LoRA con WebGPU, explicado](/blog/webgpu-lora-explained).*

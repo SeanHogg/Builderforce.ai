@@ -2,7 +2,7 @@ Un environnement d'exécution dans le navigateur a toujours eu une dépendance d
 
 Cette version supprime la note. Elle place aussi plus de problèmes avant l'aperçu plutôt qu'après, et elle lance un projet depuis un dossier de votre machine avec un seul fichier de réglages.
 
-Si vous ne connaissez pas encore l'environnement d'exécution, commencez par [BuilderForce WebContainers est open source](/blog/builderforce-webcontainers-open-source). Ce qui suit suppose que vous construisez avec Builderforce ou que vous intégrez l'environnement dans votre propre produit.
+Si vous ne connaissez pas encore l'environnement d'exécution, commencez par [BuilderForce Runtime est open source](/blog/builderforce-webcontainers-open-source). Ce qui suit suppose que vous construisez avec Builderforce ou que vous intégrez l'environnement dans votre propre produit.
 
 ## Recharger sans réseau
 

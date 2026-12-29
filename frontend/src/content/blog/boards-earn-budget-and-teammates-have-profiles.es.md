@@ -150,6 +150,6 @@ Antes, el arco se rompía entre Crear y Medir: el trabajo ocurría y la evidenci
 
 ---
 
-**Lectura relacionada:** [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [Tu Evermind privado en tu máquina](/blog/your-private-evermind-on-your-machine)
+**Lectura relacionada:** [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [Tu modelo privado en tu máquina](/blog/your-private-evermind-on-your-machine)
 
 [Abre un tablero](/tasks) y mueve un ticket a Hecho.

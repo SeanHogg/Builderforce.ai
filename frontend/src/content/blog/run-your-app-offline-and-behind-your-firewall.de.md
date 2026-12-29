@@ -2,7 +2,7 @@ Eine Laufzeit im Browser hatte immer eine stille Abhängigkeit: das öffentliche
 
 Diese Version streicht die Fußnote. Außerdem rückt sie mehr Probleme vor die Vorschau, statt sie dahinter zu zeigen, und sie startet ein Projekt aus einem Ordner auf Ihrem Rechner mit einer einzigen Einstellungsdatei.
 
-Wenn Sie die Laufzeit noch nicht kennen, beginnen Sie mit [BuilderForce WebContainers ist Open Source](/blog/builderforce-webcontainers-open-source). Das Folgende setzt voraus, dass Sie mit Builderforce bauen oder die Laufzeit in Ihr eigenes Produkt einbetten.
+Wenn Sie die Laufzeit noch nicht kennen, beginnen Sie mit [BuilderForce Runtime ist Open Source](/blog/builderforce-webcontainers-open-source). Das Folgende setzt voraus, dass Sie mit Builderforce bauen oder die Laufzeit in Ihr eigenes Produkt einbetten.
 
 ## Neu laden ohne Netzwerk
 

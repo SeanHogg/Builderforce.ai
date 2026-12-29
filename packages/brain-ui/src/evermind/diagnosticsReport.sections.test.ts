@@ -14,7 +14,7 @@ describe('evermindDiagnosticsSections', () => {
   it('regression: the report text is exactly the sections lines joined, with no banner or environment block added', () => {
     const text = buildEvermindDiagnostics(input);
     expect(text).toBe(evermindDiagnosticsSections(input).flatMap((s) => s.lines).join('\n'));
-    expect(text.startsWith('# Evermind diagnostics — Atlas\n\n- Generated: 2026-12-09T00:00:00.000Z\n- Surface: web console')).toBe(true);
+    expect(text.startsWith('# Project model diagnostics — Atlas\n\n- Generated: 2026-12-09T00:00:00.000Z\n- Surface: web console')).toBe(true);
     expect(text).toContain('The console could not load');
   });
 });

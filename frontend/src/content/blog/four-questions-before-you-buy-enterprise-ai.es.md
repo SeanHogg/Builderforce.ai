@@ -62,6 +62,6 @@ Tener claro qué has elegido *no* implementar forma parte de responder la segund
 
 ---
 
-**Lecturas relacionadas:** [Evermind — el modelo que se actualiza solo](/blog/evermind-self-updating-model) · [Dentro de la arquitectura de Evermind](/blog/inside-evermind-architecture) · [Seguridad y arquitectura multi-tenant](/blog/security-and-multi-tenant-architecture)
+**Lecturas relacionadas:** [BuilderForce Models — el modelo que se actualiza solo](/blog/evermind-self-updating-model) · [Dentro de la arquitectura de BuilderForce Models](/blog/inside-evermind-architecture) · [Seguridad y arquitectura multi-tenant](/blog/security-and-multi-tenant-architecture)
 
-Lee la [descripción general de Evermind](/evermind), o lleva las preguntas a una [conversación](/book-demo).
+Lee la [descripción general de BuilderForce Models](/evermind), o lleva las preguntas a una [conversación](/book-demo).

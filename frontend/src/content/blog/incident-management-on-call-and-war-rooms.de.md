@@ -20,7 +20,7 @@ Jeder Incident bekommt einen War-Room-Feed: eine gemeinsame Zeitleiste aus Ereig
 Hier liegt der Unterschied, der sich aufsummiert. Wenn ein Incident gelöst ist, schließt seine Ursachenanalyse nicht einfach ein Ticket:
 
 - Sie wird als versionierter Artikel **in Ihrer Knowledge Base veröffentlicht** – auditfähig, durchsuchbar und von den Personen quittiert, die davon wissen müssen.
-- Sie wird **dem Evermind des Projekts zugeführt**, dem sich selbst aktualisierenden Modell, das Ihre Agents erdet. Das nächste Mal, wenn ein Agent in der Nähe dieses Systems arbeitet, steckt die Lektion bereits im Modell – die Lösung, für die ein War-Room nötig war, ist Wissen, mit dem die Workforce von vornherein startet.
+- Sie wird **dem Modell des Projekts zugeführt**, dem sich selbst aktualisierenden Modell, das Ihre Agents erdet. Das nächste Mal, wenn ein Agent in der Nähe dieses Systems arbeitet, steckt die Lektion bereits im Modell – die Lösung, für die ein War-Room nötig war, ist Wissen, mit dem die Workforce von vornherein startet.
 
 Zuverlässigkeit hängt dann nicht mehr davon ab, wer zufällig Bereitschaft hatte, sondern davon, was das System bereits gelernt hat.
 

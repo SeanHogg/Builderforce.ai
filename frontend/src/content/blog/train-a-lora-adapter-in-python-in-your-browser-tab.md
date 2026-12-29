@@ -41,7 +41,7 @@ This is a tool for small, fast experiments, and the limits are real:
 
 - **WebGPU is required for GPU speed.** Without it the same script runs on the CPU, which is far slower.
 - **Small models only.** The browser holds the base model and the adapter in your tab's memory.
-- **LoRA adapters only.** The adapter targets the token embedding of the browser's Evermind models, the module browser models load adapters on. In your script that means a `nn.Linear` named `embed_tokens` that holds an Evermind base's token embedding; a ready-made Python Evermind model is not included yet. Full fine-tunes and other target modules are out of scope.
+- **LoRA adapters only.** The adapter targets the token embedding of the browser's BuilderForce models, the module browser models load adapters on. In your script that means a `nn.Linear` named `embed_tokens` that holds a BuilderForce model base's token embedding; a ready-made Python BuilderForce model is not included yet. Full fine-tunes and other target modules are out of scope.
 - **The base comes with the adapter.** A save can carry its own base (`base_model.safetensors` and `tokenizer.json`); otherwise you choose the base checkpoint and tokenizer it was trained on in the panel.
 
 Large models still belong on cloud training. This is for the step before that: finding out whether the data moves the needle at all.

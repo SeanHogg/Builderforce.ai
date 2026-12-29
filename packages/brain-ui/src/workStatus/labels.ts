@@ -66,13 +66,13 @@ export const DEFAULT_WORK_STATUS_LABELS: WorkStatusLabels = {
     replay_recordings: 'Recordings',
   },
   units: { credits: 'credits', minutes: 'minutes', bytes: 'bytes', runs: 'runs', events: 'events', fetches: 'fetches', submissions: 'submissions', recordings: 'recordings' },
-  evermind: 'Evermind',
+  evermind: 'BuilderForce Models',
   evermindVersion: 'v{version}',
   evermindLearning: 'Learning',
   evermindFrozen: 'Not learning',
   evermindAnswersOn: 'Answers on',
   evermindAnswersOff: 'Answers off',
-  evermindHint: 'Learning: this project’s chats teach its Evermind. Answers: whether the Evermind may answer for a paid model. Change both in the Evermind view.',
+  evermindHint: 'Learning: this project’s chats teach its model. Answers: whether the project model may answer for a paid model. Change both in the BuilderForce Models view.',
 };
 
 export function workStatusLabels(overrides?: Partial<WorkStatusLabels>): WorkStatusLabels {

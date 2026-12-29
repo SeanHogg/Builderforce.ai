@@ -116,7 +116,7 @@ const json = (body: unknown, status = 200): Response =>
  * runtime, a script, a curl) still got a cheerful lie.
  *
  * 409 CONFLICT, not 403 or 404: the caller is authorised and the project exists. What
- * is wrong is the TARGET — this project has no Evermind of its own, and the one it
+ * is wrong is the TARGET — this project has no model of its own, and the one it
  * reads from belongs to another project. The response names that project so the caller
  * can retry against it, which is the difference between a refusal and a dead end.
  *
@@ -132,8 +132,8 @@ async function refuseInheritedWrite(
   const effectiveId = await resolveEffectiveEvermindProjectId(env, db, tenantId, projectId);
   if (effectiveId === projectId) return null;
   return json({
-    error: 'This build has no Evermind of its own — it reads the one belonging to its '
-      + 'container project. Write to that project instead, or seed an Evermind here first.',
+    error: 'This build has no model of its own — it reads the one belonging to its '
+      + 'container project. Write to that project instead, or seed a model here first.',
     code: 'evermind_inherited_read_only',
     projectId,
     inheritedFromProjectId: effectiveId,
@@ -263,7 +263,7 @@ async function artifactCore(env: Env, db: Db, tenantId: number, projectId: numbe
   const head = await getProjectEvermindHead(env, db, tenantId, projectId);
   const qv = Number(versionQ);
   const version = Number.isInteger(qv) && qv > 0 ? qv : head.version;
-  if (version <= 0) return json({ error: 'project Evermind not seeded' }, 404);
+  if (version <= 0) return json({ error: 'project model not seeded' }, 404);
   const obj = await env.UPLOADS.get(`${projectEvermindRef(tenantId, projectId, version)}/${file}`);
   if (!obj) return json({ error: `${file} version ${version} not found` }, 404);
   return new Response(obj.body, {
@@ -482,7 +482,7 @@ export function createProjectEvermindRoutes(db: Db, door: FrontDoor = tenantDoor
 
     const body = await parseOptionalBody(c, SlugNameBody);
     const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
-    if (!slug) return c.json({ error: 'slug (a published Evermind model) is required' }, 400);
+    if (!slug) return c.json({ error: 'slug (a published BuilderForce model) is required' }, 400);
 
     // Shared server-side R2 copy → project base (same path the create-time recipe uses).
     // A refusal (unknown slug, broken artifact, unconfigured store) is a
@@ -539,7 +539,7 @@ export function createProjectEvermindRoutes(db: Db, door: FrontDoor = tenantDoor
     const result = await setProjectEvermindInference(env, db, tenantId, projectId, body.enabled, { ...(assessReadiness ? { assessReadiness } : {}) });
     if (!result.ok) {
       return c.json({
-        error: 'This Evermind is not coherent enough to serve yet — it produced gibberish on the readiness probe. Retrain or set a frontier teacher, then try again (or force to override).',
+        error: 'This model is not coherent enough to serve yet — it produced gibberish on the readiness probe. Retrain or set a frontier teacher, then try again (or force to override).',
         reason: result.reason,
         readiness: result.readiness,
       }, 422);
@@ -641,7 +641,7 @@ export function createProjectEvermindRoutes(db: Db, door: FrontDoor = tenantDoor
     // Reads inherit (an IDE build probes the head it actually serves from).
     const effectiveId = await resolveEffectiveEvermindProjectId(env, db, tenantId, projectId);
     const head = await getProjectEvermindHead(env, db, tenantId, effectiveId);
-    if (head.version <= 0 || !head.ref) return c.json({ error: 'this project’s Evermind is not set up yet' }, 409);
+    if (head.version <= 0 || !head.ref) return c.json({ error: 'this project’s model is not set up yet' }, 409);
 
     const body = await parseOptionalBody(c, ProbeBody);
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 2000) : '';

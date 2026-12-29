@@ -23,7 +23,7 @@
 }
 ```
 
-这一切都在你的浏览器里运行。Builderforce 有自己的浏览器内运行时 [BuilderForce WebContainers](/blog/builderforce-webcontainers-open-source)，实时预览本来就跑在它上面。Brain 的命令也在同一个运行时里、针对同一批文件、在同一个标签页中执行。没有任何东西被发送到构建服务器，也不需要准备任何机器。命令改动过的文件，比如更新后的 `package.json` 或生成的源文件，会保存回你的项目；安装的依赖包和构建产物则留在该在的地方，不会混进你的源代码。
+这一切都在你的浏览器里运行。Builderforce 有自己的浏览器内运行时 [BuilderForce Runtime](/blog/builderforce-webcontainers-open-source)，实时预览本来就跑在它上面。Brain 的命令也在同一个运行时里、针对同一批文件、在同一个标签页中执行。没有任何东西被发送到构建服务器，也不需要准备任何机器。命令改动过的文件，比如更新后的 `package.json` 或生成的源文件，会保存回你的项目；安装的依赖包和构建产物则留在该在的地方，不会混进你的源代码。
 
 因为它在你自己的浏览器里运行，所以在你注册账号之前就能用。打开一个访客看板，描述一个应用，Brain 在那里同样会证明自己的工作。
 
@@ -83,4 +83,4 @@
 
 ---
 
-**相关阅读：** [运行你的看板刚刚搭建的应用](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers 已开源](/blog/builderforce-webcontainers-open-source) · [认识 Rovr](/blog/rovr-your-assistant-in-the-browser) · [阅读、证明、构建](/blog/read-prove-build-the-inner-loop)
+**相关阅读：** [运行你的看板刚刚搭建的应用](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime 已开源](/blog/builderforce-webcontainers-open-source) · [认识 Rovr](/blog/rovr-your-assistant-in-the-browser) · [阅读、证明、构建](/blog/read-prove-build-the-inner-loop)

@@ -1,21 +1,21 @@
-# Synapse exécute désormais les modèles lui-même
+# BuilderForce Desktop exécute désormais les modèles lui-même
 
 > **Mise à jour, 25 décembre 2026 :** Bonsai 2, y compris le modèle 27B cité plus bas, n’est pas pris en charge dans la version actuelle. Le moteur lit ses formats de fichier, mais la prise en charge du modèle lui-même est encore en cours de développement et de test. Nous mettrons cet article à jour une fois les tests réussis.
 
-> **Mise à jour, 23 décembre 2026 :** le moteur fonctionne désormais dans les types de projets IA de l’application de bureau : choisissez-en un, et Synapse télécharge un modèle adapté à votre machine et l’exécute hors ligne, sans décompte. Lire [Vos propres modèles d’IA, sur votre propre machine](/blog/local-models-in-the-desktop-app).
+> **Mise à jour, 23 décembre 2026 :** le moteur fonctionne désormais dans les types de projets IA de l’application de bureau : choisissez-en un, et BuilderForce Desktop télécharge un modèle adapté à votre machine et l’exécute hors ligne, sans décompte. Lire [Vos propres modèles d’IA, sur votre propre machine](/blog/local-models-in-the-desktop-app).
 
-Synapse exécute désormais les modèles lui-même. Ollama n’est pas nécessaire.
+BuilderForce Desktop exécute désormais les modèles lui-même. Ollama n’est pas nécessaire.
 
-Jusqu’à cette bascule, les modèles locaux dans Synapse signifiaient installer l’environnement d’exécution de quelqu’un d’autre, espérer qu’il soit dans le PATH et s’accommoder des types de GGUF que cet environnement acceptait. C’était un produit que nous ne maîtrisions pas, sur le chemin critique d’un produit que nous maîtrisons.
+Jusqu’à cette bascule, les modèles locaux dans BuilderForce Desktop signifiaient installer l’environnement d’exécution de quelqu’un d’autre, espérer qu’il soit dans le PATH et s’accommoder des types de GGUF que cet environnement acceptait. C’était un produit que nous ne maîtrisions pas, sur le chemin critique d’un produit que nous maîtrisons.
 
 ```bf-figure
 {
   "kind": "flow",
   "title": "De l’installation à un modèle dans l’éditeur",
   "steps": [
-    { "label": "Synapse", "note": "L’application de bureau démarre et supervise bfi serve. Aucune installation d’Ollama.", "hue": "idea" },
+    { "label": "BuilderForce Desktop", "note": "L’application de bureau démarre et supervise bfi serve. Aucune installation d’Ollama.", "hue": "idea" },
     { "label": "bfi", "note": "Le moteur natif charge le GGUF — y compris PrismML PQ2_0 et PTQ1_0.", "hue": "make" },
-    { "label": "desktop.json", "note": "Synapse écrit ~/.builderforce/desktop.json avec le point d’accès des modèles.", "hue": "run" },
+    { "label": "desktop.json", "note": "BuilderForce Desktop écrit ~/.builderforce/desktop.json avec le point d’accès des modèles.", "hue": "run" },
     { "label": "VS Code", "note": "L’extension BuilderForce découvre l’identifiant de fournisseur synapse et liste ces modèles.", "hue": "run" }
   ],
   "caption": "Un seul environnement d’exécution sur la machine. L’éditeur le trouve. Ollama n’est pas sur le chemin."
@@ -26,7 +26,7 @@ Jusqu’à cette bascule, les modèles locaux dans Synapse signifiaient installe
 
 Trois coûts, tous payés par la personne qui essaie d’exécuter un modèle sur sa propre machine.
 
-**Une étape d’installation hors de notre contrôle.** Si Ollama était absent, la vue Modèles renvoyait vers la page de téléchargement de quelqu’un d’autre. Synapse ne pouvait pas démarrer l’inférence locale tant que cet autre produit n’était pas présent et en bon état.
+**Une étape d’installation hors de notre contrôle.** Si Ollama était absent, la vue Modèles renvoyait vers la page de téléchargement de quelqu’un d’autre. BuilderForce Desktop ne pouvait pas démarrer l’inférence locale tant que cet autre produit n’était pas présent et en bon état.
 
 **Les formats que nous voulons le plus ne fonctionnaient pas dessus.** Ternary Bonsai 2 27B de PrismML est livré en GGUF `PQ2_0` / `PTQ1_0` — des blocs ternaires de 2 bits et d’environ 1,75 bit. Le llama.cpp standard, qu’Ollama embarque, rejette ces deux types. Seul un fork les exécutait. Un produit de modèles locaux qui ne peut pas charger les poids qui nous intéressent n’est pas un produit de modèles locaux.
 
@@ -36,7 +36,7 @@ Trois coûts, tous payés par la personne qui essaie d’exécuter un modèle su
 
 `bfi` est un moteur entièrement en Rust dans [builderforce-inference](https://github.com/SeanHogg/builderforce-inference). Il lit le GGUF v2/v3, y compris `PQ2_0` (type 142) et `PTQ1_0` (type 143) de PrismML. Ce sont les dispositions 2 bits / ternaires que Bonsai 2 27B livre réellement — pas Q2_0 ni TQ1_0, qui ne peuvent pas représenter sans perte un point de contrôle à groupe de 128.
 
-Synapse supervise `bfi serve` comme processus enfant : contrôles de santé, temporisation, redémarrage. Si le moteur meurt, Synapse continue de fonctionner. Le sidecar CPU est livré avec l’application. Vous pouvez aussi installer vous-même l’interface en ligne de commande :
+BuilderForce Desktop supervise `bfi serve` comme processus enfant : contrôles de santé, temporisation, redémarrage. Si le moteur meurt, BuilderForce Desktop continue de fonctionner. Le sidecar CPU est livré avec l’application. Vous pouvez aussi installer vous-même l’interface en ligne de commande :
 
 ```sh
 cargo install --git https://github.com/SeanHogg/builderforce-inference bfi
@@ -57,7 +57,7 @@ L’extension BuilderForce de VS Code ne devine pas un port. Elle lit `~/.builde
 }
 ```
 
-L’identifiant du fournisseur local est `synapse`, jamais `bfi`. Le catalogue et l’installation passent par Synapse (`GET /v1/synapse/catalog`, `POST /api/pull`). Si Synapse n’est pas en cours d’exécution, le groupe ne s’affiche pas. Un fournisseur Ollama existant fonctionne toujours avec n’importe quel serveur compatible Ollama, y compris un `bfi serve` autonome.
+L’identifiant du fournisseur local est `synapse`, jamais `bfi`. Le catalogue et l’installation passent par BuilderForce Desktop (`GET /v1/synapse/catalog`, `POST /api/pull`). Si BuilderForce Desktop n’est pas en cours d’exécution, le groupe ne s’affiche pas. Un fournisseur Ollama existant fonctionne toujours avec n’importe quel serveur compatible Ollama, y compris un `bfi serve` autonome.
 
 ## Ce que nous n’affirmons pas
 

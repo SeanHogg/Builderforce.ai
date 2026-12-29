@@ -40,7 +40,7 @@ So personality isn't cosmetic. It changes *what the agent is told to do* and *ho
 
 ## Personality is the setpoint; limbic is the dynamics
 
-A static personality would be a caricature. Builderforce pairs the persona with a trainable **limbic layer** — an affective model that supplies moment-to-moment dynamics. The personality sets the **setpoints** (who the agent fundamentally is); the limbic layer governs the **dynamics** (how it responds in the moment) and rides the same self-updating model, [Evermind](/blog/evermind-self-updating-model), that carries the rest of your project's learning. The upshot is an agent that stays *in character* across sessions instead of drifting.
+A static personality would be a caricature. Builderforce pairs the persona with a trainable **limbic layer** — an affective model that supplies moment-to-moment dynamics. The personality sets the **setpoints** (who the agent fundamentally is); the limbic layer governs the **dynamics** (how it responds in the moment) and rides the same self-updating model, [BuilderForce Models](/blog/evermind-self-updating-model), that carries the rest of your project's learning. The upshot is an agent that stays *in character* across sessions instead of drifting.
 
 ## Where personas live
 
@@ -63,6 +63,6 @@ Teams already know that temperament shapes outcomes — you staff a delicate mig
 
 **Does the personality actually change behavior, or is it just a label?** It changes behavior. The trait vector compiles into prompt directives (what the agent is instructed to do) and execution parameters (temperature, verbosity, approval-seeking, escalation), so different personas act differently.
 
-**Will the agent stay in character across sessions?** Yes. The personality provides stable setpoints and a trainable limbic layer provides consistent dynamics, both riding the project's Evermind model — so behavior is repeatable rather than drifting run to run.
+**Will the agent stay in character across sessions?** Yes. The personality provides stable setpoints and a trainable limbic layer provides consistent dynamics, both riding the project's BuilderForce model — so behavior is repeatable rather than drifting run to run.
 
 **Is this available on the free plan?** Psychometric personas are a Pro feature. The platform shows the required plan in the upsell and applies the paid-feature gate consistently.

@@ -1,14 +1,14 @@
 ---
 title: Put the model you trained on Hugging Face, from the page you trained it on
 date: 2026-09-28
-description: A trained Evermind used to leave Builderforce as a zip on your laptop, and getting it onto the Hugging Face Hub was a separate job with separate tools. Now you pick a repository, paste your own token, and the full model repo lands on the Hub from the export panel.
+description: A trained BuilderForce model used to leave Builderforce as a zip on your laptop, and getting it onto the Hugging Face Hub was a separate job with separate tools. Now you pick a repository, paste your own token, and the full model repo lands on the Hub from the export panel.
 tags: [evermind, hugging-face, model-publishing, llm-studio, product]
 author: Sean Hogg
 ---
 
 # Put the model you trained on Hugging Face, from the page you trained it on
 
-You taught an Evermind your codebase, your support tone, your house style. It passed its readiness check. It answers in the workspace. And then someone outside the workspace asks to try it.
+You taught a BuilderForce model your codebase, your support tone, your house style. It passed its readiness check. It answers in the workspace. And then someone outside the workspace asks to try it.
 
 Until today the honest answer was a zip file. The export panel would build the whole Hugging Face repository — weights in safetensors, an ONNX graph, a GGUF container, the config, the tokenizer and a model card — and hand it to you as a download. Getting it onto the Hub was your job: unpack it, install the command-line tools, log in, create the repository, upload the large files the right way, and hope the model card survived the trip. That is a small software project standing between a finished model and the people who could use it.
 
@@ -37,7 +37,7 @@ The link to the new repository appears the moment the upload finishes. Anyone yo
   "frame": "The export panel with Hugging Face picked",
   "ratio": 1.4,
   "regions": [
-    { "label": "Published model", "note": "Any Evermind the workspace has published", "x": 5, "y": 6, "w": 90, "h": 12, "hue": "make" },
+    { "label": "Published model", "note": "Any BuilderForce model the workspace has published", "x": 5, "y": 6, "w": 90, "h": 12, "hue": "make" },
     { "label": "Format: Hugging Face repo", "x": 5, "y": 21, "w": 90, "h": 12, "hue": "make" },
     { "label": "Export & download", "note": "Still there, for an offline copy", "x": 5, "y": 36, "w": 40, "h": 9, "hue": "muted" },
     { "label": "Publish to Hugging Face", "note": "Repository · your token · private or public", "x": 5, "y": 49, "w": 90, "h": 45, "hue": "reach" }
@@ -68,13 +68,13 @@ The arc runs Idea → Make → Run → Measure, and then **Reach**: getting what
 
 ## What you can do with it today
 
-- **Share a trained Evermind publicly** under your own Hugging Face account, with its model card, in one step.
+- **Share a trained BuilderForce model publicly** under your own Hugging Face account, with its model card, in one step.
 - **Start private** and open the repository to the world when you are ready.
 - **Publish a new version** into the same repository after you teach the model more. Publishing again adds a new commit to the repository.
 - **Keep the offline copy**: the download is still one click away, built from the same bundle.
 
 ---
 
-**Related reading:** [Build and train an Evermind on the Creation Canvas](/blog/build-and-train-evermind-on-the-creation-canvas) · [Evermind, the self-updating model](/blog/evermind-self-updating-model) · [Inside Evermind's architecture](/blog/inside-evermind-architecture)
+**Related reading:** [Build and train a BuilderForce model on the Creation Canvas](/blog/build-and-train-evermind-on-the-creation-canvas) · [BuilderForce Models, the self-updating model](/blog/evermind-self-updating-model) · [Inside BuilderForce Models' architecture](/blog/inside-evermind-architecture)
 
 Open the LLM Studio, export a published model, and pick **Hugging Face repo**.

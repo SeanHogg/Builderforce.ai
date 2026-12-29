@@ -27,6 +27,21 @@ describe('pickDesktopInstallers', () => {
     });
   });
 
+  it('picks the installers published under the BuilderForce Desktop name', () => {
+    const picked = pickDesktopInstallers([
+      release('v2', ['BuilderForce-Desktop_2_x64-setup.exe', 'BuilderForce-Desktop_2_aarch64.dmg', 'BuilderForce-Desktop_2_x64.dmg', 'BuilderForce-Desktop_2_amd64.deb']),
+      release('v1', ['Synapse_1_x64-setup.exe']),
+    ]);
+    expect(picked).toEqual({
+      version: '2',
+      releaseUrl: 'https://github.com/o/r/releases/tag/v2',
+      windows: 'https://dl/v2/BuilderForce-Desktop_2_x64-setup.exe',
+      macArm: 'https://dl/v2/BuilderForce-Desktop_2_aarch64.dmg',
+      macIntel: 'https://dl/v2/BuilderForce-Desktop_2_x64.dmg',
+      linux: 'https://dl/v2/BuilderForce-Desktop_2_amd64.deb',
+    });
+  });
+
   it('skips drafts, pre-releases and releases without an installer', () => {
     const picked = pickDesktopInstallers([
       release('v3', ['Synapse_3_x64-setup.exe'], { draft: true }),

@@ -76,4 +76,4 @@ C'est **Run**, avec un pied dans **Measure**. Une revue, c'est la base de code a
 
 ---
 
-**À lire aussi :** [Exécutez l'application que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [Votre Evermind privé sur votre machine](/blog/your-private-evermind-on-your-machine)
+**À lire aussi :** [Exécutez l'application que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [Votre modèle privé sur votre machine](/blog/your-private-evermind-on-your-machine)

@@ -25,7 +25,7 @@ export function EvermindRunChip({ models, projectId }: { models: readonly string
   }, [run, projectId]);
 
   if (!run) return null;
-  const label = run.version > 0 ? `🧠 Evermind v${run.version}` : '🧠 Evermind';
+  const label = run.version > 0 ? `🧠 BuilderForce model v${run.version}` : '🧠 BuilderForce model';
   return (
     <span
       title={t('title')}

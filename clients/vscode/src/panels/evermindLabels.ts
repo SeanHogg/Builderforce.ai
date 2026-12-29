@@ -7,7 +7,7 @@ import { webviewLabels } from "../shared/webviewLabels";
  * `init`, exactly as the Brain panel does for its own strings.
  */
 export const buildEvermindLabels = webviewLabels({
-  "ev.title": "Project Evermind",
+  "ev.title": "Project model",
   "ev.description": "The self-learning model for this project. It adapts as this project’s agents run — inspect what it has learned and steer its training below.",
   // Build picker — a Project can group many LLM builds; each is its own Evermind.
   "ev.buildLabel": "Model",
@@ -20,11 +20,11 @@ export const buildEvermindLabels = webviewLabels({
   "ev.statusUnseeded": "Not set up",
   // Quarantine (auto-disabled after incoherent serves)
   "ev.quarantinedBadge": "Quarantined",
-  "ev.quarantinedHint": "This Evermind auto-disabled after producing incoherent output ({reason}). Retrain it past the coherence bar to re-enable inference.",
+  "ev.quarantinedHint": "This model auto-disabled after producing incoherent output ({reason}). Retrain it past the coherence bar to re-enable inference.",
   // Targets ("Everminds under this project")
-  "ev.targetsTitle": "Everminds under this project",
-  "ev.targetsHint": "Every Evermind this project contributes learning to.",
-  "ev.targetsEmpty": "No Everminds resolved for this project yet.",
+  "ev.targetsTitle": "Models under this project",
+  "ev.targetsHint": "Every model this project contributes learning to.",
+  "ev.targetsEmpty": "No models resolved for this project yet.",
   "ev.targetSelfBadge": "This project",
   "ev.targetBuildBadge": "IDE build",
   "ev.targetSeeded": "v{version}",
@@ -34,9 +34,9 @@ export const buildEvermindLabels = webviewLabels({
   "ev.targetFrozen": "frozen",
   "ev.targetProjectId": "project #{id}",
   "ev.pickModelLabel": "Base model",
-  "ev.noModels": "No published Evermind models to start from yet. Train and publish one in Studio first.",
-  "ev.notSetUp": "This project’s Evermind isn’t set up yet. A project manager can enable it.",
-  "ev.noProject": "Select a project in the sidebar to inspect its Evermind.",
+  "ev.noModels": "No published BuilderForce models to start from yet. Train and publish one in Studio first.",
+  "ev.notSetUp": "This project’s model isn’t set up yet. A project manager can enable it.",
+  "ev.noProject": "Select a project in the sidebar to inspect its model.",
   "ev.enableCta": "Enable",
   "ev.working": "Working…",
   "ev.versionLabel": "Version",
@@ -44,7 +44,7 @@ export const buildEvermindLabels = webviewLabels({
   "ev.pendingLabel": "Queued",
   "ev.lastLearnedLabel": "Last learned",
   "ev.neverLearned": "Never",
-  "ev.inferenceLabel": "Run on Evermind",
+  "ev.inferenceLabel": "Run on the project model",
   "ev.inferenceHint": "When on, this project’s agent runs execute on its own learned model.",
   "ev.learningLabel": "Learning",
   "ev.learningHint": "When connected, runs contribute what they learn back into the model.",
@@ -130,7 +130,7 @@ export const buildEvermindLabels = webviewLabels({
   "ev.analyzeSelectNone": "Clear selection",
   "ev.analyzeApplying": "Fixing…",
   // Tabs — the console's four working surfaces.
-  "ev.tabsLabel": "Evermind controls",
+  "ev.tabsLabel": "Project model controls",
   "ev.tabTeach": "Teach",
   "ev.tabTest": "Test",
   "ev.tabCheck": "Check",

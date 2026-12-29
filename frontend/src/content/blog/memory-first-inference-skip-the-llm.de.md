@@ -7,13 +7,13 @@ Genau das leistet Memory-First-Inferenz.
 Bevor Brain einen kostenpflichtigen Modellaufruf macht, prüft es zuerst das projekteigene Gedächtnis:
 
 - **Ein Frage-Antwort-Cache für exakte Wiederholungen.** Wurde eine Frage schon einmal sicher beantwortet, wird die gespeicherte Antwort direkt zurückgegeben – kein Modellaufruf, keine Tokens. Diese Einträge liegen in der Fakten-Ebene des Projekts und werden bewusst aus dem Retrieval-Kontext herausgehalten, damit sie das Grounding nie verunreinigen.
-- **Opt-in-Inferenz auf dem Evermind des Projekts.** Jedes Projekt kann sein eigenes, sich selbst aktualisierendes Modell – das Evermind – betreiben und direkt daraus antworten, wenn es sich sicher ist. Das SSM führt die Generierung selbst aus; das Frontier-Modell wird nie berechnet.
+- **Opt-in-Inferenz auf dem Modell des Projekts.** Jedes Projekt kann sein eigenes, sich selbst aktualisierendes BuilderForce-Modell betreiben und direkt daraus antworten, wenn es sich sicher ist. Das SSM führt die Generierung selbst aus; das Frontier-Modell wird nie berechnet.
 
 Bei einem sicheren Treffer wird das LLM **komplett übersprungen**. Die gesamte Entscheidung ist in einem einzigen Resolver gebündelt, sodass jede Oberfläche – heute das Web-Brain und das VS-Code-Brain – sich identisch verhält, statt dass jede „Soll ich das Modell überspringen?“ auf ihre eigene Weise neu implementiert.
 
 ## Eine einmal vermittelte Lektion beantwortet überall
 
-Ein Projekt ist nicht immer ein einziges Modell. Ein Projekt kann mehrere Builds unter sich gruppieren, jeder mit seinem eigenen Evermind-Head. Deshalb **fächert** sich das Lernen **auf**: Erzeugt ein Turn etwas Merkenswertes, wird es über einen gemeinsamen Pfad *jedem* Evermind unter dem Projekt beigesteuert – dem eigenen und denen seiner Builds. Bringen Sie der Workforce an einer Stelle etwas bei, steht es in allen zur Verfügung.
+Ein Projekt ist nicht immer ein einziges Modell. Ein Projekt kann mehrere Builds unter sich gruppieren, jeder mit seinem eigenen BuilderForce-Modellkopf. Deshalb **fächert** sich das Lernen **auf**: Erzeugt ein Turn etwas Merkenswertes, wird es über einen gemeinsamen Pfad *jedem* Modell unter dem Projekt beigesteuert – dem eigenen und denen seiner Builds. Bringen Sie der Workforce an einer Stelle etwas bei, steht es in allen zur Verfügung.
 
 Die Inferenz bleibt bewusst Einzelauswahl – ein Lauf wird auf einem Modell ausgeführt –, das *Lernen* dagegen wird absichtlich verteilt, weil Wissen billig zu kopieren und teuer neu herzuleiten ist.
 
@@ -27,4 +27,4 @@ Zusammen mit dem [semantischen Antwort-Cache](/blog/semantic-response-cache), de
 
 Die eigene Intelligenz zu besitzen, geht nicht nur um Datenschutz und Portabilität – es geht um Wirtschaftlichkeit. Ein eingefrorenes Frontier-Modell berechnet Ihnen den vollen Preis, wenn es zum zehntausendsten Mal Ihre häufigste Frage beantwortet. Ein Projekt, das sich erinnert, berechnet Ihnen nichts. Mit Memory-First-Inferenz macht ein sich selbst aktualisierendes Modell aus „das haben wir schon einmal beantwortet“ von einem Ärgernis eine Einsparung auf der Rechnung.
 
-[Die Plattform entdecken →](/product) · [Evermind kennenlernen, das sich selbst aktualisierende Modell →](/blog/evermind-self-updating-model) · [Kostenlos loslegen →](/register)
+[Die Plattform entdecken →](/product) · [BuilderForce Models kennenlernen, das sich selbst aktualisierende Modell →](/blog/evermind-self-updating-model) · [Kostenlos loslegen →](/register)

@@ -9,4 +9,4 @@
 
 import { createSelfHostedOpenAIVendor } from './selfHostedOpenAI';
 
-export const bfiServeModule = createSelfHostedOpenAIVendor({ id: 'bfi-serve', brand: 'Synapse', envKey: 'BFI_SERVE_CONFIG' });
+export const bfiServeModule = createSelfHostedOpenAIVendor({ id: 'bfi-serve', brand: 'BuilderForce Desktop', envKey: 'BFI_SERVE_CONFIG' });

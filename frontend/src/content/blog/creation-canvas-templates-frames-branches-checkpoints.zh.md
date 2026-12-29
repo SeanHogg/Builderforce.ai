@@ -12,7 +12,7 @@ Builderforce 通过 Canvas 模板目录提供六个起步套件：
 - **Product discovery**——Dataset、Feature Summary、Mockup Set 和 Evaluation。
 - **Data story**——Dataset、Chart、Dashboard 和 Slides。
 - **Impromptu stand-up**——Stand-up、Staff Member、Agent 和后续 Task。
-- **Evermind model lab**——Dataset、Evermind、Evaluation 和已发布模型的 Agent。
+- **BuilderForce 模型实验室**——Dataset、BuilderForce 模型、Evaluation 和已发布模型的 Agent。
 - **Executive review**——Project、Dashboard、Roadmap 和 Slides。
 
 套件放置的是真实注册的对象类型和起步关系。此后接入的每一项实时资源，仍由租户策略管辖；安装一个套件并不会授予对 Project、模型、Agent 或集成的访问权限。

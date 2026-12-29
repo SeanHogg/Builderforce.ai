@@ -57,7 +57,7 @@ describe('regression: Studio models router after the artifact-read split', () =>
     registerEvermindArtifactRoutes(app, {} as never);
     const res = await app.request('/x/export?format=gguf', {}, { UPLOADS: { head, get } } as never);
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: 'No published Evermind model with that slug' });
+    expect(await res.json()).toEqual({ error: 'No published BuilderForce model with that slug' });
     expect(get).not.toHaveBeenCalled();
     expect(head).not.toHaveBeenCalled();
     resolveTenantModel.mockReset();

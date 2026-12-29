@@ -12,7 +12,7 @@ Builderforce liefert sechs Starter-Pakete über den Canvas-Vorlagenkatalog aus:
 - **Produkt-Discovery** – Dataset, Feature-Zusammenfassung, Mockup-Set und Evaluation.
 - **Data Story** – Dataset, Chart, Dashboard und Slides.
 - **Spontanes Stand-up** – Stand-up, Mitarbeiter, Agent und Follow-up-Aufgabe.
-- **Evermind Model Lab** – Dataset, Evermind, Evaluation und Agent für das veröffentlichte Modell.
+- **Labor für BuilderForce-Modelle** – Dataset, BuilderForce-Modell, Evaluation und Agent für das veröffentlichte Modell.
 - **Executive Review** – Projekt, Dashboard, Roadmap und Slides.
 
 Das Paket platziert echte registrierte Objektarten und Start-Beziehungen. Die Tenant-Richtlinie steuert weiterhin jede danach angehängte Live-Ressource; die Installation eines Pakets gewährt keinen Zugriff auf ein Projekt, Modell, einen Agent oder eine Integration.

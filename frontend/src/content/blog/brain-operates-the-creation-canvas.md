@@ -22,7 +22,7 @@ That makes “evaluate this” and “evaluate the entire launch plan” materia
 
 ## Brain works through explicit canvas tools
 
-Brain can read a snapshot; add, update, delete, arrange, hide, or lock an object; connect objects; update or remove a connection; and invoke actions declared by an object kind. It reads the registry before authoring, so a Chart, Agent, Roadmap, Website, and Evermind each expose different supported fields and actions.
+Brain can read a snapshot; add, update, delete, arrange, hide, or lock an object; connect objects; update or remove a connection; and invoke actions declared by an object kind. It reads the registry before authoring, so a Chart, Agent, Roadmap, Website, and BuilderForce model each expose different supported fields and actions.
 
 Unknown mutation fields are rejected. Sensitive keys such as secrets, tokens, passwords, credentials, authorization values, API keys, and cookies are filtered from both mutation payloads and AI context. String, array, object, and nesting limits keep the context bounded.
 
@@ -38,7 +38,7 @@ Operational actions receive another boundary. Inspect and edit guidance can retu
 
 ## Native capability stays with the object
 
-Brain does not simulate every feature inside a chat response. It invokes capabilities declared by the selected object. A Dataset can profile or visualize. A Project can expand or compare. A Mockup can deliver. An Evermind can train, evaluate, or publish. A Stand-up can start.
+Brain does not simulate every feature inside a chat response. It invokes capabilities declared by the selected object. A Dataset can profile or visualize. A Project can expand or compare. A Mockup can deliver. A BuilderForce model can train, evaluate, or publish. A Stand-up can start.
 
 This keeps one contract between manual use and AI use. The inspector button and the Brain action address the same object capability, permissions, and resulting artifact.
 

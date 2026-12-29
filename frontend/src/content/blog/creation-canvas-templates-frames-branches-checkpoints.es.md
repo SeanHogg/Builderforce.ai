@@ -12,7 +12,7 @@ Builderforce incluye seis paquetes iniciales a través del catálogo de plantill
 - **Product discovery** — Dataset, Feature Summary, Mockup Set y Evaluation.
 - **Data story** — Dataset, Chart, Dashboard y Slides.
 - **Impromptu stand-up** — Stand-up, Staff Member, Agent y una Task de seguimiento.
-- **Evermind model lab** — Dataset, Evermind, Evaluation y un Agent de modelo publicado.
+- **Laboratorio de modelos BuilderForce** — Dataset, modelo BuilderForce, Evaluation y un Agent de modelo publicado.
 - **Executive review** — Project, Dashboard, Roadmap y Slides.
 
 El paquete coloca tipos de objeto reales y registrados, junto con relaciones iniciales. La política del tenant sigue gobernando cada recurso en vivo que añadas después; instalar un paquete no concede acceso a un Project, un modelo, un Agent ni una integración.

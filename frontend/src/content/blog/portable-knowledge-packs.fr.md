@@ -13,7 +13,7 @@ L'unité, c'est le paquet de connaissances portable — un `.bfpack` sur disque.
   "steps": [
     { "label": "Revoir un dossier", "note": "La revue construit un graphe de systèmes, de faits et de relations, avec les arbitrages consignés.", "hue": "make" },
     { "label": "Créer le paquet", "note": "Une commande transforme le graphe revu en .bfpack portable, provenance comprise.", "hue": "run" },
-    { "label": "Tout agent y puise", "note": "L'unique jonction PackRegistry → récupération sert le chat, Synapse, le web et le tour Evermind du Canvas.", "hue": "measure" }
+    { "label": "Tout agent y puise", "note": "L'unique jonction PackRegistry → récupération sert le chat, BuilderForce Desktop, le web et le tour du modèle BuilderForce sur le Canvas.", "hue": "measure" }
   ],
   "caption": "Une revue, un paquet, tous les consommateurs — sans second chemin de récupération."
 }
@@ -21,9 +21,9 @@ L'unité, c'est le paquet de connaissances portable — un `.bfpack` sur disque.
 
 ## Une jonction, tous les consommateurs
 
-Il existe exactement une manière d'interroger un paquet : la jonction `PackRegistry` → `PackRetrievalPort`. Le chat de VS Code, le paquet de contexte, Synapse, `knowledge.ask` sur le web et le tour Evermind du Canvas passent tous par elle. Un nouveau consommateur ajoute une implémentation du registre — jamais une seconde fusion ni un second chemin de récupération —, si bien que « quelles connaissances le modèle a-t-il vues » a toujours une seule réponse.
+Il existe exactement une manière d'interroger un paquet : la jonction `PackRegistry` → `PackRetrievalPort`. Le chat de VS Code, le paquet de contexte, BuilderForce Desktop, `knowledge.ask` sur le web et le tour du modèle BuilderForce sur le Canvas passent tous par elle. Un nouveau consommateur ajoute une implémentation du registre — jamais une seconde fusion ni un second chemin de récupération —, si bien que « quelles connaissances le modèle a-t-il vues » a toujours une seule réponse.
 
-Téléversez un paquet dans un projet et il y devient une racine de connaissances : ses faits rejoignent ceux du projet et alimentent son Evermind, et le retirer ne retire que ce qu'il avait apporté.
+Téléversez un paquet dans un projet et il y devient une racine de connaissances : ses faits rejoignent ceux du projet et alimentent son modèle, et le retirer ne retire que ce qu'il avait apporté.
 
 ## Pourquoi c'est important
 
@@ -37,4 +37,4 @@ C'est **Make** qui se capitalise en **Measure** : la revue est l'investissement,
 
 ## Ce que vous pouvez en faire dès aujourd'hui
 
-Revoyez un dossier, créez un paquet, et voyez les mêmes connaissances revues répondre dans le chat, dans Synapse et sur le Canvas. Téléversez un paquet dans un projet et voyez ses faits rejoindre l'Evermind du projet.
+Revoyez un dossier, créez un paquet, et voyez les mêmes connaissances revues répondre dans le chat, dans BuilderForce Desktop et sur le Canvas. Téléversez un paquet dans un projet et voyez ses faits rejoindre le modèle du projet.

@@ -14,7 +14,7 @@ import { catalogPageMetadata } from '@/lib/seo';
 /**
  * `/download` — the one place that says how to get bfi, our local-model engine.
  *
- * First path, for everyone: Synapse, the desktop app, through THE download button
+ * First path, for everyone: BuilderForce Desktop, through THE download button
  * (`DesktopDownload`, which reads `/api/spawn/downloads` and carries the first-run hints).
  * Second path, for developers: the standalone `bfi` command line (`DeveloperCliSection`).
  * Then the FAQ (THE `MarketingFaq`, also emitted as FAQPage JSON-LD from the same key),
@@ -55,6 +55,8 @@ export default async function DownloadPage() {
       <section className={styles.band} aria-labelledby="dl-app">
         <h2 id="dl-app" className={styles.sectionTitle}>{t('app.title')}</h2>
         <p className={styles.body}>{t('app.intro')}</p>
+        {/* Until the first installer built under the new name ships, the file people get still says Synapse. */}
+        <p className={styles.note}>{t('app.formerly')}</p>
         <div className={styles.grid}>
           {points.map((point) => (
             <div key={point.title} className={styles.tile}>

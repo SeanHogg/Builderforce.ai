@@ -144,7 +144,7 @@
     "description": "Composer site chip when the tab is not a web page"
   },
   "needModelOrSignIn": {
-    "message": "No model is available. Sign in to Builderforce, or start a model on this device (Synapse, Ollama or FreeToken).",
+    "message": "No model is available. Sign in to Builderforce, or start a model on this device (BuilderForce Desktop, Ollama or FreeToken).",
     "description": "No model available"
   },
   "runFailed": {
@@ -544,7 +544,7 @@
     "description": "Runtime state"
   },
   "synapseAddress": {
-    "message": "Synapse address",
+    "message": "BuilderForce Desktop address",
     "description": "Field label"
   },
   "tasksHeading": {
@@ -880,12 +880,12 @@
     "description": "Model row tooltip: hosted runtime reached with your own account; keep {vendor}"
   },
   "optEvermindLabel": {
-    "message": "Project Evermind",
-    "description": "Model name for a project Evermind pin"
+    "message": "Project model",
+    "description": "Model name for a project model pin"
   },
   "optEvermindDetail": {
-    "message": "Your project's own learned Evermind model.",
-    "description": "Funding line for a project Evermind"
+    "message": "Your project's own learned BuilderForce model.",
+    "description": "Funding line for a project model"
   },
   "optOptions": {
     "message": "Options",
@@ -989,7 +989,7 @@
   },
   "optStatus": {
     "message": "Status",
-    "description": "Tab: account / usage / Evermind"
+    "description": "Tab: account / usage / BuilderForce Models"
   },
   "optInferenceMode": {
     "message": "Run models",
@@ -1306,23 +1306,23 @@
   },
   "stEvermindLearning": {
     "message": "Learning",
-    "description": "Evermind state"
+    "description": "BuilderForce model state"
   },
   "stEvermindFrozen": {
     "message": "Not learning",
-    "description": "Evermind state"
+    "description": "BuilderForce model state"
   },
   "stEvermindAnswersOn": {
     "message": "Answers on",
-    "description": "Evermind answers on"
+    "description": "Project model answers on"
   },
   "stEvermindAnswersOff": {
     "message": "Answers off",
-    "description": "Evermind answers off"
+    "description": "Project model answers off"
   },
   "stEvermindHint": {
-    "message": "Learning: this project’s chats teach its Evermind. Answers: whether the Evermind may answer for a paid model. Change both in the Evermind view.",
-    "description": "Evermind explanation"
+    "message": "Learning: this project’s chats teach its model. Answers: whether the project model may answer for a paid model. Change both in the BuilderForce Models view.",
+    "description": "BuilderForce Models explanation"
   },
   "spSpent": {
     "message": "{amount} spent",
@@ -1401,7 +1401,7 @@
     "description": "Saving source"
   },
   "spSourceEvermindAnswer": {
-    "message": "Answered by Evermind",
+    "message": "Answered by the project model",
     "description": "Saving source"
   },
   "spSourceResponseCache": {
@@ -1425,7 +1425,7 @@
     "description": "Saving source explanation"
   },
   "spHintEvermindAnswer": {
-    "message": "The project’s Evermind answered — no paid model call",
+    "message": "The project’s model answered — no paid model call",
     "description": "Saving source explanation"
   },
   "spHintResponseCache": {

@@ -10,7 +10,7 @@ import { notSignedInError } from "../bfApi/notSignedIn";
 
 describe("explainError", () => {
   it("words each helper code, never echoing the helper's English message (except where it carries detail)", () => {
-    expect(explainError(new HelperError("busy", "a run is active"))).toBe("Synapse is already recording or running something.");
+    expect(explainError(new HelperError("busy", "a run is active"))).toBe("BuilderForce Desktop is already recording or running something.");
     expect(explainError(new HelperError("missing_value", "pin"))).toMatch(/secret value is missing/);
     expect(explainError(new HelperError("helper_gone", "exited (1)"))).toBe("The Teach helper stopped unexpectedly.");
     expect(explainError(new HelperError("record_failed", "no such file"))).toBe("Recording could not start: no such file");

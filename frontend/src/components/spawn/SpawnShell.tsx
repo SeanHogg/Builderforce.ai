@@ -19,7 +19,7 @@ export async function SpawnShell({ children }: { children: ReactNode }) {
     <div className={styles.root}>
       <header className={styles.bar}>
         <BrandLockup href={SPAWN_ROUTE} label={t('home')} size={36} className={styles.brand}>
-          <span className={styles.brandName}>Spawn</span>
+          <span className={styles.brandName}>{t('brand')}</span>
           <span className={styles.brandBy}>{t('by')}</span>
         </BrandLockup>
         <div className={styles.barActions}>

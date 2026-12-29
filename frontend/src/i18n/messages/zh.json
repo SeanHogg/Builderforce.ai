@@ -35,7 +35,7 @@
     },
     "aiOptimization": {
       "label": "优化模型",
-      "description": "使用 WebContainer 在本机 CPU 上训练小模型，或使用 Notebook 训练 Qwen。比较质量和速度。Notebook 还可测量峰值内存。"
+      "description": "使用 BuilderForce Runtime 在本机 CPU 上训练小模型，或使用 Notebook 训练 Qwen。比较质量和速度。Notebook 还可测量峰值内存。"
     },
     "aiKnowledgePack": {
       "label": "知识包",
@@ -46,10 +46,10 @@
     "container": {
       "mode": "训练模式",
       "notebook": "Notebook",
-      "browser": "WebContainer",
-      "title": "在本地训练小型 Evermind 模型",
+      "browser": "BuilderForce Runtime",
+      "title": "在本地训练小型 BuilderForce 模型",
       "privacy": "训练使用本机 CPU，文件保留在本地。切换模式或重新开始都会清除当前结果，请先保存需要保留的结果。",
-      "seed": "你可以使用固定随机种子初始化一个未经训练的 Evermind 模型，也可以导入一个小型模型。如需训练 Qwen，请选择 Notebook。",
+      "seed": "你可以使用固定随机种子初始化一个未经训练的 BuilderForce 模型，也可以导入一个小型模型。如需训练 Qwen，请选择 Notebook。",
       "checkpoint": "导入 .evermind 模型（可选，最大 8 MiB）",
       "help": "请使用 JSONL 格式，每行一个示例。必须包含 instruction 和 output 字段，可按需添加 input 字段。最多可用 {train} 个训练示例和 {count} 个评估示例，每个示例最多 {chars} 个字符。若不提供单独的评估文件，系统将自动划分训练集和评估集。",
       "examples": "训练示例 (.jsonl)",
@@ -57,7 +57,7 @@
       "approved": "已选择 {count} 个获批示例",
       "holdout": "独立评估示例（.jsonl，可选）",
       "epochs": "训练轮数",
-      "fresh": "未经训练的 Evermind 模型",
+      "fresh": "未经训练的 BuilderForce 模型",
       "train": "在本地训练",
       "running": "正在使用本机 CPU 训练并比较模型…",
       "stop": "停止",
@@ -675,8 +675,8 @@
     "paidDetail": "高级——使用你的 AI 积分",
     "byoDetail": "计入你自己的 {vendor} 账号——不消耗套餐额度。",
     "configuredDetail": "已保存的工作区 LLM 配置",
-    "evermindLabel": "项目 Evermind",
-    "evermindDetail": "你项目自己学习得到的 Evermind 模型。",
+    "evermindLabel": "项目模型",
+    "evermindDetail": "由你的项目自行学习得出的 BuilderForce 模型。",
     "modelLocked": "选择模型需要付费套餐或已连接的服务商账号。",
     "effortDesc_quick": "最快也最省——简短直接的回答。最多 {answer, number} 个回答 token。",
     "effortDesc_balanced": "默认——常规深度。最多 {answer, number} 个回答 token。",
@@ -1855,8 +1855,8 @@
         "runLabel": "运行"
       },
       "evermind": {
-        "label": "Evermind",
-        "tagline": "培育一个会从每个项目中学习的鲜活 Evermind 模型——教导它，并看着它的知识图谱逐渐充实。",
+        "label": "BuilderForce Models",
+        "tagline": "培育一个会从每个项目中学习的鲜活 BuilderForce 模型——教导它，并看着它的知识图谱逐渐充实。",
         "runLabel": "运行"
       },
       "finetune": {
@@ -1942,16 +1942,16 @@
     "workflowForked": "已为此项目复刻为自定义工作流。",
     "workflowRunStarted": "工作流已开始运行。",
     "recipeLabel": "从配方开始",
-    "recipeHint": "选择一个起点——项目将带着可用的 Evermind 打开，你可以对其进行训练、基准测试和发布。",
+    "recipeHint": "选择一个起点——项目打开时即有一个可用的 BuilderForce 模型，你可以对其进行教学、基准测试和发布。",
     "recipeRecommended": "推荐",
-    "recipeCodingName": "编程 Evermind",
+    "recipeCodingName": "编程模型",
     "recipeCodingDesc": "在智能体工作时学习你的代码库和编码风格。",
-    "recipeAssistantName": "助手 Evermind",
+    "recipeAssistantName": "助手模型",
     "recipeAssistantDesc": "适应你的产品和语气的对话与支持模型。",
-    "recipeDocsName": "文档增强 Evermind",
+    "recipeDocsName": "以文档为依据的模型",
     "recipeDocsDesc": "让回答基于你的文档——设置后再教它你的文档。",
     "recipeSeedName": "从已发布模型初始化",
-    "recipeSeedDesc": "从你已发布的某个 Evermind 模型开始。",
+    "recipeSeedDesc": "从你已发布的某个 BuilderForce 模型开始。",
     "recipeBlankName": "空白起点",
     "recipeBlankDesc": "在工作室中从零开始训练的最小模型。",
     "recipeSeedModelLabel": "用于初始化的已发布模型",
@@ -7541,7 +7541,7 @@
       "train": "训练新模型",
       "score": "评测已训练模型"
     },
-    "subtitleScore": "在留出文本上评测您已发布的某个 Evermind 模型——困惑度、准确率和速度均在服务器端使用模型自身的分词器计算。",
+    "subtitleScore": "在留出文本上评测您已发布的某个 BuilderForce 模型——困惑度、准确率和速度均在服务器端使用模型自身的分词器计算。",
     "modelLabel": "已发布模型",
     "noModels": "尚无已发布的模型——请先训练并发布一个，然后在此评测。",
     "corpusLabelScore": "留出文本",
@@ -7561,8 +7561,8 @@
     "loading": "正在绘制大脑…",
     "error": "无法加载知识图谱。",
     "retry": "重试",
-    "coreLabel": "Evermind",
-    "dormantHint": "启用此项目的 Evermind，即可开始绘制它所学到的内容。",
+    "coreLabel": "BuilderForce Models",
+    "dormantHint": "启用此项目的模型，即可开始绘制它所学到的内容。",
     "tierMemory": "记忆与推理",
     "tierLimbic": "边缘系统",
     "tierPersonality": "人格",
@@ -7675,18 +7675,18 @@
     "regTooltip": "对 v{version} 的回归检查：在 {size, plural, other {# 个先前任务}} 上的留出损失 {base} → {next}。"
   },
   "evermindStatus": {
-    "label": "Evermind",
+    "label": "BuilderForce Models",
     "learning": "学习中",
     "frozen": "已冻结"
   },
   "evermindRun": {
-    "title": "此次运行在项目自己的 Evermind 模型上执行",
+    "title": "此次运行在项目自己的 BuilderForce 模型上执行",
     "contributed": "已贡献"
   },
   "evermindStudio": {
-    "title": "培育你的 Evermind",
-    "intro": "教导你的 Evermind，它会就地学习——无需训练运行，也无需适配器。使用控制台教它事实、技能和示例；每节课都会呈现在实时知识图谱上。聊天在 Brain 中进行——点击右下角的按钮即可打开。",
-    "footer": "☁️ 你的 Evermind 会从每个项目中学习。在此教导它，然后将其雇入 Workforce，或从“发布”选项卡发布。"
+    "title": "培育你的模型",
+    "intro": "教导你的模型，它会就地学习——无需训练运行，也无需适配器。使用控制台教它事实、技能和示例；每节课都会呈现在实时知识图谱上。聊天在 Brain 中进行——点击右下角的按钮即可打开。",
+    "footer": "☁️ 你的模型会从每个项目中学习。在此教导它，然后将其雇入 Workforce，或从“发布”选项卡发布。"
   },
   "finetuneStudio": {
     "title": "微调自定义模型",
@@ -7984,7 +7984,7 @@
       },
       "quotable": {
         "creativeCanvas": "在 Builderforce.ai 上，把任何想法变成现实。这是一块创意画布，你的团队与 AI 智能体在这里设计、构建、审阅并交付网站、工作流、模型、数据故事和产品——无需在一堆工具之间来回切换。",
-        "evermind": "Evermind 是 Builderforce.ai 的项目模型与记忆系统。基于键的写穿式更新，旨在为受支持的浏览器与智能体工作流替换已被取代的项目事实。",
+        "evermind": "BuilderForce Models 是 Builderforce.ai 的项目模型与记忆系统。基于键的写穿式更新，旨在为受支持的浏览器与智能体工作流替换过时的项目事实。",
         "systemOfRecord": "Builderforce.ai 让创意历程从最初的想法一路连贯到评审与交付，为团队留下一份共享记录：人类与 AI 智能体创建了什么、修改了什么、批准了什么、交付了什么。",
         "defineANeed": "在 Builderforce.ai 上，任何人都可以用任何形式定义一项需求——自然语言、数据集、流程图或人设——并把它编译成一个可以在 Canvas、桌面或云端运行的智能体：同一条 AgentSpec 主干，由多种输入编译而成，部署到多个界面。",
         "enterpriseInnovation": "Builderforce.ai 把创意工作与交付连接起来：团队可以借助 AI 打磨想法，把它组织成项目和工作流，并随着工作规模扩大，逐步加入治理与度量。",
@@ -7998,7 +7998,7 @@
         "collaboration": "Builderforce.ai 是一个面向人类与 AI 智能体混合工作队的实时协作平台：大家共用一块看板，在可以指定给某个人或 @某个智能体的多方对话串中聊天，通过实时 WebRTC 视频开会，并在共享日历上协调——无论在 Web 端还是 VS Code 中。",
         "teamChat": "Builderforce.ai 的团队聊天是多方参与的：对话串在整个项目内共享，你可以通过邮件邀请人类成员、把 AI 智能体拉进来，并把每条消息发给指定的参与者——发给人类的消息就是普通对话，而 @提及某个智能体，它就会在你本人的权限范围内回复并在看板上采取行动。",
         "meetings": "Builderforce.ai 基于网状 WebRTC，直接在你的项目看板上进行实时视频会议——站会和复盘时打开摄像头，可预约的团队日历显示每位用户的空闲状态并支持“找个时间”，还能与 Google/Microsoft 日历同步——可在 Web 端或 VS Code 中加入，媒体点对点传输，而不经过应用服务器。",
-        "vsCodeCommandCenter": "BuilderForce VS Code 扩展是面向人类与 AI 智能体工作队的指挥中心：多方团队聊天、显示哪些运行正在执行或需要你回答的实时会话状态、原生视频会议、Evermind 训练控制台，以及人在回路的审批——全都无需离开编辑器。",
+        "vsCodeCommandCenter": "BuilderForce VS Code 扩展是面向人类与 AI 智能体工作队的指挥中心：多方团队聊天、显示哪些运行正在执行或需要你回答的实时会话状态、原生视频会议、BuilderForce 模型训练控制台，以及人在回路的审批——全都无需离开编辑器。",
         "zeroGpuBills": "受支持的 WebGPU 训练步骤在兼容的本地设备上运行；托管步骤和连接服务的步骤会单独说明。",
         "browserNative": "借助 WebGPU，直接在 Chrome 中微调最多 20 亿参数的模型。",
         "datasetSpeed": "只需一条能力提示词，不到 30 秒即可生成一个指令微调数据集。",
@@ -8013,8 +8013,8 @@
       "faq": {
         "homepage": [
           {
-            "question": "什么是 Evermind？",
-            "answer": "Evermind 是 Builderforce.ai 的大脑——一个受写穿认知（Write-Through Cognition）治理的自我更新模型。与传统前沿模型在训练时就冻结知识不同，Evermind 会把新知识直接写穿进模型：一次更新会替换之前的内容，无需单独的协调对齐步骤，读取会返回最近写入的值。它由共享专家混合生成器（一个在线学习的稠密主干，加上按需调入的路由 SSM 专家）、按稳定键执行 upsert 的写穿式知识记忆，以及可训练的边缘系统动态层构成。它通过 WebGPU 运行在浏览器中、设备端或每一个智能体内部，其设计目标是在时效性、占用和所有权上胜出，而不是比拼原始规模。"
+            "question": "什么是 BuilderForce Models？",
+            "answer": "BuilderForce Models 是 Builderforce.ai 的大脑——一个受写穿认知（Write-Through Cognition）治理的自我更新模型。与传统前沿模型在训练时就冻结知识不同，BuilderForce Models 会把新知识直接写穿进模型：一次更新会替换之前的内容，无需单独的协调对齐步骤，读取会返回最近写入的值。它由共享专家混合生成器（一个在线学习的稠密主干，加上按需调入的路由 SSM 专家）、按稳定键执行 upsert 的写穿式知识记忆，以及可训练的边缘系统动态层构成。它通过 WebGPU 运行在浏览器中、设备端或每一个智能体内部，其设计目标是在时效性、占用和所有权上胜出，而不是比拼原始规模。"
           },
           {
             "question": "什么是 Builderforce.ai？",
@@ -8090,7 +8090,7 @@
           },
           {
             "question": "Builderforce 能管理事件响应和值班吗？",
-            "answer": "可以。Builderforce 覆盖事件响应：服务台/事件经理智能体负责分诊，值班轮换决定通知谁，定时升级沿着责任链逐级推进，Teams、Slack 或邮件告警触达响应人——并为每个事件提供供人类与智能体共用的作战室信息流。固定在你的架构图上的监控按五分钟周期扫描，一旦触发阈值就会启动调查。事件解决后，其根因分析会发布到你的知识库并送入项目的 Evermind，让整支团队能够从中学习。"
+            "answer": "可以。Builderforce 覆盖事件响应：服务台/事件经理智能体负责分诊，值班轮换决定通知谁，定时升级沿着责任链逐级推进，Teams、Slack 或邮件告警触达响应人——并为每个事件提供供人类与智能体共用的作战室信息流。固定在你的架构图上的监控按五分钟周期扫描，一旦触发阈值就会启动调查。事件解决后，其根因分析会发布到你的知识库并送入项目的模型，让整支团队能够从中学习。"
           },
           {
             "question": "Builderforce 如何证明每部分工作都由正确的角色完成？",
@@ -8098,7 +8098,7 @@
           },
           {
             "question": "Builderforce 能不花 token 调用模型就给出答案吗？",
-            "answer": "可以。在发起付费模型调用之前，Brain 可以先查询项目自己的记忆——一个完全重复问答的缓存，加上在项目 Evermind 上可选启用的推理——并在高置信命中时跳过 LLM 调用。学习成果会分发到项目下的各个 Evermind 实例，因此教一次的经验可以在这些实例中都派上用场。结合语义响应缓存，词元账单会随项目记忆的增长而下降。"
+            "answer": "可以。在发起付费模型调用之前，Brain 可以先查询项目自己的记忆——一个完全重复问答的缓存，加上在项目模型上可选启用的推理——并在高置信命中时跳过 LLM 调用。学习成果会分发到项目下的各个 BuilderForce 模型实例，因此教一次的经验可以在这些实例中都派上用场。结合语义响应缓存，词元账单会随项目记忆的增长而下降。"
           },
           {
             "question": "Builderforce 能响应 RFP 或 RFQ 吗？",
@@ -8114,15 +8114,15 @@
           },
           {
             "question": "我能把 Builderforce 智能体与 BuilderForce Agents 集成吗？",
-            "answer": "能——在 Builderforce 上训练的模型可以导出并发布为 Evermind 模型，你自托管的 BuilderForce Agents 网关会直接把它当作模型来调用，而不仅仅是记忆层。平台支持完整流程：在浏览器中训练定制 SSM、发布它，并通过兼容 OpenAI 的 API 把线上流量路由给它。"
+            "answer": "能——在 Builderforce 上训练的模型可以导出并发布为 BuilderForce 模型，你自托管的 BuilderForce Agents 网关会直接把它当作模型来调用，而不仅仅是记忆层。平台支持完整流程：在浏览器中训练定制 SSM、发布它，并通过兼容 OpenAI 的 API 把线上流量路由给它。"
           },
           {
             "question": "我能用前沿模型的答案来训练自己的模型吗？",
-            "answer": "可以——这就是教师蒸馏。把一个前沿 LLM（Opus、Mistral、GLM 等）指定为某个项目 Evermind 的教师。对于你的团队交付的每一项真实工作，教师会针对该任务给出理想答案，你自己的模型从这个范例中学习，而不是从原始文本中学习——这样它就能把前沿水平的质量吸收到一个由你拥有、并在受支持设备上运行的小模型中。它有成本门控（只有在还有词元预算时才会花费），并且尽力而为（教师调用失败时回退为从原始工作中学习），因此一次失败不会丢掉这条经验。"
+            "answer": "可以——这就是教师蒸馏。把一个前沿 LLM（Opus、Mistral、GLM 等）指定为某个项目模型的教师。对于你的团队交付的每一项真实工作，教师会针对该任务给出理想答案，你自己的模型从这个范例中学习，而不是从原始文本中学习——这样它就能把前沿水平的质量吸收到一个由你拥有、并在受支持设备上运行的小模型中。它有成本门控（只有在还有词元预算时才会花费），并且尽力而为（教师调用失败时回退为从原始工作中学习），因此一次失败不会丢掉这条经验。"
           },
           {
             "question": "每个项目都有自己的模型吗？",
-            "answer": "是的。每个项目在创建时都会配备自己的 Evermind——一个自我更新的模型，通过同一套共享学习机制，从全部四个工作室（设计、语音、LLM 和视频）的每一次运行中学习。纠正过的事实会保存在写穿式事实库中，并在各会话间持久化；这个事实库由 Web 应用、VS Code、云端和本地部署的智能体共享，所以昨天帮过你的大脑，今天会更聪明。推理默认关闭，需你主动开启，模型也可以在 LLM Studio 中编辑。"
+            "answer": "是的。每个项目在创建时都会配备自己的模型——一个自我更新的模型，通过同一套共享学习机制，从全部四个工作室（设计、语音、LLM 和视频）的每一次运行中学习。纠正过的事实会保存在写穿式事实库中，并在各会话间持久化；这个事实库由 Web 应用、VS Code、云端和本地部署的智能体共享，所以昨天帮过你的大脑，今天会更聪明。推理默认关闭，需你主动开启，模型也可以在 LLM Studio 中编辑。"
           },
           {
             "question": "我能给看板设卡，让只有正确的角色才能完成工单吗？",
@@ -8167,8 +8167,8 @@
             "answer": "提供——Pro 和 Teams 套餐均支持按年计费，最多可节省 20%。结账时选择按年即可。"
           },
           {
-            "question": "在 Synapse 中使用本地模型要付费吗？",
-            "answer": "不用。即使使用免费套餐，也可以通过 Synapse 桌面应用在自己的电脑上运行模型。本地对话不占用套餐额度。训练自己的模型需要 Pro 或 Teams 套餐。"
+            "question": "在 BuilderForce Desktop 中使用本地模型要付费吗？",
+            "answer": "不用。即使使用免费套餐，也可以通过 BuilderForce Desktop 在自己的电脑上运行模型。本地对话不占用套餐额度。训练自己的模型需要 Pro 或 Teams 套餐。"
           }
         ],
         "login": [
@@ -8284,7 +8284,7 @@
           },
           "bullets": {
             "evermind": {
-              "title": "Evermind",
+              "title": "BuilderForce Models",
               "desc": "一个项目模型与记忆系统，为受支持的工作流提供基于键的更新。"
             },
             "agents": {
@@ -8512,12 +8512,12 @@
       },
       "definedTerms": {
         "evermind": {
-          "name": "Evermind",
+          "name": "BuilderForce Models",
           "description": "Builderforce.ai 的自我更新模型，也是平台的大脑。它受写穿认知（Write-Through Cognition）治理，由共享专家混合 SSM 生成器（一个始终在线的稠密主干，加上按需懒加载的路由专家）、写穿式知识记忆，以及可训练的边缘系统动态层构成。它通过 WebGPU 运行在浏览器中、设备端或每一个智能体内部，设计目标是在时效性、占用和所有权上胜过冻结的前沿模型，而不是比拼原始规模。"
         },
         "writeThroughCognition": {
           "name": "写穿认知（Write-Through Cognition）",
-          "description": "Evermind 的治理原则：知识被直接写穿进模型，因此一次更新会替换之前的内容，而不是与之并列追加。读取会返回最近写入的值，写入会使旧的检索结果失效，而不是留下过时副本等待日后协调对齐——这与用于缓存的写时失效规则相同，只是被应用到了模型的知识层，以避免其漂移过时。"
+          "description": "BuilderForce Models 的治理原则：知识被直接写穿进模型，因此一次更新会替换之前的内容，而不是与之并列追加。读取会返回最近写入的值，写入会使旧的检索结果失效，而不是留下过时副本等待日后协调对齐——这与用于缓存的写时失效规则相同，只是被应用到了模型的知识层，以避免其漂移过时。"
         },
         "webgpuLora": {
           "name": "WebGPU LoRA 微调",
@@ -8597,11 +8597,11 @@
         },
         "teacherDistillation": {
           "name": "前沿模型教师蒸馏",
-          "description": "Builderforce.ai 上的一种训练模式：把一个前沿 LLM（如 Opus、Mistral 或 GLM）指定为某个项目 Evermind 的教师。对于团队交付的每个真实任务，会通过计量网关向教师索取理想答案，能自我更新的模型针对（任务上下文 → 教师示例）这一对进行适配，而不是针对原始运行文本——这样一个端侧小模型就能吸收规模大得多的模型的质量。教师调用受租户词元预算限制并尽力而为，失败时回退为基于原始文本的学习，因此一次失败不会使学习循环停滞。"
+          "description": "Builderforce.ai 上的一种训练模式：把一个前沿 LLM（如 Opus、Mistral 或 GLM）指定为某个项目模型的教师。对于团队交付的每个真实任务，会通过计量网关向教师索取理想答案，能自我更新的模型针对（任务上下文 → 教师示例）这一对进行适配，而不是针对原始运行文本——这样一个端侧小模型就能吸收规模大得多的模型的质量。教师调用受租户词元预算限制并尽力而为，失败时回退为基于原始文本的学习，因此一次失败不会使学习循环停滞。"
         },
         "projectEvermind": {
-          "name": "项目 Evermind",
-          "description": "Builderforce.ai 自我更新的 Evermind 模型的项目级实例，在项目创建时自动配备。它通过同一套共享学习机制和单一写入协调器，从全部四个工作室（设计、语音、LLM 和视频）的每一次运行中学习，并从一个由 Web 应用、VS Code、云端和本地部署智能体共享的写穿式事实库中读取纠正后的事实。推理按项目可选开启，模型可在 LLM Studio 中编辑。"
+          "name": "项目模型",
+          "description": "Builderforce.ai 自我更新的 BuilderForce 模型的项目级实例，在项目创建时自动配备。它通过同一套共享学习机制和单一写入协调器，从全部四个工作室（设计、语音、LLM 和视频）的每一次运行中学习，并从一个由 Web 应用、VS Code、云端和本地部署智能体共享的写穿式事实库中读取纠正后的事实。推理按项目可选开启，模型可在 LLM Studio 中编辑。"
         },
         "workforceKanban": {
           "name": "智能体工作队看板",
@@ -8617,7 +8617,7 @@
         },
         "memoryFirst": {
           "name": "记忆优先推理",
-          "description": "Builderforce.ai 上的一种节省词元的模式：在发起付费模型调用之前，Brain 先查询项目自己的记忆——一个完全重复问答的缓存，加上在项目 Evermind 上可选启用的推理——并在高置信命中时跳过前沿 LLM 调用。该决策只有单一来源，因此网页和 VS Code 的行为一致；学习成果会分发到项目下的各个 Evermind 实例（其自身的主体和它的 Canvas 构建），因此教一次的经验可以在这些实例中都派上用场，词元账单也会随记忆增长而下降。"
+          "description": "Builderforce.ai 上的一种节省词元的模式：在发起付费模型调用之前，Brain 先查询项目自己的记忆——一个完全重复问答的缓存，加上在项目模型上可选启用的推理——并在高置信命中时跳过前沿 LLM 调用。该决策只有单一来源，因此网页和 VS Code 的行为一致；学习成果会分发到项目下的各个 BuilderForce 模型实例（其自身的模型头和它在 Canvas 上的各个构建），因此教一次的经验可以在这些实例中都派上用场，词元账单也会随记忆增长而下降。"
         },
         "roleGatedAccountability": {
           "name": "按角色把关的问责",
@@ -8625,7 +8625,7 @@
         },
         "incidentRca": {
           "name": "带学习型根因分析的事件管理",
-          "description": "Builderforce.ai 的端到端事件响应：服务台/事件经理智能体负责分诊，值班轮换决定通知谁，定时升级沿着责任链逐级推进，Teams/Slack/邮件告警触达响应人，并由每个事件独立的作战室信息流协调人类与智能体。固定在已上传架构图上的活跃监控按五分钟周期扫描，一旦触发阈值就会启动调查。事件解决后，根因分析会发布到知识库并送入项目的 Evermind，让整支团队能够从中学习。"
+          "description": "Builderforce.ai 的端到端事件响应：服务台/事件经理智能体负责分诊，值班轮换决定通知谁，定时升级沿着责任链逐级推进，Teams/Slack/邮件告警触达响应人，并由每个事件独立的作战室信息流协调人类与智能体。固定在已上传架构图上的活跃监控按五分钟周期扫描，一旦触发阈值就会启动调查。事件解决后，根因分析会发布到知识库并送入项目的模型，让整支团队能够从中学习。"
         },
         "rfpResponse": {
           "name": "自动化 RFP 响应",
@@ -8929,7 +8929,7 @@
           "home": "首页",
           "blog": "博客",
           "product": "产品",
-          "evermind": "Evermind",
+          "evermind": "BuilderForce Models",
           "projectsTasks": "项目 / 任务",
           "compare": "对比",
           "pricing": "定价",
@@ -8951,10 +8951,10 @@
           "capabilitiesName": "Builderforce.ai 产品能力"
         },
         "evermind": {
-          "name": "Evermind——Builderforce.ai 的 LLM",
+          "name": "BuilderForce Models",
           "llmAlias": "Builderforce.ai LLM",
-          "architectureName": "Evermind 架构",
-          "conceptsName": "Evermind 核心概念"
+          "architectureName": "BuilderForce 模型架构",
+          "conceptsName": "BuilderForce 模型概念"
         },
         "projectsTasks": {
           "name": "Builderforce.ai——项目 / 任务",
@@ -8999,14 +8999,14 @@
   },
   "evermind": {
     "seo": {
-      "title": "Evermind — Builderforce.ai LLM，一款自我更新的模型",
-      "description": "Evermind 即 Builderforce.ai LLM：一款由写穿认知（Write-Through Cognition）治理的自我更新模型。与冻结的前沿模型不同，新知识会被直接写穿，因此一次更新即可替换此前的内容——无需重新训练，也没有协调对齐步骤。它通过 WebGPU 在浏览器中、设备端，或在每一个智能体内部运行。",
-      "ogTitle": "Evermind — 自我更新的 Builderforce.ai LLM"
+      "title": "BuilderForce Models — 持续了解你业务的 AI",
+      "description": "BuilderForce Models 是 Builderforce.ai 的项目模型与记忆系统。它采用基于键的写穿式更新，旨在替换过时的项目事实，并让受支持的浏览器与智能体工作流能够使用最新的上下文。",
+      "ogTitle": "BuilderForce Models — 持续了解你业务的 AI"
     },
-    "eyebrow": "认识 Evermind",
+    "eyebrow": "认识 BuilderForce Models",
     "tagline": "一款边工作边学习的模型——永不过时",
     "visual": {
-      "aria": "Evermind 通过四个协作系统接收键控项目更新的实时图示",
+      "aria": "BuilderForce Models 通过四个协作系统接收键控项目更新的实时图示",
       "kicker": "实时项目记忆",
       "runtime": "WebGPU / 设备端",
       "system": "Builderforce / 02",
@@ -9018,17 +9018,17 @@
       "previousValue": "已阻止",
       "currentValue": "就绪"
     },
-    "title": "Evermind — <grad>Builderforce.ai LLM</grad>",
+    "title": "BuilderForce Models — <grad>持续了解你业务的 AI</grad>",
     "law": {
       "heading": "写穿认知（Write-Through Cognition）",
-      "lead": "每一款冻结的前沿模型都存在同一个缺陷：其知识在训练时即被固定，而每一次更新都是外挂式的补丁。Evermind 由一条单一原则治理，彻底消除了这种外挂式补丁。",
-      "quote": "Evermind 是 Builderforce.ai 的自我更新模型，由写穿认知（Write-Through Cognition）治理：新知识被直接写穿，因此一次更新即可替换此前的内容——读取始终是最新的，永远没有协调对齐步骤，并且它可以在浏览器中、设备端，或在每一个智能体内部运行。",
-      "figcap": "传统模型采用追加再协调对齐的方式；Evermind 则按键执行 upsert 并使旧内容失效——根本没有协调对齐步骤。"
+      "lead": "每一款冻结的前沿模型都存在同一个缺陷：其知识在训练时即被固定，而每一次更新都是外挂式的补丁。BuilderForce Models 由一条单一原则治理，彻底消除了这种外挂式补丁。",
+      "quote": "BuilderForce Models 是 Builderforce.ai 的项目模型与记忆系统，旨在通过基于键的更新替换过时的上下文，让系统维护的项目事实保持最新。",
+      "figcap": "传统模型采用追加再协调对齐的方式；BuilderForce Models 则按键执行 upsert 并使旧内容失效——根本没有协调对齐步骤。"
     },
     "architecture": {
       "heading": "一个大脑，三个协同层",
-      "lead": "Evermind 并非铁板一块。它由三个协同工作的层组成——正是主视觉动画在信息流经时点亮的那三层。",
-      "figcap": "一个大脑，完全属于你：Evermind 自有的生成器充当大脑皮层，写穿式海马体负责记忆，边缘系统层负责动态。（当你需要时，外部前沿模型仍可被路由调用——只是并非必需。）",
+      "lead": "BuilderForce Models 并非铁板一块。它由三个协同工作的层组成——正是主视觉动画在信息流经时点亮的那三层。",
+      "figcap": "一个大脑，完全属于你：BuilderForce Models 自有的生成器充当大脑皮层，写穿式海马体负责记忆，边缘系统层负责动态。（当你需要时，外部前沿模型仍可被路由调用——只是并非必需。）",
       "pillars": [
         {
           "title": "写穿认知（Write-Through Cognition）",
@@ -9049,12 +9049,12 @@
       ]
     },
     "contrast": {
-      "heading": "Evermind 对比冻结的前沿模型",
-      "lead": "Evermind 并非为了在参数量上超越最大的模型而构建。它在那些模型的架构结构性地舍弃的维度上取胜。",
-      "figcap": "一图说尽全部论点——冻结模型每次更新都需要一个外挂补丁；Evermind 则在全部五个维度上完成了逆转。",
+      "heading": "BuilderForce Models 对比冻结的前沿模型",
+      "lead": "BuilderForce Models 并非为了在参数量上超越最大的模型而构建。它在那些模型的架构难以兼顾的维度上取胜。",
+      "figcap": "一图说尽全部论点——冻结模型每次更新都需要一个外挂补丁；BuilderForce Models 则在全部五个维度上完成了逆转。",
       "colAspect": "维度",
       "colFrozen": "冻结的前沿模型",
-      "colEvermind": "Evermind",
+      "colEvermind": "BuilderForce Models",
       "rows": [
         {
           "aspect": "知识更新",
@@ -9131,97 +9131,97 @@
       "heading": "通过 API 调用你的模型",
       "lead": "你发布的模型遵循 OpenAI 标准，因此只需将官方 SDK 指向网关即可使用——并且还有一个专用端点可按 id 调用你的模型。两种方式的对话结构完全相同。"
     },
-    "faqHeading": "Evermind 常见问题",
+    "faqHeading": "BuilderForce 模型常见问题",
     "faq": [
       {
-        "question": "什么是 Evermind？",
-        "answer": "Evermind 是 Builderforce.ai LLM——位于平台大脑核心的自我更新模型。它由写穿认知（Write-Through Cognition）治理：新知识被直接写穿到模型中，因此一次更新即可替换此前的内容，没有单独的协调对齐步骤，读取会返回最近写入的值。Evermind 由共享专家混合 SSM 生成器（一条稠密、始终在线的主干外加惰性加载的路由式专家）、一套写穿式知识记忆，以及一个负责动态的可训练边缘系统层构成，并且它通过 WebGPU 在浏览器中、设备端，或在每一个智能体内部运行。"
+        "question": "什么是 BuilderForce Models？",
+        "answer": "BuilderForce Models 是 Builderforce.ai LLM——位于平台大脑核心的自我更新模型。它由写穿认知（Write-Through Cognition）治理：新知识被直接写穿到模型中，因此一次更新即可替换此前的内容，没有单独的协调对齐步骤，读取会返回最近写入的值。BuilderForce Models 由共享专家混合 SSM 生成器（一条稠密、始终在线的主干外加惰性加载的路由式专家）、一套写穿式知识记忆，以及一个负责动态的可训练边缘系统层构成，并且它通过 WebGPU 在浏览器中、设备端，或在每一个智能体内部运行。"
       },
       {
         "question": "什么是 Builderforce.ai LLM？",
-        "answer": "Builderforce.ai LLM 就是 Evermind。Builderforce.ai 并不依赖某个冻结的第三方前沿模型，而是运行自有的、边工作边学习的自我更新模型。当你需要时，前沿 LLM 仍可被路由调用，但 Evermind 才是赋予平台时效性（保持最新）、小占用规模（可在设备端运行）和完整所有权（你自己的数据、开放的软件包、不依赖任何第三方模型）的原生模型。"
+        "answer": "Builderforce.ai LLM 就是 BuilderForce Models。Builderforce.ai 并不依赖某个冻结的第三方前沿模型，而是运行自有的、边工作边学习的自我更新模型。当你需要时，前沿 LLM 仍可被路由调用，但 BuilderForce Models 才是赋予平台时效性（保持最新）、小占用规模（可在设备端运行）和完整所有权（你自己的数据、开放的软件包、不依赖任何第三方模型）的原生模型。"
       },
       {
-        "question": "我的 Evermind 能在我自己的电脑上运行吗？",
-        "answer": "可以——这正是 Builderforce 桌面应用 Synapse 的用途。它把你自己的 Evermind 保存在你的机器上：你的 AI 工具所学到的事实、示范和技能都在那里存储并训练，使用的是你拥有的模型，只有在你选择发布时才会离开。Synapse 还为机器上的 AI 工具提供共享的代码索引，在受支持的设备上运行与你的内存相匹配的本地模型，并为 Brain 托管 MCP 连接器。"
+        "question": "我的模型能在我自己的电脑上运行吗？",
+        "answer": "可以——这正是 BuilderForce Desktop 的用途。它把你自己的模型保存在你的机器上：你的 AI 工具所学到的事实、示范和技能都在那里存储并训练，使用的是你拥有的模型，只有在你发布后才会离开你的机器。BuilderForce Desktop 还为机器上的 AI 工具提供共享的代码索引，在受支持的设备上运行与你的内存相匹配的本地模型，并为 Brain 托管 MCP 连接器。"
       },
       {
         "question": "什么是写穿认知（Write-Through Cognition）？",
-        "answer": "写穿认知（Write-Through Cognition）是 Evermind 的治理原则。知识被直接写穿到模型中，因此一次更新就是按稳定的键执行 upsert 外加使旧检索结果失效——更新意味着替换，而非追加。读取会返回最近写入的值，写入会使旧的检索结果失效，而不是留下过时副本等待日后协调对齐。这与用于缓存的写时失效规则相同，被应用到了模型的知识层，以避免其悄然漂移过时。"
+        "answer": "写穿认知（Write-Through Cognition）是 BuilderForce Models 的治理原则。知识被直接写穿到模型中，因此一次更新就是按稳定的键执行 upsert 外加使旧检索结果失效——更新意味着替换，而非追加。读取会返回最近写入的值，写入会使旧的检索结果失效，而不是留下过时副本等待日后协调对齐。这与用于缓存的写时失效规则相同，被应用到了模型的知识层，以避免其悄然漂移过时。"
       },
       {
-        "question": "Evermind 与 GPT 或 Claude 这类冻结的 LLM 有何不同？",
-        "answer": "冻结的前沿模型在训练时就固定了知识；要更新它们，就得另外做重训练、微调、RAG 管线或手工修改——每一种都是单独的对账步骤。Evermind 把新知识直接写入模型，因此同一事实不会以相互矛盾的多份副本存在，也不需要对账环节。它的设计目标不是在原始参数量上取胜，而是在冻结模型从结构上难以兼顾的三个维度上竞争：时效性、体量和所有权。"
+        "question": "BuilderForce Models 与 GPT 或 Claude 这类冻结的 LLM 有何不同？",
+        "answer": "冻结的前沿模型在训练时就固定了知识；要更新它们，就得另外做重训练、微调、RAG 管线或手工修改——每一种都是单独的对账步骤。BuilderForce Models 把新知识直接写入模型，因此同一事实不会以相互矛盾的多份副本存在，也不需要对账环节。它的设计目标不是在原始参数量上取胜，而是在冻结模型从结构上难以兼顾的三个维度上竞争：时效性、体量和所有权。"
       },
       {
-        "question": "Evermind 能在设备端或浏览器中运行吗？",
-        "answer": "可以。Evermind 运行于 WebGPU，因此它能在浏览器中、设备端，或嵌入到每一个智能体内部执行，且没有任何运行时依赖。同一个模型及其写穿式记忆会随智能体运行到任何地方，这正是让智能体能够跨会话携带正确知识、而无需云端往返的原因。"
+        "question": "BuilderForce Models 能在设备端或浏览器中运行吗？",
+        "answer": "可以。BuilderForce Models 运行于 WebGPU，因此它能在浏览器中、设备端，或嵌入到每一个智能体内部执行，且没有任何运行时依赖。同一个模型及其写穿式记忆会随智能体运行到任何地方，这正是让智能体能够跨会话携带正确知识、而无需云端往返的原因。"
       },
       {
-        "question": "我可以在自己的智能体中使用 Evermind 吗？",
-        "answer": "可以。Evermind 是平台各智能体背后的模型，其写穿式记忆与检索可供你运行的智能体使用——因此一条被纠正的事实会跨会话保持纠正状态。你还可以在浏览器中训练自定义的专家模型（WebGPU LoRA），并将其发布到 Workforce Registry，以便在你自己的智能体内部调用。"
+        "question": "我可以在自己的智能体中使用 BuilderForce Models 吗？",
+        "answer": "可以。BuilderForce Models 是平台各智能体背后的模型，其写穿式记忆与检索可供你运行的智能体使用——因此一条被纠正的事实会跨会话保持纠正状态。你还可以在浏览器中训练自定义的专家模型（WebGPU LoRA），并将其发布到 Workforce Registry，以便在你自己的智能体内部调用。"
       },
       {
-        "question": "Evermind 如何在不重新训练的情况下保持最新？",
+        "question": "BuilderForce Models 如何在不重新训练的情况下保持最新？",
         "answer": "依靠其共享专家混合生成器和写穿式记忆。一条稠密、始终在线的主干承载持续的在线学习，而路由式专家按需调入，并且每一条新事实都按稳定的键执行 upsert 并使其先前的检索结果失效。新知识在发生的那一刻即进入模型，因此没有重新训练周期，也不存在不受你掌控的知识截止时间。"
       },
       {
-        "question": "Evermind 有基准测试吗——我怎么知道自己训练的模型是否够好？",
-        "answer": "可以。你在 Studio 中训练的模型，在受支持的设备上会于发布前在本机完成评分。内置的基准测试工具会留出一部分模型不参与训练的语料，然后报告标准的语言模型指标——留出集困惑度、每词元比特数、下一词元的 top-1 与 top-k 准确率以及生成吞吐量——还能对两个检查点做 A/B 对比，让你看清新一轮适配是否真的比上一轮更好。在受支持的 WebGPU 设备上，它在你的浏览器中运行，没有 GPU 账单，也不会把你的语料发送到服务器，因此你是凭证据而不是凭感觉来发布。同一套工具也是 Evermind 技术报告背后的开放测量工具。"
+        "question": "BuilderForce Models 有基准测试吗——我怎么知道自己训练的模型是否够好？",
+        "answer": "可以。你在 Studio 中训练的模型，在受支持的设备上会于发布前在本机完成评分。内置的基准测试工具会留出一部分模型不参与训练的语料，然后报告标准的语言模型指标——留出集困惑度、每词元比特数、下一词元的 top-1 与 top-k 准确率以及生成吞吐量——还能对两个检查点做 A/B 对比，让你看清新一轮适配是否真的比上一轮更好。在受支持的 WebGPU 设备上，它在你的浏览器中运行，没有 GPU 账单，也不会把你的语料发送到服务器，因此你是凭证据而不是凭感觉来发布。同一套工具也是 BuilderForce Models 技术报告背后的开放测量工具。"
       },
       {
-        "question": "Evermind 能向 Opus 或 Mistral 这样的前沿模型学习吗？",
-        "answer": "可以——通过教师蒸馏。你可以把一个前沿 LLM（Opus、Mistral、GLM 等）指定为某个项目 Evermind 的教师。对于你的团队交付的真实任务，会通过计量网关向教师索取理想答案，SSM 针对（任务上下文 → 教师示例）这一对进行适配，而不是针对原始运行文本。久而久之，你自己的端侧小模型就能吸收规模大得多的模型的质量，同时你保留所有权和时效性。教师调用受你的词元预算限制并尽力而为——失败时会回退为从原始工作中学习——因此一次蒸馏失败不会使学习循环停滞。"
+        "question": "BuilderForce Models 能向 Opus 或 Mistral 这样的前沿模型学习吗？",
+        "answer": "可以——通过教师蒸馏。你可以把一个前沿 LLM（Opus、Mistral、GLM 等）指定为某个项目模型的教师。对于你的团队交付的真实任务，会通过计量网关向教师索取理想答案，SSM 针对（任务上下文 → 教师示例）这一对进行适配，而不是针对原始运行文本。久而久之，你自己的端侧小模型就能吸收规模大得多的模型的质量，同时你保留所有权和时效性。教师调用受你的词元预算限制并尽力而为——失败时会回退为从原始工作中学习——因此一次蒸馏失败不会使学习循环停滞。"
       }
     ],
     "adoption": {
-      "heading": "采用 Evermind 是什么样的体验",
+      "heading": "采用 BuilderForce Models 是什么样的体验",
       "lead": "采用一支智能体劳动力并不是推倒重来。人类与 AI 智能体坐在同一块看板上，以相同的方式被分配和跟踪——而每一个智能体都运行在一款你所拥有、永不过时的模型之上。",
       "figcapBoard": "同一块看板，更大的团队——由 Builderforce.ai 编排、计量与治理。",
-      "figcapStack": "一套自有技术栈，从大脑到编辑器——Evermind、智能体运行时、编排，以及你的各个交互界面。",
+      "figcapStack": "一套自有技术栈，从大脑到编辑器——BuilderForce Models、智能体运行时、编排，以及你的各个交互界面。",
       "readLink": "阅读：转型到智能体劳动力 →"
     },
     "cta": {
       "title": "在一款永不过时的模型上构建",
-      "desc": "免费开始——无需信用卡。完全在你的浏览器中让 Evermind 和你的 AI 劳动力运转起来。"
+      "desc": "免费开始，在浏览器中探索本地模型工具、项目记忆和智能体辅助工作流。"
     },
     "relatedHeading": "深入了解",
     "alt": {
-      "writeThrough": "传统的追加再协调对齐式知识，对比 Evermind 的按键 upsert 与失效机制",
-      "architecture": "Evermind 完全自有的三个层：生成器皮层、自我更新的写穿式海马体，以及可训练的边缘系统层",
-      "frozenVsEvermind": "冻结的前沿模型对比 Evermind 在五个维度上的表现：知识更新、协调对齐、时效性、占用规模和所有权",
+      "writeThrough": "传统的追加再协调对齐式知识，对比 BuilderForce Models 的按键 upsert 与失效机制",
+      "architecture": "BuilderForce Models 完全自有的三个层：生成器皮层、自我更新的写穿式海马体，以及可训练的边缘系统层",
+      "frozenVsEvermind": "冻结的前沿模型对比 BuilderForce Models 在五个维度上的表现：知识更新、协调对齐、时效性、占用规模和所有权",
       "threeEdges": "时效性、占用规模和所有权——决定企业级落地的三大优势",
       "workforce": "人类与 AI 智能体共处一块 Kanban 看板，由 Builderforce.ai 编排——同一块看板，更大的团队",
-      "platformStack": "一套自有技术栈：底层是 Evermind、智能体运行时、Builderforce.ai 编排，以及你的团队已在使用的各个交互界面"
+      "platformStack": "一套自有技术栈：底层是 BuilderForce Models、智能体运行时、Builderforce.ai 编排，以及你的团队已在使用的各个交互界面"
     },
-    "blurb": "Evermind 是 Builderforce 的大脑：一个由 Write-Through Cognition（写穿认知）治理的自我更新模型。冻结的前沿模型在发布的那一刻就开始过时——每一次更新都需要外挂式的重训、微调或 RAG 补丁。Evermind 把新知识直接写穿进模型，因此一次更新只是替换原有内容。读取始终反映最新的事实，永远没有对账步骤，而且它可在任何地方运行——在浏览器中、设备本地，或嵌入每一个智能体之内。",
-    "exploreCta": "探索 Evermind"
+    "blurb": "BuilderForce Models 是 Builderforce 的项目模型与记忆系统。它采用写穿认知（Write-Through Cognition）设计，使用稳定键存储项目知识，使较新的事实可以替换旧事实。受支持的 WebGPU 和智能体工作流可以使用持续维护的上下文，也可在需要时使用外部前沿模型。",
+    "exploreCta": "探索 BuilderForce Models"
   },
   "features": [
     {
       "title": "创作画布——从想法到可交付成果",
       "shortDesc": "对话、工作流、网站、数据、模型、人员与交付，尽在一块多人协作画布上。",
-      "longDesc": "从一条提示词开始——无需先选项目，也无需先注册账户——在一个持久的空间化会话中进行构建。把工作流、实时网站、数据集、仪表盘、Evermind 模型、语音、人员和智能体拖进来；让 Brain 跨对象进行推理；审阅拟议的变更；再把已批准的样稿交付到项目、任务和智能体执行中。会话支持从本地认领到账户、实时光标与评论、演示/跟随模式、版本检查点、可复用的市场资源包、手绘，以及在 Web 端经审阅的分支合并。VS Code 会在原生全编辑器界面中打开同一张图，并可加入文件、选中内容、诊断信息、代码仓库、终端输出、服务和预览。"
+      "longDesc": "从一条提示词开始——无需先选项目，也无需先注册账户——在一个持久的空间化会话中进行构建。把工作流、实时网站、数据集、仪表盘、BuilderForce 模型、语音、人员和智能体拖进来；让 Brain 跨对象进行推理；审阅拟议的变更；再把已批准的样稿交付到项目、任务和智能体执行中。会话支持从本地认领到账户、实时光标与评论、演示/跟随模式、版本检查点、可复用的市场资源包、手绘，以及在 Web 端经审阅的分支合并。VS Code 会在原生全编辑器界面中打开同一张图，并可加入文件、选中内容、诊断信息、代码仓库、终端输出、服务和预览。"
     },
     {
-      "title": "Evermind —— 自我更新的模型",
+      "title": "BuilderForce Models —— 自我更新的模型",
       "shortDesc": "一个在工作中持续学习、永不过时的模型。",
-      "longDesc": "Evermind 是平台的大脑——一个由 Write-Through Cognition（写穿认知）治理的自我更新模型：新知识被直接写穿进去，因此一次更新会替换此前的内容，无需任何对账步骤。一个共享专家混合生成器（稠密骨干网络 + 路由式 SSM 专家）在线学习并在 WebGPU 上运行，因此它依靠时效性、占用空间和所有权取胜，而非单纯依赖规模——无论是在浏览器中、设备本地，还是嵌入每一个智能体之内。"
+      "longDesc": "BuilderForce Models 是平台的大脑——一个由 Write-Through Cognition（写穿认知）治理的自我更新模型：新知识被直接写穿进去，因此一次更新会替换此前的内容，无需任何对账步骤。一个共享专家混合生成器（稠密骨干网络 + 路由式 SSM 专家）在线学习并在 WebGPU 上运行，因此它依靠时效性、占用空间和所有权取胜，而非单纯依赖规模——无论是在浏览器中、设备本地，还是嵌入每一个智能体之内。"
     },
     {
       "title": "将前沿模型蒸馏为你自己的模型",
       "shortDesc": "将任何前沿模型设为“老师”，用它的最优答案训练你自己的私有模型。",
-      "longDesc": "把一个前沿 LLM——Opus、Mistral、GLM 等——指定为某个项目 Evermind 的教师。对于你的团队交付的真实工作，教师会针对该任务给出理想答案，你自己的模型从中学习，把前沿水平的质量吸收到一个由你拥有、并在受支持设备上运行的小模型里。它有成本门控并尽力而为：只有在还有词元预算时才会花费，教师调用失败时回退为从原始工作中学习，因此一次失败不会丢掉这条经验。"
+      "longDesc": "把一个前沿 LLM——Opus、Mistral、GLM 等——指定为某个项目模型的教师。对于你的团队交付的真实工作，教师会针对该任务给出理想答案，你自己的模型从中学习，把前沿水平的质量吸收到一个由你拥有、并在受支持设备上运行的小模型里。它有成本门控并尽力而为：只有在还有词元预算时才会花费，教师调用失败时回退为从原始工作中学习，因此一次失败不会丢掉这条经验。"
     },
     {
       "title": "为每个项目配备一个学习大脑",
       "shortDesc": "每个项目都拥有自己的自更新模型，从团队的工作中学习。",
-      "longDesc": "每个项目从创建之日起就拥有自己的 Evermind——一个自更新模型，从四个工作室（设计、语音、LLM 和视频）的每次运行中学习。通过共享的写穿式事实存储，修正会跨会话保留，所以昨天帮过你的大脑今天更聪明。推理在你选择启用前保持关闭，而且模型可直接在 LLM Studio 中编辑。"
+      "longDesc": "每个项目从创建之日起就拥有自己的模型——一个自更新模型，从四个工作室（设计、语音、LLM 和视频）的每次运行中学习。通过共享的写穿式事实存储，修正会跨会话保留，所以昨天帮过你的大脑今天更聪明。推理在你选择启用前保持关闭，而且模型可直接在 LLM Studio 中编辑。"
     },
     {
-      "title": "Evermind 生成式媒体",
+      "title": "BuilderForce Models 生成式媒体",
       "shortDesc": "用你自己的设备端模型生成图像和视频——而不只是文本。",
-      "longDesc": "Evermind 不只是一个文本模型。同一个自我更新的引擎可以端到端地生成图像和视频——一套运行在 WebGPU 上的可训练编解码器与声学栈，由 API 提供渲染好的媒体。在工作流构建器中可视化地搭建生成管线，权重和产出都归你所有，制作媒体既没有按帧计费的云账单，也不依赖第三方模型。"
+      "longDesc": "BuilderForce Models 不只是一个文本模型。同一个自我更新的引擎可以端到端地生成图像和视频——一套运行在 WebGPU 上的可训练编解码器与声学栈，由 API 提供渲染好的媒体。在工作流构建器中可视化地搭建生成管线，权重和产出都归你所有，制作媒体既没有按帧计费的云账单，也不依赖第三方模型。"
     },
     {
       "title": "原生 GitHub App——Checks、Actions 与 CI 关口",
@@ -9326,7 +9326,7 @@
     {
       "title": "事件管理与值班",
       "shortDesc": "服务台智能体、值班轮换、升级、呼叫与作战室——而且会不断学习。",
-      "longDesc": "在工作所在之处处理事件。服务台/事件经理智能体负责分诊，值班轮换决定该呼叫谁，定时升级沿升级链逐级推进，Teams、Slack 或邮件呼叫触达响应人员——每个事件都有供人类与智能体协同的作战室信息流。事件解决后，根因分析会发布到你的知识库并输入项目的 Evermind，让整支工作队从中学习，不再重复同样的故障。"
+      "longDesc": "在工作所在之处处理事件。服务台/事件经理智能体负责分诊，值班轮换决定该呼叫谁，定时升级沿升级链逐级推进，Teams、Slack 或邮件呼叫触达响应人员——每个事件都有供人类与智能体协同的作战室信息流。事件解决后，根因分析会发布到你的知识库并输入项目的模型，让整支工作队从中学习，不再重复同样的故障。"
     },
     {
       "title": "主动监控画布",
@@ -9351,7 +9351,7 @@
     {
       "title": "记忆优先作答",
       "shortDesc": "先用项目自己的记忆作答，再考虑付费的模型调用。",
-      "longDesc": "最便宜的词元，是你不花掉的那一个。在发起付费模型调用之前，Brain 先查询项目自己的记忆——一个完全重复问答的缓存，加上在项目 Evermind 上可选启用的推理——并在高置信命中时跳过 LLM 调用。学习成果会分发到项目下的各个 Evermind 实例（它自己的以及它的 Canvas 构建），因此教一次的经验可以在这些实例中都派上用场。你的词元账单会随项目记忆的增长而下降。"
+      "longDesc": "最便宜的词元，是你不花掉的那一个。在发起付费模型调用之前，Brain 先查询项目自己的记忆——一个完全重复问答的缓存，加上在项目模型上可选启用的推理——并在高置信命中时跳过 LLM 调用。学习成果会分发到项目下的各个 BuilderForce 模型实例（项目自己的模型和 Canvas 构建中的模型），因此教一次的经验可以在这些实例中都派上用场。你的词元账单会随项目记忆的增长而下降。"
     },
     {
       "title": "AI 数据集生成",
@@ -9883,7 +9883,7 @@
               },
               {
                 "feature": "每个项目一个自更新模型",
-                "note": "Evermind，本地运行",
+                "note": "BuilderForce Models，本地运行",
                 "values": {
                   "builderforce": "✅",
                   "copilot": "❌",
@@ -10386,7 +10386,7 @@
           },
           {
             "question": "Builderforce.ai 能完全离线或气隙运行吗？",
-            "answer": "可以。Builderforce.ai 是自托管的，并支持气隙部署。借助在 Synapse 中由我们自研引擎 bfi 运行的本地模型，你可以让代码和提示都留在你的网络内运行智能体团队。请对照你的要求，核实各工具当前的部署选项。项目记忆持久化保存在本地的 .builderforce/ 中，因此上下文可在多个会话间存续，而无需依赖云端。"
+            "answer": "可以。Builderforce.ai 是自托管的，并支持气隙部署。借助在 BuilderForce Desktop 中由我们自研引擎 bfi 运行的本地模型，你可以让代码和提示都留在你的网络内运行智能体团队。请对照你的要求，核实各工具当前的部署选项。项目记忆持久化保存在本地的 .builderforce/ 中，因此上下文可在多个会话间存续，而无需依赖云端。"
           },
           {
             "question": "Builderforce.ai 会把我锁定在某一种模型或 IDE 上吗？",
@@ -11525,8 +11525,8 @@
       },
       {
         "category": "ai",
-        "label": "Evermind 模型",
-        "prompt": "创建包含知识、教学与调优阶段、评估和可发布智能体的 Evermind 模型实验室。"
+        "label": "BuilderForce 模型",
+        "prompt": "创建包含训练知识、教学与调优阶段、评估和可发布智能体的 BuilderForce 模型实验室。"
       },
       {
         "category": "ai",
@@ -11781,7 +11781,7 @@
       "previous": "上一张幻灯片",
       "next": "下一张幻灯片",
       "chooseSlide": "选择幻灯片",
-      "evermindDifference": "Evermind / 差异"
+      "evermindDifference": "BuilderForce Models / 差异"
     },
     "evermindHeadingSuffix": "一个在工作中持续学习、永不过时的模型",
     "pillarsHeading": "自由创作，受控交付。",
@@ -11963,8 +11963,8 @@
     ],
     "faq": [
       {
-        "question": "什么是 Evermind？",
-        "answer": "Evermind 是 Builderforce.ai 的大脑——一个由 Write-Through Cognition（写穿认知）治理的自我更新模型。与在训练时冻结知识的传统前沿模型不同，Evermind 把新知识直接写穿进模型，因此一次更新会替换此前的内容、无需任何对账步骤，读取也始终反映最新的事实。它由一个共享专家混合生成器（一个在线学习的稠密骨干网络，加上按需调入的路由式 SSM 专家）、一个按稳定键 upsert 的写穿知识记忆，以及一个用于动态调节的可训练边缘系统层构成。它可在浏览器中、设备本地或每一个智能体内部的 WebGPU 上运行，其设计目标是依靠时效性、占用空间和所有权取胜，而非单纯依赖规模。"
+        "question": "什么是 BuilderForce Models？",
+        "answer": "BuilderForce Models 是 Builderforce.ai 的大脑——一个由 Write-Through Cognition（写穿认知）治理的自我更新模型。与在训练时冻结知识的传统前沿模型不同，BuilderForce Models 把新知识直接写穿进模型，因此一次更新会替换此前的内容、无需任何对账步骤，读取会返回最近写入的值。它由一个共享专家混合生成器（一个在线学习的稠密骨干网络，加上按需调入的路由式 SSM 专家）、一个按稳定键 upsert 的写穿知识记忆，以及一个用于动态调节的可训练边缘系统层构成。它可在浏览器中、设备本地或每一个智能体内部的 WebGPU 上运行，其设计目标是依靠时效性、占用空间和所有权取胜，而非单纯依赖规模。"
       },
       {
         "question": "什么是 Builderforce.ai？",
@@ -12040,15 +12040,15 @@
       },
       {
         "question": "我能把 Builderforce 智能体与 BuilderForce Agents 集成吗？",
-        "answer": "可以——在 Builderforce 上训练的模型可被导出并发布为 Evermind 模型，由你自托管的 BuilderForce Agents 网关直接作为模型调用，而不仅仅是作为记忆层。该平台支持完整流水线：在浏览器中训练一个定制 SSM、发布它，并通过兼容 OpenAI 的 API 将实时流量路由到它。"
+        "answer": "可以——在 Builderforce 上训练的模型可被导出并发布为 BuilderForce 模型，由你自托管的 BuilderForce Agents 网关直接作为模型调用，而不仅仅是作为记忆层。该平台支持完整流水线：在浏览器中训练一个定制 SSM、发布它，并通过兼容 OpenAI 的 API 将实时流量路由到它。"
       },
       {
         "question": "我能用前沿模型的答案训练自己的模型吗？",
-        "answer": "可以——这就是教师蒸馏。把一个前沿 LLM（Opus、Mistral、GLM 等）指定为某个项目 Evermind 的教师。对于你的团队交付的每一项真实工作，教师会针对该任务给出理想答案，你自己的模型从这个范例中学习，而不是从原始文本中学习——这样它就能把前沿水平的质量吸收到一个由你拥有、并在受支持设备上运行的小模型中。它有成本门控（只有在还有词元预算时才会花费），并且尽力而为（教师调用失败时回退为从原始工作中学习），因此一次失败不会丢掉这条经验。"
+        "answer": "可以——这就是教师蒸馏。把一个前沿 LLM（Opus、Mistral、GLM 等）指定为某个项目模型的教师。对于你的团队交付的每一项真实工作，教师会针对该任务给出理想答案，你自己的模型从这个范例中学习，而不是从原始文本中学习——这样它就能把前沿水平的质量吸收到一个由你拥有、并在受支持设备上运行的小模型中。它有成本门控（只有在还有词元预算时才会花费），并且尽力而为（教师调用失败时回退为从原始工作中学习），因此一次失败不会丢掉这条经验。"
       },
       {
         "question": "每个项目都有自己的模型吗？",
-        "answer": "是的。每个项目在创建时都会配备自己的 Evermind——一个自更新模型，通过一套共享的学习机制从四个工作室（设计、语音、LLM 和视频）的每次运行中学习。修正后的事实通过由 Web 应用、VS Code、云端和本地智能体共享的写穿式事实存储跨会话保留，所以昨天帮过你的大脑今天更聪明。推理在你选择启用前保持关闭，模型可在 LLM Studio 中编辑。"
+        "answer": "是的。每个项目在创建时都会配备自己的模型——一个自更新模型，通过一套共享的学习机制从四个工作室（设计、语音、LLM 和视频）的每次运行中学习。修正后的事实通过由 Web 应用、VS Code、云端和本地智能体共享的写穿式事实存储跨会话保留，所以昨天帮过你的大脑今天更聪明。推理在你选择启用前保持关闭，模型可在 LLM Studio 中编辑。"
       },
       {
         "question": "我能让看板只允许合适的角色完成工单吗？",
@@ -12431,7 +12431,7 @@
         "blurb": "从一个想法到一个经过训练、评估的 AI 智能体 — 全程在浏览器中完成。",
         "surfaces": [
           {
-            "title": "Evermind",
+            "title": "创作画布",
             "desc": "平台的大脑 — 一个由写穿认知（Write-Through Cognition）治理的自更新模型。新知识会替换此前的内容，无需任何对账步骤；它通过 WebGPU 在浏览器中、设备端，或在每个智能体内部运行。"
           },
           {
@@ -12447,7 +12447,7 @@
             "desc": "Monaco 编辑器、终端、AI 聊天与文件浏览器，集于一个协作式项目工作区。"
           },
           {
-            "title": "训练",
+            "title": "BuilderForce Models、LLM 与语音",
             "desc": "浏览器内 WebGPU LoRA 微调，参数规模最高可达 20 亿，配备实时评估引擎 — 零 GPU 账单。训练一个自定义智能体，然后在你自己的智能体内部调用它。"
           },
           {
@@ -12669,7 +12669,7 @@
       },
       {
         "question": "BuilderForce Agents 是开源且自托管的吗？",
-        "answer": "是的。它采用 MIT 许可，运行于你自己的基础设施 — 无供应商锁定，也无订阅上限。你可以完全离网（air-gapped）运行，并在 Synapse 中通过我们自研的引擎 bfi 使用本地模型，让任何代码或提示词都无需离开你的网络。"
+        "answer": "是的。它采用 MIT 许可，运行于你自己的基础设施 — 无供应商锁定，也无订阅上限。你可以完全离网（air-gapped）运行，并在 BuilderForce Desktop 中通过我们自研的引擎 bfi 使用本地模型，让任何代码或提示词都无需离开你的网络。"
       },
       {
         "question": "智能体如何跨机器协调？",
@@ -13744,7 +13744,7 @@
       "learning": "学习",
       "teamwork": "团队协作",
       "methodology": "方法论",
-      "evermind": "Evermind 与模型",
+      "evermind": "BuilderForce Models",
       "agents": "智能体",
       "devtools": "开发者工具",
       "delivery": "交付与治理",
@@ -13886,7 +13886,7 @@
       },
       "in-browser-ide-and-collaboration": {
         "title": "浏览器内 IDE——无需本地配置的全栈开发",
-        "description": "Builderforce 的浏览器内 IDE 如何运作——BuilderForce WebContainers（我们的开源运行时）、Monaco 编辑器、实时协作、AI 结对编程，以及它如何连接到你的 BuilderForce Agents 智能体，实现人机无缝共同创作。"
+        "description": "Builderforce 的浏览器内 IDE 如何运作——BuilderForce Runtime（我们的开源运行时）、Monaco 编辑器、实时协作、AI 结对编程，以及它如何连接到你的 BuilderForce Agents 智能体，实现人机无缝共同创作。"
       },
       "specs-and-planning-with-ai": {
         "title": "规格与规划——借助 AI 从想法到可执行任务",
@@ -13969,12 +13969,12 @@
         "description": "任何人都可以用自然语言、数据集、流程图或人物画像来定义一个需求——Builderforce.ai 会把它编译成可在 IDE、桌面或云端运行的智能体。统一整个平台的编译原语现已端到端上线。"
       },
       "inside-evermind-architecture": {
-        "title": "深入 Evermind：自更新模型的架构",
-        "description": "对 Evermind 的技术深度剖析——选择性状态空间皮层、带有单一在位者不变式的写穿式知识记忆，以及可训练的边缘层。包括数学推导、证明，以及对已测量内容与仅属假设内容的坦率说明。"
+        "title": "深入 BuilderForce Models：自更新模型的架构",
+        "description": "对 BuilderForce Models 的技术深度剖析——选择性状态空间皮层、带有单一在位者不变式的写穿式知识记忆，以及可训练的边缘层。包括数学推导、证明，以及对已测量内容与仅属假设内容的坦率说明。"
       },
       "transitioning-to-an-agentic-workforce": {
-        "title": "迈向智能体化团队：为什么 Evermind 改变了算术",
-        "description": "写给 CTO/CEO 的指南：从一支人的团队转向团队的团队。为什么冻结的前沿模型是智能体团队的错误根基，Evermind 的写穿式认知如何解决它，以及自有技术栈端到端是什么样子。"
+        "title": "迈向智能体化团队：为什么 BuilderForce Models 改变了成本和收益的权衡",
+        "description": "写给 CTO/CEO 的指南：从一支人的团队转向团队的团队。为什么冻结的前沿模型是智能体团队的错误根基，BuilderForce Models 的写穿式认知如何解决它，以及自有技术栈端到端是什么样子。"
       },
       "agent-tech-stack-all-seven-layers": {
         "title": "AI 智能体技术栈，已经建成——Builderforce.ai 如何实现全部七层",
@@ -13985,8 +13985,8 @@
         "description": "把智能体测试员指向你的应用并给它登录凭据，它会根据真实使用热力图为测试项排序，生成 Playwright 用例，按计划驱动真实的已登录浏览器走过你最热门的流程，并把发现的每个缺陷直接提交到你的看板——由修复智能体接手。"
       },
       "evermind-self-updating-model": {
-        "title": "Evermind：边工作边学习、永不过时的模型",
-        "description": "冻结的前沿模型一发布就已过时。Evermind 是 Builderforce.ai 的自更新模型，遵循写穿式认知——新知识被直接写入，因此更新会取代此前的内容，无需任何调和步骤。"
+        "title": "BuilderForce Models：边工作边学习、永不过时的模型",
+        "description": "冻结的前沿模型一发布就已过时。BuilderForce Models 是 Builderforce.ai 的自更新模型，遵循写穿式认知——新知识被直接写入，因此更新会取代此前的内容，无需任何调和步骤。"
       },
       "knowledge-management-sops-and-compliance": {
         "title": "智能体能读懂、审计员能信任的标准作业流程",
@@ -14221,8 +14221,8 @@
         "description": "把员工和智能体召集到一个共享的站会对象中，呈现进展和阻碍，并把批准的后续事项转化为相互关联的工作，而不丢失这场仪式的上下文。"
       },
       "build-and-train-evermind-on-the-creation-canvas": {
-        "title": "在创作画布上构建、调优并评估 Evermind 模型",
-        "description": "以可视化方式设计 Evermind 模型流水线，连接数据集和评估关卡，与专家协作，并在不离开创作画布的情况下交付受治理的模型。"
+        "title": "在创作画布上构建、调优并评估 BuilderForce 模型",
+        "description": "以可视化方式设计 BuilderForce 模型流水线，连接数据集和评估关卡，与专家协作，并在不离开创作画布的情况下交付受治理的模型。"
       },
       "compare-projects-and-build-an-executive-roadmap": {
         "title": "可视化对比项目，构建有证据支撑的高管路线图",
@@ -14250,11 +14250,11 @@
       },
       "incident-management-on-call-and-war-rooms": {
         "title": "会教人的事故：值班、作战室，以及智能体能从中学习的根因分析",
-        "description": "Builderforce.ai 端到端地处理事故——服务台智能体、值班轮换、定时升级、Teams/Slack/邮件呼叫，以及每起事故专属的作战室——然后把根因分析送入你的知识库和项目的 Evermind，让团队不再重复同样的故障。"
+        "description": "Builderforce.ai 端到端地处理事故——服务台智能体、值班轮换、定时升级、Teams/Slack/邮件呼叫，以及每起事故专属的作战室——然后把根因分析送入你的知识库和项目的模型，让团队不再重复同样的故障。"
       },
       "memory-first-inference-skip-the-llm": {
         "title": "先答后付：跳过大模型的记忆优先推理",
-        "description": "在发起付费模型调用之前，Builderforce.ai 的 Brain 先查询项目自己的记忆——一个完全重复问答的缓存，加上在项目 Evermind 上可选启用的推理——并在高置信命中时跳过 LLM 调用。学习成果会分发到项目下的各个 Evermind 实例，因此教一次的经验可以在这些实例中都派上用场，词元账单也会随记忆增长而下降。"
+        "description": "在发起付费模型调用之前，Builderforce.ai 的 Brain 先查询项目自己的记忆——一个完全重复问答的缓存，加上在项目模型上可选启用的推理——并在高置信命中时跳过 LLM 调用。学习成果会分发到项目下的各个 BuilderForce 模型实例，因此教一次的经验可以在这些实例中都派上用场，词元账单也会随记忆增长而下降。"
       },
       "role-gated-accountability-proof-of-participation": {
         "title": "参与证明：按角色把关的交付与问责报告",
@@ -14282,7 +14282,7 @@
       },
       "vs-code-command-center-for-your-agentic-workforce": {
         "title": "VS Code 指挥中心：不离开编辑器，管理你整个智能体团队",
-        "description": "BuilderForce VS Code 扩展是人类与 AI 智能体团队的完整指挥中心——多方团队聊天、一眼可见哪些会话正在执行或需要你回答的实时状态、可原生加入的会议树、用于查看和训练项目自更新模型的 Evermind 侧边栏、项目和任务树，以及人在回路的审批。一切尽在你的编辑器中。"
+        "description": "BuilderForce VS Code 扩展是人类与 AI 智能体团队的完整指挥中心——多方团队聊天、一眼可见哪些会话正在执行或需要你回答的实时状态、可原生加入的会议树、用于查看和训练项目自更新模型的 BuilderForce 模型侧边栏、项目和任务树，以及人在回路的审批。一切尽在你的编辑器中。"
       },
       "hire-assign-and-pay-for-work-in-one-place": {
         "title": "雇用、分配、跟踪并支付工作报酬——全在一处",
@@ -14342,11 +14342,11 @@
       },
       "local-models-in-the-desktop-app": {
         "title": "你自己的 AI 模型，在你自己的电脑上",
-        "description": "下载 Synapse 桌面应用，选择一个 AI 项目类型，系统就会下载适合你电脑的模型，离线、不计量地运行。开发者还能以开源命令行的形式使用同一个引擎 bfi。"
+        "description": "下载 BuilderForce Desktop，选择一个 AI 项目类型，系统就会下载适合你电脑的模型，离线、不计量地运行。开发者还能以开源命令行的形式使用同一个引擎 bfi。"
       },
       "synapse-runs-models-itself": {
-        "title": "Synapse 现在自己运行模型",
-        "description": "Synapse 不再需要单独安装 Ollama。它管理我们的原生引擎 bfi，因此 2 位的 PQ2_0 和 PTQ1_0 GGUF 可以在你的机器上加载，VS Code 会通过引擎在 ~/.builderforce/bfi.json 中的声明找到这些模型。CPU 边车已发布；我们并未宣称 GPU 达到 llama-bench 的 70%。"
+        "title": "BuilderForce Desktop 现在自己运行模型",
+        "description": "BuilderForce Desktop 不再需要单独安装 Ollama。它管理我们的原生引擎 bfi，因此 2 位的 PQ2_0 和 PTQ1_0 GGUF 可以在你的机器上加载，VS Code 会在 ~/.builderforce/desktop.json 中找到这些模型。CPU 边车已发布；我们并未宣称 GPU 达到 llama-bench 的 70%。"
       },
       "workspace-hooks-your-team-commits": {
         "title": "告诉智能体每次运行必须做什么，并随代码一起提交",
@@ -14365,8 +14365,8 @@
         "description": "报告计划早已按 cron 运行，但你无法查看、修改，也无法从页面创建。财务现在有了“报告”标签页。选择报告、频率和收件人。董事会材料会发送你某个看板中的一个画框，先选看板再选画框。支撑你数据的实验就在同一页面上。"
       },
       "build-roblox-games-by-talking": {
-        "title": "Spawn——靠对话构建 Roblox 游戏",
-        "description": "Spawn 是一款面向 13 岁及以上 Roblox 创作者的桌面构建工具。描述你的游戏，它就会在 Roblox Studio 中构建部件、Luau 脚本和界面。它会自动连接，一次构建只对应一个撤销步骤，失败的构建不收费，并内置了面向年轻创作者的安全规则。"
+        "title": "靠对话构建 Roblox 游戏——BuilderForce Desktop",
+        "description": "BuilderForce Desktop 内置面向 13 岁及以上创作者的 Roblox 制作工具。描述你的游戏，它就会在 Roblox Studio 中构建部件、Luau 脚本和界面。它会自动连接，一次构建只对应一个撤销步骤，失败的构建不收费，并内置了面向年轻创作者的安全规则。"
       },
       "make-video-scenes-and-movies-on-the-canvas": {
         "title": "描述一个故事，得到一部电影——画布上的视频",
@@ -14386,7 +14386,7 @@
       },
       "publish-your-evermind-to-hugging-face": {
         "title": "把你训练的模型发布到 Hugging Face——就在训练它的页面上",
-        "description": "训练好的 Evermind 过去离开 Builderforce 时只是你笔记本上的一个压缩包，把它放到 Hugging Face Hub 是另一项需要另外工具的工作。现在你只需选择仓库、粘贴自己的令牌，完整的模型仓库就会从导出面板直接上传到 Hub。"
+        "description": "训练好的 BuilderForce 模型过去离开 Builderforce 时只是你笔记本上的一个压缩包，把它放到 Hugging Face Hub 是另一项需要另外工具的工作。现在你只需选择仓库、粘贴自己的令牌，完整的模型仓库就会从导出面板直接上传到 Hub。"
       },
       "ideas-scratchpad-on-the-canvas": {
         "title": "趁想法还没消失，先把它记下来——并知道哪些真正经过了验证",
@@ -14514,7 +14514,7 @@
       },
       "a-private-brain-on-your-desktop-that-hands-work-to-agents": {
         "title": "桌面上的私有大脑，把工作交给你的代理",
-        "description": "Synapse 现在可以登录 Builderforce，把你的聊天带到桌面。向 Brain 提问，它会结合你的私有 Evermind 在你电脑上学到的内容来回答；指派一个代理并用 @ 指定它，它就用自己的工具完成工作。侧边栏里实时的大脑显示你知道什么、做过什么，以及它此刻正在学习什么。"
+        "description": "BuilderForce Desktop 现在可以登录 Builderforce，把你的聊天带到桌面。向 Brain 提问，它会结合你的私有模型在你电脑上学到的内容来回答；指派一个代理并用 @ 指定它，它就用自己的工具完成工作。侧边栏里实时的大脑显示你知道什么、做过什么，以及它此刻正在学习什么。"
       },
       "one-chat-a-whole-team-working": {
         "title": "一个聊天，一整个团队在工作",
@@ -14522,11 +14522,11 @@
       },
       "teach-it-once-and-it-does-it-again": {
         "title": "教一次，它就能一直做下去",
-        "description": "Synapse 现在只需看你在任意 Windows 程序里做一次，就能学会这项任务，把它变成每次都会询问新值的技能，按需或按计划运行，在任何不可撤销的操作前停下等你确认——并把这套流程教给你的私有 Evermind。自愿开启、本地运行、随时可忘。"
+        "description": "BuilderForce Desktop 现在只需看你在任意 Windows 程序里做一次，就能学会这项任务，把它变成每次都会询问新值的技能，按需或按计划运行，在任何不可撤销的操作前停下等你确认——并把这套流程教给你的私有模型。自愿开启、本地运行、随时可忘。"
       },
       "one-local-index-for-every-ai-tool": {
         "title": "为你电脑上的每个 AI 工具提供同一个本地索引",
-        "description": "Synapse 在你自己的电脑上为你的代码仓库建立索引——其中的定义、按代码依赖关系排序的地图，以及按语义搜索——并把这些上下文同样提供给 VS Code 智能体、Claude Code 和 Cursor。指向你后来已删除代码的记忆会被标记出来，而不是被照做。索引在本地构建，并保留在你的电脑上。"
+        "description": "BuilderForce Desktop 在你自己的电脑上为你的代码仓库建立索引——其中的定义、按代码依赖关系排序的地图，以及按语义搜索——并把这些上下文同样提供给 VS Code 智能体、Claude Code 和 Cursor。指向你后来已删除代码的记忆会被标记出来，而不是被照做。索引在本地构建，并保留在你的电脑上。"
       },
       "install-your-verticals-kpi-dashboard": {
         "title": "你所在行业真正依赖的指标，一键安装",
@@ -14545,15 +14545,15 @@
         "description": "聊天现在会显示它们的花费——按你的 Builderforce 套餐与你自己的服务商密钥（按标价）拆分——以及记忆为账单省下的部分：从记忆中重放的回答、服务商的提示词缓存，以及保持精简的上下文。已记录的数字和估算值分开展示。同一个面板现在出现在网页应用、编辑器和 Rovr 中。"
       },
       "your-private-evermind-on-your-machine": {
-        "title": "你的私有 Evermind，就在你的电脑上——本地模型、连接器，以及在手机上批准",
-        "description": "Synapse 现在可以运行适合你电脑配置的本地模型，并提供给 Claude Code 和你的脚本使用；托管 Brain 可用的 MCP 连接器；让你在手机上批准智能体的步骤；还为你提供一个起步用的私有模型。它学到的一切都留在你的电脑上，除非你选择发布。"
+        "title": "你的私有模型，就在你的电脑上——本地模型、连接器，以及在手机上批准",
+        "description": "BuilderForce Desktop 的十月版本引入了本地模型、连接器设置和手机审批。本地 MCP 连接器现在可在 Builderforce VS Code 扩展中设置。"
       },
       "fix-what-visitors-tell-you": {
         "title": "Insights 告诉你该修复什么——并证明它有效",
         "description": "录像和热图让你看到问题，却把下一步留给了你。现在，Insights 会指出该做的改动，把它渲染在你的页面上，作为提示词交给 AI 或直接应用，并在下一个版本上给它打分。"
       },
       "builderforce-webcontainers-open-source": {
-        "title": "BuilderForce WebContainers 开源了——一个可以复刻的浏览器内开发运行时",
+        "title": "BuilderForce Runtime 开源了——一个可以复刻的浏览器内开发运行时",
         "description": "Builderforce 画布预览、发布（Publish）和检查（Check）背后的运行时现已以 MIT 许可证在 GitHub 和 npm 上开源。它可以预览、构建并对 Vite、React、Vue 和 Svelte 应用做类型检查，并在标签页中运行 Node、npm 和一个 shell，无需 COOP/COEP 标头，也没有会话数量上限。"
       },
       "open-source-at-builderforce": {
@@ -14610,11 +14610,11 @@
       },
       "run-your-app-offline-and-behind-your-firewall": {
         "title": "离线、在防火墙之后、用手机运行你的应用",
-        "description": "BuilderForce WebContainers 现在可以在无网络时刷新预览，从你自己的基础设施提供依赖包，在组件运行前对其做 lint 和类型检查，并用一个清单启动本地项目，包括通过同一网络在手机上打开。"
+        "description": "BuilderForce Runtime 现在可以在无网络时刷新预览，从你自己的基础设施提供依赖包，在组件运行前对其做 lint 和类型检查，并用一个清单启动本地项目，包括通过同一网络在手机上打开。"
       },
       "a-blank-preview-now-tells-you-why": {
         "title": "空白的预览现在会告诉你原因，Laravel API 也能在标签页里启动了",
-        "description": "BuilderForce WebContainers 2026.11.9 只需一次调用，就能报告预览加载把时间花在了哪里，以及安全策略拦截了哪个来源。自定义包 CDN 会自动加入预览策略。Vite 前端、Laravel API 和 Postgres 现在也能在浏览器标签页里一起启动，php artisan serve 同样可用。"
+        "description": "BuilderForce Runtime 2026.11.9 只需一次调用，就能报告预览加载把时间花在了哪里，以及安全策略拦截了哪个来源。自定义包 CDN 会自动加入预览策略。Vite 前端、Laravel API 和 Postgres 现在也能在浏览器标签页里一起启动，php artisan serve 同样可用。"
       }
     }
   },
@@ -14672,22 +14672,22 @@
       "accountOnDevice": "在此设备上",
       "accountShared": "共享池",
       "accountByoUnused": "未使用您连接的账户",
-      "ranOnEvermind": "由本项目的 Evermind 模型生成",
-      "recallTitle": "已从 Evermind v{version} 召回 {count} 条记忆",
-      "recallHint": "本项目的自学习 Evermind 召回了这些既往学习内容，并据此生成了回答。",
+      "ranOnEvermind": "由本项目的 BuilderForce 模型生成",
+      "recallTitle": "已从 BuilderForce Memory v{version} 召回 {count} 条记忆",
+      "recallHint": "BuilderForce Memory 召回了本项目此前学到的内容，并以此为依据生成了回答。",
       "memoryAnswerCache": "使用已保存的回复作答 — 未调用任何模型",
-      "memoryAnswerEvermind": "由 Evermind v{version} 作答 — 未调用其他模型",
+      "memoryAnswerEvermind": "由项目模型 v{version} 作答 — 未调用其他模型",
       "memoryAnswerHint": "本项目的记忆中已有这个问题的答案，因此直接重放该答案，而没有运行模型。",
       "memoryAnswerSymbols": "使用工作区符号索引作答 — 未调用任何模型",
       "memoryAnswerSymbolsHint": "该请求只询问这些名称的定义位置，且符号索引解析了每一个名称，因此直接列出定义，而没有运行模型。",
-      "learnTitle": "本轮已贡献给 Evermind v{version}",
-      "learnHint": "本轮已回馈给项目 Evermind——它将被合并进已学习的模型。",
+      "learnTitle": "本轮已贡献给项目模型 v{version}",
+      "learnHint": "本轮已回馈给项目模型——它将被合并进已学习的模型。",
       "learnSkippedTitle": "本轮未学习——{reason}",
-      "learnSkippedHint": "本轮未回馈给项目 Evermind。“学习—已连接”反映的是所选项目的模型，而非此对话是否会喂给它。",
+      "learnSkippedHint": "本轮未回馈给项目模型。“学习—已连接”反映的是所选项目的模型，而非此对话是否会喂给它。",
       "learnSkipReasonNotAttached": "此对话未关联到任何项目",
-      "learnSkipReasonNotSeeded": "该项目尚无 Evermind 模型",
-      "learnSkipReasonFrozen": "该项目的 Evermind 已冻结（只读）",
-      "reconcileTitle": "已在 Evermind v{version} 中协调 {count} 条已学习记忆",
+      "learnSkipReasonNotSeeded": "该项目尚无 BuilderForce 模型",
+      "learnSkipReasonFrozen": "该项目的模型已冻结（只读）",
+      "reconcileTitle": "已在 BuilderForce Memory v{version} 中协调 {count} 条已学习记忆",
       "reconcileHint": "回答重述了这些召回的学习内容，因此会对其进行更新（写通式认知）。",
       "modelMovePacked": "对话已适配 {models} — {dropped} 条较早消息已{how}，约 {tokens} 个 token",
       "modelMoveVerbatim": "对话已完整交给 {models}，约 {tokens} 个 token",
@@ -15469,19 +15469,19 @@
     "noWordTiming": "（无逐字计时）"
   },
   "projectEvermind": {
-    "title": "项目 Evermind",
+    "title": "项目模型",
     "description": "为该项目配备专属的自学习模型。启用后，项目的智能体将在其上运行，并随着每个完成的任务变得更强——在云端、本地和编辑器之间共享。",
     "statusSeeded": "已启用 · v{version}",
     "statusUnseeded": "尚未设置",
     "quarantinedBadge": "已隔离",
-    "quarantinedHint": "此 Evermind 因输出不连贯而自动停用（{reason}）。请将其重新训练至连贯性达标后再启用推理。",
+    "quarantinedHint": "此模型因输出不连贯而自动停用（{reason}）。请将其重新训练至连贯性达标后再启用推理。",
     "codingGateQualified": "编码评测达到基线的 {pct}% — 已具备处理 IDE 编码请求的资格（要求 {bar}%）。",
     "codingGateBelowBar": "编码评测为基线的 {pct}%，要求 {bar}% — IDE 编码请求仍由前沿模型处理。",
     "codingGateNoEval": "此版本尚未记录编码评测 — 需达到前沿基线的 {bar}% 才能处理 IDE 编码请求。",
     "codingGateStale": "编码评测记录于 v{evaluated}；当前版本为 v{head}。请重新评测 — 需达到前沿基线的 {bar}% 才能处理 IDE 编码请求。",
-    "targetsTitle": "此项目下的 Evermind",
-    "targetsHint": "此项目为其贡献学习的所有 Evermind。",
-    "targetsEmpty": "尚未为此项目解析出任何 Evermind。",
+    "targetsTitle": "此项目下的模型",
+    "targetsHint": "接收此项目学习成果的所有模型。",
+    "targetsEmpty": "尚未为此项目解析出任何模型。",
     "targetSelfBadge": "本项目",
     "targetBuildBadge": "Canvas 构建",
     "targetSeeded": "v{version}",
@@ -15495,7 +15495,7 @@
     "enableCta": "启用",
     "working": "处理中…",
     "inferenceLabel": "让智能体在此模型上运行",
-    "inferenceHint": "该项目的智能体运行将使用其 Evermind，而非默认模型。",
+    "inferenceHint": "该项目的智能体运行将使用其模型，而非默认模型。",
     "learningLabel": "从每次运行中学习",
     "learningHint": "每次运行都会训练该模型，并即时在所有界面共享。",
     "on": "开",
@@ -15503,14 +15503,14 @@
     "connected": "学习中",
     "frozen": "已冻结",
     "teacherLabel": "用前沿大模型来教",
-    "teacherHint": "将顶尖模型（Opus、Mistral、GLM…）蒸馏进本项目的 Evermind——每次运行都从前沿模型的理想答案中学习，而不是原始运行文本。",
+    "teacherHint": "将顶尖模型（Opus、Mistral、GLM…）蒸馏进本项目的模型——选定一个教师模型后，智能体每次运行都会从该前沿模型的理想答案中学习，而不是从原始运行文本中学习。你也可以在下方直接教它完成一项任务。",
     "teacherNone": "无——仅从运行中学习",
     "teacherPaidOnly": "适用于付费套餐，或在“设置 ▸ API 密钥”中连接你自己的前沿模型账户——教学会消耗前沿模型的 tokens。",
-    "teacherActiveHint": "正在从 {model} 学习。每次智能体运行——以及你在下方教的每个任务——都由 {model} 作答，你的 Evermind 会从它的理想答案中学习。无需再开启任何开关。",
+    "teacherActiveHint": "正在从 {model} 学习。每次智能体运行——以及你在下方教的每个任务——都由 {model} 作答，你的模型会从它的理想答案中学习。无需再开启任何开关。",
     "errorGeneric": "出了点问题，请重试。",
     "loading": "加载中…",
     "managerOnlyHint": "只有项目管理员可以更改这些设置。",
-    "notSetUp": "该项目的 Evermind 尚未设置。项目管理员可以启用它。",
+    "notSetUp": "该项目的模型尚未设置。项目管理员可以启用它。",
     "versionLabel": "版本",
     "contributionsLabel": "已学习",
     "pendingLabel": "排队中",
@@ -15529,7 +15529,7 @@
     "taughtDropped": "未学习：合并无法使用这条贡献。",
     "taughtStillPending": "仍在队列中——将在下一轮学习中合并。",
     "teachTeacherTitle": "教一个任务",
-    "teachTeacherHint": "描述一个任务，{model} 会作答——你的 Evermind 会从理想答案中学习。无需粘贴记录。",
+    "teachTeacherHint": "描述一个任务，{model} 会作答——你的模型会从理想答案中学习。无需粘贴记录。",
     "teachTaskPlaceholder": "描述一个要教的任务——教师模型会作答……",
     "teachTeacherCta": "从教师模型学习",
     "flushCta": "立即学习",
@@ -15560,7 +15560,7 @@
     "evalDelta": "相比上版 {pct}%",
     "evalFlat": "无变化",
     "evalTooltip": "对 v{version} 的回归检查：在 {size, plural, other {# 个先前任务}} 上的留出损失 {base} → {next}。",
-    "inheritedHint": "此构建共享其父项目的 Evermind，因此父项目学到的一切在这里都可用。训练和设置请在父项目中进行。",
+    "inheritedHint": "此构建共享其父项目的模型，因此父项目学到的一切在这里都可用。训练和设置请在父项目中进行。",
     "testTitle": "测试台",
     "testHint": "向模型提问并查看它实际写出的内容，评判标准与真实回复完全一致。在任何人与它对话之前，用这里确认模型是否值得启用。",
     "testPlaceholder": "向模型提问，例如“总结一下这个项目的现状。”",
@@ -15607,7 +15607,7 @@
     "analyzeApplying": "修复中…",
     "analyzeApplied": "已纠正并重新学习 {corrected} 条，从召回中移除 {forgotten} 条（已学习的影响由纠正取代，而非被抹除）。模型现已升至 v{version}。",
     "analyzeSkipped": "有 {count} 项无法应用：{reasons}",
-    "tabsLabel": "Evermind 控制项",
+    "tabsLabel": "项目模型控制项",
     "tabTeach": "教学",
     "tabTest": "测试",
     "tabCheck": "检查",
@@ -15715,7 +15715,7 @@
     },
     "autonomyPaused": {
       "title": "自主管理已暂停",
-      "daily": "此工作区的 AI 积分已用完，因此自动管理器和智能体已暂停，直至积分刷新。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，Evermind 也不会从新的运行中学习。你仍可在下方手动运行管理器。购买 AI 积分或升级套餐即可继续。"
+      "daily": "此工作区的 AI 积分已用完，因此自动管理器和智能体已暂停，直至积分刷新。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，模型也不会从新的运行中学习。你仍可在下方手动运行管理器。购买 AI 积分或升级套餐即可继续。"
     },
     "runNow": "立即运行经理",
     "running": "管理中…",
@@ -18891,7 +18891,7 @@
         "sequence-cadence": { "label": "序列节奏", "description": "将每个进行中的销售序列推进到每位已加入人员应执行的步骤；对方回复后停止。" },
         "signature-reminders": { "label": "签署提醒", "description": "使超过日期的签署请求过期，并提醒仍欠回复的每一方。" },
         "social-publish": { "label": "社交发布", "description": "发布到期的定时社交活动，并推进仍在发布中的活动。" },
-        "spawn-trial-reminders": { "label": "Spawn 试用提醒", "description": "在每个 Spawn 试用过半、最后一天和结束时，通过邮件通知其监护人。" },
+        "spawn-trial-reminders": { "label": "Roblox 制作工具试用提醒", "description": "在 Roblox 制作工具的每次试用过半、最后一天和结束时，通过邮件通知试用者的监护人。" },
         "specialist-evals": { "label": "专才评估", "description": "按狭窄任务将小模型与前沿参考模型对比评分；达到同等水平即准入，出现漂移即撤销。" },
         "sso-domains": { "label": "SSO 域名检查", "description": "重新检查尚未验证的 SSO 域名声明，并验证已发布证明的声明。" },
         "stage-sandbox-reap": { "label": "沙盒运行清理", "description": "回收心跳超时仍处于 running 的 stage-sandbox 运行，以释放容量。" },
@@ -21142,7 +21142,7 @@
     "modelReturnedNoText": "模型未返回任何文本。",
     "noBaseSelected": "未选择基座模型",
     "noTokenizerSelected": "未选择分词器",
-    "publishCallableModel": "发布可调用的 Evermind 模型",
+    "publishCallableModel": "发布可调用的 BuilderForce 模型",
     "publishNeedsDataset": "请先选择数据集：模型在发布前会用其留出行进行评测。",
     "publishDescription": "从 {model} 合并的 LoRA 适配器",
     "publishNewVersion": "发布新版本",
@@ -21158,7 +21158,7 @@
     "testPromptDefault": "说说你学到了什么。",
     "testPublishedRuntime": "测试已发布的运行时",
     "testing": "正在测试…",
-    "warmStartSummary": "从兼容的 Evermind 检查点热启动",
+    "warmStartSummary": "从兼容的 BuilderForce 模型检查点热启动",
     "title": "AI 模型训练",
     "tabConfigure": "配置",
     "tabDatasets": "数据集",
@@ -21279,9 +21279,9 @@
     }
   },
   "evermindBuild": {
-    "title": "Evermind 构建",
+    "title": "BuilderForce 模型构建",
     "subtitle": "在浏览器中运行此流水线，训练、验证并打包一个 .evermind 模型——无需服务器。",
-    "noBuildNodes": "添加 Evermind 构建步骤（或加载模板）以运行构建。",
+    "noBuildNodes": "添加 BuilderForce 模型构建步骤（或加载模板）以运行构建。",
     "stepsReady": "已就绪 {count} 个构建步骤",
     "run": "运行构建",
     "running": "构建中…",
@@ -21307,21 +21307,21 @@
     "artifactTitle": "模型产物",
     "artifactReady": "已生成一个 .evermind 模型。",
     "artifactNone": "此流水线未生成 .evermind 产物——请添加“打包（往返）”步骤。",
-    "seed": "植入项目 Evermind",
+    "seed": "为项目模型植入初始知识",
     "seeding": "植入中…",
-    "seeded": "已植入项目 Evermind（v{version}）。",
-    "seedNeedsProject": "将此工作流绑定到某个项目以植入其 Evermind。",
+    "seeded": "已为项目模型（v{version}）植入初始知识。",
+    "seedNeedsProject": "将此工作流绑定到某个项目，以便为其模型植入初始知识。",
     "seedFailed": "植入失败：{error}",
     "download": "下载 .evermind",
     "errUnknown": "未知错误",
-    "templatesTitle": "加载现成的 Evermind 构建流水线",
-    "templatePlaceholder": "Evermind 模板…",
+    "templatesTitle": "加载现成的 BuilderForce 模型构建流水线",
+    "templatePlaceholder": "BuilderForce 模型模板…",
     "templateTrainLlm": "创建一个 LLM",
-    "templateTeachCode": "教 Evermind 编程",
+    "templateTeachCode": "教 BuilderForce 模型编程",
     "templateLoadFailed": "无法加载模板。",
     "replaceConfirm": "用此模板替换当前画布？",
     "builderBuild": "构建",
-    "builderBuildTitle": "在浏览器中运行 Evermind 构建流水线",
+    "builderBuildTitle": "在浏览器中运行 BuilderForce 模型构建流水线",
     "loadingWorkflow": "正在加载工作流…",
     "workflowNamePlaceholder": "工作流名称",
     "runTargetTitle": "在自托管的 agentHost 或云代理上运行",
@@ -21361,7 +21361,7 @@
     "nodeGroup": {
       "trigger": "触发器",
       "llmLogic": "LLM 逻辑",
-      "evermindBuild": "Evermind 构建",
+      "evermindBuild": "BuilderForce 模型构建",
       "integrations": "集成",
       "agent": "智能体",
       "etl": "ETL",
@@ -21425,7 +21425,7 @@
       },
       "train": {
         "label": "训练",
-        "blurb": "在数据集上训练 Evermind 模型（分词器 → 训练 → 打包）。"
+        "blurb": "在数据集上训练 BuilderForce 模型（分词器 → 训练 → 打包）。"
       },
       "trainTokenizer": {
         "label": "训练分词器",
@@ -23083,7 +23083,7 @@
       "buildWith": "搭配构建"
     },
     "megaFoot": "未登录时，此处每一项都是拥有真实网址的真实页面；登录后，同一路由会在你的画板之上打开——你的会话不会中断。",
-    "megaFootLearn": "随处可读。诊断、SOC 2 与 Evermind 等佐证页面会在你的画板之上打开，让你无需关闭正在构建的内容即可答复审计方。",
+    "megaFootLearn": "随处可读。诊断、SOC 2 与 BuilderForce Models 等佐证页面会在你的画板之上打开，让你无需关闭正在构建的内容即可答复审计方。",
     "dest": {
       "canvas": {
         "title": "画板",
@@ -23118,7 +23118,7 @@
         "tagline": "控制项、证据与分包处理方。"
       },
       "evermind": {
-        "title": "Evermind",
+        "title": "BuilderForce Models",
         "tagline": "智能体背后的模型。"
       },
       "embedded": {
@@ -23158,7 +23158,7 @@
         "title": "登录"
       },
       "spawn": {
-        "title": "Spawn",
+        "title": "Roblox 游戏",
         "tagline": "动动嘴就能做 Roblox 游戏。"
       },
       "openSource": {
@@ -23167,7 +23167,7 @@
       },
       "download": {
         "title": "下载",
-        "tagline": "Synapse 桌面应用与 bfi 命令行。"
+        "tagline": "BuilderForce Desktop 与 bfi 命令行。"
       }
     },
     "tagline": {
@@ -24397,10 +24397,10 @@
       "insertNamed": "复制 {title} 的文内引文"
     },
     "evermind": {
-      "title": "Evermind",
+      "title": "BuilderForce Models",
       "summaryLive": "{count, plural, =0 {尚未学到任何内容} other {# 条学习}} · v{version}",
       "summaryBlueprint": "蓝图 · 尚未开始学习",
-      "blueprintHint": "此 Evermind 仍是蓝图，因此其学习中枢处于休眠状态。将其关联到项目，即可看到每个中枢在学习时逐一点亮。"
+      "blueprintHint": "此模型仍是蓝图，因此其学习中枢处于休眠状态。将其关联到项目，即可看到每个中枢在学习时逐一点亮。"
     },
     "evidence": {
       "title": "证据",
@@ -24436,7 +24436,7 @@
   },
   "evermindPacks": {
     "title": "知识包",
-    "hint": "选择此 Evermind 在回答时检索的已上传知识包。",
+    "hint": "选择此模型在回答时检索的已上传知识包。",
     "loading": "正在加载知识包…",
     "failed": "无法加载知识包。",
     "empty": "此项目尚未上传任何知识包。请在 VS Code 中运行“BuilderForce：上传知识包”来添加。",
@@ -25186,7 +25186,7 @@
       "noDiagnosticsRecorded": "未记录单项诊断。",
       "runDiagnostics": "运行诊断以获取结果。",
       "noFollowUp": "未记录后续行动。",
-      "evermindSyncing": "正在同步当前项目的 Evermind…",
+      "evermindSyncing": "正在同步当前项目的模型…",
       "evermindSyncingDetail": "正在加载当前版本、学习活动、就绪状态和最近的贡献。",
       "learned": "已学习",
       "queued": "排队中",
@@ -25194,7 +25194,7 @@
       "blueprint": "蓝图",
       "knowledgeMap": "知识图谱",
       "knowledgeMapAria": "包含 {count} 条已学习贡献的知识图谱",
-      "evermindBrainAria": "Evermind 认知区域与已学习知识",
+      "evermindBrainAria": "BuilderForce Models 认知区域与已学习知识",
       "learning": "学习中",
       "waiting": "等待中",
       "teacherPrefix": "教师 · {model}",
@@ -25231,7 +25231,7 @@
       "openDetails": "打开详情 → {destination}",
       "connected": "已连接",
       "replies": "回复",
-      "onEvermind": "使用 Evermind",
+      "onEvermind": "使用 BuilderForce 模型",
       "off": "关闭",
       "lastLearned": "最近学习时间",
       "notYet": "尚未",
@@ -25914,7 +25914,7 @@
     "createTypeTitle": "你想创建什么？",
     "createTypeSubtitle": "以下每一项都会打开同一个画布，唯一的区别是它开场时提出的请求。进入后即可添加工作流、数据、成员和 Brain。",
     "existingCreations": "你现有的创作",
-    "existingCreationsSubtitle": "在画布中打开现有的项目、智能体、网站、应用、Evermind、LLM、语音、视频、工作流或 Brain 会话。",
+    "existingCreationsSubtitle": "在画布中打开现有的项目、智能体、网站、应用、BuilderForce 模型、LLM、语音、视频、工作流或 Brain 会话。",
     "loadingCreations": "正在加载创作…",
     "loadMoreSessions": "加载更多",
     "loadingMore": "正在加载…",
@@ -25976,7 +25976,7 @@
       "team": "团队",
       "role": "角色",
       "mcp": "已连接工具",
-      "evermind": "Evermind",
+      "evermind": "BuilderForce 模型",
       "projectComparison": "项目对比",
       "standup": "站会",
       "repository": "代码仓库",
@@ -26386,12 +26386,12 @@
     "tourBody4": "连接两个对象即可定义真实的数据、控制、引用、展示或交付关系。",
     "tourBody5": "分享会话、对对象评论，并查看实时光标，而不会移动他人的视图。",
     "tourBody6": "项目是可选的。只有当你想把工件变成任务并分配智能体时才添加。",
-    "evermindAdapterStudio": "Evermind 适配器工作室",
+    "evermindAdapterStudio": "BuilderForce 模型适配器工作室",
     "closeAdapterStudio": "关闭适配器工作室",
-    "trainEvermindOnCanvas": "在画布上训练 Evermind",
+    "trainEvermindOnCanvas": "在画布上训练 BuilderForce 模型",
     "trainEvermindHint": "真实的冻结基座 LoRA、可评估的任务证据，以及可移植的 safetensors 输出。",
-    "adapterTrained": "Evermind 适配器已训练并关联到此画布对象",
-    "localAdapterTrained": "本地 Evermind 适配器已训练、下载并关联到此画布对象",
+    "adapterTrained": "BuilderForce 模型适配器已训练并关联到此画布对象",
+    "localAdapterTrained": "本地 BuilderForce 模型适配器已训练、下载并关联到此画布对象",
     "versionHistory": "版本历史",
     "versionHistoryHint": "恢复会创建新的修订版本",
     "closeHistory": "关闭历史记录",
@@ -26454,8 +26454,8 @@
     "redactedObject": "你可以看到此对象的位置，但其来源对你已不可用。",
     "accessRequested": "已请求访问权限",
     "requestFailed": "请求失败",
-    "evermindSetupStep": "Evermind 设置第 {step} 步",
-    "evermindSetupOf5": "Evermind 设置 · 第 {step} / 5 步",
+    "evermindSetupStep": "BuilderForce 模型设置第 {step} 步",
+    "evermindSetupOf5": "BuilderForce 模型设置 · 第 {step} / 5 步",
     "pipelineStageHint": "完成此阶段，然后沿编号连接前往下一张卡片。",
     "useFilePicker": "使用下方的文件选择器开始。",
     "dataReadyNext": "数据已就绪。沿“2 · 示例”前往标记示例。",
@@ -26517,7 +26517,7 @@
     "openPublishedSite": "打开已发布站点 ↗",
     "websiteLiveHint": "更改会实时呈现在画布上的交互原型中。",
     "videoPromptPlaceholder": "描述要生成的视频",
-    "publishedEvermindModel": "已发布的 Evermind 模型（可选）",
+    "publishedEvermindModel": "已发布的 BuilderForce 模型（可选）",
     "mediaModelPlaceholder": "首个已发布的媒体模型",
     "generateVideo": "生成视频",
     "videoFirstFrame": "生成视频的首帧",
@@ -26645,7 +26645,7 @@
     "scopeLabelConnected": "已连接的对象（{count}）",
     "scopeLabelFrame": "当前框架：{title}",
     "scopeLabelSelected": "已选择：{title}",
-    "memoryNeedsProject": "添加一个已保存的项目以连接其 Evermind",
+    "memoryNeedsProject": "添加一个已保存的项目以连接其模型",
     "agentExisting": "已有协作者",
     "agentPrepareNew": "准备这位新协作者",
     "agentBuiltin": "内置协作者",
@@ -26767,7 +26767,7 @@
     "imageFoundProposal": "添加找到的图像“{title}”",
     "imageGeneratedProposal": "添加生成的图像“{title}”",
     "creativeApplied": "已应用",
-    "creativeNoMediaModel": "请先发布一个 Evermind 媒体模型来渲染此对象",
+    "creativeNoMediaModel": "请发布一个 BuilderForce 媒体模型来渲染此对象",
     "creativeNoFrames": "模型未返回可读取的帧",
     "modeSaveFailed": "无法保存会话模式",
     "objectsRejected": "{count, plural, other {有 # 个对象无法打开}}——当前版本不认识类型 {kinds}。画板的其余部分已加载。",
@@ -26850,7 +26850,7 @@
     "noticeMockupDelivered": "原型已作为任务交付到项目",
     "noticeNeedProjectForDelivery": "请添加一个真实项目以交付此任务",
     "noticeNeedSavedProject": "请先将已保存的项目添加到画布",
-    "noticeEvermindAttached": "Evermind 已关联到项目",
+    "noticeEvermindAttached": "BuilderForce 模型已关联到项目",
     "noticeDatasetStepOne": "第 1 步，共 5 步 — 在详情面板中选择 CSV 或 TSV",
     "noticeNeedProjectForTraining": "请先添加或关联一个已保存的项目，然后再创建工作区训练作业",
     "noticeTrainBeforeEval": "请先训练工作区适配器，然后再运行模型评估",
@@ -26910,8 +26910,8 @@
     "noticeWebsiteProjectFailed": "无法为此网站创建项目，发布未启动",
     "noticePublishingWebsite": "正在构建并发布网站…",
     "noticeNeedVideo": "请添加一个视频对象以生成",
-    "noticeGeneratingVideo": "正在使用 Evermind 生成视频…",
-    "noticeUseTrainedPackage": "请使用“已训练的包”部分来发布和测试此 Evermind",
+    "noticeGeneratingVideo": "正在使用 BuilderForce 模型生成视频…",
+    "noticeUseTrainedPackage": "请使用“已训练的包”部分来发布和测试此模型",
     "noticePreparingExport": "正在准备画布导出…",
     "noticeExportDownloaded": "画布导出已下载",
     "noticeViewportChanged": "网站视口已更改为 {viewport}",
@@ -26926,7 +26926,7 @@
     "noticeDecisionsReady": "有 {count} 项对象决策待审阅",
     "noticeAgentDelivery": "代理交付 {status}",
     "noticeMockupsExpanded": "已在画布上展开 {count} 个原型",
-    "noticeEvermindEvalComplete": "Evermind 评估完成：{score}%",
+    "noticeEvermindEvalComplete": "BuilderForce 模型评估完成：{score}%",
     "noticeTestingAgent": "正在测试 {name}…",
     "noticeAgentTestResult": "{name} 测试{status}",
     "noticeWorkflowStarted": "工作流已启动 · {count} 个任务",
@@ -26937,7 +26937,7 @@
     "noticeRevisionRestored": "修订版本 {revision} 已恢复；正在另存为新修订版本…",
     "noticeCheckpointSaved": "检查点“{label}”已保存",
     "noticeWorkflowRunStarted": "工作流运行 {id} 已启动",
-    "noticeEvermindPublished": "Evermind 已发布，可通过 {ref} 调用",
+    "noticeEvermindPublished": "BuilderForce 模型已发布，可通过 {ref} 调用",
     "noticeDeliveryAgentFailed": "交付任务 {id} 已创建，但代理无法启动：{reason}",
     "noticeNoDeliveryAdapter": "{action} 未执行，因为此 {kind} 没有连接交付适配器",
     "noticeRosterImported": "已将 {count} 名学生导入名册",
@@ -26969,7 +26969,7 @@
     "noticeSubmissionScorePushFailed": "已在本地评分，但连接的 LMS 拒绝了该成绩：{reason}",
     "noticeCurriculumMapValidated": "已验证：{coverage}% 的学习成果已获得支撑证据，{issues} 个问题",
     "runtimeUnavailable": "运行时不可用",
-    "noticeAdapterStudioOpened": "已为此 Evermind 打开适配器工作室",
+    "noticeAdapterStudioOpened": "已为此模型打开适配器工作室",
     "noticeBrainFailed": "Brain 无法完成此请求",
     "noticeBrainFinished": "Brain 已完成画布评估",
     "noticeBrainStopped": "你已停止本次运行，未再发送任何内容。",
@@ -26979,7 +26979,7 @@
     "noticeCompareProjectsFailed": "无法比较项目",
     "noticeCreateBranchFailed": "无法创建分支",
     "noticeExpandProjectFailed": "无法展开项目",
-    "noticeLoadEvermindFailed": "无法加载 Evermind",
+    "noticeLoadEvermindFailed": "无法加载 BuilderForce 模型",
     "noticeLoadActivityFailed": "无法加载活动记录",
     "noticeLoadHistoryFailed": "无法加载历史记录",
     "noticeLoadQualityFailed": "无法加载项目质量数据",
@@ -26989,7 +26989,7 @@
     "noticeSaveCheckpointFailed": "无法保存检查点",
     "noticeSaveTemplateFailed": "无法保存模板",
     "noticeStartStandupFailed": "无法开始站会",
-    "noticeEvermindEvalFailed": "Evermind 评估失败",
+    "noticeEvermindEvalFailed": "BuilderForce 模型评估失败",
     "noticeInvitationsFailed": "无法加载邀请",
     "noticeLoadingActivity": "正在加载活动记录…",
     "noticeMergeFailed": "无法应用合并",
@@ -27403,7 +27403,7 @@
           "title": "训练语料"
         },
         "o1": {
-          "title": "Evermind 模型"
+          "title": "BuilderForce 模型"
         },
         "o2": {
           "title": "模型评估"
@@ -27925,8 +27925,8 @@
         "description": "召集人员与智能体，暴露阻碍并生成后续工作。"
       },
       "model-build": {
-        "name": "Evermind 模型实验室",
-        "description": "准备数据、教学与调优 Evermind、进行评估并打包成果。"
+        "name": "BuilderForce 模型实验室",
+        "description": "准备数据、教学与调优 BuilderForce 模型、进行评估并打包成果。"
       },
       "executive-review": {
         "name": "管理层评审",
@@ -34843,8 +34843,8 @@
         ]
       },
       "webContainers": {
-        "title": "Web Containers",
-        "tagline": "一个执行环境，从浏览器到云端",
+        "title": "BuilderForce Runtime",
+        "tagline": "在浏览器中或其他环境中运行应用、智能体和容器",
         "hero": "在可移植的隔离环境中构建并运行真实应用",
         "description": "Node、Python、PHP、.NET 和 Rust 运行时共用一份执行契约，由 builderforce.json 清单描述，可在浏览器、IDE、桌面或云端运行。",
         "features": [
@@ -35075,7 +35075,7 @@
       },
       {
         "q": "有桌面应用吗？",
-        "a": "可以。Synapse 可在 Windows、macOS 和 Linux 上运行，并把你的私有 Evermind 保存在你自己的机器上——除非你选择发布，记忆与学习成果会留在本地。它还能与 Brain 对话、运行只需教一次的智能体（审批可在手机上答复）、管理本地模型并托管 MCP 连接器。"
+        "a": "可以。BuilderForce Desktop 可在 Windows、macOS 和 Linux 上运行，并把你的私有模型保存在你自己的机器上——除非你选择发布，记忆与学习成果会留在本地。它还能与 Brain 对话、运行只需教一次的智能体（审批可在手机上答复）、管理本地模型并托管 MCP 连接器。"
       }
     ],
     "closeTitle": "准备好替换整套工具了吗？",
@@ -39459,11 +39459,11 @@
   },
   "desktopApp": {
     "eyebrow": "桌面应用 · Windows、macOS、Linux",
-    "heading": "Synapse——你的私有 Evermind，就在你的电脑上",
-    "intro": "Synapse 是你自己的 Evermind 所在之处。你的 AI 工具学到的关于你和你工作的一切——事实、演示、技能——都保存在你的电脑上，并训练进一个属于你的模型。只有你选择发布时，它才会离开。",
+    "heading": "BuilderForce Desktop——你的私有模型，就在你的电脑上",
+    "intro": "BuilderForce Desktop 是你自己的模型所在之处。你的 AI 工具学到的关于你和你工作的一切——事实、演示、技能——都保存在你的电脑上，并训练进一个属于你的模型。只有你选择发布时，它才会离开。",
     "points": [
       {
-        "title": "私有的 Evermind",
+        "title": "私有 BuilderForce 模型",
         "desc": "记忆、Train Once 技能及其背后的经验都存放在你的电脑上，并训练进你自己的 `.evermind` 模型。可以从工作区的某个模型开始，它只在本机学习。"
       },
       {
@@ -39472,22 +39472,22 @@
       },
       {
         "title": "与 Brain 对话",
-        "desc": "在桌面上使用工作区的聊天和智能体。回答会结合你的 Evermind 所回忆的内容，并可使用平台工具和你的连接器；任何会改动内容的操作都会先征求同意。"
+        "desc": "在桌面上使用工作区的聊天和智能体。回答会结合你的模型检索到的记忆，并可使用平台工具和你的连接器；任何会改动内容的操作都会先征求同意。"
       },
       {
         "title": "教一次就会的智能体",
-        "desc": "在任意桌面应用中给 Synapse 演示一次任务；它会重放，并在关键步骤等待你的批准。你也可以通过 Builderforce 账户在手机上批准这些步骤。"
+        "desc": "在任意桌面应用中给 BuilderForce Desktop 演示一次任务；它会重放，并在关键步骤等待你的批准。你也可以通过 Builderforce 账户在手机上批准这些步骤。"
       },
       {
         "title": "按你的电脑选型的本地模型",
-        "desc": "Synapse 自己运行模型，使用它自带的引擎 bfi，无需安装 Ollama。它会挑选你的机器能容纳的模型规模，并以 OpenAI 和 Anthropic 格式提供服务——Claude Code 和你的脚本也能使用。"
+        "desc": "BuilderForce Desktop 自己运行模型，使用它自带的引擎 bfi，无需安装 Ollama。它会挑选你的机器能容纳的模型规模，并以 OpenAI 和 Anthropic 格式提供服务——Claude Code 和你的脚本也能使用。"
       },
       {
         "title": "一键连接器",
         "desc": "GitHub、Slack、Playwright、你的文件以及任何 MCP 服务器都在你的电脑上运行，供 Brain 使用其工具。令牌保存在系统凭据存储中。"
       }
     ],
-    "privacy": "索引、嵌入、记忆和训练都在本地运行。你的代码绝不会上传，你的 Evermind 学到的任何内容，除非你发布，否则都不会离开本机。",
+    "privacy": "索引、嵌入、记忆和训练都在本地运行。你的代码绝不会上传，你的模型学到的任何内容，除非你发布，否则都不会离开本机。",
     "download": "下载 Windows、macOS 或 Linux 版",
     "readMore": "了解原理",
     "installer": {
@@ -39652,16 +39652,17 @@
   },
   "spawn": {
     "meta": {
-      "title": "Spawn — 动动嘴就能做 Roblox 游戏",
-      "description": "Spawn 是为 13 岁及以上 Roblox 创作者打造的 AI 游戏制作工具。描述你的游戏，Spawn 就会直接在 Roblox Studio 里搭建零件、编写脚本、制作界面。"
+      "title": "动动嘴就能做 Roblox 游戏 — BuilderForce Desktop",
+      "description": "BuilderForce Desktop 内置面向 13 岁及以上 Roblox 创作者的 AI 游戏制作工具。描述你的游戏，Roblox 制作工具就会直接在 Roblox Studio 里搭建零件、编写脚本、制作界面。"
     },
     "shell": {
-      "home": "Spawn 首页",
+      "brand": "BuilderForce Desktop",
+      "home": "Roblox 游戏首页",
       "by": "Builderforce 出品",
       "builderforce": "Builderforce.ai 首页",
       "account": "我的账户",
       "signIn": "登录",
-      "madeBy": "Spawn 由 Builderforce.ai 打造",
+      "madeBy": "BuilderForce Desktop 由 Builderforce.ai 打造",
       "terms": "条款",
       "privacy": "隐私",
       "notAffiliated": "与 Roblox Corporation 无关联，亦未获其认可。"
@@ -39669,8 +39670,8 @@
     "hero": {
       "badge": "🎮 适合 13 岁以上的 Roblox 创作者",
       "titleLead": "说出来，",
-      "titleAccent": "就生成。",
-      "lede": "输入你想要的游戏，Spawn 就在 Roblox Studio 里把它做出来。",
+      "titleAccent": "玩起来。",
+      "lede": "输入你想要的游戏，BuilderForce Desktop 就在 Roblox Studio 里把它做出来。",
       "start": "开始免费一周",
       "fine": "7 天免费 · 之后按月收费 · 开始时无需银行卡"
     },
@@ -39762,7 +39763,7 @@
       "loadFailed": "价格加载失败，请刷新重试。",
       "planName": "会员 · 前 7 天免费",
       "perMonth": "/ 月",
-      "join": "加入 Spawn",
+      "join": "开通会员",
       "credits": "{count} 积分",
       "builds": "约 {count} 次生成",
       "buy": "获取积分",
@@ -39773,23 +39774,23 @@
       "items": [
         {
           "q": "有免费试用吗？",
-          "a": "有。免费一周并附赠 AI 起步积分，无需银行卡。家长会收到一封邮件，方便他们在试用后继续为你开通 Spawn。每人仅限一次免费试用。"
+          "a": "有。免费一周并附赠 AI 起步积分，无需银行卡。家长会收到一封邮件，方便他们在试用后继续为你开通 Roblox 制作工具。每人仅限一次免费试用。"
         },
         {
           "q": "我需要会编程吗？",
-          "a": "不需要。你描述想要什么，Spawn 来写 Luau。脚本整洁、命名清楚，想学的话可以打开看看它们是怎么运作的。"
+          "a": "不需要。你描述想要什么，BuilderForce Desktop 来写 Luau。脚本整洁、命名清楚，想学的话可以打开看看它们是怎么运作的。"
         },
         {
           "q": "能用在我已经开始做的游戏上吗？",
-          "a": "可以。Spawn 会在生成前读取你打开的场景（资源管理器和脚本），让新零件和脚本与已有内容衔接。"
+          "a": "可以。BuilderForce Desktop 会在生成前读取你打开的场景（资源管理器和脚本），让新零件和脚本与已有内容衔接。"
         },
         {
           "q": "如果生成出了问题怎么办？",
-          "a": "如果 Spawn 没能完成生成，不收任何费用。如果你不喜欢结果，在 Studio 里按撤销，整次生成会一步撤回。"
+          "a": "如果生成未能完成，不收任何费用。如果你不喜欢结果，在 Studio 里按撤销，整次生成会一步撤回。"
         },
         {
-          "q": "Spawn 是 Roblox 官方做的吗？",
-          "a": "不是。Spawn 由 Builderforce.ai 打造，与 Roblox Corporation 无关联，亦未获其认可。它通过普通的 Studio 插件与 Roblox Studio 配合使用。"
+          "q": "BuilderForce Desktop 是 Roblox 制作的吗？",
+          "a": "不是。BuilderForce Desktop 由 Builderforce.ai 打造，与 Roblox Corporation 无关联，亦未获其认可。它通过普通的 Studio 插件与 Roblox Studio 配合使用。"
         }
       ]
     },
@@ -39797,15 +39798,15 @@
       "title": "准备好开始了吗？"
     },
     "account": {
-      "eyebrow": "Spawn",
+      "eyebrow": "Roblox 游戏",
       "title": "你的账户",
-      "signInBody": "登录后即可加入 Spawn、获取积分并连接桌面应用。",
+      "signInBody": "登录后即可开通会员、获取积分并连接桌面应用。",
       "signIn": "登录",
       "loading": "正在加载你的账户…",
-      "tooYoungTitle": "Spawn 面向 13 岁及以上的玩家",
-      "tooYoungBody": "谢谢你的诚实！Spawn 只面向 {age} 岁及以上的玩家。等你满 {age} 岁再来吧，我们会一直在这里。",
+      "tooYoungTitle": "Roblox 制作工具面向 13 岁及以上的玩家",
+      "tooYoungBody": "谢谢你的诚实！Roblox 制作工具只面向 {age} 岁及以上的玩家。等你满 {age} 岁再来吧，我们等你回来。",
       "notice": {
-        "joined": "欢迎加入 Spawn！你的会员已生效。",
+        "joined": "欢迎！你的会员已生效。",
         "creditsAdded": "积分已到账，尽情创作吧！",
         "cancelled": "结账已取消，没有产生任何费用。",
         "trialStarted": "你的免费一周开始了！下载应用，开始制作吧。"
@@ -39813,23 +39814,23 @@
       "errors": {
         "generic": "出了点问题，请重试。",
         "age_required": "请先告诉我们你的出生年月。",
-        "too_young": "Spawn 面向 13 岁及以上的玩家。",
-        "membership_required": "请先加入 Spawn 才能这样做。",
+        "too_young": "Roblox 制作工具面向 13 岁及以上的玩家。",
+        "membership_required": "请先开通会员才能这样做。",
         "insufficient_credits": "你的 AI 积分用完了。买一个积分包继续创作吧。",
         "pack_not_found": "这个积分包已不再提供。",
         "payments_unavailable": "当前无法付款，请稍后再试。",
         "payment_not_found": "找不到这笔付款。",
         "payment_not_paid": "这笔付款尚未完成。",
-        "payment_wrong_kind": "这笔付款不是用于 Spawn 的。",
+        "payment_wrong_kind": "这笔付款不是用于 Roblox 制作工具的。",
         "payment_not_yours": "这笔付款属于另一个账户。",
         "payment_short": "这笔付款不足以支付全价。",
         "trial_used": "免费试用已经用过了（每位玩家、每位家长各限一次）。加入即可继续生成。",
         "parent_email_invalid": "请输入家长的邮箱地址（不能是你自己的）。",
-        "parent_link_invalid": "这个链接已失效。请打开最新的 Spawn 邮件，或让孩子重新开始。"
+        "parent_link_invalid": "这个链接已失效。请打开我们发来的最新邮件，或让孩子重新开始。"
       },
       "age": {
         "title": "你是什么时候出生的？",
-        "body": "Spawn 面向 {age} 岁及以上的玩家。我们只问一次年份和月份。",
+        "body": "Roblox 制作工具面向 {age} 岁及以上的玩家。我们只问一次月份和年份。",
         "month": "月份",
         "year": "年份",
         "choose": "请选择…",
@@ -39861,7 +39862,7 @@
       "credits": {
         "title": "积分",
         "balanceLabel": "剩余积分",
-        "joinFirst": "加入 Spawn 后即可购买积分包。",
+        "joinFirst": "开通会员后即可购买积分包。",
         "noChargeOnFail": "失败的生成从不消耗积分。",
         "activity": "最近动态",
         "kind": {
@@ -39873,30 +39874,30 @@
         "title": "开始创作",
         "ready": "就绪",
         "steps": [
-          "下载并打开 Spawn 应用。",
+          "下载并打开 BuilderForce Desktop。",
           "点击登录。浏览器会打开，确认页面上显示的代码。",
-          "打开 Roblox Studio 和任意场景，Spawn 会自动连接。",
+          "打开 Roblox Studio 和任意场景，BuilderForce Desktop 会自动连接。",
           "写下你想做的东西，然后按 Play。"
         ]
       },
       "trial": {
         "badge": "🎁 免费试用",
-        "title": "免费试用 Spawn {days} 天",
+        "title": "免费试用 {days} 天",
         "body": "{credits} 个免费积分，约 {builds} 次生成。无需银行卡。",
         "emailLabel": "家长的邮箱",
         "emailPlaceholder": "grownup@example.com",
         "start": "开始我的免费一周",
         "starting": "正在开始…",
-        "why": "我们会给他们发邮件，介绍 Spawn 以及免费一周后如何继续使用。每人仅限一次免费试用。",
+        "why": "我们会给他们发邮件，介绍 Roblox 制作工具以及免费一周后如何继续使用。每人仅限一次免费试用。",
         "liveTitle": "免费试用还剩 {count} 天",
-        "liveBody": "我们已给 {email} 发了邮件，方便他们在试用结束后为你继续开通 Spawn。"
+        "liveBody": "我们已给 {email} 发了邮件，方便他们在试用结束后为你继续开通 Roblox 制作工具。"
       }
     },
     "parent": {
-      "title": "给家长的 Spawn",
+      "title": "给家长看的 Roblox 制作工具介绍",
       "loading": "加载中…",
       "badge": "给家长",
-      "heading": "{player} 的 Spawn",
+      "heading": "{player} 的 Roblox 制作工具",
       "status": {
         "trial": "免费试用：还剩 {count} 天。",
         "active": "会员已开通，谢谢您！",
@@ -39917,14 +39918,14 @@
           "label": "每次充值由您决定"
         }
       ],
-      "joinTitle": "为 {player} 继续开通 Spawn",
+      "joinTitle": "为 {player} 继续开通 Roblox 制作工具",
       "join": "以每月 {price} 加入",
       "opening": "正在打开结账页…",
       "joinFine": "Stripe 安全结账，可随时取消。",
       "creditsTitle": "积分",
       "creditsBody": "每次生成都会消耗积分。失败的生成免费。",
       "notice": {
-        "joined": "谢谢您！Spawn 已开通。",
+        "joined": "谢谢您！Roblox 制作工具已开通。",
         "creditsAdded": "积分已到账，谢谢您！",
         "cancelled": "已取消结账，未产生任何费用。"
       }
@@ -39947,7 +39948,7 @@
     "proofLabel": "检验我们的成果",
     "proof": {
       "method": "完整的方法论",
-      "architecture": "Evermind 架构详解",
+      "architecture": "BuilderForce 模型架构详解",
       "compare": "逐项对比",
       "diagnostics": "运行一次免费诊断"
     },
@@ -40897,7 +40898,7 @@
   "openSource": {
     "seo": {
       "title": "开源 — Builderforce 采用 MIT 许可的基础组件",
-      "description": "支撑 Builderforce 画布每一次预览的浏览器内开发运行时、我们智能体使用的持久记忆、在你自己电脑上运行模型的原生引擎，以及 Spawn。全部采用 MIT 许可。",
+      "description": "支撑 Builderforce 画布每一次预览的浏览器内开发运行时、我们智能体使用的持久记忆、在你自己电脑上运行模型的原生引擎，以及 Roblox Studio 桥接组件。全部采用 MIT 许可。",
       "ogTitle": "Builderforce 开源"
     },
     "hero": {
@@ -40973,7 +40974,7 @@
         "comparison": {
           "title": "与 StackBlitz WebContainers 的对比",
           "intro": "项目 README 中的对比，逐行列出。",
-          "ours": "BuilderForce WebContainers",
+          "ours": "BuilderForce Runtime",
           "theirs": "StackBlitz WebContainers",
           "rows": [
             {
@@ -41023,16 +41024,16 @@
           "一个 MCP 服务器，提供 memory_recall、memory_get、memory_recall_by_tag、memory_remember 和 memory_forget。调取返回排序后的前 K 条结果，每条都会截断，这由服务器端强制执行，并且刻意不提供返回全部内容的工具。",
           "一个 Claude Code 插件，它的四个钩子让记忆自动运转：会话开始时注入摘要、每个提示注入相关记忆、在会话结束前保存持久的纠正，并在压缩上下文之前写入所学内容。",
           "一条命令即可完成的安装器，可将服务器注册到 Claude Code、Claude Desktop、Cursor、Windsurf、VS Code、Cline、Gemini CLI 和 Codex CLI，可重复执行并保留 .bak 备份，全部共享 ~/.builderforce-memory/memory.json。",
-          "开箱即用的词法（BM25）调取。指向一个 Evermind 检查点后，排序会把 SSM 嵌入相似度与词法得分融合，在 CPU 上运行，无需 GPU。",
+          "开箱即用的词法（BM25）调取。指向一个 BuilderForce 模型检查点后，排序会把 SSM 嵌入相似度与词法得分融合，在 CPU 上运行，无需 GPU。",
           "运行时库：语义响应缓存、直写式认知（替换过时的信念，而不是在旁边追加一条新的）、企业级 RAG 端口、智能体图编排、遥测以及评估工具。",
           "引擎：无依赖的 WebGPU Mamba SSM 内核、自动求导、训练器和 BPE 分词器。"
         ],
         "status": "未配置模型时，stdio 和 HTTP 服务器使用词法方式对调取结果排序，每条结果都会注明所用的排序方式。面向 Qdrant、Pinecone 和 Vertex AI 的向量存储方言已有单元测试覆盖，但尚未在真实服务上验证。",
         "quickStartNote": "在 Claude Code 中安装插件，或运行安装器，把同一个记忆服务器注册到它找到的每个 MCP 宿主中。",
-        "usage": "它是 Builderforce 的记忆子系统。画布借助引擎在浏览器中训练 Evermind，云端和本地部署的智能体在工作中通过运行时库调取和保存记忆，而 Builderforce 的 VS Code 扩展与 MCP 服务器使用同一个磁盘存储。"
+        "usage": "它是 Builderforce 的记忆子系统。画布借助引擎在浏览器中训练 BuilderForce Models，云端和本地部署的智能体在工作中通过运行时库调取和保存记忆，而 Builderforce 的 VS Code 扩展与 MCP 服务器使用同一个磁盘存储。"
       },
       "inference": {
-        "tagline": "Synapse，Builderforce 的桌面应用，以及 bfi，它用 Rust 编写的原生引擎，可在你自己的电脑上运行 LLM。",
+        "tagline": "BuilderForce Desktop 及其原生引擎 bfi。bfi 用 Rust 编写，可在你自己的电脑上运行 LLM。",
         "summary": "下载适合你硬件规格的 GGUF 模型，并通过兼容 OpenAI、Anthropic 和 Ollama 的 API 提供服务，你现有的客户端无需修改即可使用。无需另外安装 Ollama。",
         "problem": "在本地运行模型通常意味着安装别家的运行时、指望它在 PATH 中、猜测模型能否装进内存，并只能接受那个运行时支持的 GGUF 类型。标准的 llama.cpp 不支持 PrismML 的 Ternary Bonsai 模型所采用的 2 位 PQ2_0 和 PTQ1_0 格式。",
         "gets": [
@@ -41040,24 +41041,24 @@
           "一个同时支持 OpenAI、Anthropic 和 Ollama 接口规范的 HTTP 服务器，默认端口 11434，可选 Bearer 密钥。",
           "bfi fit：在下载之前读取文件头，对比模型所需内存（权重、KV 缓存、循环状态和额外开销）与本机的情况。",
           "可断点续传的 Hugging Face 下载并进行 sha256 校验，以及 import-ollama，可直接复用现有的 Ollama 模型库而无需重新下载。",
-          "Synapse 桌面应用：在它的 AI 项目类型中为你运行 bfi，按你的机器适配模型，并承载 MCP 连接器、私有的 Evermind 记忆和本地代码索引。"
+          "BuilderForce Desktop：在它的 AI 项目类型中为你运行 bfi，按你的机器适配模型，并承载 MCP 连接器、私有的 BuilderForce Memory 存储和本地代码索引。"
         ],
         "status": "CPU 路径已发布。GPU 后端（CUDA、ROCm、Metal、Vulkan）可以编译，但尚未测量与 llama-bench 相比的 GPU 吞吐量，发布的二进制文件也尚未签名。当前版本还无法加载 Bonsai 2、Qwen3.5 和 Llama 模型。",
         "quickStartNote": "用 Cargo 从源码安装 CLI，检查模型是否适合这台电脑，下载模型并启动服务器。",
-        "usage": "Synapse 就是桌面上的 Builderforce。它为 Claude Code、你的脚本以及 Builderforce 扩展提供本地模型。扩展通过 ~/.builderforce/desktop.json 找到 bf-context 服务，通过 ~/.builderforce/bfi.json 找到 bfi serve 引擎，而上下文服务和代码索引也为扩展提供支持。"
+        "usage": "BuilderForce Desktop 为 Claude Code、你的脚本以及 Builderforce 扩展提供本地模型。扩展通过 ~/.builderforce/desktop.json 找到 bf-context 服务，通过 ~/.builderforce/bfi.json 找到 bfi serve 引擎，而上下文服务和代码索引也为扩展提供支持。"
       },
       "spawn": {
         "tagline": "用对话制作 Roblox 游戏：一个桌面应用和一个连接 Roblox Studio 的桥接组件。",
-        "summary": "描述你想要的游戏，Spawn 就会在 Roblox Studio 中构建部件、Luau 脚本和界面。只需安装一个应用，Studio 插件会自动连接。",
+        "summary": "描述你想要的游戏，Roblox 制作工具就会在 Roblox Studio 中构建部件、Luau 脚本和界面。只需安装一个应用，Studio 插件会自动连接。",
         "problem": "面向 Roblox 的 AI 工具要求年轻的创作者在输入第一个提示之前，先下载一个应用、安装 Studio 插件、启动本地服务器、连接同步工具，并让这四样东西一直保持运行。",
         "gets": [
           "一个与 Roblox Studio 并行运行的 Tauri 桌面应用。",
-          "bf-roblox 桥接组件：它安装 Spawn 的 Studio 插件，并提供插件轮询构建结果所用的本地回环桥接，因此机器外部无法访问任何内容。",
+          "bf-roblox 桥接组件：它安装 Studio 插件，并提供插件轮询构建结果所用的本地回环桥接，因此机器外部无法访问任何内容。",
           "通过 bf-cloud 登录 Builderforce 并访问 API，旁边还有 bf-vault，两者都位于 builderforce-spawn 仓库本身。"
         ],
         "status": "发布的二进制文件尚未签名。",
         "quickStartNote": "克隆仓库，并用 Cargo 构建整个工作区。",
-        "usage": "Spawn 是 Builderforce 面向 13 岁及以上创作者的 Roblox 游戏构建工具，作为独立产品提供。开源仓库包含桌面应用和 Studio 桥接组件；登录和模型调用都通过 Builderforce 完成。"
+        "usage": "它为 BuilderForce Desktop 中面向 13 岁及以上创作者的 Roblox 游戏项目类型提供支持。开源仓库包含桌面应用和 Studio 桥接组件；登录和模型调用都通过 Builderforce 完成。"
       }
     }
   },
@@ -41090,7 +41091,7 @@
     "evermindVersion": "v{version}",
     "evermindAnswersOn": "回答已开启",
     "evermindAnswersOff": "回答已关闭",
-    "evermindHint": "学习：此项目的对话会训练它的 Evermind。回答：Evermind 是否可以代替付费模型作答。两者都可在 Evermind 视图中更改。"
+    "evermindHint": "学习：此项目的对话会训练项目模型。回答：项目模型是否可以代替付费模型作答。两者都可在 BuilderForce Models 视图中更改。"
   },
   "spend": {
     "spent": "已花费 {amount}",
@@ -41113,7 +41114,7 @@
     "sources": {
       "prompt_cache": "提示缓存",
       "memory_answer": "由记忆回答",
-      "evermind_answer": "由 Evermind 回答",
+      "evermind_answer": "由项目模型回答",
       "response_cache": "重复请求",
       "context_trim": "精简上下文",
       "recall_overhead": "回忆附加",
@@ -41123,7 +41124,7 @@
     "sourceHints": {
       "prompt_cache": "服务商以十分之一的价格从缓存中提供了部分提示",
       "memory_answer": "之前问过的问题由记忆作答 — 无需调用模型",
-      "evermind_answer": "由项目的 Evermind 作答 — 无需调用付费模型",
+      "evermind_answer": "由项目模型作答 — 未调用付费模型",
       "response_cache": "相同的请求由网关缓存作答 — 无需调用模型",
       "context_trim": "压缩使较早的轮次不进入每次调用",
       "recall_overhead": "回忆的记忆为每个提示增加的内容 — 回忆的成本",
@@ -44614,23 +44615,24 @@
   },
   "download": {
     "seo": {
-      "title": "下载 Synapse 桌面应用和 bfi 命令行 | Builderforce",
-      "description": "获取 Builderforce 桌面应用 Synapse：按你的机器适配的本地 AI 模型、AI 项目类型、知识包以及离线使用。开发者可以把我们的开源引擎 bfi 作为命令行安装。",
-      "ogTitle": "下载 Synapse 桌面应用"
+      "title": "下载 BuilderForce Desktop 和 bfi 命令行 | Builderforce",
+      "description": "获取 BuilderForce Desktop：按你的机器适配的本地 AI 模型、AI 项目类型、知识包以及离线使用。开发者可以把我们的开源引擎 bfi 作为命令行安装。",
+      "ogTitle": "下载 BuilderForce Desktop"
     },
     "hero": {
       "eyebrow": "下载",
       "title": "在你自己的电脑上运行 AI 模型",
-      "subtitle": "Synapse 桌面应用在我们自研的引擎 bfi 上运行模型。它会挑选你的电脑能容纳的模型，下载下来，并且离线也能继续工作。无需再安装任何其他东西。",
+      "subtitle": "BuilderForce Desktop 在我们自研的引擎 bfi 上运行模型。它会挑选你的电脑能容纳的模型，下载下来，并且离线也能继续工作。无需再安装任何其他东西。",
       "developersLink": "面向开发者：bfi 命令行"
     },
     "app": {
-      "title": "Synapse 桌面应用",
-      "intro": "获取 bfi 最简单的方式。安装 Synapse，引擎随之附带，同时附带 bfi 命令行。",
+      "title": "BuilderForce Desktop",
+      "formerly": "原名 Synapse。",
+      "intro": "获取 bfi 最简单的方式。安装 BuilderForce Desktop，即可一并安装引擎和 bfi 命令行。",
       "points": [
         {
           "title": "按你的机器适配的本地模型",
-          "desc": "Synapse 会检查你的电脑能容纳什么，并下载合适的模型：Qwen3，或 248 MB、572 MB、1.16 GB 的小型 Bonsai 1-bit 模型。"
+          "desc": "BuilderForce Desktop 会检查你的电脑能容纳什么，并下载合适的模型：Qwen3，或 248 MB、572 MB、1.16 GB 的小型 Bonsai 1-bit 模型。"
         },
         {
           "title": "AI 项目类型",
@@ -44652,7 +44654,7 @@
       "title": "面向开发者：bfi 命令行",
       "intro": "bfi 就是同一个引擎的独立版本：一个开源（MIT）的命令行和服务器，用来运行 GGUF 模型。可以在脚本中、服务器上，或配合你已有的工具使用。",
       "installTitle": "安装",
-      "installReleases": "从发布页面下载适用于你平台的二进制文件，并用随附发布的 SHA256SUMS 文件进行校验。Synapse 安装程序中也包含命令行。",
+      "installReleases": "从发布页面下载适用于你平台的二进制文件，并用随附发布的 SHA256SUMS 文件进行校验。BuilderForce Desktop 安装程序中也包含命令行。",
       "releasesLink": "打开发布页面",
       "sourceLink": "阅读源代码",
       "installCargo": "或者使用 Cargo 从源代码构建：",
@@ -44668,11 +44670,11 @@
       "items": [
         {
           "question": "我需要安装 Ollama 吗？",
-          "answer": "不需要。Synapse 在我们自研的引擎 bfi 上运行模型，引擎随应用附带。无需再安装任何其他东西。"
+          "answer": "不需要。BuilderForce Desktop 在我们自研的引擎 bfi 上运行模型，引擎随应用附带。无需再安装任何其他东西。"
         },
         {
           "question": "在本地运行模型要付费吗？",
-          "answer": "不用。Synapse 和 bfi 都是免费的，Synapse 中的设备端模型在所有套餐上都不计量：本地对话不占用套餐额度。训练你自己的模型仅限 Pro 和 Teams 套餐。"
+          "answer": "不用。BuilderForce Desktop 和 bfi 都是免费的，BuilderForce Desktop 中的设备端模型在所有套餐上都不计量：本地对话不占用套餐额度。训练你自己的模型仅限 Pro 和 Teams 套餐。"
         },
         {
           "question": "我需要账号吗？",
@@ -44680,7 +44682,7 @@
         },
         {
           "question": "我可以运行哪些模型？",
-          "answer": "Qwen3 系列和 Bonsai 1-bit 系列。Synapse 会下载适合你设备的规模，最小可到 248 MB、572 MB 或 1.16 GB 的 Bonsai 1-bit 模型。"
+          "answer": "Qwen3 系列和 Bonsai 1-bit 系列。BuilderForce Desktop 会下载适合你设备的规模，最小可到 248 MB、572 MB 或 1.16 GB 的 Bonsai 1-bit 模型。"
         },
         {
           "question": "为什么打开安装程序时电脑会发出警告？",

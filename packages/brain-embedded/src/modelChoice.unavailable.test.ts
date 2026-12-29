@@ -10,8 +10,8 @@ describe('buildModelItems: an on-device model that cannot run', () => {
       {
         ...none,
         local: [
-          { id: 'local/bfi/tenant-a', label: 'Old bot', runtime: 'Synapse', unavailable: REASON },
-          { id: 'local/bfi/tenant-b', label: 'Bot', runtime: 'Synapse' },
+          { id: 'local/bfi/tenant-a', label: 'Old bot', runtime: 'BuilderForce Desktop', unavailable: REASON },
+          { id: 'local/bfi/tenant-b', label: 'Bot', runtime: 'BuilderForce Desktop' },
         ],
       },
       DEFAULT_MODEL_CHOICE_LABELS, undefined, { signedIn: false },

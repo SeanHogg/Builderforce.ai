@@ -2,25 +2,25 @@ Exécuter un modèle d’IA sur son propre ordinateur a toujours demandé des de
 
 La plupart des gens ne dépassent jamais la première étape, et « l’IA locale » reste une affaire d’autres.
 
-Cet écart est comblé. Synapse, l’application de bureau, exécute les modèles sur bfi, notre propre moteur, et le moteur est intégré aux types de projets IA de l’application. Vous téléchargez une application, vous choisissez ce que vous voulez faire, et un modèle adapté à votre machine tourne déjà.
+Cet écart est comblé. BuilderForce Desktop exécute les modèles sur bfi, notre propre moteur, et le moteur est intégré aux types de projets IA de l’application. Vous téléchargez une application, vous choisissez ce que vous voulez faire, et un modèle adapté à votre machine tourne déjà.
 
 ## Du téléchargement à un modèle qui fonctionne hors ligne
 
 ```bf-figure
 {
   "kind": "flow",
-  "title": "Ce qui se passe après le téléchargement de Synapse",
+  "title": "Ce qui se passe après le téléchargement de BuilderForce Desktop",
   "steps": [
-    { "label": "Télécharger Synapse", "note": "Un programme d’installation pour Windows, macOS ou Linux. bfi, le moteur, est inclus.", "hue": "idea" },
+    { "label": "Télécharger BuilderForce Desktop", "note": "Un programme d’installation pour Windows, macOS ou Linux. bfi, le moteur, est inclus.", "hue": "idea" },
     { "label": "Choisir un type de projet IA", "note": "Créer un modèle de zéro, ajuster un modèle existant ou faire un pack de connaissances.", "hue": "make" },
-    { "label": "Un modèle à la taille de votre machine", "note": "Synapse vérifie ce que votre ordinateur peut contenir et télécharge un modèle qui tient.", "hue": "make" },
+    { "label": "Un modèle à la taille de votre machine", "note": "BuilderForce Desktop vérifie ce que votre ordinateur peut contenir et télécharge un modèle qui tient.", "hue": "make" },
     { "label": "Il tourne hors ligne, sans décompte", "note": "Les échanges locaux s’exécutent sur votre ordinateur et ne sont pas imputés à votre offre.", "hue": "run", "tag": "sur votre machine" }
   ],
   "caption": "Aucun environnement d’exécution à installer à part, et plus besoin de deviner si un modèle tiendra avant de le télécharger."
 }
 ```
 
-Les familles de modèles sont Qwen3 et Bonsai 1 bit. Sur une machine plus modeste, Synapse télécharge l’un des petits modèles Bonsai 1 bit, de 248 Mo, 572 Mo ou 1,16 Go, selon ce que votre appareil peut contenir. Vous ne choisissez pas de quantification et ne lisez aucun tableau de mémoire. L’application fait le calcul avant de télécharger quoi que ce soit.
+Les familles de modèles sont Qwen3 et Bonsai 1 bit. Sur une machine plus modeste, BuilderForce Desktop télécharge l’un des petits modèles Bonsai 1 bit, de 248 Mo, 572 Mo ou 1,16 Go, selon ce que votre appareil peut contenir. Vous ne choisissez pas de quantification et ne lisez aucun tableau de mémoire. L’application fait le calcul avant de télécharger quoi que ce soit.
 
 Vous pouvez discuter avec un modèle sur l’appareil sans compte. Créer un projet nécessite un compte gratuit.
 
@@ -60,10 +60,10 @@ La plupart des gens veulent l’application de bureau. Les développeurs qui ont
   "kind": "compare",
   "title": "Dans l’application de bureau, ou en ligne de commande",
   "columns": [
-    { "title": "Synapse, l’application de bureau", "hue": "make", "items": ["Un programme d’installation, rien d’autre à configurer", "Choisit et télécharge un modèle adapté à votre machine", "Types de projets IA et packs de connaissances", "Fonctionne hors ligne ; échanges locaux non décomptés"] },
+    { "title": "BuilderForce Desktop", "hue": "make", "items": ["Un programme d’installation, rien d’autre à configurer", "Choisit et télécharge un modèle adapté à votre machine", "Types de projets IA et packs de connaissances", "Fonctionne hors ligne ; échanges locaux non décomptés"] },
     { "title": "La ligne de commande bfi", "hue": "build", "items": ["Un binaire de version, ou cargo install depuis le code source", "bfi fit vérifie qu’un modèle tient avant de le télécharger", "bfi serve répond aux clients OpenAI, Anthropic et Ollama", "Open source sous licence MIT"] }
   ],
-  "caption": "Les programmes d’installation de Synapse incluent aussi la ligne de commande : choisir l’application ne vous prive jamais de la CLI."
+  "caption": "Les programmes d’installation de BuilderForce Desktop incluent aussi la ligne de commande : choisir l’application ne vous prive jamais de la CLI."
 }
 ```
 
@@ -85,7 +85,7 @@ Un modèle local déplace la partie bon marché de cette boucle sur votre propre
 
 ## Ce que vous pouvez en faire dès aujourd’hui
 
-- **Télécharger Synapse et exécuter un modèle dans l’après-midi**, sans environnement d’exécution à installer ni tableau de mémoire à lire.
+- **Télécharger BuilderForce Desktop et exécuter un modèle dans l’après-midi**, sans environnement d’exécution à installer ni tableau de mémoire à lire.
 - **Lancer un type de projet IA** qui crée un modèle de zéro, ajuste un modèle existant ou transforme vos propres contenus en pack de connaissances.
 - **Travailler hors ligne.** Les échanges sur l’appareil s’exécutent sur votre ordinateur et ne sont jamais imputés à votre offre, Free, Pro ou Teams.
 - **Entraîner votre propre modèle** avec les offres Pro et Teams.
@@ -97,7 +97,7 @@ Un modèle local déplace la partie bon marché de cette boucle sur votre propre
   "kind": "launch",
   "title": "L’obtenir",
   "links": [
-    { "label": "Télécharger Synapse, l’application de bureau", "href": "/download", "note": "Le programme d’installation pour votre ordinateur, plus la ligne de commande bfi pour les développeurs", "hue": "make" },
+    { "label": "Télécharger BuilderForce Desktop", "href": "/download", "note": "Le programme d’installation pour votre ordinateur, plus la ligne de commande bfi pour les développeurs", "hue": "make" },
     { "label": "En savoir plus sur le moteur", "href": "/open-source/builderforce-inference", "note": "Ce qu’est bfi, ce qu’il prend en charge et sous quelle licence", "hue": "build" }
   ]
 }
@@ -107,6 +107,6 @@ Une remarque honnête avant de cliquer : les programmes d’installation ne sont
 
 ---
 
-**À lire aussi :** [Synapse exécute désormais les modèles lui-même](/blog/synapse-runs-models-itself) · [Votre Evermind privé, sur votre machine](/blog/your-private-evermind-on-your-machine)
+**À lire aussi :** [BuilderForce Desktop exécute désormais les modèles lui-même](/blog/synapse-runs-models-itself) · [Votre modèle privé, sur votre machine](/blog/your-private-evermind-on-your-machine)
 
-[Téléchargez Synapse](/download) et exécutez votre premier modèle sur votre propre machine.
+[Téléchargez BuilderForce Desktop](/download) et exécutez votre premier modèle sur votre propre machine.

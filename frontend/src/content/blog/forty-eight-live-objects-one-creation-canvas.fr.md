@@ -14,7 +14,7 @@ Travail, Personnes, Agents, Modèles et Collaborer contiennent les artefacts de 
 
 ## Chaque objet déclare ce que Brain peut faire
 
-Le registre fournit les données par défaut, les actions natives et une liste d’autorisation des champs modifiables. Un site web peut être modifié, prévisualisé et publié. Un jeu de données peut être importé, profilé et visualisé. Un projet peut être développé et comparé. Un agent peut être inspecté, configuré et affecté. Evermind peut enseigner, s’entraîner, être évalué et être publié. Un objet MCP peut s’authentifier et s’exécuter.
+Le registre fournit les données par défaut, les actions natives et une liste d’autorisation des champs modifiables. Un site web peut être modifié, prévisualisé et publié. Un jeu de données peut être importé, profilé et visualisé. Un projet peut être développé et comparé. Un agent peut être inspecté, configuré et affecté. Un modèle BuilderForce peut enseigner, s’entraîner, être évalué et être publié. Un objet MCP peut s’authentifier et s’exécuter.
 
 Brain lit les mêmes déclarations que celles qui alimentent l’inspecteur. Il ne peut pas inventer un champ ou une action non pris en charge et faire accepter cela silencieusement par le canevas.
 
@@ -35,7 +35,7 @@ La proximité spatiale reste purement visuelle. Le sens vit dans le lien explici
 
 ## Les barrières de capacités préservent la politique du tenant
 
-Certains types — Evermind, MCP, Agent, LLM, Voix et Vidéo — déclarent des capacités de la plateforme. La palette les filtre selon l’ensemble des capacités disponibles. Un modèle ne peut faire référence qu’à des types enregistrés, mais l’installer ne contourne jamais l’accès ni l’authentification du tenant.
+Certains types — modèle BuilderForce, MCP, Agent, LLM, Voix et Vidéo — déclarent des capacités de la plateforme. La palette les filtre selon l’ensemble des capacités disponibles. Un modèle ne peut faire référence qu’à des types enregistrés, mais l’installer ne contourne jamais l’accès ni l’authentification du tenant.
 
 ## Un seul contrat indépendant du transport couvre toutes les surfaces
 

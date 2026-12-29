@@ -31,7 +31,7 @@ export function useComposerControls({
   const autoModeControl = useMemo(() => ({ enabled: autoApprove, onChange: setAutoApproveMode }), [autoApprove, setAutoApproveMode]);
   const onNewChat = useCallback(() => openChat(null), [openChat]);
   const menuActions = useMemo(() => [
-    { id: 'copy-chat-diagnostics', label: t('app.copyChat', 'Copy chat diagnostics (plan + usage + identity + Evermind state + transcript)'), disabled: !canCopy, onChoose: copyTranscript },
+    { id: 'copy-chat-diagnostics', label: t('app.copyChat', 'Copy chat diagnostics (plan + usage + identity + BuilderForce model state + transcript)'), disabled: !canCopy, onChoose: copyTranscript },
     { id: 'connection-diagnostics', label: t('app.diagnostics', 'Run connection diagnostics'), onChoose: () => post('diagnose') },
   ], [t, canCopy, copyTranscript]);
   const historyControl = useMemo(() => ({ open: historyOpen, onToggle: toggleHistory, controls: historyId }), [historyOpen, toggleHistory, historyId]);

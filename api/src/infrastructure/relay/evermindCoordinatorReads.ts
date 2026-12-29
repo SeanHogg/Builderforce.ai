@@ -173,7 +173,7 @@ export async function handleRecall(host: CoordinatorHost, request: Request): Pro
  */
 export async function handleReindex(host: CoordinatorHost, request: Request): Promise<Response> {
   const meta = await host.state.storage.get<CoordMeta>(META_KEY);
-  if (!meta) return jsonResponse({ ok: false, error: 'this Evermind has no coordinator state yet' }, 409);
+  if (!meta) return jsonResponse({ ok: false, error: 'this model has no coordinator state yet' }, 409);
 
   // ONE batch per call. Each memory costs a forward pass, so re-embedding a long
   // history in a single request would exceed the Worker CPU budget and 5xx with

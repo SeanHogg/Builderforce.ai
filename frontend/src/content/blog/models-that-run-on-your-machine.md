@@ -39,7 +39,7 @@ Open the `/` menu in the composer, go to **Model** and choose **On this device**
 
 Two engines sit behind that list.
 
-- **1-bit Bonsai 8B, 4B and 1.7B** from PrismML, Apache-2.0, at roughly 1.16 GB, 0.57 GB and 0.25 GB. They run on Builderforce's own engine, the same one [Synapse runs on the desktop](/blog/synapse-runs-models-itself), compiled for the browser. All three call tools, so they can do agent work, not just chat.
+- **1-bit Bonsai 8B, 4B and 1.7B** from PrismML, Apache-2.0, at roughly 1.16 GB, 0.57 GB and 0.25 GB. They run on Builderforce's own engine, the same one [BuilderForce Desktop runs on the desktop](/blog/synapse-runs-models-itself), compiled for the browser. All three call tools, so they can do agent work, not just chat.
 - **WebLLM models**: Qwen3 1.7B and 4B, Llama 3.2 3B, and Hermes 3 8B, which also calls tools.
 
 The picker is the same everywhere you work with Builderforce: the VS Code extension, [Rovr](/blog/rovr-your-assistant-in-the-browser) in Chrome, and builderforce.ai. Before it offers a model, it checks your device. A model too large for your GPU's memory, or one that needs a GPU feature yours does not have, is not hidden; it says why it will not run.
@@ -113,4 +113,4 @@ Open the `/` menu, choose **Model**, then **On this device**, and download one.
 
 ---
 
-**Related reading:** [Synapse now runs models itself](/blog/synapse-runs-models-itself) · [Local-first AI with WebGPU in the browser](/blog/local-first-ai-webgpu-in-the-browser) · [Meet Rovr](/blog/rovr-your-assistant-in-the-browser) · [Read, Prove, Build](/blog/read-prove-build-the-inner-loop)
+**Related reading:** [BuilderForce Desktop now runs models itself](/blog/synapse-runs-models-itself) · [Local-first AI with WebGPU in the browser](/blog/local-first-ai-webgpu-in-the-browser) · [Meet Rovr](/blog/rovr-your-assistant-in-the-browser) · [Read, Prove, Build](/blog/read-prove-build-the-inner-loop)

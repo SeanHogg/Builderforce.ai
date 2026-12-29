@@ -23,7 +23,7 @@ Demandez une modification sur un build et le Brain peut lancer de vraies command
 }
 ```
 
-Tout s’exécute dans votre navigateur. Builderforce a son propre environnement d’exécution dans le navigateur, [BuilderForce WebContainers](/blog/builderforce-webcontainers-open-source), qui fait déjà tourner l’aperçu en direct. Les commandes du Brain s’exécutent dans ce même environnement, sur les mêmes fichiers, dans le même onglet. Rien n’est envoyé à un serveur de build et aucune machine n’est à provisionner. Les fichiers qu’une commande modifie, comme un `package.json` mis à jour ou un fichier source généré, sont enregistrés dans votre projet ; les paquets installés et les sorties de build restent à leur place, hors de votre code source.
+Tout s’exécute dans votre navigateur. Builderforce a son propre environnement d’exécution dans le navigateur, [BuilderForce Runtime](/blog/builderforce-webcontainers-open-source), qui fait déjà tourner l’aperçu en direct. Les commandes du Brain s’exécutent dans ce même environnement, sur les mêmes fichiers, dans le même onglet. Rien n’est envoyé à un serveur de build et aucune machine n’est à provisionner. Les fichiers qu’une commande modifie, comme un `package.json` mis à jour ou un fichier source généré, sont enregistrés dans votre projet ; les paquets installés et les sorties de build restent à leur place, hors de votre code source.
 
 Comme tout tourne dans votre propre navigateur, cela fonctionne avant même que vous ayez un compte. Lancez un tableau invité, demandez une app, et le Brain y prouve aussi son travail.
 
@@ -83,4 +83,4 @@ Ouvrez un tableau, décrivez l’app que vous voulez, et regardez le Brain prouv
 
 ---
 
-**À lire aussi :** [Exécutez l’app que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers est open source](/blog/builderforce-webcontainers-open-source) · [Voici Rovr](/blog/rovr-your-assistant-in-the-browser) · [Lire, Prouver, Construire](/blog/read-prove-build-the-inner-loop)
+**À lire aussi :** [Exécutez l’app que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime est open source](/blog/builderforce-webcontainers-open-source) · [Voici Rovr](/blog/rovr-your-assistant-in-the-browser) · [Lire, Prouver, Construire](/blog/read-prove-build-the-inner-loop)

@@ -142,8 +142,8 @@ describe("catalog discovery", () => {
       : url.endsWith("/api/ps") ? { models: [{ name: "Qwen", device: "CPU" }] }
       : { data: [{ id: "Qwen" }, { id: "Bonsai" }] }));
     expect(localModelOptions(models).map(m => [m.id, m.runtime])).toEqual([
-      ["local/bfi-serve/Qwen", "BFI Server (Synapse) · 2026.12.26 · CPU"],
-      ["local/bfi-serve/Bonsai", "BFI Server (Synapse) · 2026.12.26"],
+      ["local/bfi-serve/Qwen", "BFI Server (BuilderForce Desktop) · 2026.12.26 · CPU"],
+      ["local/bfi-serve/Bonsai", "BFI Server (BuilderForce Desktop) · 2026.12.26"],
     ]);
   });
 
@@ -184,7 +184,7 @@ describe("rows for the shared model-list builder", () => {
     ).toEqual([
       { id: "local/freetoken/gpt-oss-20b", label: "gpt-oss-20b", runtime: "FreeToken" },
       { id: "local/ollama/qwen3:8b", label: "qwen3:8b", runtime: "Ollama" },
-      { id: "local/bfi-serve/llama-3.1-8b", label: "llama-3.1-8b", runtime: "BFI Server (Synapse)" },
+      { id: "local/bfi-serve/llama-3.1-8b", label: "llama-3.1-8b", runtime: "BFI Server (BuilderForce Desktop)" },
     ]);
   });
 

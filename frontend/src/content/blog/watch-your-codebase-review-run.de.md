@@ -76,4 +76,4 @@ Das ist **Run**, mit einem Fuß in **Measure**. Ein Review ist die Codebasis bei
 
 ---
 
-**Weiterlesen:** [Die App ausführen, die Ihr Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [Ihr privates Evermind auf Ihrem Rechner](/blog/your-private-evermind-on-your-machine)
+**Weiterlesen:** [Die App ausführen, die Ihr Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [Ihr privates Modell auf Ihrem Rechner](/blog/your-private-evermind-on-your-machine)

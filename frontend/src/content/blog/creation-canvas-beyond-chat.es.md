@@ -18,13 +18,13 @@ Esa distinción importa. La creatividad empieza con la intención. La estructura
 
 ## Todo se convierte en un objeto vivo
 
-En el lienzo, un workflow no es una captura de pantalla de un workflow. Es el workflow guardado, con sus controles de ejecución y su configuración canónica. Un objeto Sitio web es un prototipo WYSIWYG vivo. Un Dataset puede perfilar datos importados y alimentar un Gráfico o un Panel. Un Agente abre la misma configuración que se usa en el registro de la plantilla de trabajo. Un objeto Evermind puede expandirse en el pipeline de datos, enseñanza, ajuste, evaluación y empaquetado de un modelo.
+En el lienzo, un workflow no es una captura de pantalla de un workflow. Es el workflow guardado, con sus controles de ejecución y su configuración canónica. Un objeto Sitio web es un prototipo WYSIWYG vivo. Un Dataset puede perfilar datos importados y alimentar un Gráfico o un Panel. Un Agente abre la misma configuración que se usa en el registro de la plantilla de trabajo. Un objeto de modelo BuilderForce puede expandirse en el pipeline de datos, enseñanza, ajuste, evaluación y empaquetado de un modelo.
 
 Otros objetos son Chat, Proyecto, Tarea, Hoja de ruta, Diapositivas, Voz, Código, Vista previa del navegador, Miembro del personal, Informe, Nota, Dibujo y Marco reutilizable.
 
 Las conexiones tienen significado. Un objeto puede suministrar datos a otro, controlarlo, citarlo como evidencia, presentarlo o recibir su salida entregada. La mera proximidad espacial nunca implica ejecución.
 
-![Anatomía de una Sesión de Creación: un Dataset con permisos y un contexto de Proyecto opcional suministran objetos vivos de Workflow, prototipo de sitio web, Evermind y Agente; el razonamiento acotado de Brain produce un conjunto de cambios revisable que se convierte en una Tarea gobernada y devuelve estado y salida a la sesión](/blog/creation-canvas-session-anatomy.svg)
+![Anatomía de una Sesión de Creación: un Dataset con permisos y un contexto de Proyecto opcional suministran objetos vivos de Workflow, prototipo de sitio web, modelo BuilderForce y Agente; el razonamiento acotado de Brain produce un conjunto de cambios revisable que se convierte en una Tarea gobernada y devuelve estado y salida a la sesión](/blog/creation-canvas-session-anatomy.svg)
 
 ## Brain puede razonar sobre todo el trabajo
 

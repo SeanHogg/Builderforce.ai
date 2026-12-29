@@ -121,7 +121,7 @@ export async function resolveEffectiveModelChoice(secrets: vscode.SecretStorage,
   if (explicit) return explicit;
   const project = getSelectedProject();
   if (project) {
-    const head = await readOrDegrade("project Evermind head", () => getProjectEvermindHead(secrets, project.id), START_READ_BUDGET_MS, undefined, "the configured model stands");
+    const head = await readOrDegrade("project model head", () => getProjectEvermindHead(secrets, project.id), START_READ_BUDGET_MS, undefined, "the configured model stands");
     // Every editor turn is a CODING turn, so the project's Evermind is the default only
     // while it clears the coding-quality gate (≥90% of the frontier baseline on the
     // coding eval, for the current head). The gateway enforces the same gate when it

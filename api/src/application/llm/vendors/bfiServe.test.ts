@@ -35,7 +35,7 @@ describe('bfiServeModule — Synapse as a self-hosted BYO vendor', () => {
     expect(bfiServeModule.requiresLocalEgress).toBe(true);
     expect(bfiServeModule.runsOnDevice).toBe(true);
     expect(typeof bfiServeModule.callStream).toBe('function');
-    expect(bfiServeModule.catalog).toEqual([{ id: 'default', label: 'Configured model (self-hosted Synapse)', brand: 'Synapse', tier: 'FREE' }]);
+    expect(bfiServeModule.catalog).toEqual([{ id: 'default', label: 'Configured model (self-hosted BuilderForce Desktop)', brand: 'BuilderForce Desktop', tier: 'FREE' }]);
     expect(freetokenModule.catalog[0]!.label).toBe('Configured model (self-hosted FreeToken)');
   });
 

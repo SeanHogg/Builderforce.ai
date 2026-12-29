@@ -47,7 +47,7 @@ const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
 
 function runnerMessages(): RunnerMessages {
   return {
-    orphaned: vscode.l10n.t("Synapse closed during the run"),
+    orphaned: vscode.l10n.t("BuilderForce Desktop closed during the run"),
     unsupported: vscode.l10n.t("Not available on this system"),
     busy: vscode.l10n.t("A procedure is already running."),
     lockedElsewhere: vscode.l10n.t("Another BuilderForce window is already running a procedure."),

@@ -115,7 +115,7 @@ export async function seedProjectEvermindFromPublished(
   // Resolve the published model → its immutable R2 ref (tenant-scoped, so no IDOR).
   const tm = await resolveTenantModel(env, db, tenantId, `${TENANT_MODEL_REF_PREFIX}${clean}`);
   if (!tm || !isEvermindModelId(tm.baseModel)) {
-    throw new SeedFromPublishedError('not_published', 'no published Evermind model with that slug');
+    throw new SeedFromPublishedError('not_published', 'no published BuilderForce model with that slug');
   }
   const ref = tm.baseModel.slice('evermind/'.length);
 

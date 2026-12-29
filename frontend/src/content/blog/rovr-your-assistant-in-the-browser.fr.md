@@ -33,7 +33,7 @@ Trois choses le distinguent d'une fenêtre de chat qui se trouverait simplement 
 
 ## Privé par défaut, en ligne quand cela aide
 
-Rovr fait d'abord tourner son modèle sur votre propre ordinateur. Si Synapse, Ollama ou FreeToken est lancé, c'est là que vont vos demandes : aucun compte nécessaire, aucun compteur, rien ne quitte votre machine. Quand une étape demande plus que ce que votre modèle local peut faire — une longue tâche avec beaucoup d'outils, par exemple —, Rovr confie cette étape aux modèles cloud de Builderforce, de façon invisible, avant que vous ayez vu un seul mot de la réponse.
+Rovr fait d'abord tourner son modèle sur votre propre ordinateur. Si BuilderForce Desktop, Ollama ou FreeToken est lancé, c'est là que vont vos demandes : aucun compte nécessaire, aucun compteur, rien ne quitte votre machine. Quand une étape demande plus que ce que votre modèle local peut faire — une longue tâche avec beaucoup d'outils, par exemple —, Rovr confie cette étape aux modèles cloud de Builderforce, de façon invisible, avant que vous ayez vu un seul mot de la réponse.
 
 ```bf-figure
 {

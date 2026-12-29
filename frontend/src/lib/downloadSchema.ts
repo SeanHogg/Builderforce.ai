@@ -20,7 +20,7 @@ export function downloadPageSchema(t: CopyReader) {
       organization,
       {
         '@type': 'SoftwareApplication',
-        name: 'Synapse',
+        name: 'BuilderForce Desktop',
         description: t('download.seo.description'),
         url,
         downloadUrl: url,

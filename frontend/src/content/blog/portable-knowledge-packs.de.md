@@ -13,7 +13,7 @@ Die Einheit ist das portable Wissenspaket – eine `.bfpack`-Datei auf der Festp
   "steps": [
     { "label": "Einen Ordner prüfen", "note": "Das Review baut einen Graphen aus Systemen, Fakten und Beziehungen auf und hält die Abwägungen fest.", "hue": "make" },
     { "label": "Das Paket erstellen", "note": "Ein Befehl macht aus dem geprüften Graphen ein portables .bfpack, inklusive Herkunftsnachweis.", "hue": "run" },
-    { "label": "Jeder Agent ruft ab", "note": "Die eine Nahtstelle PackRegistry → Abruf bedient Chat, Synapse, Web und den Evermind-Turn im Canvas.", "hue": "measure" }
+    { "label": "Jeder Agent ruft ab", "note": "Die eine Nahtstelle PackRegistry → Abruf bedient Chat, BuilderForce Desktop, Web und den Beitrag des BuilderForce-Modells im Canvas.", "hue": "measure" }
   ],
   "caption": "Ein Review, ein Paket, jeder Nutzer – kein zweiter Abrufpfad."
 }
@@ -21,9 +21,9 @@ Die Einheit ist das portable Wissenspaket – eine `.bfpack`-Datei auf der Festp
 
 ## Eine Nahtstelle, jeder Nutzer
 
-Es gibt genau einen Weg, aus einem Paket abzurufen: die Nahtstelle `PackRegistry` → `PackRetrievalPort`. VS-Code-Chat, das Kontextpaket, Synapse, `knowledge.ask` im Web und der Evermind-Turn im Canvas laufen alle darüber. Ein neuer Nutzer fügt eine Registry-Implementierung hinzu – nie eine zweite Zusammenführung oder einen zweiten Abrufpfad –, sodass die Frage „Welches Wissen hat das Modell gesehen?“ immer genau eine Antwort hat.
+Es gibt genau einen Weg, aus einem Paket abzurufen: die Nahtstelle `PackRegistry` → `PackRetrievalPort`. VS-Code-Chat, das Kontextpaket, BuilderForce Desktop, `knowledge.ask` im Web und der Beitrag des BuilderForce-Modells im Canvas laufen alle darüber. Ein neuer Nutzer fügt eine Registry-Implementierung hinzu – nie eine zweite Zusammenführung oder einen zweiten Abrufpfad –, sodass die Frage „Welches Wissen hat das Modell gesehen?“ immer genau eine Antwort hat.
 
-Laden Sie ein Paket in ein Projekt hoch, wird es dort zu einer Wissenswurzel: Seine Fakten kommen zu denen des Projekts hinzu und speisen dessen Evermind, und wenn Sie es entfernen, verschwindet nur, was es mitgebracht hat.
+Laden Sie ein Paket in ein Projekt hoch, wird es dort zu einer Wissenswurzel: Seine Fakten kommen zu denen des Projekts hinzu und speisen dessen Modell, und wenn Sie es entfernen, verschwindet nur, was es mitgebracht hat.
 
 ## Warum das wichtig ist
 
@@ -37,4 +37,4 @@ Das ist **Make**, das sich zu **Measure** aufzinst: Das Review ist die Investiti
 
 ## Was Sie heute damit tun können
 
-Prüfen Sie einen Ordner, erstellen Sie ein Paket und sehen Sie zu, wie dasselbe geprüfte Wissen in Chat, Synapse und Canvas antwortet. Laden Sie ein Paket in ein Projekt hoch und sehen Sie, wie seine Fakten in das Evermind des Projekts einfließen.
+Prüfen Sie einen Ordner, erstellen Sie ein Paket und sehen Sie zu, wie dasselbe geprüfte Wissen in Chat, BuilderForce Desktop und Canvas antwortet. Laden Sie ein Paket in ein Projekt hoch und sehen Sie, wie seine Fakten in das Modell des Projekts einfließen.

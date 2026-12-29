@@ -4,7 +4,7 @@ Vous appuyez sur Run. Le cadre d'aperçu reste blanc. Ou bien il se remplit, mai
 
 Jusqu'ici, le runtime dans le navigateur ne vous donnait presque aucun indice. L'aperçu s'exécute sous une politique de sécurité stricte : une carte qui charge ses tuiles depuis un serveur tiers, ou une police depuis un CDN, est bloquée, et la page a simplement l'air cassée. Un premier chargement lent ressemblait à un chargement rapide resté bloqué. Et si votre API était en Laravel, `php artisan serve` échouait avant d'avoir servi une seule requête.
 
-BuilderForce WebContainers 2026.11.9 comble ces manques. **Un aperçu vide ou lent arrive désormais avec une raison, et une API Laravel démarre maintenant dans l'onglet.**
+BuilderForce Runtime 2026.11.9 comble ces manques. **Un aperçu vide ou lent arrive désormais avec une raison, et une API Laravel démarre maintenant dans l'onglet.**
 
 ## Un seul appel qui dit où le temps est passé
 
@@ -140,6 +140,6 @@ Une preuve n'aide que si sa réponse est claire. Lancez un smoke test ou une pre
 
 ---
 
-**À lire aussi :** [BuilderForce WebContainers est open source](/blog/builderforce-webcontainers-open-source) · [Votre app full-stack s'exécute maintenant dans l'onglet de navigateur où vous l'avez créée](/blog/your-full-stack-app-now-runs-in-your-browser-tab) · [Read, Prove, Build : la boucle interne](/blog/read-prove-build-the-inner-loop)
+**À lire aussi :** [BuilderForce Runtime est open source](/blog/builderforce-webcontainers-open-source) · [Votre app full-stack s'exécute maintenant dans l'onglet de navigateur où vous l'avez créée](/blog/your-full-stack-app-now-runs-in-your-browser-tab) · [Read, Prove, Build : la boucle interne](/blog/read-prove-build-the-inner-loop)
 
 [Lisez le runtime sur GitHub](https://github.com/SeanHogg/builderforce-webcontainers), ou [ouvrez un canvas](/create), décrivez une app avec une API Laravel et appuyez sur Run.

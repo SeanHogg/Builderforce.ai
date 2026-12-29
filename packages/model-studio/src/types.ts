@@ -25,9 +25,9 @@ export interface ModelOption {
 }
 
 export const SUPPORTED_MODELS: ModelOption[] = [
-  { id: 'evermind-browser-500k', name: 'Evermind Browser Small', parameters: '~500K', task: 'Private browser adaptation', webgpu: false, maxParams: 500e3, modelConfig: { dModel: 96, numLayers: 2, hiddenDim: 192 } },
-  { id: 'evermind-browser-2m', name: 'Evermind Browser Medium', parameters: '~2M', task: 'Browser LoRA experiments', webgpu: false, maxParams: 2e6, modelConfig: { dModel: 160, numLayers: 3, hiddenDim: 320 } },
-  { id: 'evermind-browser-8m', name: 'Evermind Browser Large', parameters: '~8M', task: 'Higher-capacity browser LoRA', webgpu: false, maxParams: 8e6, modelConfig: { dModel: 256, numLayers: 4, hiddenDim: 512 } },
+  { id: 'evermind-browser-500k', name: 'BuilderForce Browser Small', parameters: '~500K', task: 'Private browser adaptation', webgpu: false, maxParams: 500e3, modelConfig: { dModel: 96, numLayers: 2, hiddenDim: 192 } },
+  { id: 'evermind-browser-2m', name: 'BuilderForce Browser Medium', parameters: '~2M', task: 'Browser LoRA experiments', webgpu: false, maxParams: 2e6, modelConfig: { dModel: 160, numLayers: 3, hiddenDim: 320 } },
+  { id: 'evermind-browser-8m', name: 'BuilderForce Browser Large', parameters: '~8M', task: 'Higher-capacity browser LoRA', webgpu: false, maxParams: 8e6, modelConfig: { dModel: 256, numLayers: 4, hiddenDim: 512 } },
 ];
 
 export interface TrainingConfig {

@@ -22,7 +22,7 @@ function head(over: Partial<EvermindConsoleData> = {}): EvermindConsoleData {
 describe('buildEvermindDiagnostics', () => {
   it('reports the head state an operator would otherwise have to screenshot', () => {
     const report = buildEvermindDiagnostics({ data: head(), host: 'web', projectName: 'EverMind', now: NOW });
-    expect(report).toContain('# Evermind diagnostics — EverMind');
+    expect(report).toContain('# Project model diagnostics — EverMind');
     expect(report).toContain('2026-07-26T12:00:00.000Z');
     expect(report).toContain('- Version: v1140');
     expect(report).toContain('- Learning: connected');

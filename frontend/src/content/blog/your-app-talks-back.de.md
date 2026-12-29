@@ -81,6 +81,6 @@ Jede der Lücken oben war eine Stelle, an der dieser Weg abbrach. Entweder tat d
 
 ---
 
-**Weiterlesen:** [Die App ausführen, die Ihr Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [BuilderForce WebContainers ist Open Source](/blog/builderforce-webcontainers-open-source)
+**Weiterlesen:** [Die App ausführen, die Ihr Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [BuilderForce Runtime ist Open Source](/blog/builderforce-webcontainers-open-source)
 
 [Öffnen Sie einen Canvas](/create) und bauen Sie etwas, das verbunden bleiben muss.

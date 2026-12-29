@@ -66,7 +66,7 @@ BuilderForce VSIX harness — validate the extension's chat without packaging it
 
   pnpm probe "<prompt>"                 run the prompt against the REAL gateway
     --chat <id>        continue an existing chat instead of creating one
-    --project <id>     attach to a project (enables Evermind recall + backstops)
+    --project <id>     attach to a project (enables BuilderForce Memory recall + backstops)
     --model <id>       pin a model (default: gateway auto-select, as shipped)
     --root <dir>       workspace the local file tools act on (default: cwd)
     --local-tools      skip the gateway MCP catalog

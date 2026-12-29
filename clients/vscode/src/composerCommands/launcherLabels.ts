@@ -100,7 +100,7 @@ export function launcherPageLabels(): LauncherLabels {
     runningSetup: template("Running setup step {step} of {total}…", "step", "total"),
     setupFailed: template("Setup stopped the launch: \"{command}\" failed. {reason}", "command", "reason"),
     staticSiteShown: t("No builderforce.json: showing the project as a static site."),
-    runtimeVersion: template("WebContainers {version}", "version"),
+    runtimeVersion: template("BuilderForce Runtime {version}", "version"),
     previewHealth: template("{service} · health ({path})", "service", "path"),
     previewWaitingStarting: template("{service} is starting…", "service"),
     previewWaitingRestarting: template("{service} is restarting…", "service"),

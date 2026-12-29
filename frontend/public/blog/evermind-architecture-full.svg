@@ -10,7 +10,7 @@
   <rect x="0" y="0" width="900" height="560" fill="#ffffff"/>
 
   <!-- title -->
-  <text x="450" y="30" font-size="20" text-anchor="middle" font-weight="bold">Evermind: A Three-Layer Self-Updating Cognitive Architecture</text>
+  <text x="450" y="30" font-size="20" text-anchor="middle" font-weight="bold">BuilderForce Models: A Three-Layer Self-Updating Cognitive Architecture</text>
 
   <!-- Client / request -->
   <rect x="40" y="70" width="150" height="58" rx="6" fill="#eef2f7" stroke="#222"/>
@@ -35,7 +35,7 @@
 
   <!-- Evermind brain box -->
   <rect x="60" y="175" width="800" height="330" rx="10" fill="none" stroke="#222" stroke-width="1.4"/>
-  <text x="80" y="198" font-size="13" font-weight="bold" fill="#444">Evermind  (on-device, WebGPU / WGSL · zero runtime deps)</text>
+  <text x="80" y="198" font-size="13" font-weight="bold" fill="#444">BuilderForce Models  (on-device, WebGPU / WGSL · zero runtime deps)</text>
 
   <!-- Cortex -->
   <rect x="90" y="220" width="330" height="160" rx="8" fill="#e8f0fb" stroke="#1f4e79" stroke-width="1.5"/>

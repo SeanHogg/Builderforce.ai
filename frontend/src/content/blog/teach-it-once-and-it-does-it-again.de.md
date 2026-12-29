@@ -8,17 +8,17 @@ Das ist die Lücke: **Arbeit, die in Desktop-Programmen steckt, ließ sich nicht
 
 ## Einmal zeigen
 
-Schalten Sie in Synapse die selbstständigen Agenten ein – bis dahin sind sie aus – und wählen Sie ein Programm. Synapse startet es und beobachtet nur dieses Programm, während Sie die Aufgabe einmal erledigen, so wie immer.
+Schalten Sie in BuilderForce Desktop die selbstständigen Agenten ein – bis dahin sind sie aus – und wählen Sie ein Programm. BuilderForce Desktop startet es und beobachtet nur dieses Programm, während Sie die Aufgabe einmal erledigen, so wie immer.
 
 ```bf-figure
 {
   "kind": "flow",
   "title": "Von einer Vorführung zur Fähigkeit",
   "steps": [
-    { "label": "Aufzeichnen", "note": "Synapse startet das Programm und zeichnet die Bedienelemente und Werte auf, die Sie nutzen – kein Tastenprotokoll. Passwortfelder werden nie erfasst.", "hue": "idea" },
+    { "label": "Aufzeichnen", "note": "BuilderForce Desktop startet das Programm und zeichnet die Bedienelemente und Werte auf, die Sie nutzen – kein Tastenprotokoll. Passwortfelder werden nie erfasst.", "hue": "idea" },
     { "label": "Prüfen", "note": "Jeder Schritt mit Screenshot. Überflüssige Klicks entfernen, wählen, welche Werte jedes Mal erfragt werden und wo zuerst gefragt werden muss.", "hue": "idea" },
     { "label": "Train Once", "note": "Die Vorführung wird zur Fähigkeit: Eingaben werden benannte Werte, Geheimnisse Tresoreinträge, Senden und Löschen Freigabeschritte.", "hue": "make", "tag": "eine Vorführung" },
-    { "label": "Ausführen", "note": "Auf Anfrage mit neuen Werten oder als Routine, während Synapse im Infobereich läuft. Mit Esc übernehmen Sie jederzeit die Maus.", "hue": "run" }
+    { "label": "Ausführen", "note": "Auf Anfrage mit neuen Werten oder als Routine, während BuilderForce Desktop im Infobereich läuft. Mit Esc übernehmen Sie jederzeit die Maus.", "hue": "run" }
   ],
   "caption": "Nichts wird zur Fähigkeit, bevor Sie es geprüft haben. Aufgezeichnet wird ein Programm und nur während der Aufzeichnung."
 }
@@ -33,7 +33,7 @@ Eine Fähigkeit, die **Senden**, **Bezahlen**, **Löschen** oder **Absenden** an
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Synapse — Ausführungen",
+  "frame": "BuilderForce Desktop — Ausführungen",
   "ratio": 1.5,
   "regions": [
     { "label": "„Monatsrechnung“ braucht Ihre Freigabe", "note": "Der nächste Schritt lässt sich nicht rückgängig machen: „Rechnung senden“ in „Rechnungen“ anklicken", "x": 20, "y": 14, "w": 60, "h": 34, "hue": "accent" },
@@ -45,9 +45,9 @@ Eine Fähigkeit, die **Senden**, **Bezahlen**, **Löschen** oder **Absenden** an
 
 Jede Ausführung behält ihr Protokoll – jeden Schritt, wie er erledigt wurde, was Sie entschieden haben –, sodass „Hat die Routine es wirklich abgelegt?“ eine lesbare Antwort hat.
 
-## Ihr Evermind lernt den Ablauf
+## Ihr Modell lernt den Ablauf
 
-Das tut kein anderes Werkzeug. Jede gespeicherte Fähigkeit wird auch als der Ablauf aufgeschrieben, den ein Mensch notieren würde – die Aufgabe, dann nummerierte Schritte, Werte als Platzhalter –, und Ihr **privater Evermind** lernt daraus, einmal, auf Ihrem Rechner.
+Das tut kein anderes Werkzeug. Jede gespeicherte Fähigkeit wird auch als der Ablauf aufgeschrieben, den ein Mensch notieren würde – die Aufgabe, dann nummerierte Schritte, Werte als Platzhalter –, und Ihr **privates Modell** lernt daraus, einmal, auf Ihrem Rechner.
 
 ```bf-figure
 {
@@ -55,9 +55,9 @@ Das tut kein anderes Werkzeug. Jede gespeicherte Fähigkeit wird auch als der Ab
   "title": "Was mit dem Beigebrachten passiert",
   "columns": [
     { "title": "Automatisierungswerkzeuge", "hue": "muted", "items": ["Ein Skript, das Klicks abspielt", "Weiß nichts über das Warum", "Liegt in den Einstellungen einer App", "Weg, sobald Sie das Werkzeug wechseln"] },
-    { "title": "Synapse", "hue": "make", "items": ["Eine Fähigkeit, die nach neuen Werten fragt", "Ein Ablauf, den Ihr eigenes Modell gelernt hat", "Bei Ihren Erinnerungen gespeichert, geteilt von jedem verbundenen KI-Werkzeug", "Einzelnes oder alles jederzeit vergessen"] }
+    { "title": "BuilderForce Desktop", "hue": "make", "items": ["Eine Fähigkeit, die nach neuen Werten fragt", "Ein Ablauf, den Ihr eigenes Modell gelernt hat", "Bei Ihren Erinnerungen gespeichert, geteilt von jedem verbundenen KI-Werkzeug", "Einzelnes oder alles jederzeit vergessen"] }
   ],
-  "caption": "Vorführungen, Fähigkeiten, Ausführungen und Fakten liegen im selben lokalen Evermind-Speicher, den Ihre Coding-Agenten schon nutzen. Geheimnisse bleiben in der Windows-Anmeldeinformationsverwaltung."
+  "caption": "Vorführungen, Fähigkeiten, Ausführungen und Fakten liegen im selben lokalen BuilderForce Memory-Speicher, den Ihre Coding-Agenten schon nutzen. Geheimnisse bleiben in der Windows-Anmeldeinformationsverwaltung."
 }
 ```
 
@@ -74,11 +74,11 @@ In der Schleife ist das Prüfen der Schritt **Beweisen**: Vor dem teuren Akt –
 ## Was Sie heute damit tun können
 
 - **Eine wiederkehrende Aufgabe in einem beliebigen Windows-Programm beibringen**, indem Sie sie einmal erledigen, und sie mit neuen Werten erneut ausführen.
-- **Sie als Routine einplanen** – alle paar Minuten oder jeden Tag um neun – und Synapse sie aus dem Infobereich erledigen lassen.
+- **Sie als Routine einplanen** – alle paar Minuten oder jeden Tag um neun – und BuilderForce Desktop sie aus dem Infobereich erledigen lassen.
 - **Die unumkehrbaren Schritte bei sich behalten**: Senden, Zahlungen und Löschen warten auf Ihre Freigabe.
 - **Ihrem eigenen Modell die gezeigten Abläufe beibringen**, auf Ihrem Rechner, und alles davon vergessen, wann immer Sie wollen.
 
-Aufzeichnen und Wiedergeben funktionieren zuerst unter Windows; macOS und Linux folgen. [Synapse herunterladen](https://github.com/SeanHogg/builderforce-inference/releases/latest) und die selbstständigen Agenten auf der Seite „Beibringen“ einschalten.
+Aufzeichnen und Wiedergeben funktionieren zuerst unter Windows; macOS und Linux folgen. [BuilderForce Desktop herunterladen](https://github.com/SeanHogg/builderforce-inference/releases/latest) und die selbstständigen Agenten auf der Seite „Beibringen“ einschalten.
 
 ---
 

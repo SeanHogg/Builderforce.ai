@@ -257,14 +257,14 @@ export function formatEvermindLearnStep(outcome: EvermindLearnOutcome | null | u
     return parts.length > 0 ? `🧠 ${parts.join('; ')}.` : null;
   }
 
-  if (outcome.learned) return `🧠 Contributed this turn to the project Evermind (v${outcome.version}).`;
+  if (outcome.learned) return `🧠 Contributed this turn to the project model (v${outcome.version}).`;
   switch (outcome.reason) {
     case 'not-attached':
-      return "🧠 Not learned this turn — this chat isn't attached to a project, so it can't train a project Evermind.";
+      return "🧠 Not learned this turn — this chat isn't attached to a project, so it can't train a project model.";
     case 'not-seeded':
-      return "🧠 Not learned this turn — this project's Evermind isn't set up yet.";
+      return "🧠 Not learned this turn — this project's model isn't set up yet.";
     case 'frozen':
-      return "🧠 Not learned this turn — this project's Evermind is frozen (read-only).";
+      return "🧠 Not learned this turn — this project's model is frozen (read-only).";
     default:
       return null; // `too-short` (or unknown): a one-line turn isn't a teaching signal.
   }

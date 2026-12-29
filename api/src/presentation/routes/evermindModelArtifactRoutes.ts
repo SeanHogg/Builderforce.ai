@@ -25,7 +25,7 @@ const SOURCE = 'presentation/routes/evermindModelArtifactRoutes.ts';
 const BenchmarkBody = z.object({ corpus: z.unknown().optional(), topK: z.unknown().optional() });
 
 /** The 404 every `:slug` read answers when no published Evermind model has that slug. */
-export const noPublishedEvermind = (c: Context<HonoEnv>) => c.json({ error: 'No published Evermind model with that slug' }, 404);
+export const noPublishedEvermind = (c: Context<HonoEnv>) => c.json({ error: 'No published BuilderForce model with that slug' }, 404);
 
 /** Mount the benchmark and export reads on the Studio models router (its auth middleware already applies). */
 export function registerEvermindArtifactRoutes(router: Hono<HonoEnv>, db: Db): void {
@@ -58,7 +58,7 @@ export function registerEvermindArtifactRoutes(router: Hono<HonoEnv>, db: Db): v
       return c.json(result);
     } catch (err) {
       // Reported with the cause; the caller reads a fixed sentence and the error reference, never the raw text.
-      return statusResponse(c, { error: 'Evermind benchmark failed.' }, 502, { source: SOURCE, operation: 'benchmark', context: { slug } }, err);
+      return statusResponse(c, { error: 'BuilderForce model benchmark failed.' }, 502, { source: SOURCE, operation: 'benchmark', context: { slug } }, err);
     }
   });
 
@@ -118,7 +118,7 @@ export function registerEvermindArtifactRoutes(router: Hono<HonoEnv>, db: Db): v
         cacheControl: 'private, max-age=3600',
       });
     } catch (err) {
-      return statusResponse(c, { error: 'Evermind export failed.' }, 502, { source: SOURCE, operation: 'export', context: { slug, format: formatId } }, err);
+      return statusResponse(c, { error: 'BuilderForce model export failed.' }, 502, { source: SOURCE, operation: 'export', context: { slug, format: formatId } }, err);
     }
   });
 }

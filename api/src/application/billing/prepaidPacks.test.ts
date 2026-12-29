@@ -281,7 +281,7 @@ describe('regression: each product still credits the same amount under the same 
     expect(result).toEqual({ applied: true, credited: 2_000, balance: 2_000 });
     expect(creditRow(db)).toMatchObject({
       denomination: 'ai_credits', amount: '2000', reference: 'spawn:tokens:pi_1',
-      memo: 'Spawn AI credits — $20.00 pack', expiresAt: new Date('2027-12-06T00:00:00Z'),
+      memo: 'Roblox builder AI credits — $20.00 pack', expiresAt: new Date('2027-12-06T00:00:00Z'),
       metadata: { packId: 'spawn-20', paymentRef: 'pi_1', kind: 'pack' },
     });
   });

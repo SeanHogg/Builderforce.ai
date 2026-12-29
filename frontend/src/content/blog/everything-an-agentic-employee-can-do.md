@@ -10,7 +10,7 @@ author: Sean Hogg
 
 On most platforms an "AI agent" is a chat box with some tools bolted on. On BuilderForce an **agentic employee (EMP)** is a member of your workforce — it has an identity, a skill set, a personality, an owner, a place on the board, and a paper trail. This is the full picture of what one can do.
 
-![The lifecycle of an agentic employee: hired from the marketplace, skilled with knowledge and personality, assigned on the same board as people, executing across surfaces, governed by approval gates, and trained into your own Evermind model](/blog/agentic-employee.svg)
+![The lifecycle of an agentic employee: hired from the marketplace, skilled with knowledge and personality, assigned on the same board as people, executing across surfaces, governed by approval gates, and trained into your own BuilderForce model](/blog/agentic-employee.svg)
 
 ## It's hired, not configured
 
@@ -50,7 +50,7 @@ Instrumented EMP execution paths can emit timeline, tool, delivery, and activity
 
 ## It can become *your* model
 
-The ultimate EMP isn't a frozen frontier model — it's one you own. Train a custom model in-browser (WebGPU), benchmark it, and publish it as **Evermind**, a self-updating model governed by write-through cognition. Your specialists stop being prompts wrapped around someone else's model and start being a model that carries your knowledge and updates as you do.
+The ultimate EMP isn't a frozen frontier model — it's one you own. Train a custom model in-browser (WebGPU), benchmark it, and publish it as a **BuilderForce model**, a self-updating model governed by write-through cognition. Your specialists stop being prompts wrapped around someone else's model and start being a model that carries your knowledge and updates as you do.
 
 ## The point
 

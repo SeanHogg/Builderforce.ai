@@ -34,7 +34,7 @@ Une simple boucle ReAct (réfléchir → agir → observer), c'est le minimum. B
 
 ## Couche 3 — Mémoire
 
-La pile de référence fournit généralement une mémoire de travail + épisodique issue d'un framework. Builderforce.ai livre **les quatre** — de travail, épisodique, sémantique, procédurale — et elles sont *natives SSM* : la connaissance est écrite directement dans un modèle (Evermind) par distillation en ligne, au lieu d'être simplement ajoutée à un store, avec en dessous un store de faits persistant d'une session à l'autre.
+La pile de référence fournit généralement une mémoire de travail + épisodique issue d'un framework. Builderforce.ai livre **les quatre** — de travail, épisodique, sémantique, procédurale — et elles sont *natives SSM* : la connaissance est écrite directement dans un modèle BuilderForce par distillation en ligne, au lieu d'être simplement ajoutée à un store, avec en dessous un store de faits persistant d'une session à l'autre.
 
 **Verdict : au-delà.** Une mémoire qui *apprend*, pas seulement une mémoire qui *consigne*.
 
@@ -89,4 +89,4 @@ Comprendre toute la pile ne signifie pas assembler sept fournisseurs en priant p
 
 C'est toute la différence entre une pile qu'on dessine et une pile qu'on livre.
 
-> Envie d'aller plus loin ? Découvrez le modèle [Evermind](/evermind) derrière la couche mémoire, ou [commencez à construire gratuitement](/register).
+> Envie d'aller plus loin ? Découvrez le modèle [BuilderForce Models](/evermind) derrière la couche mémoire, ou [commencez à construire gratuitement](/register).
