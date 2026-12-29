@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { initWorkspaceGit } from "../../test-helpers/workspace.js";
 
 const logWarn = vi.hoisted(() => vi.fn());
 vi.mock("../../logger.js", () => ({ logWarn }));
@@ -33,6 +34,7 @@ describe("matchingFiles", () => {
     await put("src/readme.md");
     await put("z.ts");
     await put("node_modules/pkg/index.ts");
+    await initWorkspaceGit(root);
     await put(".git/hooks/x.ts");
     expect(await matchingFiles(root, ["**/*.ts"])).toEqual(["src/a.ts", "src/b.ts", "src/deep/c.ts", "z.ts"]);
   });

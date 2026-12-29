@@ -14,6 +14,8 @@ const REASON = "This model's type isn't supported by the local engine yet.";
 const h = vi.hoisted(() => ({
   mode: "hybrid" as "hybrid" | "specific" | "local-only",
   probes: [] as unknown[],
+  engine: "auto",
+  ensure: vi.fn(),
   gateway: vi.fn(async (_secrets: unknown, _messages: unknown, _model: string | undefined) => "gateway answer"),
   cloud: vi.fn(async () => ({ content: "auto" })),
 }));
@@ -23,16 +25,20 @@ vi.mock("../gateway/gateway", () => ({
   complete: h.gateway,
   getApiKey: async () => "key",
   getBaseUrl: () => "https://api.example",
-  getLocalModelsConfig: () => ({ enabled: true, localFirst: true, endpoints: {} }),
+  getLocalModelsConfig: () => ({ enabled: true, localFirst: true, endpoints: {}, engine: h.engine }),
 }));
 vi.mock("../auth/localEndpointAuth", () => ({}));
 vi.mock("../auth/gatewayAuth", () => ({ gatewayWorkspaceHeaders: undefined }));
 vi.mock("../auth/providerConnect", () => ({ editorAccounts: () => ({ hybridAccounts: async () => ({ accounts: [] }) }) }));
 vi.mock("../diagnostics/errorReporter", () => ({ logLine: vi.fn() }));
-vi.mock("./localModels", () => ({ probeLocalFirstRuntimes: async () => h.probes, probeOnDeviceRuntimes: async () => h.probes }));
+vi.mock("./localModels", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./localModels")>()),
+  probeLocalFirstRuntimes: async () => h.probes,
+  probeOnDeviceRuntimes: async () => h.probes,
+}));
 vi.mock("./modelState", () => ({}));
 vi.mock("../native/nativeGatewayStream", () => ({ createNativeStream: () => h.cloud }));
-vi.mock("../hostBfi/provision", () => ({ hostModelProvisioner: { ensure: vi.fn(), ensureModel: vi.fn(async () => "no-fit") } }));
+vi.mock("../hostBfi/provision", () => ({ hostModelProvisioner: { ensure: h.ensure, ensureModel: vi.fn(async () => "no-fit") } }));
 vi.mock("../hostBfi/ownModelSpanPoster", () => ({ postOwnModelSpan: vi.fn() }));
 vi.mock("../panels/pageEngineBridge", () => ({ hostPageEngines: { connected: () => true, fetch: () => fetch } }));
 vi.mock("../localFirst/localSuccessStorage", () => ({ localSuccessStore: undefined, localSuccessTuning: undefined, localSuccessFederation: undefined }));
@@ -69,6 +75,8 @@ const thrown = async (work: () => unknown): Promise<unknown> => {
 beforeEach(() => {
   h.mode = "hybrid";
   h.probes = [];
+  h.engine = "auto";
+  h.ensure.mockClear();
   h.gateway.mockClear();
   h.cloud.mockClear();
 });
@@ -88,9 +96,21 @@ describe("a picked model of a family the engine cannot load", () => {
     h.probes = [READY];
     const route = await resolveModelRoute(secrets, { turn: true, choice });
     expect(route.localFirst?.probes).toEqual([READY]);
+    expect(h.ensure).toHaveBeenCalledTimes(1);
     const onFallback = vi.fn();
     routeStream(route, undefined, onFallback);
     expect(onFallback).toHaveBeenCalledExactlyOnceWith({ from: MODEL, reason: REASON });
+  });
+
+  it("regression: a Local only fallback respects the selected engine before provisioning BFI", async () => {
+    h.mode = "local-only";
+    h.engine = READY.runtime;
+    h.probes = [READY];
+    const route = await resolveModelRoute(secrets, { turn: true, choice });
+    expect(route.localFirst?.probes).toEqual([READY]);
+    expect(h.ensure).not.toHaveBeenCalled();
+    expect(h.cloud).not.toHaveBeenCalled();
+    expect(h.gateway).not.toHaveBeenCalled();
   });
 
   it("Hybrid says so and answers with Auto", async () => {

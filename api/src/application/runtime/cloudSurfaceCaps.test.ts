@@ -19,11 +19,29 @@ const names = (tools: ReadonlyArray<{ function?: { name?: string } }>): string[]
 describe('CLOUD_SURFACE_CAPS → durable/Worker toolset', () => {
   it('advertises exactly the provider-backed tools (no shell)', () => {
     expect(names(CLOUD_AGENT_TOOLS)).toEqual([
-      'analyze_cpu_profile', 'analyze_run_delta', 'ask_human', 'claim_resource', 'delete_file', 'edit_file', 'evaluate_improvement', 'finish', 'list_files',
-      'memory_forget', 'memory_recall', 'memory_remember', 'message_agent', 'read_file', 'release_resource',
-      'run_checks', 'scan', 'search_code', 'skill_list', 'skill_propose', 'spawn_agent', 'spawn_agents', 'stop_agent', 'update_prd',
+      'analyze_cpu_profile', 'analyze_run_delta', 'architecture', 'ask_human', 'check_sources', 'claim_resource',
+      'code_shield', 'completion_guard', 'delete_file', 'duplicates', 'edit_file', 'evaluate_improvement',
+      'evidence_gate', 'finish', 'graph', 'list_files', 'memory_forget', 'memory_recall', 'memory_remember',
+      'message_agent', 'read_file', 'release_resource', 'review_gate', 'run_checks', 'run_guards', 'scan',
+      'search_code', 'skill_list', 'skill_propose', 'spawn_agent', 'spawn_agents', 'stop_agent', 'update_prd',
       'wait_agents', 'web_fetch', 'web_search', 'workspace_note', 'workspace_read', 'write_file',
     ]);
+  });
+
+  it('regression: portable workspace checks require repo.read even with a sandbox', () => {
+    const sandbox = new Set(prepSurfaceCaps({}, 1, true));
+    sandbox.delete('repo.read');
+    const withoutRead = names(cloudAgentToolsFor(sandbox));
+    const readOnly = names(cloudAgentToolsFor(new Set(['repo.read'])));
+    expect(withoutRead).toContain('run_command');
+    for (const tool of ['architecture', 'check_sources', 'duplicates', 'graph']) {
+      expect(readOnly).toContain(tool);
+      expect(withoutRead).not.toContain(tool);
+    }
+    const inputOnly = names(cloudAgentToolsFor(new Set()));
+    for (const tool of ['code_shield', 'completion_guard', 'evidence_gate', 'review_gate', 'run_guards']) {
+      expect(inputOnly).toContain(tool);
+    }
   });
 
   it('regression: reading a saved CPU profile requires repo.read and no shell', () => {

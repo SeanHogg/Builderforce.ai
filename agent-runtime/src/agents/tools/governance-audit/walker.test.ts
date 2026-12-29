@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { initWorkspaceGit } from "../../../test-helpers/workspace.js";
 import { createWorkingTreeReader, MAX_SCAN_BYTES, walkWorkingTree } from "./walker.js";
 
 let root: string;
@@ -27,7 +28,7 @@ describe("walkWorkingTree", () => {
     await put(".builderforce/policies/p.yaml", "rules: []");
     await put(".github/workflows/ci.yml", "on: push");
     await put("node_modules/x/index.js", "");
-    await put(".git/HEAD", "ref");
+    await initWorkspaceGit(root);
     await put(".idea/workspace.xml", "");
     await put("dist/out.js", "");
 

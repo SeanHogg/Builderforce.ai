@@ -113,6 +113,12 @@ test('regression: a red kernel suite stops the VSIX publish, as it stops the dep
   }
 });
 
+test('regression: kernel tests install the SDK dependencies of the source-linked workspace MCP server', () => {
+  const block = jobBlock('verify-kernel');
+  const filters = /filters: >-\n((?: {12}[^\n]+\n)+)/.exec(block)?.[1].trim().split(/\s+/);
+  assert.ok(filters?.includes('packages/builderforce-mcp'));
+});
+
 test('regression: the kernel leg typechecks the packages whose tests vitest runs untyped', () => {
   const block = jobBlock('verify-kernel');
   const matrix = /package: \[([^\]]+)\]/.exec(block)?.[1].split(', ');

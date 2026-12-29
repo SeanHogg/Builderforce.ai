@@ -1312,7 +1312,7 @@ jobs:
           filters: >-
             packages/${{ matrix.package }} packages/agent-tools packages/code packages/agent-run
             packages/learned-routing packages/workload packages/pipeline-route packages/local-inference
-            packages/tool-output-policy
+            packages/tool-output-policy packages/builderforce-mcp
 
       - run: pnpm run test
 
