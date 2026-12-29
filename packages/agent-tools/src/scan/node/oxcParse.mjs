@@ -54,9 +54,40 @@ export function parseFailure(file, result, errors) {
     + `${errors.length > 1 ? ` and ${errors.length - 1} more error(s)` : ''}`);
 }
 
+/**
+ * The guard-facing parse function over oxc's `parseSync`.
+ *
+ * @param {(file: string, text: string) => any} parseSync
+ * @returns {(file: string, text: string) => ParsedModule}
+ */
+function parserFrom(parseSync) {
+  return (file, text) => {
+    const result = parseSync(file, text);
+    const lineOf = lineResolver(text);
+    const errors = (result.errors ?? []).map((e) => {
+      const start = e.labels?.[0]?.start;
+      return { message: String(e.message), line: typeof start === 'number' ? lineOf(start) : 0 };
+    });
+    const failure = parseFailure(file, result, errors);
+    if (failure) throw failure;
+    return { program: result.program, comments: result.comments ?? [], text, lineOf, errors };
+  };
+}
 
 /**
- * Load oxc's `parseSync` from whichever package in the repo has it installed.
+ * The parser as `anchor` (a manifest or module URL) resolves it; throws when it is missing or unusable.
+ *
+ * @param {string | URL} anchor
+ */
+function parserInstalledFor(anchor) {
+  const { parseSync } = createRequire(anchor)('oxc-parser');
+  if (typeof parseSync !== 'function') throw new Error('oxc-parser has no parseSync');
+  return parserFrom(parseSync);
+}
+
+/**
+ * Only borrow a sibling's parser in this source checkout. A scanned project can supply
+ * its own package.json and executable modules, so the published scanner uses its own install.
  *
  * @param {string} repoRoot
  * @returns {(file: string, text: string) => ParsedModule} `file` names the grammar (`.ts`, `.tsx`, `.js`, `.jsx`, `.mts`…)
@@ -65,36 +96,24 @@ export function parseFailure(file, result, errors) {
  * @throws when no package has `oxc-parser` — a guard that cannot read source has not passed, so this is never a soft failure.
  */
 export function loadParser(repoRoot) {
-  const tried = [];
+  const source = pathToFileURL(join(repoRoot, 'packages/agent-tools/src/scan/node/oxcParse.mjs'));
+  if (source.href !== import.meta.url) return parserInstalledFor(import.meta.url);
+  const candidates = PARSER_HOSTS
+    .map((host) => ({ host, manifest: join(repoRoot, ...host.split('/'), 'package.json') }))
+    .filter(({ manifest }) => existsSync(manifest))
+    .map(({ host, manifest }) => ({ host, anchor: pathToFileURL(manifest) }));
+  candidates.push({ host: 'its own install', anchor: import.meta.url });
   const failures = [];
-  for (const host of PARSER_HOSTS) {
-    const manifest = join(repoRoot, ...host.split('/'), 'package.json');
-    if (!existsSync(manifest)) continue;
-    tried.push(host);
+  for (const { host, anchor } of candidates) {
     try {
-      const { parseSync } = createRequire(pathToFileURL(manifest))('oxc-parser');
-      if (typeof parseSync !== 'function') {
-        failures.push(`${host}: oxc-parser has no parseSync`);
-        continue;
-      }
-      return (file, text) => {
-        const result = parseSync(file, text);
-        const lineOf = lineResolver(text);
-        const errors = (result.errors ?? []).map((e) => {
-          const start = e.labels?.[0]?.start;
-          return { message: String(e.message), line: typeof start === 'number' ? lineOf(start) : 0 };
-        });
-        const failure = parseFailure(file, result, errors);
-        if (failure) throw failure;
-        return { program: result.program, comments: result.comments ?? [], text, lineOf, errors };
-      };
+      return parserInstalledFor(anchor);
     } catch (error) {
       failures.push(`${host}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   throw new Error(
-    `could not load oxc-parser from any of ${tried.join(', ') || '(no candidate package found)'}` +
-      `${failures.length ? ` (${failures.join('; ')})` : ''} — run \`pnpm install\` in one of them first.`,
+    `could not load oxc-parser from any of ${candidates.map(({ host }) => host).join(', ')}` +
+      ` (${failures.join('; ')}) — run \`pnpm install\` in one of them first.`,
   );
 }
 

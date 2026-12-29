@@ -2818,6 +2818,15 @@ packages/document-contract (new)            request/response types + zod schemas
 - **`AE-G069` `clients/vscode` webview typecheck is green.** `pnpm run type-check` in `clients/vscode` exits 0 on 2026-12-02 (tsc for `src`, `webview/tsconfig.json`, the harness and `test-integration`; no `error TS`). Note: a 2026-11-27 entry below reused `AE-G069` for an unrelated Traces fix.
 - **`WC-G006` (part) Windows verify launching.** `windowsCommand` is gone; `launchPlan` in `clients/vscode/src/verify/execRunner.ts` spawns `node`/`git` directly with the resolved absolute `node`, runs `npm`/`npx` through their CLI entry under `node`, and runs `pnpm`/`yarn` `.cmd` shims under `cmd.exe /d /v:off /s /c` with quoted arguments, refusing unsafe characters (`CMD_UNSAFE`). Regression test: `clients/vscode/src/verify/execRunner.test.ts`. Commit `58115d1e6`. The other `WC-G006` gate misfires stay open.
 
+## README "What's New" entries moved here 2026-12-29
+
+Text unchanged; the README keeps only the newest three.
+
+- **2026-12-08: VS Code 2026.11.258–259.** `/scan` runs without starting a model turn. A local model that runs out of GPU memory retries on the CPU. Coding runs follow a workspace's `.builderforce/standards.md`, and post-edit advisories flag swallowed catches, commented-out code and long parameter lists.
+- **2026-12-07: zero-cost platform.** Phases 0a–5, 7 and 8 are coded and tested, the 21 audit gaps are closed, and no god files remain in the program's scopes (HOST-G047). On 2026-12-08 push 1 of the Phase 6 contract went live, and push 2a removed the old columns from the schema. The column drops (push 2b) shipped on 2026-12-10 as migration 1404. The operator console steps remain.
+- **2026-12-06–08: runtime and preview.** The frontend deploys through OpenNext on Cloudflare Workers (it no longer uses next-on-pages). WebContainers 2026.11.53–55 adds the `/launch` page, preview CDN files, failed-load reporting, open-in-new-tab and a host relay for live data sources. The preview service worker now carries its CSP in its script, so an older installed worker is replaced (HOST-G034).
+- **2026-10-12 — Sequential batching in the local inference runtime.** `Engine::generate_batch` in [builderforce-inference](https://github.com/SeanHogg/builderforce-inference) runs multiple prompts on one loaded model without a reload (`e4c07ee`). Concurrent token mixing / paged attention is not in this drop.
+
 ## Archive
 
 Older entries: [November 2026](docs/done/2026-11.md) · [October 2026 and earlier](docs/done/2026-10-and-earlier.md).

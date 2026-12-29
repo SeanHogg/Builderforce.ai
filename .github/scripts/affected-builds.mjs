@@ -24,6 +24,19 @@ const npmPackages = [
     // Type-only source package bundled into the published types/bundle (see tsup.config.ts).
     sources: ['packages/model-catalog'],
   },
+  {
+    dir: 'packages/builderforce-agent-tools',
+    package: '@seanhogg/builderforce-agent-tools',
+    'stage-on-oidc-denial': true,
+    // Source-only packages bundled into dist, plus the two siblings its declarations are built against;
+    // their npm imports resolve from their own installs.
+    sources: [
+      'packages/agent-tools', 'packages/code', 'packages/asset-limits', 'packages/diagnostics-report',
+      'packages/document-contract', 'packages/learned-routing', 'packages/model-artifact', 'packages/model-catalog',
+      'packages/sarif', 'packages/secret-redaction', 'packages/spend-contract', 'packages/tool-output-policy',
+      'packages/builderforce-mcp', 'packages/local-inference',
+    ],
+  },
 ];
 
 /**

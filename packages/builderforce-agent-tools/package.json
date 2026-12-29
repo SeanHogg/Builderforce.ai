@@ -1,0 +1,292 @@
+{
+  "name": "@seanhogg/builderforce-agent-tools",
+  "version": "2026.10.27",
+  "description": "The Builderforce agent tool contract shared by the cloud (Worker) and on-prem (Node) engines: tool definitions, capability gating, the registry and the built-in toolset. The package root is free of Node builtins; Node-only helpers live behind the ./node-* subpaths.",
+  "license": "MIT",
+  "author": "Sean Hogg",
+  "homepage": "https://github.com/SeanHogg/Builderforce.ai/tree/main/packages/builderforce-agent-tools#readme",
+  "bugs": {
+    "url": "https://github.com/SeanHogg/Builderforce.ai/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SeanHogg/Builderforce.ai.git",
+    "directory": "packages/builderforce-agent-tools"
+  },
+  "keywords": [
+    "builderforce",
+    "agent",
+    "tools",
+    "tool-calling",
+    "mcp"
+  ],
+  "type": "module",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    },
+    "./a2a": {
+      "types": "./dist/a2a.d.ts",
+      "import": "./dist/a2a.mjs"
+    },
+    "./a2a/sse": {
+      "types": "./dist/a2a__sse.d.ts",
+      "import": "./dist/a2a__sse.mjs"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.mjs"
+    },
+    "./builtin": {
+      "types": "./dist/builtin.d.ts",
+      "import": "./dist/builtin.mjs"
+    },
+    "./builtin/builtinToolSchema": {
+      "types": "./dist/builtin__builtinToolSchema.d.ts",
+      "import": "./dist/builtin__builtinToolSchema.mjs"
+    },
+    "./builtin/cloudAgentToolset": {
+      "types": "./dist/builtin__cloudAgentToolset.d.ts",
+      "import": "./dist/builtin__cloudAgentToolset.mjs"
+    },
+    "./builtin/definitions": {
+      "types": "./dist/builtin__definitions.d.ts",
+      "import": "./dist/builtin__definitions.mjs"
+    },
+    "./code-shield": {
+      "types": "./dist/code-shield.d.ts",
+      "import": "./dist/code-shield.mjs"
+    },
+    "./code-shield/sha256": {
+      "types": "./dist/code-shield__sha256.d.ts",
+      "import": "./dist/code-shield__sha256.mjs"
+    },
+    "./commit-intent": {
+      "types": "./dist/commit-intent.d.ts",
+      "import": "./dist/commit-intent.mjs"
+    },
+    "./documents": {
+      "types": "./dist/documents.d.ts",
+      "import": "./dist/documents.mjs"
+    },
+    "./gate-lowering": {
+      "types": "./dist/gate-lowering.d.ts",
+      "import": "./dist/gate-lowering.mjs"
+    },
+    "./gateway-error": {
+      "types": "./dist/gateway-error.d.ts",
+      "import": "./dist/gateway-error.mjs"
+    },
+    "./knowledge": {
+      "types": "./dist/knowledge.d.ts",
+      "import": "./dist/knowledge.mjs"
+    },
+    "./knowledge-index": {
+      "types": "./dist/knowledge-index.d.ts",
+      "import": "./dist/knowledge-index.mjs"
+    },
+    "./memory-workspace-fs": {
+      "types": "./dist/memory-workspace-fs.d.ts",
+      "import": "./dist/memory-workspace-fs.mjs"
+    },
+    "./node-bfi-host": {
+      "types": "./dist/node-bfi-host.d.ts",
+      "import": "./dist/node-bfi-host.mjs"
+    },
+    "./node-code-index": {
+      "types": "./dist/node-code-index.d.ts",
+      "import": "./dist/node-code-index.mjs"
+    },
+    "./node-code-index/sqlite-memory": {
+      "types": "./dist/node-code-index__sqlite-memory.d.ts",
+      "import": "./dist/node-code-index__sqlite-memory.mjs"
+    },
+    "./node-desktop": {
+      "types": "./dist/node-desktop.d.ts",
+      "import": "./dist/node-desktop.mjs"
+    },
+    "./node-file-facts": {
+      "types": "./dist/node-file-facts.d.ts",
+      "import": "./dist/node-file-facts.mjs"
+    },
+    "./node-git-history": {
+      "types": "./dist/node-git-history.d.ts",
+      "import": "./dist/node-git-history.mjs"
+    },
+    "./node-git-ignore": {
+      "types": "./dist/node-git-ignore.d.ts",
+      "import": "./dist/node-git-ignore.mjs"
+    },
+    "./node-git-remote": {
+      "types": "./dist/node-git-remote.d.ts",
+      "import": "./dist/node-git-remote.mjs"
+    },
+    "./node-git-start-gate": {
+      "types": "./dist/node-git-start-gate.d.ts",
+      "import": "./dist/node-git-start-gate.mjs"
+    },
+    "./node-index-layout": {
+      "types": "./dist/node-index-layout.d.ts",
+      "import": "./dist/node-index-layout.mjs"
+    },
+    "./node-knowledge-store": {
+      "types": "./dist/node-knowledge-store.d.ts",
+      "import": "./dist/node-knowledge-store.mjs"
+    },
+    "./node-local-sqlite": {
+      "types": "./dist/node-local-sqlite.d.ts",
+      "import": "./dist/node-local-sqlite.mjs"
+    },
+    "./node-path": {
+      "types": "./dist/node-path.d.ts",
+      "import": "./dist/node-path.mjs"
+    },
+    "./node-posix-shell": {
+      "types": "./dist/node-posix-shell.d.ts",
+      "import": "./dist/node-posix-shell.mjs"
+    },
+    "./node-prefetch": {
+      "types": "./dist/node-prefetch.d.ts",
+      "import": "./dist/node-prefetch.mjs"
+    },
+    "./node-process": {
+      "types": "./dist/node-process.d.ts",
+      "import": "./dist/node-process.mjs"
+    },
+    "./node-research": {
+      "types": "./dist/node-research.d.ts",
+      "import": "./dist/node-research.mjs"
+    },
+    "./node-scan": {
+      "import": "./dist/node-scan.mjs"
+    },
+    "./node-symbols": {
+      "types": "./dist/node-symbols.d.ts",
+      "import": "./dist/node-symbols.mjs"
+    },
+    "./node-text-search": {
+      "types": "./dist/node-text-search.d.ts",
+      "import": "./dist/node-text-search.mjs"
+    },
+    "./node-watch-port": {
+      "types": "./dist/node-watch-port.d.ts",
+      "import": "./dist/node-watch-port.mjs"
+    },
+    "./node-workspace": {
+      "types": "./dist/node-workspace.d.ts",
+      "import": "./dist/node-workspace.mjs"
+    },
+    "./node-workspace-fs": {
+      "types": "./dist/node-workspace-fs.d.ts",
+      "import": "./dist/node-workspace-fs.mjs"
+    },
+    "./prefetch": {
+      "types": "./dist/prefetch.d.ts",
+      "import": "./dist/prefetch.mjs"
+    },
+    "./run-delta": {
+      "types": "./dist/run-delta.d.ts",
+      "import": "./dist/run-delta.mjs"
+    },
+    "./run-delta/contract": {
+      "types": "./dist/run-delta__contract.d.ts",
+      "import": "./dist/run-delta__contract.mjs"
+    },
+    "./run-delta/predict": {
+      "types": "./dist/run-delta__predict.d.ts",
+      "import": "./dist/run-delta__predict.mjs"
+    },
+    "./run-delta/run-ids": {
+      "types": "./dist/run-delta__run-ids.d.ts",
+      "import": "./dist/run-delta__run-ids.mjs"
+    },
+    "./run-guards": {
+      "types": "./dist/run-guards.d.ts",
+      "import": "./dist/run-guards.mjs"
+    },
+    "./run-traces": {
+      "types": "./dist/run-traces.d.ts",
+      "import": "./dist/run-traces.mjs"
+    },
+    "./sampling": {
+      "types": "./dist/sampling.d.ts",
+      "import": "./dist/sampling.mjs"
+    },
+    "./scan": {
+      "types": "./dist/scan.d.ts",
+      "import": "./dist/scan.mjs"
+    },
+    "./standards": {
+      "types": "./dist/standards.d.ts",
+      "import": "./dist/standards.mjs"
+    },
+    "./time-budgeted-yield": {
+      "types": "./dist/time-budgeted-yield.d.ts",
+      "import": "./dist/time-budgeted-yield.mjs"
+    },
+    "./watch-port": {
+      "types": "./dist/watch-port.d.ts",
+      "import": "./dist/watch-port.mjs"
+    },
+    "./workspace": {
+      "types": "./dist/workspace.d.ts",
+      "import": "./dist/workspace.mjs"
+    },
+    "./workspace-mcp": {
+      "types": "./dist/workspace-mcp.d.ts",
+      "import": "./dist/workspace-mcp.mjs"
+    }
+  },
+  "files": [
+    "dist",
+    "vendor",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup --config tsup.config.ts",
+    "type-check": "tsc --noEmit -p ../agent-tools/tsconfig.json",
+    "test": "pnpm run build && node --test test/package.test.mjs",
+    "prepublishOnly": "pnpm run build"
+  },
+  "engines": {
+    "node": ">=22.15"
+  },
+  "dependencies": {
+    "@babel/parser": "7.29.14",
+    "@repomix/tree-sitter-wasms": "^0.1.19",
+    "@seanhogg/builderforce-local-inference": "^2026.11.6",
+    "@seanhogg/builderforce-mcp": "^0.2.0",
+    "@seanhogg/builderforce-memory": "^2026.10.114",
+    "@seanhogg/builderforce-memory-engine": "^2026.10.68",
+    "fflate": "^0.8.2",
+    "oxc-parser": "0.161.0",
+    "oxc-resolver": "11.24.2",
+    "unpdf": "^1.9.1",
+    "web-tree-sitter": "^0.27.3"
+  },
+  "devDependencies": {
+    "@builderforce/agent-tools": "workspace:*",
+    "@builderforce/asset-limits": "workspace:*",
+    "@builderforce/code": "workspace:*",
+    "@builderforce/diagnostics-report": "workspace:*",
+    "@builderforce/document-contract": "workspace:*",
+    "@builderforce/learned-routing": "workspace:*",
+    "@builderforce/model-artifact": "workspace:*",
+    "@builderforce/model-catalog": "workspace:*",
+    "@builderforce/sarif": "workspace:*",
+    "@builderforce/secret-redaction": "workspace:*",
+    "@builderforce/spend-contract": "workspace:*",
+    "@builderforce/tool-output-policy": "workspace:*",
+    "@types/node": "^24.19.2",
+    "tsup": "^8.5.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-7": "npm:typescript@^7.0.2"
+  }
+}

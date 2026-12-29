@@ -106,7 +106,7 @@ export function isCheckedTsSource(path) {
 
 
 /** `fn` over `items`, at most `READ_CONCURRENCY` at a time, results in item order. */
-async function mapPooled(items, fn) {
+export async function mapPooled(items, fn) {
   const results = new Array(items.length);
   let next = 0;
   async function worker() {

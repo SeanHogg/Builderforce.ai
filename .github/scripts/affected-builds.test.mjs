@@ -46,11 +46,12 @@ test('Chrome oracle changes do not queue a frontend deployment', () => {
 
 test('manual runs include every scope and docs-only changes select docs', () => {
   const { npm, ...all } = affectedBuilds([], true);
-  // Five npm packages: builderforce-insights (quality + replay), builderforce-sdk,
+  // Six npm packages: builderforce-insights (quality + replay), builderforce-sdk,
   // builderforce-studio (studio-embedded and voice folded in), builderforce-mcp,
   // builderforce-local-inference (the shared local-inference primitives, made public
-  // deliberately so the in-browser runtime and the clients import ONE owner).
-  assert.equal(npm.include.length, 5);
+  // deliberately so the in-browser runtime and the clients import ONE owner),
+  // builderforce-agent-tools (the bundled build of the private packages/agent-tools).
+  assert.equal(npm.include.length, 6);
   assert.ok(Object.values(all).every(Boolean));
   const { help, npm: docsNpm, ...other } = affectedBuilds(['docs-site/src/content/docs/index.md']);
   assert.equal(help, true);
@@ -69,6 +70,13 @@ test('changes to the MCP package or its bundled policy select its packed npm rel
     assert.equal(job['pack-with-pnpm'], true);
     assert.equal(job['stage-on-oidc-denial'], true);
   }
+});
+
+test('a change to the agent-tools source selects its bundled npm release', () => {
+  const { include } = affectedBuilds(['packages/agent-tools/src/index.ts']).npm;
+  assert.deepEqual(include.map(({ package: name }) => name), ['@seanhogg/builderforce-agent-tools']);
+  assert.equal(include[0]['pack-with-pnpm'], true);
+  assert.equal(include[0]['stage-on-oidc-denial'], true);
 });
 
 test('regression: a package whose publishConfig rewrites exports is packed with pnpm', () => {
@@ -122,7 +130,7 @@ test('regression: single root workspace (2026-12-16) — the root lockfile, work
   for (const file of ['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json']) {
     const { npm, ...plan } = affectedBuilds([file]);
     assert.ok(Object.values(plan).every(Boolean), `${file} selects every scope`);
-    assert.equal(npm.include.length, 5, `${file} selects every npm package`);
+    assert.equal(npm.include.length, 6, `${file} selects every npm package`);
   }
   // A package's own manifest is not a workspace install input: it selects only its dependents.
   assert.equal(affectedBuilds(['packages/studio/package.json']).api, false);

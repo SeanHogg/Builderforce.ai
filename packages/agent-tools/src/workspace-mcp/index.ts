@@ -371,7 +371,10 @@ export function resolveWorkspaceMcpTool(
     ?? null;
 }
 
-export function createWorkspaceMcpServer(tools: readonly WorkspaceMcpTool[], compatibility: readonly WorkspaceMcpTool[] = []) {
+export function createWorkspaceMcpServer(
+  tools: readonly WorkspaceMcpTool[],
+  compatibility: readonly WorkspaceMcpTool[] = [],
+): ReturnType<typeof createMcpServer> {
   return createMcpServer({
     async list() {
       const available: WorkspaceMcpTool[] = [];

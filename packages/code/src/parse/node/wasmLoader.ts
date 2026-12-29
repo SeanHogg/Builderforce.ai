@@ -5,6 +5,7 @@
  * `grammars.ts`; what to do with the parse tree is `node-tree-sitter.ts`.
  */
 
+import { existsSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { retryingLoad } from "./retryingLoad.js";
@@ -46,13 +47,27 @@ export interface LoadedGrammar { Parser: TsParserCtor; lang: TsLanguage; query(s
 
 export interface WasmLocator { runtime: string; grammar: (file: string) => string }
 
+/** The nearest directory at or above `from` that holds a `package.json`; throws when there is none. */
+export function packageRootOf(from: string): string {
+  let dir = path.resolve(from);
+  while (!existsSync(path.join(dir, "package.json"))) {
+    const parent = path.dirname(dir);
+    if (parent === dir) throw new Error(`No package.json at or above ${from}`);
+    dir = parent;
+  }
+  return dir;
+}
+
+let installedLocator: WasmLocator | undefined;
+
 /** The wasm locations: an explicit directory, else this package's installed deps. */
 export function wasmLocator(wasmDir?: string): WasmLocator | null {
   if (wasmDir) return { runtime: path.join(wasmDir, TREE_SITTER_RUNTIME_WASM), grammar: (f) => path.join(wasmDir, f) };
   try {
-    // This module is src/parse/node/wasmLoader.ts: packages/code is three directories up.
-    return installedTreeSitterFiles(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."));
+    // Walked, not counted: this module runs from packages/code/src and from a published package's flat dist/.
+    return installedLocator ??= installedTreeSitterFiles(packageRootOf(path.dirname(fileURLToPath(import.meta.url))));
   } catch {
+    // error-logging: no installed grammars is a supported state; callers fall back to the regex extractor or report it
     return null;
   }
 }

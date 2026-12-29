@@ -23,6 +23,9 @@ clients/vscode/media/webview/
 api/out/
 api/dist/
 packages/local-inference/dist/
+# builderforce-agent-tools is a build of packages/agent-tools; vendor/ is copied from packages/code/vendor.
+packages/builderforce-agent-tools/dist/
+packages/builderforce-agent-tools/vendor/
 # Linked packages' dist/ is build output, never committed. CI rebuilds it (.github/actions/prepare-brain,
 # scripts/ensure-linked-builds.mjs — which treats any unstamped dist as stale — or the package's own `prepare`
 # during the root `pnpm install`). Locally, `node scripts/ensure-linked-builds.mjs <consumer>` rebuilds whatever is
