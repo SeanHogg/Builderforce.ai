@@ -12,6 +12,8 @@
  * Every install is disposed with the extension. `extension.ts` keeps only the call.
  */
 import * as vscode from "vscode";
+import nativeSource from "../../../../packages/bfi-node/SOURCE.json";
+import wasmSource from "../../../../packages/bfi-web/SOURCE.json";
 import { fetchAuthed } from "../bfApi/transport";
 import { installedTenantModelRows, type TenantModelRows } from "../models/tenantModelRows";
 import { installEditorTenantModelRows, type TenantModelRowsHost } from "../models/tenantModelRowsHost";
@@ -35,7 +37,19 @@ export function installOwnModelHost(
   context.subscriptions.push({ dispose: installOwnModelSpanPoster(ownModelSpans) });
   // Bound right below; the runtime reads it per call, never during its own install.
   let tenantModels: TenantModelRowsHost | undefined;
+  let status: vscode.Disposable | undefined;
+  context.subscriptions.push({ dispose: () => status?.dispose() });
   const hostBfi = installHostBfiRuntime({
+    onActivity: (frame) => {
+      status?.dispose();
+      status = undefined;
+      if (!frame?.backend) return;
+      const source = frame.native ? nativeSource : wasmSource;
+      const backend = frame.backend === "cpu" ? "CPU" : "GPU";
+      const label = `BFI ${source.version} · ${source.commit.slice(0, 8)} · ${frame.native ? "N-API" : "WASM"} · ${backend}`;
+      report(label);
+      status = vscode.window.setStatusBarMessage(`$(pulse) ${label}`);
+    },
     extensionPath: context.extensionPath,
     storagePath: context.globalStorageUri.fsPath,
     bridge,

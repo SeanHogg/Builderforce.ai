@@ -37,6 +37,8 @@ export interface LocalModel {
   /** The runtime's own human label, when it publishes one (Kimi declares "K2.7 Coding");
    *  a picker falls back to the id. */
   label?: string;
+  /** Live runtime metadata for the picker, independent of the stable ref. */
+  runtimeDetail?: string;
   /** May take a TOOL turn. Absent/false = no — see `LocalToolSupport`: unknown is never
    *  read as capable. */
   tools?: boolean;
@@ -200,6 +202,7 @@ export interface OllamaLoadedModel {
   digest?: string;
   /** The window it was loaded with, when reported. */
   contextLength?: number;
+  device?: string;
 }
 
 /**
@@ -220,11 +223,12 @@ export async function ollamaLoadedModels(
   const models = (json as { models?: unknown } | undefined)?.models;
   if (!Array.isArray(models)) return [];
   return models.flatMap((entry): OllamaLoadedModel[] => {
-    const { name, model, digest, context_length } = (entry ?? {}) as { name?: unknown; model?: unknown; digest?: unknown; context_length?: unknown };
+    const { name, model, digest, context_length, device } = (entry ?? {}) as { device?: unknown; name?: unknown; model?: unknown; digest?: unknown; context_length?: unknown };
     const ids = [name, model].filter((id): id is string => typeof id === 'string' && id.length > 0);
     if (ids.length === 0) return [];
     return [{
       ids,
+      ...(typeof device === 'string' && /^[a-z0-9 ._()+-]{1,80}$/i.test(device) ? { device } : {}),
       ...(typeof digest === 'string' && digest.length > 0 ? { digest } : {}),
       ...(typeof context_length === 'number' && context_length > 0 ? { contextLength: context_length } : {}),
     }];
@@ -386,5 +390,19 @@ export function createLocalRuntimeProber(
     invalidate() {
       memo = undefined;
     },
+  };
+}
+
+/** Read only for the picker. A stopped server or missing metadata never blocks model selection. */
+export async function bfiServerDetails(fetchImpl: FetchLike, endpoint: LocalEndpoint) {
+  const [raw, loaded] = await Promise.all([
+    fetchJson(fetchImpl, `${normalizeLocalBaseUrl(endpoint.baseUrl)}/api/version`,
+      { headers: localAuthHeaders(endpoint) }, DEFAULT_PROBE_TIMEOUT_MS),
+    ollamaLoadedModels(fetchImpl, endpoint),
+  ]);
+  const version = (raw as { version?: unknown } | undefined)?.version;
+  return {
+    version: typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version) ? version : undefined,
+    device: new Map(loaded.flatMap(row => row.ids.map(id => [id, row.device] as const))),
   };
 }

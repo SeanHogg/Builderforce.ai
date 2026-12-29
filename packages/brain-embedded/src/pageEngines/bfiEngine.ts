@@ -100,6 +100,8 @@ export interface BfiEngineOptions {
   /** Which backend a model that fits BOTH runs on (default: the adaptive controller's plan,
    *  tuned by the online learner — `bfiBackendAdvisor.ts`). */
   advisor?: BfiBackendAdvisor;
+  /** Called after placement (including CPU retries), cleared when the stream releases its slot. */
+  onServing?: (backend: LocalBackend | undefined) => void;
   /** How long an engine may take to open its device, awake (default `BFI_ENGINE_CREATE_TIMEOUT_MS`).
    *  Loading a model's weights is not limited. */
   createTimeoutMs?: number;
@@ -367,7 +369,12 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
       });
       const chunks = bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes);
       // A turn that ended up on the CPU says nothing about the backend the advisor chose.
-      return releasing(resident?.backend === fit.backend ? observe(chunks) : chunks, release);
+      const stream = resident?.backend === fit.backend ? observe(chunks) : chunks;
+      options.onServing?.(resident?.backend);
+      return releasing(stream, () => {
+        release();
+        options.onServing?.(undefined);
+      });
     } catch (e) {
       release();
       throw e;

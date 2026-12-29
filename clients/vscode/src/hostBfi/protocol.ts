@@ -43,7 +43,21 @@ export interface HostBfiSpanFrame {
   workspace?: SpanWorkspace;
 }
 
-/** A line the worker has for the person reading the BuilderForce output channel, which only the host writes. */
+/** Actual serving backend after placement and retries. */
+export const HOST_BFI_ACTIVITY = "hostBfi.activity";
+export interface HostBfiActivity {
+  type: typeof HOST_BFI_ACTIVITY;
+  native: boolean;
+  backend: "cpu" | "webgpu" | undefined;
+}
+
+export function isHostBfiActivity(message: unknown): message is HostBfiActivity {
+  const frame = message as Partial<HostBfiActivity> | null;
+  return frame?.type === HOST_BFI_ACTIVITY && typeof frame.native === "boolean"
+    && (frame.backend === undefined || frame.backend === "cpu" || frame.backend === "webgpu");
+}
+
+/** A line for the BuilderForce output channel. */
 export const HOST_BFI_REPORT_FRAME = "hostBfi.report";
 
 export interface HostBfiReportFrame {

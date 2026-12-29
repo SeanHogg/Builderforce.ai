@@ -1,13 +1,13 @@
 {
   "repository": "SeanHogg/builderforce-inference",
   "crate": "crates/bfi-node",
-  "commit": "194ced52da6f76f2fc5f475ddb7391bc64fd34e3",
-  "run": 52044263500,
+  "commit": "45f69174db72531b44ba02907c95d42cf6c2c265",
+  "run": 52452640612,
   "version": "2026.12.26",
   "build": "node crates/bfi-node/build.mjs [--target <rust triple>]",
   "files": {
     "index.js": "39232c929841650d2d792aae2e0b7df63c25bf7a3b356f9c546e512b60087465",
-    "index.d.ts": "00b6731fbd46d5f6e1a9ff3e60a75e56ecdf4fdc86b61718e9c1f7c9fc70c566"
+    "index.d.ts": "741e692b662c57f5674cee0b0c79e12d90e29ba0b676fecba1240132e8e70a9a"
   },
   "notices": {
     "LICENSE": "15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8",
@@ -18,24 +18,24 @@
   },
   "platforms": {
     "darwin-arm64": {
-      "commit": "194ced52da6f76f2fc5f475ddb7391bc64fd34e3",
-      "run": 52044263500,
-      "sha256": "7ebcc4888988bcbd4749ab9d946f080dbf65fc2100237d8baa4495237f23ddae"
+      "commit": "45f69174db72531b44ba02907c95d42cf6c2c265",
+      "run": 52452640612,
+      "sha256": "c2f65e2e2aa818fcd7367a460e15c67a787db9fea90de2066760710341736f8d"
     },
     "darwin-x64": {
-      "commit": "194ced52da6f76f2fc5f475ddb7391bc64fd34e3",
-      "run": 52044263500,
-      "sha256": "53a80f0255fe63eb826ecc4630078cba1e6bebc6fc306028cfca68abcdf95962"
+      "commit": "45f69174db72531b44ba02907c95d42cf6c2c265",
+      "run": 52452640612,
+      "sha256": "fd530a8baaa3cfcf8927b8e8047d5054e19170c2874b9a9309fdf9183af5d2e8"
     },
     "linux-x64": {
-      "commit": "194ced52da6f76f2fc5f475ddb7391bc64fd34e3",
-      "run": 52044263500,
-      "sha256": "c8d38ee554fa357ba76d67d3f0ecaaa1c97e3834861446f3f08f76bd2d06c44b"
+      "commit": "45f69174db72531b44ba02907c95d42cf6c2c265",
+      "run": 52452640612,
+      "sha256": "0dbf780a1e53db8050d37aa062d33f72b87214f3ac2ad81cae8b4a9149a0b722"
     },
     "win32-x64": {
-      "commit": "194ced52da6f76f2fc5f475ddb7391bc64fd34e3",
-      "run": 52044263500,
-      "sha256": "94854c566647e129dfa14910096a798004bab668b664d5cc1590706a46d4b801"
+      "commit": "45f69174db72531b44ba02907c95d42cf6c2c265",
+      "run": 52452640612,
+      "sha256": "95e2e14eeaf8855d6947d32c404c238dbde25e8744e6b2e7605e6f8dae897e7d"
     }
   }
 }

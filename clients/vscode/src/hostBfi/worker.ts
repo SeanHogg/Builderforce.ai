@@ -21,7 +21,7 @@ import { createBfiEngine, forgetBfiWeb, loadBfiWeb, serveEngineWorker, type BfiM
 import { createFileModelStore, createHubLfsLookup, loadNativeBfi, storedTenantRowsReader } from "@builderforce/agent-tools/node-bfi-host";
 import { localCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { loadBfiNode } from "@seanhogg/bfi-node";
-import { HOST_BFI_GPU_REFUSED_FRAME, type HostBfiGpuRefusedFrame, type HostBfiWorkerData } from "./protocol";
+import { HOST_BFI_ACTIVITY, type HostBfiActivity, HOST_BFI_GPU_REFUSED_FRAME, type HostBfiGpuRefusedFrame, type HostBfiWorkerData } from "./protocol";
 import { createWorkerSpans } from "./workerSpans";
 
 const port = parentPort;
@@ -74,6 +74,7 @@ const engine = spans.wrap(
     // one that serves WebGPU then.
     backends: native ? ["webgpu", "cpu"] : ["cpu"],
     ...(native ? { supportFromEngine: true } : {}),
+    onServing: (backend) => port.postMessage({ type: HOST_BFI_ACTIVITY, native: !!native, backend } satisfies HostBfiActivity),
     onTrap: (error) => served.fatal(error),
     onGpuRefused: (ref) => port.postMessage({ type: HOST_BFI_GPU_REFUSED_FRAME, ref } satisfies HostBfiGpuRefusedFrame),
   }),

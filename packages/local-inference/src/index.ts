@@ -79,6 +79,7 @@ export type { BfiAnnouncement } from './discovery.js';
 export {
   DEFAULT_PROBE_TIMEOUT_MS,
   createLocalRuntimeProber,
+  bfiServerDetails,
   ollamaLoadedModels,
   ollamaResidentModel,
   isServableLocalModel,

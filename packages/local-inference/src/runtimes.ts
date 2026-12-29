@@ -199,7 +199,7 @@ const KIMI_CODE_CATALOG_ALIASES: Readonly<Record<string, string>> = {
  * unions above are read off them. `automaticRank`, not array position, owns automatic preference.
  */
 const RUNTIME_DATA = [
-  { id: 'bfi-serve', automaticRank: 15, label: 'Synapse', onDevice: true, catalog: 'probe', tools: 'all', reach: 'http', ownedBy: ['bfi', 'tenant'], serverStamped: true },
+  { id: 'bfi-serve', automaticRank: 15, label: 'BFI Server (Synapse)', onDevice: true, catalog: 'probe', tools: 'all', reach: 'http', ownedBy: ['bfi', 'tenant'], serverStamped: true },
   {
     id: 'ollama',
     automaticRank: 50,
@@ -311,7 +311,7 @@ export function isServerStampedRuntimeId(value: unknown): value is ServerStamped
 
 /**
  * Retired spellings of a runtime id, still read from data written before the rename (saved model refs,
- * settings, telemetry from older clients). `synapse` was the `bfi serve` engine's id; the label stays "Synapse".
+ * settings, telemetry from older clients). `synapse` was the `bfi serve` engine's id; the label retains the Synapse name.
  * INF-G019 drops this table one release after the rename.
  */
 export const LEGACY_RUNTIME_IDS = { synapse: 'bfi-serve' } as const satisfies Readonly<Record<string, LocalRuntimeId>>;

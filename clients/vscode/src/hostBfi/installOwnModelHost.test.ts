@@ -14,9 +14,10 @@ const h = vi.hoisted(() => ({
   fetchAuthed: vi.fn(),
   rowsArgs: [] as unknown[],
   warn: vi.fn(),
+  status: vi.fn(() => ({ dispose: vi.fn() })),
 }));
 
-vi.mock("vscode", () => ({ l10n: { t: (text: string) => text }, window: { showWarningMessage: h.warn } }));
+vi.mock("vscode", () => ({ l10n: { t: (text: string) => text }, window: { showWarningMessage: h.warn, setStatusBarMessage: h.status } }));
 
 vi.mock("./runtime", () => ({
   installHostBfiRuntime: (options: Record<string, unknown>) => {
@@ -77,6 +78,21 @@ describe("installOwnModelHost", () => {
     expect(h.uninstallPoster).toHaveBeenCalled();
     expect(h.hostBfi.dispose).toHaveBeenCalled();
     expect(h.tenantHost.dispose).toHaveBeenCalled();
+  });
+
+  it("shows the serving build and backend and clears the status on release and disposal", () => {
+    const ctx = context();
+    installOwnModelHost(ctx as never, {} as never, vi.fn());
+    const activity = h.runtimeOptions!.onActivity as (frame: unknown) => void;
+    activity({ native: true, backend: "webgpu" });
+    expect(h.status).toHaveBeenLastCalledWith(expect.stringMatching(/BFI [0-9.]+ · [a-f0-9]{8} · N-API · GPU/));
+    const gpu = h.status.mock.results.at(-1)!.value;
+    activity(undefined);
+    expect(gpu.dispose).toHaveBeenCalledOnce();
+    activity({ native: false, backend: "cpu" });
+    expect(h.status).toHaveBeenLastCalledWith(expect.stringContaining("WASM · CPU"));
+    for (const item of ctx.subscriptions) item.dispose();
+    expect(h.status.mock.results.at(-1)!.value.dispose).toHaveBeenCalledOnce();
   });
 
   it("a tenant file fetch goes through the signed-in client, and signed out it fails as not_signed_in", async () => {

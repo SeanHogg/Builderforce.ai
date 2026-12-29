@@ -6,8 +6,9 @@
 export type BfiBackend = 'webgpu' | 'cpu';
 
 export interface BfiCreateOptions {
-  /** `auto` (default): the GPU when an adapter exists, else the CPU; with a GPU, a file its
-   *  loader refuses by the header loads on the CPU. `webgpu` rejects such a file. */
+  /** `auto` (default) selects the CPU when no GPU is available, when the GPU
+   *  refuses the file's header, or for packed Q4_K/Q6_K matrices. Select
+   *  `webgpu` explicitly to run those matrices on a compatible GPU. */
   backend?: BfiBackend | 'auto';
 }
 
@@ -26,7 +27,8 @@ export interface BfiModelInfo {
    *  one that has no GPU. `code` is why. About the machine: `no_gpu` (the machine, the browser or
    *  this build offers none, or a driver is missing or cannot be loaded: wgpu does not tell them
    *  apart) or `gpu_unavailable` (there is one, and it did not open; `detail` is the error).
-   *  About the file, which the GPU loader refuses by its header: `unsupported_architecture`,
+   *  About the file and backend selection: `unsupported_architecture`,
+   *  `gpu_opt_in` (native Q4_K/Q6_K require explicit GPU selection),
    *  `unsupported_type`, `gpu_buffer_limit` (a matrix over the device's largest buffer),
    *  `adapter_refused` (a merged target over it), or another error prefix. A GPU that runs out
    *  of memory during the load is not a fallback: see `load`. */

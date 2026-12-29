@@ -54,7 +54,7 @@ import { bfiSupportWithoutWasm, createBfiEmbedder, withGpuRefused, type BfiEmbed
 import type { HostPageEngineBridge, PageEnginePort } from "../panels/pageEngineBridge";
 import { createModelFileServer, type ModelFileServer } from "./modelFileServer";
 import { nativeFailureLine } from "./nativeFailure";
-import { HOST_BFI_TRACES_FRAME, isHostBfiGpuRefusedFrame, isHostBfiReportFrame, isHostBfiSpanFrame, type HostBfiTracesFrame, type HostBfiWorkerData } from "./protocol";
+import { isHostBfiActivity, type HostBfiActivity, HOST_BFI_TRACES_FRAME, isHostBfiGpuRefusedFrame, isHostBfiReportFrame, isHostBfiSpanFrame, type HostBfiTracesFrame, type HostBfiWorkerData } from "./protocol";
 import { tenantTracesOf, withTenantServeSpans } from "./tenantServeSpans";
 
 export interface HostBfiRuntimeOptions {
@@ -88,6 +88,7 @@ export interface HostBfiRuntimeOptions {
   workspace?: () => SpanWorkspace;
   /** Where a failure that is not a thrown error is reported (default `console.error`). */
   report?: (line: string) => void;
+  onActivity?: (frame: HostBfiActivity | undefined) => void;
   /**
    * The native addon is here but did not load, so the host runs the slower wasm: called once
    * per runtime (default: a line to `report`). Never called where the build ships no addon.
@@ -216,12 +217,18 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       const current = { worker: w, traces: JSON.stringify(now) };
       live = current;
       const gone = () => {
-        if (live === current) live = undefined;
+        if (live === current) {
+          live = undefined;
+          options.onActivity?.(undefined);
+        }
       };
       // A tenant model's first-decode span is the host's to send (the worker holds no
       // credentials); every other frame is the engine protocol's.
       w.on("message", (message: unknown) => {
         if (isHostBfiSpanFrame(message)) options.postSpan?.(message.span, message.workspace ?? { tenantId: undefined });
+        else if (isHostBfiActivity(message)) {
+          if (live === current) options.onActivity?.(message);
+        }
         else if (isHostBfiReportFrame(message)) report(message.line);
         else if (isHostBfiGpuRefusedFrame(message)) gpuRefused.add(message.ref);
         else events.onMessage(message);

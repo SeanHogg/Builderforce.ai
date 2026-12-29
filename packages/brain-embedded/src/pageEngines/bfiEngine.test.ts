@@ -227,7 +227,8 @@ describe('bfi without WebGPU (the CPU backend)', () => {
     module.BfiEngine.support = vi.fn(async () => cpuFits ? { ...gpu, backends: cpuOnly(16 * GIB).backends } : gpu);
     const observe = vi.fn<BfiPlacement['observe']>((chunks) => chunks);
     const advisor: BfiBackendAdvisor = { place: async (row, device) => ({ fit: localModelFit(row, device), observe }) };
-    const engine = createBfiEngine({ loadBfi: async () => module, store: fakeStore([`local/bfi/${BONSAI}`]), advisor });
+    const onServing = vi.fn();
+    const engine = createBfiEngine({ loadBfi: async () => module, store: fakeStore([`local/bfi/${BONSAI}`]), advisor, onServing });
     const fetchFn = pageEnginesFetch([engine]);
     const body = post({ model: BONSAI, messages: [], stream: true });
 
@@ -240,6 +241,7 @@ describe('bfi without WebGPU (the CPU backend)', () => {
     expect(second.status).toBe(secondStatus);
     expect(await second.text()).toContain(secondStatus === 200 ? '"content":"Hel"' : 'model_unfit');
     const fellBack = firstStatus === 200;
+    if (fellBack) expect(onServing.mock.calls).toEqual([['cpu'], [undefined], ['cpu'], [undefined]]);
     expect(cpu.chat).toHaveBeenCalledTimes(fellBack ? 2 : 0);
     expect(cpu.load).toHaveBeenCalledTimes(fellBack ? 1 : 0);
     expect(gpuEngine.load).toHaveBeenCalledTimes(failure === gpuOom ? 1 : 2);

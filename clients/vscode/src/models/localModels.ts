@@ -25,6 +25,7 @@
  */
 
 import {
+  bfiServerDetails,
   createLocalRuntimeProber,
   formatLocalModelRef,
   isServableLocalModel,
@@ -92,7 +93,17 @@ export function resolveLocalChatEndpoint(
  */
 export async function listLocalModels(config: LocalModelsConfig, fetchImpl: FetchLike = globalFetch): Promise<LocalModel[]> {
   if (!config.enabled) return [];
-  const probes = await probeLocalRuntimes(fetchImpl, config.endpoints);
+  const server = config.endpoints["bfi-serve"];
+  const [probes, details] = await Promise.all([
+    probeLocalRuntimes(fetchImpl, config.endpoints),
+    server?.baseUrl.trim() ? bfiServerDetails(fetchImpl, server) : undefined,
+  ]);
+  if (details) {
+    for (const model of probes.find(p => p.provider === "bfi-serve")?.models ?? []) {
+      const detail = [details.version, details.device.get(model.model)].filter(Boolean).join(" · ");
+      if (detail) model.runtimeDetail = detail;
+    }
+  }
   return [...probes.flatMap((p) => p.models.filter(isServableLocalModel)), ...declaredLocalModels(config)];
 }
 
@@ -187,7 +198,7 @@ export function localModelOptions(
   return models.map((entry) => ({
     id: entry.ref,
     label: entry.label ?? entry.model,
-    runtime: localRuntime(entry.provider).label,
+    runtime: [localRuntime(entry.provider).label, entry.runtimeDetail].filter(Boolean).join(" · "),
     ...(entry.state === "unsupported" ? { unavailable: unsupportedText } : {}),
   }));
 }

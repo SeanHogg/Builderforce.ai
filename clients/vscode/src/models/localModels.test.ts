@@ -135,7 +135,19 @@ describe("catalog discovery", () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it("lists Synapse models when desktop.json published an endpoint", async () => {
+  it("shows live BFI server version and the resident model device without changing the pin", async () => {
+    const models = await listLocalModels({
+      enabled: true, endpoints: { "bfi-serve": { baseUrl: "http://127.0.0.1:11435/v1" } },
+    }, async url => Response.json(url.endsWith("/api/version") ? { version: "2026.12.26" }
+      : url.endsWith("/api/ps") ? { models: [{ name: "Qwen", device: "CPU" }] }
+      : { data: [{ id: "Qwen" }, { id: "Bonsai" }] }));
+    expect(localModelOptions(models).map(m => [m.id, m.runtime])).toEqual([
+      ["local/bfi-serve/Qwen", "BFI Server (Synapse) · 2026.12.26 · CPU"],
+      ["local/bfi-serve/Bonsai", "BFI Server (Synapse) · 2026.12.26"],
+    ]);
+  });
+
+  it("lists Synapse models when the local server publishes an endpoint", async () => {
     globalThis.fetch = vi.fn(async (url: string) => {
       if (String(url).includes("11435")) {
         return new Response(JSON.stringify({ data: [{ id: "qwen3:8b" }] }), { status: 200 });
@@ -172,7 +184,7 @@ describe("rows for the shared model-list builder", () => {
     ).toEqual([
       { id: "local/freetoken/gpt-oss-20b", label: "gpt-oss-20b", runtime: "FreeToken" },
       { id: "local/ollama/qwen3:8b", label: "qwen3:8b", runtime: "Ollama" },
-      { id: "local/bfi-serve/llama-3.1-8b", label: "llama-3.1-8b", runtime: "Synapse" },
+      { id: "local/bfi-serve/llama-3.1-8b", label: "llama-3.1-8b", runtime: "BFI Server (Synapse)" },
     ]);
   });
 
