@@ -269,6 +269,36 @@ evidence:
 
 **Design.** Kernels are selected once per process into a table of function pointers per SIMD level (data, not branches). The scalar code stays the reference that every SIMD path is tested against. Speed claims are reported only as measured bench-kernel before → after numbers.
 
+#### CPU comparison for the December 29 release
+
+[Seven interleaved rounds](https://github.com/SeanHogg/builderforce-inference/actions/runs/52460420500) compared BFI d5184d39 with 194ced52, llama.cpp b13628 and ik_llama.cpp 4b410dc. Each pair below gives median prompt reading / fixed-token decode in tokens per second. The December 29 build read 513 tokens with the 512 setting. The references read 512. The fixed-token comparison used 128 decode steps from an empty cache without speculation. Compare within each job only. Overlapping ranges do not establish a win.
+
+**AMD EPYC 9V45 96-Core Processor, 2 threads**
+
+| Model | BFI Dec 26 | BFI Dec 29 | llama.cpp official | llama.cpp source | ik_llama.cpp |
+|---|---:|---:|---:|---:|---:|
+| Qwen3-0.6B-Q4\_K\_M | 822.84 / 103.88 | 827.47 / 104.85 | 463.40 / 84.84 | 465.24 / 88.02 | 844.48 / 93.43 |
+| Qwen3-0.6B-Q8\_0 | 898.40 / 70.52 | 906.62 / 70.49 | 312.42 / 58.34 | 314.29 / 58.36 | 893.60 / 65.06 |
+| Qwen3-1.7B-Q4\_K\_M | 336.26 / 40.29 | 334.66 / 40.03 | 168.98 / 35.90 | 181.32 / 37.60 | 342.18 / 38.52 |
+| Qwen3-4B-Q4\_K\_M | 134.62 / 18.29 | 133.84 / 17.38 | 64.62 / 16.41 | 69.64 / 17.42 | 135.72 / 17.28 |
+| Bonsai-1.7B-Q1\_0 | 390.57 / 61.24 | 385.50 / 60.43 | 63.20 / 40.53 | 62.50 / 39.91 | 103.30 / 57.35 |
+
+At the 512 setting, Qwen3 0.6B Q4\_K\_M median load time went from 270 to 246 ms and median peak process memory from 834 to 813 MiB.
+
+**Neoverse-N2, 4 threads**
+
+| Model | BFI Dec 26 | BFI Dec 29 | llama.cpp official | llama.cpp source | ik_llama.cpp |
+|---|---:|---:|---:|---:|---:|
+| Qwen3-0.6B-Q4\_K\_M | 458.52 / 106.75 | 463.32 / 110.18 | 143.85 / 80.57 | 138.93 / 79.90 | 296.34 / 61.75 |
+| Qwen3-0.6B-Q8\_0 | 465.50 / 95.17 | 470.22 / 95.35 | 168.58 / 81.42 | 160.21 / 79.63 | 320.80 / 79.35 |
+| Qwen3-1.7B-Q4\_K\_M | 192.57 / 44.22 | 191.21 / 45.56 | 78.83 / 34.29 | 77.54 / 34.44 | 115.60 / 24.31 |
+| Qwen3-4B-Q4\_K\_M | 74.10 / 20.47 | 73.80 / 20.46 | 30.56 / 16.66 | 30.17 / 16.44 | 44.86 / 10.94 |
+| Bonsai-1.7B-Q1\_0 | 201.52 / 45.96 | 200.93 / 46.06 | 101.40 / 35.38 | 91.98 / 34.63 | 78.50 / 31.82 |
+
+At the 512 setting, Qwen3 0.6B Q4\_K\_M median load time went from 251 to 218 ms and median peak process memory from 833 to 811 MiB.
+
+**Exactly 512 prompt tokens.** [The prompt-only comparison](https://github.com/SeanHogg/builderforce-inference/actions/runs/52455988771) used seven clean rounds per model and engine with each engine’s own synthetic input. On the EPYC 7763 with two threads, BFI and official llama.cpp measured 83.81 and 62.95 tokens/s on Qwen3 1.7B Q4_K_M and 32.65 and 24.32 on 4B. For 0.6B Q8_0, BFI measured 130.04 against 138.08 for official llama.cpp and 182.43 for ik_llama.cpp. On Neoverse N2 with four threads, BFI and official llama.cpp measured 191.81 and 77.97 on 1.7B and 74.26 and 30.59 on 4B. The ranges were separate in those comparisons. These measurements do not establish a general generation multiplier.
+
 #### CPU comparison for the December 26 release
 
 [Run 52046840864](https://github.com/SeanHogg/builderforce-inference/actions/runs/52046840864) compared bfi `194ced52`, official and source builds of llama.cpp b13628 and ik_llama.cpp `4b410dc` without speculative decoding. Each job retained all 210 main samples across six builds, five models and seven interleaved rounds. With `--pp 512`, bfi read **513 tokens** on every model. The references read **512**.

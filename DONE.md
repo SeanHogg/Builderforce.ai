@@ -1,3 +1,7 @@
+## 2026-12-29  Publish the local engine and verify CPU load and memory
+
+[BFI 2026.12.29](https://github.com/SeanHogg/builderforce-inference/releases/tag/bfi-v2026.12.29) shipped alongside its Node and web packages. The four native addons in [extension 2026.11.355](https://open-vsx.org/extension/builderforce/builderforce-ai/2026.11.355) matched the published package byte for byte. [AI-15](./docs/roadmap/07-LOCAL-AI-RUNTIME.md#cpu-comparison-for-the-december-29-release) records the seven-round comparisons. On Qwen3 0.6B Q4_K_M at the 512 setting, the new release reduced median model load time by 24 ms on the two-thread EPYC 9V45 and 33 ms on the four-thread Neoverse N2. Peak process memory fell by 21 and 22 MiB respectively.
+
 ## 2026-12-29  Bundle BFI 2026.12.29 in the extension and web app
 
 The [native addons](https://github.com/SeanHogg/builderforce-inference/actions/runs/52455602973) and [browser builds](https://github.com/SeanHogg/builderforce-inference/actions/runs/52455602988) come from d5184d39. The [Bonsai comparison](https://github.com/SeanHogg/builderforce-inference/actions/runs/52452512244) found a minimum cosine of 1.00000000 across 28 texts on both x64 and ARM64 against the previous r4 release. Qwen3 remains on r3. Extension 2026.11.355 carries the native build.
