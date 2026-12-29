@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.355]
+
+- Updated the bundled local engine to BFI 2026.12.29. Existing Qwen3 r3 and Bonsai r4 search indexes remain compatible on the same host.
+
 ## [2026.11.338]
 
 - Local knowledge and code search now use Qwen3-Embedding 0.6B by default. Dismiss the download prompt (about 639 MB) to keep using exact and keyword search without the model.

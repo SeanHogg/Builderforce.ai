@@ -1,3 +1,7 @@
+## 2026-12-29  Bundle BFI 2026.12.29 in the extension and web app
+
+The [native addons](https://github.com/SeanHogg/builderforce-inference/actions/runs/52455602973) and [browser builds](https://github.com/SeanHogg/builderforce-inference/actions/runs/52455602988) come from d5184d39. The [Bonsai comparison](https://github.com/SeanHogg/builderforce-inference/actions/runs/52452512244) found a minimum cosine of 1.00000000 across 28 texts on both x64 and ARM64 against the previous r4 release. Qwen3 remains on r3. Extension 2026.11.355 carries the native build.
+
 ## 2026-12-28  Calibrate local CPU threads and run packed Qwen3 weights on native Vulkan
 
 BFI now measures thread counts on request and automatically reuses a qualifying result for the same plain CPU model and executable in bfi run. Common fused decode operations avoid two descriptor allocations. The native addon can run Q4_K and Q6_K weights on an explicit GPU request. Auto retained CPU on the Ryzen 7 7735HS for Qwen3 0.6B, 1.7B and 4B Q4_K_M. The [local measurements](https://github.com/SeanHogg/builderforce-inference/blob/main/docs/bench/ryzen-2026-12-28.md) separate CLI, chat and GPU timings. [GPU CI](https://github.com/SeanHogg/builderforce-inference/actions/runs/52442610400) passed. These are source and verification builds. The installed Synapse package remains unchanged.
