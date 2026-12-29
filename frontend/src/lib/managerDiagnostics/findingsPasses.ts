@@ -44,7 +44,7 @@ export function passFindings(ctx: FindingsContext): void {
     critical.push({
       severity: 'critical',
       code: 'autonomy_token_blocked',
-      text: `Autonomy is PAUSED for this tenant: token budget ${autonomy.reason ?? 'exhausted'} on the ${autonomy.effectivePlan ?? 'unknown'} plan. The cron manager sweep AND the autonomous executor both skip a capped tenant, so ranking, assignment, dispatch and Evermind learning all freeze. Only a manual "Run manager now" (which does not token-gate) still works.`,
+      text: `Autonomy is PAUSED for this tenant: token budget ${autonomy.reason ?? 'exhausted'} on the ${autonomy.effectivePlan ?? 'unknown'} plan. The cron manager sweep AND the autonomous executor both skip a capped tenant, so ranking, assignment, dispatch and project model learning all freeze. Only a manual "Run manager now" (which does not token-gate) still works.`,
     });
   }
 

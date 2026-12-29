@@ -155,6 +155,15 @@ describe('getProjectEvermindHead', () => {
     expect(head.contributions).toBe(5);
   });
 
+  it('regression: a row still holding the retired default name shows the new one; a chosen name is kept', async () => {
+    // The head is cached per project, so each case reads its own.
+    const nameOf = async (name: string, version: number, projectId: number) =>
+      (await getProjectEvermindHead(env, makeDb({ name, version, mode: 'connected', contributions: 0 }), 7, projectId)).name;
+    expect(await nameOf('Project Evermind', 3, 901)).toBe('Project model');
+    expect(await nameOf('Project Evermind', 0, 902)).toBe('Project model');
+    expect(await nameOf('PM', 3, 903)).toBe('PM');
+  });
+
   it('treats a version-0 row as unseeded (ref null)', async () => {
     const head = await getProjectEvermindHead(env, makeDb({ name: 'PM', version: 0, mode: 'connected', contributions: 0 }), 7, 42);
     expect(head.version).toBe(0);

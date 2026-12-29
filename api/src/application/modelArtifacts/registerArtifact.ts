@@ -15,6 +15,7 @@ import type { TenantModelInput, TenantModelView } from '../llm/tenantModelServic
 import type { ArtifactRecord, ArtifactRepository } from './artifactRepository';
 import type { ModelEvalRepository } from './modelEvalRepository';
 import { emitOwnModelSpan, newOwnModelTraceId, wallClock, type OwnModelSpanSink } from './ownModelSpanSink';
+import { DEFAULT_PROJECT_MODEL_NAME } from '../llm/projectEvermind/head';
 
 /** The tenant-model writes this use case needs (`tenantModelWriter` in tenantModelService). */
 export interface TenantModelWriter {
@@ -109,7 +110,7 @@ export async function registerArtifact(deps: RegisterArtifactDeps, input: Regist
       const model = live
         ? await deps.models.update(input.tenantId, live.id, { ...fields, ...prompt })
         : await deps.models.create(input.tenantId, input.createdBy ?? null, {
-            name: input.name?.trim() || 'Project model',
+            name: input.name?.trim() || DEFAULT_PROJECT_MODEL_NAME,
             ...fields,
             ...prompt,
             visibility: input.visibility ?? 'tenant',

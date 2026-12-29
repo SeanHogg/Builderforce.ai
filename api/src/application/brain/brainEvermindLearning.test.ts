@@ -59,7 +59,7 @@ describe('learnFromPersistedTurns (consolidated learn-on-persist path)', () => {
     expect(outcome.version).toBe(5);
     // The triage detail: WHICH Evermind learned, by id + version.
     expect(outcome.targets).toEqual([
-      { projectId: 42, ref: expect.stringContaining('/42/v5'), version: 5, name: 'Project Evermind', learned: true, reason: null },
+      { projectId: 42, ref: expect.stringContaining('/42/v5'), version: 5, name: 'Project model', learned: true, reason: null },
     ]);
     expect(scheduled).toHaveLength(1);
     await Promise.allSettled(scheduled);
@@ -116,7 +116,7 @@ describe('learnFromPersistedTurns (consolidated learn-on-persist path)', () => {
     ], () => {});
     expect(outcome).toMatchObject({ learned: false, reason: 'not-seeded' });
     expect(outcome.targets).toEqual([
-      { projectId: 42, ref: null, version: 0, name: 'Project Evermind', learned: false, reason: 'not-seeded' },
+      { projectId: 42, ref: null, version: 0, name: 'Project model', learned: false, reason: 'not-seeded' },
     ]);
   });
 
@@ -140,7 +140,7 @@ describe('learnFromPersistedTurns (consolidated learn-on-persist path)', () => {
     expect(ensureSeeded).toHaveBeenCalledWith(env, db, 7, 42);
     expect(outcome).toMatchObject({ learned: true, version: 1, reason: null });
     expect(outcome.targets).toEqual([
-      { projectId: 42, ref: expect.stringContaining('/42/v1'), version: 1, name: 'Project Evermind', learned: true, reason: null },
+      { projectId: 42, ref: expect.stringContaining('/42/v1'), version: 1, name: 'Project model', learned: true, reason: null },
     ]);
     await Promise.allSettled(scheduled);
   });

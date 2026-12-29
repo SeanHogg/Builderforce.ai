@@ -9,7 +9,7 @@ import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { projectEvermind } from '../../../infrastructure/database/schema';
 import type { Db } from '../../../infrastructure/database/connection';
 import type { Env } from '../../../env';
-import { getProjectEvermindHead, invalidateProjectEvermindHead, projectEvermindRef, type ProjectEvermindHead } from './head';
+import { DEFAULT_PROJECT_MODEL_NAME, getProjectEvermindHead, invalidateProjectEvermindHead, projectEvermindRef, type ProjectEvermindHead } from './head';
 import { modelArtifactServices } from '../../modelArtifacts/modelArtifactServices';
 import { advanceLiveProjectEvermind } from '../../modelArtifacts/advanceLiveEvermind';
 
@@ -103,7 +103,7 @@ export async function seedProjectEvermind(
 
   await putProjectEvermindVersion(store, tenantId, projectId, 1, params.modelBlob, params.tokenizer);
 
-  const name = params.name?.trim() || 'Project model';
+  const name = params.name?.trim() || DEFAULT_PROJECT_MODEL_NAME;
   // Advance an existing version-0 row to 1; if none exists, insert. The insert's
   // onConflictDoNothing covers a concurrent seeder that won the race (its bytes
   // are identical-shaped base weights, so either winner is correct).

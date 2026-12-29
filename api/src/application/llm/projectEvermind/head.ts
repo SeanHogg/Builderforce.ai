@@ -64,6 +64,15 @@ export interface ProjectEvermindHead {
   codingEval?: EvermindCodingEval | null;
 }
 
+/** What a project's model is called until someone names it. */
+export const DEFAULT_PROJECT_MODEL_NAME = 'Project model';
+/** The name column's default (migration 0258), still stored on rows nobody named. */
+const RETIRED_DEFAULT_NAME = 'Project Evermind';
+
+function headName(stored: string | undefined): string {
+  return !stored || stored === RETIRED_DEFAULT_NAME ? DEFAULT_PROJECT_MODEL_NAME : stored;
+}
+
 /** Stable base path for a project's model versions. */
 export function projectEvermindBase(tenantId: number, projectId: number): string {
   return `${PROJECT_EVERMIND_ROOT}/${tenantId}/${projectId}`;
@@ -127,12 +136,12 @@ export async function getProjectEvermindHead(
         .where(and(eq(projectEvermind.tenantId, tenantId), eq(projectEvermind.projectId, projectId)))
         .limit(1);
       if (!row || row.version <= 0) {
-        return { tenantId, projectId, name: row?.name ?? 'Project model', version: 0, mode: toMode(row?.mode), contributions: row?.contributions ?? 0, inferenceEnabled: row?.inferenceEnabled ?? false, teacherModel: row?.teacherModel ?? null, lastLearnedAt: row?.lastLearnedAt?.toISOString() ?? null, ref: null, quarantinedAt: row?.quarantinedAt?.toISOString() ?? null, quarantineReason: row?.quarantineReason ?? null, codingEval: row ? codingEvalFromRow(row) : null };
+        return { tenantId, projectId, name: headName(row?.name), version: 0, mode: toMode(row?.mode), contributions: row?.contributions ?? 0, inferenceEnabled: row?.inferenceEnabled ?? false, teacherModel: row?.teacherModel ?? null, lastLearnedAt: row?.lastLearnedAt?.toISOString() ?? null, ref: null, quarantinedAt: row?.quarantinedAt?.toISOString() ?? null, quarantineReason: row?.quarantineReason ?? null, codingEval: row ? codingEvalFromRow(row) : null };
       }
       return {
         tenantId,
         projectId,
-        name: row.name,
+        name: headName(row.name),
         version: row.version,
         mode: toMode(row.mode),
         contributions: row.contributions,
