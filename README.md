@@ -53,10 +53,8 @@ These measures count different things. Only the first one is program acceptance.
 - **2026-12-08: agent teams from any chat.** A starter kit (`/starter-kit growth-workforce`, `/starter-kit agents`) or a chat request adds an agent team to the app manifest, in the Creation Canvas, Studio, the web Brain and VS Code. The team appears in the Agent World and the Studio's 3D room. Nothing runs until a person accepts its grants. VS Code can launch the team from chat after approval (`workspace_launch_app`). Shipped in VSIX 2026.11.256–257 with WebContainers 2026.11.55. Acceptance runs for AVR-16 and AVR-17 are still open.
 - **2026-12-08: one Brain host (PRD 51).** The web Canvas runs the shared Brain driver used by the VS Code extension. Provider failover follows how a turn is funded, runs report execution steps, and the kernel retries truncated or malformed model output.
 - **2026-12-08: per-user plan-limit exemption.** Super Admins can set any user to Default, Exempt or Enforced (`PUT /api/admin/users/:id/usage-limits`, audited). Every plan-limit gate reads the setting.
-- **2026-12-08: VS Code 2026.11.258–259.** `/scan` runs without starting a model turn. A local model that runs out of GPU memory retries on the CPU. Coding runs follow a workspace's `.builderforce/standards.md`, and post-edit advisories flag swallowed catches, commented-out code and long parameter lists.
-- **2026-12-07: zero-cost platform.** Phases 0a–5, 7 and 8 are coded and tested, the 21 audit gaps are closed, and no god files remain in the program's scopes (HOST-G047). On 2026-12-08 push 1 of the Phase 6 contract went live, and push 2a removed the old columns from the schema. The column drops (push 2b) shipped on 2026-12-10 as migration 1404. The operator console steps remain.
-- **2026-12-06–08: runtime and preview.** The frontend deploys through OpenNext on Cloudflare Workers (it no longer uses next-on-pages). WebContainers 2026.11.53–55 adds the `/launch` page, preview CDN files, failed-load reporting, open-in-new-tab and a host relay for live data sources. The preview service worker now carries its CSP in its script, so an older installed worker is replaced (HOST-G034).
-- **2026-10-12 — Sequential batching in the local inference runtime.** `Engine::generate_batch` in [builderforce-inference](https://github.com/SeanHogg/builderforce-inference) runs multiple prompts on one loaded model without a reload (`e4c07ee`). Concurrent token mixing / paged attention is not in this drop. Changelog: [DONE.md](./DONE.md).
+
+Earlier releases: [DONE.md](./DONE.md).
 
 ---
 
@@ -69,8 +67,8 @@ Builderforce.ai is a **human-in-the-loop, fully agentic cloud** where ideas beco
 | Capability | What it does |
 |---|---|
 | **🔁 Train agents, use them inside your agent** | Train a custom agent in-browser (WebGPU LoRA + AI evaluation), publish it to the Workforce Registry, then hire it and call it from inside your own agent — your specialists become tools your main agent delegates to. |
-| **▦ Kanban board & project management** | Organize work into projects, then plan, assign, and track every task on a live Kanban board (swimlanes per status or per agent, plus table, calendar, and Gantt views). Humans and AI agents share the same board. |
-| **🧩 Never leave VS Code** | The BuilderForce VS Code extension runs the whole platform in your editor — chat with agents, assign and run tasks, review and validate their work, and approve human-in-the-loop actions without leaving your code. |
+| **▦ Kanban board & project management** | Organize work into projects, then plan, assign, and track every task on a live Kanban board (swimlanes per status or per agent, plus table, calendar, and Gantt views). Click a teammate or agent avatar to filter the board to their tasks. Humans and AI agents share the same board. |
+| **🧩 Never leave VS Code** | The BuilderForce VS Code extension runs the whole platform in your editor — chat with agents, assign and run tasks, review and validate their work, and approve human-in-the-loop actions without leaving your code. It can also serve models from your own machine instead of the gateway. |
 
 **One platform. Three roles:**
 
@@ -85,7 +83,7 @@ Builderforce.ai is a **human-in-the-loop, fully agentic cloud** where ideas beco
 ## Key Capabilities
 
 ### In-Browser IDE
-- **In-browser dev runtime** via [BuilderForce WebContainers](https://github.com/SeanHogg/builderforce-webcontainers) ([`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers)) — our own open-source (MIT) runtime. Previews Vite (React, Vue, Svelte), Create React App and static projects by compiling each file on request with esbuild-wasm and loading packages from esm.sh; runs Node programs, `npm install` from the real registry and a `bfsh` shell, one Web Worker per process. No COOP/COEP headers and no session caps. Previews and processes are served from `preview.builderforce.ai`, isolated from your Builderforce session. Next.js/Nuxt/SvelteKit/Remix/Astro dev servers, native addons and install scripts are not supported — they are detected and declined with a reason.
+- **In-browser dev runtime** via [BuilderForce WebContainers](https://github.com/SeanHogg/builderforce-webcontainers) ([`@seanhogg/builderforce-webcontainers`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers)) — our own open-source (MIT) runtime. Previews Vite (React, Vue, Svelte), Create React App, Angular 17–20 and static projects by compiling each file on request with esbuild-wasm and loading packages from esm.sh; runs Node programs, `npm install` from the real registry and a `bfsh` shell, one Web Worker per process. No COOP/COEP headers and no session caps. Previews and processes are served from `preview.builderforce.ai`, isolated from your Builderforce session. Next.js and SvelteKit run their own dev servers as Node processes. Nuxt does not run yet. Remix and Astro need their own server and are not verified. Native-only build tools are swapped for their WebAssembly builds where one exists, and package install scripts are off by default.
 - **Monaco Editor** with syntax highlighting, IntelliSense, multi-file tabs, and real-time collaborative editing via Yjs CRDT
 - **xterm.js terminal** connected to the runtime's `bfsh` shell (line editing, history, pipes, `npm`, `npx`), shared across collaborators
 - **AI Chat Panel** — streaming AI assistant with full project file context; can apply code changes and create files directly
@@ -126,7 +124,7 @@ Builderforce.ai is the cloud-side control plane for [BuilderForce Agents](https:
 
 ### Multi-Tenant Platform
 - **JWT auth** with web token (global) + tenant token (workspace-scoped) dual-token model
-- **Multi-auth** — email/password, OAuth social login (Google, GitHub, LinkedIn, Microsoft), and magic link sign-in all coexist on the same account
+- **Multi-auth** — email/password, OAuth social login (Google, GitHub, LinkedIn, Microsoft), magic links and passkeys coexist on the same account; enterprise SSO is set up per workspace
 - **Tenant isolation** — all resources (projects, agent hosts, agents, training jobs) are scoped to a tenant; no cross-tenant data access
 - **Multi-workspace** — users belong to multiple tenants; `bf_default_tenant_id` auto-selects on login
 - **Admin observability** — `/admin` surface for platform admins (superadmin flag); `logs/global-errors.txt` in R2; `/observability` LLM usage metrics
@@ -152,10 +150,10 @@ Builderforce.ai is the cloud-side control plane for [BuilderForce Agents](https:
 - **Report subscriptions** — `GET/POST /api/reports/subscriptions`; per-user opt-in/opt-out per report type
 
 ### Platform Infrastructure
-- **Per-tenant rate limiting** — `TenantRateLimiterDO` Cloudflare Durable Object; sliding window (60 RPM FREE, 300 RPM PRO, 1000 RPM TEAMS); `X-RateLimit-Limit/Remaining/Reset` + `Retry-After` headers
+- **Per-tenant rate limiting** — `TenantRateLimiterDO` Cloudflare Durable Object; sliding window (300 RPM FREE, 1200 RPM PRO, 3000 RPM TEAMS), with a separate window of 4× the plan limit for board fan-out writes; `X-RateLimit-Limit/Remaining/Reset` + `Retry-After` headers
 - **Auto-approval rules** — `GET/POST/PATCH/DELETE /api/approval-rules`; rule evaluation on `POST /api/approvals` by actionType, max cost, max files changed; bypasses human gate when conditions match
 - **Approval notifications** — Slack webhook + Resend email alerts on new approval requests and decisions; configurable via `SLACK_APPROVAL_WEBHOOK_URL` + `RESEND_API_KEY`
-- **Escalation cron** — `GET /api/approvals/escalate?secret=` expires timed-out pending approvals and fires Slack alert; suitable for Cloudflare Cron Triggers
+- **Approval expiry** — a scheduled sweep expires pending approvals past their deadline and sends the alert. There is no public endpoint for it
 - **OTel telemetry proxy** — `POST /api/telemetry/spans` ingest; `GET /api/telemetry/spans` query; `GET /api/telemetry/traces` list; costs stored as millicent integers; W3C `X-Trace-Id` header forwarded from the `builderforce` CLI
 
 ---
@@ -183,9 +181,10 @@ The platform has grown from an IDE-plus-training studio into a full **system of 
 - **Real-time co-editing** — Yjs CRDT over `NEXT_PUBLIC_COLLAB_WS_URL` with presence awareness; per-document **editor/viewer** collaborators on top of workspace roles; falls back to autosave when collaboration is unconfigured. Surface: `/knowledge`.
 
 ### Single-Pane Board Connectors (mig 0221)
-- **Two-way sync across 10 systems** — each provider implements `fetchTicketsSince(cursor)` + `pushUpdate(externalId, changeSet)`, normalizing to one ticket shape stamped with its source.
-  - **PM / work:** GitHub Issues, Jira, Linear, monday.com, Asana, ClickUp
-  - **ITSM:** ServiceNow, Freshservice
+- **Two-way sync across 14 systems** — each provider implements `fetchTicketsSince(cursor)` + `pushUpdate(externalId, changeSet)`, normalizing to one ticket shape stamped with its source.
+  - **PM / work:** Jira, Linear, monday.com, Asana, ClickUp, Rally
+  - **Source control issues:** GitHub, GitLab, Bitbucket
+  - **ITSM / help desk:** ServiceNow, Freshservice, Freshdesk
   - **Incident:** Sentry, PagerDuty
 - **Webhooks where supported** (GitHub, Jira, Linear, monday, Sentry, PagerDuty), polling otherwise. Agents act on a ticket or incident wherever it originates; changes flow back to the system of origin — single pane, no migration.
 - **Endpoints** — `GET /api/board-connections/providers` (catalog), CRUD `/api/board-connections`, `POST /api/board-connections/:id/sync`, `GET /api/board-connections/:id/links`.
@@ -236,7 +235,7 @@ Move off a competitor tracker without fear, or just sync data in — a **staged*
 
 ## Authentication
 
-Builderforce.ai supports three sign-in methods that coexist on the same account. A single user can link multiple OAuth providers, set a password, and use magic links interchangeably.
+Builderforce.ai supports several sign-in methods that coexist on the same account. A single user can link multiple OAuth providers, set a password, add passkeys and use magic links interchangeably. A workspace can also connect its own identity provider.
 
 ### Sign-in methods
 
@@ -245,6 +244,8 @@ Builderforce.ai supports three sign-in methods that coexist on the same account.
 | **Email + password** | `POST /api/auth/web/login` — PBKDF2 (100k iterations, SHA-256); same generic error for wrong email or wrong password |
 | **OAuth social login** | `GET /api/auth/oauth/:provider` → provider consent → `GET /api/auth/oauth/:provider/callback` → JWT issued; browser redirected to `/auth/callback?token=…` |
 | **Magic link** | `POST /api/auth/magic-link` sends a 15-minute single-use token by email; `GET /api/auth/magic-link/verify?token=…` issues JWT; always returns 200 (no email enumeration) |
+| **Passkey** | `POST /api/auth/passkey/options` then `POST /api/auth/passkey/verify`. Signed-in users add, rename and remove passkeys at `/api/auth/passkeys` |
+| **Enterprise SSO** | `/api/auth/sso/discover` finds the workspace's connection and `/api/auth/sso/start` begins the OIDC sign-in. Managers set up connections at `/api/sso-connections`. SAML providers connect through a gateway that speaks OIDC |
 
 Supported OAuth providers: `google`, `github`, `linkedin`, `microsoft`.
 
@@ -484,7 +485,8 @@ async function sendMagicLinkEmail(to, name, token, frontendUrl) {
 ```
 Developer workstation
   └─ BuilderForce Agents (self-hosted, MIT)
-       ├─ 7-role agent DAG (Code, Review, Test, Debug, Refactor, Document, Architect)
+       ├─ 10 built-in roles (Code, Review, Test, Debug, Refactor, Document,
+       │    Architect, Validate, Security, Governance)
        ├─ Staged diff review (accept/reject before writing to disk)
        ├─ Agent-to-agent mesh (remote:<id>, remote:auto[caps], HMAC-signed dispatch)
        ├─ Workflow telemetry → .builderforce/telemetry/ + portal timeline
@@ -511,7 +513,7 @@ Developer workstation
                                               └───────────────┘
 ```
 
-**Configure BuilderForce Agents to connect** (install with `npm install -g @seanhogg/builderforce-agents` or `curl -fsSL https://builderforce.ai/install.sh | bash`):
+**Configure BuilderForce Agents to connect** (install with `npm install -g @seanhogg/builderforce-agents`, whose source is [agent-runtime](agent-runtime), or `curl -fsSL https://builderforce.ai/install.sh | bash`):
 ```bash
 export BUILDERFORCE_API_KEY=<your-api-key>
 export BUILDERFORCE_URL=https://api.builderforce.ai
@@ -536,7 +538,6 @@ Builderforce.ai is built on the open-source `@seanhogg/builderforce-memory` stac
         ↓
 Builderforce.ai IDE
   └─ mamba-engine.ts  — Hybrid Local Brain (SSM state + IndexedDB)
-  └─ agent-runtime.ts — step() → inference → confidence scoring → cloud escalation
   └─ training/        — browser LoRA fine-tuning in a Web Worker on the @webdit/torch engine (WebGPU, CPU fallback)
 ```
 
@@ -564,6 +565,32 @@ See the write-up: [The AI Agent Tech Stack, Built](https://builderforce.ai/blog/
 
 ---
 
+## Performance
+
+Every agent surface replays the same recorded prompts through
+[`packages/pipeline-bench`](packages/pipeline-bench/pipeline-bench-baseline.md), which
+checks timing budgets and whether the surfaces behave alike. Results of the
+[verification run at `c2afeac16`](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50907190638):
+
+| Measure | Result |
+|---|---|
+| Replay coverage | 34 prompt and surface combinations, 7 surfaces, 5 repeats each |
+| Performance budget breaches | 0 |
+| VS Code child run p50: directives / dispatch / kernel | 9 / 24 / 54 ms |
+| Open findings | 3 path differences, 12 unmet targets |
+
+These are replays of recorded model answers, so they **exclude model and network
+time**. Timing also varies with the load on the CI runner. The
+[baseline file](packages/pipeline-bench/pipeline-bench-baseline.md#concurrent-workspace-reads)
+has the history and the open findings.
+
+The runtimes publish their own numbers:
+[Agent Memory](https://github.com/SeanHogg/builderforce-memory#performance),
+[WebContainers](https://github.com/SeanHogg/builderforce-webcontainers#performance) and
+[Inference](https://github.com/SeanHogg/builderforce-inference#performance).
+
+---
+
 ## Open source
 
 The runtimes Builderforce.ai is built on are open source under MIT, and built to be forked. Overview: [builderforce.ai/open-source](https://builderforce.ai/open-source).
@@ -572,15 +599,37 @@ The runtimes Builderforce.ai is built on are open source under MIT, and built to
 |---|---|
 | [builderforce-webcontainers](https://github.com/SeanHogg/builderforce-webcontainers) | The in-browser dev runtime behind the IDE and canvas previews: live preview, production build, type-check, Node processes, `npm install` and a shell, with no COOP/COEP and no session caps. npm: `@seanhogg/builderforce-webcontainers`. |
 | [builderforce-memory](https://github.com/SeanHogg/builderforce-memory) | Persistent, browser-trainable SSM memory for any agent: WebGPU Mamba engine, runtime, semantic cache and the Evermind write-through memory, plus an MCP server. npm: `@seanhogg/builderforce-memory`. |
-| [builderforce-inference](https://github.com/SeanHogg/builderforce-inference) | Native `bfi` inference, the `bf-context` service, and the Synapse Code-OSS build recipe. The Builderforce VS Code extension provides Workspace MCP and connector setup. |
+| [builderforce-inference](https://github.com/SeanHogg/builderforce-inference) | Native `bfi` inference, the `bf-context` service, and the Synapse Code-OSS build recipe. The Builderforce VS Code extension provides Workspace MCP and connector setup. npm: `@seanhogg/bfi-node` and `@seanhogg/bfi-web`. |
 | [builderforce-spawn](https://github.com/SeanHogg/builderforce-spawn) | Roblox Studio integration. Spawn is moving from a standalone app to a Builderforce project type for Roblox games. |
+
+### npm packages
+
+Each package README is the reference for its API. These are on npm:
+
+| Package | Folder | What it is |
+|---|---|---|
+| `@seanhogg/builderforce-agents` | [agent-runtime](agent-runtime) | The self-hosted agent runtime: the `builderforce` CLI, gateway, messaging channels and plugin SDK. |
+| `@seanhogg/builderforce-studio` | [packages/studio](packages/studio) | Client-side AI video generation in the browser (LCM / SD-Turbo on WebGPU or WebNN). |
+| `@seanhogg/builderforce-local-inference` | [packages/local-inference](packages/local-inference) | Local-first inference: the on-device runtime registry, probe and local-then-cloud failover plan, plus the browser model-weight store. |
+| `@seanhogg/builderforce-insights` | [packages/insights-sdk](packages/insights-sdk) | Browser and server error capture, session replay and the product-feedback widget. |
+| `@seanhogg/builderforce-mcp` | [packages/builderforce-mcp](packages/builderforce-mcp) | MCP contracts, tool policy, SDK transports and the platform relay. |
+| `@seanhogg/builderforce-sdk` | [packages/sdk](packages/sdk) | Typed SDK for the LLM gateway: chat completions, tool calling, structured output, embeddings, images, models and usage. |
+
+These are set up for publishing but are not on npm yet:
+
+| Package | Folder | What it is |
+|---|---|---|
+| `@seanhogg/builderforce-agent-tools` | [packages/builderforce-agent-tools](packages/builderforce-agent-tools) | The agent tool contract, registry and built-in toolset, plus Node-only helpers. Built from [packages/agent-tools](packages/agent-tools). |
+| `@seanhogg/builderforce-brain-embedded` | [packages/brain-embedded](packages/brain-embedded) | The Brain's headless core: conversation and run hooks, the action registry, persistence ports, model routing and composer commands. |
+| `@seanhogg/builderforce-brain-ui` | [packages/brain-ui](packages/brain-ui) | The Brain's shared React UI: transcript, composer, tickets, project health and diagrams. |
+| `@seanhogg/builderforce-embedded` | [packages/builderforce-embedded](packages/builderforce-embedded) | Embed BuilderForce surfaces (Product Management, Agile, Governance) into any React host with one component. |
 
 ---
 
 ## Architecture
 
 The Platform, Workspace and Memory MCP servers share the SDK stack in
-[`packages/builderforce-mcp`](packages/builderforce-mcp). The hosted Platform MCP
+[`packages/builderforce-mcp`](packages/builderforce-mcp) (npm: `@seanhogg/builderforce-mcp`). The hosted Platform MCP
 serves tenant tools, the VS Code extension and headless runtime host Workspace MCP
 for local code tools, and Evermind serves memory and experience tools.
 [Platform MCP setup](docs-site/src/content/docs/gateway/mcp.md) · [MCP audit and compatibility](docs/specs/tasks/platform-duplication-audit.md#1-mcp)
@@ -755,62 +804,24 @@ Use the [roadmap](./ROADMAP.md) for engineering priorities and acceptance by pro
 
 ## Cloud Agent Types
 
-Builderforce runs agents on two execution **planes** — **On-Prem (Hosted)** and **Cloud**. There is ONE agent engine (the current version), so the Cloud plane is a single **Cloud Agent** that runs on one of **two surfaces**: a **Durable Object** or a **Node/Container**. The routing decision is a single source of truth in [cloudDispatch.ts](api/src/application/runtime/cloudDispatch.ts) (`resolveCloudSurface` / `cloudAgentTypeLabel`) and [runtimeRoutes.ts](api/src/presentation/routes/runtimeRoutes.ts) (`resolveCloudAgent`); the surface column lives on `ide_agents` (`runtime_surface` migration 0105). The engine is never read from the DB — it is always the current version.
+Agents run on one of two **planes**: **Cloud**, or **On-Prem (Hosted)** on your own machine.
 
-> **Cloud vs. On-Prem is a hard boundary.** A cloud agent executes **only** in the cloud (everything is Cloudflare — Worker, Durable Object, or Container). A cloud agent is **never** dispatched to a client machine. An **On-Prem (Hosted)** agent — an *agentHost*, of which many can run on one machine — runs a task only when a host is **explicitly pinned** to it. See the agent taxonomy ([[agent-types-taxonomy]]).
+> **Cloud vs. On-Prem is a hard boundary.** A cloud agent is **never** dispatched to a client machine. An On-Prem agent runs on an *agentHost* (one machine can run many), and only when a host is **explicitly pinned** to the task.
 
-### At a glance
+Every cloud run, on every plan, uses the same engine on the same durable runner (`CloudRunnerDO`). What varies is where the run gets its **sandbox**: a real shell and a working copy of the repository.
 
-| Cloud Agent surface | Where it runs | Persistent shell? | Best for |
-|---|---|---|---|
-| **Cloud Agent (Durable Object)** | `durable` — `CloudRunnerDO`, one LLM step per `alarm()` tick. **Default surface.** | No (CI verifies builds) | Most cloud tasks: on-demand, no always-on compute, survives long runs |
-| **Cloud Agent (Node/Container)** | `container` — long-lived Cloudflare Container (`AgentContainerDO`) | **Yes** (`run_command`) | Very long / continuous tasks needing a real shell to install deps + run builds/tests/lint |
-| *(On-Prem Hosted — for contrast)* | Client machine (agentHost), only when pinned | Yes (the host's own machine) | BYO-machine execution; not a cloud agent |
+| Agent's surface | Sandbox | When it applies |
+|---|---|---|
+| `durable` (default) | A Cloudflare Container | A container is bound and the ticket's repository can be cloned |
+| `github_actions` | The repository's own GitHub Actions runner | The agent opts in, the repository has the agent workflow, and the credential can start it |
 
-### Cloud Agent (Durable Object) — surface `durable`
+- **Without a sandbox** the run still works: it edits through the git API, has no shell, and its timeline says why.
+- **If `github_actions` is chosen but unavailable**, the run uses the default surface.
+- **If the durable runner is not bound**, dispatch fails at once with `unavailable`. There is no fallback executor.
+- **`container` is a legacy value.** Older agents may still store it, and it resolves to `durable`.
+- **The plan sets what a run is charged**, through the monthly cloud-run allowance. It never changes where a run executes or what it can do.
 
-The default. Runs the Claude Agent SDK tool loop fully in the cloud across Durable Object `alarm()` ticks — **one LLM step per tick**, conversation state persisted in DO storage between ticks (`CloudRunnerDO`). Inference routes through the **LLM Gateway** using the tenant's **BYO Anthropic key**.
-
-**Features**
-- One step per `alarm()` tick; each tick is a fresh Worker invocation with a fresh CPU/subrequest budget, so a multi-step run **never hits the ~30s `waitUntil` wall** that kills the interim Worker executor.
-- A cursor in `state.storage` is the idempotency/resume anchor — the loop resumes exactly where it left off.
-- Heartbeats `executions.updated_at` every tick, so the orphan reaper treats an actively-ticking run as alive and only reaps a genuinely silent one.
-- The DO surface pins the **same model** for every tick of a run.
-
-**Pros**
-- On-demand serverless — no always-on compute, nothing to keep warm.
-- Robust to long runs and eviction; the canonical, recommended cloud surface.
-- Full Claude Agent SDK loop: per-tool timeline, steering/chat, approval gates.
-
-**Cons**
-- **No shell** — it cannot run builds/tests itself; correctness is verified by CI, not by the agent before finishing.
-- Per-tick overhead (alarm scheduling, state rehydrate) makes it less efficient for a single very long, chatty session than a persistent process.
-- Requires a tenant Anthropic key wired through the Gateway.
-
-> When the `CloudRunnerDO` binding is absent there is **no fallback executor** — dispatch resolves to `unavailable` and the run fails fast with that reason. An in-request Worker executor used to be documented here as an interim fallback, but it could not survive the ~30s `waitUntil` wall on a multi-step run, so it was never selectable and has been removed: a clear "no executor bound" error beats a run that silently dies mid-task and gets orphan-reaped.
-
-### Cloud Agent (Node/Container) — surface `container`
-
-The Claude Agent SDK loop running in a **persistent Node process inside a real Cloudflare Container** (`AgentContainerDO`). The container boots a small HTTP server; the DO is the Cloudflare-Containers control plane that starts/stops it and proxies the run. The container drives the loop and calls back into the Worker for every LLM step, repo telemetry, and the final PR — so the Worker stays the single source of truth for the Gateway, usage metering, and PR finalize.
-
-**Features**
-- **Real shell** (`run_command`): clone the repo, install deps, run actual builds / tests / lint, and verify before finishing.
-- Persistent process — runs continuously for very long tasks without per-tick overhead.
-- `enableInternet` for Gateway + GitHub reach from inside the container; stays warm `20m` after the last request, then sleeps to stop billing.
-- This is also the surface an **explicitly-pinned host** maps to (a long-lived runtime reached via the relay).
-
-**Pros**
-- Genuine end-to-end verification (the agent runs the build/tests itself, not just CI).
-- Best fit for long-running, continuous, or shell-heavy work.
-
-**Cons**
-- **Container infra is a future build.** Until it lands, a `container` run **falls back to the durable DO** so it still executes in the cloud — so today you do not actually get a persistent shell from this selection.
-- Heaviest/most expensive surface (always-on-ish process, warm-keep billing).
-- Same Gateway / tenant-Anthropic-key requirement as the durable surface.
-
-### How a type is selected at dispatch
-
-`resolveCloudAgent` reads the agent's `runtime_surface` from `ide_agents` (the engine is always the current version, never read); `resolveCloudSurface(agentSurface, hasExplicitHost)` then picks the surface — an explicitly-pinned host ⇒ `container`, otherwise the agent's chosen surface, defaulting to `durable`. `cloudAgentTypeLabel(surface)` produces the human label used for run attribution (`Cloud Agent (Durable Object)` / `Cloud Agent (Node/Container)`).
+The routing rules are in [cloudSurfaceRouting.ts](api/src/application/runtime/cloudSurfaceRouting.ts): `resolveCloudSurface` reads the agent's `runtime_surface`, `chooseCloudExecutor` picks the executor, and `cloudAgentTypeLabel` names it on the timeline.
 
 ---
 
@@ -822,7 +833,7 @@ Builderforce exposes **three distinct LLM systems** — they are easy to conflat
 |---|---------|------------|--------|-------------|
 | **A** | **LLM Gateway** | Multi-vendor hosted chat proxy (failover, cooldowns, per-tenant budgets). Powers IDE Brain chat and studio prompt-expansion. | ✅ Shipped | [api/src/application/llm/](api/src/application/llm/), [DONE.md](DONE.md) (gateway PRD shipped; long tail in [ROADMAP.md](ROADMAP.md)) |
 | **B** | **Custom LLM Support** | Serve a user's published agent to API and CLI clients (`POST /api/ide/agents/:id/chat`, or `POST /api/ai/chat` with `model: "builderforce/workforce-<id>"`). | 🟢 Live (base model + persona, recalled knowledge and Mamba memory); LoRA adapter serving open | [api/src/presentation/routes/ideRoutes.ts](api/src/presentation/routes/ideRoutes.ts), "## Custom LLM Support" below |
-| **C** | **In-IDE `llm` modality** | Build + train a custom model in the browser (dataset → WebGPU LoRA/Mamba → publish), then chat with it. | 🟢 Cloud path live; Local/Hybrid pending | [frontend/src/lib/modality.ts](frontend/src/lib/modality.ts), [LlmStudioPanel.tsx](frontend/src/components/LlmStudioPanel.tsx) |
+| **C** | **In-IDE `finetune` modality** | Build + train a custom model in the browser (dataset → WebGPU LoRA/Mamba → publish), then chat with it. | 🟢 Cloud path live; Local/Hybrid pending | [frontend/src/lib/modality.ts](frontend/src/lib/modality.ts), [WorkspaceCenter.tsx](frontend/src/components/builder/WorkspaceCenter.tsx) |
 
 Cloud inference for the in-IDE modality (C) routes through the Gateway (A). On-device **Local** and **Hybrid** inference for (C) are gated until the Mamba WGSL kernel and R2 weights land — see the Consolidated Gap Register.
 
@@ -913,58 +924,6 @@ builderforce CLI
 9. [CLI] Render tokens in TUI
 10. [CLI] Persist updated Mamba state → PUT /api/ide/agents/<agentId>/mamba-state
 ```
-
----
-
-## Avatar Filter
-
-The Avatar Filter is a user-facing feature that provides visibility into project status across multiple dimensions—primarily through a red-amber-green (RAG) status indicator per project. This feature enables stakeholders to quickly assess project health and prioritize work appropriately.
-
-### Features
-
-| Feature | Description |
-|---------|-------------|
-| **Project Status Indicators** | Projects display a color-coded status: <br>• 🟢 **Green** – Healthy, on track, or resolved  <br>• 🟡 **Amber** – At risk, delayed, or needs attention  <br>• 🔴 **Red** – Blocked, critical, or requires immediate action |
-| **Audit Trail** | Every status change is logged to the `audit_log`, providing transparency into who made changes and when |
-| **List & Detail Views** | Projects can be filtered and sorted by status across list, table, and detail views; the project detail page exposes the reason and timestamp for each status change, with per-project audit entries viewable from the detail panel |
-| **Portfolio Widget** | A portfolio-level widget surfaces aggregate RAG status summaries for all projects under a portfolio, enabling high-level program health review across the entire portfolio |
-| **Notifications** | Configurable notifications can target projects by RAG status segment — e.g., notify when a project turns Amber or Red, or alert on all projects at risk — with user opt-in and retention policies |
-
-### How It Works
-
-1. **Status assignment:** Projects receive a RAG status based on configurable business rules. The default status is Green. Status is updated via manual action (with a documented reason) or through automated rules.
-2. **Audit recording:** Every status change populates the `audit_log` with `project_id`, `old_status`, `new_status`, `changed_by`, `reason`, and a timestamp for full traceability.
-3. **Presentation:** Portfolio widgets and board list/detail views expose the current status and recent status transitions, with per-status filtering and sorting.
-4. **Notifications:** Segments (e.g., at-risk projects) can be selected for proactive alerts when a project's status changes below a threshold, subject to user notification preferences.
-
-### Configuration Options
-
-- **Default project status:** Green (configurable per portfolio or tenant).
-- **Compliance flags (360 indicators):** Controls whether 360 "Direction" health tracks and surfaces the RAG status meta indicator.
-- **Sentiment threshold:** Rules that determine when a project transitions to Amber vs. Red (e.g., number of recent issues, deviation from plan, or overdue tasks).
-- **Retention:** Configure how long audit log entries for status changes are retained (per tenant / row-level policy).
-
-### Implementation Stages
-
-1. **Schema enrichment:** Extend project and audit_log records to include RAG status fields and reason for change.
-2. **Business rules & weights:** Define the logic for converting project signals (issues, deviations, overdue tasks) into a RAG status.
-3. **Status change workflow:** Provide UI widgets for manual status change with required reason capture, and automated rule-based transitions.
-4. **Depth of audit detail:** Configure how granular each status audit entry is — normalized fields, change summaries, or free-form notes.
-5. **Portfolio & board surfaces:** Build list/detail views and portfolio widgets showing aggregate RAG distribution with drill-down filtering.
-6. **Notifications by segment:** Implement per-trigger notification segments for at-risk program alerts.
-
-### Project Health Dashboard
-
-- **List and detail views** show a status pill (Green/Amber/Red) with per-status filters and sorting.
-- **Project detail pages** expose the last status change (who changed it, when, and the reason) along with the complete audit entry history.
-- **Portfolio widget** surfaces aggregate counts by RAG status and supports drill-down to filtered project lists.
-- **Notifications** can target groups of projects organized by RAG status for proactive health monitoring.
-
-### Status Transitions
-
-- Projects flagged as Amber can be downgraded to Green upon creation of an actionable remediation subtask or resolution of the triggering event.
-- Projects flagged as Red can return to Green after the blocking condition is resolved and the resolution is approved through the standard workflow.
-- All transitions are recorded in the audit log with the change reason, ensuring a complete lineage of project health decisions.
 
 ---
 

@@ -17,7 +17,22 @@ Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([
 npm install @seanhogg/builderforce-brain-embedded
 ```
 
-Peer deps: `react >=18`, `react-dom >=18`.
+Peer deps: `react >=18`, `react-dom >=18`. Runtime dependencies:
+`@mlc-ai/web-llm`, `@seanhogg/builderforce-memory` and
+`@seanhogg/builderforce-memory-engine`.
+
+### Subpath exports
+
+The React-free parts have their own entries, so a non-React host can import them
+without the hook layer:
+
+| Subpath | What it is |
+|---|---|
+| `./chatError` | Chat request errors and the one classifier that decides what a user can do about one. |
+| `./bfi` | The loader of the vendored `@seanhogg/bfi-web` engine (not published), kept off the root. |
+| `./pendingWords` | Unsaved words kept on the device so a reload before the save lands does not lose them. |
+| `./runFindings` | The pure run-findings detectors run over a chat's journal. |
+| `./composerCommands` | The composer command registry, its deterministic parser and the `/help` model. |
 
 ## Quick start
 
@@ -60,6 +75,19 @@ The package is **headless** — you render the UI. `useBrainChats` gives you the
 chat list + CRUD; `useBrainConversation` gives you messages, `send()`, streaming
 text, attachments, and the agentic tool-call loop.
 
+## Run control
+
+| Export | What it does |
+|---|---|
+| `stopRun` | Stops the run of a chat |
+| `pauseRun`, `resumeRun`, `useRunPause` | Holds and resumes a run. The hook returns nothing when the run cannot be paused |
+| `queueRunSteering` | Adds a message to a run that is already working |
+| `useRunSnapshot` | The live state of one run, for rendering |
+
+## Model failover
+
+`resolveFailoverPolicy` decides what happens when a model fails: the gateway handles it, the next model on the person's own list is tried, or the turn stops. Switching away from a model the person picked is off by default (`autoSelectOnFailover`). `createModelFallbackChannel` tells the UI when a model changed.
+
 ## MCP-style extension contract (client tools)
 
 A "Brain extension" is a tool the assistant can call. Declare it with
@@ -101,10 +129,21 @@ First-party surfaces sign in with the user's own session token, supplied through
 
 `config.persistence` must implement `BrainPersistenceAdapter`
 (`listChats`, `getChat`, `createChat`, `updateChat`, `deleteChat`,
-`summarizeChat`, `getMessages`, `sendMessages`, `setMessageFeedback`, `upload`,
+`archiveChat`, `summarizeChat`, `getMessages`, `sendMessages`, `setMessageFeedback`, `upload`,
 `uploadUrl`). The Builderforce `/api/brain` client matches it as-is; a surface
 with a different store (local-first, extension host) conforms to the same
-signatures.
+signatures. `createBrainRestPersistence` and `createLocalBrainPersistence` are ready-made adapters.
+
+These methods are optional. Leave one out and that feature is off or falls back:
+
+| Method | Adds |
+|---|---|
+| `listArchivedChats` | The archived chats list |
+| `getMessagesForChats` | Reading several chats at once |
+| `subscribeMessages`, `markChatRead` | Live message updates and unread badges |
+| `requestAgentReply` | Replies from an invited agent |
+| `bindChat` | Linking a local chat to a server chat |
+| `keepLocal`, `signedUploadUrl` | Attachments that stay on the device, and short-lived links for large images |
 
 ## License
 

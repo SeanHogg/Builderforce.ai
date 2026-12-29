@@ -2,7 +2,7 @@
 
 > **Deferred:** video generation is deferred in the [roadmap](https://github.com/SeanHogg/Builderforce.ai/blob/main/docs/roadmap/DISPOSITIONS.md#deferred) and this package is not under active development.
 >
-> Headless, fully client-side AI video-generation **engine** for the browser. Runs LCM / SD-Turbo diffusion on WebGPU or WebNN, conditioned on a Mamba SSM state for frame-to-frame temporal coherence, and muxes MP4 via WebCodecs. No React, no UI, no server GPU.
+> Headless, fully client-side AI video-generation **engine** for the browser. Runs LCM / SD-Turbo diffusion on WebGPU or WebNN, conditioned on a Mamba SSM state for frame-to-frame temporal coherence, and muxes MP4 via WebCodecs, or WebM where the browser cannot encode H.264. No React, no UI, no server GPU.
 
 The package root is the **engine**. A ready-made React `<StudioPanel>` is the `/react` subpath, and the voice-cloning + narration client is the `/voice` subpath (both below). `react` / `react-dom` are optional peers, needed only for `/react`.
 
@@ -20,7 +20,7 @@ npm install @seanhogg/builderforce-studio \
 import { VideoEngine, probeDevice } from '@seanhogg/builderforce-studio';
 
 const engine = await VideoEngine.create({
-  authToken: 'bfk_...',          // or a tenant JWT — Authorization: Bearer
+  apiKey: 'bfk_...',             // or a tenant JWT — sent as Authorization: Bearer
   model: 'lcm-dreamshaper-v7',   // | 'sd-turbo'
   device: 'auto',                // 'webnn' | 'webgpu' | 'cpu' | 'auto'
 });
@@ -40,12 +40,12 @@ const result = await engine.generate({
   onFrame: (idx, bitmap) => { /* live preview */ },
 });
 
-// result.blob       → MP4 Blob
+// result.blob       → MP4 Blob (WebM when the browser has no H.264 encoder)
 // result.mambaState → updated MambaStateSnapshot (round-trips to IDB / R2)
 // result.frames     → ImageBitmap[]
 ```
 
-> `VideoEngineOptions.apiKey` is still accepted as an alias; new code should pass `authToken`.
+> `authToken` is only a prop of `StudioPanel` (React), where `apiKey` is its deprecated alias. `VideoEngine.create` takes `apiKey`.
 
 ## Architecture
 
@@ -62,7 +62,7 @@ const result = await engine.generate({
    ▼                              │
 [MambaCoherence] ─── advances h_t ┘
    ▼
-[WebCodecsMuxer] → MP4 Blob
+[WebCodecsMuxer] → MP4 Blob (or WebM)
 ```
 
 ## Exports
@@ -78,6 +78,14 @@ WASM binaries load from a CDN at runtime via `configureOnnxRuntime()` so nothing
 | `@seanhogg/builderforce-studio/voice` | voice-cloning + narration client (no engine at runtime) |
 | `@seanhogg/builderforce-studio/react` | `<StudioPanel>` and friends (needs `react`, `react-dom`) |
 | `@seanhogg/builderforce-studio/styles.css` | stylesheet for the `/react` components |
+
+### Offline models
+
+`prepareModelOffline({ model })` downloads a diffusion model's files into the browser, and a run that was interrupted resumes where it stopped. `isModelAvailableOffline(model)` and `getModelOfflineStatus(model)` report what is stored. Only the LCM diffusion models support this.
+
+### Scene planning
+
+`planScene(options)` turns a short idea into a storyboard of shots, using the LLM gateway. Render it with `engine.generateStoryboard(...)`. `validateFrame` checks a generated frame for problems.
 
 ## `/react` — embeddable Studio for React
 
@@ -98,7 +106,7 @@ export function App() {
 }
 ```
 
-Inside a host that already has chrome, pass `hideHeader`, `promptValue` and `onPromptChange`. The `/react` entry also re-exports the engine so one import is enough. Components: `StudioPanel`, `ModelPicker`, `CoherenceControls`, `VideoPreview`, `ProgressFeedback`, `QualityTierPicker`, `StoryboardEditor`; hook: `useEngineStatus`.
+Inside a host that already has chrome, pass `hideHeader`, `promptValue` and `onPromptChange`. The `/react` entry also re-exports the core engine API (`VideoEngine`, `probeDevice`, `MODEL_REGISTRY`, `planScene` and related types). Offline models, frame validation and the voice engine come from the package root. Components: `StudioPanel`, `ModelPicker`, `CoherenceControls`, `VideoPreview`, `ProgressFeedback`, `QualityTierPicker`, `StoryboardEditor`; hook: `useEngineStatus`.
 
 ## `/voice` — voice cloning and narration
 
@@ -134,11 +142,11 @@ const result = await voice.narrate('clone_abc123', { text }, { speaker });
 
 ## Weight caching, residency and prefetch
 
-These come from [`@seanhogg/builderforce-webcontainers/ml`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers)
+The session budget and the prefetch come from [`@seanhogg/builderforce-webcontainers/ml`](https://www.npmjs.com/package/@seanhogg/builderforce-webcontainers)
 (only that subpath is imported — never the package root), wired in `src/engine/residency/`. It is a
 build-time dev dependency: tsup bundles it into Studio's output, so consumers do not install it.
 
-- **Weight caching** — `createModelCache` (`valueFormat: 'raw'`) over the same `builderforce-studio-weights`
+- **Weight caching** — `createIdbModelStore` (`valueFormat: 'raw'`), from [`@seanhogg/builderforce-local-inference/model-store`](../local-inference), over the same `builderforce-studio-weights`
   IndexedDB database Studio has always used. Values stay raw `ArrayBuffer`s, so weights cached by earlier
   versions keep loading without a re-download and older Studio builds still read new writes.
 - **Session budget** — `createMemoryManager` accounts for every live ORT session (text encoder, UNet,
@@ -183,7 +191,7 @@ node ../packages/studio/scripts/upload-studio-weights.mjs --dry-run
 ```
 
 The script's manifest mirrors `MODEL_REGISTRY` in
-[`src/engine/diffusion-engine.ts`](src/engine/diffusion-engine.ts) — when you add
+[`src/engine/diffusion-models.ts`](src/engine/diffusion-models.ts) — when you add
 a model or change a weight path there, update
 [`scripts/upload-studio-weights.mjs`](scripts/upload-studio-weights.mjs) too, or
 the new model stays on the HF fallback. Run `--help` for all flags.

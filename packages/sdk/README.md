@@ -25,6 +25,7 @@ const client = new BuilderforceClient({
   baseUrl: process.env.BUILDERFORCE_BASE_URL ?? 'https://api.builderforce.ai',
   // Optional:
   // timeoutMs: 60_000,
+  // fetch: customFetch,   // your own fetch: a proxy, a test double, a runtime binding
 });
 
 const res = await client.chat.completions.create({
@@ -34,14 +35,14 @@ const res = await client.chat.completions.create({
 console.log(res.choices?.[0]?.message?.content);
 ```
 
-**Env-var convention:**
+**Env-var convention.** The SDK does not read environment variables. These names are a convention; pass the values in yourself, as above. Without `baseUrl`, the client uses production.
 
 | Var | Required | Value |
 |---|---|---|
 | `BUILDERFORCE_API_KEY` | yes | Your `bfk_*` / `clk_*` / tenant-JWT (mint at `/settings/api-keys`) |
 | `BUILDERFORCE_BASE_URL` | no | `https://api.builderforce.ai` (production). Override for staging or self-hosted gateways. |
 
-When you don't pass a `model`, the gateway picks one from your plan's pool and reorders by **request shape** — presence of `tools`, `response_format`, image content blocks. When you do pass a `model`, the gateway treats it as a hint (it tries that model first, may substitute on cooldown / failure — read `_builderforce.resolvedModel` to detect substitution). See [docs/SCENARIOS.md](./docs/SCENARIOS.md) for typical request shapes per scenario.
+When you don't pass a `model`, the gateway picks one from your plan's pool and reorders by **request shape** — presence of `tools`, `response_format`, image content blocks. When you do pass a `model`, the gateway treats it as a hint (it tries that model first, may substitute on cooldown / failure — read `_builderforce.resolvedModel` to detect substitution). See [docs/SCENARIOS.md](https://github.com/SeanHogg/Builderforce.ai/blob/main/packages/sdk/docs/SCENARIOS.md) for typical request shapes per scenario.
 
 ## Auth
 
@@ -544,7 +545,7 @@ const res = await client.chat.completions.create({
 });
 ```
 
-**Entitlement:** strict-pin is paid-plan only (Pro / Teams) — or a free tenant with a superadmin-issued daily-limit override. Free-tier requests with `modelStrict: true` get `403 strict_pin_not_allowed` so a single misbehaving model can't drain the daily budget. For a client-side equivalent that works on every plan, see the [strict-pin pattern in SCENARIOS.md](./docs/SCENARIOS.md#strict-model-pinning-eval--reproducibility).
+**Entitlement:** strict-pin is paid-plan only (Pro / Teams) — or a free tenant with a superadmin-issued daily-limit override. Free-tier requests with `modelStrict: true` get `403 strict_pin_not_allowed` so a single misbehaving model can't drain the daily budget. For a client-side equivalent that works on every plan, see the [strict-pin pattern in SCENARIOS.md](https://github.com/SeanHogg/Builderforce.ai/blob/main/packages/sdk/docs/SCENARIOS.md#strict-model-pinning-eval--reproducibility).
 
 ## Multi-tenancy — one Builderforce key, many of *your* tenants
 

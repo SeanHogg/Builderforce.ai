@@ -1,19 +1,31 @@
 # BuilderForce for VS Code
 
-A codebase-aware BuilderForce AI coding agent in your editor sidebar.
+A codebase-aware BuilderForce AI coding agent in your editor sidebar. It runs on the BuilderForce
+gateway, on models on your own machine, or on coding agents you already have installed.
 
 ## Where this fits
 Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../../docs/specs/README.md)). This package serves **Make** and **Run**: the editor client where agents edit code with your approval and your team’s work runs. The agents are declared in the [Agent Environment](https://builderforce.ai/features/agent-environment) and their work finishes through [Autonomous Execution](https://builderforce.ai/features/autonomous-execution), so tickets close with verification evidence.
 
-> **Status:** working agent. Sign in, point it at your repo, and ship — it edits code with
-> your approval and runs your team's work without leaving the editor.
-
 ## Features
 
+- **Choose where models run** — **Hybrid** tries this device first and then the cloud, **Local
+  only** never uses the gateway, and **Specific model** always runs the one you pick. Run
+  **BuilderForce: Choose Inference Mode**.
+- **Use the agents you already have** — BuilderForce, Claude Code, Codex, Kimi and Gemini work in
+  the same chat. **Auto Flow** picks which one makes the change and which one reviews it; you can
+  also choose them yourself.
+- **Knowledge graph** — **Review with BuilderForce** turns a folder into a graph of what its code
+  does. You can export it as a knowledge pack or upload it.
+- **Run the app beside the chat** — `/launch` starts the workspace app in the in-browser runtime.
+- **Create and train** — build on the Canvas, and fine-tune or optimize a model in **Model
+  Studio**.
+- **Checks after every run** — a run's own changes are checked for problems such as type errors,
+  import cycles, duplication and unused code, and sent back for up to two fix rounds.
+- **Project views** — open the board and Project 360, and publish a site, from the editor.
 - **Ship code by chatting** — describe what you want and the agent finds the right code, edits
   it (sandboxed to the open folder), runs your tests/build/lint to verify it works, and can
-  commit, push, and open a PR — going from idea to shipped without leaving the editor. Every
-  change and command asks for your approval first.
+  commit, push, and open a PR — going from idea to shipped without leaving the editor. By
+  default every change and command asks for your approval first.
 - **Run your team's work from the editor** — open, update, and dispatch projects, tasks, and
   OKRs directly in chat, and kick off a run on a ticket and follow its status — no dashboard.
   A **Work Inbox** in the sidebar shows what needs you (pending approvals) with one-click
@@ -47,16 +59,14 @@ Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([
   you can start in the editor and continue in the browser (or the reverse).
 - **Secure sign-in** — one-click browser login (or paste-key); your key lives in the OS
   keychain, never in settings or logs.
-- **Your gateway, your models** — defaults to `https://api.builderforce.ai`; override
+- **Your gateway, your models** — defaults to `https://builderforce.ai/gateway`; override
   `builderforce.baseUrl` for self-hosted, and pick any model from the live pool or let the
   gateway choose.
-- **Or run the model on your own machine** — turn on `builderforce.localModels.enabled` and
-  everything your **Ollama** install has pulled, plus whatever your **FreeToken** engine is
-  serving, appears in the model picker under **On this device**. Pick one and the turn runs on
-  your hardware with the same tools, edits, and approvals as any other chat: nothing is spent
-  from your plan, and it keeps working with the network down. See
-  [Running the model on your own machine](#running-the-model-on-your-own-machine) for what
-  does and doesn't stay local.
+- **Or run the model on your own machine** — local models are on by default. The built-in
+  BuilderForce engine (BFI) needs no other install; models from **Ollama**, **FreeToken**,
+  **llama.cpp**, **Unsloth** and **Synapse** also appear in the picker under **On this device**.
+  The turn has the same tools, edits and approvals as any other chat, and uses none of your
+  plan. See [Running the model on your own machine](#running-the-model-on-your-own-machine).
 
 ## Getting started
 
@@ -69,8 +79,8 @@ Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([
 
 ## Running the model on your own machine
 
-The extension speaks the OpenAI-compatible API that both runtimes expose, so no adapter or
-extra tooling is involved.
+The built-in engine needs no separate runtime: run **BuilderForce: Download Model**, then pick the
+model. To use another runtime, which the extension reaches over its OpenAI-compatible API:
 
 1. **Start a runtime** and leave it serving:
    - **Ollama** — `ollama serve`, with at least one model pulled (`ollama pull qwen3:8b`).
@@ -79,43 +89,53 @@ extra tooling is involved.
      (~8.1 GB) — which shows up as its own row under **On this device**.
    - **FreeToken** — start the engine for a model in the desktop app. Listens on
      `http://127.0.0.1:1919`.
-2. **Turn it on** — tick **BuilderForce › Local Models: Enabled** in settings. Only change the
-   two URL settings if you moved a runtime off its default address; both the bare address and
-   the `/v1` form work.
+   - **llama.cpp** or **Unsloth** — start its server and set its URL in settings; these two are
+     not looked for until you do.
+   - **Synapse** — found automatically when it is running.
+2. **Check the settings** — **BuilderForce › Local Models: Enabled** is on by default. Only change
+   the Ollama and FreeToken URLs if you moved them off their default address; both the bare
+   address and the `/v1` form work.
 3. **Pick a model** — run **BuilderForce: Pick Model** and choose a row under **On this
    device**. Each row is labelled with the runtime serving it.
 4. **Chat as usual.** To go back to the gateway, pick any other model.
 
-A runtime that isn't running simply contributes no rows — the picker still opens, so you can
-run only one of the two.
+A runtime that isn't running simply contributes no rows — the picker still opens.
 
 ### What stays on your machine, and what doesn't
 
-**The inference is entirely local.** Your prompt, the code context gathered from your repo,
+**With an on-device model, the inference is entirely local.** Your prompt, the code context gathered from your repo,
 and the model's reply are exchanged only with the runtime on your machine. They are not sent
 to the BuilderForce gateway or to any model provider, and the turn costs nothing from your
 plan.
 
-**Your transcript is still a platform record.** The sidebar chat saves its conversation to
-your BuilderForce account exactly as it always has — that is what makes it the same
-conversation in the web app — so the text of a local chat is stored server-side like any
-other. The model that produced the text has no bearing on where the text is kept. The
-BuilderForce chat agent's runs and the codebase scan store nothing when you are signed out.
+**Your transcript follows the inference mode.** In **Hybrid** and **Specific model**, work done on
+this device, chats included, syncs to your BuilderForce account when you are connected, even when
+a local model wrote the answer. In **Local only**, and whenever you are signed out, account sync
+is off.
 
-If you need a turn that touches no server at all, use the BuilderForce agent in the VS Code chat view
-with a local model picked and no account signed in.
+For a turn that uses no BuilderForce server, choose **Local only** and a model on this device.
+**Kimi Code** is listed with local models but is not one: VS Code sends those requests to Kimi with
+your own account.
 
 ## Settings
 
+The main settings. The rest are in the Settings editor under **BuilderForce**.
+
 | Setting | Default | Description |
 | --- | --- | --- |
-| `builderforce.baseUrl` | `https://api.builderforce.ai` | Gateway base URL; `/llm/v1/...` is appended. |
+| `builderforce.baseUrl` | `https://builderforce.ai/gateway` | Gateway base URL; `/llm/v1/...` is appended. |
+| `builderforce.inferenceMode` | unset | Where models run: `hybrid`, `local-only` or `specific`. Unset means Hybrid. |
 | `builderforce.defaultModel` | `""` | Default model id (empty = gateway chooses). |
 | `builderforce.permissionMode` | `ask` | How the agent applies edits (`ask` \| `acceptEdits`). |
-| `builderforce.localModels.enabled` | `false` | Offer models served by a runtime on this machine (Ollama, FreeToken) in the model picker. |
+| `builderforce.localModels.enabled` | `true` | Offer models on this machine in the model picker. |
+| `builderforce.localModels.engine` | `auto` | Which local engine to use. `auto` tries the built-in engine (BFI) first. |
+| `builderforce.localModels.llamacppUrl` / `.unslothUrl` | `""` | Your llama.cpp or Unsloth server (empty = not looked for). |
 | `builderforce.localModels.ollamaUrl` | `http://127.0.0.1:11434` | Your Ollama runtime. `/v1/models` and `/v1/chat/completions` are appended, so the bare address and the `/v1` form both work. |
 | `builderforce.localModels.freetokenUrl` | `http://127.0.0.1:1919` | Your FreeToken engine, same URL rules as above. |
-| `builderforce.models.plan` / `.code` / `.review` | `""` | Model for each pipeline stage when the run has no model of its own (empty = the gateway picks by stage). The review model applies even to a picked model, so the author never reviews its own change. |
+| `builderforce.models.plan` / `.code` | `""` | Model for the planning and coding stages when the run has no model of its own (empty = the gateway picks by stage). |
+| `builderforce.models.review` | `""` | Preferred model for the independent review before publishing. Choose a different one from the model that writes the change. |
+| `builderforce.pipeline.independentReview` | `auto` | When a different model must review changes before publishing. `auto` skips it when you selected a specific model; `required` always applies; `off` never does. |
+| `builderforce.agents.acp` | `[]` | Add, change or hide the local coding agents offered in the chat. |
 | `builderforce.models.subagent` | `""` | Model every sub-agent runs on, unless your model pick is explicit (empty = the `ROLE_MODELS` entry for its role, else the gateway orders by that role). |
 | `builderforce.pipeline.routing` | `auto` | `auto` scores each request and runs a small one as one quick stage; `always` runs the full pipeline. Writing "full pipeline" in a request forces it. |
 | `builderforce.pipeline.routeThreshold` | `0.5` | Score at or above which a request gets the full pipeline. Tune it with **Pipeline route report**. |
