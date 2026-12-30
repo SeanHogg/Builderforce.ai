@@ -1,3 +1,9 @@
+## 2026-12-30  One stuck cache load no longer holds up every request behind it
+
+Requests that need the same uncached value share one load. If the request that started the load was cancelled, the load could stay pending for good, and later requests in that Worker instance waited on it. Requests now stop waiting after 10 seconds and share one replacement load. Work that is slow or costs money, such as AI calls, screenshots, embeddings and large repository reads, has a longer limit so it is not started twice too early.
+
+The live site has returned intermittent errors on message threads, usage and attention lists. A stuck load could explain them, but that is not proven.
+
 ## 2026-12-30  Limit memory and knowledge in the opening prompt
 
 Browser and editor runs share a ceiling of 1,200 estimated tokens for recall. A small model window can lower it. When both sources are available, Evermind gets up to half and cited knowledge can use the remaining room. Whole records keep their labels and citations. The agent still checks all candidates for conflicting decisions before it trims the prompt.

@@ -28,6 +28,7 @@ import { loadRecordingRow } from './findInSite';
 import { visitDigest } from '../../domain/replay/visitDigest';
 import { parseCitations, parsePatternCitations } from '../../domain/replay/summaryCitations';
 import { condenseTranscript } from '../llm/condense';
+import { MODEL_CALL_WAIT_MS } from '../llm/vendors/attemptTimeout';
 import { replayReadKeys } from './replayCacheKeys';
 import { replayTelemetryDb } from './replayDatabase';
 import { getMarks } from './replayChunkStore';
@@ -42,7 +43,8 @@ import { DAY_MS } from '../../domain/shared/time';
 export const SEGMENT_SAMPLE = 30;
 /** Timeline lines per recording in a segment digest (the whole prompt stays bounded). */
 const SEGMENT_MARKS_PER_RECORDING = 40;
-const SEGMENT_TTL = { kvTtlSeconds: 3_600, l1TtlMs: 60_000 };
+/** `waitMs`: a duplicate summary spends the replay AI budget twice. */
+const SEGMENT_TTL = { kvTtlSeconds: 3_600, l1TtlMs: 60_000, waitMs: MODEL_CALL_WAIT_MS };
 
 const VISIT_SHAPE = 'You summarise ONE website visit for the site owner, from its timeline. '
   + 'Write 3 to 5 plain sentences about what the visitor tried to do, where they struggled and how the visit ended. '

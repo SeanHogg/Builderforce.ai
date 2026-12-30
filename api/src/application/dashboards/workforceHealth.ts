@@ -27,6 +27,7 @@
  * holds one layer up as well.
  */
 
+import { createBoundedSingleFlight } from '@builderforce/read-through-cache';
 import type { Db } from '../../infrastructure/database/connection';
 import { computeAllocationHealth } from '../metrics/allocationHealth';
 import { computeMemberMetrics } from '../metrics/workforceMetrics';
@@ -87,8 +88,12 @@ const keyOf = (kind: MemberKind, ref: string) => `${kind}:${ref}`;
  * read still in flight. Cross-request caching is the read-through cache's job
  * (`getOrSetCached`, applied per metric key by the route) and stays there — a
  * second store here would be a second invalidation story nobody would remember.
+ *
+ * Callers can be different requests, so the wait is the bounded one: a read left pending
+ * by a cancelled request is replaced after the default bound. The work only reads, so a
+ * replacement costs one more pair of scans and nothing else.
  */
-const inFlight = new Map<string, Promise<WorkforceHealthResult>>();
+const flights = createBoundedSingleFlight();
 
 /**
  * Compute the three cohorts for a tenant.
@@ -98,14 +103,7 @@ const inFlight = new Map<string, Promise<WorkforceHealthResult>>();
  * question about right now, not about the trailing month.
  */
 export function computeWorkforceHealth(db: Db, tenantId: number, days: number): Promise<WorkforceHealthResult> {
-  const key = `${tenantId}:${days}`;
-  const existing = inFlight.get(key);
-  if (existing) return existing;
-  // A failed read must not poison the memo: the next caller re-reads rather than
-  // inheriting a rejected promise.
-  const pending = readWorkforceHealth(db, tenantId, days).finally(() => { inFlight.delete(key); });
-  inFlight.set(key, pending);
-  return pending;
+  return flights.run(`${tenantId}:${days}`, () => readWorkforceHealth(db, tenantId, days));
 }
 
 async function readWorkforceHealth(db: Db, tenantId: number, days: number): Promise<WorkforceHealthResult> {

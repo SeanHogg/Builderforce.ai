@@ -1,3 +1,4 @@
+import { SHARED_LOAD_WAIT_MS } from '@builderforce/read-through-cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../infrastructure/database/connection';
 import type { AllocationHealthRow } from '../metrics/allocationHealth';
@@ -157,5 +158,20 @@ describe('computeWorkforceHealth', () => {
 
     wire([allocRow('busy', 4)], [card('busy')]);
     await expect(computeWorkforceHealth(db, 1, 30)).resolves.toMatchObject({ membersWithWork: 1 });
+  });
+
+  it('regression: a read left pending by a cancelled request does not hold later callers', async () => {
+    vi.useFakeTimers();
+    try {
+      wire([allocRow('busy', 4)], [card('busy')]);
+      computeAllocationHealth.mockReturnValueOnce(new Promise(() => undefined));
+      void computeWorkforceHealth(db, 2, 30);
+      const later = Promise.all([computeWorkforceHealth(db, 2, 30), computeWorkforceHealth(db, 2, 30)]);
+      await vi.advanceTimersByTimeAsync(SHARED_LOAD_WAIT_MS);
+      expect((await later).map((r) => r.membersWithWork)).toEqual([1, 1]);
+      expect(computeAllocationHealth).toHaveBeenCalledTimes(2); // the dead read and ONE replacement
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

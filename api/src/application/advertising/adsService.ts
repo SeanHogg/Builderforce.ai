@@ -32,6 +32,7 @@ import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/rea
 import {
   cacheVersionOf, cachedAccountIdentity, networkResolver, networkOptions, createConnectedAccountsPort, type ResolvedAccount,
 } from '../integrations/connectedAccounts';
+import { CONNECTOR_READ_WAIT_MS } from '../connectors/connectorRuntime';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import {
   ADS_CONNECTOR_KEYS, adsProviderForConnector, allAdsProviders, isAdNetwork, AdsProviderError,
@@ -195,7 +196,7 @@ async function readAccountCampaigns(
       env,
       campaignsKey(tenantId, account.row.id, cacheVersionOf(account.row)),
       () => account.provider.listCampaigns(callerFor(db, env, tenantId, account, actorKind), account.fields, identity),
-      { kvTtlSeconds: CAMPAIGNS_TTL_SECONDS, l1TtlMs: CAMPAIGNS_L1_TTL_MS },
+      { kvTtlSeconds: CAMPAIGNS_TTL_SECONDS, l1TtlMs: CAMPAIGNS_L1_TTL_MS, waitMs: CONNECTOR_READ_WAIT_MS },
     );
     return { campaigns };
   } catch (error) {

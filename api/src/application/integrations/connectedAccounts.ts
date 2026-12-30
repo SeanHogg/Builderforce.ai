@@ -29,7 +29,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { connectorConnections } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { credentialSecret, decryptCredentials } from './credentialCrypto';
-import { executeConnectorAction } from '../connectors/connectorRuntime';
+import { CONNECTOR_READ_WAIT_MS, executeConnectorAction } from '../connectors/connectorRuntime';
 
 /** One non-secret value the connection must carry before the account is usable. */
 export interface AccountFieldSpec {
@@ -282,7 +282,8 @@ export function createConnectedAccountsPort<P extends AccountProvider>(config: {
 /** Connection edits change the identity key on both account surfaces. */
 export function cachedAccountIdentity<T>(env: Env, service: 'ads' | 'social', tenantId: number,
   row: { id: string; updatedAt: Date }, load: () => Promise<T>): Promise<T> {
-  return getOrSetCached(env, `${service}:identity:v1:${tenantId}:${row.id}:${cacheVersionOf(row)}`, load, { kvTtlSeconds: 3600 });
+  return getOrSetCached(env, `${service}:identity:v1:${tenantId}:${row.id}:${cacheVersionOf(row)}`, load,
+    { kvTtlSeconds: 3600, waitMs: CONNECTOR_READ_WAIT_MS });
 }
 
 type NetworkRef = { connectionId?: string | null; network?: string | null };

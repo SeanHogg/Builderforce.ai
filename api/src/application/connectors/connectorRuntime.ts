@@ -47,6 +47,9 @@ const CONNECTION_LAST_USED_THROTTLE_MS = 15 * 60_000;
 
 /** Upstream calls are cut off here — an agent loop must not block on a hung API. */
 const CALL_TIMEOUT_MS = 20_000;
+/** `waitMs` for a cached read made through a connector: a duplicate spends the customer's vendor quota
+ *  and writes another call-log row. Allows two calls that each run to their limit (a page, then the next). */
+export const CONNECTOR_READ_WAIT_MS = 2 * CALL_TIMEOUT_MS;
 /** Response bodies larger than this are truncated: they are heading for a model's
  *  context window, and a 20 MB JSON dump would evict everything else in it. */
 const MAX_RESPONSE_BYTES = 256 * 1024;

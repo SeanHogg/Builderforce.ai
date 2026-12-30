@@ -18,10 +18,18 @@
  */
 import { chooseK } from '@builderforce/agent-tools';
 import { isCostLeverOn } from '@builderforce/cost-levers';
-import { rerankCandidates, type RerankDeps } from './reranker';
+import { DEFAULT_EMBEDDING_VENDOR_CALL_TIMEOUT_MS } from './embeddingVendors/types';
+import { RERANK_TIMEOUT_MS, rerankCandidates, type RerankDeps } from './reranker';
 
 /** What the cut sends after a successful rerank when C4 is off. */
 export const RERANKED_K = 3;
+
+/**
+ * `waitMs` for a cached recall: concurrent requests share one query embedding and one rerank,
+ * which spend Workers AI quota. Twice their timeouts leaves room for the database reads. A recall
+ * that also searches the knowledge index adds that index's build time (`memoryService`).
+ */
+export const RECALL_WAIT_MS = 2 * (DEFAULT_EMBEDDING_VENDOR_CALL_TIMEOUT_MS + RERANK_TIMEOUT_MS);
 
 export interface ScoredCandidate<T> {
   row: T;

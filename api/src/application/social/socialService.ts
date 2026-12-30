@@ -31,6 +31,7 @@ import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/rea
 import {
   cacheVersionOf, cachedAccountIdentity, networkResolver, networkOptions, createConnectedAccountsPort, type ResolvedAccount,
 } from '../integrations/connectedAccounts';
+import { CONNECTOR_READ_WAIT_MS } from '../connectors/connectorRuntime';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import {
   allSocialProviders,
@@ -231,7 +232,7 @@ async function readAccountFeed(
         callerFor(db, env, tenantId, account, actorKind), account.fields,
         { limit: MAX_FEED_LIMIT, identity },
       ),
-      { kvTtlSeconds: FEED_TTL_SECONDS, l1TtlMs: FEED_L1_TTL_MS },
+      { kvTtlSeconds: FEED_TTL_SECONDS, l1TtlMs: FEED_L1_TTL_MS, waitMs: CONNECTOR_READ_WAIT_MS },
     );
     return {
       items: raw.slice(0, limit).map((post) => ({

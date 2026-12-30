@@ -19,7 +19,11 @@ import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { getCalendarProvider } from './calendarProviders';
 import { freshAccessToken } from './calendarService';
 import type { BusyInterval } from './availabilitySolver';
-import { HOUR_MS } from '../../domain/shared/time';
+import { HOUR_MS, SECOND_MS } from '../../domain/shared/time';
+
+/** Concurrent requests share one read, because it may refresh the grant and store the new one: a second
+ *  refresh can spend a refresh token the first already replaced. The provider calls have no timeout. */
+const FREE_BUSY_WAIT_MS = 30 * SECOND_MS;
 
 /**
  * Busy intervals (epoch-ms) per user ref, unioned across each user's connected
@@ -63,7 +67,7 @@ export async function loadExternalBusy(
             accountEmail: conn.accountEmail ?? undefined, timeMinISO, timeMaxISO,
           });
         },
-        { kvTtlSeconds: 120, l1TtlMs: 120_000 },
+        { kvTtlSeconds: 120, l1TtlMs: 120_000, waitMs: FREE_BUSY_WAIT_MS },
       );
       const intervals: BusyInterval[] = blocks
         .map((b) => ({ start: Date.parse(b.startISO), end: Date.parse(b.endISO) }))

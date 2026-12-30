@@ -18,6 +18,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { recordUsageRow } from '../llm/usageLedger';
+import { MODEL_CALL_WAIT_MS } from '../llm/vendors/attemptTimeout';
 import { voiceCostMillicents } from '../credits/mediaCost';
 import type { Env } from '../../env';
 import {
@@ -123,7 +124,8 @@ export async function synthesizeForClone(
     env,
     `voiceover:${cacheKey}`,
     () => loadOrSynthesize(db, env, { clone, cacheKey, speed, language, params }),
-    { kvTtlSeconds: 3600 },
+    // A duplicate pays the provider twice. The provider call has no timeout of its own to derive this from.
+    { kvTtlSeconds: 3600, waitMs: MODEL_CALL_WAIT_MS },
   );
 }
 

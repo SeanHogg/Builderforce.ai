@@ -7,7 +7,7 @@ import { memoryEmbeddingText, memoryRecallRelevance, rankMemoryArms, queryTerms 
 import { and, desc, eq, gt, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { memoryQueryVector } from '../memory/memoryEmbeddingPolicy';
 import { annRecallProject } from '../memory/memorySemanticRecall';
-import { cutRecall } from './retrievalK';
+import { cutRecall, RECALL_WAIT_MS } from './retrievalK';
 import { projectFacts } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
@@ -97,7 +97,7 @@ export async function recallProjectFacts(
           ...(row.fileAnchors?.length ? { fileAnchors: row.fileAnchors } : {}),
         }));
       },
-      { kvTtlSeconds: 60 },
+      { kvTtlSeconds: 60, waitMs: RECALL_WAIT_MS },
     );
     const now = new Date();
     const live = cached.filter((fact) => !isExpired(fact.expiresAt, now));

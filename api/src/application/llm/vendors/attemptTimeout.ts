@@ -24,6 +24,13 @@ import { DEFAULT_VENDOR_CALL_TIMEOUT_MS, type VendorModule } from './types';
  */
 export const MAX_DECLARED_ATTEMPT_TIMEOUT_MS = 90_000;
 
+/**
+ * `waitMs` for a cached loader that makes a billed generation call: concurrent requests keep
+ * sharing one call for this long instead of paying for a second. A cascade has no overall
+ * deadline, so this allows the longest attempt and one failover of the same length.
+ */
+export const MODEL_CALL_WAIT_MS = 2 * MAX_DECLARED_ATTEMPT_TIMEOUT_MS;
+
 /** The budget `mod` declares for `vendorModel` (its own, un-prefixed id), if any. */
 export function declaredAttemptTimeoutMs(
   mod: Pick<VendorModule, 'attemptTimeoutMs'>,

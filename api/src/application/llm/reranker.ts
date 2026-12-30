@@ -24,7 +24,7 @@ export const RERANK_MODEL = '@cf/baai/bge-reranker-base';
 export const RERANK_MAX_CANDIDATES = 32;
 /** bge-reranker-base reads ~512 tokens of query + passage; longer text is truncated. */
 export const RERANK_MAX_CHARS = 2000;
-const RERANK_TIMEOUT_MS = 5_000;
+export const RERANK_TIMEOUT_MS = 5_000;
 
 /** The port: one relevance score per document, aligned with `documents`. Throws on failure. */
 export interface Reranker {

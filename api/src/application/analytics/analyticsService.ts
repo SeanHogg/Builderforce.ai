@@ -21,6 +21,7 @@ import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import {
   cacheVersionOf, createConnectedAccountsPort, type ResolvedAccount,
 } from '../integrations/connectedAccounts';
+import { CONNECTOR_READ_WAIT_MS } from '../connectors/connectorRuntime';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import {
   ANALYTICS_CONNECTOR_KEYS, allAnalyticsProviders, analyticsProviderForConnector,
@@ -160,12 +161,12 @@ async function readProperty(
       getOrSetCached(
         env, readKey(tenantId, property.row.id, version, `summary:${window}`),
         () => property.provider.summary(call, property.fields, query),
-        { kvTtlSeconds: SUMMARY_TTL_SECONDS, l1TtlMs: SUMMARY_L1_TTL_MS },
+        { kvTtlSeconds: SUMMARY_TTL_SECONDS, l1TtlMs: SUMMARY_L1_TTL_MS, waitMs: CONNECTOR_READ_WAIT_MS },
       ),
       getOrSetCached(
         env, readKey(tenantId, property.row.id, version, `daily:${window}`),
         () => property.provider.daily(call, property.fields, query),
-        { kvTtlSeconds: SUMMARY_TTL_SECONDS, l1TtlMs: SUMMARY_L1_TTL_MS },
+        { kvTtlSeconds: SUMMARY_TTL_SECONDS, l1TtlMs: SUMMARY_L1_TTL_MS, waitMs: CONNECTOR_READ_WAIT_MS },
       ),
     ]);
     return { summary, daily };
@@ -228,6 +229,6 @@ export async function readAnalyticsBreakdown(
     env,
     readKey(tenantId, property.row.id, cacheVersionOf(property.row), `breakdown:${dimension}:${query.since}_${query.until}:${query.limit ?? 50}`),
     () => property.provider.breakdown(call, property.fields, dimension, query),
-    { kvTtlSeconds: SUMMARY_TTL_SECONDS, l1TtlMs: SUMMARY_L1_TTL_MS },
+    { kvTtlSeconds: SUMMARY_TTL_SECONDS, l1TtlMs: SUMMARY_L1_TTL_MS, waitMs: CONNECTOR_READ_WAIT_MS },
   );
 }
