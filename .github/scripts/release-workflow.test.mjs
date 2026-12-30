@@ -337,6 +337,14 @@ test('post-deploy QA propagates Playwright failures independently of Release', (
   assert.doesNotMatch(qa, /^\s*continue-on-error:\s*(?!false\b)\S/m);
 });
 
+test('regression: the live QA tests still run when packaging the extension fails, and only then', () => {
+  const qa = readGithub('workflows/qa-e2e.yml');
+  // Packaging was tried, so every setup step before it passed.
+  assert.match(qa, /id: browser\n +if: \$\{\{ !cancelled\(\) && steps\.vsix\.outcome != 'skipped' \}\}/);
+  assert.match(qa, /id: pull\n +if: \$\{\{ !cancelled\(\) && steps\.browser\.outcome == 'success' \}\}/);
+  assert.match(qa, /id: playwright\n +if: \$\{\{ !cancelled\(\) && steps\.pull\.outcome == 'success' \}\}/);
+});
+
 test('successful and skipped jobs do not count as failures', () => {
   assert.deepEqual(failedJobs({ jobs: [{ conclusion: 'success' }, { conclusion: 'skipped' }] }), []);
 });
