@@ -127,7 +127,7 @@ Everything else is in [work outside the programs](./docs/roadmap/DISPOSITIONS.md
 
 ## Consolidated Gap Register
 
-**426 outstanding gaps as of 2026-12-24.** Several gaps can contribute to one program entry. Estimates include tests and review for one engineer and exclude external waits. Shared work makes the estimates non-additive.
+**434 outstanding gaps as of 2026-12-29.** Several gaps can contribute to one program entry. Estimates include tests and review for one engineer and exclude external waits. Shared work makes the estimates non-additive.
 
 | Stage | Next milestone | Open | Blocked | Partial | Verify | Unconfirmed | Total |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -136,8 +136,8 @@ Everything else is in [work outside the programs](./docs/roadmap/DISPOSITIONS.md
 | [⚙️ Run](#️-run--operate-the-company) | SOC 2 Type I | 4 | 8 | 0 | 5 | 2 | 19 |
 | [📊 Measure](#-measure--grade-the-proof) | `experiment` cards measured | 4 | 2 | 1 | 0 | 1 | 8 |
 | [📣 Reach](#-reach--sell-be-found-grow) | First paying tenant and first customer proof | 5 | 19 | 1 | 9 | 1 | 35 |
-| [🧰 OTHER](#-other--enabling-work-outside-the-arc) | $0 platform plan | 67 | 58 | 76 | 54 | 16 | 271 |
-| **Total** | | 100 | 112 | 99 | 91 | 24 | 426 |
+| [🧰 OTHER](#-other--enabling-work-outside-the-arc) | $0 platform plan | 74 | 59 | 76 | 54 | 16 | 279 |
+| **Total** | | 107 | 113 | 99 | 91 | 24 | 434 |
 
 **Open** needs implementation. **Blocked** needs a dependency cleared first. **Partial** estimates the remaining work. **Verify** needs evidence. **Unconfirmed** needs investigation before scheduling. Split estimates of 16 days or more before assigning work.
 
@@ -783,6 +783,20 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
   - Needs its first test run and a review.
   - Check that the frontend and VS Code hosts pass the translated labels; otherwise the view shows English defaults.
   - Unblocks MEM-14 acceptance.
+- `MEM-G132` **Open · ≤1d** **Move every consumer to builderforce-memory 2026.10.117.** It is on npm since 2026-12-29. The manifests accept it (`^2026.10.114`, memory-mcp `^2026.10.107`), but the lockfiles must be refreshed. The on-prem `memory_recall` tool backed by `MemoryStoreBackend` (`agent-runtime/src/run/nodeMemory.ts`) then gets the new ranking. Check outdated facts saved under a second key: they are no longer ranked down by age. Accept with `pipeline-bench replay --runs 5` showing no regression.
+- `MEM-G133` **Open · 2–5d** **Automatic recall in the agent runtime does not use the new ranking.** `orchestrator.ts` and the second `memory_recall` provider (`agent-runtime/src/agents/memory-tools.ts`) call `recallSimilar` through `ssm-memory-service.ts`, so MEM-G132 does not improve them. Move that service method to `recallRanked` with memory-mcp's `DEFAULT_RECALL_RANKING`, and pass `maxTokens` so recalled facts fit a token budget. Needs MEM-G132.
+- `MEM-G134` **Open · 2–5d** **On-prem runs keep no fact history.** `ssm-memory-service.ts` creates `MemoryStore` without `historyLimit`. Set it, check that `commitFact` overwrites keep the old version, and expose past versions through the shared memory capability. The on-prem capability in `nodeMemory.ts` has no `forget`; add it, and check that it erases the history too. Needs MEM-G132.
+- `MEM-G135` **Open · 2–5d** **Finished runs do not save facts from the conversation.** `knowledge-loop.ts` stores the run outcome, a summary and one fact per changed file, but no decisions or preferences stated during the run. Call `rememberConversation` after a verified run, off the request path, with secrets redacted first and a cost limit on the model call. Coordinate with MEM-G127. Needs MEM-G132.
+- `MEM-G136` **Open · 2–5d** **No pipeline stage can answer from memory alone.** Offer `reflect` to the planning stage for questions about earlier decisions. It makes no model call when nothing is recalled. Accept when it lowers planning tokens without lowering the replay pass rate. Needs MEM-G133.
+- `MEM-G137` **Open · 2–5d** **The new ranking is unproven on coding runs and in cloud recall.** The measured gains come from conversation datasets (LongMemEval, LoCoMo). Add a coding-run recall fixture, then compare the new ranking options with the cloud path in `api/src/application/memory/recallEval`. Include the cloud path's fixed 90-day decay against no decay, with cases where an old fact is still right and where a newer fact replaces it. Adopt only the signals that improve it; MEM-G139 applies the result to cloud recall.
+- `MEM-G138` **Blocked · ≤1d** **No comparable answer-accuracy score for BuilderForce Memory.** `pnpm bench:answers` in builderforce-memory is ready for LongMemEval and LoCoMo; only a 20-question trial on a free model has run. *Blocker: a model API key with credit.*
+- `MEM-G139` **Open · 2–5d** **Cloud recall has its own ranker; move it to Agent-Tools and delete the API copy.** The `memory_recall` tool is already defined once in `packages/agent-tools/src/core-tools.ts`, but the API ranks its results in `api/src/application/memory/memoryRecallRanking.ts` and `recallRelevance.ts`, with the 90-day decay hard-coded. MEM-G132 does not change that.
+  - **Move:** put the pure ranking (fusion, importance and decay weight, relevance floor) in `packages/agent-tools` behind a subpath export the Worker can import, built on `@seanhogg/builderforce-memory/retrieval`. Make the decay half-life an option. Move the shared helpers it needs (`queryTerms`, `retrieveLexical`) and update their importers; leave no re-export behind.
+  - **Keep in the API:** SQL candidate reads, tenant and scope checks, the narrowest-scope collapse, the cache and the rerank cut. The collapse must still run before the relevance floor.
+  - **Switch both callers:** `rankedRecall.ts` and `llm/projectFactsRecall.ts`. Then delete the two API files and move their tests.
+  - **Order:** move with the 90-day value unchanged and the `recallEval` baseline identical. Change the decay in a separate commit, only if MEM-G137 shows a gain, and raise both recall cache key versions with it (`memoryService.ts` and `llm/projectFactsRecall.ts`).
+  - **Accept when:** no ranking code remains in `api/src/application/memory`, `recallEval` shows no regression and no scope leak, and `pipeline-bench replay --runs 5` passes.
+  - On-prem recall keeps the memory package's ranking (MEM-G133). Check whether it can share this module before adding a second set of defaults.
 
 ### Agent runtime, desktop and VS Code `[agents]` `[platform]`
 
