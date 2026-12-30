@@ -50,7 +50,10 @@ async function checkIsolatedTraining() {
   });
   // The flag asks Chromium to collect now. The memory reading still comes
   // from the browser. Neither the flag nor the isolation headers ship.
-  const browser = await chromium.launch({ args: ['--enable-blink-features=ForceEagerMeasureMemory'] });
+  const browser = await chromium.launch({
+    channel: 'chromium',
+    args: ['--enable-blink-features=MeasureMemory,ForceEagerMeasureMemory'],
+  });
   let target;
   try {
     const page = await browser.newPage();
@@ -60,10 +63,21 @@ async function checkIsolatedTraining() {
         throw Error('Isolated Chromium has no memory measurement API');
       }
       const { runContainerTraining } = await import('/bridge.js');
-      const train = Array.from({ length: 32 }, (_, i) => ({ instruction: 'Deploy ' + i, output: 'use blue' }));
+      // Exercise a sustained run so an asynchronous measurement can finish
+      // before the real worker returns. Training itself never awaits the probe.
+      const train = Array.from({ length: 96 }, (_, i) => ({ instruction: 'Deploy ' + i, output: 'use blue' }));
       const held = { instruction: 'Deploy a new service', output: 'use blue' };
-      const { report } = await runContainerTraining({ train, eval: [held], epochs: 1 }, undefined,
+      const { report } = await runContainerTraining({ train, eval: [held], epochs: 4 }, undefined,
         AbortSignal.timeout(120_000));
+      if (report.sampledPeakAgentBytes === undefined) {
+        // Diagnose browser availability separately. Never substitute this
+        // post-run reading for a missing measurement during training.
+        const diagnostic = await Promise.race([
+          performance.measureUserAgentSpecificMemory().then(m => m.bytes + ' bytes', e => e.name),
+          new Promise(resolve => setTimeout(() => resolve('timed out'), 30_000)),
+        ]);
+        throw Error('No sample during ' + report.training.wallMs + ' ms training. Independent probe ' + diagnostic);
+      }
       return { sample: report.sampledPeakAgentBytes, steps: report.training.steps,
         peaks: [report.baseline, report.retrieval, report.candidate].map(arm => arm.peakBytes) };
     });
