@@ -1,3 +1,7 @@
+## 2026-12-30  Move cloud recall ranking into Agent Tools (MEM-G139 implementation)
+
+[Agent Tools recall](./packages/agent-tools/src/recall) now supplies fusion, configurable decay, relevance filtering, query terms and lexical retrieval to governed memory and project facts. The API retains tenant-scoped reads, narrowest-scope selection before the relevance floor, caching and reranking. The 90-day default, cache versions and on-prem ranking are unchanged. The recall evaluation matched the saved baseline exactly. [MEM-G139](./ROADMAP.md) tracks the remaining replay timing checks.
+
 ## 2026-12-30  Share diagnostic tools and audits across agents (AE-G110, API portion)
 
 Agent Tools owns the [diagnostics registry](./packages/agent-tools/src/diagnostics/toolDefinitions.ts), localized scoring, career analysis, telemetry scoring, audit evidence checks and score rollups. The API collects authorized data, caches results and stores runs. VS Code reads the same five audit definitions offline. The [CLI and MCP guide](./packages/agent-tools/README.md) covers `run_diagnostic`, which lists 33 diagnostics and five audits, describes inputs by ID and scores supplied evidence locally.
