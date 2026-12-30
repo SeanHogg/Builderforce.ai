@@ -1,3 +1,9 @@
+## 2026-12-30  ✅ RESOLVED A crashed GPU step no longer leaves work behind for another engine (OWN-G054)
+
+When a GPU step panics, the launches its engine was still holding back are now discarded. Before, they could run later, outside the step's turn on the device, and an error they raised could be reported to another engine sharing the GPU. The defect was found by reading the code and was never seen in use.
+
+The fix is [`1d4eb81`](https://github.com/SeanHogg/builderforce-inference/commit/1d4eb812d045857ec48f4043238f05b5f37206ad). Its two tests, one of which crashes a step on purpose, passed on a software GPU in [run 52739261455](https://github.com/SeanHogg/builderforce-inference/actions/runs/52739261455). The change ships in BFI 2026.12.31.
+
 ## 2026-12-30  BFI 2026.12.30 and Model Studio training
 
 The [CLI](https://github.com/SeanHogg/builderforce-inference/actions/runs/52718575125) and [native and web packages](https://github.com/SeanHogg/builderforce-inference/actions/runs/52714834127) shipped. [Extension source](https://github.com/SeanHogg/Builderforce.ai/commit/0d1284525cd2c21b80458d8c4a1e6ae726f6379f) carries the native and web package binaries. Windows GPU chat now bounds queued work for large Qwen3 K-quant prompts. The [separate tiled kernel](https://github.com/SeanHogg/builderforce-inference/blob/42bd52ed0b4d52a4416700a4137ebf23a18ddb3e/docs/bench/windows-gpu-prefill-2026-12-30.md) passed the local Radeon comparison and is outside this release.
