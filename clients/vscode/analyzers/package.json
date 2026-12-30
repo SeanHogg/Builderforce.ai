@@ -8,7 +8,7 @@
     "knip": "6.52.0",
     "oxc-parser": "0.161.0",
     "oxc-resolver": "11.24.2",
-    "typescript": "6.0.2"
+    "typescript": "7.0.2"
   },
   "overrides": {
     "cross-spawn": "^7.1.0"
