@@ -54,7 +54,10 @@ describe("the launcher page's labels", () => {
 
   it.each(["", ".de", ".es", ".fr", ".zh-cn"])("is translated in bundle.l10n%s.json, with the same placeholders", (locale) => {
     const bundle = JSON.parse(readFileSync(new URL(`../../l10n/bundle.l10n${locale}.json`, import.meta.url), "utf8")) as Record<string, string>;
-    for (const english of new Set(Object.values(launcherPageLabels()))) {
+    // An estimated CPU reading must stay distinguishable from a measured one in every locale.
+    const labels = launcherPageLabels();
+    expect(bundle[labels.cpuEstimated]).not.toBe(bundle[labels.cpu]);
+    for (const english of new Set(Object.values(labels))) {
       expect(bundle[english], `${locale || "en"}: ${english}`).toBeTruthy();
       expect(placeholders(bundle[english]!), english).toEqual(placeholders(english));
     }
