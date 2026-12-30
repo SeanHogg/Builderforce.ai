@@ -16,7 +16,7 @@
  * describe it. That is the whole difference between a career tool and a horoscope.
  */
 
-import { SKILL_GROUPS, displaySkill, isSkillToken, parseResume, tokenSet } from '@builderforce/creation-canvas-contract';
+import { displaySkill, parseResume } from '@builderforce/creation-canvas-contract';
 import { clampScoreRounded } from '@builderforce/score-math';
 
 export interface RoleProfile {
