@@ -9,7 +9,7 @@ import {
   type RecallSource,
 } from "../src/policy/context/recallSource.js";
 import { contextHook } from "../src/policy/context/index.js";
-import { buildContextPack } from "../src/turnContext.js";
+import { buildContextPack, fitPackRecall, turnContextBlock } from "../src/turnContext.js";
 import type { PolicyContext, PolicyHooks } from "../src/policy/index.js";
 import type { RunAgentInput } from "../src/runContext.js";
 import type { RunState } from "../src/runStateTypes.js";
@@ -239,5 +239,21 @@ describe("regression: buildContextPack hands the knowledge port to the recall ho
     const hooks = { context: contextHook } as unknown as PolicyHooks;
     const pack = await buildContextPack(input, hooks, {} as RunState, []);
     expect(pack.recall).toEqual(["[docs/refunds.md] Refunds take 30 days."]);
+  });
+});
+
+describe("regression: the run budgets host recall, memory and knowledge together", () => {
+  it("counts the heading and newlines, keeping complete ranked rows and citations", () => {
+    const pack = {
+      focus: [], facts: [],
+      recall: ["memory: " + "x".repeat(6_000), "decision: native r4", "[docs/index.md] Rebuild first."],
+    };
+    const expected = ["## recall", ...pack.recall.slice(1)].join("\n");
+    const cost = Math.ceil(expected.length / 4);
+    expect(turnContextBlock(fitPackRecall(pack, cost), null)).toBe(expected);
+    expect(fitPackRecall(pack, cost - 1).recall).toEqual([pack.recall[1]]);
+    expect(fitPackRecall(pack, 0).recall).toEqual([]);
+    expect(fitPackRecall(pack, 9_999).recall).toEqual(pack.recall.slice(1));
+    expect(pack.recall).toHaveLength(3);
   });
 });

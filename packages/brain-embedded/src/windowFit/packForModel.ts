@@ -21,7 +21,8 @@
  */
 
 import { handoffBudget, packHandoff, type HandoffMessage, type HandoffPack } from '@seanhogg/builderforce-memory/handoff';
-import { formatEvermindMemoryBlock, type EvermindRecallResult } from '@seanhogg/builderforce-memory/evermind';
+import { fitRecall } from './fitRecall';
+import type { EvermindRecallResult } from '@seanhogg/builderforce-memory/evermind';
 import { isCostLeverOn } from '@builderforce/cost-levers';
 import { priceTierBoundary } from '@builderforce/model-catalog';
 import { handoffReserveTokens, handoffTokenBudget } from '@builderforce/run-policy';
@@ -120,7 +121,7 @@ function recallBlock(recall: WindowFitRecall): (query: string, budgetChars: numb
   return async (query, budgetChars) => {
     const result = await recall(query);
     if (!result?.seeded || result.items.length === 0) return '';
-    return formatEvermindMemoryBlock(result.items).slice(0, budgetChars);
+    return fitRecall(result.items, undefined, budgetChars).block;
   };
 }
 

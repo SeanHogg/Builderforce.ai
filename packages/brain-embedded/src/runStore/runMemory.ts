@@ -4,10 +4,14 @@
  * provenance (plus the answer-cache write) after a reply settles.
  */
 
-import { formatEvermindMemoryBlock, countReconciledMemories, type EvermindRecallResult } from '@seanhogg/builderforce-memory/evermind';
+import { countReconciledMemories, type EvermindRecallResult } from '@seanhogg/builderforce-memory/evermind';
 import type { BrainMessage } from '../types';
 import type { BrainToolSpec, ChatCompletionMessage } from '../streamChatCompletion';
 import type { EvermindRunHooks, MemoryFirstAnswer } from '../evermindMemory';
+import { fitRecall } from '../windowFit/fitRecall';
+import { heldContextWindow } from '../windowFit/modelWindow';
+import { packBudgetTokens } from '../windowFit/packForModel';
+import { RECALL_TOKEN_BUDGET } from '@builderforce/agent-run';
 import { transcriptTokens } from '@seanhogg/builderforce-memory/working';
 import type { RunCell } from './runCell';
 import { nowIso, pushTrace, runTrace } from './runCells';
@@ -31,6 +35,20 @@ export interface RunRecall {
   /** The prompt tokens the block adds to EVERY call of this run — the cost side of
    *  recall, sent with each call beside what compaction saved it. */
   blockTokens: number;
+  selected?: EvermindRecallResult['items'];
+}
+
+/** Limit recall by the held model window without a runtime probe. The later window-fit
+ * stage accounts for any further directives or model swaps. */
+export function openingRecallBudget(req: BrainRunRequest, convo: ChatCompletionMessage[], system: string, tools?: BrainToolSpec[]): number {
+  if (!req.model || (!req.evermind?.recall && !req.recall)) return RECALL_TOKEN_BUDGET;
+  const contextTokens = heldContextWindow(req.model, req.windowSources);
+  if (contextTokens === undefined) return RECALL_TOKEN_BUDGET;
+  const available = packBudgetTokens({
+    to: req.model, contextTokens, ...(tools ? { tools } : {}), ...(req.maxTokens ? { maxTokens: req.maxTokens } : {}),
+  });
+  const used = transcriptTokens([{ role: 'system', content: system }, ...convo]);
+  return Math.max(0, Math.min(RECALL_TOKEN_BUDGET, available - used));
 }
 
 /**
@@ -47,6 +65,7 @@ export async function recallForRun(
   evermind: EvermindRunHooks | undefined,
   hint: Promise<string | undefined>,
   remaining: () => number,
+  budgetTokens: number,
 ): Promise<RunRecall> {
   const bare = latestUserText(convo);
   if (!evermind?.recall || !bare || c.abort?.signal.aborted) return { recalled: null, block: null, blockTokens: 0 };
@@ -62,26 +81,25 @@ export async function recallForRun(
   const recalled = focused ?? await initial;
   const query = focused ? widened : bare;
   if (recalled?.seeded && recalled.items.length > 0) {
-    const block = formatEvermindMemoryBlock(recalled.items);
+    const { block, blockTokens, selected } = fitRecall(recalled.items, budgetTokens);
     if (block) {
-      const blockTokens = transcriptTokens([{ role: 'system', content: block }]);
       pushTrace(c, {
         ts: nowIso(),
         category: 'recall',
         label: 'evermind.recall',
         args: { query, version: recalled.version },
         result: {
-          count: recalled.items.length,
+          count: selected.length,
           version: recalled.version,
           mode: recalled.mode,
           blockTokens,
-          items: recalled.items,
+          items: selected,
         },
       });
-      return { recalled, block, blockTokens };
+      return { recalled, block, blockTokens, selected };
     }
   }
-  return { recalled, block: null, blockTokens: 0 };
+  return { recalled, block: null, blockTokens: 0, selected: [] };
 }
 
 /**
@@ -179,8 +197,9 @@ export function emitEvermindLearnReconcile(run: BrainRunContext, assistantMsg: B
       // so the timeline can name each by id; the renderer falls back to `version` alone.
       result: { version: learn.version, queued: true, ...(learn.targets ? { targets: learn.targets } : {}) },
     });
-    const reconciled = recalled?.items ? countReconciledMemories(recalled.items, finalText) : 0;
-    if (reconciled > 0) {
+    const injected = run.injectedMemories ?? recalled?.items;
+    const reconciled = injected ? countReconciledMemories(injected, finalText) : 0;
+    if (recalled && reconciled > 0) {
       pushTrace(c, {
         ts: nowIso(),
         category: 'reconcile',

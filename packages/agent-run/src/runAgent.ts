@@ -54,7 +54,7 @@ import { nativeOfTurn, toolRow } from "./runRows.js";
 import { settle } from "./runSettle.js";
 import { kernelHooks, type KernelRun } from "./kernelHooks.js";
 import { readOnlyPort } from "./kernelHelpers.js";
-import { EMPTY_PACK, buildContextPack, openingRows } from "./turnContext.js";
+import { EMPTY_PACK, buildContextPack, fitPackRecall, openingRows } from "./turnContext.js";
 import { beginWorkflowStage, measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
 import { workflowHooks } from "./telemetry/workflowHooks.js";
 import { localSpendMeter, usdBudget } from "./policy/budget/usd.js";
@@ -186,6 +186,10 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
     const seeded = await hooks.guards.seed?.(openingContext);
     if (seeded) state.model = seeded;
   }
+
+  // Cap all recall sources together once the opening shortcuts have seen the complete evidence.
+  pack = fitPackRecall(pack, ports.context.recallBudgetTokens);
+  state.context = pack;
 
   // The budget keeps its own copy of what it has said and REPLACES the state's record on each change: a saved checkpoint holds
   // the state's earlier record, which a later tick must never write into.

@@ -14,6 +14,8 @@
 
 import { renderPolicyDirectives, type ToolSchema } from "@builderforce/agent-tools";
 import { volatileTail } from "@seanhogg/builderforce-memory/handoff";
+import { RECALL_TOKEN_BUDGET } from "./policy/context/recallSource.js";
+import { estimateTokensFromChars } from "@builderforce/workload";
 import { defaultEstimateTokens, messageTokens } from "./policy/compaction/pack.js";
 
 import type { ContextPack, RunMessage, RunPolicy, RunState, RunTask } from "./contract.js";
@@ -22,6 +24,24 @@ import { policyContext, type RunAgentInput } from "./runContext.js";
 
 /** The pack a run carries when its source has nothing (or cannot build). */
 export const EMPTY_PACK: ContextPack = { focus: [], facts: [], recall: [] };
+
+const RECALL_HEADING = "## recall";
+
+/** Only the recall portion is optional. Preserve source labels, ranking and whole facts.
+ * Apply after openingAnswer has checked ALL candidates for conflicting decisions. */
+export function fitPackRecall(pack: ContextPack, remaining = RECALL_TOKEN_BUDGET): ContextPack {
+  if (!pack.recall.length) return pack;
+  const budget = Number.isFinite(remaining) ? Math.min(remaining, RECALL_TOKEN_BUDGET) : 0;
+  const recall: string[] = [];
+  let chars = RECALL_HEADING.length;
+  for (const line of pack.recall) {
+    const next = chars + 1 + line.length;
+    if (estimateTokensFromChars(next) > budget || !line.trim()) continue;
+    recall.push(line);
+    chars = next;
+  }
+  return recall.length === pack.recall.length ? pack : { ...pack, recall };
+}
 
 /**
  * Build the context pack ONCE, before turn 1, with no model call (§6.10): the adapter's
@@ -94,7 +114,7 @@ export function turnContextBlock(pack: ContextPack, brief: string | null, sectio
     lines.push(`## repo ${repo.repo}`, `branch ${repo.branch}`, repo.dirty.length > 0 ? `dirty: ${repo.dirty.join(", ")}` : "clean");
   }
   for (const fact of pack.facts) lines.push(`## ${fact.key}`, fact.content);
-  if (pack.recall.length > 0) lines.push("## recall", ...pack.recall);
+  if (pack.recall.length > 0) lines.push(RECALL_HEADING, ...pack.recall);
   if (brief && brief.trim()) lines.push("## brief", brief.trim());
   for (const section of [...sections, ...(pack.prefetch?.tail ?? [])]) if (section.trim()) lines.push(section.trim());
   if (lines.length === 0) return null;

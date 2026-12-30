@@ -29,7 +29,7 @@ import type { RunCell } from './runCell';
 import { nowIso, pushTrace } from './runCells';
 import { seedConfigLog } from './configLog';
 import { isFollowUpTurn, latestUserText } from './convoText';
-import { adoptMemoryAnswer, lookupMemoryAnswer, recallForRun } from './runMemory';
+import { adoptMemoryAnswer, lookupMemoryAnswer, openingRecallBudget, recallForRun } from './runMemory';
 import { recordAnsweredSpan } from './answeredSpan';
 import { budget, PREFLIGHT_PROBE_MS } from './deadline';
 import { answerDeterministically } from './prefetchGate';
@@ -144,8 +144,16 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
     && greetingAnswer(brainKernelTask({ req, request }, convo)) !== undefined;
   const recallHooks = greeting ? undefined : evermind;
   const { hint, context } = gatherHostRunContext(c, req, !!recallHooks?.recall);
+  // The opening prompt, built ONCE from the request's data (`openingSections.ts`); everything below only appends per-run blocks.
+  // A top-level run that can change code opens with the engineering standards; a sub-agent's block is decided by its role.
+  const captured = captureRequest(convo);
+  const { planning, standards } = workspacePromptProfile(req, catalogToolNames, captured.userRequest, captured.classification);
+  let systemPrompt = assembleOpening(resolvedSystemPrompt, req.opening, standards);
+  const recallBudget = openingRecallBudget(req, convo, systemPrompt, allTools);
+  // With a knowledge port, leave at least half for cited evidence. Unused room returns to the pack.
+  const memoryBudget = req.recall ? Math.floor(recallBudget / 2) : recallBudget;
   const [host, recall, memoryCandidate, gate] = await Promise.all([
-    context, recallForRun(c, convo, recallHooks, hint, remaining), memoryAnswer, gatePending,
+    context, recallForRun(c, convo, recallHooks, hint, remaining, memoryBudget), memoryAnswer, gatePending,
   ]);
   const { recalled, block: recallBlock, blockTokens: recallBlockTokens } = recall;
   if (evermind?.recall || evermind?.answer || req.modelPreflight || req.turnContext || req.servedReads) {
@@ -155,11 +163,6 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
       args: { recalled: !!recallBlock, memoryAnswer: !!memoryCandidate },
     });
   }
-  // The opening prompt, built ONCE from the request's data (`openingSections.ts`); everything below only appends per-run blocks.
-  // A top-level run that can change code opens with the engineering standards; a sub-agent's block is decided by its role.
-  const captured = captureRequest(convo);
-  const { planning, standards } = workspacePromptProfile(req, catalogToolNames, captured.userRequest, captured.classification);
-  let systemPrompt = assembleOpening(resolvedSystemPrompt, req.opening, standards);
   // The per-turn parts the lever folds into the system prompt instead (`stablePrefix` off): still THIS turn's text (`promptTools.turn`).
   const turnPartsInPrompt: string[] = [];
   const intoPrompt = (part: string): void => {
@@ -286,6 +289,8 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
     metadata,
     recalled,
     recallBlockTokens,
+    ...(recall.selected ? { injectedMemories: recall.selected } : {}),
+    recallBudgetTokens: recallBudget - recallBlockTokens,
     memoryReplay,
     userRequest,
     workspacePlan: planning,
