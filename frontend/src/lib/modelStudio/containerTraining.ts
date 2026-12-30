@@ -42,6 +42,7 @@ function completeReport(report: ContainerReport, input: ContainerTrainingRequest
     && count(report.rank) && positive(report.alpha) && positive(report.learningRate)
     && count(report.baseParams) && count(report.trainableParams)
     && report.trainRows === input.train.length && report.evalRows === input.eval.length
+    && (report.sampledPeakAgentBytes === undefined || count(report.sampledPeakAgentBytes))
     && trained(report.training, input.epochs ?? 2)
     && [report.baseline, report.retrieval, report.candidate].every(measurements);
 }

@@ -70,6 +70,7 @@ export async function comparisonFile(plan: LocalExperiment, result: ContainerRes
     base: await digest(result.base), adapter: await digest(result.adapter), model: await digest(result.model),
   };
   return new Blob([JSON.stringify({
+    artifactBytes: { base: result.base.byteLength, model: result.model.byteLength, adapter: result.adapter.byteLength },
     format: 'evermind-webcontainer-v1', splitSeed, hashes, report: result.report, decision: localVerdict(result.report),
   }, null, 2)], { type: 'application/json' });
 }

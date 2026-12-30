@@ -41,6 +41,16 @@ async function start() {
   fireEvent.click(await screen.findByRole('button', { name: key('train') }));
 }
 
+it('regression: a whole-agent sample cannot replace any missing per-arm measurement', async () => {
+  const sampled = { ...report, sampledPeakAgentBytes: 2048 };
+  const { view } = open(vi.fn().mockResolvedValue({ report: sampled }));
+  await start();
+  expect(await screen.findByText(key('agentMemory'))).toBeTruthy();
+  expect(screen.getByText(key('incomplete'))).toBeTruthy();
+  expect(localVerdict({ ...sampled, evalRows: 30 })).toBe('incomplete');
+  view.unmount();
+});
+
 it('regression: web training uses local splits and offers explicit downloads without uploading', async () => {
   const { view, buildDataset, run } = open(vi.fn().mockResolvedValue({ report, model: new ArrayBuffer(4) }));
   const save = vi.spyOn(view.host.files, 'saveBlob');
@@ -117,7 +127,8 @@ it('regression: exported comparison hashes splits and artifacts without disclosi
       reader.onerror = reject;
       reader.readAsText(blob);
     });
-    const { hashes, decision } = JSON.parse(raw);
+    const { hashes, decision, artifactBytes } = JSON.parse(raw);
+    expect(artifactBytes).toEqual({ base: 2, model: 3, adapter: 4 });
     expect(decision).toBe('incomplete');
     expect(new Set(Object.values(hashes)).size).toBe(5);
     expect(hashes.model).toMatch(/^[a-f0-9]{64}$/);
@@ -129,7 +140,7 @@ it('regression: exported comparison hashes splits and artifacts without disclosi
 it.each(['en', 'de', 'es', 'fr', 'zh'])('resolves local training labels in %s', locale => {
   const path = resolve(import.meta.dirname, '../../../../../frontend/src/i18n/messages', locale + '.json');
   const labels = JSON.parse(readFileSync(path, 'utf8')).modelStudio.container;
-  for (const id of 'mode notebook browser title privacy seed checkpoint help examples useApproved approved holdout epochs fresh train running stop steps incomplete keep base adapter model report saveFailed invalid failed stopped'.split(' ')) {
+  for (const id of 'mode notebook browser title privacy seed checkpoint help examples useApproved approved holdout epochs fresh train running stop steps agentMemory incomplete keep base adapter model report saveFailed invalid failed stopped'.split(' ')) {
     expect(labels[id], id).toBeTruthy();
   }
 });

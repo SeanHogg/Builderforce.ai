@@ -62,6 +62,7 @@
       "running": "Training and comparing models on your CPU…",
       "stop": "Stop",
       "steps": "Training steps · {count} · Trainable parameters · {params}",
+      "agentMemory": "Highest browser memory sample for the page and its workers was {bytes} bytes. Excluded from the decision.",
       "incomplete": "Peak memory was not measured. The model cannot be promoted without this measurement.",
       "keep": "The candidate scores apply to the merged model with retrieval. Download the files you want to keep. No model is registered automatically.",
       "base": "Download base model",

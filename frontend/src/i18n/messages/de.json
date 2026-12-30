@@ -62,6 +62,7 @@
       "running": "Training und Modellvergleich laufen auf deiner CPU…",
       "stop": "Stoppen",
       "steps": "Trainingsschritte · {count} · Trainierbare Parameter · {params}",
+      "agentMemory": "Der höchste gemessene Speicherverbrauch der Seite und ihrer Worker lag bei {bytes} Byte. Dieser Wert fließt nicht in die Entscheidung ein.",
       "incomplete": "Der maximale Speicherbedarf wurde nicht gemessen. Ohne diese Messung kann das Modell nicht freigegeben werden.",
       "keep": "Die Ergebnisse des Kandidaten gelten für das zusammengeführte Modell mit Informationsabruf. Lade die gewünschten Dateien herunter. Es wird kein Modell automatisch registriert.",
       "base": "Basismodell herunterladen",

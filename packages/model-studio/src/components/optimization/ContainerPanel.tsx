@@ -159,6 +159,9 @@ export function ContainerPanel({ projectId, run }: Props) {
         <p>{common('rows', { train: report.trainRows, count: report.evalRows })}</p>
         <p>{t('steps', { count: report.training.steps, params: format.number(report.trainableParams) })}</p>
         <ComparisonTable {...report} />
+        {report.sampledPeakAgentBytes !== undefined && (
+          <p>{t('agentMemory', { bytes: format.number(report.sampledPeakAgentBytes) })}</p>
+        )}
         <p role="status">{decision === 'incomplete' ? t('incomplete') : common(decision === 'qualityDrop' ? 'noGain' : decision)}</p>
         {decision === 'qualityDrop' && !report.candidate.peakBytes && <p>{t('incomplete')}</p>}
         {phase === 'compare' && <Button size="sm" onClick={() => setPhase('decision')}>{common('next')}</Button>}

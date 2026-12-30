@@ -62,6 +62,7 @@
       "running": "Entraînement et comparaison des modèles sur votre processeur…",
       "stop": "Arrêter",
       "steps": "Étapes d’entraînement · {count} · Paramètres entraînables · {params}",
+      "agentMemory": "La valeur de mémoire la plus élevée relevée pour la page et ses workers était de {bytes} octets. Elle est exclue de la décision.",
       "incomplete": "Le pic de mémoire n’a pas été mesuré. Sans cette mesure, le modèle ne peut pas passer en production.",
       "keep": "Les scores du candidat concernent le modèle fusionné avec recherche d’informations. Téléchargez les fichiers à conserver. Aucun modèle n’est enregistré automatiquement.",
       "base": "Télécharger le modèle de base",

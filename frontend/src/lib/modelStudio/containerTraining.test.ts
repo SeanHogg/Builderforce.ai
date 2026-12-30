@@ -85,6 +85,7 @@ describe('local WebContainer training', () => {
 
   it('regression: reject impossible or missing model metadata and incomplete training runs', async () => {
     for (const fields of [
+      { sampledPeakAgentBytes: 0 }, { sampledPeakAgentBytes: NaN }, { sampledPeakAgentBytes: 1.5 },
       { version: 2 }, { device: 'webgpu' }, { baseKind: 'seeded' }, { seed: 1 },
       { adapterSeed: -1 }, { adapterSeed: 2 ** 32 }, { trainRows: 0 }, { evalRows: 2 },
       { trainableParams: undefined }, { trainableParams: -1 }, { trainableParams: 0.5 },

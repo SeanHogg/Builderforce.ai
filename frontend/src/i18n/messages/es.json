@@ -62,6 +62,7 @@
       "running": "Entrenando y comparando modelos en tu CPU…",
       "stop": "Detener",
       "steps": "Pasos de entrenamiento · {count} · Parámetros entrenables · {params}",
+      "agentMemory": "La muestra de memoria más alta de la página y sus workers fue de {bytes} bytes. Se excluye de la decisión.",
       "incomplete": "No se midió el uso máximo de memoria. Sin esa medición, el modelo no puede pasar a producción.",
       "keep": "Las puntuaciones del candidato corresponden al modelo fusionado con recuperación de información. Descarga los archivos que quieras conservar. No se registra ningún modelo automáticamente.",
       "base": "Descargar modelo base",

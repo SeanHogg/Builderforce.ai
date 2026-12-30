@@ -79,8 +79,11 @@ try {
   assert.notDeepEqual(trained[0].data, initial[0].data, 'embedding weights must change');
   assert.deepEqual(trained.slice(1), initial.slice(1), 'frozen parameters must match');
   assert(result.report.training.steps > 0 && Number.isFinite(result.report.training.finalLoss));
+  const sample = result.report.sampledPeakAgentBytes;
+  assert(sample === undefined || (Number.isSafeInteger(sample) && sample > 0));
   for (const arm of ['baseline', 'retrieval', 'candidate']) {
     const m = result.report[arm];
+    assert.equal(m.peakBytes, undefined, 'worker cannot measure per-arm high-water marks');
     assert(m.loadMs > 0 && m.tokensPerSec > 0 && m.latencyMs > 0 && m.rougeL >= 0 && m.rougeL <= 1);
   }
   console.log(JSON.stringify(result));

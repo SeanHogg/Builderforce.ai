@@ -34,6 +34,8 @@ export interface ContainerReport {
   retrieval: ContainerMeasurements;
   candidate: ContainerMeasurements;
   training: TrainRunMetrics;
+  /** Highest whole-agent sample during this run. Includes other workers. Diagnostics only. */
+  sampledPeakAgentBytes?: number;
   trainableParams: number;
   baseParams: number;
 }
