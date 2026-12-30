@@ -2,7 +2,7 @@
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { canvasDocument } from '@/lib/canvasDocuments';
 import { readAttachmentSource } from '@/lib/canvasAttachmentUploadApi';
-import { readCanvasMediaBytes } from '@/lib/canvasMediaStore';
+import { readCanvasMediaBytes } from '@/lib/boardMediaStore';
 import { attachmentBytesNotHere, attachmentSourceOf, hasAttachmentSource } from '@/domains/canvas/application/attachmentSource';
 import { aiContextGate, boardInventory, findInInventory, scopeNote } from '@/lib/canvasContextSnapshot';
 import { creationObjectDefinition } from '../creationObjectRegistry';

@@ -32,21 +32,10 @@ import {
   splitRichSpans, wrapRichSpan, writeRichBlock,
   type RichAlign, type RichMarks,
 } from '@builderforce/creation-canvas-contract';
+import { commentToHtml, commentToMarkdown, emphasisToHtml } from './richTextInline';
+import { BULLET, COMMENT, FENCE, ORDERED, QUOTE, RULE, TABLE_RULE, readHeading } from './richTextLines';
 
 /* ── markdown → HTML ─────────────────────────────────────────────────────── */
-
-const FENCE = /^```([\w+-]*)\s*$/;
-const HEADING = /^(#{1,6})\s+(.*?)\s*#*$/;
-const RULE = /^(?:-{3,}|\*{3,}|_{3,})$/;
-const QUOTE = /^>\s?(.*)$/;
-const BULLET = /^([ \t]*)[-*+]\s+(.*)$/;
-const ORDERED = /^([ \t]*)(\d+)[.)]\s+(.*)$/;
-const TABLE_RULE = /^\|?[\s:|-]*-[\s:|-]*\|?$/;
-const CODE_SPAN = /`([^`\n]+)`/g;
-const COMMENT = /^<!--([\s\S]*?)-->$/;
-/** A placeholder no authored document contains, so masking a code span cannot
- * collide with the text around it. */
-const MASK = '\u0000';
 
 /** The marks a span carries, as the HTML an editing surface understands.
  * Underline is a `<u>` element rather than a CSS declaration because that is
@@ -64,28 +53,6 @@ function markedHtml(html: string, marks: RichMarks): string {
 /** Inline markdown → inline HTML, attribute spans included. */
 function inlineToHtml(raw: string): string {
   return splitRichSpans(raw).map((segment) => markedHtml(emphasisToHtml(segment.text), segment.marks)).join('');
-}
-
-/** Emphasis, links, images and code within ONE unmarked stretch. Code spans are
- * masked out FIRST: `**` inside backticks is literal text, not emphasis. */
-function emphasisToHtml(raw: string): string {
-  const codes: string[] = [];
-  const masked = raw.replace(CODE_SPAN, (_match, code: string) => {
-    codes.push(code);
-    return `${MASK}${codes.length - 1}${MASK}`;
-  });
-  const html = escapeHtml(masked)
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, '<img src="$2" alt="$1">')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, '<a href="$2">$1</a>')
-    .replace(/~~([^~]+)~~/g, '<del>$1</del>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^\w\\])__([^_]+)__/g, '$1<strong>$2</strong>')
-    .replace(/(^|[^*\\])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-    // Intra-word underscores are literal in GFM (`snake_case` is not emphasis),
-    // so italics need a non-word character in front.
-    .replace(/(^|[^\w\\])_([^_\n]+)_/g, '$1<em>$2</em>')
-    .replace(/\\([\\*_`~[\]])/g, '$1');
-  return html.replace(new RegExp(`${MASK}(\\d+)${MASK}`, 'g'), (_match, index: string) => `<code>${escapeHtml(codes[Number(index)] ?? '')}</code>`);
 }
 
 type ListEntry = { depth: number; ordered: boolean; text: string; align?: RichAlign };
@@ -155,7 +122,7 @@ export function markdownToHtml(markdown: string): string {
       // by an imported Word or PDF file is `<!--page-break-->` — so they survive
       // a trip through the editor as real comment nodes rather than being
       // escaped into visible text or silently dropped.
-      blocks.push(`<!--${comment[1]!.replace(/--+>?/g, '')}-->`);
+      blocks.push(commentToHtml(comment[1]!));
       index += 1;
       continue;
     }
@@ -170,11 +137,10 @@ export function markdownToHtml(markdown: string): string {
       continue;
     }
 
-    const heading = HEADING.exec(line);
+    const heading = readHeading(line);
     if (heading) {
-      const level = heading[1]!.length;
-      const block = readRichBlock(heading[2]!);
-      blocks.push(`<h${level}${alignAttribute(block.align)}>${inlineToHtml(block.text)}</h${level}>`);
+      const block = readRichBlock(heading.text);
+      blocks.push(`<h${heading.level}${alignAttribute(block.align)}>${inlineToHtml(block.text)}</h${heading.level}>`);
       index += 1;
       continue;
     }
@@ -224,7 +190,7 @@ export function markdownToHtml(markdown: string): string {
     }
 
     const paragraph: string[] = [];
-    while (index < lines.length && lines[index]!.trim() && !HEADING.test(lines[index]!) && !BULLET.test(lines[index]!)
+    while (index < lines.length && lines[index]!.trim() && !readHeading(lines[index]!) && !BULLET.test(lines[index]!)
       && !ORDERED.test(lines[index]!) && !QUOTE.test(lines[index]!) && !RULE.test(lines[index]!.trim()) && !FENCE.test(lines[index]!.trim())) {
       paragraph.push(lines[index]!.trim());
       index += 1;
@@ -273,10 +239,11 @@ function elementAlign(element: Element): RichAlign | undefined {
 /** Wrap in an emphasis marker with the surrounding whitespace left OUTSIDE it:
  * `**bold **` is not emphasis in markdown, it is two literal asterisks. */
 function emphasize(text: string, marker: string): string {
-  const parts = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
-  const inner = parts?.[2] ?? '';
+  const inner = text.trim();
   // `<b></b>` left behind by an undone format must not emit bare `****`.
-  return inner ? `${parts![1]}${marker}${inner}${marker}${parts![3]}` : text;
+  if (!inner) return text;
+  const start = text.length - text.trimStart().length;
+  return `${text.slice(0, start)}${marker}${inner}${marker}${text.slice(start + inner.length)}`;
 }
 
 /**
@@ -368,8 +335,8 @@ function blocksToMarkdown(nodes: readonly ChildNode[]): string[] {
       continue;
     }
     if (node.nodeType === 8) {
-      const data = (node.nodeValue ?? '').replace(/--+>?/g, '').trim();
-      if (data) blocks.push(`<!--${data}-->`);
+      const comment = commentToMarkdown(node.nodeValue ?? '');
+      if (comment) blocks.push(comment);
       continue;
     }
     if (node.nodeType !== 1) continue;

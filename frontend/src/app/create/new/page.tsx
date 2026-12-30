@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { startGuestCreationSession } from '@/lib/guestPromptCapture';
+import { leaveForBoard } from '@/lib/canvas/leaveForBoard';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
 import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import { getActiveGuestRoom } from '@/lib/guestRoomApi';
@@ -35,6 +36,8 @@ export default function NewCreationSessionPage() {
   const router = useRouter();
   const { authReady, isAuthenticated, hasTenant } = useAuth();
   const started = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [message, setMessage] = useState('');
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [initialPrompt, setInitialPrompt] = useState('');
@@ -46,6 +49,9 @@ export default function NewCreationSessionPage() {
   const [kit, setKit] = useState<ReturnType<typeof canvasKitById>>();
   const [projectId, setProjectId] = useState<number>();
   const [studio, setStudio] = useState<{ projectId: number; tab: ModelStudioTab }>();
+
+  /** The Model Studio works on a workspace project, so without a workspace the page says that instead. */
+  const needsWorkspace = authReady && !hasTenant && starter?.canvasStarter?.kind === 'modelStudio';
 
   // Read the invite BEFORE deciding what this page is: a room link must not be
   // consumed by the ordinary "create a canvas and redirect" path below.
@@ -78,26 +84,23 @@ export default function NewCreationSessionPage() {
     // has been read off the device `isAuthenticated` is false for EVERYONE, and
     // acting on it would hand a signed-in builder a throwaway local guest board
     // instead of the server session their workspace expects.
-    if (!authReady || !checkedInvite || inviteCode || started.current) return;
+    if (!authReady || !checkedInvite || inviteCode || needsWorkspace || started.current) return;
     started.current = true;
     setMessage(t('creatingCanvas'));
+    // Not left, and still this page: the library lists the board that was kept. Never pulls back someone who moved on.
+    const settled = (left: boolean) => { if (!left && mounted.current) leaveForLibrary(); };
     const starterFailed = (error: unknown) => {
       void reportStudioFailure('canvas.startStarter', error);
       setMessage(t('surface.app.start.failed'));
     };
     if (starter?.canvasStarter?.kind === 'video') {
-      void startMovieStarter(projectTypeText(starter.labelKey), hasTenant ? projectId : undefined)
-        .then(({ sessionId, videoId }) => router.replace(canvasSessionPath(sessionId, { surface: 'timeline', focus: videoId })))
-        .catch(starterFailed);
+      void leaveForBoard(startMovieStarter(projectTypeText(starter.labelKey), hasTenant ? projectId : undefined), ({ sessionId, videoId }) => router.replace(canvasSessionPath(sessionId, { surface: 'timeline', focus: videoId })))
+        .then(settled, starterFailed);
       return;
     }
     // The AI project types open the ONE Model Studio on their tab, for a workspace project.
     const studioStarter = starter?.canvasStarter?.kind === 'modelStudio' ? starter.canvasStarter : undefined;
     if (starter && studioStarter) {
-      if (!hasTenant) {
-        setMessage(projectTypeText('modelStudioHost.noProject'));
-        return;
-      }
       const tab = isModelStudioTab(studioStarter.tab) ? studioStarter.tab : 'overview';
       void modelStudioStarterProject(starter, projectTypeText(starter.labelKey), projectId)
         .then((id) => {
@@ -109,23 +112,19 @@ export default function NewCreationSessionPage() {
       return;
     }
     if (kit) {
-      void startAppKit(kit)
-        .then(({ sessionId, nodeId }) => router.replace(canvasSessionPath(sessionId, { surface: 'app', focus: nodeId })))
-        .catch(starterFailed);
+      void leaveForBoard(startAppKit(kit), ({ sessionId, nodeId }) => router.replace(canvasSessionPath(sessionId, { surface: 'app', focus: nodeId })))
+        .then(settled, starterFailed);
       return;
     }
     // THE one start-a-session use case (`lib/canvas/startCreationSession.ts`): the board is
     // created on this device first — in the workspace when there is one — and synced.
-    void startCreationSession({ prompt: initialPrompt, isAuthenticated, hasTenant, surface: 'landing' })
-      .then(({ sessionId }) => {
-        router.replace(modelComparisonCanvasHref(sessionId, modelComparisonIds));
-      })
-      .catch((error: unknown) => {
+    void leaveForBoard(startCreationSession({ prompt: initialPrompt, isAuthenticated, hasTenant, surface: 'landing' }), ({ sessionId }) => router.replace(modelComparisonCanvasHref(sessionId, modelComparisonIds)))
+      .then(settled, (error: unknown) => {
         // A plan limit can still be thrown by a caller's own check; the board's own refusal arrives as a receipt.
         reportPlanLimit(error);
         setMessage('');
       });
-  }, [reportPlanLimit, authReady, checkedInvite, hasTenant, initialPrompt, inviteCode, isAuthenticated, kit, modelComparisonIds, projectId, projectTypeText, router, starter, t]);
+  }, [leaveForLibrary, reportPlanLimit, authReady, checkedInvite, hasTenant, initialPrompt, inviteCode, isAuthenticated, kit, modelComparisonIds, needsWorkspace, projectId, projectTypeText, router, starter, t]);
 
   if (inviteCode) {
     return (
@@ -133,7 +132,7 @@ export default function NewCreationSessionPage() {
         <GuestRoomJoinCard
           code={inviteCode}
           blurb={t('sharedJoinBlurb')}
-          onJoined={() => router.replace(canvasSessionPath(startGuestCreationSession('')))}
+          onJoined={async () => { await leaveForBoard(startGuestCreationSession(''), (id) => router.replace(canvasSessionPath(id))); }}
         />
       </main>
     );
@@ -148,6 +147,6 @@ export default function NewCreationSessionPage() {
   }
 
   return <main style={{ minHeight: '70vh', display: 'grid', placeItems: 'center', color: 'var(--text-secondary)' }}>
-    {message}
+    {needsWorkspace ? projectTypeText('modelStudioHost.noProject') : message}
   </main>;
 }

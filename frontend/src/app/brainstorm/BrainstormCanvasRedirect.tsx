@@ -1,12 +1,13 @@
 'use client';
 
 import { CANVAS_NEW_ROUTE, CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { openedBoardHref } from '@/lib/openedBoardHref';
 import { legacyCreationHref } from '@/lib/canvas/legacyCreationRoute';
+import { leaveForBoard } from '@/lib/canvas/leaveForBoard';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
 import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 
@@ -23,41 +24,31 @@ export function BrainstormCanvasRedirect() {
   const libraryHref = legacyCreationHref(CANVAS_ROUTE, '/brainstorm');
   const leaveForLibrary = useCallback(() => router.replace(libraryHref), [libraryHref, router]);
   const { report } = usePlanLimitWall({ onClose: leaveForLibrary });
+  const started = useRef(false);
 
   useEffect(() => {
     // Wait for the stored session, as `/create/new` does: before it is read, everyone looks
     // signed out, and a signed-in builder would be handed a guest board.
-    if (!authReady) return undefined;
-    let cancelled = false;
+    // Once: a re-run while the first board is being written would make a second one.
+    if (!authReady || started.current) return;
+    started.current = true;
     const chatId = Number(searchParams.get('chat')) || null;
     const prompt = searchParams.get('prompt')?.trim() || '';
-    const forward = (href: string) => {
-      if (!cancelled) router.replace(legacyCreationHref(href, '/brainstorm'));
+
+    /** Where this link leads now. */
+    const open = async (): Promise<string> => {
+      if (chatId && hasTenant) return openedBoardHref(await creationSessionsApi.openResource('chat', chatId));
+      if (!prompt) return CANVAS_NEW_ROUTE;
+      // THE one start-a-session use case (`lib/canvas/startCreationSession.ts`).
+      return openedBoardHref(await startCreationSession({ prompt, isAuthenticated, hasTenant, surface: 'brain' }));
     };
 
-    const open = async () => {
-      if (chatId && hasTenant) {
-        const result = await creationSessionsApi.openResource('chat', chatId);
-        forward(openedBoardHref(result));
-        return;
-      }
-      if (prompt) {
-        // THE one start-a-session use case (`lib/canvas/startCreationSession.ts`).
-        const { sessionId } = await startCreationSession({ prompt, isAuthenticated, hasTenant, surface: 'brain' });
-        forward(openedBoardHref({ sessionId }));
-        return;
-      }
-      forward(CANVAS_NEW_ROUTE);
-    };
-
-    void open().catch((error: unknown) => {
-      if (cancelled) return;
-      // A plan limit is the one failure worth a stop: say why, with the way up, as
-      // `/create/new` and the dashboard do. Anything else lands in the library.
-      if (!report(error)) router.replace(libraryHref);
-    });
-    return () => { cancelled = true; };
-  }, [authReady, hasTenant, isAuthenticated, libraryHref, report, router, searchParams]);
+    // A plan limit is the one failure worth a stop: say why, with the way up, as
+    // `/create/new` and the dashboard do. Anything else lands in the library.
+    const opened = open().catch((error: unknown) => (report(error) ? null : CANVAS_ROUTE));
+    // Not cancelled on unmount or re-run: `leaveForBoard` leaves alone someone who has gone elsewhere.
+    void leaveForBoard(opened, (href) => { if (href) router.replace(legacyCreationHref(href, '/brainstorm')); });
+  }, [authReady, hasTenant, isAuthenticated, report, router, searchParams]);
 
   return null;
 }

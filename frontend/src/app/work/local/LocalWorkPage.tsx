@@ -3,11 +3,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { SESSION_RENEWED_EVENT } from '@/lib/auth';
 import type { LocalWorkManagementBoot } from '@/lib/localFirst/workManagementBoot';
 import { LOCAL_WORK_ROUTE } from '@/lib/localFirst/localWorkRoute';
 import {
   canSyncDeviceWork,
   createDeviceTicketWithChat,
+  deviceWorkNeedsRole,
   hasDeviceWorkAccount,
   readDeviceWork,
   syncDeviceWork,
@@ -28,6 +30,7 @@ export function LocalWorkPage() {
   const [failed, setFailed] = useState(false);
   const [syncAllowed, setSyncAllowed] = useState(false);
   const [hasAccount, setHasAccount] = useState(false);
+  const [needsRole, setNeedsRole] = useState(false);
   const [syncHeld, setSyncHeld] = useState(false);
 
   useEffect(() => {
@@ -39,6 +42,7 @@ export function LocalWorkPage() {
       const seq = ++reading;
       setSyncAllowed(canSyncDeviceWork());
       setHasAccount(hasDeviceWorkAccount());
+      setNeedsRole(deviceWorkNeedsRole());
       if (!handle?.store || !handle.work) return;
       const { store, work, deviceId } = handle;
       void readDeviceWork({ store, work, deviceId }).then((next) => {
@@ -53,9 +57,12 @@ export function LocalWorkPage() {
       refresh();
     }).catch(() => { if (!disposed) setFailed(true); });
     window.addEventListener('storage', refresh);
+    // A renewal in this tab can carry a new role (`storage` only fires in the others).
+    window.addEventListener(SESSION_RENEWED_EVENT, refresh);
     return () => {
       disposed = true;
       window.removeEventListener('storage', refresh);
+      window.removeEventListener(SESSION_RENEWED_EVENT, refresh);
       unsubscribe?.();
       handle?.close();
     };
@@ -96,7 +103,7 @@ export function LocalWorkPage() {
     <main id="main-content" className="relative mx-auto flex w-full max-w-3xl flex-col gap-5 px-5 py-9">
       <header><h1 className="text-2xl font-semibold">{t('heading')}</h1></header>
       {failed && <p role="alert">{t('writeFailed')}</p>}
-      {syncHeld && <p role="status">{t('syncHeld')}</p>}
+      {syncHeld && !needsRole && <p role="status">{t('syncHeld')}</p>}
       {!boot && !failed && <p role="status">{t('opening')}</p>}
       {boot && !boot.work && <p role="alert">{t('storageUnavailable')}</p>}
       {boot?.work && (
@@ -130,6 +137,7 @@ export function LocalWorkPage() {
           </ul>
           {syncAllowed && <button data-testid="local-work-sync" type="button" onClick={synchronize} disabled={working}
             className={`${buttonClass} self-start`}>{t('sync')}</button>}
+          {syncAllowed && needsRole && <p role="status" data-testid="local-work-needs-role" className="text-[var(--text-secondary)]">{t('syncNeedsRole')}</p>}
           {!hasAccount && <Link href={`/login?next=${encodeURIComponent(LOCAL_WORK_ROUTE)}`} prefetch={false}
             className="self-start underline">{t('signInToSync')}</Link>}
         </>

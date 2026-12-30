@@ -32,7 +32,8 @@ import {
   talktrackVideoTimeline,
 } from '@builderforce/creation-canvas-contract';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
-import { storeCanvasMedia, uploadCanvasFile } from '@/lib/canvasMediaStore';
+import { storeCanvasMedia } from '@/lib/boardMediaStore';
+import { uploadCanvasFile } from '@/lib/canvasMediaStore';
 import type { CanvasHostCapture } from '@/lib/canvasHost';
 import { useCanvasTalktrack } from '@/hooks/useCanvasTalktrack';
 import styles from './CanvasTalktrackPanel.module.css';

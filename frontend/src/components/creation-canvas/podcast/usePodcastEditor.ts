@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { slugify, type CanvasVideoSource, type CanvasVideoTimeline } from '@builderforce/creation-canvas-contract';
 import type { CreationNodeData } from '../types';
-import { storeCanvasMedia } from '@/lib/canvasMediaStore';
+import { storeCanvasMedia } from '@/lib/boardMediaStore';
 import { EDITED_MEDIA_MIME } from '@/lib/creationDeliverables';
 import { useExportArtifact } from '../creative/useExportArtifact';
 import {

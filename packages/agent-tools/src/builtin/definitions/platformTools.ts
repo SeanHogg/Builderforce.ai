@@ -29,7 +29,7 @@ export const platformTools = named({
   },
   'project_files.read': {
     description: 'Read a project file’s content.',
-    parameters: obj({ projectId: N, path: S }, ['projectId', 'path']),
+    parameters: obj({ projectId: N, path: S, optional: { ...B, description: 'true when the file may not exist: answers { found, path, content } instead of failing.' } }, ['projectId', 'path']),
     mutates: false,
   },
   'project_files.save': {

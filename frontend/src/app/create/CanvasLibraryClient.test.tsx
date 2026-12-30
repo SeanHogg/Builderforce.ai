@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let auth = { isAuthenticated: false, hasTenant: false };
@@ -59,6 +59,16 @@ describe('CanvasLibraryPage — which board list shows', () => {
     expect(lists()).toEqual({ workspace: false, device: true, start: true });
     fireEvent.click(screen.getByRole('button', START));
     expect(newCanvas).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: a start that did not leave the page gives the button back', async () => {
+    let settle: (left: boolean) => void = () => undefined;
+    newCanvas.mockReturnValueOnce(new Promise<boolean>((resolve) => { settle = resolve; }));
+    render(<CanvasLibraryPage />);
+    fireEvent.click(screen.getByRole('button', START));
+    expect(screen.getByRole('button', START)).toBeDisabled();
+    settle(false);
+    await waitFor(() => expect(screen.getByRole('button', START)).toBeEnabled());
   });
 
   it('regression: unsaved boards are listed once — the pending list shows only beside the workspace library, never with the device list', () => {

@@ -1,3 +1,19 @@
+## 2026-12-30  Fixes for the failing QA end-to-end run
+
+The post-deploy browser suite had 18 failures in run [52800676120](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52800676120). Some were product defects and some were tests that no longer matched the product. A green run on the live site is still needed to close `REL-G034`.
+
+Product fixes:
+
+- A board started offline is saved on the device before the page moves on. Before this, the board and its prompt could be lost.
+- The World introduction and coach stay out from under the Create panel, and the prompt keeps its width in a narrow Board.
+- Dropped images, video and document figures can be used offline, and a failed download is tried again.
+- A Contributor sees that syncing needs the Developer role, and the device stops sending work the server refuses. The status is for the open board, not the whole workspace.
+- People lists no longer show the previous workspace after a switch.
+- Converting text with very long runs of spaces or symbols no longer freezes the document editor.
+- Every object in the Canvas picker has a description, in all five languages.
+
+Test fixes: the job builds the VS Code extension it tests, signed-in cases check what the server holds, and a case that needs a higher role says which one.
+
 ## 2026-12-30  One stuck cache load no longer holds up every request behind it
 
 Requests that need the same uncached value share one load. If the request that started the load was cancelled, the load could stay pending for good, and later requests in that Worker instance waited on it. Requests now stop waiting after 10 seconds and share one replacement load. Work that is slow or costs money, such as AI calls, screenshots, embeddings and large repository reads, has a longer limit so it is not started twice too early.

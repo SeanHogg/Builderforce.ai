@@ -6,6 +6,7 @@ import { useOptionalAuth } from '@/lib/AuthContext';
 import { useViewerSession } from '@/lib/viewerSession';
 import { useGuestComposer } from '@/lib/brain/hooks/useGuestComposer';
 import { faultMessage } from '@/lib/apiClient';
+import { leaveForBoard } from '@/lib/canvas/leaveForBoard';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
 import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import { canvasBoardHref } from '@/lib/canvas/canvasHost';
@@ -30,9 +31,10 @@ export function useStartCanvasSession(failedMessage: string) {
 
   const run = useCallback(async (prompt: string) => {
     try {
-      const { sessionId } = await startCreationSession({ prompt, mode: composer.chatMode, isAuthenticated, hasTenant, surface: 'canvas' });
+      const started = startCreationSession({ prompt, mode: composer.chatMode, isAuthenticated, hasTenant, surface: 'canvas' });
       // A fresh board made offline has no server page yet: the device shell opens it from the replica.
-      router.push(canvasBoardHref(sessionId, isBrowserOnline(), new URLSearchParams({ surface: 'app', starter: 'designer' })));
+      const left = await leaveForBoard(started, ({ sessionId }) => router.push(canvasBoardHref(sessionId, isBrowserOnline(), new URLSearchParams({ surface: 'app', starter: 'designer' }))));
+      if (!left) setBusy(false);
     } catch (cause) {
       if (!reportPlanLimit(cause)) setError(faultMessage(cause, failedMessage));
       setBusy(false);

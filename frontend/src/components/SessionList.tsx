@@ -25,7 +25,7 @@
  */
 
 import { CANVAS_ROUTE, DEVICE_BOARD_ROUTE, canvasSegmentOf, canvasSessionPath } from '@/lib/canvas/canvasHost';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -67,22 +67,16 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const stage = useOptionalActiveCanvas();
   const currentId = pathname === DEVICE_BOARD_ROUTE ? stage?.active?.sessionId ?? null : canvasSegmentOf(pathname);
   const { entries, recent, setRecent, drafts, deviceBoards, readDevice, loading } = useRecentBoards(currentProjectId, currentId ?? pathname);
-  // Null keeps the default 42%-of-rail height (globals.css) until a drag sets
-  // an explicit px value. Seeded from a stored preference, or — the first
-  // time this browser sees the panel — from its own rendered height, so the
-  // very first drag starts from where the panel already visually is rather
-  // than snapping to an arbitrary constant.
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number | null>(null);
+  // The tallest the list grows before it scrolls. The stored preference is read after
+  // mount, so the first render matches the server's.
+  const [height, setHeight] = useState(SESSION_LIST_MIN_HEIGHT);
   useLayoutEffect(() => {
     const stored = readSessionListHeight();
-    if (stored != null) { setHeight(stored); return; }
-    const measured = scrollRef.current?.getBoundingClientRect().height;
-    if (measured) setHeight(clampSessionListHeight(measured));
+    if (stored != null) setHeight(stored);
   }, []);
   const resize = usePointerResize({
     axis: 'y',
-    value: height ?? SESSION_LIST_MIN_HEIGHT,
+    value: height,
     step: RESIZE_STEP,
     clamp: clampSessionListHeight,
     onChange: (next, settled) => {
@@ -189,9 +183,8 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="nav-sessions">
       <div
-        ref={scrollRef}
         className="nav-sessions__scroll"
-        style={height != null ? ({ '--nav-sessions-height': `${height}px` } as CSSProperties) : undefined}
+        style={{ '--nav-sessions-height': `${height}px` } as CSSProperties}
       >
         {/* Starting a new app lives in the rail's top cluster (`RailTop`); this is the way to the whole library. */}
         <Link href={CANVAS_ROUTE} className="nav-sessions__more" onClick={onNavigate}>
@@ -231,31 +224,31 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
         {scoped ? (
           <>
             {tied.length > 0 && (
-              <div className="nav-sessions__recents">
+              <div>
                 <div className="ui-eyebrow nav-sessions__label">
                   {t('tiedToProject')}
                   <span className="nav-sessions__count">({tiedAll.length})</span>
                 </div>
-                <div className="nav-sessions__recent-list">{tied.map(renderEntry)}</div>
+                {tied.map(renderEntry)}
               </div>
             )}
             {unfiled.length > 0 && (
-              <div className="nav-sessions__recents">
+              <div>
                 <div className="ui-eyebrow nav-sessions__label">
                   {tc('unfiled')}
                   <span className="nav-sessions__count">({unfiledAll.length})</span>
                 </div>
-                <div className="nav-sessions__recent-list">{unfiled.map(renderEntry)}</div>
+                {unfiled.map(renderEntry)}
               </div>
             )}
           </>
         ) : unfiled.length > 0 && (
-          <div className="nav-sessions__recents">
+          <div>
             <div className="ui-eyebrow nav-sessions__label">
               {t('recents')}
               <span className="nav-sessions__count">({unfiledAll.length})</span>
             </div>
-            <div className="nav-sessions__recent-list">{unfiled.map(renderEntry)}</div>
+            {unfiled.map(renderEntry)}
           </div>
         )}
       </div>
@@ -265,7 +258,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
         role="separator"
         aria-orientation="horizontal"
         aria-label={t('resizeAria')}
-        aria-valuenow={height ?? SESSION_LIST_MIN_HEIGHT}
+        aria-valuenow={height}
         aria-valuemin={SESSION_LIST_MIN_HEIGHT}
         aria-valuemax={SESSION_LIST_MAX_HEIGHT}
         tabIndex={0}

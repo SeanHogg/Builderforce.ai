@@ -33,14 +33,15 @@
  * dashboard".
  */
 
-import { canvasSegmentOf, canvasSessionPath } from '@/lib/canvas/canvasHost';
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { useLatestRef } from '@/components/creation-canvas/hooks/useLatestRef';
 import { useAuth } from '@/lib/AuthContext';
 import { useOptionalActiveCanvas, type ActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { createLocalCreationSession, listLocalCreationSessions, reportStudioFailure, fetchRecentCanvases, readLastCanvas } from '@/lib/pendingWork';
 import { rendersAppShell } from '@/lib/shellRouting';
-import { panelOpen } from '@/lib/workbenchPolicy';
+import { isStageRoute, panelOpen } from '@/lib/workbenchPolicy';
 
 /** One redirect per tab. Not localStorage: "you just signed in" is a per-tab fact. */
 const RESUMED_FLAG = 'builderforce:create:resumed';
@@ -132,18 +133,21 @@ export function LastBoardBridge() {
    * own board, so there is nothing to restore there. And finding the last board takes a read: the person
    * may have a board by the time it answers. Both are asked again then, because restoring over the board
    * the URL names showed people a different board from the one they opened.
+   *
+   * So does every other stage route (`/brainstorm`, `/media/<id>`). A restore there also moved the page into the
+   * stage layout, which mounted it a second time: one `/brainstorm?prompt=` link then made two boards.
    */
-  const boardSpokenFor = hasBoard || canvasSegmentOf(pathname) !== null;
-  const boardSpokenForRef = useRef(boardSpokenFor);
-  boardSpokenForRef.current = boardSpokenFor;
+  const boardSpokenFor = hasBoard || isStageRoute(pathname);
+  const boardSpokenForRef = useLatestRef(boardSpokenFor);
   /** Where the person is NOW: they may have gone to another page while the read below was on its way. */
-  const pathnameRef = useRef(pathname);
-  pathnameRef.current = pathname;
-  const signedInRef = useRef(isAuthenticated);
-  signedInRef.current = isAuthenticated;
-  /** Whether a board has been on the stage. From then on a stage without one is the person's choice, and nothing is restored. */
+  const pathnameRef = useLatestRef(pathname);
+  const signedInRef = useLatestRef(isAuthenticated);
+  /**
+   * Whether a board has been on the stage. From then on a stage without one is the person's choice, and nothing is restored.
+   * Set in an effect that stands before the two that read it, so they see it in the same commit.
+   */
   const hadBoard = useRef(false);
-  if (hasBoard) hadBoard.current = true;
+  useEffect(() => { if (hasBoard) hadBoard.current = true; }, [hasBoard]);
 
   /** Whether a read that began in this sign-in state has answered too late to be used. If so, the next page may ask again. */
   const tooLate = useCallback((askedSignedIn: boolean, stillWanted = true): boolean => {
@@ -152,7 +156,7 @@ export function LastBoardBridge() {
     if (!boardSpokenForRef.current && stillWanted) return false;
     askedAs.current = null;
     return true;
-  }, []);
+  }, [boardSpokenForRef, signedInRef]);
 
   /**
    * The guest half — and the reason `/integrations` looked nothing like the
@@ -194,7 +198,7 @@ export function LastBoardBridge() {
       if (!sessionId) return;
       open(boardOnStage(sessionId, 'local'));
     })().catch((error: unknown) => void reportStudioFailure('LastBoardBridge.guest', error));
-  }, [boardSpokenFor, isAuthenticated, open, pathname, tooLate]);
+  }, [boardSpokenFor, isAuthenticated, open, pathname, pathnameRef, tooLate]);
 
   useEffect(() => {
     if (!isAuthenticated || !hasTenant || !stageHosted || boardSpokenFor || !open) return;
@@ -233,7 +237,7 @@ export function LastBoardBridge() {
       open(boardOnStage(createLocalCreationSession(''), 'server'));
     })().catch((error: unknown) => void reportStudioFailure('LastBoardBridge.account', error));
     // `pathname` is what asks again on the next page after a read was discarded.
-  }, [boardSpokenFor, hasTenant, isAuthenticated, open, pathname, router, stageHosted, tooLate]);
+  }, [boardSpokenFor, hasTenant, isAuthenticated, open, pathname, pathnameRef, router, stageHosted, tooLate]);
 
   return null;
 }

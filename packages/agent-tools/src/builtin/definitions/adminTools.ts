@@ -263,7 +263,7 @@ export const adminTools = named({
     mutates: false,
   },
   'errors.list': {
-    description: 'List raw platform error-log entries, newest first, with message, source, operation, request path, handled flag and sanitized context (stack traces are omitted — use errors.get for one entry\'s full stack). Filter by sinceHours, source, operation, path, handled (false = became an HTTP 500), tenantId or q (substring over source/operation/path/message). Superadmin only.',
+    description: 'List raw platform error-log entries, newest first, with message, source, operation, request path, handled flag and sanitized context (stack traces are omitted — use errors.get for one entry\'s full stack). Filter by sinceHours, source, operation, path, handled (false = became an HTTP 500), tenantId or q (substring over source/operation/path/message, or the exact "Reference" id an error message showed the user). Superadmin only.',
     parameters: obj({ sinceHours: N, source: S, operation: S, path: S, handled: B, tenantId: N, q: S, limit: N, offset: N }),
     mutates: false,
   },

@@ -217,6 +217,7 @@
     "lib/canvas/ActiveCanvasContext.tsx",
     "lib/canvas/boardRetention.ts",
     "lib/canvas/canvasHost.ts",
+    "lib/canvas/leaveForBoard.ts",
     "lib/canvas/panelDockLink.ts",
     "lib/canvasLens.ts",
     "lib/canvasMoney.ts",
@@ -250,6 +251,7 @@
     "lib/guestPromptCapture.ts",
     "lib/guestRoomApi.ts",
     "lib/initials.ts",
+    "lib/insightPanelParams.ts",
     "lib/legalDocs.ts",
     "lib/live/LiveSessionContext.tsx",
     "lib/localFirst/localWorkRoute.ts",
@@ -325,6 +327,7 @@
     "lib/widgets/PinsProvider.tsx",
     "lib/widgets/pinsApi.ts",
     "lib/widgets/sharedSource.ts",
+    "lib/withTimeout.ts",
     "lib/workbenchPolicy.ts",
     "lib/workspaceViews.ts"
   ]

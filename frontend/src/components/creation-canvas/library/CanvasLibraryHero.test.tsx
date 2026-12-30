@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: host.push }) }));
 vi.mock('@/lib/AuthContext', () => ({ useOptionalAuth: () => ({ isAuthenticated: host.signedIn }) }));
 vi.mock('@/lib/viewerSession', () => ({ useViewerSession: () => ({ ready: true, hasTenant: host.signedIn }) }));
 vi.mock('@/lib/guestPromptCapture', () => ({ startGuestCreationSession: host.guest }));
-vi.mock('@/lib/pendingWork', () => ({ createLocalCreationSession: host.local }));
+vi.mock('@/lib/pendingWork', () => ({ createLocalCreationSession: host.local, isBoardBeingCreated: () => false }));
 vi.mock('@/components/usePlanLimitWall', () => ({ usePlanLimitWall: () => ({ report: vi.fn() }) }));
 vi.mock('@/lib/templates/apply', () => ({ applyTemplateEntry: vi.fn() }));
 vi.mock('@/lib/brain/hooks/useGuestComposer', () => ({

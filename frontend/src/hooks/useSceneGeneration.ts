@@ -24,7 +24,7 @@ import type { CanvasSceneSpec, CanvasVideoSource } from '@builderforce/creation-
 import { getStoredTenantToken } from '@/lib/auth';
 import { getApiBaseUrl } from '@/lib/apiClient';
 import { loadStudio } from '@/lib/studioLoader';
-import { storeCanvasMedia } from '@/lib/canvasMediaStore';
+import { storeCanvasMedia } from '@/lib/boardMediaStore';
 import { recordedClipExtension } from '@/lib/useStreamRecorder';
 // Type-only: never pulls the engine module into whatever bundle this hook lands in.
 // The runtime side is a lazy `import()` inside `generate()`, below.

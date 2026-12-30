@@ -2,6 +2,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { joinGuestRoom, getGuestDisplayName, setGuestDisplayName, type GuestRoomState } from '@/lib/guestRoomApi';
+import { reportStudioFailure } from '@/lib/pendingWork';
 
 /**
  * What an invite link lands on: pick a name, step into the shared session.
@@ -17,7 +18,7 @@ export function GuestRoomJoinCard({
 }: {
   code: string;
   /** The room this visitor just entered. */
-  onJoined: (state: GuestRoomState) => void;
+  onJoined: (state: GuestRoomState) => void | Promise<void>;
   /** Surface-specific line under the title (defaults to the chat wording). */
   blurb?: string;
 }) {
@@ -37,8 +38,15 @@ export function GuestRoomJoinCard({
       setJoining(false);
       return;
     }
-    setJoining(false);
-    onJoined(state);
+    // Still joining while the caller takes them into the room: a second press would join, and make a board, twice.
+    try {
+      await onJoined(state);
+    } catch (cause) {
+      void reportStudioFailure('guestRoom.joined', cause);
+      setError(t('errorUnavailable'));
+    } finally {
+      setJoining(false);
+    }
   };
 
   return (

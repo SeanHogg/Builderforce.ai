@@ -5,6 +5,14 @@ import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { createLocalCreationSession, reportStudioFailure } from '@/lib/pendingWork';
 import { startGuestCreationSession } from '@/lib/guestPromptCapture';
 import { canvasSessionPath } from '@/lib/canvas/canvasHost';
+import { leaveForBoard } from '@/lib/canvas/leaveForBoard';
+
+/**
+ * The board still being written, and the press that will open it. Held by the module, not the hook: the
+ * project menu unmounts at the press, and pressing New again from it, or from another page, opens THIS
+ * board from there instead of making a second one. Let go of when that press's wait ends.
+ */
+let making: { boardId: string; press: object } | null = null;
 
 /**
  * Start a new app (a canvas) — the ONE owner of that action, called by the rail's
@@ -19,27 +27,43 @@ import { canvasSessionPath } from '@/lib/canvas/canvasHost';
  *
  * Optional project scope: the hook mounts in shells without the provider and
  * degrades to an untied board.
+ *
+ * `newCanvas` answers whether the page is being left; false means the person went
+ * elsewhere meanwhile, or the attempt failed, so a busy state can clear.
  */
-export function useNewCanvas(onNavigate?: () => void): { newCanvas: () => void } {
+export function useNewCanvas(onNavigate?: () => void): { newCanvas: () => boolean | Promise<boolean> } {
   const router = useRouter();
   const { hasTenant } = useViewerSession();
   const currentProject = useOptionalProjectScope()?.currentProject ?? null;
   const pathname = usePathname();
-  /** A board is being made and the route has not moved yet: a second call would make a second board. */
-  const inFlight = useRef(false);
+  /** A press here is on its way and the route has not moved yet: a second call would make a second board. */
+  const leaving = useRef(false);
   // The navigation landed (the route changed): the next call is a new app again.
-  useEffect(() => { inFlight.current = false; }, [pathname]);
+  useEffect(() => { leaving.current = false; }, [pathname]);
 
-  const newCanvas = useCallback(() => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+  const newCanvas = useCallback((): boolean | Promise<boolean> => {
+    if (leaving.current) return true;
+    leaving.current = true;
+    const press = {};
+    const settle = (left: boolean): boolean => {
+      if (making?.press === press) making = null;
+      if (!left) leaving.current = false;
+      return left;
+    };
+    const failed = (error: unknown): boolean => {
+      void reportStudioFailure('useNewCanvas', error);
+      return settle(false);
+    };
     try {
       const tie = hasTenant && currentProject ? { id: currentProject.id, name: currentProject.name } : undefined;
       onNavigate?.();
-      router.push(canvasSessionPath(hasTenant ? createLocalCreationSession('', undefined, tie) : startGuestCreationSession('', { surface: 'brain' })));
+      const boardId = making?.boardId
+        ?? (hasTenant ? createLocalCreationSession('', undefined, tie) : startGuestCreationSession('', { surface: 'brain' }));
+      making = { boardId, press };
+      const going = leaveForBoard(boardId, (id) => { if (making?.press === press) router.push(canvasSessionPath(id)); });
+      return typeof going === 'boolean' ? settle(going) : going.then(settle, failed);
     } catch (error) {
-      inFlight.current = false;
-      void reportStudioFailure('useNewCanvas', error);
+      return failed(error);
     }
   }, [hasTenant, onNavigate, router, currentProject]);
 

@@ -40,6 +40,7 @@ import { API_ORIGIN } from '../apiOrigin';
 import { getAuthHeaders } from '../apiClient';
 import { webPlatformFetch, webPlatformPolicy } from './platformPolicy';
 import { reportLocalFirstFailure, type LocalFirstFailureSink } from './reportLocalFirstFailure';
+import { mayPushDeviceWork } from './syncPushRole';
 import { createWebSyncLease } from './webSyncLease';
 
 export type WebSyncState = 'idle' | 'syncing' | 'held' | 'offline' | 'denied' | 'unbound' | 'busy';
@@ -49,6 +50,8 @@ export type WebSyncSummary = NonNullable<Awaited<ReturnType<SyncCoordinator['syn
 
 export interface WebSyncStatus {
   state: WebSyncState;
+  /** Set beside `unbound` when the work is owed but this role may not push it. Never outlives the state it explains. */
+  heldFor?: 'role';
   /** Events still owed to the server (held ones included): what the sync indicator shows. */
   pending: number;
   lastSummary?: WebSyncSummary;
@@ -70,6 +73,8 @@ export interface WebSyncDriverOptions {
   deviceId: string;
   /** The destination to push, read each round (the signed-in account can change). Unbound sends nothing. */
   destination: () => EntityDestination;
+  /** Whether the caller's role may push, read each round (`mayPushDeviceWork` by default). When not, nothing is sent. */
+  mayPush?: () => boolean;
   /** The page's platform policy by default. */
   policy?: PlatformPolicy;
   /** The guarded platform fetch by default; tests inject one. */
@@ -138,6 +143,7 @@ function guardedFetch(): HttpSyncFetch {
 export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDriver {
   const now = options.now ?? Date.now;
   const report = options.report ?? reportLocalFirstFailure;
+  const mayPush = options.mayPush ?? mayPushDeviceWork;
   const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
   const timerMs = options.timerMs ?? DEFAULT_TIMER_MS;
   const backoffBaseMs = options.backoffBaseMs ?? DEFAULT_BACKOFF_BASE_MS;
@@ -177,7 +183,7 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
   let current: WebSyncStatus = { state: 'idle', pending: 0 };
   const listeners = new Set<(status: WebSyncStatus) => void>();
   const publish = (next: Partial<WebSyncStatus> & { state: WebSyncState }): WebSyncStatus => {
-    current = { ...current, ...next };
+    current = { ...current, heldFor: undefined, ...next };
     for (const listener of [...listeners]) listener(current);
     return current;
   };
@@ -219,6 +225,13 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
   const round = async (): Promise<WebSyncStatus> => {
     const destination = options.destination();
     if (destination.kind !== 'bound') return publish({ state: 'unbound' });
+    // The server refuses this role's push every time: owed work stays on this device, and the status says
+    // so. With nothing owed there is nothing kept back, so it reads as settled. This is the workspace's
+    // answer; one board's is `useStudioSyncStatus(boardId)`.
+    if (!mayPush()) {
+      const pending = await countOwed(destination);
+      return publish(pending > 0 ? { state: 'unbound', heldFor: 'role', pending } : { state: isOnline() ? 'idle' : 'offline', pending });
+    }
     if (!isOnline()) return publish({ state: 'offline', pending: await countOwed(destination) });
     if (now() < notBefore) return current;
     publish({ state: 'syncing' });

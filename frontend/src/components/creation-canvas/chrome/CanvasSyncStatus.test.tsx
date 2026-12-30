@@ -29,6 +29,14 @@ describe('CanvasSyncStatus', () => {
     expect(status).toHaveAttribute('title', status.textContent ?? '');
   });
 
+  it('regression: work held because of the role says so, not only that it is on this device', () => {
+    render(<CanvasSyncStatus state="unbound" heldFor="role" pending={2} />);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain('creationCanvas.sync.state.needsRole');
+    expect(status.textContent).not.toContain('creationCanvas.sync.state.unbound');
+    expect(status.textContent).toMatch(/creationCanvas\.sync\.pending 2/);
+  });
+
   it('keeps an outage calm: a held count is not an alert', () => {
     render(<CanvasSyncStatus state="held" pending={2} />);
     expect(screen.queryByRole('alert')).toBeNull();

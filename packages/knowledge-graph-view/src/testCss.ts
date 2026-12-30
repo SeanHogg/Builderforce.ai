@@ -53,6 +53,11 @@ export function cssRules(css: string): CssRule[] {
     return rules;
 }
 
+/** The declarations of the top-level rules (in no at-rule or other rule) whose selector list holds exactly `selector`; '' when there are none. */
+export function baseDeclarations(css: string, selector: string): string {
+    return cssRules(css).filter((rule) => rule.within.length === 0 && rule.selectors.includes(selector)).map((rule) => rule.body).join(';');
+}
+
 /** The declarations of the rules inside `media` (its exact prelude) whose selector list holds exactly `selector`; '' when there are none. */
 export function mediaDeclarations(css: string, media: string, selector: string): string {
     return cssRules(css).filter((rule) => rule.within.includes(media) && rule.selectors.includes(selector)).map((rule) => rule.body).join(';');

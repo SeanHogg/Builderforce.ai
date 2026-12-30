@@ -32,7 +32,9 @@ Prerequisites (done **with the network up**, before the denied instance launches
 - A cached VS Code under `clients/vscode/.vscode-test/` — run
   `pnpm test:integration` in `clients/vscode` once so `@vscode/test-electron`
   downloads the binary.
-- The VSIX is built by the scenario itself (`clients/vscode` `package` script).
+- The VSIX is built by the scenario itself (`clients/vscode` `package` script), unless
+  `BF_A6_VSIX` names one already packaged. CI packages before Playwright starts, because a
+  build empties `clients/vscode/out` while `webcontainer-workforce.spec.ts` reads it.
 
 ## Egress denial (the "socket counter")
 

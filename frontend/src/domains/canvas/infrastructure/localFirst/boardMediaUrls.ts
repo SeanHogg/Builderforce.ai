@@ -101,12 +101,14 @@ export async function boardMediaBytes(blobs: BlobStore, url: string): Promise<Bl
   return mediaId ? blobs.get(mediaId) : undefined;
 }
 
+/** The `media:<id>` an object URL this page minted for media stands for; `undefined` for any other URL. */
+export function mediaReferenceOf(url: string): string | undefined {
+  const id = mediaByUrl.get(url);
+  return id ? mediaUrl(id) : undefined;
+}
+
 /** The board with every object URL this page minted for media put back as `media:<id>`. */
 export function dehydrateBoardMedia(board: CanvasBoard): CanvasBoard {
   if (mediaByUrl.size === 0) return board;
-  return mapStrings(board, (text) => {
-    if (!text.startsWith('blob:')) return text;
-    const id = mediaByUrl.get(text);
-    return id ? mediaUrl(id) : text;
-  });
+  return mapStrings(board, (text) => (text.startsWith('blob:') ? mediaReferenceOf(text) : undefined) ?? text);
 }

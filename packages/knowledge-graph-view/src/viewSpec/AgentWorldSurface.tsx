@@ -88,7 +88,7 @@ function DrawerSelection({ copy, events, drawerSelection, siteSelection, custom,
 
 export function AgentWorldSurface({
     copy: copyProp, stage, worldState, replayHistory, listedAgentIds, people, onAnswer, onPause, canPause, site, onSiteAction, replay: replayProp, onReplay,
-    initialTab = 'needsYou', initiallyOpen, widePanel, stageLabels, onTab, focusTab, interactive = true,
+    initialTab = 'needsYou', initiallyOpen, widePanel, stageLabels, onTab, focusTab, interactive = true, covered = false,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, workspacePicker, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
     budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
@@ -147,10 +147,11 @@ export function AgentWorldSurface({
     // The coach shows once per person, when the 3D world first draws (mockup: `if (glOk && !coachSeen())`).
     // A published rig is a drawn world: the reviewed city, or the empty lot before anything is reviewed.
     const worldDraws = !!rig && !rig.noWebgl && !graph?.noWebgl;
+    // Under a host's panel it could be neither read nor clicked, so it goes without being marked seen and opens once uncovered.
     useEffect(() => {
-        if (!worldDraws) setCoachOpen(false);
+        if (!worldDraws || covered) setCoachOpen(false);
         else if (interactive && !readRaw(SHELL_KEYS.coachSeen, 'local')) setCoachOpen(true);
-    }, [interactive, worldDraws]);
+    }, [interactive, worldDraws, covered]);
     const tabVisible = open && !fullView && !hasObject;
     // The drawer's share of the stage, read when the stage frames an opened object beside it.
     const panelShare = useCallback(() => {

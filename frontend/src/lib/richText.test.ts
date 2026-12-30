@@ -110,6 +110,93 @@ describe('the formatting markdown cannot spell', () => {
   });
 });
 
+describe('what a document writes stays what it was written as', () => {
+  const parse = (markdown: string) => new DOMParser().parseFromString(`<!doctype html><body>${markdownToHtml(markdown)}</body>`, 'text/html').body;
+
+  it.each([
+    '<!--><b>note</b>-->',
+    '<!---><b>note</b>-->',
+    '<!-- one --!><b>note</b>-->',
+    '<!-- one --><b>note</b>-->',
+    '<!-- one ---!><b>note</b> -->',
+  ])('regression: %s is one comment', (markdown) => {
+    const nodes = Array.from(parse(`${markdown}\n\nAfter`).childNodes);
+    expect(nodes.map((node) => node.nodeName)).toEqual(['#comment', 'P']);
+  });
+
+  it('keeps angle brackets in a comment through the editor', () => {
+    expect(roundTrip('<!-- a < b > c -->')).toBe('<!--a < b > c-->');
+    expect(markdownToHtml('<!--page-break-->')).toBe('<!--page-break-->');
+  });
+
+  it.each(['<!--a &lt; b-->', '<!--a &amp;lt; b-->', '<!--a & b &amp; c-->'])('regression: keeps an entity written in a comment: %s', (markdown) => {
+    expect(roundTrip(markdown)).toBe(markdown);
+  });
+
+  /** Compared with prose of the same length: reading the line again from every bracket is thousands of times slower. */
+  const run = (unit: string): string => unit.repeat(Math.ceil(60_000 / unit.length));
+  it.each<[string, string]>([
+    ...['[', '![', '[a](b', '![a](b', '[a](b "c', '[a] '].map((unit): [string, string] => [`a run of ${unit}`, run(unit)]),
+    ['spaces in a paragraph', `a${run(' ')}b`],
+    ['spaces in a heading', `# a${run(' ')}b`],
+    ['hashes in a heading', `# a${run('#')}b`],
+    ['spaces in a list item', `- ${run(' ')}a\u2028b`],
+    ['spaces in a numbered item', `1. ${run(' ')}a\u2028b`],
+    ['dashes under a table row', `| a |\n${run('-')}b`],
+  ])('regression: reads %s in time in line with its length', (_name, hostile) => {
+    const time = (markdown: string): number => Math.min(...[1, 2, 3].map(() => {
+      const started = performance.now();
+      markdownToHtml(markdown);
+      return performance.now() - started;
+    }));
+    const prose = 'plain words '.repeat(5_000);
+    expect(time(hostile)).toBeLessThan(200 * Math.max(time(prose), 1));
+  });
+
+  it.each([
+    '![x[y](z)](title=note)',
+    '![x](a[y](title=note))',
+    '[t](![a](title=note))',
+    '![`a`](`title=note`)',
+    '![\u00001\u0000](\u00001\u0000) ![b](c)',
+  ])('regression: a link and an image that overlap keep their own attributes: %s', (markdown) => {
+    for (const element of parse(markdown).querySelectorAll('*')) {
+      expect(['src', 'alt', 'href']).toEqual(expect.arrayContaining(element.getAttributeNames()));
+    }
+  });
+
+  it('regression: emphasis marks in a URL are part of the URL', () => {
+    expect(markdownToHtml('![A](https://example.com/*a*/~~b~~.png)')).toBe('<p><img src="https://example.com/*a*/~~b~~.png" alt="A"></p>');
+    expect(markdownToHtml('*[A](https://example.com/_a_)*')).toBe('<p><em><a href="https://example.com/_a_">A</a></em></p>');
+  });
+
+  it('renders an image inside a link', () => {
+    expect(markdownToHtml('[![A](https://example.com/a.png)](https://example.com)'))
+      .toBe('<p><a href="https://example.com"><img src="https://example.com/a.png" alt="A"></a></p>');
+  });
+
+  it('reads a heading with or without its closing hashes', () => {
+    expect(markdownToHtml('##  Title  ## ')).toBe('<h2>Title  ##</h2>');
+    expect(markdownToHtml('## Title ##')).toBe('<h2>Title</h2>');
+    expect(markdownToHtml('# C#')).toBe('<h1>C</h1>');
+    expect(markdownToHtml('# #')).toBe('<h1></h1>');
+  });
+
+  it('reads a link that follows brackets with nothing in them', () => {
+    expect(markdownToHtml('[]([A](https://example.com)')).toBe('<p>[](<a href="https://example.com">A</a></p>');
+  });
+
+  it('links to addresses that open, and shows any other as text', () => {
+    for (const url of ['https://example.com', 'mailto:a@example.com', 'tel:+1555', '/about', '#top']) {
+      expect(parse(`[A](${url})`).querySelector('a')?.getAttribute('href')).toBe(url);
+    }
+    for (const url of ['javascript:note', 'JavaScript:note', '\u0001javascript:note', 'vbscript:note', 'data:text/html,note']) {
+      expect(parse(`[A](${url})`).querySelector('a')).toBeNull();
+      expect(parse(`[A](${url})`).textContent).toContain('[A](');
+    }
+  });
+});
+
 describe('round trip', () => {
   const documents: ReadonlyArray<[string, string]> = [
     ['headings and prose', '# Market analysis\n\nThe **first** quarter grew *fast*.'],

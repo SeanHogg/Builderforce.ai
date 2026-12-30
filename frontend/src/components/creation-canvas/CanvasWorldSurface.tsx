@@ -16,6 +16,7 @@ import { knowledgeIntentFromQuery } from '@builderforce/agent-tools/prefetch';
 import { useKnowledgeGraphLabels } from '@/lib/knowledge/labels';
 import { knowledgeViewFromQuery } from '@/lib/knowledge/knowledgeChipRoute';
 import { useOptionalAuth } from '@/lib/AuthContext';
+import { useBoardCovered } from '@/lib/canvas/BoardOnScreenContext';
 import styles from './styles/surfaces.module.css';
 
 import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
@@ -81,6 +82,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, roster, workforce.onAnswer, placeOf);
   const activity = useWorldApprovalInbox(runs);
   const copy = useAgentWorldCopy();
+  const covered = useBoardCovered();
   // With no project there is no stage: the World draws its empty lot, and its ONE site sign says what to do first.
   const t = useTranslations('creationCanvas.surface.knowledge');
   const noProject = projectId === null;
@@ -128,6 +130,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       initiallyOpen={focus.chats.length > 0 || focus.agents.length > 0}
       focusTab={stationTab}
       interactive={interactive}
+      covered={covered}
       onGo={onGo}
       {...(budget && { budget })}
     />

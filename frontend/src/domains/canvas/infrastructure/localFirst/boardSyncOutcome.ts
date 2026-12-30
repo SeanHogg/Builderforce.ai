@@ -12,7 +12,7 @@
  */
 
 import type { EntityDestination, LocalFirstStore } from '@builderforce/local-first';
-import { CANVAS_BOARD } from './boardRecords';
+import { CANVAS_BOARD, boardCreateKey } from './boardRecords';
 
 /** The code the canvas importer answers with when the workspace is over its saved-board limit. */
 export const BOARD_PLAN_LIMIT_CODE = 'CREATION_SESSION_QUOTA';
@@ -20,6 +20,29 @@ export const BOARD_PLAN_LIMIT_CODE = 'CREATION_SESSION_QUOTA';
 /** Whether the server has accepted this board (it holds a mapping for it). */
 export async function isBoardAccepted(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<boolean> {
   return store.read(async (tx) => (await tx.mapping(CANVAS_BOARD, boardId, destination)) !== undefined);
+}
+
+/** Whether this device holds the board at all. One it does not hold is the server's (or not read in yet). */
+export async function isBoardOnDevice(store: LocalFirstStore, boardId: string): Promise<boolean> {
+  return store.read(async (tx) => {
+    const header = await tx.get(CANVAS_BOARD, boardId);
+    return !!header && !header.deletedAt;
+  });
+}
+
+/**
+ * How many events of THIS board `destination` is still owed: the header's own, and every child's (each
+ * waits on the board's creating write). A dead-lettered event is never sent again, so it is not owed.
+ */
+export async function countBoardOwed(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<number> {
+  const createKey = boardCreateKey(boardId);
+  return store.read(async (tx) => {
+    let owed = 0;
+    await tx.scanPending((event) => {
+      if (!event.deadLetter && (event.clientEntityId === boardId || event.dependsOn.includes(createKey))) owed += 1;
+    }, destination);
+    return owed;
+  });
 }
 
 /** Whether the board's creation was refused for the workspace's plan, and not accepted since. */

@@ -12,7 +12,7 @@ vi.mock('@/lib/creation/podcast/podcastChaptersUpload', () => ({ uploadPodcastCh
 vi.mock('@/lib/creation/podcast/podcastAudioSize', () => ({ measureRemoteBytes }));
 vi.mock('@/lib/creation/exportArtifact', () => ({ recordExport }));
 vi.mock('@/lib/download', () => ({ downloadBlob }));
-vi.mock('@/lib/canvasMediaStore', () => ({ storeCanvasMedia: vi.fn() }));
+vi.mock('@/lib/boardMediaStore', () => ({ storeCanvasMedia: vi.fn() }));
 
 import { usePodcastEditor } from './usePodcastEditor';
 

@@ -9,7 +9,7 @@ import { newNode } from '../canvasNodeHelpers';
 import { canvasDocument } from '@/lib/canvasDocuments';
 import { resumeDocumentFromText, resumeDocumentIsThin } from '@builderforce/creation-canvas-contract';
 import { importResumeFromAttachment } from '@/lib/resumeImportApi';
-import { readCanvasMediaBytes } from '@/lib/canvasMediaStore';
+import { readCanvasMediaBytes } from '@/lib/boardMediaStore';
 import { attachmentBytesNotHere, attachmentSourceOf, hasAttachmentSource } from '@/domains/canvas/application/attachmentSource';
 import type { CanvasActionContext } from './context';
 

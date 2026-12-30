@@ -1821,11 +1821,12 @@ html[data-theme='light'] .nebula {
      so the leftover height becomes empty space BETWEEN the two — which is what
      the corner wanted all along. flex-shrink stays 1 so, when content genuinely
      overflows the rail's height, this still yields first and .nav-section scrolls
-     internally instead of pushing the bottom cluster off-screen. */
+     internally instead of pushing the bottom cluster off-screen. On a short rail,
+     where .nav-section is at its own minimum, this box scrolls. */
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
-  overflow-y: hidden;
+  overflow-y: auto;
   overflow-x: hidden;
   min-height: 0;
 }
@@ -2081,7 +2082,8 @@ html[data-theme='light'] .nebula {
 
 .nav-section {
   flex: 1 1 auto;
-  min-height: 0;
+  /* A few rows stay reachable (`.nav-main` scrolls to them) when the sessions fill a short rail. */
+  min-height: 160px;
   overflow-y: auto;
   margin-bottom: 16px;
 }
@@ -2089,13 +2091,12 @@ html[data-theme='light'] .nebula {
 /* The left panel's sessions (PRD 21 §3.2) — the person's own work, above the
    destinations. Chrome, so every value is a token and it reads in both themes.
    The resizer is a sibling row below `.nav-sessions__scroll`, not a child of
-   it, so it stays clickable instead of being clipped by that box's own
-   overflow:hidden. */
+   it, so it stays in place while that box scrolls. The block never shrinks: sharing
+   the squeeze with the much longer stage list left it ~15px tall on a 720px screen. */
 .nav-sessions {
   display: flex;
   flex-direction: column;
-  flex: 0 1 auto;
-  min-height: 0;
+  flex: none;
   margin-bottom: var(--space-3);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -2103,12 +2104,10 @@ html[data-theme='light'] .nebula {
 .nav-sessions__scroll {
   display: flex;
   flex-direction: column;
-  flex: 0 1 auto;
-  /* Overridden in px once the user drags the resizer below; see
-     `sessionListPreferences.ts`. */
-  max-height: var(--nav-sessions-height, 42%);
-  min-height: 0;
-  overflow: hidden;
+  /* Always set, in px, by `SessionList`; see `sessionListPreferences.ts`. */
+  max-height: var(--nav-sessions-height);
+  overflow-x: hidden;
+  overflow-y: auto;
   gap: var(--space-1);
   padding: 0 var(--space-2) var(--space-3);
 }
@@ -2157,22 +2156,6 @@ html[data-theme='light'] .nebula {
   font-weight: 600;
 }
 
-/* Session count must not displace the destination menu. New Canvas and Active
-   stay visible; only the recents rows consume this bounded scrolling region. */
-.nav-sessions__recents {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.nav-sessions__recent-list {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .nav-sessions__label,
 .nav-section__label {
   display: flex;
@@ -2193,6 +2176,14 @@ html[data-theme='light'] .nebula {
 
 .nav-sessions__item {
   font-weight: 500;
+}
+
+/* A short desktop screen: tighter rows, so the library link, the active board and two
+   recents fit the block's smallest height (`SESSION_LIST_MIN_HEIGHT`). */
+@media (min-width: 768px) and (max-height: 800px) {
+  /* Two classes: `.nav-item` below sets both of these too. */
+  .nav-sessions .nav-sessions__item { min-height: 32px; padding-block: 4px; }
+  .nav-sessions__label { padding-top: var(--space-1); }
 }
 
 /* The one session on screen right now — stronger than a destination's own

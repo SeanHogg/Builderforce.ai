@@ -24,6 +24,7 @@
  */
 
 import { canvasSessionPath } from '@/lib/canvas/canvasHost';
+import { leaveForBoard } from '@/lib/canvas/leaveForBoard';
 import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useRegisterBrainActions, type BrainAction } from '@/lib/brain';
@@ -62,7 +63,7 @@ export function CanvasPanelBrainBridge() {
       // an act rather than a read: opening a board replaces what the user is looking at,
       // which is not something a lookup does.
       mutates: true,
-      run: (args: unknown) => {
+      run: async (args: unknown) => {
         const input = (args ?? {}) as ShowCanvasArgs;
         const stickies = Array.isArray(input.stickies)
           ? input.stickies.filter((note): note is string => typeof note === 'string')
@@ -72,8 +73,9 @@ export function CanvasPanelBrainBridge() {
           ...(typeof input.text === 'string' ? { text: input.text } : {}),
           stickies,
         });
-        router.push(canvasSessionPath(sessionId));
-        return { opened: true, sessionId, title: input.title ?? null, notes: stickies.length };
+        // False when the person went to another page meanwhile: the board is kept, and not on screen.
+        const opened = await leaveForBoard(sessionId, (id) => router.push(canvasSessionPath(id)));
+        return { opened, sessionId, title: input.title ?? null, notes: stickies.length };
       },
     },
   ], [router]);

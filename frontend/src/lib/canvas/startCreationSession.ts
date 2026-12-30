@@ -22,7 +22,8 @@
  *     (`startGuestCreationSession`).
  *
  * Pure of routing: it answers with the board id and where it lives, and the caller decides which
- * URL (and which lens) that id opens at.
+ * URL (and which lens) that id opens at. The board may still be being written when it answers, so a
+ * caller navigates through `leaveForBoard`, handing it this function's promise.
  */
 import { createLocalCreationSession } from '@/lib/pendingWork';
 import type { ChatMode } from '@/lib/brain';
@@ -47,7 +48,8 @@ export interface StartedCreationSession {
 
 export async function startCreationSession({ prompt, mode, isAuthenticated, hasTenant, surface }: StartCreationSessionInput): Promise<StartedCreationSession> {
   const initialPrompt = prompt.trim();
-  if (!isAuthenticated) return { sessionId: startGuestCreationSession(initialPrompt, { surface, ...(mode ? { mode } : {}) }), persistence: 'local' };
-  const sessionId = mode ? createLocalCreationSession(initialPrompt, mode) : createLocalCreationSession(initialPrompt);
-  return { sessionId, persistence: hasTenant ? 'server' : 'local' };
+  const sessionId = !isAuthenticated
+    ? startGuestCreationSession(initialPrompt, { surface, ...(mode ? { mode } : {}) })
+    : mode ? createLocalCreationSession(initialPrompt, mode) : createLocalCreationSession(initialPrompt);
+  return { sessionId, persistence: isAuthenticated && hasTenant ? 'server' : 'local' };
 }

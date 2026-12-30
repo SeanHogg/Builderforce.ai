@@ -28,6 +28,8 @@ import IdentityProvidersPanel from '@/components/security/IdentityProvidersPanel
 import LegalAgreementsPanel from '@/components/security/LegalAgreementsPanel';
 import { DestinationIndex, type IndexItem } from '@/components/shell/DestinationIndex';
 import PageContainer from '@/components/PageContainer';
+import { RoleGate } from '@/components/RoleGate';
+import { useIsWorkspaceAdmin } from '@/lib/rbac';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 const cardStyle: React.CSSProperties = {
   background: 'var(--bg-base)',
@@ -48,6 +50,7 @@ export default function SecurityClient() {
   const sub = useSearchParams().get('sub') ?? '';
   const tenant = getStoredTenant();
   const currentUser = getStoredUser();
+  const isAdmin = useIsWorkspaceAdmin();
   const tenantId = tenant ? Number(tenant.id) : null;
 
   const [users, setUsers] = useState<SecurityUser[]>([]);
@@ -58,7 +61,8 @@ export default function SecurityClient() {
   const [loadingSessions, setLoadingSessions] = useState<string | null>(null);
 
   const load = () => {
-    if (!tenantId) { setLoading(false); return; }
+    // Member sessions are a manager's read: nobody else asks for them (the tab says which role can).
+    if (!tenantId || !isAdmin) { setUsers([]); setLoading(false); return; }
     setLoading(true);
     setError(null);
     securityApi.listUsers(tenantId)
@@ -68,7 +72,7 @@ export default function SecurityClient() {
   };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [tenantId]);
+  useEffect(() => { load(); }, [tenantId, isAdmin]);
 
   const toggleUser = async (userId: string) => {
     if (expandedUserId === userId) { setExpandedUserId(null); return; }
@@ -138,7 +142,11 @@ export default function SecurityClient() {
         </div>
       )}
 
-      {loading ? (
+      {!isAdmin ? (
+        <RoleGate capability="members.manageRoles" variant="block">
+          <div style={{ ...cardStyle, minHeight: 80 }} />
+        </RoleGate>
+      ) : loading ? (
         <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{t('loadingMembers')}</div>
       ) : users.length === 0 ? (
         <div style={{ ...cardStyle, fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', padding: 40 }}>
@@ -237,7 +245,7 @@ export default function SecurityClient() {
           <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>{t('title')}</h1>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>{t('subtitle')}</p>
         </div>
-        {tenantId != null && sub === '' && (
+        {tenantId != null && sub === '' && isAdmin && (
           <button
             type="button"
             onClick={load}

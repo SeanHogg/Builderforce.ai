@@ -20,7 +20,7 @@ export const ERROR_LOG_MAX_LIMIT = 200;
 export const ERROR_LOG_DEFAULT_LIMIT = 50;
 
 export interface ErrorLogFilters {
-  /** Substring match against source, operation, path or message. */
+  /** Substring match against source, operation, path or message, or the exact "Reference" id a 500 showed the user. */
   q?: string;
   /** Exact `source` (the reporting module path). */
   source?: string;
@@ -119,6 +119,7 @@ function buildConditions(filters: ErrorLogFilters): SQL[] {
       ilike(apiErrorLog.operation, term),
       ilike(apiErrorLog.path, term),
       ilike(apiErrorLog.message, term),
+      sql`${apiErrorLog.context}->>'errorId' = ${q}`,
     );
     if (matched) conds.push(matched);
   }

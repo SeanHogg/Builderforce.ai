@@ -56,9 +56,9 @@ export default function CanvasLibraryPage() {
   // this device first, so it works offline — a device board otherwise.
   const { newCanvas } = useNewCanvas();
 
-  const newDeviceCanvas = useCallback(() => {
+  const newDeviceCanvas = useCallback(async () => {
     setCreating(true);
-    newCanvas();
+    if (await newCanvas() === false) setCreating(false);
   }, [newCanvas]);
 
   return (

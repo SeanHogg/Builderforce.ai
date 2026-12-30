@@ -1,6 +1,7 @@
 
 
 import type { CanvasMediaSink } from '@/domains/canvas/application/ImportCanvasFile';
+import { storeCanvasMedia } from '@/lib/boardMediaStore';
 import { mediaUrl } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
 
 /**
@@ -10,8 +11,6 @@ import { mediaUrl } from '@/domains/canvas/infrastructure/localFirst/boardRecord
  */
 export function boardMediaSink(boardId: string): CanvasMediaSink {
   return async (file, kind) => {
-    // Loaded on use, as everywhere: the store's runtime stays out of the board's first paint.
-    const { storeCanvasMedia } = await import('@/lib/canvasMediaStore');
     const source = await storeCanvasMedia(file, kind, boardId);
     return { url: source.url, reference: mediaUrl(source.id) };
   };

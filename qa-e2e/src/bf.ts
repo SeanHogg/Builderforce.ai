@@ -20,6 +20,8 @@
 
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readJson } from '../../api/qa-container/shortError.mjs';
+import { announcesSignIn,describeWorkspaceRole } from './workspaceRole';
 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -58,7 +60,7 @@ async function postJson<T>(path: string, body: unknown, token?: string): Promise
     const txt = await res.text().catch(() => '');
     throw new Error(`POST ${path} failed (${res.status}): ${txt.slice(0, 300)}`);
   }
-  return res.json() as Promise<T>;
+  return readJson<T>(res, `POST ${path}`);
 }
 
 async function getJson<T>(path: string, token: string): Promise<T> {
@@ -67,7 +69,7 @@ async function getJson<T>(path: string, token: string): Promise<T> {
     const txt = await res.text().catch(() => '');
     throw new Error(`GET ${path} failed (${res.status}): ${txt.slice(0, 300)}`);
   }
-  return res.json() as Promise<T>;
+  return readJson<T>(res, `GET ${path}`);
 }
 
 interface Tenant { id: number; name: string; slug?: string; role?: string }
@@ -82,6 +84,14 @@ function decodeJwtPayload(token: string): { tid?: number; sub?: string; email?: 
   } catch {
     return {};
   }
+}
+
+/** In GitHub Actions, say once per run which workspace the suite runs in and whether its role is enough. */
+function logWorkspaceOnce(selected: Tenant, all: readonly Tenant[]): void {
+  if (!announcesSignIn(process.env)) return;
+  const { info, warning } = describeWorkspaceRole(selected, all);
+  console.info(`[qa-e2e] ${info}`);
+  if (warning) console.warn(`[qa-e2e] ${warning}`);
 }
 
 /**
@@ -129,7 +139,7 @@ export async function login(): Promise<BfSession> {
     user = result.user ?? { id: 'qa', email };
     // Tenant selection can refuse an otherwise valid sign-in. Identify the account
     // from the successful login response before making that request.
-    if (process.env.GITHUB_ACTIONS === 'true' && result.user?.id) {
+    if (announcesSignIn(process.env) && result.user?.id) {
       console.info(`[qa-e2e] Signed in with BF_QA_EMAIL as Builderforce user ID ${result.user.id}`);
     }
   }
@@ -141,6 +151,7 @@ export async function login(): Promise<BfSession> {
   const wantId = process.env.BF_QA_TENANT_ID ? Number(process.env.BF_QA_TENANT_ID) : selectedTenantId;
   const tenant = wantId === undefined ? tenants[0] : tenants.find((t) => Number(t.id) === wantId);
   if (!tenant) throw new Error('Selected workspace is unavailable to the authenticated account.');
+  logWorkspaceOnce(tenant, tenants);
 
   const tokenRes = await postJson<{ token: string }>('/api/auth/tenant-token', { tenantId: tenant.id }, webToken);
 

@@ -142,13 +142,16 @@ export function bindLocalBoard(boardId: string): Promise<ClaimedDraft | null> {
 export async function whenBoardAccepted(boardId: string, timeoutMs = 20_000): Promise<boolean> {
   const destination = studioDestination();
   if (destination.kind !== 'bound') return false;
-  const [{ getStudioRuntime }, { isBoardAccepted }] = await Promise.all([
+  const [{ getStudioRuntime }, { isBoardAccepted }, { mayPushDeviceWork }] = await Promise.all([
     import('@/lib/localFirst/studioRuntime'),
     import('@/domains/canvas/infrastructure/localFirst/boardSyncOutcome'),
+    import('@/lib/localFirst/syncPushRole'),
   ]);
   const runtime = await getStudioRuntime();
   if (!runtime) return false;
   if (await isBoardAccepted(runtime.store, boardId, destination)) return true;
+  // Nothing will be sent for this role, so there is no answer to wait for.
+  if (!mayPushDeviceWork()) return false;
   runtime.driver.trigger();
   return new Promise<boolean>((resolve) => {
     let unsubscribe: (() => void) | undefined;
@@ -286,10 +289,16 @@ async function bindBoards() {
 /** Writes in flight. Nothing is keyed by board: a verb that must see a new board waits for all of them. */
 const inFlight = new Set<Promise<void>>();
 
-/** Settles when every board being created has been written (immediately when none is). */
+/**
+ * Settles when every board being created has been written (immediately when none is). A failure is thrown
+ * only once ALL have settled: one board's must not end the wait for another still being written.
+ */
 export async function awaitBoardCreated(_boardId?: string): Promise<void> {
-  await Promise.all([...inFlight]);
+  for (const result of await Promise.allSettled([...inFlight])) if (result.status === 'rejected') throw result.reason;
 }
+
+/** Whether a board is still being written. A page is left for a new board through `lib/canvas/leaveForBoard`. */
+export const isBoardBeingCreated = (): boolean => inFlight.size > 0;
 
 /** Report a failure through the local-first sink, loaded on use. */
 export async function reportStudioFailure(where: string, error: unknown): Promise<void> {
@@ -304,7 +313,8 @@ function track(write: () => Promise<void>): void {
   // A board that could not be written is reported here AND on its first commit (the canvas creates the
   // board then, and tells the person when that fails too) — a failed create is never only a log line.
   const settled: Promise<void> = creations
-    .then(write)
+    // Either way: a report that could not load (offline) must not stop the next board from being written.
+    .then(write, write)
     .catch((error: unknown) => reportStudioFailure('studioBoards.create', error))
     .finally(() => { inFlight.delete(settled); });
   creations = settled;

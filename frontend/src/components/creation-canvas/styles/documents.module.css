@@ -271,6 +271,11 @@
   cursor:text;
 }
 .docSurface:focus-visible { border-color:var(--canvas-accent-ink,#0b5f58); outline:none; }
+/* A figure still loading, or that could not be read: a box where it stands, since one with no alt text shows nothing. */
+.docSurface img[data-media-reference]:not([src]) {
+  display:inline-block; box-sizing:border-box; width:min(100%,16em); height:6em; vertical-align:middle;
+  border:1px dashed var(--canvas-line,#e3ddd3); background:var(--canvas-panel-muted,#faf8f4); color:var(--canvas-muted,var(--text-muted));
+}
 .docToolGroup button:disabled { opacity:.38; cursor:not-allowed; }
 
 /* ── The same editor at PAGE scale ───────────────────────────────────────────
