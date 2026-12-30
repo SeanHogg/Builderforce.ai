@@ -2,7 +2,7 @@
 
 When a GPU step panics, the launches its engine was still holding back are now discarded. Before, they could run later, outside the step's turn on the device, and an error they raised could be reported to another engine sharing the GPU. The defect was found by reading the code and was never seen in use.
 
-The fix is [`1d4eb81`](https://github.com/SeanHogg/builderforce-inference/commit/1d4eb812d045857ec48f4043238f05b5f37206ad). Its two tests, one of which crashes a step on purpose, passed on a software GPU in [run 52739261455](https://github.com/SeanHogg/builderforce-inference/actions/runs/52739261455). The change ships in BFI 2026.12.31.
+The fix is [`1d4eb81`](https://github.com/SeanHogg/builderforce-inference/commit/1d4eb812d045857ec48f4043238f05b5f37206ad). Its two tests, one of which crashes a step on purpose, passed on a software GPU in [run 52739261455](https://github.com/SeanHogg/builderforce-inference/actions/runs/52739261455). The change shipped in BFI [2026.12.31](https://github.com/SeanHogg/builderforce-inference/releases/tag/bfi-v2026.12.31).
 
 ## 2026-12-30  BFI 2026.12.30 and Model Studio training
 
@@ -14,7 +14,7 @@ The [Qwen3 0.6B pilot](./api/qwen-pilot/README.md#first-6030-result) trained on 
 
 bfi already took the root `adapter_model.safetensors` first and refused manifest paths that differ only by case or by trailing dots and spaces. The shared fixture and its parity check were green on both sides. The last difference is now fixed in [`821e117`](https://github.com/SeanHogg/builderforce-inference/commit/821e11757f73fdb9321ce15c403548e1d5990e8e): `bfi` reads a store whose `tenant` folder is itself a link, and still refuses links below it. A `.gguf` link that leads into a linked tenant folder is refused under a plain name; before, it was accepted.
 
-The tests pass on Linux and on Windows, where they use folder junctions and run in CI for the first time. macOS waits for a runner. The change ships in BFI 2026.12.31.
+The tests pass on Linux, macOS and Windows, where they use folder junctions. The change shipped in BFI [2026.12.31](https://github.com/SeanHogg/builderforce-inference/releases/tag/bfi-v2026.12.31).
 
 ## 2026-12-30  ✅ RESOLVED Local engine fixes confirmed in the shipped build (OWN-G021, G022, G026, G028, G029)
 

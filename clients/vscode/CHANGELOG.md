@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.358]
+
+- Updated the bundled local engine to BFI 2026.12.31. When the GPU runs out of memory during a local chat, the chat now reports it. Before, the reply could turn into garbage text. When several local chats share a GPU, a GPU error now reaches the chat that caused it. Existing search indexes remain compatible on the same host.
+
 ## [2026.11.357]
 
 - The bundled BFI 2026.12.30 engine uses AVX2 for more prompt processing on supported CPUs. On Windows, GPU chat now limits queued work on large Qwen3 Q4_K and Q6_K models to reduce the risk of losing the GPU during long prompts. Existing Qwen3 r3 and Bonsai r4 search indexes remain compatible on the same host.
