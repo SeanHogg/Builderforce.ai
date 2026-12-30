@@ -78,15 +78,18 @@ export async function runContainerTraining(
         fail();
       };
       worker.onmessage = ({ data }) => {
+        if (memory && data?.type === 'epoch') {
+          memory.sample();
+          return;
+        }
         if (data?.type !== 'result' || !complete(data.result, input, !!base)) return fail();
         memory?.attach(data.result.report);
         resolve(data.result);
       };
       // Preserve ownership of the caller's checkpoint across failure or cancellation.
-      worker.postMessage({ request: input, base });
+      worker.postMessage({ request: input, base, ...(memory ? { notifyEpoch: true } : {}) });
     });
   } finally {
-    memory?.stop();
     clearTimeout(timer);
     if (cancel) signal.removeEventListener('abort', cancel);
     worker.terminate();

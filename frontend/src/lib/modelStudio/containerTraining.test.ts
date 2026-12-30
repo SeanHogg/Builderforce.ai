@@ -55,7 +55,10 @@ describe('local WebContainer training', () => {
     vi.stubGlobal('crossOriginIsolated', true);
     vi.stubGlobal('performance', { now: () => 0, measureUserAgentSpecificMemory: measure });
     const pending = runContainerTraining(request, new ArrayBuffer(4), controller.signal);
+    expect(workers[0].postMessage).toHaveBeenCalledWith(expect.objectContaining({ notifyEpoch: true }));
+    expect(vi.getTimerCount()).toBe(1); // Only the existing training deadline.
     vi.advanceTimersByTime(60_000);
+    workers[0].onmessage?.({ data: { type: 'epoch' } });
     workers[0].onmessage?.({ data: { type: 'result', result } });
     await expect(pending).resolves.toBe(result);
     expect(measure).toHaveBeenCalledOnce();

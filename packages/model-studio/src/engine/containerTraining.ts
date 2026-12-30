@@ -147,7 +147,9 @@ function evaluate(bytes: ArrayBuffer, rows: DatasetRow[], knowledge?: DatasetRow
 }
 
 /** No network, persistence or publication. All inputs and outputs remain in the calling process. */
-export async function runContainerTraining(request: ContainerTrainingRequest, imported?: ArrayBuffer): Promise<ContainerResult> {
+export async function runContainerTraining(
+  request: ContainerTrainingRequest, imported?: ArrayBuffer, onEpoch?: () => void,
+): Promise<ContainerResult> {
   validateContainerRequest(request, imported);
   const examples = request.train.map(example);
   const base = basePackage(examples, imported);
@@ -160,7 +162,7 @@ export async function runContainerTraining(request: ContainerTrainingRequest, im
   };
   let training: TrainRunMetrics | undefined;
   const artifact = await trainLoRAOnEngine(cpu, { modelId, examples, params }, {
-    log() {}, epoch() {}, progress() {}, isCancelled: () => false,
+    log() {}, epoch() { onEpoch?.(); }, progress() {}, isCancelled: () => false,
     metrics({ peakMemoryBytes: _estimate, ...measured }) { training = measured; },
   }, paired);
   if (artifact?.rung !== 'lora' || !training || !Number.isFinite(training.finalLoss) || !training.steps) {

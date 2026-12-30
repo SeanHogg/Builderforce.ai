@@ -89,7 +89,9 @@ describe('local WebContainer training', () => {
   });
 
   it('trains and reloads a real adapter, with no held-out targets entering training or retrieval', async () => {
-    const { report, model, base, adapter } = await runContainerTraining(request);
+    let completedEpochs = 0;
+    const { report, model, base, adapter } = await runContainerTraining(request, undefined, () => { completedEpochs++; });
+    expect(completedEpochs).toBe(report.training.epochs);
     expect(report).toMatchObject({
       version: 1, device: 'cpu', baseKind: 'seeded', trainRows: 3, evalRows: 1,
       training: { epochs: 1, steps: 3, cancelled: false },

@@ -10,12 +10,17 @@ import type { ContainerReport } from '@builderforce/model-studio';
 export function startTrainingMemory() {
   const perf = globalThis.performance as PerformanceMemoryLike | undefined;
   if (!globalThis.crossOriginIsolated || typeof perf?.measureUserAgentSpecificMemory !== 'function') return;
-  const sampler = createUsageSampler({ perf });
+  const probe: PerformanceMemoryLike = {
+    measureUserAgentSpecificMemory: perf.measureUserAgentSpecificMemory.bind(perf),
+  };
+  const sampler = createUsageSampler({ perf: probe });
   sampler.report();
-  const timer = setInterval(() => sampler.report(), 30_000);
   return {
-    stop: () => clearInterval(timer),
+    // The Runtime limits probes to one in flight and one start per 30 seconds.
+    sample: () => sampler.report(),
     attach(report: ContainerReport) {
+      // Read the completed samples without requesting a collection after the last epoch.
+      delete probe.measureUserAgentSpecificMemory;
       const sample = sampler.report().sampledPeakAgentBytes;
       if (sample !== undefined && Number.isSafeInteger(sample) && sample > (report.sampledPeakAgentBytes ?? 0)) {
         report.sampledPeakAgentBytes = sample;
