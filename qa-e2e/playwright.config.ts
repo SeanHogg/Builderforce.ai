@@ -46,7 +46,8 @@ export default defineConfig({
     // Project mode: each generated spec declares its own persona storageState.
     // Self-test mode: share the single session minted by global-setup.
     ...(isProjectMode ? {} : { storageState: process.env.BF_STORAGE_STATE ?? '.auth/state.json' }),
-    trace: 'retain-on-failure',
+    // The CI report is downloadable, so CI records no trace. Locally, the first failed attempt keeps one.
+    trace: process.env.CI ? 'off' : 'retain-on-first-failure',
     screenshot: 'only-on-failure',
     video: 'off',
   },
