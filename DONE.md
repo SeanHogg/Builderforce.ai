@@ -1,3 +1,9 @@
+## 2026-12-30  BFI 2026.12.30 and Model Studio training
+
+The [CLI](https://github.com/SeanHogg/builderforce-inference/actions/runs/52718575125) and [native and web packages](https://github.com/SeanHogg/builderforce-inference/actions/runs/52714834127) shipped. [Extension source](https://github.com/SeanHogg/Builderforce.ai/commit/0d1284525cd2c21b80458d8c4a1e6ae726f6379f) carries the native and web package binaries. Windows GPU chat now bounds queued work for large Qwen3 K-quant prompts. The [separate tiled kernel](https://github.com/SeanHogg/builderforce-inference/blob/42bd52ed0b4d52a4416700a4137ebf23a18ddb3e/docs/bench/windows-gpu-prefill-2026-12-30.md) passed the local Radeon comparison and is outside this release.
+
+The [Qwen3 0.6B pilot](./api/qwen-pilot/README.md#first-6030-result) trained on 60 examples and compared three configurations on 30 held-out examples. The adapter with retrieval improved ROUGE-L and regressed on load time and throughput. It stayed unpublished. [Browser and editor training](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52725700264) exercised small CPU checkpoints. A browser memory sample includes the page and workers and cannot qualify a model for promotion.
+
 ## 2026-12-30  ✅ RESOLVED The Rust and TypeScript model stores agree (OWN-G023)
 
 bfi already took the root `adapter_model.safetensors` first and refused manifest paths that differ only by case or by trailing dots and spaces. The shared fixture and its parity check were green on both sides. The last difference is now fixed in [`821e117`](https://github.com/SeanHogg/builderforce-inference/commit/821e11757f73fdb9321ce15c403548e1d5990e8e): `bfi` reads a store whose `tenant` folder is itself a link, and still refuses links below it. A `.gguf` link that leads into a linked tenant folder is refused under a plain name; before, it was accepted.

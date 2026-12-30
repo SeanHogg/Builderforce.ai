@@ -269,6 +269,12 @@ evidence:
 
 **Design.** Kernels are selected once per process into a table of function pointers per SIMD level (data, not branches). The scalar code stays the reference that every SIMD path is tested against. Speed claims are reported only as measured bench-kernel before → after numbers.
 
+#### CPU comparison for the December 30 release
+
+[Full results](../bench/bfi-2026-12-30.md) separate exact prompt counts from fixed-token generation, load time and peak memory. The [release](https://github.com/SeanHogg/builderforce-inference/actions/runs/52718575125) keeps the existing CPU buffer strategy. [Releasing attention rows earlier](https://github.com/SeanHogg/builderforce-inference/actions/runs/52717203295) preserved prompt logits in 112 observations but slowed 1.7B on both CPUs.
+
+The [Radeon experiment](https://github.com/SeanHogg/builderforce-inference/blob/42bd52ed0b4d52a4416700a4137ebf23a18ddb3e/docs/bench/windows-gpu-prefill-2026-12-30.md) completed the 122-token 4B control after limiting submissions to eight tokens. Sharing packed weights reduced median time to first text on all three sizes in local trials. Median 4B decode fell from 1.21 to 1.18 tokens/s, so automatic selection stays on CPU.
+
 #### CPU comparison for the December 29 release
 
 [Seven interleaved rounds](https://github.com/SeanHogg/builderforce-inference/actions/runs/52460420500) compared BFI d5184d39 with 194ced52, llama.cpp b13628 and ik_llama.cpp 4b410dc. Each pair below gives median prompt reading / fixed-token decode in tokens per second. The December 29 build read 513 tokens with the 512 setting. The references read 512. The fixed-token comparison used 128 decode steps from an empty cache without speculation. Compare within each job only. Overlapping ranges do not establish a win.
