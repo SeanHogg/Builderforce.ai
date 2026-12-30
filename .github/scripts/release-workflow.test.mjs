@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { shouldStage } from './npm-stage-retry.mjs';
 import { failedJobs } from './check-run.mjs';
 import { test } from 'node:test';
 import path from 'node:path';
@@ -349,4 +350,18 @@ test('regression: every kernel package is tested and compiled, including standal
   assert.match(block, /package: \[.*\bpipeline-bench\b.*\]/);
   assert.match(block, /- run: pnpm run test/);
   assert.match(block, /- run: pnpm --dir \.\.\/agent-tools exec tsc --noEmit -p \.\.\/\$\{\{ matrix\.package \}\}\/tsconfig\.json/);
+});
+
+test('regression: only the first agent tools PUT can retry E404 via maintainer staging', () => {
+  const name = '@seanhogg/builderforce-agent-tools';
+  const denied = 'npm error code E404\nnpm error 404 Not Found - PUT https://registry.npmjs.org/@seanhogg%2fbuilderforce-agent-tools - Not found';
+  assert.equal(shouldStage(name, '', denied), true);
+  assert.equal(shouldStage(name, '2026.10.26', denied), false);
+  assert.equal(shouldStage('@seanhogg/other', '', denied), false);
+  assert.equal(shouldStage(name, '', denied.replace('PUT', 'GET')), false);
+  assert.equal(shouldStage(name, '', denied.replace('agent-tools', 'sdk')), false);
+  assert.equal(shouldStage(name, '', 'npm error code E403'), false);
+  assert.equal(shouldStage('@seanhogg/other', '1.0.0', 'OIDC permission denied for this action'), true);
+  const helper = readFileSync(path.join(here, 'npm-publish-if-new.sh'), 'utf8');
+  assert.match(helper, /STAGE_ON_OIDC_DENIAL[^\n]+&&\s+node [^\n]+npm-stage-retry\.mjs/);
 });

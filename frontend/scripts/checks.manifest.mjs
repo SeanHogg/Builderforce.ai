@@ -40,6 +40,7 @@ export default [
   ['check:blog-index', 'publish-blog-content.mjs', '--check'],
   // Repo-level: the product names retired in the BuilderForce rebrand stay out of the catalogs and the blog.
   ['check:retired-names', '../../scripts/check-retired-names.mjs'],
+  ['check:retired-names-rule', 'lib/retiredNamesRule.test.mjs'],
   // The marketing release gate (docs/specs/reach.md › Design — Marketing claims review process): the tested-wording
   // ratchet on public copy, and the vendor-fact rule on comparison content.
   ['check:public-copy-absolutes', 'check-public-copy-absolutes.mjs'],
