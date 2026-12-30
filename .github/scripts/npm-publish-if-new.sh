@@ -39,7 +39,10 @@ if npm publish --provenance --access public ${publish_tag[@]+"${publish_tag[@]}"
   exit 0
 fi
 
-if [ "${STAGE_ON_OIDC_DENIAL:-false}" = true ] && grep -q 'OIDC permission denied for this action' "$log"; then
+# npm can deny the first PUT with E404 before a package has a trusted publisher.
+# Retry only the opted-in package’s own public-registry PUT. A stage still requires maintainer approval.
+if [ "${STAGE_ON_OIDC_DENIAL:-false}" = true ] &&
+  node "$(dirname "$0")/npm-stage-retry.mjs" "$package_name" "$latest" "$log"; then
   if npm stage publish --provenance --access public ${publish_tag[@]+"${publish_tag[@]}"} "$@" 2>&1 | tee "$log"; then
     echo "::notice::$package_name@$version is staged on npm. A maintainer must approve it before it is public."
     exit 0

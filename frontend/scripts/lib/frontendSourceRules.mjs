@@ -3,6 +3,7 @@ import { closureRule } from './closureRule.mjs';
 import { destinationsRule } from './destinationsRule.mjs';
 import { methodologyRule } from './methodologyRule.mjs';
 import { layoutRule } from './layoutRule.mjs';
+import { retiredNamesRule } from './retiredNamesRule.mjs';
 import { copyRule } from './copyRule.mjs';
 import { primitiveRule } from './primitiveRule.mjs';
 import { canvasRules } from './canvasRules.mjs';
@@ -106,6 +107,7 @@ export const frontendSourceRules = [
   methodologyRule,
   layoutRule,
   copyRule,
+  retiredNamesRule,
   primitiveRule,
   ...canvasRules,
   architectureRule,
