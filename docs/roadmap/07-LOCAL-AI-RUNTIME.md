@@ -5,6 +5,12 @@
 Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [00-STRATEGY.md](./00-STRATEGY.md#entry-format).
 
 
+## Prompt latency and working memory
+
+Track [INF-G031](../../ROADMAP.md). Compare initial prompts, exact replays and follow-ups separately. Record the model file hash, engine revision, CPU and threads, load time, prompt and decode rates, time to first visible text, peak memory, reused tokens and answer quality. Require identical output bits across prompt splits. Keep the same prompts and checkpoints for both passes.
+
+A Qwen3.5 run exercises the hybrid decoder. Validate the Mamba-1 decoder independently against a reference implementation. Incremental working memory must isolate project, stream and model revision, reset cleanly and preserve access to original evidence. Keep the existing model selection until measurements support a change.
+
 ## Routing tiers
 
 Tier 0 deterministic tools (search, AST, rules, cached results) → Tier 1 local models (extraction, routine edits, summaries) → Tier 2 frontier models (complex reasoning, review, escalation). Verification and outcome scoring decide future routing.

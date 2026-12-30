@@ -1,3 +1,9 @@
+## 2026-12-30  Limit memory and knowledge in the opening prompt
+
+Browser and editor runs share a ceiling of 1,200 estimated tokens for recall. A small model window can lower it. When both sources are available, Evermind gets up to half and cited knowledge can use the remaining room. Whole records keep their labels and citations. The agent still checks all candidates for conflicting decisions before it trims the prompt.
+
+In [the opening-prompt fixture](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52816948025), the Evermind block fell from 1,002 to 580 estimated tokens in both hosts. These estimates cover one block. Total prompt length and time to first text depend on the model and the rest of the request.
+
 ## 2026-12-30  The API no longer has a 175-file import cycle
 
 The repository scan found 175 files in `api/src` that all depended on each other through imports, plus five smaller cycles. Shared pieces moved into 11 small modules, and importers now use the module that owns each piece. One cycle is left on purpose: four database schema files whose tables reference each other. Behaviour is meant to be unchanged.
