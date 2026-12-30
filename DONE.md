@@ -1,3 +1,7 @@
+## 2026-12-30  ✅ RESOLVED Chat templates get their end marker and spacing (OWN-G034)
+
+`bfi` now gives a chat template the model’s own BOS and EOS text and trims block tags the way transformers does. TinyLlama gets `</s>` between turns and no extra blank lines. The code was already on main ([`f305a2d`](https://github.com/SeanHogg/builderforce-inference/commit/f305a2d) and later commits); the roadmap still listed it as open. It shipped in BFI [2026.12.31](https://github.com/SeanHogg/builderforce-inference/releases/tag/bfi-v2026.12.31), with regression tests for the end marker, the blank lines and a single BOS. The effect on answers was not measured.
+
 ## 2026-12-30  The full repository scan reports complexity and memory risk
 
 `pnpm agent-tools` now measures cyclomatic complexity and structural memory risk along with its existing checks, and writes `code-health.json`. The first run covered 17,777 production files. 891 have a function scoring above 25, and 193 of those are above 50. It listed 523 listener and timer sites and 90 front-of-array queue sites for review. Memory results are estimates from syntax, not measured heap. 1,363 files, mostly SQL migrations and Swift, have a complexity score only. A full scan took 101 seconds, up from 73. See the [Agent Tools README](./packages/agent-tools/README.md#run-the-workspace-tools-together).
