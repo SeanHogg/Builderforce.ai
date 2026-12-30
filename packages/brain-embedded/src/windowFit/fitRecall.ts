@@ -11,15 +11,16 @@ type Items = EvermindRecallResult['items'];
  * The hand-off packer can impose a second, tighter limit in characters.
  */
 export function fitRecall(items: Items, budget = RECALL_TOKEN_BUDGET, maxChars = Infinity) {
+  const limit = Number.isFinite(budget) ? Math.min(RECALL_TOKEN_BUDGET, Math.floor(budget)) : 0;
   const selected: Items = [];
   let block = '';
   let blockTokens = 0;
   for (const item of items) {
-    if (blockTokens >= budget || block.length >= maxChars) break;
+    if (blockTokens >= limit || !(block.length < maxChars)) break;
     const candidate = formatEvermindMemoryBlock([...selected, item]);
     if (candidate.length <= block.length || candidate.length > maxChars) continue;
     const tokens = transcriptTokens([{ role: 'system', content: candidate }]);
-    if (tokens > budget) continue;
+    if (tokens > limit) continue;
     selected.push(item);
     block = candidate;
     blockTokens = tokens;

@@ -63,7 +63,9 @@ describe('recall budget', () => {
       selected: [items[0]], block: single, blockTokens: cost(single),
     });
     expect(fitRecall(items, cost(single), single.length - 1).selected).not.toContain(items[0]);
-    expect(fitRecall(items, 0).block).toBe('');
+    for (const limit of [0, -1, NaN, Infinity]) expect(fitRecall(items, limit).block).toBe('');
+    expect(fitRecall([oversized], Number.MAX_SAFE_INTEGER).block).toBe('');
+    expect(fitRecall(items, 1_200, NaN).block).toBe('');
     expect(fitRecall(items.slice(0, 2)).block).toBe(formatEvermindMemoryBlock(items.slice(0, 2)));
   });
 
