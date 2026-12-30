@@ -22,11 +22,11 @@
  * an explicit `unavailable` state (never cached). Knowledge holds no agent-private memory, so the
  * arm cannot surface another agent's fact.
  */
+import { queryTerms } from '@builderforce/agent-tools/recall';
 import { factRef } from '@seanhogg/builderforce-memory/knowledge';
 import type { MemoryEntry, MemoryRecallKnowledgeState, MemoryScopeKind } from '@builderforce/agent-tools';
 import type { MemoryScopeContext, ResolvedScope } from '../../domain/memory/memoryScope';
 import { errorMessageOf } from '../../domain/shared/errors';
-import { queryTerms } from '../../domain/shared/queryTerms';
 import type { KnowledgeRecallHit, KnowledgeRecallSnapshot, KnowledgeRecallSource } from '../knowledge/knowledgeRecallSource';
 import type { FactFileAnchor } from '../llm/projectFactsStore';
 import { reportCaughtError } from '../observability/caughtErrorReporter';

@@ -13,10 +13,15 @@
  *    broken.
  */
 import { describe, it, expect } from 'vitest';
-import { CAREER_TOOLS } from './careerTools';
-import { getTool, TOOLS } from './toolDefinitions';
-import { TRANSLATED_TOOL_LOCALES, toolCopy } from './toolMessages';
-import { toDefinition, type AnalyzerTool } from './toolTypes';
+import {
+  CAREER_TOOLS,
+  getTool,
+  TOOLS,
+  TRANSLATED_TOOL_LOCALES,
+  toolCopy,
+  toDefinition,
+  type AnalyzerTool,
+} from '@builderforce/agent-tools/diagnostics';
 
 /** The English lookup, spelled once. `analyze` takes its copy as a PARAMETER —
  *  that is what keeps it pure — so every call site has to supply one. */

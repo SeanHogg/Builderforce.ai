@@ -3,7 +3,7 @@
  * filed tickets into the project card / analytics remediation badge.
  */
 import { describe, it, expect } from 'vitest';
-import { deriveRemediation, isRemediationTitleFor } from './remediationStatus';
+import { deriveRemediation, isRemediationTitleFor } from '@builderforce/agent-tools/diagnostics';
 
 const NAME = 'SOC 2 Readiness Audit';
 const t = (title: string, status: string, githubPrUrl: string | null = null) => ({ title, status, githubPrUrl });

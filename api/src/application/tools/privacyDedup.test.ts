@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findingFingerprint } from './auditRemediation';
-import { PRIVACY_AUDIT_ID } from './auditIds';
+import { PRIVACY_AUDIT_ID } from '@builderforce/agent-tools/diagnostics';
 
 describe('Privacy remediation deduplication', () => {
   it('keeps the same identity when an obligation changes severity or moves lines', async () => {

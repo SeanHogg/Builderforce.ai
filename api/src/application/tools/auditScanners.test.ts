@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { soc2Scan, qualityScan, architectureScan, pmVisionScan, privacyScan, deriveArchitectureResult, type AuditScanContext, type ScannedRepo } from './auditScanners';
+import { soc2Scan, qualityScan, architectureScan, pmVisionScan, privacyScan, deriveArchitectureResult, type AuditScanContext, type ScannedRepo } from '@builderforce/agent-tools/diagnostics';
 
 function repo(overrides: Partial<ScannedRepo> = {}): ScannedRepo {
   return {

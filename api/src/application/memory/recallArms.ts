@@ -11,9 +11,9 @@
  *   3. scoped SEMANTIC — `annRecallScoped`, when a query vector exists.
  */
 
+import { queryTerms } from '@builderforce/agent-tools/recall';
 import { desc, gt, ilike, isNull, or, type SQL } from 'drizzle-orm';
 import type { ResolvedScope } from '../../domain/memory/memoryScope';
-import { queryTerms } from '../../domain/shared/queryTerms';
 import { agentMemory } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';

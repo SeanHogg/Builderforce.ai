@@ -30,7 +30,7 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import type { ToolService } from '../tools/ToolService';
 import type { AuditRunner } from '../tools/AuditRunner';
-import { listSystemAudits } from '../tools/systemAudits';
+import { listSystemAudits } from '@builderforce/agent-tools/diagnostics';
 import { millicentsToUsd } from '../../domain/shared/money';
 import {
   rfpRequests, rfpResponses, projects, tenants, llmUsageLog, memberProfiles,

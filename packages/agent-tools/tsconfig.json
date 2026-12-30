@@ -12,6 +12,9 @@
     "types": ["node"],
     "resolveJsonModule": true,
     "paths": {
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
+      "@builderforce/score-math": ["../score-math/src/index.ts"],
+      "@builderforce/resume-ai/analysis": ["../resume-ai/src/analysis.ts"],
       "@builderforce/learned-routing": ["../learned-routing/src/index.ts"],
       "@builderforce/agent-tools": ["./src/index.ts"],
       "@seanhogg/builderforce-mcp": ["../builderforce-mcp/src/index.ts"],

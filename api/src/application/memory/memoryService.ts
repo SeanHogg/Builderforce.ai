@@ -30,6 +30,7 @@
  * SQL, so a lapsed fact stops being recalled when it lapses, not when a sweep runs.
  */
 
+import { memoryEmbeddingText } from '@builderforce/agent-tools/recall';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type {
   MemoryCapability,
@@ -58,7 +59,6 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { dbRecallArmSource, type RecallArmSource } from './recallArms';
 import { memoryVersionKey } from './memoryCacheVersion';
-import { memoryEmbeddingText } from './memoryEmbedding';
 import { memoryEmbeddingFieldsFor } from './memoryEmbeddingPolicy';
 import { loadRankedRecall, type RankedRecall } from './rankedRecall';
 import { isCacheableRecall, knowledgeCacheToken, openKnowledgeArm } from './recallKnowledgeArm';

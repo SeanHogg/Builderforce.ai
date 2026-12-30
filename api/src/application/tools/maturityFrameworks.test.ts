@@ -4,9 +4,9 @@ import {
   applyMaturityFramework,
   listMaturityFrameworks,
   maturityFramework,
-} from './maturityFrameworks';
-import { agenticMaturity } from './toolDefinitions';
-import type { ToolResult } from './toolTypes';
+  agenticMaturity,
+  type ToolResult,
+} from '@builderforce/agent-tools/diagnostics';
 
 /** A scored six-practice result, as `scoreQuestionnaire` produces one. */
 const scored: ToolResult = {

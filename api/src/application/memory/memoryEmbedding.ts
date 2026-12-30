@@ -35,16 +35,6 @@ export function isMemoryEmbeddingCurrent(stored: string | null | undefined): boo
   return isFingerprintCurrent(stored, MEMORY_EMBEDDING_FINGERPRINT);
 }
 
-/**
- * The text a memory is embedded as. Key and content together, because a memory's
- * key carries meaning the content often assumes ("deploy-command" + "pnpm deploy").
- * The query side embeds the raw question, so this must stay the ONE doc-side
- * composition — a change here without a re-embed silently misaligns the two sides.
- */
-export function memoryEmbeddingText(key: string, content: string): string {
-  return `${key}\n${content}`;
-}
-
 /** A pgvector literal (`[1,2,3]`) for the driver. Rejects a wrong-width vector. */
 export function toVectorLiteral(vector: readonly number[]): string | null {
   if (vector.length !== MEMORY_EMBEDDING_DIMS) return null;

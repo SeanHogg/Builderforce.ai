@@ -18,8 +18,11 @@ import { ToolService } from './ToolService';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { withFigures } from './storedToolResult';
-import { getTool } from './toolDefinitions';
-import type { QuestionnaireTool, ToolResult } from './toolTypes';
+import {
+  getTool,
+  type QuestionnaireTool,
+  type ToolResult,
+} from '@builderforce/agent-tools/diagnostics';
 
 type Row = {
   id: string;

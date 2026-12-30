@@ -1,3 +1,7 @@
+## 2026-12-30  Share diagnostic tools and audits across agents (AE-G110, API portion)
+
+Agent Tools owns the [diagnostics registry](./packages/agent-tools/src/diagnostics/toolDefinitions.ts), localized scoring, career analysis, telemetry scoring, audit evidence checks and score rollups. The API collects authorized data, caches results and stores runs. VS Code reads the same five audit definitions offline. The [CLI and MCP guide](./packages/agent-tools/README.md) covers `run_diagnostic`, which lists 33 diagnostics and five audits, describes inputs by ID and scores supplied evidence locally.
+
 ## 2026-12-29  Publish the local engine and verify CPU load and memory
 
 [BFI 2026.12.29](https://github.com/SeanHogg/builderforce-inference/releases/tag/bfi-v2026.12.29) shipped alongside its Node and web packages. The four native addons in [extension 2026.11.355](https://open-vsx.org/extension/builderforce/builderforce-ai/2026.11.355) matched the published package byte for byte. [AI-15](./docs/roadmap/07-LOCAL-AI-RUNTIME.md#cpu-comparison-for-the-december-29-release) records the seven-round comparisons. On Qwen3 0.6B Q4_K_M at the 512 setting, the new release reduced median model load time by 24 ms on the two-thread EPYC 9V45 and 33 ms on the four-thread Neoverse N2. Peak process memory fell by 21 and 22 MiB respectively.

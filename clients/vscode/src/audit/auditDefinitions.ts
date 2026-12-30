@@ -2,13 +2,7 @@
  * Packaged audit definitions and the PURE audit domain rules — the half of G07 that
  * makes a "local audit" a local artifact instead of a server session.
  *
- * The definitions mirror the server registry (`api/src/application/tools/systemAudits.ts`)
- * as DATA — id, display metadata, source-review instructions, remediation granularity —
- * plus a definition version, so a run started from this package can name exactly which
- * definition produced its briefing and findings. The server remains the canonical
- * registry; this packaged copy is what lets an offline editor run the SAME audit without
- * a briefing round trip, and lets a later import reconcile by id + version.
- *
+ * The cloud and offline editor share one audit registry.
  * Also here, host-free on purpose:
  *
  *   • {@link buildLocalAuditBriefing} — briefing construction, mirroring the server
@@ -20,6 +14,7 @@
  *     locally and one created by the cloud share one identity and never duplicate.
  */
 
+import { SYSTEM_AUDITS } from "@builderforce/agent-tools/audits";
 import { createHash } from "node:crypto";
 
 /** Version of the packaged definition set; bump when any definition's content changes. */
@@ -51,54 +46,11 @@ export interface LocalAuditDefinition {
   ticketPerFinding?: boolean;
 }
 
-export const LOCAL_AUDIT_DEFINITIONS: readonly LocalAuditDefinition[] = [
-  {
-    id: "soc2-audit",
-    version: 1,
-    name: "SOC 2 Readiness Audit",
-    category: "governance",
-    icon: "🛡️",
-    blurb: "Scans your repos and controls against the SOC 2 Common Criteria (CC1–CC9) and tells you exactly what to close next.",
-    instructions: "Inspect access controls, authentication, authorization, tenant boundaries, secrets, logging, change controls, incident response and evidence supporting SOC 2 readiness. Distinguish missing evidence from a verified control failure. Cite concrete code or control records.",
-  },
-  {
-    id: "architecture-analysis",
-    version: 1,
-    name: "Architecture Analysis",
-    category: "quality",
-    icon: "🏛️",
-    blurb: "Rates design-principle adherence (DRY, SOLID, DDD, patterns) across your codebase.",
-    instructions: "Call analyze_codebase to measure dependencies, cycles, duplication and unused-code candidates. The audit host saves its full snapshot for the visualizer automatically; do not reconstruct a graph from the returned summary. Report additional source-review findings normally. Analyzer findings are ticketed automatically. Inspect layer boundaries and coupling. Report unavailable analyzers as skipped; never invent a graph or claim a fix from missing output.",
-  },
-  {
-    id: "quality-audit",
-    version: 1,
-    name: "Quality Audit",
-    category: "quality",
-    icon: "✅",
-    blurb: "Checks testing, CI, and build-integrity signals across your repositories.",
-    instructions: "Call analyze_codebase for measured dependency, duplication and unused-code data. Its pinned analyzers use npm cache; the audit host saves the full snapshot automatically. Do not reconstruct a snapshot from a summary or duplicate the automatically ticketed analyzer findings. Report additional source-review findings normally. Inspect existing scripts and run available typechecks, lint and tests. Verify unused candidates against dynamic entry points before recommending deletion. Report failed and skipped checks; do not invent clean results.",
-  },
-  {
-    id: "pm-vision-audit",
-    version: 1,
-    name: "Product Vision & Roadmap Audit",
-    category: "delivery",
-    icon: "🧭",
-    blurb: "Measures product direction: objectives, key results, roadmap, and a documented vision.",
-    instructions: "Compare documented product vision, objectives, key results and roadmap against implemented behavior. Identify unsupported promises, missing acceptance criteria, unowned work and inconsistencies. Cite both the planning artifact and relevant implementation.",
-  },
-  {
-    id: "privacy-compliance-audit",
-    version: 1,
-    name: "Compliance Audit Agent",
-    category: "governance",
-    icon: "⚖️",
-    blurb: "Reviews connected GitHub source for privacy, AI, marketing, minor-safety, transfer, and accessibility readiness across US federal/state, EU/EEA, UK, Canada, Brazil, and Australia requirements.",
-    instructions: "Determine applicable data flows and jurisdictions. Inspect consent, notices, deletion, export, retention, marketing preferences, minor safeguards, AI disclosure, accessibility and vendor transfers. Verify actual implementations and tests; do not infer compliance solely from file names. Distinguish legal applicability questions from verified implementation defects.",
-    ticketPerFinding: true,
-  },
-];
+export const LOCAL_AUDIT_DEFINITIONS: readonly LocalAuditDefinition[] = SYSTEM_AUDITS.map(
+  ({ id, name, category, icon, blurb, instructions, ticketPerFinding }) => ({
+    id, name, category, icon, blurb, instructions, ticketPerFinding, version: AUDIT_DEFINITIONS_VERSION,
+  }),
+);
 
 /** The packaged definition for an audit id, when this VSIX ships it. */
 export function getLocalAuditDefinition(id: string): LocalAuditDefinition | undefined {

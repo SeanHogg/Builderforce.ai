@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLANNING_REFERENCE_MODELS, blendedPerMillion, planningPerMillion } from '@builderforce/model-catalog';
-import { aiCostEstimatorPricePerMTok } from './toolDefinitions';
+import { aiCostEstimatorPricePerMTok } from '@builderforce/agent-tools/diagnostics';
 
 describe('ai-cost-estimator prices', () => {
   it('regression: each model tier is priced from the catalog, not a local table', () => {

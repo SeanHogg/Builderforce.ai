@@ -15,7 +15,7 @@
  *
  * The catalog is DATA. A new role or city is a row, not a branch or a route.
  */
-import { analyzeSalary, type SalaryAnalysis, type Seniority } from './compensation';
+import { analyzeSalary, type SalaryAnalysis, type Seniority } from '@builderforce/agent-tools/career';
 
 export interface SalaryRole {
   /** URL segment. Stable — it is a published address. */

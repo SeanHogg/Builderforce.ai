@@ -31,7 +31,7 @@ const BASE_NAMES = [
   'list_files', 'search', 'read_file', 'symbol', 'outline', 'find', 'map', 'read_compressed', 'local_research', 'dossier', 'output_filter',
   'analyze_run_delta', 'scan', 'analyze_cpu_profile', 'measure_code_size', 'evaluate_improvement',
   'run_checks', 'graph', 'architecture', 'duplicates', 'run_guards', 'code_shield', 'evidence_gate', 'review_gate',
-  'completion_guard', 'git_status', 'git_diff', 'analyze_run_efficiency', 'references', 'git_history', 'compress', 'run_all', 'catalog',
+  'completion_guard', 'run_diagnostic', 'git_status', 'git_diff', 'analyze_run_efficiency', 'references', 'git_history', 'compress', 'run_all', 'catalog',
 ];
 const advertised = (names: string[]) => names.map((n) => `workspace__${n}`);
 const names = (tools: readonly WorkspaceMcpTool[]) => tools.map((t) => t.name);

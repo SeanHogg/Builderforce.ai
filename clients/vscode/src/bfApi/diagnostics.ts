@@ -5,7 +5,7 @@ import { authed } from "./transport";
 // The same `/api/tools` diagnostics engine the web app uses: a data-driven list of
 // system audits (SOC 2, Architecture, Quality, Privacy & Data-Law) that run against
 // a project's connected repos and record a per-project rating that rolls up to the
-// workspace. See api/src/application/tools/systemAudits.ts.
+// workspace. See packages/agent-tools/src/diagnostics/systemAudits.ts.
 
 /** A system-level audit type (mirrors the api `SystemAuditSummary`). */
 interface BfSystemAudit {

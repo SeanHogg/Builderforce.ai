@@ -3,7 +3,7 @@ import { compile } from './index';
 import { mergeSpecs } from './mergeSpecs';
 import type { LlmComplete } from './types';
 import type { WorkflowDefinition } from '../../domain/workflowGraph';
-import type { ToolResult } from '../tools/toolTypes';
+import type { ToolResult } from '@builderforce/agent-tools/diagnostics';
 
 describe('compile() registry', () => {
   it('prose: extracts identity from a plain-language need (injected LLM)', async () => {

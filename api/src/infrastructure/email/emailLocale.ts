@@ -16,13 +16,10 @@
  * pure half here so templates and tests can use it without a database.
  */
 
-/** The locales email can be rendered in. Mirrors the frontend's next-intl LOCALES. */
-export const EMAIL_LOCALES = ['en', 'zh', 'es', 'fr', 'de'] as const;
-
-export type EmailLocale = (typeof EMAIL_LOCALES)[number];
-
-/** Used whenever nothing better is known. Mirrors the frontend's DEFAULT_LOCALE. */
-export const DEFAULT_EMAIL_LOCALE: EmailLocale = 'en';
+import { TOOL_LOCALES, DEFAULT_TOOL_LOCALE, type ToolLocale } from '@builderforce/agent-tools/diagnostic-locales';
+export const EMAIL_LOCALES = TOOL_LOCALES;
+export type EmailLocale = ToolLocale;
+export const DEFAULT_EMAIL_LOCALE = DEFAULT_TOOL_LOCALE;
 
 /** The cookie the frontend writes when a user picks a language (LanguageSwitcher). */
 export const LOCALE_COOKIE = 'NEXT_LOCALE';

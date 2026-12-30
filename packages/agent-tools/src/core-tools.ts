@@ -756,6 +756,19 @@ export const CORE_TOOLS: readonly ToolDefinition[] = [
   measureCodeSizeTool,
   evaluateImprovementTool,
   ...portableTools,
+  defineTool({
+    name: "run_diagnostic",
+    description: "List diagnostics and audits with no arguments. Supply id for the input definition, then id and input to score supplied evidence locally. No account or network access.",
+    parameters: { type: "object", properties: {
+      id: { type: "string" }, input: { type: "object" },
+      locale: { type: "string" }, framework: { type: "string" },
+    } },
+    workspace: { batch: "input" },
+    async execute(args) {
+      const { runDiagnostic } = await import("./diagnostics/dispatch.js");
+      return { data: runDiagnostic(args) };
+    },
+  }),
   ...GIT_TOOLS,
   webFetchTool,
   webSearchTool,

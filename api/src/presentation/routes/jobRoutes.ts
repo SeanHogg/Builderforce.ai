@@ -36,7 +36,7 @@ import { masterResumeRevision } from '@builderforce/creation-canvas-contract';
 import { extractResumeText } from '../../application/career/resumeExtract';
 import { requestDocuments } from '../../application/documents/requestDocuments';
 import { jobDocumentFromText } from '../../application/career/jobDocument';
-import { compareResumeToJob, tailorResume } from '../../application/career/jobMatch';
+import { compareResumeToJob, tailorResume } from '@builderforce/agent-tools/career';
 import { readProfileResume } from '../../application/resume/profileResume';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { notify } from '../../application/notifications/notify';

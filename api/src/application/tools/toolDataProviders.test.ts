@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { scoreAgenticMaturityData, hasDataProvider, type MaturityDataInputs } from './toolDataProviders';
-import { TOOLS } from './toolDefinitions';
+import { hasDataProvider } from './toolDataProviders';
+import { scoreAgenticMaturityData, type MaturityDataInputs } from '@builderforce/agent-tools/diagnostics';
+import { TOOLS } from '@builderforce/agent-tools/diagnostics';
 
 describe('hasDataProvider', () => {
   it('offers a data-driven mode only to the tools with a registered provider', () => {

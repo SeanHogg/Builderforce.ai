@@ -55,11 +55,3 @@ export const checkoutQuantity = (raw: unknown): number => {
   if (!Number.isInteger(n) || n < 1) return 1;
   return Math.min(n, 99);
 };
-
-/** A parser for "a trimmed, lower-cased member of a closed list, else `null`". */
-export const closedListValue =
-  <T extends string>(list: readonly T[]) =>
-  (v: unknown): T | null => {
-    const claimed = String(v ?? '').trim().toLowerCase();
-    return (list as readonly string[]).includes(claimed) ? (claimed as T) : null;
-  };

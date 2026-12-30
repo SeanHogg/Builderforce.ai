@@ -64,6 +64,7 @@ export const TOOL_SIDE_EFFECT = {
   evidence_gate: "read",
   review_gate: "read",
   completion_guard: "read",
+  run_diagnostic: "read",
   check_sources: "read",
   analyze_run_efficiency: "read",
   // Deterministic line counts over the tracked files; reads only.

@@ -38,7 +38,7 @@
  * migration.
  */
 
-import type { ToolResult } from './toolTypes';
+import type { ToolResult } from '@builderforce/agent-tools/diagnostics';
 
 /** Bump when `figures` changes shape in a way a reader cannot tolerate. Old rows
  *  keep their old `v` and fall back to their stored rendering, which is the whole

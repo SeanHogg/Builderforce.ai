@@ -44,7 +44,7 @@ import {
 import { resolveOwnWorkspaceTenantId } from '../../application/tenant/starterWorkspace';
 import { notify } from '../../application/notifications/notify';
 import { provisionForHireProfile } from '../../application/freelance/provisionForHire';
-import { normalizeSeeking, normalizeWorkMode } from '../../application/career/listing';
+import { normalizeSeeking, normalizeWorkMode } from '@builderforce/agent-tools/career';
 import { parseJsonArray } from '../../domain/shared/json';
 import { recordActivity, resolveActorFromContext } from '../../application/activity/activityLog';
 import {

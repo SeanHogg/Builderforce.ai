@@ -15,6 +15,7 @@
  * It is idempotent — a row leaves the claim set the moment its vector and current fingerprint land.
  */
 
+import { memoryEmbeddingText } from '@builderforce/agent-tools/recall';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { agentMemory, projectFacts, runDeltaFindings } from '../../infrastructure/database/schema';
@@ -26,7 +27,6 @@ import type { Env } from '../../env';
 import {
   MEMORY_EMBEDDING_FINGERPRINT,
   embedMemoryTexts,
-  memoryEmbeddingText,
   toVectorLiteral,
 } from './memoryEmbedding';
 import { backfillDrainedKey, embeddedFields, type BackfillStore, type MemoryStore } from './memoryEmbeddingPolicy';

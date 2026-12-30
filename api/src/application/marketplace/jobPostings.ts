@@ -45,7 +45,7 @@ import { invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { jobPostings, projects, tasks } from '../../infrastructure/database/schema';
 import { firstInTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { parseJsonArray } from '../../domain/shared/json';
-import { closedListValue } from '../../domain/shared/coerce';
+import { closedListValue } from '@builderforce/agent-tools/career';
 import { hireShape, type EngagementShape } from './engagementShape';
 import {
   EXPERIENCE_LEVELS,

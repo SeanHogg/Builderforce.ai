@@ -4,8 +4,8 @@ import type { Env } from '../../env';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { marketingSessions, marketingToolRuns } from '../../infrastructure/database/schema';
 import { GUEST_SESSIONS_CACHE_KEY, visitorStandingCacheKey } from './marketingCacheKeys';
-import { diagnosticName } from '../tools/ToolService';
-import type { ToolResult } from '../tools/toolTypes';
+import { diagnosticName } from '@builderforce/agent-tools/diagnostics';
+import type { ToolResult } from '@builderforce/agent-tools/diagnostics';
 
 /**
  * Anonymous marketing sessions for the free Diagnostics & Tools suite.

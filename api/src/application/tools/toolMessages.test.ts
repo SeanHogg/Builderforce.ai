@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { TOOLS, getTool } from './toolDefinitions';
 import {
+  TOOLS,
+  getTool,
   TRANSLATED_TOOL_LOCALES,
   localizeTool,
   sharedAnalyzerEntries,
   toolCatalog,
   toolCopy,
   toolMessageEntries,
-} from './toolMessages';
-import { resultCopy } from './resultCopy';
-import { scoreQuestionnaire, type QuestionnaireTool } from './toolTypes';
+  resultCopy,
+  scoreQuestionnaire,
+  type QuestionnaireTool,
+} from '@builderforce/agent-tools/diagnostics';
 
 /**
  * Every key the registry needs translated, with its English source.

@@ -15,6 +15,7 @@
  * every post), because `workspace_read` is called repeatedly inside a single run.
  */
 
+import { queryTerms } from '@builderforce/agent-tools/recall';
 import { desc, eq, ilike, or, type SQL } from 'drizzle-orm';
 import type { WorkspaceNoteResult, WorkspaceReadResult } from '@builderforce/agent-tools';
 import { coordinationNotes } from '../../infrastructure/database/schema';
@@ -22,7 +23,6 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { bumpCacheVersion, getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { queryTerms } from '../../domain/shared/queryTerms';
 import { errorMessageOf } from '../../domain/shared/errors';
 
 const NOTES_DEFAULT_LIMIT = 20;

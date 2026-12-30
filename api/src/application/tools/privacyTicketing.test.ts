@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { AuditRunner } from './AuditRunner';
-import { PRIVACY_AUDIT_ID } from './auditIds';
-import type { AuditScanContext, ScannedRepo } from './auditScanners';
+import {
+  PRIVACY_AUDIT_ID,
+  type AuditScanContext,
+  type ScannedRepo,
+} from '@builderforce/agent-tools/diagnostics';
 
 /** A repo with none of the privacy affordances — every pillar is a gap. */
 function bareRepo(): ScannedRepo {

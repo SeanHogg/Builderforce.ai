@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { TOOLS, getTool } from './toolDefinitions';
-import { toDefinition, type CalculatorTool, type QuestionnaireTool, type QuizTool } from './toolTypes';
+import {
+  TOOLS,
+  getTool,
+  toDefinition,
+  type CalculatorTool,
+  type QuestionnaireTool,
+  type QuizTool,
+} from '@builderforce/agent-tools/diagnostics';
 
 describe('tools registry', () => {
   it('exposes client-safe definitions without the compute fn', () => {

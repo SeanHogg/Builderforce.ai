@@ -14,7 +14,7 @@
  * does the vocabulary work, so the matcher and this reader cannot disagree about what
  * counts as a skill.
  */
-import { extractSkills, type ExtractedSkills } from './jobMatch';
+import { extractSkills, type ExtractedSkills } from '@builderforce/agent-tools/career';
 
 export interface JobDescriptionDocument {
   title: string | null;

@@ -23,6 +23,8 @@
     // No `baseUrl`: TypeScript 6 removed it (TS5102), and without one a `paths`
     // target resolves relative to THIS file — which is what these already are.
     "paths": {
+      "@builderforce/score-math": ["../../../packages/score-math/src/index.ts"],
+      "@builderforce/resume-ai/analysis": ["../../../packages/resume-ai/src/analysis.ts"],
       "@builderforce/design-system/avatar": ["../../../packages/design-system/src/avatar.ts"],
       "react-dom": ["../../../frontend/node_modules/@types/react-dom"],
       "react-dom/*": ["../../../frontend/node_modules/@types/react-dom/*"],

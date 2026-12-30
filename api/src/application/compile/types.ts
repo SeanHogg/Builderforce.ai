@@ -17,7 +17,7 @@
  */
 import type { AgentExecParams, AgentSpec, AgentSurface, PolicyGate } from '@builderforce/agent-tools';
 import type { CompiledStep, WorkflowDefinition } from '../../domain/workflowGraph';
-import type { ToolResult } from '../tools/toolTypes';
+import type { ToolResult } from '@builderforce/agent-tools/diagnostics';
 import type { SubflowDefinitionLoader } from '../workflow/expandSubflows';
 
 /** The input modalities `compile()` knows how to lower. */

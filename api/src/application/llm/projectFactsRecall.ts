@@ -3,19 +3,17 @@
  * recall stamp the decay sweep relies on, and the ONE system-prompt block formatter
  * every surface injects. Primitives live in `projectFactsStore`.
  */
+import { memoryEmbeddingText, memoryRecallRelevance, rankMemoryArms, queryTerms } from '@builderforce/agent-tools/recall';
 import { and, desc, eq, gt, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
-import { memoryEmbeddingText } from '../memory/memoryEmbedding';
 import { memoryQueryVector } from '../memory/memoryEmbeddingPolicy';
 import { annRecallProject } from '../memory/memorySemanticRecall';
 import { cutRecall } from './retrievalK';
-import { memoryRecallRelevance, rankMemoryArms } from '../memory/memoryRecallRanking';
 import { projectFacts } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { isExpired } from '../../domain/memory/memoryScope';
-import { queryTerms } from '../../domain/shared/queryTerms';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { withCurrentAnchors } from './projectFactsCodemap';
 import { recallAreaCodemaps } from './projectFactsAreaRecall';

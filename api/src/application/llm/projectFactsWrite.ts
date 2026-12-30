@@ -3,10 +3,10 @@
  * accumulate) and the by-key delete. Every write bumps the project's fact version so no
  * cached read serves a stale set. Primitives live in `projectFactsStore`.
  */
+import { memoryEmbeddingText } from '@builderforce/agent-tools/recall';
 import { MEMORY_FACT_PREFIX } from '@builderforce/agent-tools';
 import { mergeConsolidated } from '@seanhogg/builderforce-memory/working';
 import { and, eq, getTableColumns, inArray, isNull, ne, notLike, sql } from 'drizzle-orm';
-import { memoryEmbeddingText } from '../memory/memoryEmbedding';
 import { NO_MEMORY_EMBEDDING, memoryEmbeddingFieldsFor } from '../memory/memoryEmbeddingPolicy';
 import { projectFacts } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';

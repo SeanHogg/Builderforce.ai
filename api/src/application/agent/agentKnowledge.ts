@@ -12,10 +12,10 @@
  * `chunkText` (the same one its ingestion pipeline uses), so neither the chunker nor
  * the ranking is duplicated here.
  */
+import { retrieveLexical } from '@builderforce/agent-tools/recall';
 import { eq } from 'drizzle-orm';
 import { chunkText } from '@seanhogg/builderforce-memory/retrieval';
 import type { Env } from '../../env';
-import { retrieveLexical } from '../knowledge/lexicalRetriever';
 import { bumpCacheVersion, getCacheVersion, getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { sha256Hex } from '../../domain/shared/hash';
 import type { Db } from '../../infrastructure/database/connection';

@@ -13,12 +13,12 @@
  * the SQL (`scopedToTenant`) and again per row inside the retriever, so a row from
  * another tenant can never be recalled even if the read is ever widened.
  */
+import { retrieveLexical } from '@builderforce/agent-tools/recall';
 import { eq, inArray, desc } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { knowledgeDocuments } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { knowledgeText } from './documentText';
-import { retrieveLexical } from './lexicalRetriever';
 
 export interface SopRecallHit {
   id: string;

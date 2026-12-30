@@ -8,6 +8,8 @@
     "jsx": "react-jsx",
     "types": ["chrome", "node"],
     "paths": {
+      "@builderforce/score-math": ["../../packages/score-math/src/index.ts"],
+      "@builderforce/resume-ai/analysis": ["../../packages/resume-ai/src/analysis.ts"],
       "@builderforce/code/scan": ["../../packages/code/src/scan/index.ts"],
       "@builderforce/code/edit": ["../../packages/code/src/edit/index.ts"],
       "@builderforce/tool-output-policy": ["../../packages/tool-output-policy/src/index.ts"],

@@ -4,14 +4,14 @@
  * per source, and cut to the caller's budget. `memoryService.recall` owns the scope, the cache
  * and the return seam; this module owns what is ranked and how much of it is sent.
  */
-import type { MemoryEntry, MemoryRecallKnowledgeState } from '@builderforce/agent-tools';
+import { memoryEmbeddingText, memoryRecallRelevance, rankMemoryArms } from '@builderforce/agent-tools/recall';
+import { dedupeBySpecificity } from '../../domain/memory/memoryScope';
+import type { MemoryEntry, MemoryRecallKnowledgeState, MemoryScopeKind } from '@builderforce/agent-tools';
 import type { MemoryScopeContext, ResolvedScope } from '../../domain/memory/memoryScope';
 import type { Env } from '../../env';
 import { cutRecall } from '../llm/retrievalK';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { memoryEmbeddingText } from './memoryEmbedding';
 import { memoryQueryVector } from './memoryEmbeddingPolicy';
-import { rankRecallCandidates } from './memoryRecallRanking';
 import type { RecallArmSource } from './recallArms';
 import { dedupeBySource, loadKnowledgeArm, recallEntryOf, settleKnowledgeState, type KnowledgeArm } from './recallKnowledgeArm';
 
@@ -56,14 +56,19 @@ export async function loadRankedRecall(input: RankedRecallInput): Promise<Ranked
   ]);
   // Knowledge hits join the lexical arm: the same BM25 relevance, the same floor, one list.
   const text = knowledge?.rows.length ? [...arms.text, ...knowledge.rows] : arms.text;
-  const ranked = dedupeBySource(rankRecallCandidates({ vector: arms.vector, text, query, now: input.now }));
+  const ranked = dedupeBySource(rankMemoryArms(arms.vector, text, input.now, memoryRecallRelevance(query), {
+    // A narrow override shadows its wider default even if it fails the relevance floor.
+    collapse: fused => dedupeBySpecificity(fused.map(candidate => ({
+      ...candidate, key: candidate.row.key, scope: candidate.row.scopeKind as MemoryScopeKind,
+    }))),
+  }));
   // The cut: `n` as before, or reranked (C6) / adaptively sized (C4) when on.
   // The cache key holds the REQUESTED `n`, so an adaptive cut never fragments it.
   const entries = await cutRecall<MemoryEntry>({
     env,
     tenantId: ctx.tenantId,
     query,
-    ranked: ranked.map(({ row, score, scope }) => ({ row: recallEntryOf(row, scope), score })),
+    ranked: ranked.map(({ row, score }) => ({ row: recallEntryOf(row, row.scopeKind as MemoryScopeKind), score })),
     requested: n,
     textOf: (row) => memoryEmbeddingText(row.key, row.content),
   });

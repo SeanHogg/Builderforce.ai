@@ -1,3 +1,4 @@
+import { memoryEmbeddingText } from '@builderforce/agent-tools/recall';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMBEDDER_CHAIN, embedderChainFor, formatEmbeddingFingerprint } from '@seanhogg/builderforce-memory/knowledge';
 import {
@@ -5,7 +6,6 @@ import {
   MEMORY_EMBEDDING_FINGERPRINT,
   embedMemoryText,
   isMemoryEmbeddingCurrent,
-  memoryEmbeddingText,
   toVectorLiteral,
 } from './memoryEmbedding';
 import type { Env } from '../../env';

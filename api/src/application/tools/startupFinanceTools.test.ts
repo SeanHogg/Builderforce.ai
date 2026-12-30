@@ -3,8 +3,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { computeRunway } from '@builderforce/creation-canvas-contract';
-import { STARTUP_FINANCE_TOOLS } from './startupFinanceTools';
-import { getTool } from './toolDefinitions';
+import {
+  STARTUP_FINANCE_TOOLS,
+  getTool,
+} from '@builderforce/agent-tools/diagnostics';
 
 const tool = (id: string) => {
   const found = STARTUP_FINANCE_TOOLS.find((t) => t.id === id);

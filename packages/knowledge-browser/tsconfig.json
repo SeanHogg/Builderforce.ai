@@ -13,6 +13,8 @@
     "noEmit": true,
     "typeRoots": ["../../frontend/node_modules/@types"],
     "paths": {
+      "@builderforce/score-math": ["../score-math/src/index.ts"],
+      "@builderforce/resume-ai/analysis": ["../resume-ai/src/analysis.ts"],
       "@builderforce/spend-contract": ["../spend-contract/src/index.ts"],
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/code/scan": ["../code/src/scan/index.ts"],

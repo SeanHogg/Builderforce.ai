@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ToolService } from './ToolService';
 import type { Db } from '../../infrastructure/database/connection';
-import { TRANSLATED_TOOL_LOCALES, DEFAULT_TOOL_LOCALE, toolCatalog } from './toolMessages';
-import { TOOL_LOCALES } from './resultCopy';
+import {
+  TRANSLATED_TOOL_LOCALES,
+  DEFAULT_TOOL_LOCALE,
+  toolCatalog,
+  TOOL_LOCALES,
+} from '@builderforce/agent-tools/diagnostics';
 
 /**
  * The `/api/tools` list degrades to English for a locale with no catalog. That is

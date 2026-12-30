@@ -3,7 +3,7 @@ import { TaskPriority, TaskStatus } from '../../domain/shared/types';
 import type { Db } from '../../infrastructure/database/connection';
 import { systemAuditRemediations, tasks } from '../../infrastructure/database/schema';
 import type { TaskService } from '../task/TaskService';
-import type { AuditFinding } from './auditDeepPass';
+import type { AuditFinding } from '@builderforce/agent-tools/diagnostics';
 
 /** Independent of severity, wording of the fix, run, and source line numbers. */
 export async function findingFingerprint(auditId: string, finding: AuditFinding): Promise<string> {

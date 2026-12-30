@@ -9,6 +9,8 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "vscode"],
     "paths": {
+      "@builderforce/score-math": ["../../packages/score-math/src/index.ts"],
+      "@builderforce/resume-ai/analysis": ["../../packages/resume-ai/src/analysis.ts"],
       "@seanhogg/builderforce-memory-engine/device": ["./node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"],
       "@builderforce/design-system/avatar": ["../../packages/design-system/src/avatar.ts"],
       "react-dom": ["../../frontend/node_modules/@types/react-dom"],
@@ -19,6 +21,7 @@
       "@builderforce/code/scan": ["../../packages/code/src/scan/index.ts"],
       "@builderforce/asset-limits": ["../../packages/asset-limits/src/index.ts"],
       "@builderforce/tenant-role": ["../../packages/tenant-role/src/index.ts"],
+      "@builderforce/agent-tools/audits": ["../../packages/agent-tools/src/diagnostics/systemAudits.ts"],
       "@builderforce/agent-tools/workspace-mcp": ["../../packages/agent-tools/src/workspace-mcp/index.ts"],
       "@builderforce/agent-tools/node-code-index": ["../../packages/agent-tools/src/node-code-index/index.ts"],
       "@seanhogg/builderforce-mcp/policy": ["../../packages/builderforce-mcp/src/policy.ts"],

@@ -24,6 +24,8 @@
     "target": "es2023",
     "useDefineForClassFields": false,
     "paths": {
+      "@builderforce/score-math": ["../packages/score-math/src/index.ts"],
+      "@builderforce/resume-ai/analysis": ["../packages/resume-ai/src/analysis.ts"],
       "@builderforce/code/hash": ["../packages/code/src/hash/fnv.ts"],
       "@builderforce/code-editor/diff": ["../packages/code-editor/src/diff/index.ts"],
       "@builderforce/code/chunk": ["../packages/code/src/chunk/index.ts"],

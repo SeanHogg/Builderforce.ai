@@ -7,9 +7,12 @@
  * recorded as a distinct fact from "nobody has looked yet".
  */
 import { describe, expect, it } from 'vitest';
-import { mergeAuditFindings } from './auditDeepPass';
-import { privacyContentSignals, selectPrivacyProbeFiles } from './auditScanners';
-import type { ToolResult } from './toolTypes';
+import { mergeAuditFindings } from '@builderforce/agent-tools/diagnostics';
+import {
+  privacyContentSignals,
+  selectPrivacyProbeFiles,
+  type ToolResult,
+} from '@builderforce/agent-tools/diagnostics';
 
 const base: ToolResult = {
   headline: 'Defined — 3.0 / 5',

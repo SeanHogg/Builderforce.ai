@@ -22,7 +22,7 @@ describe('CLOUD_SURFACE_CAPS → durable/Worker toolset', () => {
       'analyze_cpu_profile', 'analyze_run_delta', 'architecture', 'ask_human', 'check_sources', 'claim_resource',
       'code_shield', 'completion_guard', 'delete_file', 'duplicates', 'edit_file', 'evaluate_improvement',
       'evidence_gate', 'finish', 'graph', 'list_files', 'memory_forget', 'memory_recall', 'memory_remember',
-      'message_agent', 'read_file', 'release_resource', 'review_gate', 'run_checks', 'run_guards', 'scan',
+      'message_agent', 'read_file', 'release_resource', 'review_gate', 'run_checks', 'run_diagnostic', 'run_guards', 'scan',
       'search_code', 'skill_list', 'skill_propose', 'spawn_agent', 'spawn_agents', 'stop_agent', 'update_prd',
       'wait_agents', 'web_fetch', 'web_search', 'workspace_note', 'workspace_read', 'write_file',
     ]);

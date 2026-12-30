@@ -3,7 +3,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * remediation tickets must be persisted before a run completes. */
 import { and, eq, lt, or, inArray, ne, desc } from 'drizzle-orm';
 import type { CodeAnalysisSnapshot } from '@builderforce/agent-tools';
-import { codeAnalysisFindings } from './codeAnalysisFindings';
+import { codeAnalysisFindings, type AuditFinding } from '@builderforce/agent-tools/diagnostics';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { TaskType } from '../../domain/shared/types';
@@ -16,11 +16,16 @@ import { notify } from '../notifications/notify';
 import type { ToolService, SavedToolRun } from './ToolService';
 import type { TaskService } from '../task/TaskService';
 
-import { applyAuditFindings, type AuditFinding } from './auditDeepPass';
+import { applyAuditFindings } from './auditDeepPass';
 
 import { ensureRemediationTickets } from './auditRemediation';
-import { getSystemAudit } from './systemAudits';
-import { privacyContentSignals, selectPrivacyProbeFiles, type AuditScanContext, type ScannedRepo } from './auditScanners';
+import {
+  getSystemAudit,
+  privacyContentSignals,
+  selectPrivacyProbeFiles,
+  type AuditScanContext,
+  type ScannedRepo,
+} from '@builderforce/agent-tools/diagnostics';
 import { isControlImplemented } from '../governance/controlStatus';
 import { advertisedName } from '../llm/toolNaming';
 import { loadProjectInTenant } from '../project/projectOwnership';
@@ -357,7 +362,7 @@ export class AuditRunner {
           eq(toolRuns.tenantId, args.tenantId), eq(toolRuns.projectId, args.projectId), eq(toolRuns.toolId, args.auditId),
           lt(toolRuns.createdAt, session.createdAt),
         )).orderBy(desc(toolRuns.createdAt)).limit(20);
-        baseline = previous.map((row) => (row.result as import('./toolTypes').ToolResult).codeAnalysis?.current)
+        baseline = previous.map((row) => (row.result as import('@builderforce/agent-tools/diagnostics').ToolResult).codeAnalysis?.current)
           .find((old) => old && old.source.branch === current.source.branch && old.source.scope === current.source.scope && old.source.repository === current.source.repository);
       }
       const ticketIds = await ensureRemediationTickets(this.db, this.taskService, {
@@ -367,7 +372,7 @@ export class AuditRunner {
         ...args, findings, createdBy: args.userId,
         ...(current ? { codeAnalysis: { current, ...(baseline ? { baseline } : {}) } } : {}),
         audit: { runId: session.id, projectId: args.projectId, status: 'completed', ticketIds },
-        baseline: { ...(session.baseline as import('./toolTypes').ToolResult), recommendations: [] },
+        baseline: { ...(session.baseline as import('@builderforce/agent-tools/diagnostics').ToolResult), recommendations: [] },
       });
       if (!report) throw new Error('Could not save audit report');
       await this.db.update(systemAuditRuns).set({ status: 'completed', reportId: report.id, ticketIds, error: null, updatedAt: new Date() })

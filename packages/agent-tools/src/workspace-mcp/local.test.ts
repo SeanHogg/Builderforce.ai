@@ -47,6 +47,7 @@ it('executes the standalone catalog over stdio and refuses workspace switching',
       code_shield: { path, content, rules: [(detector.rules as string[])[0]] },
       evidence_gate: { files: [{ absPath: path, isNew: true, deleted: false, hash: 'fixture' }] },
       review_gate: { authors: ['author'], diffHash: 'fixture' }, completion_guard: { text: content },
+      run_diagnostic: { id: 'dora-quickcheck', input: {} },
       analyze_run_efficiency: { trace: { spans: [{ stage: 'start', ms: 2, startedAt: 0, step: 0 }] } },
       references: { texts: [query] },
     };

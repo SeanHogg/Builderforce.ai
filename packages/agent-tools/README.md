@@ -41,6 +41,7 @@ and `rules` to run just those detectors. The default profile is `visualizer`.
 | `workspace__graph`, `workspace__architecture`, `workspace__duplicates` | File reference neighbors, import graph policies and duplicate implementations. Check partial and truncated flags. |
 | `workspace__run_guards` | Recorded calls for progress detection. |
 | `workspace__evidence_gate`, `workspace__review_gate` | Simulate checks on supplied evidence or review. Inspect `verdict.ok`. These calls cannot grant publishing approval. |
+| `workspace__run_diagnostic` | List diagnostics, inspect an input definition, or score supplied answers, documents or audit evidence. |
 | `workspace__completion_guard` | Check supplied text for placeholder markers. |
 
 ## Call one tool from a shell
@@ -51,6 +52,9 @@ Use `--args -` to pass a JSON object through standard input without shell quotin
 ```sh
 pnpm --silent agent-tools --tool list
 pnpm --silent agent-tools --tool catalog
+pnpm --silent agent-tools --tool run_diagnostic
+pnpm --silent agent-tools --tool run_diagnostic --args '{"id":"dora-quickcheck"}'
+pnpm --silent agent-tools --tool run_diagnostic --args '{"id":"dora-quickcheck","input":{"deploysPerWeek":4,"leadTimeHours":12,"changeFailurePct":5,"mttrHours":2}}'
 pnpm --silent agent-tools --tool git_status
 pnpm --silent agent-tools --tool run_checks --args '{"paths":["package.json"]}'
 ```

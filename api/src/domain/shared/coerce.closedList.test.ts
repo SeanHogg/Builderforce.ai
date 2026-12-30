@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutQuantity, closedListValue } from './coerce';
+import { checkoutQuantity } from './coerce';
+import { closedListValue } from '@builderforce/agent-tools/career';
 
 describe('checkoutQuantity', () => {
   it('keeps an integer 1-99, numeric or numeric string', () => {

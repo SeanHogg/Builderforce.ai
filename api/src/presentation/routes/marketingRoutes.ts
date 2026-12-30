@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { authMiddleware } from '../middleware/authMiddleware';
 import type { Env, HonoEnv } from '../../env';
 import { isValidVisitorId, type MarketingService } from '../../application/marketing/MarketingService';
-import type { ToolResult } from '../../application/tools/toolTypes';
+import type { ToolResult } from '@builderforce/agent-tools/diagnostics';
 import { parseOptionalBody, z } from './requestBody';
 
 /**

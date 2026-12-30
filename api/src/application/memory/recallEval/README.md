@@ -2,7 +2,7 @@
 
 `recallEval.test.ts` runs the production `memory_recall` path, `memoryService.recall`, over a
 labeled fixture and gates it against a committed baseline. The path is scope chain → cache →
-arms → `rankRecallCandidates` (hybrid fusion with BM25 lexical relevance, then
+arms → `rankMemoryArms` (hybrid fusion with BM25 lexical relevance, then
 `dedupeBySpecificity`, then the relevance floor) → `cutRecall`.
 Only the store reads are swapped: `inMemoryArmSource` re-states the Drizzle queries of
 `dbRecallArmSource` over the fixture. Its header comment lists which production query (file:line)

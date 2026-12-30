@@ -26,6 +26,8 @@
     // `--noEmit`. This program never emits — `type-check` is `--noEmit` and the build
     // is tsup, which sets its own `dist` and declaration root (`tsup.config.ts`).
     "paths": {
+      "@builderforce/score-math": ["../score-math/src/index.ts"],
+      "@builderforce/resume-ai/analysis": ["../resume-ai/src/analysis.ts"],
       "@builderforce/code/scan": ["../code/src/scan/index.ts"],
       "@builderforce/code/edit": ["../code/src/edit/index.ts"],
       "@builderforce/code/walk": ["../code/src/walk/index.ts"],

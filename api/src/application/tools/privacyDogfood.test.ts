@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { signalsFromPaths } from './AuditRunner';
-import { privacyScan, type AuditScanContext, type ScannedRepo } from './auditScanners';
+import { privacyScan, type AuditScanContext, type ScannedRepo } from '@builderforce/agent-tools/diagnostics';
 
 /** The repo's tracked files, or null when git isn't available (CI/sandbox) — the
  *  test then skips rather than fails. */

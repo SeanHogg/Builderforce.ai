@@ -21,11 +21,10 @@
  * doc is a `project_facts` row of project Number(scope.id). updated_at = `now` − ageDays.
  */
 
+import { queryTerms, memoryEmbeddingText } from '@builderforce/agent-tools/recall';
 import type { RecallBenchmarkFixture, RecallCorpusDoc } from '@seanhogg/builderforce-memory/eval';
 import type { ResolvedScope } from '../../../domain/memory/memoryScope';
-import { queryTerms } from '../../../domain/shared/queryTerms';
 import { QA_CACHE_SOURCE } from '../../llm/projectFactsStore';
-import { memoryEmbeddingText } from '../memoryEmbedding';
 import type { RecallArmInput, RecallArmSource, RecallArms, RecalledRow } from '../recallArms';
 import { fixtureCosine, fixtureEmbed } from './fixtureEmbedder';
 
