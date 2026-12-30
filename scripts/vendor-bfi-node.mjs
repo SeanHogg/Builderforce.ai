@@ -9,8 +9,8 @@
  * Vulkan (Metal on macOS), or every CPU core — and falls back to the vendored wasm where no
  * addon ships.
  *
- * Vendored like `bfi-web` (PRD 34 §4): the bytes live in this repo and trace to a commit. One run of the
- * inference repo's `bfi-node` workflow gives everything: every platform's addon, and the licence notices of the
+ * Vendored like `bfi-web` (PRD 34 §4): the bytes live in this repo and trace to a commit. One run on main of the
+ * inference repo's `bfi-node` workflow, or of its `Release` workflow when that built bfi-node, gives everything: every platform's addon, and the licence notices of the
  * toolchain that built it. SOURCE.json records that run, its commit and the sha256 of every file. The JS face is the
  * one of that commit, and an addon whose build stamp names another commit is refused: the two only work together.
  *

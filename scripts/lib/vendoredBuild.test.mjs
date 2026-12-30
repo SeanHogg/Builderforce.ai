@@ -67,6 +67,35 @@ test('regression: a wrong run stops the vendoring before anything is downloaded'
   for (const id of [undefined, '', '--check', '7; rm']) assert.throws(() => withCiRun({ ...RUN, id }, use, gh({})), /--run needs the id/);
 });
 
+/** A `Release` run: the jobs of each package it built, and the skipped call of each one it did not. */
+const releaseRun = (...packages) => ({
+  workflowName: 'Release',
+  jobs: [{ name: 'detect' }, ...['bfi-node', 'bfi-web'].map((name) => ({ name: packages.includes(name) ? `${name} / build` : name })), { name: 'publish-bfi-node' }],
+});
+
+test('regression: a Release run, which publishes to npm, can be vendored under the same checks', () => {
+  // regression: only a dispatched build was accepted, so the build npm has could not be vendored.
+  const gh = fakeGh({ 'bfi-node-linux-x64': 'x' }, releaseRun('bfi-node'));
+  assert.deepEqual(withCiRun(RUN, ({ dir, run, commit }) => [run, commit, artifactKeys(dir, 'bfi-node-')], gh), [7, COMMIT, ['linux-x64']]);
+  const refused = (view) => () => withCiRun(RUN, () => assert.fail('used'), fakeGh({}, { ...releaseRun('bfi-node'), ...view }));
+  assert.throws(refused({ headBranch: 'bench/x' }), /only a run on main can be vendored/);
+  assert.throws(refused({ conclusion: 'failure' }), /did not succeed \(failure\)/);
+});
+
+test('regression: in a Release run with both packages, each one gets its own notices only', () => {
+  // Every artifact lands in the folder, whatever the patterns: `notices-*` of bfi-node matches notices-web too.
+  const gh = fakeGh({ 'bfi-node-linux-x64': 'x', 'bfi-web': 'x', 'notices-linux-x64': built('stable'), 'notices-web': built('stable and nightly') }, releaseRun('bfi-node', 'bfi-web'));
+  assert.deepEqual(withCiRun(RUN, ({ dir }) => runNotices(dir, artifactKeys(dir, 'bfi-node-')), gh), { [NOTICES]: built('stable') });
+  const web = { id: '7', workflow: 'bfi-web', artifacts: ['bfi-web', 'notices-web'] };
+  assert.deepEqual(withCiRun(web, ({ dir }) => runNotices(dir, ['web']), gh), { [NOTICES]: built('stable and nightly') });
+});
+
+test('regression: a Release run that did not build the package is refused before anything is downloaded', () => {
+  // regression: `gh run download` succeeds when any pattern matches, and bfi-node's `notices-*` matches notices-web.
+  const gh = (args) => (args[1] === 'download' ? assert.fail('downloaded') : fakeGh({}, releaseRun('bfi-web'))(args));
+  assert.throws(() => withCiRun(RUN, () => assert.fail('used'), gh), /run 7 of Release did not build bfi-node/);
+});
+
 test('regression: a missing notices artifact is an error, never the repository file', () => {
   withDir((dir) => {
     download(dir, { 'notices-linux-x64': built('std') });

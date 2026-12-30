@@ -77,22 +77,30 @@ function ghCli(args) {
   return run.stdout;
 }
 
+/** The workflow that publishes to npm (release.yml). It calls the build workflow of each package it has to release, as a job of the same name. */
+const RELEASE_WORKFLOW = 'Release';
+
 /**
  * Calls `use({ dir, run, commit })` with the artifacts of one CI run in subfolders of `dir`, which is removed
- * afterwards. All come from that run, in one download. Throws unless it is a successful run of `workflow` on main.
+ * afterwards. All come from that run, in one download. Throws unless it is a successful run on main of `workflow`,
+ * or of the release workflow with `workflow` built in it.
  *
  * @param {object} options
  * @param {string | undefined} options.id   The run id.
- * @param {string} options.workflow         The workflow's name.
+ * @param {string} options.workflow         The build workflow's name.
  * @param {string[]} options.artifacts      Name patterns to download.
  * @param {(args: string[]) => string} [gh] The gh CLI, replaced in tests.
  */
 export function withCiRun({ id, workflow, artifacts }, use, gh = ghCli) {
-  if (!/^\d+$/.test(id ?? '')) throw new Error(`--run needs the id of a ${workflow} run of ${REPOSITORY}`);
-  const { workflowName, conclusion, headSha, headBranch } = JSON.parse(gh(['run', 'view', id, '-R', REPOSITORY, '--json', 'workflowName,conclusion,headSha,headBranch']));
-  if (workflowName !== workflow) throw new Error(`run ${id} is a run of ${workflowName}, not of ${workflow}`);
+  if (!/^\d+$/.test(id ?? '')) throw new Error(`--run needs the id of a ${workflow} or ${RELEASE_WORKFLOW} run of ${REPOSITORY}`);
+  const { workflowName, conclusion, headSha, headBranch, jobs } = JSON.parse(gh(['run', 'view', id, '-R', REPOSITORY, '--json', 'workflowName,conclusion,headSha,headBranch,jobs']));
+  if (![workflow, RELEASE_WORKFLOW].includes(workflowName)) throw new Error(`run ${id} is a run of ${workflowName}, not of ${workflow} or ${RELEASE_WORKFLOW}`);
   if (headBranch !== 'main') throw new Error(`run ${id} built the branch ${headBranch}: only a run on main can be vendored`);
   if (conclusion !== 'success') throw new Error(`run ${id} did not succeed (${conclusion || 'not finished'})`);
+  // GitHub names a job of a called workflow `<calling job> / <job>`; a call that was skipped is just `<calling job>`.
+  if (workflowName === RELEASE_WORKFLOW && !jobs.some(({ name }) => name.startsWith(`${workflow} / `))) {
+    throw new Error(`run ${id} of ${RELEASE_WORKFLOW} did not build ${workflow}: use a run that did, or dispatch ${workflow} on main`);
+  }
   const dir = mkdtempSync(join(tmpdir(), 'bfi-vendor-'));
   try {
     gh(['run', 'download', id, '-R', REPOSITORY, '-D', dir, ...artifacts.flatMap((pattern) => ['-p', pattern])]);

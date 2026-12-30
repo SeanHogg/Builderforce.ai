@@ -9,13 +9,14 @@
  * wasm-bindgen-rayon's worker pool), which a host serves as plain files and loads only on
  * a cross-origin-isolated page.
  *
- * PRD 34 §4 VENDORS it rather than publishing it to npm, so the bytes live in this repo
+ * PRD 34 §4 VENDORS it rather than installing it from npm, so the bytes live in this repo
  * and every host consumes them by `link:` (the way the built
  * `@seanhogg/builderforce-brain-ui` is consumed). A vendored binary nobody can trace is a
  * liability, so `packages/bfi-web/SOURCE.json` records the source commit and the sha256
  * of every file this script copied.
  *
- *   node scripts/vendor-bfi-web.mjs --run <id>    vendor one run of the inference repo's `bfi-web` workflow: both
+ *   node scripts/vendor-bfi-web.mjs --run <id>    vendor one run on main of the inference repo's `bfi-web` workflow, or
+ *                                                 of its `Release` workflow when that built bfi-web: both
  *                                                 artifacts, and the licence notices of the toolchains that
  *                                                 built them (needs `gh`, logged in). A local build cannot be
  *                                                 vendored: only the workflow makes the notices of a build
