@@ -164,10 +164,14 @@ describe('computeWorkforceHealth', () => {
     vi.useFakeTimers();
     try {
       wire([allocRow('busy', 4)], [card('busy')]);
+      const health = await computeAllocationHealth();
+      computeAllocationHealth.mockClear();
       computeAllocationHealth.mockReturnValueOnce(new Promise(() => undefined));
+      // The replacement takes a moment, as a database read does: one that ended at once would be over before the second waiter woke.
+      computeAllocationHealth.mockImplementationOnce(() => new Promise((resolve) => { setTimeout(() => resolve(health), 5); }));
       void computeWorkforceHealth(db, 2, 30);
       const later = Promise.all([computeWorkforceHealth(db, 2, 30), computeWorkforceHealth(db, 2, 30)]);
-      await vi.advanceTimersByTimeAsync(SHARED_LOAD_WAIT_MS);
+      await vi.advanceTimersByTimeAsync(SHARED_LOAD_WAIT_MS + 5);
       expect((await later).map((r) => r.membersWithWork)).toEqual([1, 1]);
       expect(computeAllocationHealth).toHaveBeenCalledTimes(2); // the dead read and ONE replacement
     } finally {
