@@ -10,6 +10,18 @@ Inspect the run summary and the `qwen-lifecycle-measurements` artifact for the d
 
 ## Reuse the examples locally
 
-Run `node --test api/qwen-pilot/splits.test.mjs` and then `node api/qwen-pilot/splits.mjs new-folder` at the repository root. Select `train.jsonl` and the separate `holdout.jsonl` in Model Studio's browser optimization workflow on web or Synapse. Keep the same ordered splits for comparisons. This exercises the local Evermind CPU training path with a seeded or imported checkpoint up to 8 MiB. Qwen uses the notebook path above.
+Run `node --test api/qwen-pilot/splits.test.mjs` and then `node api/qwen-pilot/splits.mjs new-folder` at the repository root. Select `train.jsonl` and the separate `holdout.jsonl` in Model Studio's browser optimization workflow on the web or in BuilderForce Desktop. Keep the same ordered splits for comparisons. This exercises the BuilderForce Runtime CPU training path with a seeded or imported checkpoint up to 8 MiB. Qwen uses the notebook path above.
 
 For another model, use Model Studio's optimization notebook with a supported base pinned to a reviewed revision. Keep related examples in one split, verify tokenizer and answer masking, compare both controls under identical conditions and record fresh model-specific evidence.
+
+## First 60/30 result
+
+[Run 52709453294](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52709453294) used the public splits above on an AMD EPYC 9V74 with four threads and PyTorch float32. Training took 100.6 seconds for 60 steps. This one-off pilot also recorded encrypted predictions for local verification. The manual workflow above omits prediction capture.
+
+| Arm | ROUGE-L | Load ms | Peak RSS bytes | Median response ms | Tokens/s | Median generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | 0.0677 | 970 | 4,987,731,968 | 21,780 | 5.85 | 128 |
+| Base with retrieval | 0.0813 | 991 | 4,987,985,920 | 16,780 | 5.65 | 95 |
+| Adapter with retrieval | 0.1927 | 1,164 | 4,988,133,376 | 3,755 | 4.68 | 17 |
+
+The decision was **tradeoff**. The adapter improved ROUGE-L on 28 of 30 rows against retrieval, but load time and throughput regressed. The small peak RSS difference needs repeated measurements before inferring a memory cost. Replies were much shorter, which helps explain the lower response time. The adapter still recommended cherry-picking a fastest run and missed a question about language coverage. Keep both controls and withhold promotion. Future tuning needs a fresh holdout and a factual review independent of word overlap.
