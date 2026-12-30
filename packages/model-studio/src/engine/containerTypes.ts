@@ -48,6 +48,13 @@ export interface ContainerResult {
   adapter: ArrayBuffer;
 }
 
+/** Only use for files inside the disposable worker. A subview must not expose adjacent VFS bytes. */
+export function trainingFileBuffer(data: unknown): ArrayBuffer {
+  if (!(data instanceof Uint8Array) || !data.byteLength) throw Error('Missing training file');
+  return data.byteOffset === 0 && data.byteLength === data.buffer.byteLength && data.buffer instanceof ArrayBuffer
+    ? data.buffer : Uint8Array.from(data).buffer;
+}
+
 export function containerQuestion(row: DatasetRow): string {
   return [row.instruction.trim(), row.input?.trim()].filter(Boolean).join('\n\n');
 }

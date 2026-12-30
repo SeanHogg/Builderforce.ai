@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BPETokenizer, EvermindLM, EvermindModelPackage } from '@seanhogg/builderforce-memory-engine';
 import { runContainerTraining } from './containerTraining';
 import { trainingEvidence } from './containerRetrieval';
-import { containerLimits, validateContainerRequest } from './containerTypes';
+import { containerLimits, trainingFileBuffer, validateContainerRequest } from './containerTypes';
 
 const train = [
   { instruction: 'Deploy alpha', output: 'use blue' },
@@ -12,6 +12,16 @@ const train = [
 const request = { train, eval: [{ instruction: 'Deploy', input: 'alpha again', output: 'blue' }], epochs: 1 };
 
 describe('local WebContainer training', () => {
+  it('regression: reuse a full worker file but isolate partial buffers', () => {
+    const file = new Uint8Array(containerLimits.baseBytes);
+    expect(trainingFileBuffer(file)).toBe(file.buffer);
+    const adjacent = Uint8Array.of(77, 4, 9, 88);
+    const isolated = trainingFileBuffer(adjacent.subarray(1, 3));
+    adjacent.fill(0);
+    expect([...new Uint8Array(isolated)]).toEqual([4, 9]);
+    for (const input of [undefined, 'text', new Uint8Array(0)]) expect(() => trainingFileBuffer(input)).toThrow();
+  });
+
   it('rejects empty, overlapping, duplicate and excessive inputs before training', () => {
     for (const invalid of [
       { train: [] }, { eval: [] }, { train: [...train, train[0]!] },
