@@ -98,7 +98,7 @@ test('report reuse requires exact input contents, paths, settings and intact rep
   const work = mkdtempSync(join(tmpdir(), 'scan-cache-'));
   t.after(() => rmSync(work, { recursive: true, force: true }));
   const key = snapshotKey(new Map([['a', 'one']]), ['default']);
-  for (const file of ['findings.json', 'coverage.json', 'meta.json']) writeFileSync(join(work, file), '{}');
+  for (const file of ['findings.json', 'coverage.json', 'meta.json', 'code-health.json']) writeFileSync(join(work, file), '{}');
   recordReports(work, key);
   assert.ok(readReports(work, key));
   for (const [file, text, option] of [['a', 'two', 'default'], ['b', 'one', 'default'], ['a', 'one', 'other']]) {
@@ -106,4 +106,19 @@ test('report reuse requires exact input contents, paths, settings and intact rep
   }
   writeFileSync(join(work, 'coverage.json'), 'edited');
   assert.equal(readReports(work, key), undefined);
+});
+
+test('regression: a cached report carries code health, and a stale or missing code-health.json is a cache miss', async t => {
+  const { recordReports, readReports } = await import('../packages/agent-tools/src/scan/node/scanCache.mjs');
+  const work = mkdtempSync(join(tmpdir(), 'scan-cache-health-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const health = join(work, 'code-health.json');
+  for (const file of ['findings.json', 'coverage.json', 'meta.json']) writeFileSync(join(work, file), '{}');
+  writeFileSync(health, '{"measured":3}');
+  recordReports(work, 'key');
+  assert.deepEqual(readReports(work, 'key').health, { measured: 3 });
+  writeFileSync(health, '{"measured":4}');
+  assert.equal(readReports(work, 'key'), undefined);
+  rmSync(health);
+  assert.equal(readReports(work, 'key'), undefined);
 });

@@ -14,19 +14,19 @@ export function snapshotKey(texts, config) {
 }
 
 const digest = text => createHash('sha256').update(text).digest('hex');
-const reports = ['findings.json', 'meta.json', 'coverage.json'];
+export const reports = ['findings.json', 'meta.json', 'coverage.json', 'code-health.json'];
 
 export function readReports(out, key) {
   if (!key) return;
   try {
     const entry = JSON.parse(readFileSync(join(out, '.scan-state'), 'utf8'));
     if (entry.key !== key) return;
-    const [findings, meta] = reports.map(file => {
+    const [findings, meta, , health] = reports.map(file => {
       const text = readFileSync(join(out, file), 'utf8');
       if (digest(text) !== entry[file]) throw new Error('Report changed');
       return file === 'coverage.json' ? undefined : JSON.parse(text);
     });
-    return { findings, ...meta };
+    return { findings, health, ...meta };
   } catch {
     // A missing, interrupted or edited report is a cache miss.
     return;

@@ -30,7 +30,7 @@ export function startDelta(texts) {
 
 // Distribute by source size. Each program stays on its worker. Only compact
 // facts, fingerprints and findings cross back to the global reducers.
-export async function parallelFacts(texts, repo, jobs, profile) {
+export async function parallelFacts(texts, repo, jobs, profile, measureHealth) {
   const projects = prepareProjects(texts, () => true);
   const count = Math.min(jobs - 1, Math.max(1, availableParallelism() - 1), 8);
   const parts = Array.from({ length: count }, () => ({ texts: new Map(), plan: new Map(), bytes: 0 }));
@@ -45,7 +45,7 @@ export async function parallelFacts(texts, repo, jobs, profile) {
   try {
     const results = await Promise.all(parts.map(part => {
       const worker = new Worker(new URL('./scanWorker.mjs', import.meta.url), {
-        workerData: { ...part, profile, contexts: projects.contexts, repo },
+        workerData: { ...part, profile, contexts: projects.contexts, repo, measureHealth },
       });
       workers.push(worker);
       return response(worker);
@@ -57,6 +57,7 @@ export async function parallelFacts(texts, repo, jobs, profile) {
     const entries = key => results.flatMap(r => [...r[key]]).sort(([a], [b]) => compare(a, b));
     for (const [file, facts] of entries('facts')) projects.collect(file, facts);
     return {
+      health: results.flatMap(r => r.health), // reduceCodeHealth puts the rows in path order
       product: results.flatMap(r => r.product).sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0),
       rows: new Map(results.flatMap(r => [...r.rows])),
       imports: new Map(entries('imports')),

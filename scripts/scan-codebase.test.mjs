@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -166,5 +166,51 @@ describe('scan-codebase --all', () => {
     assert.ok(allSummary.includes('## Analyzer status'));
     assert.ok(allFindings.some((f) => f.file === 'rootfile.ts' && f.ruleId === 'sast.eval'), 'a file directly under the root is scanned');
     assert.deepEqual(allFindings.filter((f) => f.file.startsWith('node_modules/')), []);
+  });
+});
+
+describe('scan-codebase code health', () => {
+  const root = () => join(work, 'health');
+  const scanHealth = (name, args) => {
+    const out = join(work, name);
+    const run = spawnSync(process.execPath, [SCRIPT, '--root', root(), '--out', out, ...args], { encoding: 'utf8', timeout: 240_000 });
+    assert.equal(run.status, 0, `scan failed:\n${run.stdout}\n${run.stderr}`);
+    const read = (file) => JSON.parse(readFileSync(join(out, file), 'utf8'));
+    return { out, findings: read('findings.json'), coverage: read('coverage.json'), summary: readFileSync(join(out, 'summary.md'), 'utf8') };
+  };
+  const healthReport = ({ out }) => JSON.parse(readFileSync(join(out, 'code-health.json'), 'utf8'));
+
+  before(() => {
+    mkdirSync(join(root(), 'src'), { recursive: true });
+    // Enough files (100 or more) that --jobs 3 takes the worker path.
+    for (let i = 0; i < 110; i++) writeFileSync(join(root(), 'src', `f${i}.ts`), `export const n${i} = ${i};\n`);
+    const branches = Array.from({ length: 30 }, (_, i) => `  if (x === ${i}) return ${i + 1};\n`).join('');
+    writeFileSync(join(root(), 'src', 'complex.ts'), `export function pick(x: number) {\n${branches}  return 0;\n}\n`);
+    writeFileSync(join(root(), 'src', 'leak.ts'), 'export const poll = (tick: () => void) => {\n  setInterval(tick, 1000);\n};\n');
+  });
+
+  it('regression: a full scan reports complexity and memory, the same from workers and serially', () => {
+    const parallel = scanHealth('health-parallel', ['--all', '--jobs', '3']);
+    const serial = scanHealth('health-serial', ['--all', '--jobs', '1']);
+    assert.deepEqual(parallel.findings.filter((f) => f.analyzer === 'code-health').map((f) => [f.file, f.ruleId, f.severity, f.line]), [
+      ['src/complex.ts', 'high-complexity', 'warn', 1],
+      ['src/leak.ts', 'memory-lifetime', 'warn', 2],
+    ]);
+    assert.deepEqual(parallel.findings, serial.findings);
+    assert.deepEqual(parallel.coverage, serial.coverage);
+    assert.deepEqual(healthReport(parallel), healthReport(serial));
+    assert.equal(healthReport(parallel).topComplexity[0].maxComplexity, 31);
+    assert.deepEqual(parallel.coverage.requiresStructure, ['coupling', 'hotspot']);
+    for (const heading of ['## Most complex files', '## Memory risk (structural estimates)']) assert.ok(parallel.summary.includes(heading), heading);
+  });
+
+  it('regression: without the code-health stage, coverage still lists complexity as not measured and no earlier health report is left', () => {
+    mkdirSync(join(work, 'health-off'), { recursive: true });
+    writeFileSync(join(work, 'health-off', 'code-health.json'), '{}');
+    const scan = scanHealth('health-off', ['--only', 'run-delta']);
+    assert.ok(scan.coverage.requiresStructure.includes('complexity'));
+    assert.ok(!existsSync(join(scan.out, 'code-health.json')));
+    assert.deepEqual(scan.findings.filter((f) => f.analyzer === 'code-health'), []);
+    assert.ok(!scan.summary.includes('## Most complex files'));
   });
 });

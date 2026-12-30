@@ -1,3 +1,7 @@
+## 2026-12-30  The full repository scan reports complexity and memory risk
+
+`pnpm agent-tools` now measures cyclomatic complexity and structural memory risk along with its existing checks, and writes `code-health.json`. The first run covered 17,777 production files. 891 have a function scoring above 25, and 193 of those are above 50. It listed 523 listener and timer sites and 90 front-of-array queue sites for review. Memory results are estimates from syntax, not measured heap. 1,363 files, mostly SQL migrations and Swift, have a complexity score only. A full scan took 101 seconds, up from 73. See the [Agent Tools README](./packages/agent-tools/README.md#run-the-workspace-tools-together).
+
 ## 2026-12-30  ✅ RESOLVED A crashed GPU step no longer leaves work behind for another engine (OWN-G054)
 
 When a GPU step panics, the launches its engine was still holding back are now discarded. Before, they could run later, outside the step's turn on the device, and an error they raised could be reported to another engine sharing the GPU. The defect was found by reading the code and was never seen in use.

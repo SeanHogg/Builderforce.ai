@@ -74,6 +74,14 @@ Read `agent-tools.json` for per-tool status and counts and `findings.json` for s
 A failed tool makes the command exit unsuccessfully. Missing inputs and unavailable providers
 are reported separately. Batch results summarize calls, so call a tool individually for its full output.
 
+`code-health.json` holds repository totals for cyclomatic complexity and memory risk, and the 25 highest-ranked files each
+for complexity, memory and modeled growth. Test files are left out, by the same `isProductionCodePath` rule as the code size metric. `findings.json` gets a `high-complexity` warning when a file's worst function
+scores above 25 and an error above 50, plus `memory-lifetime` and `memory-queue` warnings at each site. Growth, allocation and
+materialization sites are too common to list, so they appear only as counts. Memory and growth are structural estimates from
+syntax, not measured heap. The performance analyzer reads at most 64000 characters per file and stops at fixed limits on scopes, operations and findings.
+Files it cannot read are listed under `unmeasured` with the reason and keep their complexity score. Counts from truncated files are
+lower bounds. The bounded `workspace__scan` does not include these checks.
+
 Pass `pnpm agent-tools --inputs inputs.json` to include calls that need arguments. For example,
 save the following as `inputs.json`.
 
@@ -166,7 +174,7 @@ node packages/agent-tools/src/scan/node/analyzeCpuProfile.mjs current.cpuprofile
 
 From the repository root, run `node scripts/scan-codebase.mjs --root . --out scan-out`. The Node host adds syntax-based duplicate analysis. The default six jobs read files concurrently and distribute parsing, fingerprints, product checks and graph extraction over workers. The parent combines facts in source order before resolving cycles, duplicates and project checks across folders. Use `--jobs 1 --no-cache` for a serial reference run.
 
-A repeat local scan of this repository reuses the previous report in the same output directory only when the ordered paths and contents, profile, runtime and lockfile match and all three JSON files pass checksum verification. Any change triggers full analysis. CI, baseline operations, other roots and scoped scans bypass reuse. Use `--no-cache` to force a fresh run. The `timingsMs` entries in `meta.json` overlap when stages run concurrently.
+A repeat local scan of this repository reuses the previous report in the same output directory only when the ordered paths and contents, profile, runtime and lockfile match and all four JSON reports pass checksum verification. Any change triggers full analysis. CI, baseline operations, other roots and scoped scans bypass reuse. Use `--no-cache` to force a fresh run. The `timingsMs` entries in `meta.json` overlap when stages run concurrently.
 
 Use `--baseline <file>` to fail on new finding keys. Only add `--update` when deliberately replacing the baseline. Keys include analyzer, rule, file and line, so moved lines can change the comparison.
 

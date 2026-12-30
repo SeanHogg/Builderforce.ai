@@ -17,25 +17,28 @@
  *   code-shield `@builderforce/agent-tools/code-shield` `scanText` with SECRET_RULES + SAST_RULES (profile `pr-diff`).
  *   knowledge   cold file graph for cycles, partition violations and god modules.
  *   guards      registered project checks share the duplicate detector's oxc parse.
+ *   code-health cyclomatic complexity and structural memory risks per production file (estimates, not measured heap).
+ *   --only takes a comma-separated subset of the stages run-delta (with knowledge and guards), code-shield and code-health.
  *
  * Files: every extension of the ONE grammar registry (`packages/code/src/parse/grammars.ts` `GRAMMAR_BY_EXT`) plus the non-code
  * text formats (`./lib/scanCodebaseWalk.mjs`).
  *
- * Output: `<out>/findings.json` (array of { analyzer, ruleId, severity, file, line, message, snippet }) and `<out>/summary.md`.
+ * Output: `<out>/findings.json` (array of { analyzer, ruleId, severity, file, line, message, snippet }), `<out>/code-health.json`
+ * (complexity and memory totals, the highest-ranked files, and what could not be measured) and `<out>/summary.md`.
  * Package TypeScript source is loaded through tsx (`./lib/rerunWithTsx.mjs`), exactly as check-duplicate-implementations does.
  * --baseline <file> fails on new finding keys. Add --update to record the current keys after a successful scan.
  * Exit 0 when the scan completed (findings are the product, not a failure); 1 when an analyzer could not be loaded or crashed.
  */
 import { parallelFacts, startDelta } from '../packages/agent-tools/src/scan/node/scanWorkers.mjs';
 import { snapshotKey, readReports, recordReports } from '../packages/agent-tools/src/scan/node/scanCache.mjs';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { rerunWithTsx } from './lib/rerunWithTsx.mjs';
 import { scanExit } from '../packages/agent-tools/src/scan/node/index.mjs';
 import { readSnapshot } from './lib/scanCodebaseAll.mjs';
-import { runCodeShield, runRunDelta } from './lib/scanCodebaseAnalyzers.mjs';
+import { measureHealthRows, runCodeHealth, runCodeShield, runRunDelta } from './lib/scanCodebaseAnalyzers.mjs';
 import { generatedCopyStatus } from '../packages/agent-tools/src/run-delta/analysis/generatedCopies.mjs';
 import { renderSummary } from './lib/scanCodebaseSummary.mjs';
 import { textExtensions, walk } from './lib/scanCodebaseWalk.mjs';
@@ -45,13 +48,16 @@ process.env.TSX_TSCONFIG_PATH ??= join(REPO, 'packages', 'agent-tools', 'tsconfi
 process.env.SCAN_CWD ??= process.cwd(); // the re-run changes the working directory; relative --root/--out stay relative to the caller's
 rerunWithTsx(import.meta.url);
 
+const STAGES = [['code-shield', runCodeShield], ['run-delta', runRunDelta], ['code-health', runCodeHealth]];
+const ALL_STAGES = STAGES.map(([name]) => name).join(',');
+
 const { values } = parseArgs({
   options: {
     root: { type: 'string', default: REPO },
     out: { type: 'string', default: join(REPO, 'scan-out') },
     profile: { type: 'string', default: 'pr-diff' },
     'max-bytes': { type: 'string' },
-    only: { type: 'string', default: 'run-delta,code-shield' },
+    only: { type: 'string', default: ALL_STAGES },
     'agent-tools': { type: 'boolean', default: false },
     inputs: { type: 'string' },
     tool: { type: 'string' },
@@ -73,8 +79,8 @@ if (values.update && !baseline) throw new Error('--update requires --baseline <p
 
 if (values.all && values.top) throw new Error('--all and --top are mutually exclusive');
 if (values.inputs && !values['agent-tools']) throw new Error('--inputs requires --agent-tools');
-if (values['agent-tools'] && (values.only !== 'run-delta,code-shield' || values.top || values.update))
-  throw new Error('Agent Tools requires both analyzers and a complete workspace. Use --root to select a workspace.');
+if (values['agent-tools'] && (values.only !== ALL_STAGES || values.top || values.update))
+  throw new Error('Agent Tools requires every analyzer and a complete workspace. Use --root to select a workspace.');
 const suite = values['agent-tools'] ? await import('../packages/agent-tools/src/workspace-mcp/cli.ts') : undefined;
 if (values.args !== undefined && !values.tool) throw new Error('--args requires --tool');
 if (values.tool !== undefined) {
@@ -103,7 +109,7 @@ const generatedCopies = generatedCopyStatus(texts);
 const ctx = { timingsMs, repo: REPO, out: OUT, profile: values.profile, texts };
 const ONLY = new Set(values.only.split(','));
 const reusable = ROOT === REPO && !values.top && !values['no-cache'] && !values['max-bytes'] &&
-  !baseline && !process.env.CI && !stats.unreadable && ONLY.has('run-delta') && ONLY.has('code-shield');
+  !baseline && !process.env.CI && !stats.unreadable && STAGES.every(([name]) => ONLY.has(name));
 const key = reusable && snapshotKey(texts, [
   ROOT, process.version, process.platform, process.arch, values.profile, readFileSync(join(REPO, 'pnpm-lock.yaml'), 'utf8'),
 ]);
@@ -116,16 +122,20 @@ if (cached) {
   console.error('scan-codebase: ' + note);
 }
 
+// A stage that is off or crashes writes no report, so an earlier run's must not stay beside the new findings.
+if (!cached) for (const file of ['coverage.json', 'code-health.json']) rmSync(join(OUT, file), { force: true });
+
 if (!cached && ONLY.has('run-delta') && readers > 1 && texts.size >= 100) {
   if (readers >= 4 && texts.size >= 1000) ctx.delta = startDelta(texts);
-  ctx.pending = parallelFacts(texts, REPO, readers, ONLY.has('code-shield') ? values.profile : undefined).catch(error => ({ error }));
+  ctx.pending = parallelFacts(texts, REPO, readers, ONLY.has('code-shield') ? values.profile : undefined, ONLY.has('code-health')).catch(error => ({ error }));
 }
-const stages = [['code-shield', runCodeShield], ['run-delta', runRunDelta]].filter(([n]) => !cached && ONLY.has(n));
+if (!cached && ONLY.has('code-health')) ctx.healthRows = measureHealthRows(ctx);
+const stages = STAGES.filter(([n]) => !cached && ONLY.has(n));
 const reports = await Promise.all(stages.map(async ([name, run]) => {
   const report = { findings: [], skipped: [], analyzerStatus: [] };
   const t0 = Date.now();
   try {
-    await run({ ...ctx, ...report });
+    Object.assign(report, await run({ ...ctx, ...report }));
     timingsMs[name] = Date.now() - t0;
     console.error(`scan-codebase: ${name} done in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   } catch (error) {
@@ -145,7 +155,8 @@ await ctx.delta?.close();
 writeFileSync(join(OUT, 'findings.json'), JSON.stringify(findings, null, 1));
 
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
-writeFileSync(join(OUT, 'summary.md'), renderSummary({ generatedCopies, note, root: ROOT, maxBytes: MAX_BYTES, findings, analyzerStatus, skipped, stats, filesScanned: texts.size, seconds }));
+const health = cached?.health ?? reports.find(report => report.health)?.health;
+writeFileSync(join(OUT, 'summary.md'), renderSummary({ health, generatedCopies, note, root: ROOT, maxBytes: MAX_BYTES, findings, analyzerStatus, skipped, stats, filesScanned: texts.size, seconds }));
 // Machine-readable coverage accompanies both scan modes.
 writeFileSync(join(OUT, 'meta.json'), JSON.stringify({ generatedCopies, filesScanned: texts.size, stats, analyzerStatus, skipped, timingsMs, reused: !!cached }));
 if (key && analyzerStatus.every(a => a.status === 'ok')) recordReports(OUT, key);

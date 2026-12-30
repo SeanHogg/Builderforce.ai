@@ -1,7 +1,8 @@
 /**
  * scan-codebase's analyzers over the scanned texts, reused through their public exports (never reimplemented):
  *   run-delta    the rule registry + the duplicates analyzer, the whole tree fed as ADDED files (before = empty);
- *   code-shield  `scanText` with SECRET_RULES + SAST_RULES.
+ *   code-shield  `scanText` with SECRET_RULES + SAST_RULES;
+ *   code-health  cyclomatic complexity and structural memory risks per production file (`../codeHealth.ts`).
  * Each pushes into the shared `findings` / `skipped` / `analyzerStatus` arrays. Package TypeScript source is imported here, so
  * the caller has already re-run under tsx.
  */
@@ -40,7 +41,7 @@ export function sharedParser(repo, syntax, skipped) {
 }
 
 /** @param {{ repo: string, out: string, texts: Map<string, string>, findings: object[], skipped: object[], analyzerStatus: object[] }} ctx */
-export async function runRunDelta({ delta: worker, pending, timingsMs = {}, repo, out, texts, findings, skipped, analyzerStatus }) {
+export async function runRunDelta({ delta: worker, pending, healthRows, timingsMs = {}, repo, out, texts, findings, skipped, analyzerStatus }) {
   const rd = await import(source('../../run-delta/index.ts'));
   const { defaultDimensionRegistry, duplicatesAnalyze, memoryFingerprintCache, ANALYZER_TOOLS } = rd;
   const { duplicateSyntaxPort } /* non-JS languages: the ONE Node tree-sitter binding */ = await import(source('../../../../code/src/parse/node/index.ts'));
@@ -90,6 +91,8 @@ export async function runRunDelta({ delta: worker, pending, timingsMs = {}, repo
   timingsMs.graphAndRules = Date.now() - start;
   analyzerStatus.push({ analyzer: 'knowledge', status: 'ok', detail: 'In-memory graph over the scan snapshot', rules: SNAPSHOT_RULES });
   const ruleStatus = new Map();
+  // The code-health stage reports its own failure. Here it only means complexity was not measured.
+  const complexityMeasured = !!healthRows && await healthRows.then(() => true, () => false);
   // Record actual measurement status, including rules that produced no findings.
   writeFileSync(join(out, 'coverage.json'), JSON.stringify({
     duplicateDiagnostics: errors,
@@ -97,7 +100,8 @@ export async function runRunDelta({ delta: worker, pending, timingsMs = {}, repo
       id, verdict, reasons, findings: dimFindings.length, metrics,
       rules: rules.filter(r => r.dimension === id).map(r => r.id),
     })),
-    requiresStructure: registry.metrics.filter(metric => metric.reads.includes('structure')).map(metric => metric.id),
+    requiresStructure: registry.metrics.filter(metric => metric.reads.includes('structure')).map(metric => metric.id)
+      .filter(id => !(complexityMeasured && id === 'complexity')),
     additionalAnalyzers: registry.analyzers.filter(row => row.tool !== ANALYZER_TOOLS.duplicates).map(row => row.tool),
   }, null, 2));
   for (const dim of delta.dimensions) {
@@ -119,4 +123,28 @@ export async function runCodeShield({ pending, profile, texts, findings, analyze
   for (const finding of results) findings.push(finding);
   const n = results.length;
   analyzerStatus.push({ analyzer: 'code-shield', status: 'ok', detail: `profile ${profile}, ${n} findings over ${texts.size} files` });
+}
+
+/** Code-health rows from the scan workers, or measured here when no worker ran. */
+export async function measureHealthRows({ pending, texts }) {
+  const parallel = await pending;
+  if (parallel?.error) throw parallel.error;
+  if (parallel) return parallel.health;
+  const { measureCodeHealth } = await import(source('../codeHealth.ts'));
+  const { duplicateSyntaxPort } = await import(source('../../../../code/src/parse/node/index.ts'));
+  return measureCodeHealth(texts, duplicateSyntaxPort());
+}
+
+/** @param {{ healthRows: Promise<object[]>, out: string, texts: Map<string, string>, findings: object[], analyzerStatus: object[] }} ctx */
+export async function runCodeHealth({ healthRows, out, texts, findings, analyzerStatus }) {
+  const rows = await healthRows;
+  const { reduceCodeHealth, CODE_HEALTH_RULES } = await import(source('../codeHealth.ts'));
+  const { findings: results, report } = reduceCodeHealth(rows, texts);
+  for (const finding of results) findings.push(finding);
+  writeFileSync(join(out, 'code-health.json'), JSON.stringify(report, null, 2));
+  analyzerStatus.push({
+    analyzer: 'code-health', status: 'ok', rules: CODE_HEALTH_RULES,
+    detail: `complexity over ${rows.length} files; memory measured in ${report.measured}, unmeasured in ${report.unmeasured.length}, truncated in ${report.truncated}`,
+  });
+  return { health: report };
 }

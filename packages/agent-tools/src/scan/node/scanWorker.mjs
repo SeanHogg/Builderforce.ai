@@ -6,9 +6,11 @@ import { collectFingerprints, memoryFingerprintCache } from '../../run-delta/ana
 import { duplicateSyntaxPort } from '../../../../code/src/parse/node/index.ts';
 import { snapshotExtractor } from '../snapshotFacts.ts';
 import { productFindings } from '../engine.ts';
+import { measureCodeHealth } from '../codeHealth.ts';
 import { isCodePath } from '../../knowledge/codePack.ts';
 
-const { profile, texts, contexts, plan, repo } = workerData;
+const { profile, texts, contexts, plan, repo, measureHealth } = workerData;
+const syntaxPort = duplicateSyntaxPort();
 const measures = contexts.map(([id, context]) => {
   const rule = projectRules.find(row => row.id === id);
   return (file, parsed) => rule.measure(file, parsed, context);
@@ -24,7 +26,7 @@ const syntax = syntaxCollector(texts, true, true, texts, undefined, {
 const errors = [], skipped = [];
 const parse = sharedParser(repo, syntax, skipped);
 const prints = await collectFingerprints(allAddedTree(texts), 'after', duplicatesOptions({
-  cache: memoryFingerprintCache(Infinity), parse, syntax: duplicateSyntaxPort(),
+  cache: memoryFingerprintCache(Infinity), parse, syntax: syntaxPort,
   onError: e => errors.push(e instanceof Error ? e.message : String(e)),
 }));
 const remaining = new Set(syntax.pending);
@@ -33,4 +35,5 @@ const extract = snapshotExtractor();
 const rows = new Map();
 for (const [file, text] of texts) if (isCodePath(file)) rows.set(file, extract(file, text));
 const product = profile === undefined ? [] : productFindings(texts, profile);
-parentPort.postMessage({ product, prints, facts, rows, errors, skipped, remaining, imports: syntax.imports, findings: syntax.findings });
+const health = measureHealth ? await measureCodeHealth(texts, syntaxPort) : [];
+parentPort.postMessage({ health, product, prints, facts, rows, errors, skipped, remaining, imports: syntax.imports, findings: syntax.findings });

@@ -8,6 +8,7 @@ import { statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { collectSourceFiles } from './collectSourceFiles.mjs';
 import { SKIP_DIRS } from './skipDirs.mjs';
+import { reports } from './scanCache.mjs';
 
 /** Text formats that are not code (no grammar) but that the rules read: config, SQL, shell, markup, env files. */
 export const NON_CODE_TEXT_EXTENSIONS = ['.json', '.yaml', '.yml', '.toml', '.sql', '.sh', '.html', '.css', '.env'];
@@ -52,7 +53,7 @@ export function walk(root, top, { maxBytes, textExt, explicitLimit, out, ignored
   const files = [];
   for (const full of all) {
     const name = full.slice(full.lastIndexOf(sep) + 1);
-    if (out && (name === 'coverage.json' || name === 'findings.json' || name === 'meta.json' || name === 'agent-tools.json') && full === join(out, name)) continue;
+    if (out && (reports.includes(name) || name === 'agent-tools.json') && full === join(out, name)) continue;
     const dot = name.lastIndexOf('.');
     const ext = dot >= 0 ? name.slice(dot) : '';
     const rel = posix(relative(root, full));
