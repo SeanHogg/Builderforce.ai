@@ -2,7 +2,7 @@
  * What a Creation Canvas board holds, told to an agent that is answering FROM it.
  *
  * A canvas group turn reaches a seated agent (the built-in CMO, CFO…) through the
- * ordinary team-chat reply, `BrainService.agentReply`, which grounds on the project —
+ * ordinary team-chat reply, `agentReply`, which grounds on the project —
  * its tasks, files and knowledge — and never saw the board. Measured (session
  * `bf886fc1`, 2026-09-13): asked to "combine all the competitive analysis research into
  * one document" on a board holding nine `competitor` cards, the CMO replied "I don't see

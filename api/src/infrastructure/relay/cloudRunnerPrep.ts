@@ -3,7 +3,8 @@ import type { executions } from '../database/schema';
 
 /** The only execution-row columns the runner stamps itself; `status` is never one (it lands through ExecutionRepository). */
 export type ExecutionStamp = Pick<Partial<typeof executions.$inferInsert>, 'payload' | 'updatedAt'>;
-import { prepareCloudRun, initialCloudLimbicState, recordLimbicState } from '../../application/runtime/cloudAgentEngine';
+import { prepareCloudRun } from '../../application/runtime/cloudPrepare';
+import { initialCloudLimbicState, recordLimbicState } from '../../application/runtime/cloudLimbic';
 import { loadPersonaSetpoints } from '../../application/artifact/capabilityContext';
 import { parseExecutor, withRunSandbox } from '../../application/runtime/cloudDispatch';
 import { childBrief, parseCloudChild } from '../../application/runtime/cloudChildRuns';

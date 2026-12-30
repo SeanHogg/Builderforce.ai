@@ -3,7 +3,7 @@ import { eachRow } from '../operations/eachRow';
  * runMonitorSweep — the frequent-tick (every 5 min) cron that evaluates sweep-driven
  * monitors: heartbeat staleness, HTTP checks, and metric thresholds. Webhook/manual
  * monitors are signal-driven and skipped here. A breach opens an incident + pages
- * on-call via MonitoringService.applyResult. Best-effort per monitor.
+ * on-call via MonitorEvaluationService.applyResult. Best-effort per monitor.
  *
  * Every due monitor is EVALUATED each tick (the schema has no per-monitor check cadence,
  * and a breach must page within one tick), but a healthy, unchanged monitor is no
@@ -12,7 +12,7 @@ import { eachRow } from '../operations/eachRow';
 import { and, eq, inArray } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { monitors } from '../../infrastructure/database/schema';
-import { MonitoringService } from './MonitoringService';
+import { MonitorEvaluationService } from './MonitorEvaluationService';
 import type { Env } from '../../env';
 
 const SWEEP_TYPES = ['heartbeat', 'http_check', 'metric_threshold'];
@@ -31,7 +31,7 @@ export interface MonitorSweepResult {
 }
 
 export async function runMonitorSweep(env: Env, db: Db = buildDatabase(env)): Promise<MonitorSweepResult> {
-  const svc = new MonitoringService(db);
+  const svc = new MonitorEvaluationService(db);
   const active = await db.select().from(monitors)
     .where(and(eq(monitors.active, true), inArray(monitors.monitorType, SWEEP_TYPES)))
     .limit(1000);

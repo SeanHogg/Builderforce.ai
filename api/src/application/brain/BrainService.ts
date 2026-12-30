@@ -15,8 +15,10 @@
  *   brainChatMembers      — human members: roster, invite, remove
  *   brainMemory           — summaries, chat memories, project memory consolidation
  *   brainLlmCall          — THE traced + billed Brain LLM call
- *   agentReply (+Prompt / Loop / Outcome) — the addressed-agent reply
  *   accountabilityFraming — the manager chat's accountability standard
+ *
+ * The addressed-agent reply (`agentReply.ts`) is NOT on the facade: it runs the built-in tool catalog,
+ * and those tools use this class. Its callers call the use case directly.
  */
 
 import type { Db } from '../../infrastructure/database/connection';
@@ -32,7 +34,6 @@ import {
   summarizeAgentHostSession,
   summarizeChat,
 } from './brainMemory';
-import { agentReply } from './agentReply';
 
 export type {
   AppendMessagesDto,
@@ -75,9 +76,6 @@ export class BrainService {
   async canAccess(chatId: number, tenantId: number, userId: string): Promise<boolean> {
     return (await canAccessChat(this.db, chatId, tenantId, userId)) != null;
   }
-
-  // --- Addressed-agent reply ---------------------------------------------------
-  agentReply(...args: UseCaseArgs<typeof agentReply>) { return agentReply(this.db, ...args); }
 
   // --- Human members (0288) ------------------------------------------------------
   listMembers(...args: UseCaseArgs<typeof listMembers>) { return listMembers(this.db, ...args); }

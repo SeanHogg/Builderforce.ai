@@ -20,7 +20,7 @@ import { ledgerEntries, tenants } from '../../infrastructure/database/schema';
 import { resolveContainerMinutesMonthly } from '../../domain/tenant/PlanLimits';
 import { UNLIMITED } from '../../domain/tenant/limitResolver';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
-import { tenantHasLimitsExemptMember } from '../llm/tenantTokenAvailability';
+import { tenantHasLimitsExemptMember } from '../llm/usageLimitsExemption';
 import { utcMonthStart } from '../llm/tokenUsage';
 import { CONTAINER_MINUTES } from '../kernel/denominations';
 import { workspaceAccount } from '../kernel/ledgerAccount';

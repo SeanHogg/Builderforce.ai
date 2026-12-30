@@ -15,10 +15,8 @@ vi.mock('../observability/caughtErrorReporter', async (importOriginal) => ({
 }));
 vi.mock('../prd/taskPrd', () => ({ findTaskPrimarySpec: async () => ({ prd: 'a prd' }), linkSpecToTask: async () => undefined }));
 vi.mock('../agentIdentity/agentRunIdentity', () => ({ freezeIdeAgentDefinition: async () => null }));
-vi.mock('../runtime/cloudAgentEngine', () => ({
-  prepareCloudRun: async () => ({ systemPrompt: 's', userContent: 'u', execParams: undefined }),
-  resolveAgentEngine: () => ({ run: async () => h.engineResult }),
-}));
+vi.mock('../runtime/cloudAgentEngine', () => ({ resolveAgentEngine: () => ({ run: async () => h.engineResult }) }));
+vi.mock('../runtime/cloudPrepare', () => ({ prepareCloudRun: async () => ({ systemPrompt: 's', userContent: 'u', execParams: undefined }) }));
 
 import { runRehearsal } from './rehearsalService';
 import { buildExecutionRepository } from '../../buildExecutionRepository';

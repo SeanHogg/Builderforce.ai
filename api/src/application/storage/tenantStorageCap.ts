@@ -26,7 +26,7 @@ import { resolveTenantLimits, type TenantLimitsInput } from '../../domain/tenant
 import { storageCapReachedError } from '../../domain/tenant/planLimitError';
 import type { TenantPlan } from '../../domain/shared/types';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
-import { tenantHasLimitsExemptMember } from '../llm/tenantTokenAvailability';
+import { tenantHasLimitsExemptMember } from '../llm/usageLimitsExemption';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { currentRequestScope } from '../shared/requestScope';
 import { getTenantStorageUsage } from './tenantStorageUsageRepository';

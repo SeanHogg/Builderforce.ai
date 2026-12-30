@@ -28,8 +28,8 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  */
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { recordCloudToolEvent } from './cloudAgentEngine';
-import type { AutoRunReason } from '../swimlane/evaluateAutoRun';
+import { recordCloudToolEvent } from './cloudToolEvents';
+import type { AutoRunReason } from '../swimlane/autoRunReasons';
 
 /**
  * How long a suppression marker survives. A ticket sitting on one unchanged reason

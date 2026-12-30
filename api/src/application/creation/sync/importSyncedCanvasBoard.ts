@@ -24,15 +24,9 @@ import { inSavepoint, type Db, type Tx } from '../../../infrastructure/database/
 import { isUniqueViolation } from '../../../infrastructure/database/uniqueViolation';
 import { normalizeChatMode, type ChatMode } from '../../brain/chatMode';
 import { creationSessionQuotaError } from '../../../domain/tenant/creationSessionQuota';
-import {
-  appliedExisting,
-  appliedNew,
-  rejected,
-  sameCanonical,
-  type BoundedImportOutcome,
-} from '../../sync/importers';
+import { appliedExisting, appliedNew, rejected, sameCanonical } from '../../sync/importers/importOutcomes';
 import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedImportOutcome } from '../../sync/syncPorts';
 import { newCreationSessionStatements } from '../creationGraphWriter';
 import { grantReadFor, resolveSessionAccess, type SessionRole } from '../sessionAccess';
 import { assertTenantStorageAvailable } from '../../storage/tenantStorageCap';

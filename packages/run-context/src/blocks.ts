@@ -4,7 +4,7 @@
  * Before this package the same question ("what does an agent run get told?") had three
  * different answers, one per surface:
  *
- *   • cloud   — `api/src/application/runtime/cloudAgentEngine.ts` → `prepareCloudRun`
+ *   • cloud   — `api/src/application/runtime/cloudPrepare.ts` → `prepareCloudRun`
  *   • on-prem — `agent-runtime/src/agents/embedded-runner/system-prompt.ts`
  *   • VS Code — `clients/vscode/src/prompt.ts`
  *

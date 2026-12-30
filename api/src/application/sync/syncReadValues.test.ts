@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { clampedClientTime } from './importers';
+import { clampedClientTime } from './importers/importOutcomes';
 import { copyRecord, rowToRecord } from './syncPersist';
 
 it('regression: device dates start at the Unix epoch', () => {

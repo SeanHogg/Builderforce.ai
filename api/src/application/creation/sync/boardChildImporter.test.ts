@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
 import { ctx, dbOf, event, mapping, stores } from '../../sync/importers/__fixtures__/importerHarness';
-import type { BoundedImportOutcome } from '../../sync/importers';
+import type { BoundedImportOutcome } from '../../sync/syncPorts';
 import { createBoardChildImporter, type BoardChildSpec } from './boardChildImporter';
 import type { CanvasSyncPorts } from './canvasSyncPorts';
 

@@ -2,7 +2,7 @@
  * ASKING A URL WHETHER IT IS HEALTHY — the platform's one implementation.
  *
  * ── WHY IT IS A MODULE AND NOT A BRANCH IN A SWITCH ──────────────────────────────
- * This rule lived inside `MonitoringService.evaluateMonitor`'s `http_check` case,
+ * This rule was extracted from the monitor evaluator's `http_check` case,
  * where it was correct and reachable only by passing a PERSISTED `monitors` row. Two
  * callers need it and only one of them has a row:
  *

@@ -10,7 +10,7 @@
  * PRD 48 §4.6 asks it before a merge grant is accepted: a grant is for a CLOUD run only.
  */
 import type { Env } from '../../env';
-import { agentAllowsHostExecution, resolveCloudAgent } from './cloudAgentEngine';
+import { agentAllowsHostExecution, resolveCloudAgent } from './cloudAgent/agent';
 import { parseCloudAgentRef } from './cloudDispatch';
 
 /**

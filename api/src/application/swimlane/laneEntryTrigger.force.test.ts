@@ -3,7 +3,7 @@ import { maybeAutoRunOnLaneEntry } from './laneEntryTrigger';
 import { enforceLaneRequirements } from './laneRequirementGate';
 import { evaluateTaskAutoRun } from './evaluateAutoRun';
 import { dispatchCloudRunForTask } from '../runtime/dispatchCloudRun';
-import { recordCloudToolEvent } from '../runtime/cloudAgentEngine';
+import { recordCloudToolEvent } from '../runtime/cloudToolEvents';
 import { recordAutoRunSkip } from '../runtime/autoRunSkipLedger';
 import { admissionOutcome, preAdmitRun } from '../runtime/dispatchAdmission';
 import { AUTO_RUN_DISPATCHED_TOOL, AUTO_RUN_ERROR_TOOL } from '../runtime/autoRunSkipReader';
@@ -28,7 +28,7 @@ vi.mock('./evaluateAutoRun', async (importOriginal) => ({
   evaluateTaskAutoRun: vi.fn(),
 }));
 vi.mock('../audit/ticketAuditService', () => ({ TicketAuditService: class {} }));
-vi.mock('../runtime/cloudAgentEngine', () => ({ recordCloudToolEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../runtime/cloudToolEvents', () => ({ recordCloudToolEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../runtime/dispatchCloudRun', () => ({ dispatchCloudRunForTask: vi.fn() }));
 vi.mock('../runtime/autoRunSkipLedger', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../runtime/autoRunSkipLedger')>()),

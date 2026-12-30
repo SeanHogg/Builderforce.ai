@@ -10,7 +10,7 @@
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { loadConnectionCredentials } from '../boardsync/drizzleStore';
+import { loadConnectionCredentials } from '../boardsync/connectionCredentials';
 import { createBoardProvider } from '../boardsync/providers';
 import type { ProviderForBoard } from './MigrationService';
 

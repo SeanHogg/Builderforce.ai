@@ -47,10 +47,8 @@ import { reportExecutionState } from '../../application/runtime/reportExecutionS
 import { broadcastExecutionEvent, executionRoomName } from '../../infrastructure/relay/broadcastRoom';
 import { readJsonBody } from '../../infrastructure/http/gzipBody';
 import { relayToRoom } from './realtimeRelay';
-import {
-  markCloudExecutionRunning, recordCloudToolEvent, recordPrdDirective,
-  resolveCloudAgent, agentAllowsHostExecution, DEFAULT_CLOUD_REF,
-} from '../../application/runtime/cloudAgentEngine';
+import { recordPrdDirective } from '../../application/runtime/cloudAgent/prd';
+import { resolveCloudAgent, DEFAULT_CLOUD_REF } from '../../application/runtime/cloudAgent/agent';
 import { resolveDefaultCloudAgentRef, UNATTRIBUTED_RUN_MESSAGE } from '../../application/runtime/defaultCloudAgent';
 import {
   dispatchCloudRunForTask, startDispatchedExecution,
@@ -59,7 +57,6 @@ import {
 import { broadcastTaskFor, broadcastTaskToHosts } from '../../application/runtime/taskBroadcast';
 import { recordAutoRunSkip, clearAutoRunSkip } from '../../application/runtime/autoRunSkipLedger';
 import { enforceCloudRunCap, type CloudRunCapResult } from '../../application/runtime/cloudRunLedger';
-import { assessRerunBackoff, AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../../application/swimlane/evaluateAutoRun';
 import { evaluateExecutionApprovalGate } from '../../application/runtime/executionApprovalGate';
 import { revertRun } from '../../application/runtime/runRevert';
 import { resolveActorFromContext } from '../../application/activity/activityLog';
@@ -143,7 +140,7 @@ type RuntimeHonoEnv = HonoEnv & {
 export { parseApprovalReplay, evaluateExecutionApprovalGate } from '../../application/runtime/executionApprovalGate';
 
 /** ide_agents.base_model sentinel meaning "no explicit model — use the default"
- *  (mirrors cloudAgentEngine.AGENT_DEFAULT_MODEL_SENTINEL). */
+ *  (mirrors AGENT_DEFAULT_MODEL_SENTINEL in cloudAgent/agent.ts). */
 const AGENT_DEFAULT_MODEL_SENTINEL = 'builderforce-default';
 
 /** A stable role handle for a hired agent — a slug of its name, falling back to its

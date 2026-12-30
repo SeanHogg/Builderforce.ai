@@ -18,7 +18,8 @@ vi.mock('./prepaidPacks', () => ({
     (db: unknown, env: unknown, settlement: unknown) => mocks.settle(product.kind, db, env, settlement),
 }));
 
-import { oneOffSettlerFor, orderRefunderFor } from './purchaseRegistry';
+import { oneOffSettlerFor } from './purchaseRegistry';
+import { orderRefunderFor } from './orderRefunders';
 
 const REPLAY_PACK_KIND = 'replay_pack';
 const db = {} as never;

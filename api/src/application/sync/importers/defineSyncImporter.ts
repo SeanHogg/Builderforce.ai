@@ -6,8 +6,8 @@
  */
 
 import type { Tx } from '../../../infrastructure/database/connection';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet } from '../syncPorts';
-import { preludeRejection, rejected, type BoundedImportOutcome } from './index';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet, BoundedImportOutcome } from '../syncPorts';
+import { preludeRejection, rejected } from './importOutcomes';
 
 /** The per-operation handlers of one entity type; each receives the entity's existing mapping (or null). */
 export interface SyncEntityHandlers {

@@ -1,7 +1,7 @@
 /**
  * An @-addressed agent carrying out an instruction in ITS OWN runtime.
  *
- * The addressed-reply loop (`BrainService.agentReply`) answers on the Worker with the
+ * The addressed-reply loop (`agentReply`) answers on the Worker with the
  * platform tools — it has no working tree. The agent's tree, shell and git live in its
  * RUNTIME: the container (or durable) run that did its work on the ticket branch. So a
  * chat instruction that needs them ("merge and push", "run the tests", "fix the build")

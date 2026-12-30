@@ -1,6 +1,6 @@
 import type { Db } from '../../../infrastructure/database/connection';
-import { rejected, type BoundedImportOutcome } from '../../sync/importers';
-import type { SyncImportContext } from '../../sync/syncPorts';
+import { rejected } from '../../sync/importers/importOutcomes';
+import type { SyncImportContext, BoundedImportOutcome } from '../../sync/syncPorts';
 import { lockConflict, objectsHeldByOthers } from '../objectLocks';
 
 /** Refuse a write to an object somebody else holds: its next `content`, or null for a delete. Null lets it proceed. */

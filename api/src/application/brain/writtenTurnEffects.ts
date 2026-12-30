@@ -15,7 +15,8 @@ import type { Env } from '../../env';
 import { recordActivity, type ActorIdentity } from '../activity/activityLog';
 import { notify } from '../notifications/notify';
 import { consumeDispatchBudget } from '../ratelimit/tenantBuckets';
-import type { BrainService } from './BrainService';
+import { agentReply } from './agentReply';
+import type { appendMessages } from './brainMessages';
 import { isComposerCommandMetadata } from './composerCommandRows';
 import { learnFromPersistedTurns, NOTHING_LEARNED, type BrainLearnOutcome } from './brainEvermindLearning';
 
@@ -25,7 +26,6 @@ const SOURCE = 'application/brain/writtenTurnEffects.ts';
 export interface WrittenTurnContext {
   env: Env;
   db: Db;
-  brainService: BrainService;
   chatId: number;
   tenantId: number;
   userId: string;
@@ -41,7 +41,7 @@ export interface WrittenTurnContext {
 }
 
 /** The rows a POST wrote now (`written`, the request shape) and the stored rows of the same turns (`writtenRows`, what Evermind learns from). */
-type Appended = Exclude<Awaited<ReturnType<BrainService['appendMessages']>>, { error: string }>;
+type Appended = Exclude<Awaited<ReturnType<typeof appendMessages>>, { error: string }>;
 
 /** Run every side effect of the turns just written; the learn outcome and whether the fan-out was throttled go back in the response. */
 export async function runWrittenTurnEffects(
@@ -153,7 +153,7 @@ export async function runWrittenTurnEffects(
   }
   for (const agent of directedAgents) {
     ctx.waitUntil(
-      ctx.brainService.agentReply(chatId, tenantId, ctx.userId, agent, env, {
+      agentReply(db, chatId, tenantId, ctx.userId, agent, env, {
         role: ctx.role,
         authToken: ctx.authToken,
         executionCtx: ctx.executionCtx(),

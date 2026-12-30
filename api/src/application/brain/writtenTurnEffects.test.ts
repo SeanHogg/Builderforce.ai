@@ -13,6 +13,8 @@ vi.mock('./brainEvermindLearning', () => ({
   NOTHING_LEARNED: { learned: false, reason: 'nothing' },
 }));
 
+vi.mock('./agentReply', () => ({ agentReply: vi.fn(async () => ({})) }));
+
 import { runWrittenTurnEffects, type WrittenTurnContext } from './writtenTurnEffects';
 
 /** A db whose ticket-link lookup resolves to one linked ticket. */
@@ -26,7 +28,7 @@ const linkedDb = () => {
 async function run(written: Array<{ role: string; content: string; metadata: string | null }>) {
   const pending: Promise<unknown>[] = [];
   const ctx = {
-    env: {} as never, db: linkedDb(), brainService: {} as never, chatId: 7, tenantId: 1, userId: 'u1', authToken: null,
+    env: {} as never, db: linkedDb(), chatId: 7, tenantId: 1, userId: 'u1', authToken: null,
     waitUntil: (work: Promise<unknown>) => { pending.push(work); },
     executionCtx: () => ({}) as never,
     resolveActor: async () => ({ kind: 'human', ref: 'u1', name: 'U' }) as never,

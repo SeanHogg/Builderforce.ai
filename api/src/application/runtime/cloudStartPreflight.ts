@@ -4,7 +4,8 @@
  * path that fails the already-created row with the reason when one of them says no.
  */
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { recordCloudToolEvent, type resolveCloudAgent } from './cloudAgentEngine';
+import { recordCloudToolEvent } from './cloudToolEvents';
+import type { resolveCloudAgent } from './cloudAgent/agent';
 import { notifyExecutionSubscribers } from './executionEvents';
 import { preflightDispatchEntitlements } from './dispatchEntitlements';
 import { shellRunStartRefusal } from './shellRunStartRefusal';

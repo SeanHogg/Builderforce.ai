@@ -5,7 +5,8 @@
  * stall, steering, finish, guard, verify and memory policy, the provider, the PR finalize, the
  * prompt prep and the affect layer in one file. The POLICY is now the one agent
  * (`@builderforce/agent-run`) — the cloud only supplies ports, in `cloudAdapter.ts`. What stayed
- * host work moved to its own module and is re-exported here, so every importer keeps working:
+ * host work moved to its own module, and callers import it from there. Nothing is re-exported here:
+ * this module runs the adapter, and the adapter's ports reach most of the dispatch code.
  *
  *   cloudAdapter.ts   — builds the ports and runs the agent (one step per Durable Object tick)
  *   cloudRunHost.ts   — the once-per-run resolution (repo, routing, accounts, pick, identity, provider)
@@ -13,6 +14,8 @@
  *   cloudFinalize.ts  — landing a finished run (PR, merge, summary)
  *   cloudLimbic.ts    — the affective state
  *   cloudProvider.ts  — the capability backing (git API, static check, memory, web, PRD)
+ *   cloudAgent/       — agent identity, model routing, the PRD and the LLM turn
+ *   cloudToolEvents.ts — the tool-event timeline
  *
  * What is left is the {@link AgentEngine} the dispatch sites resolve (`resolveAgentEngine`): the V3
  * engine, which seeds the affect the adapter injects per turn and hands the run to the adapter.
@@ -34,22 +37,6 @@ import { initialCloudLimbicState, recordLimbicState } from './cloudLimbic';
 import { isChildDelegation, type CloudRunDelegation } from './cloudRunDelegation';
 import type { RunSandbox } from './sandbox/runSandbox';
 import type { CloudLoopState } from './cloudRunState';
-
-// The engine's identity and model-routing slices live in their own modules (cloudAgent/agent.ts, routing.ts);
-// re-exported because existing importers reference them through this module.
-export {
-  DEFAULT_CLOUD_REF, agentAllowsHostExecution,
-  resolveCloudAgent,
-} from './cloudAgent/agent';
-export {
-  emitCodingModelDegraded, emitModelSelection, isCodingModelDegraded,
-} from './cloudAgent/routing';
-export { recordPrdDirective } from './cloudAgent/prd';
-export { recordCloudToolEvent } from './cloudToolEvents';
-export { recordCloudUsage } from './cloudAgent/cloudLlmTurn';
-export { prepareCloudRun, markCloudExecutionRunning } from './cloudPrepare';
-export { initialCloudLimbicState, evolveCloudLimbicState, recordLimbicState } from './cloudLimbic';
-export type { CloudLoopState } from './cloudRunState';
 
 /** The runtime context an engine is constructed with (the surface-specific wiring
  *  that {@link AgentRunInput} deliberately omits). */

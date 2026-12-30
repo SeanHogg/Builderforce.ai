@@ -32,7 +32,7 @@
  * so there is exactly one place in the codebase that decides each of those, and this
  * module only decides what to DO about the answer.
  */
-import type { AutoRunReason } from '../swimlane/evaluateAutoRun';
+import type { AutoRunReason } from '../swimlane/autoRunReasons';
 import type { ReadinessAction } from './evaluateTicketReadiness';
 import { DAY_MS } from '../../domain/shared/time';
 

@@ -22,9 +22,6 @@ vi.mock('../marketplace/skillCommerce', () => ({ SKILL_PURCHASE_KIND: 'skill_pur
 // `prepaidPacks.test.ts`; this file is about the per-kind metadata settlers.
 vi.mock('./prepaidPackProducts', () => ({ PREPAID_PACK_PRODUCTS: [] }));
 vi.mock('../spawn/spawnMembership', () => ({ SPAWN_PLAN_KIND: 'spawn_plan', recordSpawnPlanEvent: vi.fn() }));
-vi.mock('../commerce/replayPackSettlement', () => ({
-  REPLAY_PACK_ORDER_PREFIX: 'rp-', refundReplayPackOrder: vi.fn(),
-}));
 vi.mock('../finance/receivables', () => ({ TENANT_INVOICE_KIND: 'tenant_invoice', settleInvoiceCheckout: vi.fn() }));
 vi.mock('../tenant/businessPhoneSubscription', () => ({ recordBusinessPhoneEvent: vi.fn() }));
 vi.mock('../tenant/managedAgentHostSubscription', () => ({

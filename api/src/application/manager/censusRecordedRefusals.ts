@@ -28,7 +28,8 @@
  *     {@link AUTORUN_COOLDOWN_MAX_MS}, so an older cooldown row is no longer in force.
  */
 import type { Db } from '../../infrastructure/database/connection';
-import { AUTORUN_COOLDOWN_MAX_MS, type AutoRunReason } from '../swimlane/evaluateAutoRun';
+import { AUTORUN_COOLDOWN_MAX_MS } from '../swimlane/rerunBackoff';
+import type { AutoRunReason } from '../swimlane/autoRunReasons';
 import { loadLatestRefusals, type RecordedRefusal } from '../runtime/autoRunSkipReader';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 

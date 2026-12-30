@@ -3,12 +3,10 @@ import {
   autoRunSkipState, claimAutoRunSkipState, clearAutoRunSkip, recordAutoRunSkip,
   SKIP_REAFFIRM_TTL_SECONDS,
 } from './autoRunSkipLedger';
-import type { AutoRunReason } from '../swimlane/evaluateAutoRun';
+import type { AutoRunReason } from '../swimlane/autoRunReasons';
 
-vi.mock('./cloudAgentEngine', () => ({
-  recordCloudToolEvent: vi.fn(async () => undefined),
-}));
-const { recordCloudToolEvent } = await import('./cloudAgentEngine');
+vi.mock('./cloudToolEvents', () => ({ recordCloudToolEvent: vi.fn(async () => undefined) }));
+const { recordCloudToolEvent } = await import('./cloudToolEvents');
 
 /**
  * The amplification this closes: 11,182 `auto_run_skipped` rows in one day, against

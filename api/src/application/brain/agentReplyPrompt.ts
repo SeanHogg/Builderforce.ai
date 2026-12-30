@@ -1,6 +1,6 @@
 /**
  * The addressed-agent reply's TOOLSET and SYSTEM PROMPT. Split out of
- * `BrainService.agentReply` (now `agentReply.ts`).
+ * `agentReply` (`agentReply.ts`).
  *
  * The toolset is resolved BEFORE the prompt because the prompt must name tools by
  * the string the model was actually given — see `agentReplyToolset`.

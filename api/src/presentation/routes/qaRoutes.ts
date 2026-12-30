@@ -82,7 +82,7 @@ import {
   type QaFindingLike,
 } from '../../application/qa/QaFindingRouter';
 import { getProjectQualityTrend, QA_QUALITY_VERSION_KEY } from '../../application/qa/QaQualityService';
-import { onTaskLandedInLane } from '../../application/swimlane/laneEntryTrigger';
+import { onTaskLandedInLane } from '../../application/swimlane/taskLandedInLane';
 import { dispatchQaRunner } from '../../application/qa/dispatchQaRunner';
 import { issueQaSelfTestSession, revokeQaAgentSession } from '../../application/qa/issueQaSelfTestSession';
 import { failQaSelfTestClaim } from '../../application/qa/failQaSelfTestClaim';

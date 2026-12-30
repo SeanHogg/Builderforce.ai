@@ -5,7 +5,7 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
-import { recordCloudToolEvent } from './cloudAgentEngine';
+import { recordCloudToolEvent } from './cloudToolEvents';
 import { deliverWithinClaimWindow, HOST_CLAIM_WINDOW_MS } from './hostClaimWindow';
 import { MANAGED_HOST_WAKE_WAIT_MS, wakeManagedAgentHost } from '../agentHost/wakeManagedAgentHost';
 import type { ResolvedArtifacts } from '../../domain/shared/types';

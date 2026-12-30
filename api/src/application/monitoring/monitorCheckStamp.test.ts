@@ -25,7 +25,7 @@ describe('monitorCheckNeedsWrite', () => {
   });
 
   it('is what applyResult gates its stamp and its still-unknown event on', () => {
-    const service = readFileSync(fileURLToPath(new URL('./MonitoringService.ts', import.meta.url).href), 'utf8');
+    const service = readFileSync(fileURLToPath(new URL('./MonitorEvaluationService.ts', import.meta.url).href), 'utf8');
     expect(service).toMatch(/const stamp = monitorCheckNeedsWrite\(monitor, consecutiveFailures, now\.getTime\(\)\);/);
     expect(service).toMatch(/result === 'unknown' && monitor\.status === 'unknown' && stamp/);
   });

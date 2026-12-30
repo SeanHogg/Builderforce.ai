@@ -9,16 +9,8 @@
  */
 
 import type { Db, Tx } from '../../../infrastructure/database/connection';
-import {
-  appliedExisting,
-  appliedNew,
-  conflict,
-  mutateGate,
-  rejected,
-  sameCanonical,
-  type BoundedImportOutcome,
-} from '../../sync/importers';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
+import { appliedExisting, appliedNew, conflict, mutateGate, rejected, sameCanonical } from '../../sync/importers/importOutcomes';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedImportOutcome } from '../../sync/syncPorts';
 import { tombstonePayload } from '../../sync/tombstone';
 import type { StorageGuardOptions } from '../../storage/tenantStorageCap';
 import { applyBoardEdit, type BoardEdit } from '../boardEditWriter';

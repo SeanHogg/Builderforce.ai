@@ -19,7 +19,7 @@ import type { Env } from '../../env';
 import { boards, swimlanes } from '../../infrastructure/database/schema';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { invalidateBoardLanesCache } from './boardReads';
-import { invalidateLaneRouting } from './laneRouting';
+import { invalidateLaneRouting } from './laneRoutingCache';
 
 export type LaneInfo = {
   position: number;

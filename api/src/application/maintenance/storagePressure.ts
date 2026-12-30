@@ -43,7 +43,7 @@ import { buildDatabase, databaseForConnection } from '../../infrastructure/datab
 import type { Env } from '../../env';
 import { SWEPT_TABLES, type SweptConnection } from './sweptTables';
 import { compressDays, compressedWindow } from './retentionPurge';
-import { runOperation } from '../operations/runOperation';
+import type { OperationRunner } from '../operations/operationRunner';
 import { runBloatReclaim, runTableVacuum } from './tableMaintenance';
 
 /**
@@ -189,7 +189,7 @@ export function compressionPlan(pressure: number): CompressedWindow[] {
  * rows, `VACUUM (ANALYZE)` records the freed pages AND refreshes the statistics the
  * bloat estimate reads, and only then does the reclaim decide what to rewrite.
  */
-export async function runStoragePressureSweep(env: Env, now: number = Date.now()): Promise<StoragePressureResult> {
+export async function runStoragePressureSweep(env: Env, runOperation: OperationRunner): Promise<StoragePressureResult> {
   const endpoints = await measureStorage(env);
   const pressure = Math.max(0, ...endpoints.map((e) => e.pressure));
   const tier = endpoints.some((e) => e.tier === 'critical')

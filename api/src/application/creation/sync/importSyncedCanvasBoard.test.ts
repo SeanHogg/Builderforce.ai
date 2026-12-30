@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { appliedNew } from '../../sync/importers';
+import { appliedNew } from '../../sync/importers/importOutcomes';
 import { boundKey, ctx, dbOf, event, mapping, stores } from '../../sync/importers/__fixtures__/importerHarness';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
 import type { CanvasSyncPorts } from './canvasSyncPorts';

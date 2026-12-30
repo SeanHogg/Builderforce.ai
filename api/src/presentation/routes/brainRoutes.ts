@@ -35,6 +35,7 @@ import { handleAssetSign, handleAssetUpload, handleTenantAssetRead } from './ass
 import { resolveAppBaseUrl, type Env, type HonoEnv } from '../../env';
 import type { BrainService } from '../../application/brain/BrainService';
 import type { ArchivedFilter } from '../../application/brain/brainChats';
+import { agentReply } from '../../application/brain/agentReply';
 import { runWrittenTurnEffects } from '../../application/brain/writtenTurnEffects';
 import { latestChatDiagnostics, saveChatDiagnostics } from '../../application/brain/chatDiagnosticsStore';
 import type { Db } from '../../infrastructure/database/connection';
@@ -330,7 +331,7 @@ export function createBrainRoutes(brainService: BrainService, db: Db): Hono<Hono
     // Everything the written turns set in motion (ticket comment, pings, addressed-agent replies, Evermind learning) - for what was
     // WRITTEN now only: a deduplicated keyed POST answers its original rows and fires none of it.
     const { evermindLearn, dispatchThrottled } = await runWrittenTurnEffects({
-      env: c.env as Env, db, brainService, chatId: id, tenantId, userId: c.get('userId') as string, role: c.get('role') as string | undefined,
+      env: c.env as Env, db, chatId: id, tenantId, userId: c.get('userId') as string, role: c.get('role') as string | undefined,
       authToken: bearerToken(c.req.header('authorization')),
       waitUntil: (work) => c.executionCtx.waitUntil(work),
       executionCtx: () => c.executionCtx,
@@ -694,7 +695,8 @@ export function createBrainRoutes(brainService: BrainService, db: Db): Hono<Hono
     // The agent runs its platform-tool loop with the TRIGGERING user's role/token,
     // so it can never exceed the human's own permissions.
     const authToken = bearerToken(c.req.header('authorization'));
-    const result = await brainService.agentReply(
+    const result = await agentReply(
+      db,
       id,
       c.get('tenantId') as number,
       c.get('userId') as string,

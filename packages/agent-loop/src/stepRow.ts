@@ -1,7 +1,7 @@
 /**
  * The durable STEP ROW — the single stored form of a run's tool call, LLM turn or
  * memory step. Every writer builds it here: the client run loop (brain-embedded
- * `persistStep`) and the server's addressed-agent reply (api `BrainService.agentReply`),
+ * `persistStep`) and the server's addressed-agent reply (api `agentReply`),
  * so the row cannot drift between them. Readers parse it back with brain-embedded's
  * `parseStepMessage`.
  *

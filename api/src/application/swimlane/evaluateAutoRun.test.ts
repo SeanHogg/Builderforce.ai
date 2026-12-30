@@ -1,17 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../kanban/managedLaneRoles', () => ({ resolveManagedProducer: vi.fn() }));
+import { classifyResolvedAutoRun, parseRequiredCapabilities, evaluateTaskAutoRun } from './evaluateAutoRun';
 import {
-  classifyResolvedAutoRun,
-  parseRequiredCapabilities,
-  trailingUnproductiveStreak,
-  autoRunCooldownRemainingMs,
-  AUTORUN_COOLDOWN_BASE_MS,
-  MAX_CONSECUTIVE_AUTORUN_FAILURES,
-  AUTO_RUN_REASON_TEXT,
-  EVALUATED_AUTO_RUN_REASONS,
-  evaluateTaskAutoRun,
-} from './evaluateAutoRun';
+  trailingUnproductiveStreak, autoRunCooldownRemainingMs, AUTORUN_COOLDOWN_BASE_MS, MAX_CONSECUTIVE_AUTORUN_FAILURES,
+} from './rerunBackoff';
+import { AUTO_RUN_REASON_TEXT, EVALUATED_AUTO_RUN_REASONS } from './autoRunReasons';
 import { resolveManagedProducer } from '../kanban/managedLaneRoles';
 import type { Db } from '../../infrastructure/database/connection';
 import type { RuntimeService } from '../runtime/RuntimeService';

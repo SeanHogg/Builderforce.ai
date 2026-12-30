@@ -22,7 +22,7 @@
  */
 
 import { isCreationObjectKind } from '@builderforce/creation-canvas-contract';
-import { conflict, rejected } from '../../sync/importers';
+import { conflict, rejected } from '../../sync/importers/importOutcomes';
 import { MAX_CREATION_OBJECTS, objectDeleteStatements, objectUpsertStatement, type GraphObjectInput } from '../creationGraphWriter';
 import { validateResourceAccess } from '../resourceAccess';
 import { boardOfObject, countBoardObjects, objectsOnBoard } from './canvasGraphReads';

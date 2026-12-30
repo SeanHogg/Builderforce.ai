@@ -5,8 +5,8 @@
 
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { PlanLimitError } from '../../../domain/tenant/planLimitError';
-import { appliedExisting, appliedNew, rejected, type BoundedImportOutcome } from '../../sync/importers';
-import type { SyncEntityMappingRow } from '../../sync/syncPorts';
+import { appliedExisting, appliedNew, rejected } from '../../sync/importers/importOutcomes';
+import type { SyncEntityMappingRow, BoundedImportOutcome } from '../../sync/syncPorts';
 import type { BoardEditResult } from '../boardEditWriter';
 import { isCreationEventWriteConflict } from '../creationGraphWriter';
 

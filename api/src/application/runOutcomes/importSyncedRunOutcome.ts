@@ -20,17 +20,8 @@
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { Db } from '../../infrastructure/database/connection';
 import { parseRunOutcomeRecord, RETRYABLE_RUN_OUTCOME_REFUSALS, type ParsedRunOutcome } from '../../domain/runOutcomes/runOutcomeRecord';
-import type { SyncEventInput, SyncImportContext, SyncStoreSet } from '../sync/syncPorts';
-import {
-  appliedExisting,
-  appliedNew,
-  conflict,
-  mutateGate,
-  pending,
-  preludeRejection,
-  rejected,
-  type BoundedImportOutcome,
-} from '../sync/importers/index';
+import type { SyncEventInput, SyncImportContext, SyncStoreSet, BoundedImportOutcome } from '../sync/syncPorts';
+import { appliedExisting, appliedNew, conflict, mutateGate, pending, preludeRejection, rejected } from '../sync/importers/importOutcomes';
 import { runOutcomesDatabase, writeRunOutcome, type RunOutcomeWrite } from './runOutcomeStore';
 import type { Env } from '../../env';
 import { learnSyncedRunOutcome } from './outcomeLearningSeams';

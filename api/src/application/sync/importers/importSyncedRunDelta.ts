@@ -23,18 +23,10 @@ import { readRunDeltaRecord } from '../../../domain/runDelta/runDeltaRecord';
 import { pgErrorOf } from '../../../infrastructure/database/uniqueViolation';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import type { RunDeltaImportPorts } from '../../runDelta/runDeltaPorts';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet } from '../syncPorts';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet, BoundedImportOutcome } from '../syncPorts';
 import {
-  appliedExisting,
-  appliedNew,
-  clampedClientTime,
-  conflict,
-  mutateGate,
-  pending,
-  preludeRejection,
-  rejected,
-  type BoundedImportOutcome,
-} from './index';
+  appliedExisting, appliedNew, clampedClientTime, conflict, mutateGate, pending, preludeRejection, rejected,
+} from './importOutcomes';
 
 const SOURCE = 'application/sync/importers/importSyncedRunDelta.ts';
 /** SQLSTATE classes a malformed row raises: 22 data exception, 23 integrity constraint violation. */

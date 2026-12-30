@@ -30,10 +30,12 @@ vi.mock('../../buildRuntimeService', () => ({
     postLifecycleMilestoneById: vi.fn(async () => {}),
   }),
 }));
-vi.mock('../../application/runtime/cloudAgentEngine', () => ({
+vi.mock('../../application/runtime/cloudAgentEngine', () => ({ resolveAgentEngine: vi.fn(() => ({ id: 'builderforce-v3', run: vi.fn(async () => { h.runs += 1; throw new Error(h.thrown); }) })) }));
+vi.mock('../../application/runtime/cloudPrepare', () => ({
   prepareCloudRun: vi.fn(),
-  resolveAgentEngine: vi.fn(() => ({ id: 'builderforce-v3', run: vi.fn(async () => { h.runs += 1; throw new Error(h.thrown); }) })),
   markCloudExecutionRunning: vi.fn(async () => {}),
+}));
+vi.mock('../../application/runtime/cloudLimbic', () => ({
   initialCloudLimbicState: vi.fn(() => ({})),
   evolveCloudLimbicState: vi.fn((s: unknown) => s),
   recordLimbicState: vi.fn(async () => {}),

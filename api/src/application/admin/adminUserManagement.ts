@@ -29,7 +29,7 @@ import {
 } from '../../infrastructure/auth/superadminFlag';
 import { isUsageLimitsExempt, type UsageLimitsExemptSetting } from '../../domain/tenant/usageLimitsExempt';
 import { invalidateOnlineAgentHost } from '../llm/egressHosts';
-import { tenantLimitsExemptMemberCacheKey } from '../llm/tenantTokenAvailability';
+import { tenantLimitsExemptMemberCacheKey } from '../llm/usageLimitsExemption';
 
 const PASSWORD_RESET_TTL_MS = 24 * 60 * 60 * 1000;
 

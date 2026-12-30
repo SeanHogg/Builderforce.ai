@@ -14,9 +14,8 @@ import {
 import { ensureTaskPrd } from './cloudAgent/prd';
 import { resolveArtifacts } from '../artifact/resolveArtifacts';
 import { notifyExecutionSubscribers } from './executionEvents';
-import {
-  recordCloudToolEvent, resolveCloudAgent,
-} from './cloudAgentEngine';
+import { recordCloudToolEvent } from './cloudToolEvents';
+import { resolveCloudAgent } from './cloudAgent/agent';
 import { resolveDefaultCloudAgentRef } from './defaultCloudAgent';
 import { enforceCloudRunCap, type CloudRunCapResult } from './cloudRunLedger';
 import { resolveProjectInferenceModel } from '../llm/projectEvermind';

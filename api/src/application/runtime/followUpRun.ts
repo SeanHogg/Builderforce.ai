@@ -32,7 +32,7 @@ import { admissionRefusalOf, cloudStartRefusalOf, preAdmitRun, type AdmissionRef
 import { enqueueExecutionMessage } from './executionSteering';
 import { recordPrdDirective } from './cloudAgent/prd';
 import { submittingUserId } from './dispatcherLabel';
-import { AUTO_RUN_REASON_TEXT } from '../swimlane/evaluateAutoRun';
+import { AUTO_RUN_REASON_TEXT } from '../swimlane/autoRunReasons';
 
 /** `users.id` is `varchar(36)`; a wider value can never match and would raise 22001. */
 const MAX_USER_ID_CHARS = 36;

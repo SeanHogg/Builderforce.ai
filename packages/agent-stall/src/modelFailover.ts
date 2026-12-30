@@ -10,7 +10,7 @@
  * The gateway model surface, as `/llm/v1/models` returns it and both browser hosts
  * cache it. Structurally a superset of what `classifyModelFunding` takes, so one
  * cached object feeds both. A SERVER caller composes the same shape from the pool
- * constants it already has (see `BrainService.agentReply`).
+ * constants it already has (see `agentReply`).
  */
 export interface ModelFallbackSurface {
   /** The plan pool — every model this tenant may select. */

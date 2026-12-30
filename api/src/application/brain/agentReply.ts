@@ -1,6 +1,7 @@
 /**
  * Addressed-agent reply — a chat-scoped run that answers AS an invited agent.
- * Split out of `BrainService.ts` (whose `agentReply` delegates here).
+ * Called directly by its two callers, the reply route and `writtenTurnEffects`, never through `BrainService`:
+ * the tools it runs use that facade.
  *
  * Produce a reply AS an invited agent participant and post it as an assistant
  * turn attributed to that agent (metadata `authoredBy: {kind:'agent', ref, name}`,

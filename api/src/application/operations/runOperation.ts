@@ -101,7 +101,7 @@ export async function runOperation(target: string | OperationDef, input: RunOper
   let detail: unknown;
   try {
     const result = await runInsideOperation(def.key, () => def.run({
-      env, db, controls, budget: input.budget ?? createTickDispatchBudget(), params: input.params, batchSize: def.batchSize,
+      env, db, controls, budget: input.budget ?? createTickDispatchBudget(), params: input.params, batchSize: def.batchSize, runOperation,
     }));
     summary = summarize(result);
     detail = result.detail;

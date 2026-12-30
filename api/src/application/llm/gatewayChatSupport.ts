@@ -68,7 +68,7 @@ export function providersConnectedElsewhereCached(env: Env, userId: string, tena
  * Audit: when the caller identifies the Brain chat this completion is serving
  * (`metadata.chatId`), record an activity row naming WHICH MODEL served the DEFAULT
  * agent's turn — the gateway twin of the addressed-agent emit in
- * `BrainService.agentReply`, sharing its ONE metadata builder so the audit timeline's
+ * `agentReply`, sharing its ONE metadata builder so the audit timeline's
  * model chip reads identical keys from either path. Turns without a chat id
  * (SDK/on-prem/cloud traffic) are not chat activity and emit nothing (null).
  * Best-effort by design — `llm_usage_log` stays the billing source of truth.

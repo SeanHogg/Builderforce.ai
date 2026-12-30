@@ -16,7 +16,7 @@ import type { Env } from '../../env';
 import { countTenantAgentHosts, countTenantProjects } from '../../application/tenant/tenantResourceCounts';
 import { canAddAgentHost, canAddProject, canAddSeat } from '../../domain/tenant/PlanLimits';
 import { resolveSubjectLimits } from '../../domain/tenant/tenantLimits';
-import { tenantHasLimitsExemptMember } from '../../application/llm/tenantTokenAvailability';
+import { tenantHasLimitsExemptMember } from '../../application/llm/usageLimitsExemption';
 import { resolveTenantEffectivePlan } from '../../application/tenant/tenantPlanSnapshot';
 import { seatCapacityForTenant } from '../../application/tenant/seatCapacity';
 import { planFeatureUnavailable } from '../../application/credits/creditRefusals';

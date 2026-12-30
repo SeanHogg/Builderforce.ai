@@ -31,7 +31,7 @@ import { inTransaction, type Db, type Tx } from '../../infrastructure/database/c
 import { executions } from '../../infrastructure/database/schema';
 import type { PlanLimitRefusalInput } from '@builderforce/spend-contract';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { AUTO_RUN_REASON_TEXT } from '../swimlane/evaluateAutoRun';
+import { AUTO_RUN_REASON_TEXT } from '../swimlane/autoRunReasons';
 import { ADMISSION_CANCEL_ACTOR } from './admissionActor';
 import { recordCloudToolEvent } from './cloudToolEvents';
 import { enforceConcurrentRunCap, liveCloudExecutionIds, resolveConcurrentRunLimit } from './concurrentRunCap';

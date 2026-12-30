@@ -32,7 +32,7 @@ vi.mock('./concurrentRunCap', () => ({
 }));
 vi.mock('./executionSteering', () => ({ enqueueExecutionMessage: async () => 1 }));
 vi.mock('./cloudAgent/prd', () => ({ recordPrdDirective: async () => undefined }));
-vi.mock('../swimlane/evaluateAutoRun', () => ({ AUTO_RUN_REASON_TEXT: { cloud_run_limit: 'x' } }));
+vi.mock('../swimlane/autoRunReasons', () => ({ AUTO_RUN_REASON_TEXT: { cloud_run_limit: 'x' } }));
 vi.mock('./cloudDispatch', () => ({ buildFollowUpPayload: () => '{}', withExecutor: (p: string) => p }));
 
 import { startFollowUpRun, type FollowUpRunArgs } from './followUpRun';

@@ -5,7 +5,8 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { recordCloudToolEvent, type resolveCloudAgent } from './cloudAgentEngine';
+import { recordCloudToolEvent } from './cloudToolEvents';
+import type { resolveCloudAgent } from './cloudAgent/agent';
 import { UNATTRIBUTED_RUN_MESSAGE, type resolveDefaultCloudAgentRef } from './defaultCloudAgent';
 import { parseRepoId } from './cloudDispatch';
 import { executions, projectRepositories, tasks } from '../../infrastructure/database/schema';

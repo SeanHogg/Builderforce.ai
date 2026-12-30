@@ -17,7 +17,7 @@ import {
 } from '../../infrastructure/database/schema';
 import { projectInTenant } from '../project/projectOwnership';
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
-import { loadConnectionCredentials } from '../boardsync/drizzleStore';
+import { loadConnectionCredentials } from '../boardsync/connectionCredentials';
 import {
   createBoardProvider,
   PermanentBoardProviderError,

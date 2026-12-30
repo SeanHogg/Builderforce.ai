@@ -3,7 +3,7 @@
  *
  * The visual monitoring surface: diagram boards, monitor pins overlaid on them, a
  * manual signal-test, and the incident/monitor reporting rollup. A monitor breach
- * opens an incident (MonitoringService → IncidentService), so this surface is the
+ * opens an incident (MonitorEvaluationService → IncidentService), so this surface is the
  * proactive front-door to the on-call investigation loop.
  *
  * The diagram image itself is uploaded via the shared POST /api/brain/upload (R2), and
@@ -22,6 +22,7 @@ import { TenantRole } from '../../domain/shared/types';
 
 import { monitoringVersionKey, incidentVersionKey } from '../../application/insights/versionKeys';
 import { MonitoringService, type MonitorType } from '../../application/monitoring/MonitoringService';
+import { MonitorEvaluationService } from '../../application/monitoring/MonitorEvaluationService';
 import type { HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { parseOptionalBody, z, zJsonObject } from './requestBody';
@@ -152,7 +153,7 @@ export function createMonitoringRoutes(db: Db): Hono<HonoEnv> {
   router.post('/monitors/:id/test-signal', requireRole(TenantRole.MANAGER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const b = await parseOptionalBody(c, TestSignalBody);
-    const res = await new MonitoringService(db).recordSignal(tenantId, c.req.param('id'), { status: b.status, value: b.value, message: b.message ?? null }, c.env);
+    const res = await new MonitorEvaluationService(db).recordSignal(tenantId, c.req.param('id'), { status: b.status, value: b.value, message: b.message ?? null }, c.env);
     await invalidate(c, tenantId);
     return c.json(res);
   });

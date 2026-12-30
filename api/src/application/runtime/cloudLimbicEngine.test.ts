@@ -1,11 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  resolveAgentEngine,
-  initialCloudLimbicState,
-  evolveCloudLimbicState,
-  CloudLimbicEngine,
-  type CloudEngineContext,
-} from './cloudAgentEngine';
+import { resolveAgentEngine, CloudLimbicEngine, type CloudEngineContext } from './cloudAgentEngine';
+import { initialCloudLimbicState, evolveCloudLimbicState } from './cloudLimbic';
 import { CURRENT_ENGINE_ID } from '@builderforce/agent-tools';
 import { buildLimbicBlock, neutralLimbicState } from '@seanhogg/builderforce-memory-engine/limbic';
 import { loadPersonaSetpoints } from '../artifact/capabilityContext';

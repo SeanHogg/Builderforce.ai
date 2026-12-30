@@ -4,7 +4,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { agentHosts, executions, ideAgents, projects, tasks } from '../../infrastructure/database/schema';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { liveExecution } from '../rehearsal/executionMode';
-import { DEFAULT_CLOUD_REF } from './cloudAgentEngine';
+import { DEFAULT_CLOUD_REF } from './cloudAgent/agent';
 import { executionStateVersion } from './executionStateVersion';
 import { loadRunActivity, MAX_ACTIVITY_DAYS } from './runActivity';
 import { loadTaskRuns, type TaskRun } from './taskRunChips';

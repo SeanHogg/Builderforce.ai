@@ -21,7 +21,8 @@ import { boardConnections, externalTicketLinks, projects } from '../../infrastru
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { SyncEngine, type StoredConnection } from '../../application/boardsync/SyncEngine';
-import { createDrizzleStore, loadConnectionCredentials } from '../../application/boardsync/drizzleStore';
+import { createDrizzleStore } from '../../application/boardsync/drizzleStore';
+import { loadConnectionCredentials } from '../../application/boardsync/connectionCredentials';
 import { createBoardProvider } from '../../application/boardsync/providers';
 import { isItsmProvider, syncItsmConnection } from '../../application/boardsync/itsmIngest';
 import { BOARD_PROVIDERS, BOARD_PROVIDER_IDS } from '../../application/boardsync/providerCatalog';

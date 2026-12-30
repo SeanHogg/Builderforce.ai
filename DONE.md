@@ -1,3 +1,9 @@
+## 2026-12-30  The API no longer has a 175-file import cycle
+
+The repository scan found 175 files in `api/src` that all depended on each other through imports, plus five smaller cycles. Shared pieces moved into 11 small modules, and importers now use the module that owns each piece. One cycle is left on purpose: four database schema files whose tables reference each other. Behaviour is meant to be unchanged.
+
+A new CI check, `check:api-import-cycles`, fails if a cycle appears outside the schema folder or grows past four files.
+
 ## 2026-12-30  API-key setup is table-driven, and a stopped media server lets go of its timer
 
 The repository scan ranked the API-key provider handler as the most complex function in the codebase, at 172. Each provider is now an entry in a table, and the few with their own steps have small handlers. The highest score in the new files is 9. OpenRouter, xAI, Hugging Face, MiniMax and OpenAI use the same key helpers. About 300,000 old-against-new comparisons matched, apart from one intended change: a missing answer is stored as empty, not as the text `undefined`. The terminal prompts already return an empty string, so that guards other prompt sources.

@@ -3,8 +3,6 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * laneEntryTrigger — the ONE funnel every writer that lands a ticket in a lane
  * goes through.
  *
- * Two exports, one behind the other:
- *
  *  • {@link maybeAutoRunOnLaneEntry} — the board "autonomous trigger" itself (moved
  *    here from `presentation/routes/taskRoutes`, which now re-exports it so every
  *    existing import path keeps working). It lives in the APPLICATION layer because
@@ -12,18 +10,10 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  *    cron sweeps, the MCP tools) must be able to reach it without importing a route
  *    module.
  *
- *  • {@link onTaskLandedInLane} — the writer-facing funnel. A writer that creates or
- *    moves a ticket often knows only `taskId` (board-sync knows the project but not
- *    the resolved lane; a finding router knows neither), so this resolves the missing
- *    `projectId` / `status` from the row in ONE query and then fires the trigger.
- *    It never throws and never needs the caller to build a RuntimeService.
+ *  • {@link routeLaneEntry} — the door in front of it, which picks the engine that runs the lane.
  *
- * Before this funnel existed, four writers landed tasks in lanes with a raw insert /
- * `createTask` and never fired the trigger — a Jira/Linear ticket synced into a
- * staffed auto-gated lane, a QA finding's fix ticket, an architecture-analysis
- * ticket and a quality "fix with agent" ticket were all rescued only by the ≤5-minute
- * cron sweep (autonomousExecutionSweep), if at all. Every one of those call sites now
- * routes through here instead of re-implementing the trigger call ad hoc.
+ * A writer that holds no RuntimeService and may know only the `taskId` goes through
+ * `taskLandedInLane.ts`, which resolves the rest and calls {@link routeLaneEntry}.
  */
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
@@ -31,9 +21,8 @@ import type { Env } from '../../env';
 import { tasks, projects } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { RuntimeService } from '../runtime/RuntimeService';
-import { buildRuntimeService } from '../../buildRuntimeService';
 import { dispatchCloudRunForTask } from '../runtime/dispatchCloudRun';
-import { recordCloudToolEvent } from '../runtime/cloudAgentEngine';
+import { recordCloudToolEvent } from '../runtime/cloudToolEvents';
 import {
   autoRunSkipState, claimAutoRunSkipState, clearAutoRunSkip, emitAutoRunSkip, recordAutoRunSkip,
 } from '../runtime/autoRunSkipLedger';
@@ -538,25 +527,6 @@ export async function maybeAutoRunOnLaneEntry(
   }
 }
 
-/** What a writer knows when it lands a ticket in a lane. `projectId` / `status` are
- *  optional: whatever is missing is resolved from the task row in one query. */
-export interface LaneEntrySignal {
-  tenantId: number;
-  taskId: number;
-  /** The ticket's project, when the writer already has it (skips a lookup). */
-  projectId?: number | null;
-  /** The lane the ticket now sits in, when the writer already has it. */
-  status?: string | null;
-  /** Attribution for the dispatched run (e.g. 'system:board-sync'). */
-  submittedBy: string;
-  /** The lane the ticket came FROM, for the same-lane re-entry loop guard. */
-  originLaneKey?: string;
-  /** Reuse the caller's RuntimeService instead of building one. */
-  runtimeService?: RuntimeService;
-  /** The mutation that landed it, when it was an UPDATE (see {@link routeLaneEntry}). */
-  change?: LaneEntryChange;
-}
-
 /** A ticket write as the lane trigger sees it: the trigger inputs before and after.
  *  `before` null is a create. */
 export interface LaneEntryChange {
@@ -644,51 +614,4 @@ export async function routeLaneEntry(
     ...(args.signalCronGate === false ? { signalCronGate: false } : {}),
     ...(args.onBlocked ? { onBlocked: args.onBlocked } : {}),
   });
-}
-
-/**
- * THE funnel: fire the canonical lane trigger for a ticket that a writer just
- * landed in a lane. Resolves any missing `projectId` / `status` from the row,
- * builds a RuntimeService if the caller has none, and never throws (a telemetry
- * or dispatch failure must never fail the write that produced the ticket).
- *
- * Callers: board-sync inbound (`boardsync/drizzleStore.upsertTask`), the QA finding
- * router, the repo-analysis run route and the quality "fix with agent" route.
- * The trigger itself is idempotent (it dedupes on a live execution), so calling it
- * after a writer has already started its own run is a safe no-op — the evaluation
- * returns `already_running`.
- */
-export async function onTaskLandedInLane(env: Env, db: Db, signal: LaneEntrySignal): Promise<boolean> {
-  try {
-    // Before the row lookup below: a write that cannot change the outcome costs nothing.
-    if (signal.change && !mutationCanTriggerLaneEntry(signal.change.before, signal.change.after)) return false;
-    let projectId = signal.projectId ?? null;
-    let status = signal.status ?? null;
-    if (projectId == null || status == null) {
-      const [row] = await db
-        .select({ projectId: tasks.projectId, status: tasks.status })
-        .from(tasks)
-        .where(eq(tasks.id, signal.taskId))
-        .limit(1);
-      if (!row) return false;
-      projectId ??= row.projectId;
-      status ??= row.status;
-    }
-    if (projectId == null || !status) return false;
-
-    const runtimeService = signal.runtimeService ?? buildRuntimeService(env, db);
-    return await routeLaneEntry(env, db, runtimeService, {
-      tenantId:  signal.tenantId,
-      projectId,
-      taskId:    signal.taskId,
-      status,
-      submittedBy: signal.submittedBy,
-      ...(signal.originLaneKey ? { originLaneKey: signal.originLaneKey } : {}),
-    });
-  } catch (err) {
-    // The trigger instruments its OWN throws; this catch only covers the resolution
-    // step above, which must never break the writer that produced the ticket.
-    reportCaughtError(err, { source: "application/swimlane/laneEntryTrigger.ts", operation: "onTaskLandedInLane", context: { logMessage: `[lane-entry] resolve failed for task ${signal.taskId}`, details: err } });
-    return false;
-  }
 }

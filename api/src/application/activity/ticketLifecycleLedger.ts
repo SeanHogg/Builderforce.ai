@@ -54,10 +54,8 @@ import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/read
 import { ExecutionStatus } from '../../domain/shared/types';
 import { liveExecution } from '../rehearsal/executionMode';
 import { isDoneStatus } from '../../domain/shared/doneClass';
-import {
-  autoRunReasonEvaluationText, EVALUATED_AUTO_RUN_REASONS,
-  type AutoRunEvaluation, type AutoRunReason, type TenantTokenVerdict,
-} from '../swimlane/evaluateAutoRun';
+import type { AutoRunEvaluation, TenantTokenVerdict } from '../swimlane/evaluateAutoRun';
+import { autoRunReasonEvaluationText, EVALUATED_AUTO_RUN_REASONS, type AutoRunReason } from '../swimlane/autoRunReasons';
 import {
   AUTO_RUN_AWAITING_APPROVAL_TOOL, AUTO_RUN_DISPATCHED_TOOL, AUTO_RUN_ERROR_TOOL, AUTO_RUN_SKIPPED_TOOL,
   refusalFromRow,

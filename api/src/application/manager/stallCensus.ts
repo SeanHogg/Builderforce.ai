@@ -61,7 +61,8 @@ import {
   decideManagedLaneAuthority, isStageProductionDischarged, loadBoardLaneAuthorities, pickManagedProducer,
   type LaneAuthorityInputs, type ManagedProducerSlot,
 } from '../kanban/managedLaneRoles';
-import { MAX_AUTONOMOUS_RUNS_PER_TASK, MAX_CONSECUTIVE_AUTORUN_FAILURES, type AutoRunReason } from '../swimlane/evaluateAutoRun';
+import { MAX_AUTONOMOUS_RUNS_PER_TASK, MAX_CONSECUTIVE_AUTORUN_FAILURES } from '../swimlane/rerunBackoff';
+import type { AutoRunReason } from '../swimlane/autoRunReasons';
 import { diagnoseStall, STALL_AFTER_MS, type StallCause } from './stallTriage';
 import { loadRecordedRefusalReasons } from './censusRecordedRefusals';
 import { getEffectiveManagerPolicy } from './managerPolicyStore';

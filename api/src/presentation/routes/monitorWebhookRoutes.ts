@@ -10,7 +10,7 @@
  * { status: ok|breach|up|down|firing|resolved, value: number, message: string }.
  */
 import { Hono } from 'hono';
-import { MonitoringService } from '../../application/monitoring/MonitoringService';
+import { MonitorEvaluationService } from '../../application/monitoring/MonitorEvaluationService';
 import type { HonoEnv, Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { RequestValidationError } from '../../domain/shared/errors';
@@ -43,7 +43,7 @@ export function createMonitorWebhookRoutes(db: Db): Hono<HonoEnv> {
     const monitorId = c.req.param('monitorId');
     const token = c.req.query('token') ?? c.req.header('x-monitor-token') ?? '';
 
-    const svc = new MonitoringService(db);
+    const svc = new MonitorEvaluationService(db);
     const monitor = await svc.monitorForSignal(monitorId);
     if (!monitor || !monitor.webhookSecret) return c.json({ error: 'unknown monitor' }, 404);
     if (token !== monitor.webhookSecret) return c.json({ error: 'invalid token' }, 401);
@@ -60,7 +60,7 @@ export function createMonitorWebhookRoutes(db: Db): Hono<HonoEnv> {
       message: body.message?.slice(0, 500) ?? null,
     };
 
-    // `recordSignal` invalidates the monitoring reads itself — see MonitoringService.
+    // `recordSignal` invalidates the monitoring reads itself — see MonitorEvaluationService.
     const res = await svc.recordSignal(monitor.tenantId, monitorId, signal, c.env as Env);
     return c.json({ ok: true, status: res.status });
   });

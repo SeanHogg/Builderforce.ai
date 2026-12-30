@@ -5,7 +5,7 @@
  *
  * The browser hosts read this surface from `/llm/v1/models`; a server loop composes it
  * from the pool constants it already holds. Composed in one place so the addressed
- * reply (`BrainService.agentReply`) and the cloud run (`openRun` → `runAgent`, one step per CloudRunnerDO tick)
+ * reply (`agentReply`) and the cloud run (`openRun` → `runAgent`, one step per CloudRunnerDO tick)
  * offer the same successors in the same order.
  *
  * `data` (the general plan pool) is deliberately OMITTED: these are agentic tool turns,

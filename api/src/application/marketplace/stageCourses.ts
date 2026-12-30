@@ -15,7 +15,7 @@
  * listing. The column read is `companies.business_stage`, never `companies.stage`
  * (that one is the funding / stage-lookup vocabulary).
  */
-import { founderCompanyId as newestCompanyId } from './stagePacks';
+import { founderCompanyId as newestCompanyId } from './founderCompany';
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import {
   BUSINESS_STAGES,

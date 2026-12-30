@@ -9,7 +9,7 @@ vi.mock('../tenant/tenantPlanSnapshot', () => ({
   loadTenantPlanRow: planRow,
   effectivePlanOf: (row: { plan?: string } | null) => (row?.plan ?? 'free'),
 }));
-vi.mock('../llm/tenantTokenAvailability', () => ({ tenantHasLimitsExemptMember: superadmin }));
+vi.mock('../llm/usageLimitsExemption', () => ({ tenantHasLimitsExemptMember: superadmin }));
 vi.mock('../observability/caughtErrorReporter', () => ({ reportCaughtError: vi.fn() }));
 
 import { assertTenantStorageAvailable, tenantStorageStatus, tenantStorageCapBytes } from './tenantStorageCap';

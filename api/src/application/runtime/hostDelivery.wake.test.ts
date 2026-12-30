@@ -5,7 +5,7 @@ vi.mock('../agentHost/wakeManagedAgentHost', () => ({
   MANAGED_HOST_WAKE_WAIT_MS: 60_000,
   wakeManagedAgentHost: (...args: unknown[]) => wake(...args),
 }));
-vi.mock('./cloudAgentEngine', () => ({ recordCloudToolEvent: async () => undefined }));
+vi.mock('./cloudToolEvents', () => ({ recordCloudToolEvent: async () => undefined }));
 
 const { dispatchToAgentHost } = await import('./hostDelivery');
 

@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../integrations/integrationCredentialSecret', () => ({ integrationCredentialSecret: () => 'secret' }));
 vi.mock('./SyncEngine', () => ({ SyncEngine: class {} }));
-vi.mock('./drizzleStore', () => ({ createDrizzleStore: () => ({}), loadConnectionCredentials: async () => null }));
+vi.mock('./drizzleStore', () => ({ createDrizzleStore: () => ({}) }));
+vi.mock('./connectionCredentials', () => ({ loadConnectionCredentials: async () => null }));
 vi.mock('./providers', () => ({ createBoardProvider: () => ({}), isPermanentBoardProviderError: () => false }));
 vi.mock('./itsmIngest', () => ({ isItsmProvider: () => false, syncItsmConnection: async () => undefined }));
 vi.mock('../../infrastructure/database/connection', async (importOriginal) => ({

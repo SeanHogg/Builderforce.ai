@@ -32,18 +32,8 @@ import { resolveSegment } from '../../../infrastructure/auth/segmentResolver';
 import type { Tx } from '../../../infrastructure/database/connection';
 import { chatTicketLinks, tasks } from '../../../infrastructure/database/schema';
 import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet } from '../syncPorts';
-import {
-  appliedExisting,
-  appliedNew,
-  conflict,
-  mappedChat,
-  mutateGate,
-  pending,
-  rejected,
-  sameCanonical,
-  type BoundedImportOutcome,
-} from './index';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet, BoundedImportOutcome } from '../syncPorts';
+import { appliedExisting, appliedNew, conflict, mappedChat, mutateGate, pending, rejected, sameCanonical } from './importOutcomes';
 import { defineSyncImporter } from './defineSyncImporter';
 import { mappedServerKey } from '../syncIds';
 

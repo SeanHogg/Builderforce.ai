@@ -8,7 +8,7 @@
  * web Brain and the VS Code webview Brain, and it is the one place that always knows
  * the RESOLVED chatId of the run. Injecting the directive there (with the real id)
  * gives the primary Brain loop the same behaviour the server-side `@agent` reply loop
- * already has (BrainService.agentReply bakes the chatId in), so:
+ * already has (agentReply bakes the chatId in), so:
  *   1. when the agent's investigation determines work must be done, it CREATES the
  *      work item and links it to this chat (lineage), instead of only describing it;
  *   2. when the agent changes code, that change becomes a ticket linked to this chat.

@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { ServiceUnavailableError } from '../../domain/shared/errors';
 import { DATABASE_UNAVAILABLE_CODE } from '../../infrastructure/database/neonAvailability';
-import { getTenantTokenAvailability, checkTenantTokenGate, resolveTenantTokenLimits, tenantHasLimitsExemptMember } from './tenantTokenAvailability';
+import { getTenantTokenAvailability, checkTenantTokenGate, resolveTenantTokenLimits } from './tenantTokenAvailability';
+import { tenantHasLimitsExemptMember } from './usageLimitsExemption';
 import type { Db } from '../../infrastructure/database/connection';
 
 /**

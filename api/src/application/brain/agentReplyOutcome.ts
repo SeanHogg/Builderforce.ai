@@ -2,7 +2,7 @@
  * What happens AFTER the addressed-agent reply's model loop — the optional Evermind
  * regeneration of the final prose, the actionable empty-reply diagnostic, and the
  * persist + audit + learn of a successful reply. Split out of
- * `BrainService.agentReply` (now `agentReply.ts`).
+ * `agentReply` (`agentReply.ts`).
  */
 
 import { reportCaughtError } from '../observability/caughtErrorReporter';

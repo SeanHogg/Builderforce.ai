@@ -27,22 +27,14 @@ import { brainChatMessages, brainChats } from '../../../infrastructure/database/
 import { bumpChatMessages } from '../../brain/chatCacheVersions';
 import { isStepId } from '../../brain/chatStepStore';
 import { isStepRow } from '@builderforce/agent-loop';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStepStore, SyncStoreSet } from '../syncPorts';
+import type {
+  SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStepStore, SyncStoreSet, BoundedImportOutcome,
+} from '../syncPorts';
 import { messageAuthorFor } from '../../brain/messageAuthor';
 import { sanitizeBrainMessageMetadata } from '../../composerCommands/composerCommandMark';
 import {
-  appliedExisting,
-  appliedNew,
-  clampedClientTime,
-  conflict,
-  insertedId,
-  mappedChat,
-  mutateGate,
-  pending,
-  rejected,
-  sameCanonical,
-  type BoundedImportOutcome,
-} from './index';
+  appliedExisting, appliedNew, clampedClientTime, conflict, insertedId, mappedChat, mutateGate, pending, rejected, sameCanonical,
+} from './importOutcomes';
 import { defineSyncImporter } from './defineSyncImporter';
 import { mappedServerKey } from '../syncIds';
 

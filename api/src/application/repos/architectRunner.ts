@@ -26,7 +26,7 @@ import { RepoService } from '../repos/RepoService';
 import type { TaskService } from '../task/TaskService';
 import { TaskStatus } from '../../domain/shared/types';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
-import { onTaskLandedInLane } from '../swimlane/laneEntryTrigger';
+import { onTaskLandedInLane } from '../swimlane/taskLandedInLane';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { loadProjectInTenant } from '../project/projectOwnership';

@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   reportCaughtError: vi.fn(),
 }));
 vi.mock('../../infrastructure/relay/broadcastRoom', () => ({ broadcastProjectChanged: mocks.broadcastProjectChanged }));
-vi.mock('./laneRouting', () => ({ invalidateLaneRouting: mocks.invalidateLaneRouting }));
+vi.mock('./laneRoutingCache', () => ({ invalidateLaneRouting: mocks.invalidateLaneRouting }));
 vi.mock('../observability/caughtErrorReporter', () => ({ reportCaughtError: mocks.reportCaughtError }));
 
 import {

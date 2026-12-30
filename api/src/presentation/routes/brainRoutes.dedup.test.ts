@@ -15,6 +15,9 @@ import { errorHandler } from '../middleware/errorHandler';
 const learn = vi.hoisted(() => vi.fn(async () => ({ learned: true, version: 3, reason: null })));
 vi.mock('../../application/brain/brainEvermindLearning', async (importOriginal) => ({ ...(await importOriginal<object>()), learnFromPersistedTurns: learn }));
 
+const agentReply = vi.hoisted(() => vi.fn(async () => ({})));
+vi.mock('../../application/brain/agentReply', () => ({ agentReply }));
+
 const { createBrainRoutes } = await import('./brainRoutes');
 
 const ROW = { id: 5, role: 'user', content: 'keep going', metadata: null, seq: 5, createdAt: new Date(0) };
@@ -28,8 +31,8 @@ function mount(outcome: { messages: unknown[]; written: unknown[]; writtenRows: 
     return chain;
   });
   const db = { select } as unknown as Db;
-  const agentReply = vi.fn(async () => ({}));
-  const service = { appendMessages: vi.fn(async () => outcome), agentReply } as unknown as BrainService;
+  agentReply.mockClear();
+  const service = { appendMessages: vi.fn(async () => outcome) } as unknown as BrainService;
   const waited: Array<Promise<unknown>> = [];
   const app = new Hono<HonoEnv>();
   app.onError(errorHandler);

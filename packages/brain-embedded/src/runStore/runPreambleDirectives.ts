@@ -61,7 +61,7 @@ export function foldRunDirectives(
   //
   // Injected here (with the guaranteed-resolved id) so it rides BOTH the web Brain and
   // the VS Code webview Brain, mirroring the server-side @agent reply loop
-  // (BrainService.agentReply). `chatMode` is optional and defaults to WORK so any host
+  // (agentReply). `chatMode` is optional and defaults to WORK so any host
   // that has not adopted the mode yet keeps the behaviour it shipped with.
   // WORK mode's ordering depends on what THIS surface can do: an IDE run holding the
   // workspace tools should make a small change itself rather than hire a cloud agent to

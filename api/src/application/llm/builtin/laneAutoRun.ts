@@ -6,7 +6,8 @@
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { type Env } from '../../../env';
 import { routeLaneEntry, mutationCanTriggerLaneEntry, type LaneEntryInputs } from '../../swimlane/laneEntryTrigger';
-import { evaluateTaskAutoRun, AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../../swimlane/evaluateAutoRun';
+import { evaluateTaskAutoRun } from '../../swimlane/evaluateAutoRun';
+import { AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../../swimlane/autoRunReasons';
 import { buildRuntimeService } from '../../../buildRuntimeService';
 import { ChatTicketService } from '../../brain/ChatTicketService';
 import { type Task } from '../../../domain/task/Task';

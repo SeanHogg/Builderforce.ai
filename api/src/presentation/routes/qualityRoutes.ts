@@ -33,7 +33,7 @@ import type { CollectorRef, MappingRule } from '../../application/quality/errorM
 import type { NormalizedErrorEvent } from '../../application/quality/errorSpec';
 import { dispatchCloudRunForTask } from '../../application/runtime/dispatchCloudRun';
 import { stampExecutionAuthority, humanDirected } from '../../application/runtime/executionAuthority';
-import { onTaskLandedInLane } from '../../application/swimlane/laneEntryTrigger';
+import { onTaskLandedInLane } from '../../application/swimlane/taskLandedInLane';
 import { TaskPriority } from '../../domain/shared/types';
 import type { TaskService } from '../../application/task/TaskService';
 import type { RuntimeService } from '../../application/runtime/RuntimeService';

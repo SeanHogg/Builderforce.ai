@@ -100,9 +100,9 @@ vi.mock('../llm/tenantModelService', async (importOriginal) => ({
 vi.mock('./cloudAgent/prd', () => ({
   ensureTaskPrd: async (...a: unknown[]) => { h.prdModels.push(a[8] as string | undefined); return '# PRD'; },
 }));
-vi.mock('./cloudAgentEngine', () => ({
-  markCloudExecutionRunning: async () => undefined,
-  recordCloudToolEvent: async () => undefined,
+vi.mock('./cloudToolEvents', () => ({ recordCloudToolEvent: async () => undefined }));
+vi.mock('./cloudAgent/agent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./cloudAgent/agent')>()),
   resolveCloudAgent: (...a: unknown[]) => resolveCloudAgent(...a),
   agentAllowsHostExecution: (s: string | undefined) => s !== 'cloud',
 }));

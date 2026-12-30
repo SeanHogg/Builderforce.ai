@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import type { HonoEnv } from '../../env';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import { rowsOf } from '../../infrastructure/database/resultRows';
-import { resolveUsageDatabase, usageRequestCountSql } from './usageLedger';
+import { resolveUsageDatabase, usageRequestCountSql } from './usageDatabase';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { connectionModelRef, type OpenRouterConnection } from './openRouterConnectionModels';

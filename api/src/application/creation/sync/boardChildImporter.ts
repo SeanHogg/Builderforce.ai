@@ -8,14 +8,9 @@
  */
 
 import type { Db } from '../../../infrastructure/database/connection';
-import {
-  appliedExisting,
-  rejected,
-  sameCanonical,
-  type BoundedImportOutcome,
-} from '../../sync/importers';
+import { appliedExisting, rejected, sameCanonical } from '../../sync/importers/importOutcomes';
 import { defineSyncImporter, type SyncCall, type SyncImporter } from '../../sync/importers/defineSyncImporter';
-import type { SyncEntityMappingRow, SyncImportContext } from '../../sync/syncPorts';
+import type { SyncEntityMappingRow, SyncImportContext, BoundedImportOutcome } from '../../sync/syncPorts';
 import type { SessionAccess } from '../sessionAccess';
 import { resolveBoardForSync } from './canvasSyncAccess';
 import type { CanvasSyncPorts } from './canvasSyncPorts';

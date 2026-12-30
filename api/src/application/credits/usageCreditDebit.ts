@@ -16,6 +16,7 @@ import { hasUnlimitedUsageOverride } from '../../domain/tenant/limitResolver';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
 import { pricingOfCall } from '../llm/callPricing';
+import { tenantHasLimitsExemptMember } from '../llm/usageLimitsExemption';
 import { chargeFor, creditsOf } from '../pricing/chargeFor';
 import { debitForUsage, releaseCreditHold } from './creditLedger';
 import { noteCreditDebit } from './creditThresholdNotifier';
@@ -59,8 +60,6 @@ export const isOwnMachineSurface = (surface: UsageSurface | null | undefined): b
 /** A tenant outside the wallet: an unlimited-usage override, or one with a usage-limits-exempt member (by default, a superadmin). */
 export async function tenantIsUnmetered(db: Db, env: Env, tenantId: number, override: number | null): Promise<boolean> {
   if (hasUnlimitedUsageOverride({ tenantUsageOverride: override })) return true;
-  // Loaded on demand: the token gate imports the usage ledger, which calls this module.
-  const { tenantHasLimitsExemptMember } = await import('../llm/tenantTokenAvailability');
   return tenantHasLimitsExemptMember(db, tenantId, env);
 }
 

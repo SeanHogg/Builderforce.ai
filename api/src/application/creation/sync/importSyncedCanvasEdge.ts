@@ -13,7 +13,7 @@
  */
 
 import { isCreationConnectionKind } from '@builderforce/creation-canvas-contract';
-import { conflict, pending, rejected } from '../../sync/importers';
+import { conflict, pending, rejected } from '../../sync/importers/importOutcomes';
 import {
   MAX_CREATION_CONNECTIONS,
   connectionDeleteStatement,

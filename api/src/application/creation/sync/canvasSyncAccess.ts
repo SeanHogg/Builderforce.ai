@@ -16,7 +16,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '../../../infrastructure/database/connection';
 import { creationSessions } from '../../../infrastructure/database/schema';
 import type { BoundedImportOutcome, SyncImportContext } from '../../sync/syncPorts';
-import { pending, rejected } from '../../sync/importers';
+import { pending, rejected } from '../../sync/importers/importOutcomes';
 import { SESSION_ROLE_RANK, grantReadFor, resolveSessionAccess, type SessionAccess, type SessionRole } from '../sessionAccess';
 
 export type BoardForSync =

@@ -35,7 +35,7 @@ import {
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { QaFindingSeverity } from './qaTypes';
 import type { Env } from '../../env';
-import { onTaskLandedInLane } from '../swimlane/laneEntryTrigger';
+import { onTaskLandedInLane } from '../swimlane/taskLandedInLane';
 import { laneAgentAssignments, laneJoinOn } from '../swimlane/laneAgentAssignments';
 
 /** Severity ordering — higher is worse. The single source of truth for both the

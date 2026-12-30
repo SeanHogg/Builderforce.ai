@@ -13,7 +13,7 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { projectRepositories, integrationCredentials } from '../../infrastructure/database/schema';
-import { decryptCredentials } from '../boardsync/drizzleStore';
+import { decryptCredentials } from '../integrations/credentialCrypto';
 import type { Db } from '../../infrastructure/database/connection';
 
 export interface ResolvedRepoCredential {

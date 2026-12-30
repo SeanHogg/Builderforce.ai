@@ -10,7 +10,8 @@ const mocks = vi.hoisted(() => ({
   admitStageEntry: vi.fn(),
   recordStageRefusal: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('./laneRouting', () => ({ readLaneRouting: mocks.readLaneRouting, invalidateLaneRouting: mocks.invalidateLaneRouting }));
+vi.mock('./laneRouting', () => ({ readLaneRouting: mocks.readLaneRouting }));
+vi.mock('./laneRoutingCache', () => ({ invalidateLaneRouting: mocks.invalidateLaneRouting }));
 vi.mock('./makeCoordinator', () => ({ makeSwimlaneCoordinator: () => ({ enterLaneForTask: mocks.enterLaneForTask }) }));
 vi.mock('./laneCoordinatorAdmission', () => ({ admitStageEntry: mocks.admitStageEntry, recordStageRefusal: mocks.recordStageRefusal }));
 

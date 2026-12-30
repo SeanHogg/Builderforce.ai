@@ -11,7 +11,7 @@
  * The string values are the WIRE CONTRACT with brain-embedded's
  * `MessageProvenance.account`; they must stay identical. Two writers consume this:
  * the streaming gateway route (emits it as the `x-builderforce-account` header) and
- * `BrainService.agentReply` (persists it on the assistant message metadata).
+ * `agentReply` (persists it on the assistant message metadata).
  */
 
 /** Which account served a completed turn — see brain-embedded `ProvenanceAccount`. */

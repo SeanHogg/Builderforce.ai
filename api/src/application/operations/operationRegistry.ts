@@ -24,6 +24,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { TickDispatchBudget } from '../runtime/tickDispatchBudget';
 import type { OperationGroup, OperationMode, OperationTrigger } from '@builderforce/operations-contract';
 import type { OperationResult } from './operationResult';
+import type { OperationRunner } from './operationRunner';
 import { AGENTS_OPERATIONS } from './groups/agents';
 import { BILLING_OPERATIONS } from './groups/billing';
 import { COMMS_OPERATIONS } from './groups/comms';
@@ -50,6 +51,8 @@ export interface OperationContext {
    * at compressed windows), or a tenant-scoped "Sync now" (`tenantId`: the run touches one tenant only).
    */
   params?: { pressure?: number; noteIds?: string[]; tenantId?: number };
+  /** Runs another operation by key, recorded like any other run. */
+  runOperation: OperationRunner;
   /** The operation's own `batchSize` (rows per pass), from its definition; undefined when it declares none. */
   batchSize?: number;
 }

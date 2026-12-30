@@ -2,7 +2,7 @@ import type { Env } from '../../env';
 import { TenantPlan } from '../../domain/shared/types';
 import type { Db } from '../../infrastructure/database/connection';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
-import { resolveUsageLimitsExempt } from '../llm/tenantTokenAvailability';
+import { resolveUsageLimitsExempt } from '../llm/usageLimitsExemption';
 import { utcMonthStart } from '../llm/tokenUsage';
 
 export type MonthlyTenantCapResult =

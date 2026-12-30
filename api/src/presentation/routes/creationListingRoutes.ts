@@ -61,7 +61,8 @@ import {
   listAcademyCoursesForWorkspace,
   narrowListingsToStageQuery,
 } from '../../application/marketplace/stageCourses';
-import { founderCompanyId, installStagePack } from '../../application/marketplace/stagePacks';
+import { installStagePack } from '../../application/marketplace/stagePacks';
+import { founderCompanyId } from '../../application/marketplace/founderCompany';
 
 /**
  * What is being sold and from where. Shared by publish and stage because the same

@@ -7,7 +7,7 @@
 import { and, eq } from 'drizzle-orm';
 import { integrationCredentialSecret } from '../../integrations/integrationCredentialSecret';
 import { estimateTokensFromText } from '../../llm/tokenUsage';
-import { decryptCredentials } from '../../boardsync/drizzleStore';
+import { decryptCredentials } from '../../integrations/credentialCrypto';
 import { WorkerSubrequestExhaustedError } from '../../llm/vendors/types';
 import { createRepoSource, capContent, makeRepoFetch, readSourceFile, selectEvidence } from '../../repos/sources/RepoSource';
 import { analysisPlanConfig } from '../../repoanalysis/analysisPlan';

@@ -27,7 +27,7 @@ vi.mock('./laneCoordinatorEntry', () => ({ tryCoordinatorLaneEntry: vi.fn() }));
 vi.mock('./canonicalBoard', () => ({ findCanonicalBoard: vi.fn() }));
 vi.mock('../operations/workIndicators', () => ({ signalPendingWork: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../audit/ticketAuditService', () => ({ TicketAuditService: class {} }));
-vi.mock('../runtime/cloudAgentEngine', () => ({ recordCloudToolEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../runtime/cloudToolEvents', () => ({ recordCloudToolEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../runtime/dispatchCloudRun', () => ({ dispatchCloudRunForTask: vi.fn() }));
 
 const env = {} as Env;

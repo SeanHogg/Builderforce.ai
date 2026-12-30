@@ -11,7 +11,7 @@ const XAI_OAUTH_FLAGSHIP = vendorFlagship('xai-oauth', true)!;
 // ---------------------------------------------------------------------------
 // Connected-account (BYO subscription) dispatch — the REAL proxy path.
 //
-// Reproduces exactly how BrainService.agentReply builds its proxy: a FREE plan
+// Reproduces exactly how agentReply builds its proxy: a FREE plan
 // tenant with a connected Claude subscription (`anthropicOAuthToken`), codingOnly,
 // no explicit model — so the connected flagship (claude-opus-5) is auto-seeded at
 // the head of the cascade. Vendor HTTP is mocked via global fetch so we prove, through
@@ -38,7 +38,7 @@ beforeEach(() => { _resetMemoryCooldowns(); });
 // when the connected account fails (mirrors the cloud default).
 const env: ProxyEnv = { OPENROUTER_API_KEY: 'or-free', OPENROUTER_API_KEY_PRO: 'or-pro' };
 
-/** A tenant proxy built the way BrainService.agentReply builds it. */
+/** A tenant proxy built the way agentReply builds it. */
 function connectedProxy() {
   return llmProxyForPlan(env, 'free', false, {
     codingOnly: true,

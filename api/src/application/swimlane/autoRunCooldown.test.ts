@@ -10,16 +10,10 @@
  * and that gap is exactly how task 467 accumulated 134 identical failed runs.
  */
 import { describe, it, expect } from 'vitest';
+import { classifyResolvedAutoRun } from './evaluateAutoRun';
 import {
-  assessRerunBackoff,
-  autoRunCooldownMs,
-  autoRunCooldownRemainingMs,
-  classifyResolvedAutoRun,
-  AUTORUN_COOLDOWN_BASE_MS,
-  AUTORUN_COOLDOWN_MAX_MS,
-  MAX_AUTONOMOUS_RUNS_PER_TASK,
-  MAX_CONSECUTIVE_AUTORUN_FAILURES,
-} from './evaluateAutoRun';
+  assessRerunBackoff, autoRunCooldownMs, autoRunCooldownRemainingMs, AUTORUN_COOLDOWN_BASE_MS, AUTORUN_COOLDOWN_MAX_MS, MAX_AUTONOMOUS_RUNS_PER_TASK, MAX_CONSECUTIVE_AUTORUN_FAILURES,
+} from './rerunBackoff';
 
 const NOW = Date.parse('2026-07-19T12:00:00.000Z');
 const failed = (endedMsAgo: number) => ({

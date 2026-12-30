@@ -29,18 +29,10 @@ import { withoutRoutePrefix } from '@builderforce/model-catalog';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { normalizeByoProvider, SYNC_USAGE_IDEMPOTENCY_PREFIX } from '../../llm/usageLedger';
 import { readPipelineAttribution, type PipelineAttribution } from '../../llm/pipelineRouteAttribution';
-import type { SyncEventInput, SyncImportContext, SyncStoreSet, SyncUsageLedger } from '../syncPorts';
+import type { SyncEventInput, SyncImportContext, SyncStoreSet, SyncUsageLedger, BoundedImportOutcome } from '../syncPorts';
 import {
-  appliedExisting,
-  appliedNew,
-  clampedClientTime,
-  conflict,
-  mappedChat,
-  pending,
-  preludeRejection,
-  rejected,
-  type BoundedImportOutcome,
-} from './index';
+  appliedExisting, appliedNew, clampedClientTime, conflict, mappedChat, pending, preludeRejection, rejected,
+} from './importOutcomes';
 
 const ROUTES = new Set(['gateway', 'local', 'byo-direct']);
 const MODES = new Set(['chat', 'work']);

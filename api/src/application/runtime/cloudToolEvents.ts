@@ -2,10 +2,8 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * cloudToolEvents — the tool-audit emitter for cloud runs.
  *
- * Extracted from `cloudAgentEngine` (which re-exports it, so every existing caller
- * is unchanged) purely so modules the ENGINE itself depends on — notably
- * `runRollback` — can emit timeline events without an import cycle back into the
- * engine.
+ * Its own module so the modules `cloudAgentEngine` depends on, notably `runRollback`,
+ * can emit timeline events without an import cycle back into the engine.
  */
 import { toolAuditEvents } from '../../infrastructure/database/schema';
 import { insertToolAudit } from '../audit/toolAuditWrite';

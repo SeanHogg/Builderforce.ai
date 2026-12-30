@@ -6,7 +6,11 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./cloudAgentEngine', () => ({ agentAllowsHostExecution: () => true, resolveCloudAgent: vi.fn() }));
+vi.mock('./cloudAgent/agent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./cloudAgent/agent')>()),
+  agentAllowsHostExecution: () => true,
+  resolveCloudAgent: vi.fn(),
+}));
 
 import { broadcastTaskFor } from './taskBroadcast';
 

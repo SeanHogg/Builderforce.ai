@@ -13,7 +13,7 @@
  * non-UI caller should be shown ({@link AUTO_RUN_REASON_TEXT}, extended with the
  * specific detail the refusing guard knows).
  */
-import { AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../swimlane/evaluateAutoRun';
+import { AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../swimlane/autoRunReasons';
 import type { PlanLimitRefusalInput } from '@builderforce/spend-contract';
 import { errorMessageOf } from '../../domain/shared/errors';
 

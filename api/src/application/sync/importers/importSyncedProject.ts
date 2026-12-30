@@ -11,17 +11,8 @@
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '../../../infrastructure/database/connection';
 import { projects } from '../../../infrastructure/database/schema';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../syncPorts';
-import {
-  appliedExisting,
-  appliedNew,
-  conflict,
-  insertedId,
-  mutateGate,
-  rejected,
-  sameCanonical,
-  type BoundedImportOutcome,
-} from './index';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedImportOutcome } from '../syncPorts';
+import { appliedExisting, appliedNew, conflict, insertedId, mutateGate, rejected, sameCanonical } from './importOutcomes';
 import { defineSyncImporter } from './defineSyncImporter';
 import { archiveMappedRow, keyedWriteFailure, type ArchiveRow, type KeyedWriteFailure } from './keyedRowWrites';
 import { mappedServerKey } from '../syncIds';

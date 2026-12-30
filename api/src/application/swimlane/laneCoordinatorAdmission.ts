@@ -19,7 +19,9 @@ import { agentExecutionEnabledCached } from '../runtime/agentExecutionGate';
 import { findLiveExecution } from '../runtime/liveExecutionStatus';
 import { reportedFallback } from '../observability/caughtErrorReporter';
 import { recordAutoRunSkip } from '../runtime/autoRunSkipLedger';
-import { assessRerunBackoff, resolveTenantTokenGate, type AutoRunReason, type TenantTokenVerdict } from './evaluateAutoRun';
+import { resolveTenantTokenGate, type TenantTokenVerdict } from './evaluateAutoRun';
+import { assessRerunBackoff } from './rerunBackoff';
+import type { AutoRunReason } from './autoRunReasons';
 import { DrizzleCoordinatorStore } from './DrizzleCoordinatorStore';
 
 export type StageAdmission =

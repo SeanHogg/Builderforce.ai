@@ -16,7 +16,7 @@ vi.mock('../../infrastructure/auth/keyResolutionCache', async (orig) => ({
   invalidateJwtMembershipCache: (...a: unknown[]) => h.invalidateJwt(...(a as [])),
 }));
 vi.mock('../../infrastructure/auth/usageLimitsExemptFlag', () => ({ invalidateUsageLimitsExemptFlag: (...a: unknown[]) => h.invalidateFlag(...(a as [])) }));
-vi.mock('../llm/tenantTokenAvailability', () => ({ tenantLimitsExemptMemberCacheKey: (id: number) => `tenant:limits-exempt-member:${id}` }));
+vi.mock('../llm/usageLimitsExemption', () => ({ tenantLimitsExemptMemberCacheKey: (id: number) => `tenant:limits-exempt-member:${id}` }));
 
 import { setUserUsageLimitsExempt } from './adminUserManagement';
 

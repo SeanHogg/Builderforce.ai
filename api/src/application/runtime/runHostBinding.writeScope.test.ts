@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./cloudAgentEngine', () => ({
+vi.mock('./cloudAgent/agent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./cloudAgent/agent')>()),
   agentAllowsHostExecution: (rs: string | undefined) => rs !== 'cloud',
   resolveCloudAgent: vi.fn(),
 }));

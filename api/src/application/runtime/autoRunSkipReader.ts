@@ -15,7 +15,7 @@ import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { toolAuditEvents } from '../../infrastructure/database/schema';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
-import { AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../swimlane/evaluateAutoRun';
+import { AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../swimlane/autoRunReasons';
 
 /** The tool names the ledger writes: a decision not to run, and a trigger that threw. */
 export const AUTO_RUN_SKIPPED_TOOL = 'auto_run_skipped';

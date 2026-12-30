@@ -38,7 +38,7 @@ vi.mock('../auth/sessionRevocation', () => ({
   invalidateSessionVersion: vi.fn(async () => undefined),
 }));
 vi.mock('../../infrastructure/auth/usageLimitsExemptFlag', () => ({ invalidateUsageLimitsExemptFlag: vi.fn(async () => undefined) }));
-vi.mock('../llm/tenantTokenAvailability', () => ({ tenantLimitsExemptMemberCacheKey: (id: number) => `tenant:limits-exempt-member:${id}` }));
+vi.mock('../llm/usageLimitsExemption', () => ({ tenantLimitsExemptMemberCacheKey: (id: number) => `tenant:limits-exempt-member:${id}` }));
 
 import { setUserSuspended, setUserUsageLimitsExempt } from './adminUserManagement';
 import { adminIssuerCacheKey } from '../../infrastructure/auth/superadminFlag';

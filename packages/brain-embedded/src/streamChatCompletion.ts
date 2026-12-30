@@ -269,7 +269,7 @@ export interface StreamChatOptions {
    * `metadata` object. The gateway reads it in `recordBrainChatModelActivity`
    * (`api/src/presentation/routes/llmRoutes.ts`) to write the audit-log row that
    * names WHICH MODEL served this turn — the default-agent twin of the addressed
-   * agent's `BrainService.agentReply` emit. `chatId` is the key that switches the
+   * agent's `agentReply` emit. `chatId` is the key that switches the
    * emit on; without it the server no-ops.
    *
    * Only populated fields should be set: an EMPTY object (or `undefined`) omits

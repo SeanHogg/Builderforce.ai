@@ -11,16 +11,15 @@ import type { Db } from '../../infrastructure/database/connection';
 
 const ensureTaskPrd = vi.fn(async (..._a: unknown[]) => '# Drafted PRD');
 const resolveCloudAgent = vi.fn();
-const markCloudExecutionRunning = vi.fn(async (..._a: unknown[]) => undefined);
 const recordCloudToolEvent = vi.fn(async (..._a: unknown[]) => undefined);
 const reportCaughtError = vi.fn();
 
 vi.mock('./cloudAgent/prd', () => ({
   ensureTaskPrd: (...a: unknown[]) => ensureTaskPrd(...a),
 }));
-vi.mock('./cloudAgentEngine', () => ({
-  markCloudExecutionRunning: (...a: unknown[]) => markCloudExecutionRunning(...a),
-  recordCloudToolEvent: (...a: unknown[]) => recordCloudToolEvent(...a),
+vi.mock('./cloudToolEvents', () => ({ recordCloudToolEvent: (...a: unknown[]) => recordCloudToolEvent(...a) }));
+vi.mock('./cloudAgent/agent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./cloudAgent/agent')>()),
   resolveCloudAgent: (...a: unknown[]) => resolveCloudAgent(...a),
   agentAllowsHostExecution: (s: string | undefined) => s !== 'cloud',
 }));
@@ -118,7 +117,6 @@ describe('startDispatchedExecution — PRD-first (host-delivered)', () => {
       runtimeSurface: 'durable',
       baseModel: 'gpt-4o',
     });
-    markCloudExecutionRunning.mockClear();
     recordCloudToolEvent.mockClear();
     reportCaughtError.mockClear();
   });

@@ -23,7 +23,8 @@ import { describe, expect, it, vi } from 'vitest';
 // Catalog pricing off the network — cost prices to 0, irrelevant to reconstruction.
 vi.mock('../llm/modelCatalog', () => ({ getCatalogCached: async () => [] }));
 
-import { recordCloudToolEvent, recordCloudUsage } from './cloudAgentEngine';
+import { recordCloudToolEvent } from './cloudToolEvents';
+import { recordCloudUsage } from './cloudAgent/cloudLlmTurn';
 import { toolAuditEvents, usageSnapshots, llmUsageLog } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';

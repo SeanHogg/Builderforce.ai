@@ -43,7 +43,7 @@ import { TaskService } from '../task/TaskService';
 import { TaskRepository } from '../../infrastructure/repositories/TaskRepository';
 import { ProjectRepository } from '../../infrastructure/repositories/ProjectRepository';
 import { TaskType } from '../../domain/shared/types';
-import { onTaskLandedInLane } from '../swimlane/laneEntryTrigger';
+import { onTaskLandedInLane } from '../swimlane/taskLandedInLane';
 import { sendRawEmail } from '../../infrastructure/email/EmailService';
 import { liveSiteHost } from './siteAddress';
 import { taskCreatedHook } from '../task/taskCreationHook';

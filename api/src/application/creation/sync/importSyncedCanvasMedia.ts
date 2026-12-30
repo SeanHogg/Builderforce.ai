@@ -15,15 +15,9 @@
  */
 
 import type { Tx } from '../../../infrastructure/database/connection';
-import {
-  appliedExisting,
-  appliedNew,
-  rejected,
-  sameCanonical,
-  type BoundedImportOutcome,
-} from '../../sync/importers';
+import { appliedExisting, appliedNew, rejected, sameCanonical } from '../../sync/importers/importOutcomes';
 import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedImportOutcome } from '../../sync/syncPorts';
 import { tombstonePayload } from '../../sync/tombstone';
 import { resolveBoardForSync } from './canvasSyncAccess';
 import { boundedText, canvasRowId, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';

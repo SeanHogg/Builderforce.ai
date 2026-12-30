@@ -11,7 +11,7 @@ import { knowledgeWritePortsFor } from '../knowledge/knowledgeWritePorts';
 import { writeKnowledge } from '../knowledge/writeKnowledge';
 import {
   appliedExisting, appliedNew, conflict, mutateGate, preludeRejection, rejected, sameCanonical,
-} from '../sync/importers';
+} from '../sync/importers/importOutcomes';
 import type { SyncMutationImporter } from '../sync/syncPorts';
 import { importedProjectMemoryKey, IMPORTED_PROJECT_MEMORY_SOURCE, memoryFactDestinationOwner, memoryFactOwnerId } from './projectMemoryKeys';
 import { publishMemoryFactChanges } from './projectMemoryFactProjection';

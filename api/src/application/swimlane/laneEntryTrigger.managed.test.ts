@@ -33,7 +33,7 @@ vi.mock('../kanban/requestRoleRun', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   requestRoleRun: vi.fn(),
 }));
-vi.mock('../runtime/cloudAgentEngine', () => ({ recordCloudToolEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../runtime/cloudToolEvents', () => ({ recordCloudToolEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../runtime/autoRunSkipLedger', () => ({
   autoRunSkipState: (lane: string, reason: string) => `${lane}|${reason}`,
   claimAutoRunSkipState: vi.fn().mockResolvedValue(true),

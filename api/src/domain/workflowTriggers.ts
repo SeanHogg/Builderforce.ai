@@ -26,7 +26,7 @@ import { randomHex } from './shared/bytes';
  *
  * Three families, all dispatched by the SAME `fireEventTriggers` seam:
  *   • Reliability — a monitor breaching, an incident opening / resolving /
- *     changing status. Emitted by MonitoringService / IncidentService.
+ *     changing status. Emitted by MonitorEvaluationService / IncidentService.
  *   • Delivery    — a board event (task created / moved / completed, comment
  *     added). Emitted by the task application service.
  *   • Correspondence — an email arriving in a CONNECTED mailbox. Emitted by the

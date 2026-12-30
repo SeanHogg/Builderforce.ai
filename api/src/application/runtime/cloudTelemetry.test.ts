@@ -19,12 +19,9 @@ import { describe, expect, it, vi } from 'vitest';
 // which is irrelevant to "did the row get written with the right attribution".
 vi.mock('../llm/modelCatalog', () => ({ getCatalogCached: async () => [] }));
 
-import {
-  recordCloudToolEvent,
-  recordCloudUsage,
-  emitModelSelection,
-  emitCodingModelDegraded,
-} from './cloudAgentEngine';
+import { recordCloudToolEvent } from './cloudToolEvents';
+import { recordCloudUsage } from './cloudAgent/cloudLlmTurn';
+import { emitModelSelection, emitCodingModelDegraded } from './cloudAgent/routing';
 import { CODING_MODEL_POOL } from '../llm/LlmProxyService';
 import { toolAuditEvents, usageSnapshots, llmUsageLog } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';

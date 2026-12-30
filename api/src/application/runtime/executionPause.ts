@@ -26,7 +26,7 @@ import { approvals, executionPauseState, swimlanes, tasks } from '../../infrastr
 import { createCloudQuestion } from './cloudQuestionApproval';
 import { bumpExecutionState } from './executionStateVersion';
 import { findCanonicalBoard } from '../swimlane/canonicalBoard';
-import { onTaskLandedInLane } from '../swimlane/laneEntryTrigger';
+import { onTaskLandedInLane } from '../swimlane/taskLandedInLane';
 import { TaskService } from '../task/TaskService';
 import { TaskRepository } from '../../infrastructure/repositories/TaskRepository';
 import { ProjectRepository } from '../../infrastructure/repositories/ProjectRepository';

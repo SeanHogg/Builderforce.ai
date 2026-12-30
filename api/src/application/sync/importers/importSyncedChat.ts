@@ -29,17 +29,8 @@ import { BRAIN_ORIGIN } from '../../brain/chatAccess';
 import { normalizeChatMode, NEW_CHAT_MODE } from '../../brain/chatMode';
 import { normalizeChatTitle } from '../../brain/chatTitle';
 import { normalizeCapability, normalizeOriginalRequest } from '../../brain/brainChatShapes';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../syncPorts';
-import {
-  appliedExisting,
-  appliedNew,
-  conflict,
-  insertedId,
-  mutateGate,
-  rejected,
-  sameCanonical,
-  type BoundedImportOutcome,
-} from './index';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedImportOutcome } from '../syncPorts';
+import { appliedExisting, appliedNew, conflict, insertedId, mutateGate, rejected, sameCanonical } from './importOutcomes';
 import { defineSyncImporter } from './defineSyncImporter';
 import { mappedServerKey } from '../syncIds';
 import { tombstonePayload } from '../tombstone';

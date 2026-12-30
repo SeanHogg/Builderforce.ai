@@ -17,7 +17,7 @@ import { broadcastProjectChanged } from '../../infrastructure/relay/broadcastRoo
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { Env } from '../../env';
-import { invalidateLaneRouting } from './laneRouting';
+import { invalidateLaneRouting } from './laneRoutingCache';
 
 type RelayEnv = Parameters<typeof broadcastProjectChanged>[0];
 
@@ -69,7 +69,7 @@ export async function publishLaneStaffingChanged(
       .where(scopedToTenant(swimlanes, tenantId, inArray(swimlanes.id, [...swimlaneIds])));
     await Promise.all(rows.flatMap((r) => [
       publishProjectStaffingChanged(env, tenantId, r.projectId),
-      // Lane staffing changed, so the lane router's cached per-lane runtimes are stale (laneRouting.ts).
+      // Lane staffing changed, so the lane router's cached per-lane runtimes are stale (laneRoutingCache.ts).
       invalidateLaneRouting(env as Env, tenantId, Number(r.projectId)),
     ]));
   } catch (error) {

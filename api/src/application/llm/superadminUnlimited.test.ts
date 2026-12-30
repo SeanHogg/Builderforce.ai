@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveUsageLimitsExempt } from './tenantTokenAvailability';
+import { resolveUsageLimitsExempt } from './usageLimitsExemption';
 import { enforceIngestionCap } from '../ingestion/ingestionLedger';
 import { enforceOutboundFetchCap } from '../web/outboundFetchLedger';
 import { enforceErrorEventsCap } from '../quality/errorEventsLedger';

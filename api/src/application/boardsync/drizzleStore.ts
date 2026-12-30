@@ -1,5 +1,6 @@
 /**
- * Drizzle-backed implementation of BoardSyncStore + credential decryption.
+ * Drizzle-backed implementation of BoardSyncStore. The credentials a sync runs with are read by
+ * `connectionCredentials.ts`.
  *
  * Lives in the application layer (no Hono/route coupling) so the SyncEngine can
  * be wired in both the route handler and any future operation runner. All
@@ -13,14 +14,13 @@ import {
   boardSyncOutbox,
   boardTypeMappings,
   integrationSyncLogs,
-  integrationCredentials,
   tasks,
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { recordTaskCreated } from '../activity/taskCreated';
-import { onTaskLandedInLane } from '../swimlane/laneEntryTrigger';
+import { onTaskLandedInLane } from '../swimlane/taskLandedInLane';
 import type {
   BoardSyncStore,
   StoredConnection,
@@ -334,38 +334,4 @@ export function createDrizzleStore(db: Db, env?: Env): BoardSyncStore {
 
 function safeParse(raw: string): Record<string, unknown> {
   return parseJsonObject(raw);
-}
-
-// ---------------------------------------------------------------------------
-// Credential decryption — delegates to the canonical per-tenant AES-256-GCM
-// helper so boardsync/repo consumers honor the SAME versioned key scheme the
-// integrations CRUD writes (v2 per-tenant, with legacy v1 global-key fallback).
-// Re-exported here for the existing import paths; pass the owning tenantId so a
-// v2 row decrypts (a legacy v1 row decrypts with or without it).
-// ---------------------------------------------------------------------------
-
-export { decryptCredentials } from '../integrations/credentialCrypto';
-import { decryptCredentials } from '../integrations/credentialCrypto';
-
-/** Load + decrypt a board connection's provider credentials. Tenant-scoped. */
-export async function loadConnectionCredentials(
-  db: Db,
-  tenantId: number,
-  credentialId: string | null,
-  secret: string,
-): Promise<{ credentials: Record<string, unknown>; baseUrl: string | null } | null> {
-  if (!credentialId) return { credentials: {}, baseUrl: null };
-  const [row] = await db
-    .select()
-    .from(integrationCredentials)
-    .where(and(
-      eq(integrationCredentials.id, credentialId),
-      eq(integrationCredentials.tenantId, tenantId),
-      eq(integrationCredentials.isEnabled, true),
-    ))
-    .limit(1);
-  if (!row) return null;
-  const creds = await decryptCredentials(row.credentialsEnc, row.iv, secret, tenantId);
-  if (!creds) return null;
-  return { credentials: creds, baseUrl: row.baseUrl };
 }

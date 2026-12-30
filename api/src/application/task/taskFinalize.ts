@@ -12,7 +12,7 @@ import { integrationCredentialSecret } from '../integrations/integrationCredenti
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { resolveDefaultRepoForTask } from '../repos/resolveDefaultRepo';
 import { openTaskPullRequest } from '../repos/openTaskPullRequest';
-import { recordCloudToolEvent } from '../runtime/cloudAgentEngine';
+import { recordCloudToolEvent } from '../runtime/cloudToolEvents';
 import type { Db } from '../../infrastructure/database/connection';
 import type { HonoEnv } from '../../env';
 

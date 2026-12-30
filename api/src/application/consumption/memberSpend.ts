@@ -25,13 +25,13 @@ import { listTenantRecipients } from '../tenant/tenantRecipients';
 import { activePersonMember } from '../tenant/activePersonMember';
 import { llmUsageLog, tenantMembers, tenants, users } from '../../infrastructure/database/schema';
 import { getOrSetCached, invalidateCached, getCacheVersion, bumpCacheVersion, peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
-import { resolveUsageLimitsExempt } from '../llm/tenantTokenAvailability';
+import { resolveUsageLimitsExempt } from '../llm/usageLimitsExemption';
 import { resolveSubjectLimits, resolveTenantLimits, type TenantLimitsSubject } from '../../domain/tenant/tenantLimits';
 import type { PlanTier } from '@builderforce/spend-contract';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
 import { utcMonthStart, utcNextMonthStart } from '../llm/tokenUsage';
 import { notify } from '../notifications/notify';
-import { usageDatabaseOf } from '../llm/usageLedger';
+import { usageDatabaseOf } from '../llm/usageDatabase';
 
 /** The millicent↔USD conversion is declared once in `@builderforce/spend-contract`;
  *  re-exported here for this module's historical importers. */

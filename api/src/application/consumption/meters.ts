@@ -23,7 +23,7 @@ import { heldCapabilityFeatures } from '../tenant/heldCapabilities';
 import { resolveAiCreditsMonthly, resolveContainerMinutesMonthly, resolveIngestionMonthlyBytes, resolveErrorEventsMonthly, resolveOutboundFetchesMonthly, resolveCloudRunsMonthly, resolveFeedbackSubmissionsMonthly } from '../../domain/tenant/PlanLimits';
 import { TenantPlan, TenantBillingStatus } from '../../domain/shared/types';
 import { utcDayStart } from '../llm/tokenUsage';
-import { resolveUsageLimitsExempt } from '../llm/tenantTokenAvailability';
+import { resolveUsageLimitsExempt } from '../llm/usageLimitsExemption';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { utcMonthStart, utcNextMonthStart } from '../llm/tokenUsage';
 import { DAY_MS } from '../../domain/shared/time';

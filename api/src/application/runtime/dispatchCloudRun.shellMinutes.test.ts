@@ -15,9 +15,9 @@ vi.mock('./dispatchAdmission', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./dispatchAdmission')>();
   return { ...actual, preAdmitRun: async () => null, admitCloudRun: async () => null };
 });
-vi.mock('./cloudAgentEngine', () => ({
-  markCloudExecutionRunning: async () => undefined,
-  recordCloudToolEvent: (...a: unknown[]) => recordCloudToolEvent(...a),
+vi.mock('./cloudToolEvents', () => ({ recordCloudToolEvent: (...a: unknown[]) => recordCloudToolEvent(...a) }));
+vi.mock('./cloudAgent/agent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./cloudAgent/agent')>()),
   resolveCloudAgent: async () => ({ ref: 'agent-1', label: 'Ada', engine: 'v2', active: true, runtimeSupport: 'both', runtimeSurface: 'durable', baseModel: 'm' }),
   agentAllowsHostExecution: () => true,
 }));

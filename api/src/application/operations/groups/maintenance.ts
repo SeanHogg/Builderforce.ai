@@ -70,7 +70,7 @@ export const MAINTENANCE_OPERATIONS: readonly OperationDef[] = [
     // LAST of the three: it measures what `retention` + `db-vacuum` just left behind, so it escalates
     // only when the steady-state policy has demonstrably failed to keep the endpoint under its ceiling.
     description: 'Measure each Neon endpoint against its plan ceiling; past 80% re-purge at compressed windows and reclaim immediately instead of waiting for the weekly rewrite.',
-    run: async ({ env }) => described(describeStoragePressure(await runStoragePressureSweep(env))),
+    run: async ({ env, runOperation }) => described(describeStoragePressure(await runStoragePressureSweep(env, runOperation))),
   },
   {
     key: 'db-reclaim', group: 'maintenance', mode: 'manual',

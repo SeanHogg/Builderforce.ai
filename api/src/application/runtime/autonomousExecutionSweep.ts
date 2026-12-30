@@ -38,7 +38,7 @@ import { routeLaneEntry } from '../swimlane/laneEntryTrigger';
 import type { Env } from '../../env';
 import { enforceCloudRunCap } from './cloudRunLedger';
 import { recordTenantAutoRunSkip, clearTenantAutoRunSkip } from './autoRunSkipLedger';
-import type { AutoRunReason } from '../swimlane/evaluateAutoRun';
+import type { AutoRunReason } from '../swimlane/autoRunReasons';
 import { candidateFingerprint, loadBlockMemo, type BlockVerdict } from './autoExecBlockMemo';
 import { eachRow, reportedStep } from '../operations/eachRow';
 import {

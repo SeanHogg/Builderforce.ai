@@ -19,9 +19,9 @@ vi.mock('./dispatchAdmission', async (importOriginal) => {
 });
 vi.mock('./runAttribution', () => ({ pinTaskRepoSelection: async () => undefined, attributeRunToAgent: async () => undefined }));
 vi.mock('./cloudAgent/prd', () => ({ ensureTaskPrd: async () => '# prd' }));
-vi.mock('./cloudAgentEngine', () => ({
-  markCloudExecutionRunning: async () => undefined,
-  recordCloudToolEvent: (...a: unknown[]) => recordCloudToolEvent(...a),
+vi.mock('./cloudToolEvents', () => ({ recordCloudToolEvent: (...a: unknown[]) => recordCloudToolEvent(...a) }));
+vi.mock('./cloudAgent/agent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./cloudAgent/agent')>()),
   resolveCloudAgent: async () => ({
     ref: 'agent-1', label: 'Ada', engine: 'v2', active: true, runtimeSupport: 'both', runtimeSurface: 'durable', baseModel: 'gpt-4o',
   }),

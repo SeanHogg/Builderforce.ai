@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ agent: vi.fn(async (..._a: unknown[]) => ({ runtimeSupport: 'both' }) as unknown) }));
-vi.mock('./cloudAgentEngine', () => ({
+vi.mock('./cloudAgent/agent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./cloudAgent/agent')>()),
   resolveCloudAgent: h.agent,
   agentAllowsHostExecution: (rs: string | undefined) => rs !== 'cloud',
 }));

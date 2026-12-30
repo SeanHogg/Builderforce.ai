@@ -30,7 +30,7 @@ vi.mock('./laneRequirementGate', () => ({ enforceLaneRequirements: vi.fn() }));
 vi.mock('./laneAgentHost', () => ({ resolveLaneAgentHostId: vi.fn().mockResolvedValue(null) }));
 vi.mock('../audit/ticketAuditService', () => ({ TicketAuditService: class {} }));
 vi.mock('../kanban/ticketParticipants', () => ({ TicketParticipantsService: class {} }));
-vi.mock('../runtime/cloudAgentEngine', () => ({ recordCloudToolEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../runtime/cloudToolEvents', () => ({ recordCloudToolEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../runtime/autoRunSkipLedger', () => ({
   autoRunSkipState: (lane: string, reason: string) => `${lane}|${reason}`,
   claimAutoRunSkipState: vi.fn().mockResolvedValue(true),

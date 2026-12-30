@@ -21,7 +21,8 @@ vi.mock('./laneAgentAssignments', () => ({
   laneAgentAssignments: { scopeId: 'scopeId', runtime: 'runtime' },
 }));
 
-import { invalidateLaneRouting, readLaneRouting } from './laneRouting';
+import { readLaneRouting } from './laneRouting';
+import { invalidateLaneRouting } from './laneRoutingCache';
 
 const env = {} as Env;
 

@@ -9,15 +9,9 @@ import type { Tx } from '../../../infrastructure/database/connection';
 import { projects, tasks } from '../../../infrastructure/database/schema';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { isUniqueViolation } from '../../../infrastructure/database/uniqueViolation';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../syncPorts';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedImportOutcome } from '../syncPorts';
 import { mappedServerKey } from '../syncIds';
-import {
-  appliedNew,
-  insertedId,
-  mutateGate,
-  rejected,
-  type BoundedImportOutcome,
-} from './index';
+import { appliedNew, insertedId, mutateGate, rejected } from './importOutcomes';
 
 /** How one importer's failed write is reported and answered. */
 export interface KeyedWriteFailure {

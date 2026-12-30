@@ -12,17 +12,9 @@
 import type { LocalEntityType } from '../../../domain/sync/syncProtocol';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
 import type { RunDeltaImportPorts } from '../../runDelta/runDeltaPorts';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet } from '../syncPorts';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet, BoundedImportOutcome } from '../syncPorts';
 import { importSyncedRunDelta } from './importSyncedRunDelta';
-import {
-  appliedExisting,
-  appliedNew,
-  conflict,
-  mutateGate,
-  preludeRejection,
-  rejected,
-  type BoundedImportOutcome,
-} from './index';
+import { appliedExisting, appliedNew, conflict, mutateGate, preludeRejection, rejected } from './importOutcomes';
 
 /**
  * History-only types. Ticket and project are deliberately absent, and so are chat,

@@ -57,7 +57,7 @@ import { USD_CENTS } from '../kernel/denominations';
 import { userAccount } from '../kernel/ledgerAccount';
 import { capabilityLicenceChanged } from '../tenant/heldCapabilities';
 import { traceCapabilityGranted } from '../replay/replayTrace';
-import { orderRefunderFor } from '../billing/purchaseRegistry';
+import { orderRefunderFor } from '../billing/orderRefunders';
 import { recordSaleSplit } from '../finance/saleLedger';
 
 

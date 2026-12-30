@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { isCodingModelDegraded, agentAllowsHostExecution } from './cloudAgentEngine';
+import { isCodingModelDegraded } from './cloudAgent/routing';
+import { agentAllowsHostExecution } from './cloudAgent/agent';
 import { CODING_MODEL_POOL, CODING_BACKSTOP_MODELS, BYO_FRONTIER_CODERS } from '../llm/LlmProxyService';
 
 describe('agentAllowsHostExecution', () => {

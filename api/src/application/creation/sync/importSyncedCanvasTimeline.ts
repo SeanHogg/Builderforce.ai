@@ -21,14 +21,9 @@
 
 import { canvasTimelineRecordId } from '@builderforce/local-first';
 import { inSavepoint, type Db, type Tx } from '../../../infrastructure/database/connection';
-import {
-  appliedNew,
-  clampedClientTime,
-  rejected,
-  type BoundedImportOutcome,
-} from '../../sync/importers';
+import { appliedNew, clampedClientTime, rejected } from '../../sync/importers/importOutcomes';
 import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedImportOutcome } from '../../sync/syncPorts';
 import { sanitizeTimelineMetadata, timelineRole } from '../timelineMetadata';
 import { appendTimelineMessage } from '../timelineWriter';
 import { assertTenantStorageAvailable } from '../../storage/tenantStorageCap';

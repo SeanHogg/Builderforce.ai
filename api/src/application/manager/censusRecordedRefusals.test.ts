@@ -8,7 +8,7 @@ vi.mock('../observability/caughtErrorReporter', () => ({ reportCaughtError: vi.f
 
 const { loadLatestRefusals } = await import('../runtime/autoRunSkipReader');
 const { loadRecordedRefusalReasons, usableRefusalReason } = await import('./censusRecordedRefusals');
-const { AUTORUN_COOLDOWN_MAX_MS } = await import('../swimlane/evaluateAutoRun');
+const { AUTORUN_COOLDOWN_MAX_MS } = await import('../swimlane/rerunBackoff');
 
 const NOW = Date.parse('2026-11-08T12:00:00Z');
 const refusal = (reason: RecordedRefusal['reason'], ageMs: number): RecordedRefusal =>
