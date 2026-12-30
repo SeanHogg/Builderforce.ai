@@ -2,6 +2,7 @@ import {
   containerLimits, validateContainerRequest, type ContainerMeasurements, type ContainerReport,
   type ContainerResult, type ContainerTrainingRequest,
 } from '@builderforce/model-studio';
+import { startTrainingMemory } from './containerMemory';
 
 const deadlineMs = 15 * 60_000;
 const aborted = () => new DOMException('AbortError', 'AbortError');
@@ -62,6 +63,7 @@ export async function runContainerTraining(
   validateContainerRequest(request, base);
   const input = trainingData(request);
   const worker = createWorker();
+  const memory = startTrainingMemory();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cancel: (() => void) | undefined;
   try {
@@ -76,13 +78,15 @@ export async function runContainerTraining(
         fail();
       };
       worker.onmessage = ({ data }) => {
-        if (data?.type === 'result' && complete(data.result, input, !!base)) resolve(data.result);
-        else fail();
+        if (data?.type !== 'result' || !complete(data.result, input, !!base)) return fail();
+        memory?.attach(data.result.report);
+        resolve(data.result);
       };
       // Preserve ownership of the caller's checkpoint across failure or cancellation.
       worker.postMessage({ request: input, base });
     });
   } finally {
+    memory?.stop();
     clearTimeout(timer);
     if (cancel) signal.removeEventListener('abort', cancel);
     worker.terminate();

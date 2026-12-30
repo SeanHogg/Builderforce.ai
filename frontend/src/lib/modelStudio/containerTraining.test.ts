@@ -48,6 +48,21 @@ afterEach(() => {
 });
 
 describe('local WebContainer training', () => {
+  it('regression: a pending browser measurement cannot delay training or leave a sampling timer', async () => {
+    vi.useFakeTimers();
+    const { workers, controller } = setup();
+    const measure = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal('crossOriginIsolated', true);
+    vi.stubGlobal('performance', { now: () => 0, measureUserAgentSpecificMemory: measure });
+    const pending = runContainerTraining(request, new ArrayBuffer(4), controller.signal);
+    vi.advanceTimersByTime(60_000);
+    workers[0].onmessage?.({ data: { type: 'result', result } });
+    await expect(pending).resolves.toBe(result);
+    expect(measure).toHaveBeenCalledOnce();
+    expect(result.report).not.toHaveProperty('sampledPeakAgentBytes');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('regression: a fresh worker receives only the data fields and checkpoint, never project code or metadata', async () => {
     const { workers, controller } = setup();
     const bytes = new ArrayBuffer(4);

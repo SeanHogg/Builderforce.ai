@@ -2,9 +2,10 @@
  * One disposable WebContainer per worker. Both hosts ship this fixed program as
  * compiled code. No source interpreter, workspace mount or package installation.
  */
-import { createUsageSampler, Kernel, type Program } from '@seanhogg/builderforce-webcontainers-core';
+import { Kernel, type Program } from '@seanhogg/builderforce-webcontainers-core';
 import { runContainerTraining } from '../../packages/model-studio/src/engine/containerTraining';
 import { trainingFileBuffer, validateContainerRequest, type ContainerTrainingRequest } from '../../packages/model-studio/src/engine/containerTypes';
+import { startTrainingMemory } from '../src/lib/modelStudio/containerMemory';
 
 type Launch = { request: ContainerTrainingRequest; base?: ArrayBuffer };
 
@@ -24,23 +25,17 @@ async function run({ request, base }: Launch) {
   const { fs } = kernel;
   fs.writeFile('/request.json', JSON.stringify(request));
   if (base) fs.writeFile('/base.bin', new Uint8Array(base));
-  // One sampler per disposable worker. The browser can include the page and
-  // other workers in this sample. Never use it as a peak for any single arm.
-  const sampler = createUsageSampler();
-  sampler.report();
-  const timer = setInterval(() => sampler.report(), 30_000);
+  const memory = startTrainingMemory();
   try {
     if (await kernel.run('train').wait() !== 0) throw Error();
   } finally {
-    clearInterval(timer);
+    memory?.stop();
   }
   const binary = (part: string) => trainingFileBuffer(fs.readFile('/out-' + part));
   const report = fs.readFile('/report.json');
   if (typeof report !== 'string') throw Error();
   const result = { report: JSON.parse(report), base: binary('base'), model: binary('model'), adapter: binary('adapter') };
-  const usage = sampler.report();
-  const sample = 'sampledPeakAgentBytes' in usage ? usage.sampledPeakAgentBytes : undefined;
-  if (typeof sample === 'number' && Number.isSafeInteger(sample) && sample > 0) result.report.sampledPeakAgentBytes = sample;
+  memory?.attach(result.report);
   self.postMessage({ type: 'result', result }, { transfer: [result.base, result.model, result.adapter] });
 }
 

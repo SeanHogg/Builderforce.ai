@@ -5,17 +5,24 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { prepareSynapseTraining } from './synapse-training.mjs';
 import { securityHeaderRules } from '../../frontend/scripts/securityHeaders.cjs';
 
 const synapse = process.argv.includes('--synapse');
 
-async function prepareWebTraining(page) {
+async function prepareWebTraining(page, bridge) {
   const asset = '/workers/model-training.js';
   const worker = readFileSync(new URL('../../frontend/public' + asset, import.meta.url));
   const rule = securityHeaderRules({ isDev: false }).find(r => r.source === asset);
   assert(rule);
   const server = createServer((req, res) => {
+    if (bridge) {
+      res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+      res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+      if (req.url === '/bridge.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(bridge);
+    }
     if (req.url === '/') return res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Worker acceptance</title>');
     if (req.url !== asset) return res.writeHead(404).end();
     for (const { key, value } of rule.headers) res.setHeader(key, value);
@@ -29,6 +36,44 @@ async function prepareWebTraining(page) {
   } catch (error) {
     server.close();
     throw error;
+  }
+}
+
+// Exercise the same owner bridge that the web and editor pages use. Resolve
+// its source-only contract directly so this fixture needs no React UI.
+async function checkIsolatedTraining() {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const { outputFiles } = await build({
+    absWorkingDir: root, entryPoints: ['frontend/src/lib/modelStudio/containerTraining.ts'],
+    alias: { '@builderforce/model-studio': './packages/model-studio/src/engine/containerTypes.ts' },
+    bundle: true, write: false, format: 'esm', platform: 'browser', tsconfigRaw: {},
+  });
+  // The flag asks Chromium to collect now. The memory reading still comes
+  // from the browser. Neither the flag nor the isolation headers ship.
+  const browser = await chromium.launch({ args: ['--enable-blink-features=ForceEagerMeasureMemory'] });
+  let target;
+  try {
+    const page = await browser.newPage();
+    target = await prepareWebTraining(page, outputFiles[0].contents);
+    const result = await page.evaluate(async () => {
+      if (!crossOriginIsolated || typeof performance.measureUserAgentSpecificMemory !== 'function') {
+        throw Error('Isolated Chromium has no memory measurement API');
+      }
+      const { runContainerTraining } = await import('/bridge.js');
+      const train = Array.from({ length: 32 }, (_, i) => ({ instruction: 'Deploy ' + i, output: 'use blue' }));
+      const held = { instruction: 'Deploy a new service', output: 'use blue' };
+      const { report } = await runContainerTraining({ train, eval: [held], epochs: 1 }, undefined,
+        AbortSignal.timeout(120_000));
+      return { sample: report.sampledPeakAgentBytes, steps: report.training.steps,
+        peaks: [report.baseline, report.retrieval, report.candidate].map(arm => arm.peakBytes) };
+    });
+    assert(result.steps > 0);
+    assert(Number.isSafeInteger(result.sample) && result.sample > 0, 'expected a whole-agent memory reading during training');
+    assert(result.peaks.every(value => value === undefined), 'the owner reading must never qualify a model for promotion');
+    console.log('Isolated training sampledPeakAgentBytes', result.sample);
+  } finally {
+    target?.close();
+    await browser.close();
   }
 }
 
@@ -91,3 +136,5 @@ try {
   target?.close?.();
   await browser.close();
 }
+
+if (process.argv.includes('--isolated')) await checkIsolatedTraining();

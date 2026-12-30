@@ -36,7 +36,8 @@ jobs:
       - name: Guard retrieval startup and allocations with unrelated rows
         run: node packages/agent-tools/src/scan/node/runtimePerformance.mjs qa-e2e/scripts/training-retrieval.mjs
       - run: node frontend/scripts/build-training-extension.mjs
-      - run: node qa-e2e/scripts/container-training.mjs
+      - name: Check the web worker and measure memory from an isolated page
+        run: node qa-e2e/scripts/container-training.mjs --isolated
       - uses: ./.github/actions/prepare-brain
         with:
           mode: restore
