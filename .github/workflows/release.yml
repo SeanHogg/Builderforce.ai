@@ -201,6 +201,9 @@ jobs:
 
       - name: Type-check and test
         working-directory: ${{ matrix.dir }}
+        env:
+          # The Agent Tools declaration worker exceeded Node’s default heap after adding five bundled entries.
+          NODE_OPTIONS: ${{ matrix.package == '@seanhogg/builderforce-agent-tools' && '--max-old-space-size=6144' || '' }}
         run: bash "$GITHUB_WORKSPACE/.github/scripts/run-parallel.sh" "npm run type-check" "npm test"
 
       # Compare the packed copies with the repository licence and the pinned notices

@@ -35,6 +35,7 @@ const npmPackages = [
       'packages/document-contract', 'packages/learned-routing', 'packages/model-artifact', 'packages/model-catalog',
       'packages/sarif', 'packages/secret-redaction', 'packages/spend-contract', 'packages/tool-output-policy',
       'packages/builderforce-mcp', 'packages/local-inference',
+      'packages/creation-canvas-contract', 'packages/resume-ai', 'packages/score-math',
     ],
   },
 ];

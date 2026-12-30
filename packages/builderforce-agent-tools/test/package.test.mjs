@@ -28,12 +28,17 @@ function temporaryDir(t) {
 
 test('the manifest publishes every public subpath of the source package', () => {
   const entries = publishedEntries(source.exports);
-  const files = new Set(readdirSync(dist));
   assert.deepEqual(Object.keys(manifest.exports).sort(), entries.map(({ subpath }) => subpath).sort());
   for (const { subpath, name, target } of entries) {
     const conditions = { import: `./dist/${name}.mjs` };
     if (target.endsWith('.ts')) conditions.types = `./dist/${name}.d.ts`;
     assert.deepEqual(manifest.exports[subpath], conditions, subpath);
+  }
+});
+
+test('every declared entry exists in the package build', () => {
+  const files = new Set(readdirSync(dist));
+  for (const conditions of Object.values(manifest.exports)) {
     for (const file of Object.values(conditions)) assert.ok(files.has(path.basename(file)), file);
   }
 });

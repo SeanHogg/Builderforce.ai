@@ -36,6 +36,10 @@
       "types": "./dist/a2a__sse.d.ts",
       "import": "./dist/a2a__sse.mjs"
     },
+    "./audits": {
+      "types": "./dist/audits.d.ts",
+      "import": "./dist/audits.mjs"
+    },
     "./browser": {
       "types": "./dist/browser.d.ts",
       "import": "./dist/browser.mjs"
@@ -56,6 +60,10 @@
       "types": "./dist/builtin__definitions.d.ts",
       "import": "./dist/builtin__definitions.mjs"
     },
+    "./career": {
+      "types": "./dist/career.d.ts",
+      "import": "./dist/career.mjs"
+    },
     "./code-shield": {
       "types": "./dist/code-shield.d.ts",
       "import": "./dist/code-shield.mjs"
@@ -67,6 +75,14 @@
     "./commit-intent": {
       "types": "./dist/commit-intent.d.ts",
       "import": "./dist/commit-intent.mjs"
+    },
+    "./diagnostic-locales": {
+      "types": "./dist/diagnostic-locales.d.ts",
+      "import": "./dist/diagnostic-locales.mjs"
+    },
+    "./diagnostics": {
+      "types": "./dist/diagnostics.d.ts",
+      "import": "./dist/diagnostics.mjs"
     },
     "./documents": {
       "types": "./dist/documents.d.ts",
@@ -186,6 +202,10 @@
     "./prefetch": {
       "types": "./dist/prefetch.d.ts",
       "import": "./dist/prefetch.mjs"
+    },
+    "./recall": {
+      "types": "./dist/recall.d.ts",
+      "import": "./dist/recall.mjs"
     },
     "./run-delta": {
       "types": "./dist/run-delta.d.ts",

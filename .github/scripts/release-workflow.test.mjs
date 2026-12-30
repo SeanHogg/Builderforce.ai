@@ -271,6 +271,12 @@ test('regression: pipeline-bench rebuilds the allowed native dependencies its sc
   assert.match(text, /--filter "\{\.\/agent-runtime\}\.\.\." --filter "\{\.\/api\}\.\.\." rebuild/);
 });
 
+test('regression: only Agent Tools gets a larger declaration heap for its package tests', () => {
+  const step = jobBlock('package-npm').split('- name: Type-check and test')[1].split('- name:')[0];
+  assert.ok(step.includes("NODE_OPTIONS: ${{ matrix.package == '@seanhogg/builderforce-agent-tools' && '--max-old-space-size=6144' || '' }}"));
+  assert.ok(step.includes('"npm run type-check" "npm test"'));
+});
+
 test('regression: publish the Insights archive whose README, licence and pinned replay notices passed inspection', () => {
   const block = jobBlock('package-npm');
   const check = block.slice(block.indexOf('if: matrix.package == \'@seanhogg/builderforce-insights\''), block.indexOf('- name: Publish if the version is new'));

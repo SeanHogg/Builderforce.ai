@@ -79,6 +79,14 @@ test('a change to the agent-tools source selects its bundled npm release', () =>
   assert.equal(include[0]['stage-on-oidc-denial'], true);
 });
 
+test('changes to the private career and diagnostics sources rebuild the public Agent Tools package', () => {
+  for (const dir of ['packages/creation-canvas-contract', 'packages/resume-ai', 'packages/score-math']) {
+    const jobs = affectedBuilds([dir + '/src/index.ts']).npm.include;
+    const publisher = jobs.find(job => job.package === '@seanhogg/builderforce-agent-tools');
+    assert.ok(publisher?.sources.includes(dir), dir);
+  }
+});
+
 test('regression: a package whose publishConfig rewrites exports is packed with pnpm', () => {
   const job = affectedBuilds(['packages/local-inference/src/index.ts']).npm.include.find(
     ({ package: name }) => name === '@seanhogg/builderforce-local-inference',
