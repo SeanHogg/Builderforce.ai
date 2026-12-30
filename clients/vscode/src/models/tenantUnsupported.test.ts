@@ -13,6 +13,7 @@ vi.mock("../hostBfi/ownModelSpanPoster", () => ({ postOwnModelSpan: vi.fn() }));
 
 import { createModelProvisioner, hostModelProvisioner } from "../hostBfi/provision";
 import { downloadNamedModel } from "./downloadModelAction";
+import { localRowCopy } from "./localModelLabels";
 import { localModelOptions } from "./localModels";
 import {
   TENANT_ARTIFACTS_PATH,
@@ -72,14 +73,14 @@ describe("a tenant model the local engine cannot load", () => {
     expect(rows.localModels().map((m) => [m.ref, m.state, m.reason])).toEqual(
       ["bad", "oldq", "cap", "lora"].map((id) => [ref(id), "unsupported", "architecture_unsupported"]),
     );
-    for (const option of localModelOptions(rows.localModels(), REASON)) expect(option.unavailable).toBe(REASON);
+    for (const option of localModelOptions(rows.localModels(), localRowCopy)) expect(option.unavailable).toBe(REASON);
   });
 
   it("regression: a qwen3 row, one with no recorded family, and an adapter over qwen3 still run", async () => {
     const rows = await install([gguf("q3", "qwen3"), gguf("old"), adapter("lora", "q3")], true);
     expect(rows.localModels().map((m) => m.state)).toEqual(["ready", "ready", "ready"]);
     expect(rows.routing().map((entry) => entry.ref)).toEqual([ref("q3"), ref("old"), ref("lora")]);
-    for (const option of localModelOptions(rows.localModels(), REASON)) expect(option).not.toHaveProperty("unavailable");
+    for (const option of localModelOptions(rows.localModels(), localRowCopy)) expect(option).not.toHaveProperty("unavailable");
     expect(downloadableTenantRow(ref("q3"))?.ref).toBe(ref("q3"));
     expect(isUnsupportedTenantModel("local/bfi/tenant-unknown")).toBe(false);
   });

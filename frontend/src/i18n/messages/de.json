@@ -738,6 +738,8 @@
     "localReasonMemory": "Benötigt ohne GPU mehr Arbeitsspeicher, als dieses Gerät hat.",
     "localBackendGpu": "GPU",
     "localBackendCpu": "CPU",
+    "localReadsFromDisk": "Läuft von der Festplatte, langsamer",
+    "localMayNotRun": "Größer als der Arbeitsspeicher, läuft evtl. nicht",
     "localGroupTools": "Agenten & Tools",
     "localGroupChat": "Chat",
     "localGroupCoding": "Programmieren",

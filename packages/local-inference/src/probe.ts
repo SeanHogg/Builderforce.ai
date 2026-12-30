@@ -10,7 +10,7 @@
  * a web page and an MV3 service worker, and a test pins it without patching globals.
  */
 
-import type { MODEL_ARCHITECTURE_UNSUPPORTED } from '@builderforce/model-artifact';
+import type { LocalModel } from './localModel.js';
 import { formatLocalModelRef } from './ref.js';
 import { localAuthHeaders, localModelsUrl, normalizeLocalBaseUrl } from './endpoint.js';
 import {
@@ -24,38 +24,6 @@ import {
 
 /** The `fetch` shape the package needs — satisfied by the global in every host. */
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
-
-/** One model a runtime serves. */
-export interface LocalModel {
-  /** The full `local/<runtime>/<model>` ref. */
-  ref: string;
-  /** The runtime serving it (named `provider` because every stored ref and picker row
-   *  already says so). */
-  provider: LocalRuntimeId;
-  /** The bare id the runtime itself knows, e.g. `qwen3:8b`. */
-  model: string;
-  /** The runtime's own human label, when it publishes one (Kimi declares "K2.7 Coding");
-   *  a picker falls back to the id. */
-  label?: string;
-  /** Live runtime metadata for the picker, independent of the stable ref. */
-  runtimeDetail?: string;
-  /** May take a TOOL turn. Absent/false = no — see `LocalToolSupport`: unknown is never
-   *  read as capable. */
-  tools?: boolean;
-  /** Context window in tokens, when the runtime reports one. Absent = unknown. */
-  contextTokens?: number;
-  /**
-   * Readiness of a model the runtime can see but not serve yet — `downloadable` (present
-   * but not fetched) or `downloading` (a fetch is in flight). Absent/`ready` = servable
-   * now. Routing only ever serves `ready` rows; the others exist so a picker can offer an
-   * opt-in Download (PRD 42 · Part A2). Only the `browser` built-in runtime reports these.
-   * `unsupported` = a tenant model the engine cannot load at all (`reason`): listed so the
-   * person sees why, never served and never downloaded.
-   */
-  state?: 'ready' | 'downloadable' | 'downloading' | 'unsupported';
-  /** Why an `unsupported` row cannot run. */
-  reason?: typeof MODEL_ARCHITECTURE_UNSUPPORTED;
-}
 
 /**
  * May this row take a turn NOW? Absent `state` = a runtime that has no notion of one

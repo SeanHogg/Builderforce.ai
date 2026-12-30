@@ -537,6 +537,14 @@
     "message": "CPU",
     "description": "Badge: this model runs on the CPU here (no GPU)"
   },
+  "lmReadsFromDisk": {
+    "message": "从磁盘运行，速度较慢",
+    "description": "Badge: this model is larger than the memory and a part of it is read from disk while it answers"
+  },
+  "lmMayNotRun": {
+    "message": "超出内存容量，可能无法运行",
+    "description": "Badge: this model is larger than the memory, and only its downloaded file can say whether it runs"
+  },
   "lmGroupTools": {
     "message": "智能体与工具",
     "description": "Model picker section: models that can use tools (agents)"

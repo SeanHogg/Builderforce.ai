@@ -738,6 +738,8 @@
     "localReasonMemory": "Sin GPU, necesita más memoria de la que tiene este dispositivo.",
     "localBackendGpu": "GPU",
     "localBackendCpu": "CPU",
+    "localReadsFromDisk": "Se ejecuta desde el disco, más lento",
+    "localMayNotRun": "Mayor que la memoria, puede que no funcione",
     "localGroupTools": "Agentes y herramientas",
     "localGroupChat": "Chat",
     "localGroupCoding": "Programación",

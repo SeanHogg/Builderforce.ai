@@ -11,25 +11,20 @@
  * read is reported and keeps the last answer (a flaky network must not unlist a model that
  * is already on disk). A read that got no answer (signed out, or the key exchange unreachable)
  * keeps it too and is never cached: `readFor()` says which workspace the answer was read for.
+ * What this machine makes of a listing (downloaded, can run here, routable) is `tenantModelJudge.ts`.
  *
  * Free of `vscode` (the authenticated reader and the store are injected), so it is unit
  * tested in the harness.
  */
-import {
-  formatLocalModelRef,
-  localArchitectureRefusal,
-  randomTraceId,
-  tenantCatalogRows,
-  type LocalCatalogModel,
-  type LocalModel,
-  type TenantArtifactListing,
-} from "@seanhogg/builderforce-local-inference";
-import type { TenantCatalogSnapshot } from "@builderforce/agent-tools/node-bfi-host";
+import { randomTraceId, tenantCatalogRows, type LocalCatalogModel, type LocalModel, type TenantArtifactListing } from "@seanhogg/builderforce-local-inference";
 import { downloadTraceOf, isTraceId, type ArtifactDigestAlg, type ArtifactManifest } from "@builderforce/model-artifact";
 import { ttlCache } from "../localFirst/ttlCache";
 import { messageOf } from "../shared/messageOf";
 import { NO_REGISTERED_MODELS, registeredModelsOf, type RegisteredModelView, type RegisteredModels } from "./registeredModels";
+import { createTenantModelJudge, type TenantListing, type TenantModelJudgeDeps, type TenantStanding } from "./tenantModelJudge";
 import { tenantRoutingOf, type TenantModelRoutingView, type TenantRoutingEntry } from "./tenantRouting";
+
+export { tenantPickerModel } from "./tenantModelJudge";
 
 /** The listing routes, relative to the API base. */
 export const TENANT_ARTIFACTS_PATH = "/api/models/artifacts";
@@ -60,16 +55,11 @@ export interface TenantModelView extends TenantModelRoutingView, RegisteredModel
   artifactId?: unknown;
 }
 
-export interface TenantModelRowsDeps {
+export interface TenantModelRowsDeps extends TenantModelJudgeDeps {
   /** The authenticated JSON read (current workspace); undefined when signed out or the session could not be reached. */
   fetchJson<T>(path: string): Promise<T | undefined>;
-  /** Whether a row's files are in the machine store (the host runtime's store), looked up in `snapshot`:
-   *  the listing this refresh just read, which `rows()` / `manifestOf()` do not answer yet. */
-  status(ref: string, snapshot: TenantCatalogSnapshot): Promise<"absent" | "ready">;
   /** The workspace those reads act as, once one is known. */
   tenantId?(): number | undefined;
-  /** Where a failed read is reported. */
-  report(line: string): void;
   ttlMs?: number;
 }
 
@@ -86,9 +76,13 @@ export interface TenantModelRows {
   readFor(): number | undefined;
   /** An artifact's §2 manifest from the last answer, synchronously: what the host store downloads against. */
   manifestOf(artifactId: string): ArtifactManifest | undefined;
-  /** Re-read when the cached answer is stale, or always with `force` (a publish, a sign-in,
-   *  a workspace switch). Concurrent calls share one read. Resolves true when the rows changed. */
-  refresh(force?: boolean): Promise<boolean>;
+  /**
+   * Re-read when the cached answer is stale (after a {@link reset} it always is): what the editor does by itself, at its start
+   * and on a session change. With `asked` the person asked for the models: read now, and ask the engine what fits this machine
+   * even when no model is downloaded. Concurrent calls share one read, but an `asked` one never settles for a read that is not.
+   * Resolves true when the rows changed.
+   */
+  refresh(asked?: boolean): Promise<boolean>;
   /**
    * The store or the listing just changed (a download landed): re-read with a read that STARTS
    * after this call. A read already in flight began before the change, so it is awaited and a
@@ -191,35 +185,23 @@ function storeManifestsOf(artifacts: readonly TenantArtifactView[], report: (lin
   return out;
 }
 
-/** A row as a picker model. A LoRA adapter is one too: bfi loads it over its base, and `ready`
- *  (the store's status) holds only when the adapter's files AND its base are downloaded. A row of
- *  a family bfi cannot load is `unsupported` with the reason, even when its files are here. */
-export function tenantPickerModel(row: LocalCatalogModel, ready: boolean): LocalModel {
-  const reason = localArchitectureRefusal(row);
-  return {
-    ref: formatLocalModelRef(row.runtime, row.model),
-    provider: row.runtime,
-    model: row.model,
-    label: row.label,
-    tools: row.tools,
-    contextTokens: row.contextTokens,
-    ...(reason ? { state: "unsupported", reason } : { state: ready ? "ready" : "downloadable" }),
-  };
-}
+/** Whether a picker shows `a` and `b` alike: the state, why it cannot run, and whether it runs from disk. */
+const sameStanding = (a: LocalModel, b: LocalModel | undefined): boolean =>
+  a.state === b?.state && a.reason === b?.reason && a.readsFromDisk === b?.readsFromDisk;
 
 const sameRefs = (a: readonly { ref: string }[], b: readonly { ref: string }[]): boolean =>
   a.length === b.length && a.every((row, i) => row.ref === b[i]?.ref);
 
-interface Answer {
-  rows: readonly LocalCatalogModel[];
-  models: readonly LocalModel[];
-  routing: readonly TenantRoutingEntry[];
+/** What the platform said of the tenant's models. */
+interface Listing extends TenantListing {
   registered: RegisteredModels;
-  manifests: ReadonlyMap<string, ArtifactManifest>;
   readFor?: number | undefined;
 }
 
-const NO_ANSWER: Answer = { rows: [], models: [], routing: [], registered: NO_REGISTERED_MODELS, manifests: new Map() };
+/** A listing, and what this machine makes of it. */
+type Answer = Listing & TenantStanding;
+
+const NO_ANSWER: Answer = { rows: [], models: [], routingFacts: [], routing: [], registered: NO_REGISTERED_MODELS, manifests: new Map() };
 
 const KEY = "tenant";
 
@@ -244,28 +226,28 @@ export function installedTenantModelRows(): TenantModelRows | undefined {
   return installed;
 }
 
-const installedRow = (ref: string): LocalCatalogModel | undefined => installed?.rows().find((row) => row.ref === ref);
-
-/** Whether `ref` is a tenant model of a family the local engine cannot load: never downloaded, never decoded. */
+/** Whether `ref` is a tenant model that cannot run here (its fit, as of the last read): never downloaded, never decoded. */
 export function isUnsupportedTenantModel(ref: string): boolean {
-  const row = installedRow(ref);
-  return row !== undefined && localArchitectureRefusal(row) !== undefined;
+  return tenantLocalModels().some((model) => model.ref === ref && model.state === "unsupported");
 }
 
 /** The row a download of `ref` fetches; none for a model that could never run here ({@link isUnsupportedTenantModel}). */
 export function downloadableTenantRow(ref: string): LocalCatalogModel | undefined {
-  const row = installedRow(ref);
-  return row && !localArchitectureRefusal(row) ? row : undefined;
+  return isUnsupportedTenantModel(ref) ? undefined : installed?.rows().find((row) => row.ref === ref);
 }
 
 export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRows {
   const cache = ttlCache<string, Answer>(deps.ttlMs ?? TENANT_ROWS_TTL_MS);
   let last: Answer = NO_ANSWER;
   let inflight: Promise<boolean> | undefined;
+  /** Whether the read in flight is one the person asked for. */
+  let inflightAsked = false;
   let generation = 0;
+  const judge = createTenantModelJudge(deps);
+  const reportUnreadable = (e: unknown): void => deps.report(`[models] tenant models unreadable; keeping the last list: ${messageOf(e)}`);
 
-  /** The listing as an answer; `complete` when both routes answered. Undefined when there is no answer to publish. */
-  const read = async (): Promise<{ answer: Answer; complete: boolean } | undefined> => {
+  /** What the platform lists now; `complete` when both routes answered. Undefined when it gave no listing. */
+  const readListing = async (): Promise<{ listing: Listing; complete: boolean } | undefined> => {
     // Taken before the first await: a read that outlives a reset mints nothing for the session after it.
     const session = traceSession;
     const [artifacts, models] = await Promise.all([
@@ -278,42 +260,42 @@ export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRow
     const readFor = models ? deps.tenantId?.() : last.readFor;
     const rows = tenantRowsOf(artifacts.artifacts ?? [], models?.models ?? [], session);
     const manifests = storeManifestsOf(artifacts.artifacts ?? [], deps.report);
-    // Readiness is asked of THIS listing; every other caller keeps the published answer until the commit below.
-    const snapshot: TenantCatalogSnapshot = { rows, manifestOf: (artifactId) => manifests.get(artifactId) };
-    const routing = tenantRoutingOf(rows, artifacts.artifacts ?? [], models?.models ?? []);
-    const picker = await Promise.all(
-      rows.map(async (row) => {
-        const ready = await deps.status(row.ref, snapshot).then(
-          (s) => s === "ready",
-          (e: unknown) => {
-            deps.report(`[models] tenant model ${row.ref}: store unreadable: ${messageOf(e)}`);
-            return false;
-          },
-        );
-        return tenantPickerModel(row, ready);
-      }),
-    );
+    const routingFacts = tenantRoutingOf(rows, artifacts.artifacts ?? [], models?.models ?? []);
     const registered = models ? registeredModelsOf(models.models ?? []) : last.registered;
-    return { answer: { rows, models: picker, routing, registered, manifests, readFor }, complete: models !== undefined };
+    return { listing: { rows, routingFacts, registered, manifests, readFor }, complete: models !== undefined };
   };
 
-  const refresh = (force = false): Promise<boolean> => {
-    if (!force && cache.get(KEY)) return Promise.resolve(false);
-    if (inflight) return inflight;
+  /** The answer to publish, if any. Where the platform gives no listing and the person asked, the last one is judged again:
+   *  the memory or the GPU may have changed since, and a refusal must not outlive its cause for want of a network. */
+  const read = async (asked: boolean): Promise<{ answer: Answer; complete: boolean } | undefined> => {
     const started = generation;
-    const pending: Promise<boolean> = read()
+    const got = await readListing().catch((e: unknown) => reportUnreadable(e));
+    if (got) return { answer: { ...got.listing, ...(await judge(got.listing, asked)) }, complete: got.complete };
+    if (!asked || started !== generation || last.rows.length === 0) return undefined;
+    const listing = last;
+    // What was cached is no longer the newest word: the next refresh reads the listing.
+    cache.invalidate();
+    return { answer: { ...listing, ...(await judge(listing, asked)) }, complete: false };
+  };
+
+  const refresh = (asked = false): Promise<boolean> => {
+    if (!asked && cache.get(KEY)) return Promise.resolve(false);
+    if (inflight) return asked && !inflightAsked ? refreshAfterChange() : inflight;
+    const started = generation;
+    inflightAsked = asked;
+    const pending: Promise<boolean> = read(asked)
       .then((got) => {
         // A reset while this read was in flight belongs to another session: drop it.
         if (!got || started !== generation) return false;
         const { answer, complete } = got;
-        const changed = !sameRefs(answer.rows, last.rows) || !sameRefs(answer.models, last.models) || answer.models.some((m, i) => m.state !== last.models[i]?.state)
+        const changed = !sameRefs(answer.rows, last.rows) || !sameRefs(answer.models, last.models) || answer.models.some((m, i) => !sameStanding(m, last.models[i]))
           || JSON.stringify(answer.routing) !== JSON.stringify(last.routing);
         last = answer;
         if (complete) cache.set(KEY, answer);
         return changed;
       })
       .catch((e: unknown) => {
-        deps.report(`[models] tenant models unreadable; keeping the last list: ${messageOf(e)}`);
+        reportUnreadable(e);
         return false;
       })
       .finally(() => {

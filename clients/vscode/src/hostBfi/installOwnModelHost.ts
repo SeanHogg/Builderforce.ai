@@ -15,13 +15,14 @@ import * as vscode from "vscode";
 import nativeSource from "../../../../packages/bfi-node/SOURCE.json";
 import wasmSource from "../../../../packages/bfi-web/SOURCE.json";
 import { fetchAuthed } from "../bfApi/transport";
-import { installedTenantModelRows, type TenantModelRows } from "../models/tenantModelRows";
 import { installEditorTenantModelRows, type TenantModelRowsHost } from "../models/tenantModelRowsHost";
 import type { HostPageEngineBridge } from "../panels/pageEngineBridge";
-import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
+import { activityLabel } from "./activityLabel";
 import { firstNativeFailureOf, isAddonMismatch, nativeFailureLine } from "./nativeFailure";
 import { createOwnModelSpanPoster, currentSpanWorkspace, installOwnModelSpanPoster } from "./ownModelSpanPoster";
 import { installHostBfiRuntime, type HostBfiRuntime } from "./runtime";
+
+export { refreshTenantModelsForPicker } from "../models/refreshTenantModels";
 
 export interface OwnModelHost {
   hostBfi: HostBfiRuntime;
@@ -44,9 +45,7 @@ export function installOwnModelHost(
       status?.dispose();
       status = undefined;
       if (!frame?.backend) return;
-      const source = frame.native ? nativeSource : wasmSource;
-      const backend = frame.backend === "cpu" ? "CPU" : "GPU";
-      const label = `BFI ${source.version} · ${source.commit.slice(0, 8)} · ${frame.native ? "N-API" : "WASM"} · ${backend}`;
+      const label = activityLabel(frame, frame.native ? nativeSource : wasmSource);
       report(label);
       status = vscode.window.setStatusBarMessage(`$(pulse) ${label}`);
     },
@@ -66,6 +65,8 @@ export function installOwnModelHost(
     tenantManifest: (artifactId) => tenantModels?.rows.manifestOf(artifactId),
     postSpan: ownModelSpans,
     workspace: currentSpanWorkspace,
+    // The engine checks it, and refuses a load with one it cannot read.
+    expertMemory: () => vscode.workspace.getConfiguration("builderforce").get<string>("localModels.expertMemory", "auto"),
     report,
     // Every window logs it; the person is told once per extension version on this machine.
     onNativeFailure: (error) => {
@@ -83,19 +84,4 @@ export function installOwnModelHost(
   tenantModels = rows;
   context.subscriptions.push({ dispose: () => rows.dispose() });
   return { hostBfi, tenantModels: rows };
-}
-
-/**
- * Re-read the tenant's own models before the model picker lists them (one published since the
- * last read shows up), but never hold the picker on the network: past `budgetMs` (the run's
- * {@link START_READ_BUDGET_MS}) the picker opens on the last list and the read lands later.
- * The rows are THE installed instance (`installedTenantModelRows`), whose refresh also re-reads the host.
- */
-export function refreshTenantModelsForPicker(
-  budgetMs = START_READ_BUDGET_MS,
-  log?: (line: string) => void,
-  rows: Pick<TenantModelRows, "refresh"> | undefined = installedTenantModelRows(),
-): Promise<void> {
-  if (!rows) return Promise.resolve();
-  return readOrDegrade("tenant models", async () => void (await rows.refresh(true)), budgetMs, undefined, "the picker lists the last tenant models", log);
 }

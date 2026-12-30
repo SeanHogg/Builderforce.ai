@@ -52,7 +52,7 @@ import { registerWorkspace } from "./context/desktopContext";
 import { bindModelPickStore, clearGatewayPick, onModelChange, setSelectedModel } from "./models/modelState";
 import { applyModelPick } from "./models/modelPick";
 import { modelChoiceLabels } from "./models/modelChoiceLabels";
-import { architectureUnsupportedText } from "./models/localModelLabels";
+import { localRowCopy } from "./models/localModelLabels";
 // The model list itself: one builder for the composer `/` menu AND this picker.
 import { buildModelItems, installStepDurability, modelCategoryLabel, type ChatModelSelection, type ModelCategory, type ModelChoiceLabels, NOT_SIGNED_IN } from "@seanhogg/builderforce-brain-embedded";
 import { watchDroppedWorkspace } from "./workspace/workspaceDrop";
@@ -126,6 +126,7 @@ import { createProjectDataSnapshots } from "./localFirst/projectDataSnapshots";
 import { bindProjectDataSnapshots } from "./bfApi/projectSnapshotScope";
 import { createPolicyGatesPersistence } from "./platform/policySnapshots";
 import { installOwnModelHost, refreshTenantModelsForPicker } from "./hostBfi/installOwnModelHost";
+import { tenantModelRefused } from "./models/tenantModelRefusal";
 import { downloadableTenantRow } from "./models/tenantModelRows";
 import { embedderOnlyRow } from "./hostBfi/embedderDownload";
 import { installHostEmbedder } from "./hostBfi/embedderDownloadHost";
@@ -227,7 +228,8 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   installHostEmbedder(hostBfi, logLine);
   // Where the native `bfi` engine runs, Hybrid's first local-first turn with nothing
   // cached provisions a Bonsai it can serve (`hostBfi/provision.ts`) — whether it does is
-  // read on that turn, so the addon is not loaded at activation.
+  // read on that turn, so the addon is not loaded at activation. Only a model already on
+  // this machine loads it then: listing the tenant's models does not (`tenantModelRows.ts`).
   context.subscriptions.push({
     dispose: hostModelProvisioner.install(
       createModelProvisioner({
@@ -236,6 +238,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
         support: () => hostBfi.support(),
         onReady: () => hostBfi.refresh(),
         rowOf: (ref) => downloadableTenantRow(ref) ?? embedderOnlyRow(ref),
+        onRefused: tenantModelRefused,
         report: provisionProgressReporter(),
       }),
     ),
@@ -1587,7 +1590,7 @@ function localModelRows(
   // composer's menu must name a runtime the same way, and the group heading and funding
   // sentence are already translated once in `modelChoiceLabels`.
   const items = buildModelItems(
-    { local: localModelOptions(models, architectureUnsupportedText()), byo: [], free: [], plan: [], paid: [] },
+    { local: localModelOptions(models, localRowCopy), byo: [], free: [], plan: [], paid: [] },
     labels, undefined, { signedIn: false },
   );
   // The builder files each row by where it RUNS (`runsOnDevice`): an engine on this machine under "On this device", a hosted
@@ -1675,7 +1678,7 @@ async function pickModel(context: vscode.ExtensionContext): Promise<boolean> {
     const items = buildModelItems(
       {
         configured: configuredModels.map((model) => ({ id: model.ref, label: model.name })),
-        local: localModelOptions(localModels, architectureUnsupportedText()),
+        local: localModelOptions(localModels, localRowCopy),
         byo: byo.models.map((model) => ({ id: model.id, vendor: model.vendor })),
         free: freeModels,
         plan: models,

@@ -179,6 +179,8 @@ export const MESSAGE_KEYS = [
   'lmReasonMemory',
   'lmBackendGpu',
   'lmBackendCpu',
+  'lmReadsFromDisk',
+  'lmMayNotRun',
   'lmGroupTools',
   'lmGroupChat',
   'lmGroupCoding',

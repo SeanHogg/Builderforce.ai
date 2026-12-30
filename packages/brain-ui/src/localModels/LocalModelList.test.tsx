@@ -54,6 +54,13 @@ const extra = catalogRow({ ref: 'local/webllm/extra', label: 'Extra 1B', runtime
 const embed = catalogRow({ ref: 'local/webllm/embed', label: 'Embedder', runtime: 'webllm', tools: false, uses: ['embedding'] });
 
 describe('LocalModelList', () => {
+  it('regression: a model that runs from disk carries that badge beside where it runs', () => {
+    const requires = { minBufferBytes: 1, cpu: { minDeviceMemoryBytes: 1 } };
+    const moe = catalogRow({ ref: 'local/bfi/moe', label: 'Mixture', requires, state: 'ready', backend: 'cpu', readsFromDisk: true });
+    const badges = [...mount([moe]).querySelectorAll('.bf-lmodel__badge')].map((n) => n.textContent);
+    expect(badges).toEqual(['Tools', 'CPU', 'Runs from disk, slower']);
+  });
+
   it('shows the curated rows by use and keeps the rest behind All models', () => {
     const el = mount([bonsai, coder, extra, embed]);
     expect(headings(el)).toEqual(['Agents & tools', 'Coding']);

@@ -7,6 +7,7 @@
  * Pure — no Node imports — shared by `runtime.ts` and `worker.ts`.
  */
 import type { SpanWorkspace } from "@builderforce/agent-tools/node-bfi-host";
+import type { BfiExpertsInfo } from "@seanhogg/builderforce-brain-embedded";
 
 export interface HostBfiWorkerData {
   /** Absolute path of the vendored `bfi_web_bg.wasm` copied beside the bundle. */
@@ -18,6 +19,8 @@ export interface HostBfiWorkerData {
   modelDir: string;
   /** `os.totalmem()` — the worker's wasm cannot read the machine's RAM itself. */
   deviceMemoryBytes: number;
+  /** The memory the native engine gives a mixture-of-experts model's experts (`auto`, `all`, `24GiB`); unset, the engine's own rule. */
+  expertMemory?: string;
   /**
    * Each tenant artifact's journey trace as the host memoized it (`tenantTraceId`), by artifact
    * id, at spawn (later changes arrive as {@link HostBfiTracesFrame}): a row the worker rebuilds from an older manifest (no `traceId`) rides it, so its
@@ -49,6 +52,8 @@ export interface HostBfiActivity {
   type: typeof HOST_BFI_ACTIVITY;
   native: boolean;
   backend: "cpu" | "webgpu" | undefined;
+  /** Where the experts of the model that answers are, when it has some (the engine's `info.experts`). */
+  experts?: BfiExpertsInfo;
 }
 
 export function isHostBfiActivity(message: unknown): message is HostBfiActivity {

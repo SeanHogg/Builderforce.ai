@@ -56,3 +56,9 @@ export function backendBadge(row: LocalModelRow, labels: LocalModelLabels): stri
   if (!row.requires.cpu || !row.backend || row.state === 'unsupported') return null;
   return labels[LOCAL_BACKEND_LABEL[row.backend]];
 }
+
+/** What a row larger than this device's memory says of it: it runs from disk, or that is not known before the download. */
+export function diskBadge(row: LocalModelRow, labels: LocalModelLabels): string | null {
+  if (!row.readsFromDisk || row.state === 'unsupported') return null;
+  return row.readsFromDisk === 'unknown' ? labels.localMayNotRun : labels.localReadsFromDisk;
+}

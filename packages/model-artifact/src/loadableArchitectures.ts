@@ -22,6 +22,12 @@ export const LOADABLE_GGUF_ARCHITECTURES: readonly string[] = ['qwen3', 'qwen35'
 /** Engines predating per-backend lists were only verified with Qwen3. */
 export const LEGACY_GGUF_ARCHITECTURES: readonly string[] = ['qwen3'];
 
+/**
+ * The mixture-of-experts families of `bfi`. The native engine can read their experts from disk, so a model of one can
+ * run without all of it in memory. This says nothing about whether an engine loads the family: that is the list above.
+ */
+export const EXPERT_GGUF_ARCHITECTURES: readonly string[] = ['qwen3moe'];
+
 /** The typed reason a model is refused for its family: the code a picker, a route and the API share. */
 export const MODEL_ARCHITECTURE_UNSUPPORTED = 'architecture_unsupported';
 

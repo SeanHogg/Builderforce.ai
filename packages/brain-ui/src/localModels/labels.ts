@@ -48,6 +48,10 @@ export interface LocalModelLabels {
   /** Badge on a `bfi` row saying where it runs here: on the GPU (WebGPU) or the CPU. */
   localBackendGpu: string;
   localBackendCpu: string;
+  /** Badge on a model larger than this device's memory that runs with a part of it read from disk. */
+  localReadsFromDisk: string;
+  /** Badge on a model larger than this device's memory, where only its downloaded file can say whether it runs. */
+  localMayNotRun: string;
   /** Section headings: what the curated models are for. */
   localGroupTools: string;
   localGroupChat: string;
@@ -83,6 +87,8 @@ export const DEFAULT_LOCAL_MODEL_LABELS: LocalModelLabels = {
   localReasonArchitecture: "This model's type isn't supported by the local engine yet.",
   localBackendGpu: 'GPU',
   localBackendCpu: 'CPU',
+  localReadsFromDisk: 'Runs from disk, slower',
+  localMayNotRun: 'Larger than memory, may not run',
   localGroupTools: 'Agents & tools',
   localGroupChat: 'Chat',
   localGroupCoding: 'Coding',

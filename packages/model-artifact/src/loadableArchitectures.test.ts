@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EXPERT_GGUF_ARCHITECTURES,
   LOADABLE_GGUF_ARCHITECTURES,
   LEGACY_GGUF_ARCHITECTURES,
   MODEL_ARCHITECTURE_UNSUPPORTED,
@@ -12,6 +13,11 @@ describe('isLoadableArchitecture', () => {
     expect(LOADABLE_GGUF_ARCHITECTURES).toEqual(['qwen3', 'qwen35', 'llama', 'phi3', 'gemma3']);
     expect(LEGACY_GGUF_ARCHITECTURES).toEqual(['qwen3']);
     for (const name of LOADABLE_GGUF_ARCHITECTURES) expect(isLoadableArchitecture(name)).toBe(true);
+  });
+
+  it('regression: naming a family with experts does not make it loadable', () => {
+    expect(EXPERT_GGUF_ARCHITECTURES).toEqual(['qwen3moe']);
+    for (const name of EXPERT_GGUF_ARCHITECTURES) expect(isLoadableArchitecture(name)).toBe(LOADABLE_GGUF_ARCHITECTURES.includes(name));
   });
 
   it('regression: other architectures and partial matches remain unsupported', () => {

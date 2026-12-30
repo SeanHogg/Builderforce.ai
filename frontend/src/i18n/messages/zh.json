@@ -724,6 +724,8 @@
     "localReasonMemory": "无 GPU 运行时所需的内存超出此设备的容量。",
     "localBackendGpu": "GPU",
     "localBackendCpu": "CPU",
+    "localReadsFromDisk": "从磁盘运行，速度较慢",
+    "localMayNotRun": "超出内存容量，可能无法运行",
     "localGroupTools": "智能体与工具",
     "localGroupChat": "聊天",
     "localGroupCoding": "编程",

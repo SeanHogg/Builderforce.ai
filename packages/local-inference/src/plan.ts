@@ -15,7 +15,8 @@
  * but hosted, so it is reachable by an explicit pin and never by local-first. Pure.
  */
 
-import { isServableLocalModel, type LocalModel, type LocalRuntimeProbe } from './probe.js';
+import type { LocalModel } from './localModel.js';
+import { isServableLocalModel, type LocalRuntimeProbe } from './probe.js';
 import { canonicalLocalModelRef } from './ref.js';
 import { LOCAL_RUNTIMES, type LocalEndpoint, type LocalRuntimeId } from './runtimes.js';
 

@@ -2,9 +2,8 @@
 import { messageOf } from "../shared/messageOf";
 
 /**
- * The `code` for an `index.js` and a `.node` file that come from different builds. The engine vendored today
- * (`packages/bfi-node`) and every released one put no code on their error, so until one does, a mismatch reads as any
- * other failure and the reinstall advice is not given.
+ * The `code` `packages/bfi-node/index.js` puts on its error when the `.node` file has another interface number, so the two
+ * come from different builds.
  */
 export const ADDON_MISMATCH_CODE = "addon_mismatch";
 

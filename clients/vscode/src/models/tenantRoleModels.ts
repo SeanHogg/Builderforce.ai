@@ -21,12 +21,13 @@
  * Unit tested over its injected deps (the defaults bind the installed instances).
  */
 import { MODEL_ARCHITECTURE_UNSUPPORTED, isRoutableTenantModel, startStage, type OwnModelSpan } from "@builderforce/model-artifact";
-import { TENANT_SPAN_WITHHELD, tenantRowTraceId, type LocalModel, type TenantModelOwner } from "@seanhogg/builderforce-local-inference";
+import { TENANT_SPAN_WITHHELD, tenantRowTraceId, type LocalModel, type LocalModelUnfit, type TenantModelOwner } from "@seanhogg/builderforce-local-inference";
 import { hostModelProvisioner, type ProvisionOutcome } from "../hostBfi/provision";
 import { postOwnModelSpan } from "../hostBfi/ownModelSpanSink";
 import { hostLog } from "../host/hostLog";
 import type { ModelRoute, RouteRequest } from "./modelRoute";
-import { installedTenantModelRows, isUnsupportedTenantModel, tenantLocalModels, tenantTraceId } from "./tenantModelRows";
+import { recheckTenantRefusal, tenantModelRefusal } from "./tenantModelRefusal";
+import { installedTenantModelRows, tenantLocalModels, tenantTraceId } from "./tenantModelRows";
 import type { TenantRoutingEntry } from "./tenantRouting";
 import { workspaceModelOwner } from "./workspaceModelOwner";
 
@@ -51,12 +52,12 @@ export interface TenantRoleDeps {
   clock?: () => number;
 }
 
-/** Offer through the editor's prompt (loaded on first use: it binds `vscode`). */
+/** Offer through the editor's prompt (loaded on first use: it binds `vscode`). One that runs from disk, or may not run, is named with that. */
 function offerInEditor(ref: string, role: string): void {
-  const rows = installedTenantModelRows();
-  const name = rows?.rows().find((row) => row.ref === ref)?.label ?? ref;
-  import("./tenantModelOfferHost").then(
-    (host) => host.hostTenantModelOffer.offer(ref, name, role),
+  const model = tenantLocalModels().find((m) => m.ref === ref);
+  const name = model?.label ?? ref;
+  Promise.all([import("./tenantModelOfferHost"), import("./localModelLabels")]).then(
+    ([host, { nameWithDisk }]) => host.hostTenantModelOffer.offer(ref, nameWithDisk(name, model?.readsFromDisk), role),
     (e: unknown) => hostLog(`[route] cannot offer ${ref}: ${e instanceof Error ? e.message : String(e)}`),
   );
 }
@@ -183,15 +184,21 @@ export async function ensureTenantModelReady(ref: string | undefined, deps: Tena
 
 export interface TenantPickDeps extends TenantReadyDeps {
   log(line: string): void;
-  /** The localized reason the local engine can never load `ref`; undefined = it can, or nobody knows. */
+  /** The localized reason `ref` cannot run on this machine; undefined = it can, or nobody knows. */
   refusal?(ref: string): Promise<string | undefined>;
+  /** The code of that refusal (the fit's); undefined reads as the family's. */
+  refusalCode?(ref: string): LocalModelUnfit | undefined;
 }
 
 const defaultPickDeps: TenantPickDeps = {
   ...defaultReadyDeps,
   log: hostLog,
   // Loaded on first use: the copy binds `vscode`.
-  refusal: async (ref) => (isUnsupportedTenantModel(ref) ? (await import("./localModelLabels")).architectureUnsupportedText() : undefined),
+  refusal: async (ref) => {
+    const code = tenantModelRefusal(ref);
+    return code && (await import("./localModelLabels")).localRowCopy.unsupported(code);
+  },
+  refusalCode: tenantModelRefusal,
 };
 
 /**
@@ -199,7 +206,7 @@ const defaultPickDeps: TenantPickDeps = {
  * while it was only `downloadable` is fetched before its first decode; a turn never decodes a
  * model that is not on disk. Undefined = the pick may run here (nothing is fetched off a turn).
  * Otherwise, the route taken instead:
- *  - a family the engine can never load, turn or not: `refused` (typed) where only the pick may
+ *  - a model that cannot run on this machine (its family, or the memory), turn or not: `refused` (typed) where only the pick may
  *    answer (Specific, a reviewer's own pick), else `pickUnavailable` with the reason, and
  *    another model answers (Hybrid: Auto; Local only: another model on this machine);
  *  - not fetched: Hybrid says "not downloaded" (`pickUnavailable`) and answers with Auto; the
@@ -208,14 +215,21 @@ const defaultPickDeps: TenantPickDeps = {
 export async function routeTenantPick(choice: ModelRoute, request: RouteRequest, deps: TenantPickDeps = defaultPickDeps): Promise<ModelRoute | undefined> {
   const { model, inferenceMode } = choice;
   if (!model) return undefined;
-  // A family the engine cannot load is refused before any download is asked for.
-  const refusal = await deps.refusal?.(model);
-  if (!refusal && (!request.turn || (await ensureTenantModelReady(model, deps)))) return undefined;
+  // A model that cannot run here is refused before any download is asked for: by what is so now, where a person waits for it.
+  if (request.turn || request.exactModel) await recheckTenantRefusal(model);
+  let refusal = await deps.refusal?.(model);
+  if (!refusal) {
+    if (!request.turn || (await ensureTenantModelReady(model, deps))) return undefined;
+    // The engine may have been asked only for that download, and have refused it: then its reason is known now.
+    refusal = await deps.refusal?.(model);
+  }
+  const code = deps.refusalCode?.(model) ?? MODEL_ARCHITECTURE_UNSUPPORTED;
   const pickOnly = inferenceMode === "specific" || request.exactModel === true;
   if (request.turn || request.exactModel) {
     const next = pickOnly ? "failing the turn" : inferenceMode === "local-only" ? "only another model on this machine may answer" : "answering with Auto";
-    deps.log(`[route] ${model} ${refusal ? "is of a type the local engine cannot load" : "could not be downloaded to this machine"}; ${next}.`);
+    const cannotRun = code === MODEL_ARCHITECTURE_UNSUPPORTED ? "is of a type the local engine cannot load" : `cannot run on this machine (${code})`;
+    deps.log(`[route] ${model} ${refusal ? cannotRun : "could not be downloaded to this machine"}; ${next}.`);
   }
-  if (refusal && pickOnly) return { ...choice, refused: { model, code: MODEL_ARCHITECTURE_UNSUPPORTED, detail: refusal } };
+  if (refusal && pickOnly) return { ...choice, refused: { model, code, detail: refusal } };
   return refusal || inferenceMode === "hybrid" ? { ...choice, pickUnavailable: { model, detail: refusal ?? "not downloaded" } } : choice;
 }

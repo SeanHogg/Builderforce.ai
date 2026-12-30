@@ -15,9 +15,10 @@ const h = vi.hoisted(() => ({
   rowsArgs: [] as unknown[],
   warn: vi.fn(),
   status: vi.fn(() => ({ dispose: vi.fn() })),
+  settings: {} as Record<string, string>,
 }));
 
-vi.mock("vscode", () => ({ l10n: { t: (text: string) => text }, window: { showWarningMessage: h.warn, setStatusBarMessage: h.status } }));
+vi.mock("vscode", () => ({ workspace: { getConfiguration: (section: string) => ({ get: (key: string, unset: string) => h.settings[`${section}.${key}`] ?? unset }) }, l10n: { t: (text: string) => text }, window: { showWarningMessage: h.warn, setStatusBarMessage: h.status } }));
 
 vi.mock("./runtime", () => ({
   installHostBfiRuntime: (options: Record<string, unknown>) => {
@@ -78,6 +79,19 @@ describe("installOwnModelHost", () => {
     expect(h.uninstallPoster).toHaveBeenCalled();
     expect(h.hostBfi.dispose).toHaveBeenCalled();
     expect(h.tenantHost.dispose).toHaveBeenCalled();
+  });
+
+  it("regression: the experts' memory is the setting as it is now, unchecked, and the manifest declares it with the same default", () => {
+    installOwnModelHost(context() as never, {} as never, vi.fn());
+    const expertMemory = h.runtimeOptions!.expertMemory as () => string;
+    expect(expertMemory()).toBe("auto");
+    h.settings["builderforce.localModels.expertMemory"] = "plenty";
+    expect(expertMemory()).toBe("plenty");
+    delete h.settings["builderforce.localModels.expertMemory"];
+    const manifest = readFileSync(new URL("../../package.json", import.meta.url), "utf8");
+    const declared = JSON.parse(manifest).contributes.configuration;
+    const properties = Object.assign({}, ...[declared].flat().map((group: { properties: object }) => group.properties));
+    expect(properties["builderforce.localModels.expertMemory"]).toMatchObject({ type: "string", default: "auto" });
   });
 
   it("shows the serving build and backend and clears the status on release and disposal", () => {

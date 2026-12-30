@@ -537,6 +537,14 @@
     "message": "CPU",
     "description": "Badge: this model runs on the CPU here (no GPU)"
   },
+  "lmReadsFromDisk": {
+    "message": "Läuft von der Festplatte, langsamer",
+    "description": "Badge: this model is larger than the memory and a part of it is read from disk while it answers"
+  },
+  "lmMayNotRun": {
+    "message": "Größer als der Arbeitsspeicher, läuft evtl. nicht",
+    "description": "Badge: this model is larger than the memory, and only its downloaded file can say whether it runs"
+  },
   "lmGroupTools": {
     "message": "Agenten & Tools",
     "description": "Model picker section: models that can use tools (agents)"

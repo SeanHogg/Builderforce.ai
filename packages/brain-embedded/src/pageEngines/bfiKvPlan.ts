@@ -29,6 +29,10 @@ export interface BfiLoadOptions {
   /** A tenant LoRA adapter merged at load, read BEFORE the primary GGUF (bfi-node / bfi-web
    *  `BfiLoraAdapter`): what the store's `open` answered for an adapter row. */
   loraAdapter?: HfLoraAdapterSource;
+  /** The file the stream is of, for the native engine to read the weights from. The wasm refuses it (`bfiLoadSource.ts`). */
+  modelPath?: string;
+  /** The memory for a mixture-of-experts model's experts: `auto`, `all`, or a size such as `24GiB`, which needs `modelPath`. */
+  expertMemory?: string | number;
 }
 
 /** The KV dtypes the engine accepts (Rust `bfi-web` `TS_TYPES` / `bfi-node` `index.d.ts`). */

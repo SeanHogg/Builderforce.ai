@@ -71,6 +71,15 @@ describe("createFileModelStore — status against a caller's listing", () => {
     expect(await store.status(refOf("art1"), snapshotOf(ROWS, () => undefined))).toBe("ready");
   });
 
+  it("regression: the file of a model only the snapshot lists is named, an adapter's being its base's there", async () => {
+    const store = createFileModelStore(dir, vi.fn(), { rows: () => [], manifestOf: () => undefined });
+    const file = path.join(dir, "tenant", "art1", "model.gguf");
+    for (const id of ["art1", "lora1"]) expect(await store.fileOf!(refOf(id), snapshotOf())).toBe(file);
+    await expect(store.fileOf!(refOf("art1"))).rejects.toThrow(/^unknown_model/);
+    rmSync(path.join(dir, "tenant", "art1"), { recursive: true });
+    expect(await store.fileOf!(refOf("art1"), snapshotOf())).toBeUndefined();
+  });
+
   it("regression: an unchanged sidecar is read once across snapshots and published reads", async () => {
     const store = createFileModelStore(dir, vi.fn(), { rows: () => ROWS, manifestOf: manifestsOf(MANIFEST) });
     const readFile = vi.spyOn(promises, "readFile");

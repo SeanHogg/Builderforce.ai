@@ -36,6 +36,7 @@ import {
   type LocalEndpoint,
   type LocalEndpoints,
   type LocalModel,
+  type LocalModelUnfit,
   type LocalRuntimeId,
   type LocalRuntimeProbe,
 } from "@seanhogg/builderforce-local-inference";
@@ -184,21 +185,32 @@ export function lastProbedLocalModels(): readonly LocalModel[] {
   return lastOnDevice;
 }
 
+/** The person's words for what the fit says of a tenant model (`localModelLabels.ts` has the editor's). */
+export interface LocalRowCopy {
+  /** Why an `unsupported` row cannot run here. */
+  unsupported(reason: LocalModelUnfit): string;
+  /** That a row runs from disk, or may not run at all. */
+  disk(readsFromDisk: NonNullable<LocalModel["readsFromDisk"]>): string | undefined;
+}
+
+/** For a caller that shows no copy: the reason's code. */
+const CODES_ONLY: LocalRowCopy = { unsupported: (reason) => reason, disk: () => undefined };
+
 /**
  * On-device models in the shape the SHARED model-list builder takes — the one conversion
  * between "what the runtimes reported" and "a row in the list", for both the composer's
- * `/` menu and the `Pick Model` QuickPick. `unsupportedText` is the localized reason an
- * `unsupported` row (a tenant model the engine cannot load) is listed with instead of
- * being selectable (its code, for a caller that passes no copy).
+ * `/` menu and the `Pick Model` QuickPick. An `unsupported` row (a tenant model that cannot
+ * run here) is listed with its reason instead of being selectable; one that runs from disk
+ * says so beside its runtime.
  */
 export function localModelOptions(
   models: readonly LocalModel[],
-  unsupportedText: string = MODEL_ARCHITECTURE_UNSUPPORTED,
+  copy: LocalRowCopy = CODES_ONLY,
 ): Array<{ id: string; label: string; runtime: string; unavailable?: string }> {
   return models.map((entry) => ({
     id: entry.ref,
     label: entry.label ?? entry.model,
-    runtime: [localRuntime(entry.provider).label, entry.runtimeDetail].filter(Boolean).join(" · "),
-    ...(entry.state === "unsupported" ? { unavailable: unsupportedText } : {}),
+    runtime: [localRuntime(entry.provider).label, entry.runtimeDetail, entry.readsFromDisk && copy.disk(entry.readsFromDisk)].filter(Boolean).join(" · "),
+    ...(entry.state === "unsupported" ? { unavailable: copy.unsupported(entry.reason ?? MODEL_ARCHITECTURE_UNSUPPORTED) } : {}),
   }));
 }

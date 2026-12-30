@@ -6,7 +6,7 @@
  */
 import * as vscode from "vscode";
 import { hostLog } from "../host/hostLog";
-import { hostModelProvisioner } from "../hostBfi/provision";
+import { downloadNamedModel } from "./downloadModelAction";
 import { modelRoleLabel } from "./modelRoleLabel";
 import { createTenantModelOffer } from "./tenantModelOffer";
 import { installedTenantModelRows } from "./tenantModelRows";
@@ -18,7 +18,11 @@ export const hostTenantModelOffer = createTenantModelOffer({
     const picked = await vscode.window.showInformationMessage(vscode.l10n.t("Download {0} to use it for {1}?", name, modelRoleLabel(stage)), download);
     return picked === download;
   },
-  provision: (ref) => hostModelProvisioner.ensureModel(ref),
+  // The person said Download, so a refusal is told as the Download action tells it.
+  provision: async (ref) => {
+    const outcome = await downloadNamedModel(ref);
+    return outcome === "invalid" ? "failed" : outcome;
+  },
   onDownloaded: async (ref) => {
     // The download changed the store: re-read the rows so the model now counts as ready — with a
     // read that starts AFTER the download, never one already in flight from before it.

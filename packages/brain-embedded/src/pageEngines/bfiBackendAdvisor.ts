@@ -115,7 +115,7 @@ export function createBfiBackendAdvisor(options: BfiBackendAdvisorOptions = {}):
           reportPageEngineFailure('bfi', 'tuning', e);
         }
       }
-      return { fit: { fits: true, backend }, observe };
+      return { fit: backend === 'cpu' ? onCpu : onGpu, observe };
     },
   };
 }

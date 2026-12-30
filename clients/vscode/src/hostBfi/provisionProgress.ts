@@ -6,6 +6,7 @@
  */
 import * as vscode from "vscode";
 import { isLocalChatModel } from "@seanhogg/builderforce-local-inference";
+import { nameWithDisk } from "../models/localModelLabels";
 import type { ProvisionEvent } from "./provision";
 
 export function provisionProgressReporter(): (event: ProvisionEvent) => void {
@@ -14,13 +15,14 @@ export function provisionProgressReporter(): (event: ProvisionEvent) => void {
   let shown = 0;
   return (event) => {
     switch (event.kind) {
-      case "start":
+      case "start": {
+        const name = nameWithDisk(event.model.label, event.readsFromDisk);
         void vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
             title: isLocalChatModel(event.model)
-              ? vscode.l10n.t("Setting up {0} to run turns on this machine…", event.model.label)
-              : vscode.l10n.t("Downloading {0} for knowledge search…", event.model.label),
+              ? vscode.l10n.t("Setting up {0} to run turns on this machine…", name)
+              : vscode.l10n.t("Downloading {0} for knowledge search…", name),
             cancellable: true,
           },
           (p, token) =>
@@ -31,6 +33,7 @@ export function provisionProgressReporter(): (event: ProvisionEvent) => void {
             }),
         );
         return;
+      }
       case "progress": {
         const percent = Math.floor(event.fraction * 100);
         if (percent <= shown) return;
@@ -47,6 +50,7 @@ export function provisionProgressReporter(): (event: ProvisionEvent) => void {
         );
         return;
       case "cancelled":
+      case "refused": // The caller says why.
         finish?.();
         return;
       case "failed":

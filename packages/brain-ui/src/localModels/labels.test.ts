@@ -7,7 +7,7 @@ import {
   LOCAL_UNSUPPORTED_LABEL,
   localModelLabelsFrom,
 } from './labels';
-import { backendBadge } from './localModelView';
+import { backendBadge, diskBadge } from './localModelView';
 
 describe('localModelLabelsFrom', () => {
   it('reads every field through the host lookup', () => {
@@ -42,5 +42,13 @@ describe('the reason and backend registries', () => {
     expect(backendBadge({ ...bonsai, state: 'unsupported', reason: 'memory_insufficient' }, DEFAULT_LOCAL_MODEL_LABELS)).toBeNull();
     const webllm = { ...bonsai, requires: { minBufferBytes: 1 }, backend: 'webgpu' } as unknown as LocalModelRow;
     expect(backendBadge(webllm, DEFAULT_LOCAL_MODEL_LABELS)).toBeNull();
+  });
+
+  it('regression: a row larger than the memory says it runs from disk, or that it may not run', () => {
+    const moe = { ref: 'local/bfi/moe', state: 'ready', backend: 'cpu', readsFromDisk: true } as unknown as LocalModelRow;
+    expect(diskBadge(moe, DEFAULT_LOCAL_MODEL_LABELS)).toBe('Runs from disk, slower');
+    expect(diskBadge({ ...moe, state: 'absent', readsFromDisk: 'unknown' }, DEFAULT_LOCAL_MODEL_LABELS)).toBe('Larger than memory, may not run');
+    expect(diskBadge({ ...moe, state: 'unsupported' }, DEFAULT_LOCAL_MODEL_LABELS)).toBeNull();
+    expect(diskBadge({ ...moe, readsFromDisk: undefined }, DEFAULT_LOCAL_MODEL_LABELS)).toBeNull();
   });
 });

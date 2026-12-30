@@ -1391,6 +1391,12 @@
           "default": "auto",
           "markdownDescription": "%config.localModels.engine.desc%"
         },
+        "builderforce.localModels.expertMemory": {
+          "scope": "application",
+          "type": "string",
+          "default": "auto",
+          "markdownDescription": "%config.localModels.expertMemory.desc%"
+        },
         "builderforce.localModels.llamacppUrl": {
           "scope": "application",
           "type": "string",

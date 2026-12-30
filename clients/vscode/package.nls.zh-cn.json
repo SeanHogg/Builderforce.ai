@@ -101,6 +101,7 @@
   "config.defaultModel.desc": "要使用的默认模型 id。留空则让网关从精选的编程模型池中选择。",
   "config.localModels.enabled.desc": "由本机而非 BuilderForce 网关提供模型，并在模型选择器中列出。两种方式：本地运行时（Ollama、FreeToken、BuilderForce Desktop），推理在你的硬件上运行，不会发送到任何提供方，且可离线使用；以及已登录的 Kimi Code 安装，此时 VS Code 会用你在 Kimi Code 中已认证的账号直接调用 Kimi —— 请求仍会发往 Kimi，但来自你的机器而非我们的云端，这正是该订阅所授权的个人客户端。两者都不消耗套餐额度。侧边栏聊天仍会像往常一样将对话记录保存到你的 BuilderForce 账号。",
   "config.localModels.engine.desc": "Auto 优先尝试 BuilderForce Inference (BFI)，然后尝试其他兼容引擎。bfi 为内置引擎，bfi-serve 为原生服务器。指定引擎会限制自动本地尝试。是否回退到云端取决于聊天模式。固定的模型使用其自身引擎。\n\n[Ryzen 7 7735HS CPU 基准测试](https://github.com/SeanHogg/builderforce-inference/blob/45f69174db72531b44ba02907c95d42cf6c2c265/docs/bench/ryzen-2026-12-28.md) · Qwen3 4B Q4_K_M，8 线程，解码速度中位数（每秒词元数）为 BFI 12.08、llama.cpp 7.96。结果因模型和硬件而异。",
+  "config.localModels.expertMemory.desc": "内置引擎为混合专家模型的专家部分分配的内存。其他模型会忽略此设置。`auto` 由引擎决定，内存放不下的部分从磁盘读取；`all` 从不读取磁盘，因此内存必须能容纳整个模型；`24GiB` 这样的大小始终从磁盘读取，并且最多在内存中保留这么多专家数据。更改在引擎下次启动时生效。重新加载窗口可立即应用。",
   "config.localModels.llamacppUrl.desc": "兼容 OpenAI 的本地 llama.cpp 服务器基础 URL。留空可停用发现。",
   "config.localModels.unslothUrl.desc": "兼容 OpenAI 的本地 Unsloth 服务器基础 URL。留空可停用发现。",
   "config.localModels.ollamaUrl.desc": "你的 Ollama 运行时的基础 URL。会自动追加 OpenAI 兼容路径 `/v1/models` 和 `/v1/chat/completions`，因此 `http://127.0.0.1:11434` 和 `http://127.0.0.1:11434/v1` 均可使用。",

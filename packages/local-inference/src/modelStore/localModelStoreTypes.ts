@@ -6,7 +6,7 @@
 
 import type { LocalBackend, LocalDeviceSupport, LocalModelUnfit } from '../fit.js';
 import type { LocalCatalogModel } from '../catalog.js';
-import type { LocalModel } from '../probe.js';
+import type { LocalModel } from '../localModel.js';
 import type { LocalRuntimeId } from '../runtimes.js';
 import type { HfModelStore } from './hfModelStore.js';
 
@@ -17,6 +17,9 @@ export type LocalModelRow = LocalCatalogModel & {
   /** Where it runs on this device (the fit's choice), when it can: `webgpu` or the
    *  engine's `cpu`. The picker labels `bfi` rows by it. */
   backend?: LocalBackend;
+  /** The fit's `readsFromDisk`: it runs here by reading a part of the model from disk while it answers, so slower.
+   *  `unknown`: it is larger than the memory, and only its file says whether it runs. */
+  readsFromDisk?: true | 'unknown';
   /** 0..1 while `downloading`. */
   progress?: number;
   /** Why it is `unsupported`: a fit code, or `engine_unavailable` when this host does not

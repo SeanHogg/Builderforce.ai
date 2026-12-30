@@ -17,18 +17,16 @@
  * against its manifest digest (`tenantDownload.ts`); the model is ready only once its
  * `manifest.json` — written last — is there.
  *
- * Node only (fs, streams).
+ * Node only (fs).
  */
-import { once } from 'node:events';
-import { createReadStream, promises as fs, statSync } from 'node:fs';
+import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
-import { Readable } from 'node:stream';
 import type { ArtifactFile, ArtifactManifest, ExpectedArtifactDigest } from '@builderforce/model-artifact';
 import { localCatalogModel, tenantFilePath, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import { hfResolveUrl, hubFileOf, type HfModelStore, type HfOpenedModel, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
 import { withTenantAdapters } from './adapterOpen.js';
-import { READ_CHUNK_BYTES } from './fileDigest.js';
 import { transferPart, type FilePart } from './filePartTransfer.js';
+import { fileStamp, openModelFile, sizeOf } from './openModelFile.js';
 import { createFileDigests, openAsPinned, pinOf } from './pinnedFile.js';
 import { partsOf, reportStoreProblem, type ListedPartFolders } from './partFile.js';
 import { createSharedTransfers } from './sharedTransfer.js';
@@ -37,6 +35,8 @@ import { downloadTenantArtifact, type TenantDownloadDeps } from './tenantDownloa
 import { checkTenantPaths, tenantDir, TenantPathError } from './tenantPaths.js';
 import { readOneInstall, tenantFilesReady, type ReadyReads } from './tenantReady.js';
 import type { StagedFile } from './tenantStaging.js';
+
+export { fileStamp } from './openModelFile.js';
 
 export type FileFetch = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -56,6 +56,9 @@ export interface FileModelStore extends HfModelStore {
     status(ref: string, snapshot?: TenantCatalogSnapshot): ReturnType<HfModelStore['status']>;
     /** Whether any of `refs` is cached; the editor attaches its worker only then. */
     anyReady(refs: readonly string[]): Promise<boolean>;
+    /** The weights file the engine opens for `ref` (an adapter's is its base's), once the model is ready; `snapshot` as in
+     *  {@link status}. A store without files on this machine has none to name. */
+    fileOf?(ref: string, snapshot?: TenantCatalogSnapshot): Promise<string | undefined>;
 }
 
 /** What a store needs beyond the static catalog to serve the tenant's own models. */
@@ -101,35 +104,6 @@ export function modelFileStamp(dir: string, ref: string): string | undefined {
     return fileStamp(path.join(dir, row.source.file));
 }
 
-async function sizeOf(file: string): Promise<number> {
-    try {
-        const stat = await fs.stat(file);
-        return stat.isFile() ? stat.size : 0;
-    } catch {
-        return 0;
-    }
-}
-
-/** 4 MiB reads: one bridge round trip per chunk when the webview pulls them. */
-async function openModelFile(ref: string, file: string): Promise<HfOpenedModel> {
-    const bytes = await sizeOf(file);
-    if (bytes === 0) throw new Error(`model_not_downloaded: ${ref}`);
-    const read = createReadStream(file, { highWaterMark: READ_CHUNK_BYTES });
-    // Open before it is handed out: the file read is the one there now, whatever is renamed over it later.
-    await once(read, 'open');
-    return { stream: Readable.toWeb(read) as unknown as ReadableStream<Uint8Array>, bytes };
-}
-
-/** The stamp of one model file, `<path>@<save time>`; undefined when it is not a file. */
-export function fileStamp(file: string): string | undefined {
-    try {
-        const stat = statSync(file);
-        return stat.isFile() ? `${file}@${Math.floor(stat.mtimeMs)}` : undefined;
-    } catch {
-        return undefined;
-    }
-}
-
 /**
  * `store` with ONE model's bytes read from `file` instead of the store's own directory: a
  * user-supplied GGUF becomes the model file the host loads. Downloads and removal still go to
@@ -145,6 +119,9 @@ export function withModelFileOverride(store: FileModelStore, file: string, store
         },
         async anyReady() {
             return (await sizeOf(file)) > 0;
+        },
+        async fileOf() {
+            return (await sizeOf(file)) > 0 ? file : undefined;
         },
         open: (ref) => openAsPinned(localCatalogModel(ref), file, digests, () => openModelFile(ref, file), true),
     };
@@ -307,14 +284,23 @@ export function createFileModelStore(
         return readOneInstall(dir, source.artifactId, ref, openReady, (opened) => opened.stream.cancel());
     };
 
+    /**
+     * Whether a model is here, and its file, over one listing (default: the store's own).
+     * Ready only when EVERY file of the model is on disk — and, for a tenant artifact, its
+     * manifest, written only once every file was verified. A folder of files without one (a
+     * download cut short, or one fetched before manifests) is absent: its download keeps
+     * the files that verify in place and fetches the rest. So is a folder unsafe to follow.
+     */
+    const readsOf = (lookup?: typeof rowOf, manifestOf?: FileModelStoreOptions['manifestOf']): Pick<FileModelStore, 'status' | 'fileOf'> => {
+        const fileOf = async (ref: string): Promise<string | undefined> => {
+            const plan = planOf(ref, lookup);
+            return (await readyOrUnsafe(plan, manifestOf)) ? plan.parts[0]!.target : undefined;
+        };
+        return { fileOf, status: async (ref) => ((await fileOf(ref)) === undefined ? 'absent' : 'ready') };
+    };
+
     const store: Omit<FileModelStore, 'anyReady'> = {
-        /** Ready only when EVERY file of the model is on disk — and, for a tenant artifact, its
-         *  manifest, written only once every file was verified. A folder of files without one (a
-         *  download cut short, or one fetched before manifests) is absent: its download keeps
-         *  the files that verify in place and fetches the rest. So is a folder unsafe to follow. */
-        async status(ref) {
-            return (await readyOrUnsafe(planOf(ref))) ? 'ready' : 'absent';
-        },
+        ...readsOf(),
 
         /** The model's first file; a LoRA adapter row opens over its base (`withTenantAdapters`). */
         async open(ref) {
@@ -349,22 +335,23 @@ export function createFileModelStore(
     };
     const published = withTenantAdapters(store, adapterDeps);
 
-    /** The SAME status over a caller's listing, its rows indexed once per snapshot. The shared sidecar memory is never pruned to it. */
-    const statusIn = (snapshot: TenantCatalogSnapshot): FileModelStore['status'] => {
+    /** The SAME reads over a caller's listing, its rows indexed once per snapshot. The shared sidecar memory is never pruned to it. */
+    const readsIn = (snapshot: TenantCatalogSnapshot): Pick<FileModelStore, 'status' | 'fileOf'> => {
         const tenantRowIn = rowsByRef(() => snapshot.rows, () => undefined);
         const lookup = (ref: string) => localCatalogModel(ref) ?? tenantRowIn(ref);
-        const manifestOf = (artifactId: string) => snapshot.manifestOf(artifactId);
-        const status: FileModelStore['status'] = async (ref) => ((await readyOrUnsafe(planOf(ref, lookup), manifestOf)) ? 'ready' : 'absent');
-        return withTenantAdapters({ ...store, status }, { ...adapterDeps, rowOf: lookup }).status;
+        const reads = readsOf(lookup, (artifactId) => snapshot.manifestOf(artifactId));
+        return withTenantAdapters({ ...store, ...reads }, { ...adapterDeps, rowOf: lookup });
     };
-    const snapshotStatus = new WeakMap<TenantCatalogSnapshot, FileModelStore['status']>();
+    const snapshotReads = new WeakMap<TenantCatalogSnapshot, Pick<FileModelStore, 'status' | 'fileOf'>>();
+    const readsFor = (snapshot: TenantCatalogSnapshot | undefined): Pick<FileModelStore, 'status' | 'fileOf'> => {
+        if (!snapshot) return published;
+        let reads = snapshotReads.get(snapshot);
+        if (!reads) snapshotReads.set(snapshot, (reads = readsIn(snapshot)));
+        return reads;
+    };
     return {
         ...published,
-        async status(ref, snapshot) {
-            if (!snapshot) return published.status(ref);
-            let status = snapshotStatus.get(snapshot);
-            if (!status) snapshotStatus.set(snapshot, (status = statusIn(snapshot)));
-            return status(ref);
-        },
+        status: async (ref, snapshot) => readsFor(snapshot).status(ref),
+        fileOf: async (ref, snapshot) => readsFor(snapshot).fileOf?.(ref),
     };
 }

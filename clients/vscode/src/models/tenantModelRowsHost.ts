@@ -10,6 +10,7 @@ import type * as vscode from "vscode";
 import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import { authed } from "../bfApi/transport";
 import { onSessionChange, workspaceTenantId } from "../bfApi/session";
+import type { HostBfiRuntime } from "../hostBfi/runtime";
 import { messageOf } from "../shared/messageOf";
 import { createTenantModelRows, installTenantModelRows, type TenantModelRows } from "./tenantModelRows";
 import { installEditorWorkspace } from "./workspaceModelOwner";
@@ -24,25 +25,26 @@ export interface TenantModelRowsHost {
 
 export function installEditorTenantModelRows(
   secrets: vscode.SecretStorage,
-  host: { store: Pick<FileModelStore, "status">; refresh(): Promise<void>; pushTenantTraces(): void },
+  host: { store: Pick<FileModelStore, "status"> } & Pick<HostBfiRuntime, "support" | "refresh" | "pushTenantTraces">,
   report: (line: string) => void,
 ): TenantModelRowsHost {
   const rows = createTenantModelRows({
     fetchJson: (path) => authed(secrets, path, { asTenant: "current" }),
     // Against the listing being read: the store's own rows are still the last published answer.
     status: (ref, snapshot) => host.store.status(ref, snapshot),
+    support: (snapshot) => host.support(snapshot),
     tenantId: () => workspaceTenantId(),
     report,
   });
   let disposed = false;
   /** Re-read the rows; when they changed the host re-reads its cache too. */
-  const refresh = async (force: boolean): Promise<boolean> => {
-    const changed = await rows.refresh(force);
+  const refresh = async (asked: boolean): Promise<boolean> => {
+    const changed = await rows.refresh(asked);
     if (changed) await host.refresh();
     return changed;
   };
   // The ONE installed instance: its `refresh` also re-reads the host, so a caller of the slot (the picker) needs no second holder.
-  const uninstall = installTenantModelRows({ ...rows, refresh: (force) => refresh(force ?? false) });
+  const uninstall = installTenantModelRows({ ...rows, refresh: (asked) => refresh(asked ?? false) });
   // Whose a model is (`workspaceModelOwner.ts`) is asked of the workspace these rows are read for.
   const projects = createWorkspaceProjects({
     tenantId: () => workspaceTenantId(),
@@ -65,7 +67,8 @@ export function installEditorTenantModelRows(
     // refused (`ownModelSpanPoster.ts`). Not a full `host.refresh()`: with no rows it could detach the port and end a running answer.
     host.pushTenantTraces();
     // The host re-reads even when the new workspace has no rows: the old ones are gone.
-    void rows.refresh(true).then(() => host.refresh()).catch(reportFailure);
+    // Nobody asked for the models: the reset made them stale, so this reads them without asking the engine.
+    void rows.refresh().then(() => host.refresh()).catch(reportFailure);
   });
   void refresh(false).catch(reportFailure);
   return {

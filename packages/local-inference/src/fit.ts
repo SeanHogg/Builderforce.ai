@@ -19,6 +19,9 @@
 import { LEGACY_GGUF_ARCHITECTURES, MODEL_ARCHITECTURE_UNSUPPORTED, isLoadableArchitecture } from '@builderforce/model-artifact';
 import { BFI_CPU_LIMITS } from './bfiLimits.generated.js';
 import type { LocalCatalogModel } from './catalog.js';
+import { placeExperts } from './expertMemory.js';
+import { familyHasExperts, heldWeightBytes, type ExpertSizes } from './expertPaging.js';
+import { isTenantAdapterRow } from './tenantCatalog.js';
 
 /** Where a model runs on this device. */
 export type LocalBackend = 'webgpu' | 'cpu';
@@ -42,6 +45,12 @@ export interface LocalCpuSupport {
   /** The weight types this backend runs, as the engine names them (`Q4_K`); absent = unknown, from an
    *  engine that predates the field, never "none". */
   weightTypes?: readonly string[];
+  /** This host gives the engine the model file's path, so it can read a model's experts from disk. Set by the host. */
+  pagesExperts?: boolean;
+  /** What the experts of the downloaded models take, by ref, as the engine read it from their files. Set by the host. */
+  expertSizes?: Readonly<Record<string, ExpertSizes>>;
+  /** The memory the person gives a model's experts (`auto`, `all`, a size), as they wrote it. Set by the host. */
+  expertMemory?: string | number;
 }
 
 /** The engine's WebGPU backend (`BfiEngine.support().backends.webgpu`). */
@@ -91,7 +100,10 @@ export type LocalModelUnfit =
   | 'memory_insufficient';
 
 export type LocalModelFit =
-  | { fits: true; backend: LocalBackend }
+  /** `readsFromDisk`: the memory holds only a part of the model's experts, and the others are read from its file while it
+   *  answers. `unknown`: the model is larger than the memory, and whether that is enough is known only from its file,
+   *  so after the download. */
+  | { fits: true; backend: LocalBackend; readsFromDisk?: true | 'unknown' }
   | { fits: false; reason: LocalModelUnfit; detail?: string };
 
 /**
@@ -177,14 +189,24 @@ function webGpuFit(model: Pick<LocalCatalogModel, 'requires'> & Partial<Pick<Loc
   return { fits: true, backend: 'webgpu' };
 }
 
-/** Whether the CPU backend can hold `model`: Rust's `cpu_memory_bytes` with the KV at its
- *  whole budget (the served context never needs more), under the grantable ceiling. */
-function cpuFits(model: Pick<LocalCatalogModel, 'requires' | 'bytes'>, cpu: LocalCpuSupport): boolean {
-  const floor = model.requires.cpu?.minDeviceMemoryBytes;
-  if (floor === undefined || !cpu.supported) return false;
-  if ((cpu.deviceMemoryBytes ?? assumedDeviceMemoryBytes()) < floor) return false;
-  const need = model.bytes + (cpu.kvBudgetBytes ?? BFI_CPU_LIMITS.cpuKvBudgetBytes) + BFI_CPU_LIMITS.cpuWorkingSetBytes;
-  return need <= (cpu.maxMemoryBytes ?? cpuMemoryCeiling(cpu.deviceMemoryBytes));
+/** How the CPU backend can hold `model`: Rust's `cpu_memory_bytes` with the KV at its
+ *  whole budget (the served context never needs more), under the grantable ceiling. Where the engine can read
+ *  a model's experts from disk, {@link placeExperts} decides instead; the row's RAM floor, which is for all
+ *  of the weights, does not apply to a model that is read from disk. */
+function cpuFit(model: Pick<LocalCatalogModel, 'requires' | 'bytes'> & { ref?: string }, cpu: LocalCpuSupport): LocalModelFit {
+  const refused: LocalModelFit = { fits: false, reason: 'memory_insufficient' };
+  const { cpu: declared, architecture } = model.requires;
+  if (!declared || !cpu.supported) return refused;
+  const experts = cpu.expertSizes?.[model.ref ?? ''];
+  const ceiling = cpu.maxMemoryBytes ?? cpuMemoryCeiling(cpu.deviceMemoryBytes);
+  const whole = heldWeightBytes(model.bytes, experts) + (cpu.kvBudgetBytes ?? BFI_CPU_LIMITS.cpuKvBudgetBytes) + BFI_CPU_LIMITS.cpuWorkingSetBytes;
+  const hasFloor = (cpu.deviceMemoryBytes ?? assumedDeviceMemoryBytes()) >= declared.minDeviceMemoryBytes;
+  const fitsWhole = hasFloor && whole <= ceiling;
+  const held: LocalModelFit = { fits: true, backend: 'cpu' };
+  if (!cpu.pagesExperts || !(experts || familyHasExperts(architecture))) return fitsWhole ? held : refused;
+  const place = placeExperts({ setting: cpu.expertMemory, whole, ceiling, fitsWhole, experts });
+  if (place === 'refused') return refused;
+  return place === 'memory' ? held : { ...held, readsFromDisk: place === 'disk' ? true : 'unknown' };
 }
 
 /**
@@ -216,20 +238,33 @@ export function deviceArchitectures(support: LocalDeviceSupport): string[] {
   ])];
 }
 
-export function localModelFit(
-  model: Pick<LocalCatalogModel, 'requires'> & Partial<Pick<LocalCatalogModel, 'bytes' | 'ref'>>,
-  support: LocalDeviceSupport,
-): LocalModelFit {
+/** What the fit reads of a row. */
+type FittedModel = Pick<LocalCatalogModel, 'requires'> & Partial<Pick<LocalCatalogModel, 'bytes' | 'ref' | 'source'>>;
+
+/** Whether `row` is an adapter over a model with experts, which the engine refuses to load: adapters are for dense models. */
+function isExpertAdapter({ ref, requires, source }: FittedModel, cpu: LocalCpuSupport | undefined): boolean {
+  if (source?.kind !== 'tenant' || !isTenantAdapterRow({ source })) return false;
+  const sizes = cpu?.expertSizes;
+  return Boolean(sizes?.[ref ?? ''] || sizes?.[source.baseRef ?? ''] || familyHasExperts(requires.architecture));
+}
+
+/** `row` with the family the engine read from its file, where the row names none (an older artifact's). */
+function withFileFamily(row: FittedModel, cpu: LocalCpuSupport | undefined): FittedModel {
+  const architecture = cpu?.expertSizes?.[row.ref ?? '']?.architecture;
+  return row.requires.architecture?.trim() || !architecture ? row : { ...row, requires: { ...row.requires, architecture } };
+}
+
+export function localModelFit(row: FittedModel, support: LocalDeviceSupport): LocalModelFit {
   const cpu = support.backends?.cpu;
+  const model = withFileFamily(row, cpu);
   const refused: LocalModelFit = { fits: false, reason: MODEL_ARCHITECTURE_UNSUPPORTED, detail: model.requires.architecture };
   // With no backend at all the device is what is missing, not the family: that is `webGpuFit`'s answer.
-  if ((support.supported || cpu?.supported) && localArchitectureRefusal(model, deviceArchitectures(support))) return refused;
+  if ((support.supported || cpu?.supported) && (localArchitectureRefusal(model, deviceArchitectures(support)) || isExpertAdapter(model, cpu))) return refused;
   // Each backend is judged by its OWN list: a family only the CPU loads is placed on the CPU.
   const gpuLoads = !support.supported || !localArchitectureRefusal(model, backendArchitectures(support.backends?.webgpu));
   const gpu = gpuLoads ? webGpuFit(model, support) : refused;
   if (gpu.fits) return gpu;
   if (!model.requires.cpu || !cpu?.supported || localArchitectureRefusal(model, backendArchitectures(cpu))) return gpu;
-  if (cpuFits({ requires: model.requires, bytes: model.bytes ?? 0 }, cpu)) return { fits: true, backend: 'cpu' };
   // A CPU-capable row the device cannot hold: memory, not the GPU, is what is short.
-  return { fits: false, reason: 'memory_insufficient' };
+  return cpuFit({ ...model, bytes: model.bytes ?? 0 }, cpu);
 }
