@@ -586,6 +586,7 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 
 ### Brain chat `[agents]`
 
+- `AE-G121` **Open · 6–15d** **Suggested next steps are fixed lists, so the product cannot guide a person to their next move.** `composerNextSteps.ts` picks chips by view, surface and phase only; `packages/prefetch` scores actions only after a message is sent. Rank registered moves from workspace state before the person types, show at most three with the reason, prepare the top read-only one, and learn from outcomes. Start by recording outcomes for today’s chips. Done when it beats the fixed lists on chosen moves and on gaps closed per session. A product differentiator (user, 2026-12-30). Design: `docs/specs/next-move.md`.
 - `AE-G051` **Open · 2–5d** **Prior-research reuse is prompt guidance only** (`priorResearch.ts`). Add an enforced guard with a staleness rule.
 - `AE-G052` **Verify · ≤1d** **Ask-the-Manager zero tool calls.** Log the payload shape in `buildResponsesBody`.
 - `AE-G053` **Partial · 2–5d** Shared `labelCatalog` consumers exist. Audit residual hand-written mappings with CHAT-G009. *Earlier report* — **Duplicate label tables:** audit each host.
