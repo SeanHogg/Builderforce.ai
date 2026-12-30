@@ -21,6 +21,7 @@ describe('OpenNext build and deploy pipeline', () => {
   it('regression: cf-build:bundle clears .wrangler/bundle before writing, so stale files cannot inflate check-worker-size', () => {
     const script = pkg.scripts['cf-build:bundle']!;
     expect(script.indexOf("rmSync('.wrangler/bundle'")).toBeGreaterThan(-1);
+    expect(script.indexOf('node scripts/prepare-worker-maps.mjs')).toBeGreaterThan(script.indexOf('wrangler deploy --dry-run'));
     expect(script.indexOf('rmSync')).toBeLessThan(script.indexOf('wrangler deploy --dry-run'));
   });
 

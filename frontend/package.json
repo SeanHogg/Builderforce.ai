@@ -12,7 +12,7 @@
     "cf-build": "pnpm run cf-build:opennext && pnpm run cf-build:finish",
     "cf-build:opennext": "opennextjs-cloudflare build",
     "cf-build:finish": "node scripts/prune-oversize-assets.cjs && node scripts/stamp-sw-version.js && pnpm run cf-build:bundle && node scripts/check-worker-size.mjs",
-    "cf-build:bundle": "node -e \"require('node:fs').rmSync('.wrangler/bundle',{recursive:true,force:true})\" && wrangler deploy --dry-run --outdir .wrangler/bundle",
+    "cf-build:bundle": "node -e \"require('node:fs').rmSync('.wrangler/bundle',{recursive:true,force:true})\" && wrangler deploy --dry-run --outdir .wrangler/bundle && node scripts/prepare-worker-maps.mjs",
     "cf-deploy:bundle": "wrangler deploy --no-bundle .wrangler/bundle/worker.js",
     "check:worker-size": "node scripts/check-worker-size.mjs",
     "check:client-router-context": "node scripts/check-client-router-context.mjs",
