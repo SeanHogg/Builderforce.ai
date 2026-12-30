@@ -21,7 +21,7 @@ test('parallel and serial scans share cross-folder cycles, duplicates and owner 
     '    else result += value;\n  }\n  return Math.floor(result / values.length);\n}\n';
   put('one/a.ts', "import '../two/b';\n" + body);
   put('two/b.ts', "import '../one/a';\n" + body);
-  put('frontend/src/i18n/messages/en.json', '{}');
+  put('frontend/src/i18n/messages/en.json', '{"title":"Open Synapse"}');
   put('frontend/src/page.tsx', "const t = useTranslations(); t('absent');");
   put('api/src/schema.ts', "export const items = pgTable('items', {\n qty: integer('qty'),\n});");
   put('api/migrations/0001.sql', 'CREATE TABLE items (id int);');
@@ -35,7 +35,7 @@ test('parallel and serial scans share cross-folder cycles, duplicates and owner 
   }
   const parallel = scan('parallel', ['--all', '--jobs', '3']);
   assert.deepEqual(parallel, scan('serial', []));
-  for (const id of ['cycle', 'duplicate-implementation', 'check:schema', 'check:i18n-keys']) {
+  for (const id of ['cycle', 'duplicate-implementation', 'check:schema', 'check:i18n-keys', 'check:retired-names']) {
     assert.ok(parallel.some(f => f.ruleId === id), id);
   }
 });
