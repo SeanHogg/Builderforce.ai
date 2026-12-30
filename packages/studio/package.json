@@ -58,7 +58,8 @@
     "./styles.css": "./dist/styles.css"
   },
   "files": [
-    "dist"
+    "dist",
+    "NOTICE.md"
   ],
   "publishConfig": {
     "access": "public"

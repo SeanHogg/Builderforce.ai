@@ -20,7 +20,7 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run"
   },
-  "files": ["dist"],
+  "files": ["dist", "NOTICE.md"],
   "publishConfig": {
     "access": "public",
     "main": "./dist/index.cjs",

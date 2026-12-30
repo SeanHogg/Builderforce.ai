@@ -935,7 +935,12 @@ Please see **[CONTRIBUTING.md](./CONTRIBUTING.md)** for the full contribution gu
 
 ## License
 
-MIT © 2026 Sean Hogg. You may use, change and sell this code. Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](./LICENSE).
+MIT © 2026 Sean Hogg. You may use, change and sell this code.
+
+- **If you use the code, attribution is required.** Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](./LICENSE).
+- **If you read it and build on its ideas, please credit it** with a link to this project.
+
+[NOTICE.md](./NOTICE.md) has the wording to paste, and says where work by others is credited.
 
 The vendored `bfi` engine (`packages/bfi-web`, `packages/bfi-node`) is partly ported from ggml, llama.cpp and ik_llama.cpp: any copy of it must also keep the notices of that build, in [packages/bfi-web](./packages/bfi-web/THIRD_PARTY_NOTICES) or [packages/bfi-node](./packages/bfi-node/) (`THIRD_PARTY_NOTICES*`).
 

@@ -133,4 +133,9 @@ docker run -p 7777:7777 ghcr.io/hoytech/strfry
 
 ## License
 
-MIT
+MIT © 2026 Sean Hogg. You may use, change and sell this code.
+
+- **If you use the code, attribution is required.** Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](./LICENSE).
+- **If you read it and build on its ideas, please credit it** with a link to this project.
+
+[NOTICE.md](./NOTICE.md) has the wording to paste, and says where work by others is credited.

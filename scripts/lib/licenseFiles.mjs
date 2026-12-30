@@ -1,6 +1,7 @@
 /**
  * The rule behind `check-license-files.mjs`: every package that can be published declares MIT and carries the root
- * LICENSE, word for word, so a copy keeps our notice and MIT gains or loses no condition.
+ * LICENSE, word for word, so a copy keeps our notice and MIT gains or loses no condition. It also carries and ships
+ * the root NOTICE.md, which says how to attribute.
  */
 import { foldLineEndings, textSha256 } from './textHash.mjs';
 
@@ -17,6 +18,7 @@ export const EXCEPTIONS = {};
 export const PORTED_TREES = ['agent-runtime/'];
 
 const NOTICES = 'THIRD_PARTY_NOTICES';
+const NOTICE = 'NOTICE.md';
 
 /** Tracked third-party trees keep their own licences. */
 const THIRD_PARTY = /(^|\/)vendor\//;
@@ -33,10 +35,12 @@ export function licenseTextProblems(text) {
  * @param {(file: string) => string | null} options.read  A file's text, `null` when it does not exist.
  * @param {Record<string, string>} [options.exceptions]
  * @param {string[]} [options.portedTrees]
- * @returns {{ checked: string[], problems: string[] }}  The directories checked (`''` is the repo root) and what is wrong.
+ * @returns {{ checked: string[], publishable: { dir: string, manifest: object }[], problems: string[] }}
+ *   The directories checked (`''` is the repo root), the packages among them that can be published, and what is wrong.
  */
 export function licenseFileProblems({ files, read, exceptions = EXCEPTIONS, portedTrees = PORTED_TREES }) {
   const checked = [];
+  const publishable = [];
   const problems = [];
   const unused = new Set(Object.keys(exceptions));
   /** The notices each ported tree's packages must carry, read once. */
@@ -72,7 +76,29 @@ export function licenseFileProblems({ files, read, exceptions = EXCEPTIONS, port
       problems.push(`${file}: "license" is ${JSON.stringify(manifest.license) ?? 'absent'}, not "MIT" (a package that is never published sets "private": true)`);
     }
     if (manifest.private !== true || manifest.license === 'MIT') check(dir, manifest);
+    if (manifest.private !== true) publishable.push({ dir, manifest });
   }
   for (const file of unused) problems.push(`${file}: listed in EXCEPTIONS but no such manifest was read`);
-  return { checked, problems };
+  return { checked, publishable, problems };
+}
+
+/**
+ * What is wrong with the attribution page: the root has one, and every publishable package carries and ships the same text.
+ * @param {object} options
+ * @param {{ dir: string, manifest: object }[]} options.publishable  From `licenseFileProblems`.
+ * @param {(file: string) => string | null} options.read  A file's text, `null` when it does not exist.
+ * @returns {string[]}
+ */
+export function noticeFileProblems({ publishable, read }) {
+  const root = read(NOTICE);
+  if (root === null) return [`./: ${NOTICE} is missing`];
+  const expected = foldLineEndings(root);
+  return publishable.flatMap(({ dir, manifest }) => {
+    const problems = [];
+    const text = read(`${dir}${NOTICE}`);
+    if (text === null) problems.push(`${dir}: ${NOTICE} is missing`);
+    else if (foldLineEndings(text) !== expected) problems.push(`${dir}: ${NOTICE} is not the root ${NOTICE}`);
+    if (Array.isArray(manifest.files) && !manifest.files.includes(NOTICE)) problems.push(`${dir}: "files" does not name ${NOTICE}`);
+    return problems;
+  });
 }

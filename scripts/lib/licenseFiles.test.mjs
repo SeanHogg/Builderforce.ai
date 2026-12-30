@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { a2uiLibraries, a2uiNoticeProblems } from './a2uiLibraries.mjs';
-import { EXCEPTIONS, licenseFileProblems, licenseTextProblems } from './licenseFiles.mjs';
+import { EXCEPTIONS, licenseFileProblems, licenseTextProblems, noticeFileProblems } from './licenseFiles.mjs';
 
 const LICENSE = readFileSync(new URL('../../LICENSE', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
@@ -96,6 +96,29 @@ test('regression: a package in a ported tree whose files list omits the notice f
   assert.deepEqual(run(['dist']), ['r/e/: "files" does not name THIRD_PARTY_NOTICES']);
   assert.deepEqual(run(['dist', 'THIRD_PARTY_NOTICES']), []);
   assert.deepEqual(run(undefined), []);
+});
+
+test('regression: a publishable package without the root NOTICE.md, or that does not ship it, fails', () => {
+  // regression: packages shipped the licence but nothing that said how to attribute.
+  const NOTICE = '# Attribution\n\nKeep the notice.\n';
+  const tree = {
+    LICENSE,
+    'NOTICE.md': NOTICE,
+    'a/package.json': '{"license":"MIT","files":["dist","NOTICE.md"]}',
+    'a/LICENSE': LICENSE,
+    'a/NOTICE.md': NOTICE.replaceAll('\n', '\r\n'),
+    'b/package.json': '{"license":"MIT","private":true}',
+    'b/LICENSE': LICENSE,
+  };
+  const run = (change) => {
+    const changed = { ...tree, ...change };
+    return noticeFileProblems({ publishable: check(changed).publishable, read: (file) => changed[file] ?? null });
+  };
+  assert.deepEqual(run({}), []);
+  assert.deepEqual(run({ 'NOTICE.md': undefined }), ['./: NOTICE.md is missing']);
+  assert.deepEqual(run({ 'a/NOTICE.md': undefined }), ['a/: NOTICE.md is missing']);
+  assert.deepEqual(run({ 'a/NOTICE.md': `${NOTICE}One more condition.\n` }), ['a/: NOTICE.md is not the root NOTICE.md']);
+  assert.deepEqual(run({ 'a/package.json': '{"license":"MIT","files":["dist"]}' }), ['a/: "files" does not name NOTICE.md']);
 });
 
 test('regression: the published agent runtime names the OpenClaw notice in its files', () => {

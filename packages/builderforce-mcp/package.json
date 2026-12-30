@@ -35,7 +35,7 @@
     "type-check": "tsc --noEmit --emitDeclarationOnly false",
     "test": "vitest run && pnpm run build && node --test test/package.test.mjs"
   },
-  "files": ["dist"],
+  "files": ["dist", "NOTICE.md"],
   "publishConfig": {
     "access": "public",
     "exports": {

@@ -244,7 +244,8 @@
     "dist",
     "vendor",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE.md"
   ],
   "publishConfig": {
     "access": "public"

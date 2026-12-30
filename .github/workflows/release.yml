@@ -977,8 +977,8 @@ jobs:
 
           work=$(mktemp -d)
           cp -R actions/dispatch-agent/. "$work"/
-          # The mirror never ships without the licence: a missing LICENSE fails this step.
-          cp LICENSE "$work"/
+          # The mirror never ships without the licence and the attribution page: a missing file fails this step.
+          cp LICENSE NOTICE.md "$work"/
           cd "$work"
           git init -q
           git config user.name "builderforce-release"

@@ -200,4 +200,11 @@ Replace the old import with its corresponding subpath. The browser globals remai
 
 The [SDK source](https://github.com/SeanHogg/Builderforce.ai/tree/main/packages/insights-sdk) includes the shared page listeners, stack parsing, delivery code and endpoint handling. From the package directory in a source checkout, `npm run build` writes the npm bundles to `dist/` and the loader, hashed recorder, third-party notices, manifest and embed script to `dist/assets/`. `npm run size` checks the layout and gzip budgets (2 KB for the loader and 80 KB for the recorder). See the [CDN deployment guide](https://github.com/SeanHogg/Builderforce.ai/blob/main/infra/cdn/README.md).
 
-[MIT licence](https://github.com/SeanHogg/Builderforce.ai/blob/main/packages/insights-sdk/LICENSE) © 2026 Sean Hogg. The package also includes [third-party notices](https://github.com/SeanHogg/Builderforce.ai/blob/main/packages/insights-sdk/THIRD_PARTY_NOTICES).
+MIT © 2026 Sean Hogg. You may use, change and sell this code.
+
+- **If you use the code, attribution is required.** Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](https://github.com/SeanHogg/Builderforce.ai/blob/main/packages/insights-sdk/LICENSE).
+- **If you read it and build on its ideas, please credit it** with a link to this project.
+
+[NOTICE.md](https://github.com/SeanHogg/Builderforce.ai/blob/main/packages/insights-sdk/NOTICE.md) has the wording to paste, and says where work by others is credited.
+
+The package also includes [third-party notices](https://github.com/SeanHogg/Builderforce.ai/blob/main/packages/insights-sdk/THIRD_PARTY_NOTICES).

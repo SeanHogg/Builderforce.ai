@@ -107,7 +107,7 @@ jobs:
           ln -s "$PWD/node_modules" "$scratch/package/node_modules"
           node "$scratch/package/builderforce.mjs" --version
           # Every copy we publish carries the licences of what it contains.
-          for file in LICENSE THIRD_PARTY_NOTICES dist/THIRD_PARTY_NOTICES dist/bfi-node/THIRD_PARTY_NOTICES dist/control-ui/THIRD_PARTY_NOTICES; do
+          for file in LICENSE NOTICE.md THIRD_PARTY_NOTICES dist/THIRD_PARTY_NOTICES dist/bfi-node/THIRD_PARTY_NOTICES dist/control-ui/THIRD_PARTY_NOTICES; do
             test -s "$scratch/package/$file" || { echo "::error::The package lacks $file"; exit 1; }
           done
           for part in react ink smol-toml highlight.js web-tree-sitter tree-sitter-rust; do
