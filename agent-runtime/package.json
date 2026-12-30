@@ -180,7 +180,7 @@
     "sharp": "0.35.5",
     "signal-utils": "^0.21.1",
     "sqlite-vec": "0.1.7-alpha.2",
-    "tar": "^8.0.2",
+    "tar": "^8.2.2",
     "tslog": "^4.10.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "undici": "^7.30.1",
