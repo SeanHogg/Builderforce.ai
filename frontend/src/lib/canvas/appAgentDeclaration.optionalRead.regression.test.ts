@@ -7,7 +7,7 @@ import { callBuiltinTool } from '@/lib/builtinTools';
 import { projectHasAppManifest } from './appAgentDeclaration';
 
 describe('projectHasAppManifest', () => {
-  beforeEach(() => vi.mocked(callBuiltinTool).mockReset());
+  beforeEach(() => { vi.mocked(callBuiltinTool).mockReset(); }); // braces: vitest calls a returned mock as the cleanup
 
   it('regression: asks for each path as optional, so a project without a manifest fails no request', async () => {
     vi.mocked(callBuiltinTool).mockImplementation(async (_tool, args) => ({ found: false, path: args.path }));

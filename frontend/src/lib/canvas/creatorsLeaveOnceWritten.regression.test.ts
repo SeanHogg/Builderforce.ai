@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const world = vi.hoisted(() => ({ writing: null as Promise<void> | null, seed: vi.fn(async () => undefined) }));
 
 vi.mock('@/lib/api', () => ({ fetchProject: vi.fn() }));
-vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: {} }));
+vi.mock('@/lib/builderforceApi', async (original) => ({ ...await original<typeof import('@/lib/builderforceApi')>(), creationSessionsApi: {} }));
 vi.mock('@/lib/workspace/localFileStore', () => ({ seedLocalWorkspace: world.seed }));
 vi.mock('@/lib/guestPromptCapture', () => ({ startGuestCreationSession: () => 'guest-board' }));
 vi.mock('@/lib/pendingWork', () => ({
