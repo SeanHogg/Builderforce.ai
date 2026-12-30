@@ -1,3 +1,9 @@
+## 2026-12-30  ✅ RESOLVED The Rust and TypeScript model stores agree (OWN-G023)
+
+bfi already took the root `adapter_model.safetensors` first and refused manifest paths that differ only by case or by trailing dots and spaces. The shared fixture and its parity check were green on both sides. The last difference is now fixed in [`821e117`](https://github.com/SeanHogg/builderforce-inference/commit/821e11757f73fdb9321ce15c403548e1d5990e8e): `bfi` reads a store whose `tenant` folder is itself a link, and still refuses links below it. A `.gguf` link that leads into a linked tenant folder is refused under a plain name; before, it was accepted.
+
+The tests pass on Linux and on Windows, where they use folder junctions and run in CI for the first time. macOS waits for a runner. The change ships in BFI 2026.12.31.
+
 ## 2026-12-30  ✅ RESOLVED Local engine fixes confirmed in the shipped build (OWN-G021, G022, G026, G028, G029)
 
 The code for these five entries was already on main; the roadmap still listed them as open. [Release 52452508489](https://github.com/SeanHogg/builderforce-inference/actions/runs/52452508489) tested and built `d5184d3`, which is BFI 2026.12.29 and the engine bundled in extension 2026.11.355.
