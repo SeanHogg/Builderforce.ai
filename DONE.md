@@ -1,3 +1,9 @@
+## 2026-12-30  API-key setup is table-driven, and a stopped media server lets go of its timer
+
+The repository scan ranked the API-key provider handler as the most complex function in the codebase, at 172. Each provider is now an entry in a table, and the few with their own steps have small handlers. The highest score in the new files is 9. OpenRouter, xAI, Hugging Face, MiniMax and OpenAI use the same key helpers. About 300,000 old-against-new comparisons matched, apart from one intended change: a missing answer is stored as empty, not as the text `undefined`. The terminal prompts already return an empty string, so that guards other prompt sources.
+
+All 41 listener and timer sites the scan could not pair with a cleanup in the same file were read. One was a leak: the media server's cleanup timer kept running after the server closed. It now stops with the server. The others are cleaned up from another file, go away with their owner, or are meant to last as long as the page or process.
+
 ## 2026-12-30  ✅ RESOLVED Chat templates get their end marker and spacing (OWN-G034)
 
 `bfi` now gives a chat template the model’s own BOS and EOS text and trims block tags the way transformers does. TinyLlama gets `</s>` between turns and no extra blank lines. The code was already on main ([`f305a2d`](https://github.com/SeanHogg/builderforce-inference/commit/f305a2d) and later commits); the roadmap still listed it as open. It shipped in BFI [2026.12.31](https://github.com/SeanHogg/builderforce-inference/releases/tag/bfi-v2026.12.31), with regression tests for the end marker, the blank lines and a single BOS. The effect on answers was not measured.

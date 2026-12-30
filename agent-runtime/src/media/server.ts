@@ -91,11 +91,15 @@ export function attachMediaRoutes(
       res.status(404).send("not found");
     }
   });
+}
 
-  // periodic cleanup
-  setInterval(() => {
+/** Clean expired media periodically for as long as the server is listening. */
+function runCleanupUntilClosed(server: Server, ttlMs: number) {
+  const timer = setInterval(() => {
     void cleanOldMedia(ttlMs);
-  }, ttlMs).unref();
+  }, ttlMs);
+  timer.unref();
+  server.once("close", () => clearInterval(timer));
 }
 
 export async function startMediaServer(
@@ -107,7 +111,11 @@ export async function startMediaServer(
   attachMediaRoutes(app, ttlMs, runtime);
   return await new Promise((resolve, reject) => {
     const server = app.listen(port, "127.0.0.1");
-    server.once("listening", () => resolve(server));
+    // Started only once listening, so a failed listen leaves no timer behind.
+    server.once("listening", () => {
+      runCleanupUntilClosed(server, ttlMs);
+      resolve(server);
+    });
     server.once("error", (err) => {
       runtime.error(danger(`Media server failed: ${String(err)}`));
       reject(err);

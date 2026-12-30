@@ -17,11 +17,11 @@ export async function applyAuthChoiceOAuth(
     const clientId =
       process.env.CHUTES_CLIENT_ID?.trim() ||
       String(
-        await params.prompter.text({
+        (await params.prompter.text({
           message: "Enter Chutes OAuth client id",
           placeholder: "cid_xxx",
           validate: (value) => (value?.trim() ? undefined : "Required"),
-        }),
+        })) ?? "",
       ).trim();
     const clientSecret = process.env.CHUTES_CLIENT_SECRET?.trim() || undefined;
 

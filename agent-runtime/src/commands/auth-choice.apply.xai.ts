@@ -1,14 +1,11 @@
-import { resolveEnvApiKey } from "../agents/model-auth.js";
+import { normalizeApiKeyInput } from "./auth-choice.api-key.js";
 import {
-  formatApiKeyPreview,
-  normalizeApiKeyInput,
-  validateApiKeyInput,
-} from "./auth-choice.api-key.js";
-import { createAuthChoiceAgentModelNoter } from "./auth-choice.apply-helpers.js";
+  applyProviderModel,
+  ensureApiKeyCredential,
+  withApiKeyProfile,
+} from "./auth-choice.apply.api-providers.shared.js";
 import type { ApplyAuthChoiceParams, ApplyAuthChoiceResult } from "./auth-choice.apply.js";
-import { applyDefaultModelChoice } from "./auth-choice.default-model.js";
 import {
-  applyAuthProfileConfig,
   applyXaiConfig,
   applyXaiProviderConfig,
   setXaiApiKey,
@@ -22,58 +19,24 @@ export async function applyAuthChoiceXAI(
     return null;
   }
 
-  let nextConfig = params.config;
-  let agentModelOverride: string | undefined;
-  const noteAgentModel = createAuthChoiceAgentModelNoter(params);
-
-  let hasCredential = false;
+  // xAI has its own key option instead of the shared `--token`.
   const optsKey = params.opts?.xaiApiKey?.trim();
   if (optsKey) {
     await setXaiApiKey(normalizeApiKeyInput(optsKey), params.agentDir);
-    hasCredential = true;
-  }
-
-  if (!hasCredential) {
-    const envKey = resolveEnvApiKey("xai");
-    if (envKey) {
-      const useExisting = await params.prompter.confirm({
-        message: `Use existing XAI_API_KEY (${envKey.source}, ${formatApiKeyPreview(envKey.apiKey)})?`,
-        initialValue: true,
-      });
-      if (useExisting) {
-        await setXaiApiKey(envKey.apiKey, params.agentDir);
-        hasCredential = true;
-      }
-    }
-  }
-
-  if (!hasCredential) {
-    const key = await params.prompter.text({
-      message: "Enter xAI API key",
-      validate: validateApiKeyInput,
+  } else {
+    await ensureApiKeyCredential(params, {
+      provider: "xai",
+      envLabel: "XAI_API_KEY",
+      tokenProviders: [],
+      promptMessage: "Enter xAI API key",
+      setApiKey: setXaiApiKey,
     });
-    await setXaiApiKey(normalizeApiKeyInput(String(key)), params.agentDir);
   }
 
-  nextConfig = applyAuthProfileConfig(nextConfig, {
-    profileId: "xai:default",
-    provider: "xai",
-    mode: "api_key",
+  return await applyProviderModel(params, withApiKeyProfile(params.config, "xai"), {
+    defaultModel: XAI_DEFAULT_MODEL_REF,
+    noteDefault: XAI_DEFAULT_MODEL_REF,
+    applyDefaultConfig: applyXaiConfig,
+    applyProviderConfig: applyXaiProviderConfig,
   });
-  {
-    const applied = await applyDefaultModelChoice({
-      config: nextConfig,
-      setDefaultModel: params.setDefaultModel,
-      defaultModel: XAI_DEFAULT_MODEL_REF,
-      applyDefaultConfig: applyXaiConfig,
-      applyProviderConfig: applyXaiProviderConfig,
-      noteDefault: XAI_DEFAULT_MODEL_REF,
-      noteAgentModel,
-      prompter: params.prompter,
-    });
-    nextConfig = applied.config;
-    agentModelOverride = applied.agentModelOverride ?? agentModelOverride;
-  }
-
-  return { config: nextConfig, agentModelOverride };
 }

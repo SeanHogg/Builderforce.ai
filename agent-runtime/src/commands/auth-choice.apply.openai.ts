@@ -1,11 +1,7 @@
-import { resolveEnvApiKey } from "../agents/model-auth.js";
 import { upsertSharedEnvVar } from "../infra/env-file.js";
-import {
-  formatApiKeyPreview,
-  normalizeApiKeyInput,
-  validateApiKeyInput,
-} from "./auth-choice.api-key.js";
+import { normalizeApiKeyInput } from "./auth-choice.api-key.js";
 import { createAuthChoiceAgentModelNoter } from "./auth-choice.apply-helpers.js";
+import { confirmEnvApiKey, promptApiKey } from "./auth-choice.apply.api-providers.shared.js";
 import type { ApplyAuthChoiceParams, ApplyAuthChoiceResult } from "./auth-choice.apply.js";
 import { applyDefaultModelChoice } from "./auth-choice.default-model.js";
 import { isRemoteEnvironment } from "./oauth-env.js";
@@ -51,39 +47,26 @@ export async function applyAuthChoiceOpenAI(
       return { config: nextConfig, agentModelOverride };
     };
 
-    const envKey = resolveEnvApiKey("openai");
+    const envKey = await confirmEnvApiKey(params, {
+      provider: "openai",
+      envLabel: "OPENAI_API_KEY",
+    });
     if (envKey) {
-      const useExisting = await params.prompter.confirm({
-        message: `Use existing OPENAI_API_KEY (${envKey.source}, ${formatApiKeyPreview(envKey.apiKey)})?`,
-        initialValue: true,
-      });
-      if (useExisting) {
-        const result = upsertSharedEnvVar({
-          key: "OPENAI_API_KEY",
-          value: envKey.apiKey,
-        });
-        if (!process.env.OPENAI_API_KEY) {
-          process.env.OPENAI_API_KEY = envKey.apiKey;
-        }
-        await params.prompter.note(
-          `Copied OPENAI_API_KEY to ${result.path} for launchd compatibility.`,
-          "OpenAI API key",
-        );
-        return await applyOpenAiDefaultModelChoice();
+      const result = upsertSharedEnvVar({ key: "OPENAI_API_KEY", value: envKey });
+      if (!process.env.OPENAI_API_KEY) {
+        process.env.OPENAI_API_KEY = envKey;
       }
+      await params.prompter.note(
+        `Copied OPENAI_API_KEY to ${result.path} for launchd compatibility.`,
+        "OpenAI API key",
+      );
+      return await applyOpenAiDefaultModelChoice();
     }
 
-    let key: string | undefined;
-    if (params.opts?.token && params.opts?.tokenProvider === "openai") {
-      key = params.opts.token;
-    } else {
-      key = await params.prompter.text({
-        message: "Enter OpenAI API key",
-        validate: validateApiKeyInput,
-      });
-    }
-
-    const trimmed = normalizeApiKeyInput(String(key));
+    const trimmed =
+      params.opts?.token && params.opts.tokenProvider === "openai"
+        ? normalizeApiKeyInput(params.opts.token)
+        : await promptApiKey(params, "Enter OpenAI API key");
     const result = upsertSharedEnvVar({
       key: "OPENAI_API_KEY",
       value: trimmed,

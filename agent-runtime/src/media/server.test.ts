@@ -106,4 +106,32 @@ describe("media server", () => {
     expect(res.status).toBe(413);
     expect(await res.text()).toBe("too large");
   });
+
+  // The suite's own server also cleans up, so each test counts only the calls made with its TTL.
+  const cleanupCalls = (ttlMs: number) =>
+    cleanOldMedia.mock.calls.filter((args: unknown[]) => args[0] === ttlMs).length;
+  const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  it("regression: closing the server stops the periodic cleanup", async () => {
+    const ttlMs = 23;
+    const shortLived = await startMediaServer(0, ttlMs);
+    await vi.waitFor(() => expect(cleanupCalls(ttlMs)).toBeGreaterThan(0), { timeout: 5_000 });
+
+    await new Promise((resolve) => shortLived.close(resolve));
+    const callsAtClose = cleanupCalls(ttlMs);
+    await wait(ttlMs * 6);
+
+    expect(cleanupCalls(ttlMs)).toBe(callsAtClose);
+  });
+
+  it("regression: a failed listen leaves no periodic cleanup behind", async () => {
+    const ttlMs = 29;
+    const runtime = { log: vi.fn(), error: vi.fn(), exit: vi.fn() };
+
+    await expect(startMediaServer(port, ttlMs, runtime)).rejects.toThrow("EADDRINUSE");
+    await wait(ttlMs * 6);
+
+    expect(runtime.error).toHaveBeenCalledTimes(1);
+    expect(cleanupCalls(ttlMs)).toBe(0);
+  });
 });

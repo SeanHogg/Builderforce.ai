@@ -120,7 +120,7 @@ export async function promptRemoteGatewayConfig(
         ? undefined
         : "URL must start with ws:// or wss://",
   });
-  const url = ensureWsUrl(String(urlInput));
+  const url = ensureWsUrl(String(urlInput ?? ""));
 
   const authChoice = await prompter.select({
     message: "Gateway auth",
@@ -133,11 +133,11 @@ export async function promptRemoteGatewayConfig(
   let token = cfg.gateway?.remote?.token ?? "";
   if (authChoice === "token") {
     token = String(
-      await prompter.text({
+      (await prompter.text({
         message: "Gateway token",
         initialValue: token,
         validate: (value) => (value?.trim() ? undefined : "Required"),
-      }),
+      })) ?? "",
     ).trim();
   } else {
     token = "";
