@@ -1,19 +1,19 @@
 {
   "repository": "SeanHogg/builderforce-inference",
   "crate": "crates/bfi-web",
-  "commit": "d5184d393c13543444963b8908dd6b4fb3184c94",
-  "run": 52455602988,
-  "version": "2026.12.29",
+  "commit": "b4358e0ad137033afb2ec325c68b3778ddcd3c5b",
+  "run": 52714834127,
+  "version": "2026.12.30",
   "build": "wasm-pack build crates/bfi-web --target web --release --out-dir pkg",
   "threadsBuild": "node crates/bfi-web/build-threads.mjs",
-  "threadsCommit": "d5184d393c13543444963b8908dd6b4fb3184c94",
+  "threadsCommit": "b4358e0ad137033afb2ec325c68b3778ddcd3c5b",
   "files": {
-    "bfi_web.js": "120a33c6032660c939f6ea2ac01df7a73945eacc9c2f62b8f7489f2e8112410d",
-    "bfi_web.d.ts": "745aa988490ea4de71da221bf83c263e9a3d19b2929a07a532d777ed0fc73b1c",
-    "bfi_web_bg.wasm": "93cc0365bae9f2411e53ea1c096c885f5ac6b705ceda3d1ebf293f84517c2689",
+    "bfi_web.js": "ee4376260582707b88822b61d2cc4a8637b75598a5fdb2ca87d212aafb98122e",
+    "bfi_web.d.ts": "14a100196518301577d3904d0baa52305506775828da714797512d03d887e0e9",
+    "bfi_web_bg.wasm": "bbcf1f8d0519c84e4181d7f4e54dd6f649ca7f59c7ed8a36628e6976abf25d8d",
     "threads/bfi_web.d.ts": "974928cc0014032003a91b8ce9143c22472dda6cca1391416b225a5bddb1ac1c",
     "threads/bfi_web.js": "d4ab821efe1720dd4d462537dfb01057c67ac90cd67543372bac845be79c2d46",
-    "threads/bfi_web_bg.wasm": "a5baaadc8df3fce69358b0a5ad463e32e245ec1a50fe1ba77ccdcf85b2bfeb92",
+    "threads/bfi_web_bg.wasm": "b7e95d2531507f7fbb5f70429b848ed48355b95e65fe9b543def7478c2310a22",
     "threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.no-bundler.js": "91c38c810291e74887036a1eb1a0d599c3af5cb2cb28b62e396e27e661e21228"
   },
   "notices": {

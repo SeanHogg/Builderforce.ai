@@ -265,9 +265,9 @@ export interface InitOutput {
     readonly bfiengine_load: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly bfiengine_support: () => number;
     readonly bfiengine_unload: (a: number) => void;
-    readonly __wasm_bindgen_func_elem_6919: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_6934: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_5439: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_6921: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_6936: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_5441: (a: number, b: number, c: number) => void;
     readonly __wasm_bindgen_func_elem_332: (a: number, b: number) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;

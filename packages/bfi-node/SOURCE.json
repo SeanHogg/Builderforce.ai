@@ -1,9 +1,9 @@
 {
   "repository": "SeanHogg/builderforce-inference",
   "crate": "crates/bfi-node",
-  "commit": "d5184d393c13543444963b8908dd6b4fb3184c94",
-  "run": 52455602973,
-  "version": "2026.12.29",
+  "commit": "b4358e0ad137033afb2ec325c68b3778ddcd3c5b",
+  "run": 52714834127,
+  "version": "2026.12.30",
   "build": "node crates/bfi-node/build.mjs [--target <rust triple>]",
   "files": {
     "index.js": "39232c929841650d2d792aae2e0b7df63c25bf7a3b356f9c546e512b60087465",
@@ -18,24 +18,24 @@
   },
   "platforms": {
     "darwin-arm64": {
-      "commit": "d5184d393c13543444963b8908dd6b4fb3184c94",
-      "run": 52455602973,
-      "sha256": "20e22e8feb913ba9e821320af9e518ac4026d3a1a8b46ff39a00d1ff758e1792"
+      "commit": "b4358e0ad137033afb2ec325c68b3778ddcd3c5b",
+      "run": 52714834127,
+      "sha256": "03054a92afb8856dc579032fcf3a3612bcfc4a7ca83837eb15366790a4f3d8e7"
     },
     "darwin-x64": {
-      "commit": "d5184d393c13543444963b8908dd6b4fb3184c94",
-      "run": 52455602973,
-      "sha256": "16503c51f3e656a87eb771d69edda403624ec130c2bca77d8c4c097e8541c61e"
+      "commit": "b4358e0ad137033afb2ec325c68b3778ddcd3c5b",
+      "run": 52714834127,
+      "sha256": "4c6efa732bfe0a5181be9b72f42ef72d46158b6dff9319bd164409f69d439d05"
     },
     "linux-x64": {
-      "commit": "d5184d393c13543444963b8908dd6b4fb3184c94",
-      "run": 52455602973,
-      "sha256": "e15f1b054802ea8abee083b090150c30c52f89cd7bd3e2fe210efc5b0c60c9af"
+      "commit": "b4358e0ad137033afb2ec325c68b3778ddcd3c5b",
+      "run": 52714834127,
+      "sha256": "91387a99bb82103a6e8a6faba7e1b4597ea0c2c1ea11e9b688f05eb83022030e"
     },
     "win32-x64": {
-      "commit": "d5184d393c13543444963b8908dd6b4fb3184c94",
-      "run": 52455602973,
-      "sha256": "2aaada41681c344d5c7225ff75d087d10942f4817024132f0a8b4992f525f5a3"
+      "commit": "b4358e0ad137033afb2ec325c68b3778ddcd3c5b",
+      "run": 52714834127,
+      "sha256": "b2aa2df4d7b4ceb23f26764a71ba5675f10c4cc2f724d7bc0b13a1943856c4c1"
     }
   }
 }

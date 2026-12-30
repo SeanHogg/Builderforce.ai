@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.357]
+
+- The bundled BFI 2026.12.30 engine uses AVX2 for more prompt processing on supported CPUs. On Windows, GPU chat now limits queued work on large Qwen3 Q4_K and Q6_K models to reduce the risk of losing the GPU during long prompts. Existing Qwen3 r3 and Bonsai r4 search indexes remain compatible on the same host.
+
 ## [2026.11.356]
 
 - New product names. Synapse is now **BuilderForce Desktop**, Evermind is now **BuilderForce Models** (its facts and recall are **BuilderForce Memory**), and BuilderForce WebContainers is now **BuilderForce Runtime**. Roblox games are a project type in BuilderForce Desktop. Commands, settings, saved models and package names are unchanged.
