@@ -1,3 +1,13 @@
+## 2026-12-30  ✅ RESOLVED Local engine fixes confirmed in the shipped build (OWN-G021, G022, G026, G028, G029)
+
+The code for these five entries was already on main; the roadmap still listed them as open. [Release 52452508489](https://github.com/SeanHogg/builderforce-inference/actions/runs/52452508489) tested and built `d5184d3`, which is BFI 2026.12.29 and the engine bundled in extension 2026.11.355.
+
+- OWN-G021. A request that names the loaded model another way (an alias, then its file name) keeps the loaded engine. A model, adapter or draft file replaced on disk is loaded again.
+- OWN-G022. `bfi pull` and `bfi fit` report an `aliases.toml` they cannot read, once, then go on without aliases.
+- OWN-G026. Each request has one random generator that moves on with every token. A request without a seed gets a new one, and a fixed seed repeats the same text.
+- OWN-G028. No change was needed. On a machine at about 20% CPU, three runs with a same-code control compared today's stream parser with the original. It takes 0.92 to 1.00 times as long with one event per chunk, about 0.57 times with 1 KB chunks and 0.13 times with 16 KB chunks. Streams with `\r\n` line endings take 1.05 to 1.11 times as long, at most 0.07 µs per chunk. The control varied by up to 8%.
+- OWN-G029. Opening the GPU for a local chat ends after 30 seconds of awake time, and that chat engine then stays on the CPU. A lost GPU ends the wait with `webgpu_unavailable`, and `support()` reports the GPU as unsupported from then on. The bundled native and browser builds include both. The device-loss tests ran on a software GPU in CI, not on physical hardware.
+
 ## 2026-12-30  Move cloud recall ranking into Agent Tools (MEM-G139 implementation)
 
 [Agent Tools recall](./packages/agent-tools/src/recall) now supplies fusion, configurable decay, relevance filtering, query terms and lexical retrieval to governed memory and project facts. The API retains tenant-scoped reads, narrowest-scope selection before the relevance floor, caching and reranking. The 90-day default, cache versions and on-prem ranking are unchanged. The recall evaluation matched the saved baseline exactly. [MEM-G139](./ROADMAP.md) tracks the remaining replay timing checks.
