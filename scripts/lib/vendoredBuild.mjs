@@ -93,13 +93,24 @@ const RELEASE_WORKFLOW = 'Release';
  */
 export function withCiRun({ id, workflow, artifacts }, use, gh = ghCli) {
   if (!/^\d+$/.test(id ?? '')) throw new Error(`--run needs the id of a ${workflow} or ${RELEASE_WORKFLOW} run of ${REPOSITORY}`);
-  const { workflowName, conclusion, headSha, headBranch, jobs } = JSON.parse(gh(['run', 'view', id, '-R', REPOSITORY, '--json', 'workflowName,conclusion,headSha,headBranch,jobs']));
-  if (![workflow, RELEASE_WORKFLOW].includes(workflowName)) throw new Error(`run ${id} is a run of ${workflowName}, not of ${workflow} or ${RELEASE_WORKFLOW}`);
+  if (workflow !== 'bfi-node' && workflow !== 'bfi-web') throw new Error(`unknown build ${workflow}`);
+  const info = JSON.parse(gh(['api', `repos/${REPOSITORY}/actions/runs/${id}`]));
+  const { name: workflowName, path, conclusion, head_sha: headSha, head_branch: headBranch } = info;
+  if (workflowName !== workflow && workflowName !== RELEASE_WORKFLOW) throw new Error(`run ${id} is a run of ${workflowName}, not of ${workflow} or Release`);
+  const file = workflowName === RELEASE_WORKFLOW ? 'release' : workflow;
+  if (path !== `.github/workflows/${file}.yml`) throw new Error(`run ${id} has unexpected workflow path ${path}`);
+  if (info.head_repository?.full_name !== REPOSITORY || !['push', 'workflow_dispatch'].includes(info.event)) {
+    throw new Error(`run ${id} must be a push or dispatch from ${REPOSITORY}`);
+  }
+  if (!/^[0-9a-f]{40}$/.test(headSha)) throw new Error(`run ${id} has no valid commit`);
   if (headBranch !== 'main') throw new Error(`run ${id} built the branch ${headBranch}: only a run on main can be vendored`);
   if (conclusion !== 'success') throw new Error(`run ${id} did not succeed (${conclusion || 'not finished'})`);
   // GitHub names a job of a called workflow `<calling job> / <job>`; a call that was skipped is just `<calling job>`.
-  if (workflowName === RELEASE_WORKFLOW && !jobs.some(({ name }) => name.startsWith(`${workflow} / `))) {
-    throw new Error(`run ${id} of ${RELEASE_WORKFLOW} did not build ${workflow}: use a run that did, or dispatch ${workflow} on main`);
+  if (workflowName === RELEASE_WORKFLOW) {
+    const { jobs } = JSON.parse(gh(['api', `repos/${REPOSITORY}/actions/runs/${id}/jobs?per_page=100`]));
+    if (!jobs.some(({ name, conclusion }) => name.startsWith(`${workflow} / `) && conclusion === 'success')) {
+      throw new Error(`run ${id} of ${RELEASE_WORKFLOW} did not build ${workflow}: use a run that did, or dispatch ${workflow} on main`);
+    }
   }
   const dir = mkdtempSync(join(tmpdir(), 'bfi-vendor-'));
   try {

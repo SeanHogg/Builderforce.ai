@@ -30,11 +30,18 @@ function download(dir, artifacts) {
 
 /** A `gh` whose run `7` is a successful `bfi-node` run at COMMIT, with `artifacts`. */
 const fakeGh = (artifacts, view = {}) => (args) => {
-  if (args[1] === 'view') return JSON.stringify({ workflowName: 'bfi-node', conclusion: 'success', headSha: COMMIT, headBranch: 'main', ...view });
+  if (args[0] === 'api') {
+    if (args[1].includes('/jobs?')) return JSON.stringify({ jobs: view.jobs });
+    return JSON.stringify({
+      name: 'bfi-node', path: '.github/workflows/bfi-node.yml', event: 'push',
+      head_repository: { full_name: 'SeanHogg/builderforce-inference' },
+      conclusion: 'success', head_sha: COMMIT, head_branch: 'main', ...view,
+    });
+  }
   download(args[args.indexOf('-D') + 1], artifacts);
   return '';
 };
-const RUN = { id: '7', workflow: 'bfi-node', artifacts: ['bfi-node-*', 'notices-*'] };
+const RUN = { id: '7', workflow: 'bfi-node', artifacts: ['bfi-node-*', 'notices-*-*'] };
 
 /** A package vendored from `notices`, with its record and a sibling checkout that holds `committed`. */
 function withVendored({ notices = { [NOTICES]: built('std') }, committed = 'ggml\ncrates\n' }, use) {
@@ -52,25 +59,39 @@ test('withCiRun: one download of every artifact, from the run that was asked for
   const seen = withCiRun(RUN, ({ dir, run, commit }) => ({ dir, run, commit, keys: artifactKeys(dir, 'notices-') }), gh);
   assert.deepEqual([seen.run, seen.commit, seen.keys], [7, COMMIT, ['linux-x64']]);
   assert.equal(existsSync(seen.dir), false);
-  assert.deepEqual(calls.map((args) => args.slice(0, 3)), [['run', 'view', '7'], ['run', 'download', '7']]);
+  assert.deepEqual(calls.map((args) => args.slice(0, 3)), [['api', 'repos/SeanHogg/builderforce-inference/actions/runs/7'], ['run', 'download', '7']]);
+});
+
+test('regression: an unrelated workflow, fork or PR cannot provide release artifacts', () => {
+  for (const [over, reason] of [
+    [{ path: '.github/workflows/cli-release.yml' }, /unexpected workflow path/],
+    [{ path: '.github/workflows/bfi-web.yml' }, /unexpected workflow path/],
+    [{ event: 'pull_request' }, /push or dispatch/],
+    [{ head_repository: { full_name: 'fork/builderforce-inference' } }, /push or dispatch/],
+    [{ head_sha: 'bad' }, /valid commit/],
+  ]) {
+    const view = { name: 'Release', path: '.github/workflows/release.yml', ...over };
+    const gh = (args) => args[0] === 'api' ? fakeGh({}, view)(args) : assert.fail('downloaded');
+    assert.throws(() => withCiRun(RUN, () => assert.fail('used'), gh), reason);
+  }
 });
 
 test('regression: a wrong run stops the vendoring before anything is downloaded', () => {
   // regression: binaries and notices were copied from whatever a local folder held.
   const use = () => assert.fail('used');
   const gh = (view) => (args) => (args[1] === 'download' ? assert.fail('downloaded') : fakeGh({}, view)(args));
-  assert.throws(() => withCiRun(RUN, use, gh({ workflowName: 'bfi-web' })), /run 7 is a run of bfi-web, not of bfi-node/);
+  assert.throws(() => withCiRun(RUN, use, gh({ name: 'bfi-web' })), /run 7 is a run of bfi-web, not of bfi-node/);
   assert.throws(() => withCiRun(RUN, use, gh({ conclusion: 'failure' })), /did not succeed \(failure\)/);
   assert.throws(() => withCiRun(RUN, use, gh({ conclusion: '' })), /not finished/);
   // regression: a successful run of any branch was accepted.
-  assert.throws(() => withCiRun(RUN, use, gh({ headBranch: 'bench/x' })), /run 7 built the branch bench\/x: only a run on main can be vendored/);
+  assert.throws(() => withCiRun(RUN, use, gh({ head_branch: 'bench/x' })), /run 7 built the branch bench\/x: only a run on main can be vendored/);
   for (const id of [undefined, '', '--check', '7; rm']) assert.throws(() => withCiRun({ ...RUN, id }, use, gh({})), /--run needs the id/);
 });
 
 /** A `Release` run: the jobs of each package it built, and the skipped call of each one it did not. */
 const releaseRun = (...packages) => ({
-  workflowName: 'Release',
-  jobs: [{ name: 'detect' }, ...['bfi-node', 'bfi-web'].map((name) => ({ name: packages.includes(name) ? `${name} / build` : name })), { name: 'publish-bfi-node' }],
+  name: 'Release', path: '.github/workflows/release.yml', event: 'workflow_dispatch',
+  jobs: [{ name: 'detect' }, ...['bfi-node', 'bfi-web'].map((name) => ({ conclusion: 'success', name: packages.includes(name) ? `${name} / build` : name })), { name: 'publish-bfi-node' }],
 });
 
 test('regression: a Release run, which publishes to npm, can be vendored under the same checks', () => {
@@ -78,12 +99,13 @@ test('regression: a Release run, which publishes to npm, can be vendored under t
   const gh = fakeGh({ 'bfi-node-linux-x64': 'x' }, releaseRun('bfi-node'));
   assert.deepEqual(withCiRun(RUN, ({ dir, run, commit }) => [run, commit, artifactKeys(dir, 'bfi-node-')], gh), [7, COMMIT, ['linux-x64']]);
   const refused = (view) => () => withCiRun(RUN, () => assert.fail('used'), fakeGh({}, { ...releaseRun('bfi-node'), ...view }));
-  assert.throws(refused({ headBranch: 'bench/x' }), /only a run on main can be vendored/);
+  assert.throws(refused({ head_branch: 'bench/x' }), /only a run on main can be vendored/);
+  assert.throws(refused({ jobs: [{ name: 'bfi-node / build', conclusion: 'skipped' }] }), /did not build bfi-node/);
   assert.throws(refused({ conclusion: 'failure' }), /did not succeed \(failure\)/);
 });
 
 test('regression: in a Release run with both packages, each one gets its own notices only', () => {
-  // Every artifact lands in the folder, whatever the patterns: `notices-*` of bfi-node matches notices-web too.
+  // Every artifact lands in the folder, even when the fake downloader ignores the package filters.
   const gh = fakeGh({ 'bfi-node-linux-x64': 'x', 'bfi-web': 'x', 'notices-linux-x64': built('stable'), 'notices-web': built('stable and nightly') }, releaseRun('bfi-node', 'bfi-web'));
   assert.deepEqual(withCiRun(RUN, ({ dir }) => runNotices(dir, artifactKeys(dir, 'bfi-node-')), gh), { [NOTICES]: built('stable') });
   const web = { id: '7', workflow: 'bfi-web', artifacts: ['bfi-web', 'notices-web'] };

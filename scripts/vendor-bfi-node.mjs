@@ -121,7 +121,7 @@ function vendorRun({ dir, run, commit }) {
 
 try {
   const id = args[args.indexOf('--run') + 1];
-  withCiRun({ id: args.includes('--run') ? id : undefined, workflow: 'bfi-node', artifacts: ['bfi-node-*', 'notices-*'] }, vendorRun);
+  withCiRun({ id: args.includes('--run') ? id : undefined, workflow: 'bfi-node', artifacts: ['bfi-node-*', 'notices-*-*'] }, vendorRun);
 } catch (error) {
   fail(error.message);
 }
