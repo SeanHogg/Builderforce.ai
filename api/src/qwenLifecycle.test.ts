@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import { artifactDigest, optimizationVerdict } from '@builderforce/model-artifact';
 import { expect, it } from 'vitest';
 import { optimizationRowsDigest } from './application/modelArtifacts/optimizationEval';

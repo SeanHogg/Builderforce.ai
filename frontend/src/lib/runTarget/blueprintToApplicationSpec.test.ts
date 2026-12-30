@@ -351,7 +351,10 @@ describe('acceptBlueprintInBrowser — declines with the reason', () => {
 
   it('declines a Docker service in the runtime’s own words: no browser runtime runs it', () => {
     const docker = blueprint({ services: [service({ id: 'svc', kind: 'container', devCommand: 'docker compose up' })] });
-    expect(acceptBlueprintInBrowser(docker)).toEqual({ ok: false, code: 'serviceDeclined', detail: 'svc: Docker cannot run in the browser runtime.' });
+    expect(acceptBlueprintInBrowser(docker)).toEqual({
+      ok: false, code: 'serviceDeclined',
+      detail: 'svc: Docker cannot run in the browser runtime. Give the service "runtime": "container" to run an image without it.',
+    });
   });
 
   it('declines a Worker by its kind, whatever its command says', () => {
