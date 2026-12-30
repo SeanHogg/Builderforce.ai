@@ -1,0 +1,94 @@
+# Compare only. This workflow has no production credentials or publication step.
+name: Pinned Qwen3 LoRA lifecycle
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      BF_QWEN_PILOT: '1'
+      HF_HUB_OFFLINE: '1'
+      HF_DATASETS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '4'
+      PYTHONHASHSEED: '42'
+      QWEN_REVISION: c1899de289a04d12100db370d81485cdf75e47ca
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/pnpm-install
+        with:
+          cache-scope: ''
+          filters: api packages/agent-tools packages/code packages/agent-run packages/run-delta packages/builderforce-mcp
+      - name: Install CPU-only notebook dependencies in a disposable environment
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/notebook-cpu"
+          source "$RUNNER_TEMP/notebook-cpu/bin/activate"
+          python -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu torch==2.8.0+cpu
+          python -m pip install --only-binary=:all: transformers==4.56.2 tokenizers==0.22.1 peft==0.17.1 \
+            accelerate==1.10.1 datasets==4.1.1 huggingface-hub==0.35.3 safetensors==0.6.2 \
+            pyarrow==21.0.0 numpy==2.2.6 requests==2.32.5
+          python -m pip check
+      - name: Verify the pinned public snapshot
+        run: |
+          set -euo pipefail
+          node --test api/qwen-pilot/splits.test.mjs
+          node api/qwen-pilot/splits.mjs "$RUNNER_TEMP/splits"
+          echo "HF_HOME=$RUNNER_TEMP/hf" >> "$GITHUB_ENV"
+          snapshot="$RUNNER_TEMP/hf/hub/models--Qwen--Qwen3-0.6B/snapshots/$QWEN_REVISION"
+          mkdir -p "$snapshot"
+          cd "$snapshot"
+          # LFS SHA-256 or ordinary Git blob id from the public HF revision API.
+          fetch() {
+            curl -fsSL --retry 4 --proto '=https' --proto-redir '=https' \
+              "https://huggingface.co/Qwen/Qwen3-0.6B/resolve/$QWEN_REVISION/$1" -o "$1"
+            if [[ ${#2} == 64 ]]; then
+              echo "$2  $1" | sha256sum -c -
+            else
+              test "$(git hash-object --no-filters "$1")" = "$2"
+            fi
+          }
+          fetch config.json f5c3703b78ae2a478ae15b247e9f855e0ce2107b
+          fetch generation_config.json 20a8a9156fc8c3f25295ca067f61fdf120d517c5
+          fetch merges.txt 31349551d90c7606f325fe0f11bbb8bd5fa0d7c7
+          fetch tokenizer.json aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4
+          fetch tokenizer_config.json 417d038a63fa3de29cfde265caedae14d1a58d92
+          fetch vocab.json 4783fe10ac3adce15ac8f358ef5462739852c569
+          fetch model.safetensors f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b
+      - name: Train on 60 examples and evaluate the three arms on 30 independent cases
+        working-directory: api
+        run: |
+          set -euo pipefail
+          umask 077
+          source "$RUNNER_TEMP/notebook-cpu/bin/activate"
+          pnpm exec vitest run --pool=forks --maxWorkers=1 --passWithNoTests=false \
+            --testTimeout=4800000 src/qwenLifecycle.test.ts
+      - name: Summarize the comparison
+        run: cat "$RUNNER_TEMP/qwen-run/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qwen-lifecycle-measurements
+          path: |
+            ${{ runner.temp }}/qwen-run/optimization.json
+            ${{ runner.temp }}/qwen-run/manifest.json
+            ${{ runner.temp }}/qwen-run/decision.json
+          if-no-files-found: error
+          retention-days: 7
