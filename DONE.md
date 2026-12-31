@@ -1,3 +1,9 @@
+## 2026-12-31  ✅ RESOLVED Verify packaged local inference and retire two broken agent CLI versions (INF-G031, REL-G031)
+
+[BuilderForce Desktop 2026.12.32](https://github.com/SeanHogg/builderforce-inference/releases/tag/v2026.12.32) includes [extension 2026.11.362](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52915234687) and [BFI 2026.12.35](https://github.com/SeanHogg/builderforce-inference/releases/tag/bfi-v2026.12.35). The two extension registries served the same archive as CI. A Windows installation opened the branded welcome screen and activated the extension. Its native addon answered a Qwen3 0.6B question offline. Mamba-130M F16 reproduced the 24-token Node and WebAssembly completion. That answer was off topic. See [the CPU comparisons](docs/roadmap/07-LOCAL-AI-RUNTIME.md#prompt-latency-and-working-memory) for prompt latency, memory costs and model controls.
+
+[Agent CLI verification](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52931174441) installed 2026.10.34 on Windows and Linux and confirmed the npm deprecation notices for 2026.10.27 and 2026.10.28.
+
 ## 2026-12-31  ✅ RESOLVED A file dropped on a board survives a reload while it is being read
 
 Reloading the page while a dropped file was being read, or just after, left its card at "Reading the file…" for good.

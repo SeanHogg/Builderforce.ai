@@ -7,7 +7,7 @@ Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [
 
 ## Prompt latency and working memory
 
-[INF-G031](../../ROADMAP.md) tracks the rollout. The editor, browser and shared agent limit recalled material to 1,200 estimated tokens including formatting. They keep whole cited memories and can skip an oversized result to fit a later one.
+[INF-G031](../../DONE.md) records the packaged release. The editor, browser and shared agent limit recalled material to 1,200 estimated tokens including formatting. They keep whole cited memories and can skip an oversized result to fit a later one.
 
 - On a Xeon 6975P-C with two threads, [Qwen3 0.6B Q4_K_M](https://github.com/SeanHogg/builderforce-inference/actions/runs/52829191182) time to first text for 2,050 tokens fell from 22.12 to 10.10 seconds. Prompt throughput rose from 92.68 to 202.96 tokens/s. Decode moved from 23.33 to 23.01 tokens/s. Peak memory ranges overlapped.
 - On a Xeon Platinum 8573C with two threads, [Qwen3.5 0.8B Q8](https://github.com/SeanHogg/builderforce-inference/actions/runs/52823012397) reused 1,984 of 2,042 follow-up tokens with a 1 GiB prefix budget. First text took 1.28 seconds versus 41.42 seconds, at a cost of 67 MiB additional median peak memory.
