@@ -1,14 +1,14 @@
 {
   "repository": "SeanHogg/builderforce-inference",
   "crate": "crates/bfi-node",
-  "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
-  "run": 52910822580,
-  "version": "2026.12.34",
+  "commit": "a094dd95068a523ef76f4e4de5bd066efb5dc4ae",
+  "run": 52912751861,
+  "version": "2026.12.35",
   "interface": 4,
   "build": "node crates/bfi-node/build.mjs [--target <rust triple>]",
   "files": {
     "index.js": "2da4f7271be7d5c4fedcdecb2f7822db685581095a0034ddd05e0ccc157512e7",
-    "index.d.ts": "ec64d1665f4d536ee683222be4e16fa7b88f8fda6ef6bc86f39cc3e06e5ea30f"
+    "index.d.ts": "c2846bea8040a59be70a298eec7be1fad7d1e4e928b5e3958980a35822ec8e50"
   },
   "notices": {
     "LICENSE": "15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8",
@@ -19,24 +19,24 @@
   },
   "platforms": {
     "darwin-arm64": {
-      "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
-      "run": 52910822580,
-      "sha256": "5efcb28cd2bcf17c618da5195b2303148cb5c8785a41177a747257634c56a15f"
+      "commit": "a094dd95068a523ef76f4e4de5bd066efb5dc4ae",
+      "run": 52912751861,
+      "sha256": "117c95f6c0ef1ffed91ca8e5706df5451d1ca3b7f343e37e10f328bb18b6ac79"
     },
     "darwin-x64": {
-      "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
-      "run": 52910822580,
-      "sha256": "1b1d6f88159f92a2e782b1a96d2a0106904f944a9829b052a00116fad652153c"
+      "commit": "a094dd95068a523ef76f4e4de5bd066efb5dc4ae",
+      "run": 52912751861,
+      "sha256": "92acfca940b22b8ee8397d1e3683dd58468960907c27d91180750d88fc2efb20"
     },
     "linux-x64": {
-      "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
-      "run": 52910822580,
-      "sha256": "36b41e9398f553282ceb8f6425432c56523f8e180073514c7bc157965b6e1d50"
+      "commit": "a094dd95068a523ef76f4e4de5bd066efb5dc4ae",
+      "run": 52912751861,
+      "sha256": "34b73cd01a22b0908310f648a7e84273360a5f80d02814ae01186a3e07d04ae5"
     },
     "win32-x64": {
-      "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
-      "run": 52910822580,
-      "sha256": "0915951011981543346ee1e76e01650fa9ea2fbf633e73782019c7f2f7b7e49c"
+      "commit": "a094dd95068a523ef76f4e4de5bd066efb5dc4ae",
+      "run": 52912751861,
+      "sha256": "cd72ea5192ce9194e30fafec5f43f9c4f75795edf8c950a506980453e5313d90"
     }
   }
 }

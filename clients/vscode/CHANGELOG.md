@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.362]
+
+- BFI 2026.12.35 can load supported Mamba-1 GGUF files on the CPU. The model picker excludes unsupported adapters. A Mamba-1 model needs room for its fixed working state even for a short conversation.
+
 ## [2026.11.361]
 
 - Updated the bundled local engine to BFI 2026.12.34. When a mixture-of-experts model fits in memory, it now reads long prompts much faster: with Qwen3 30B-A3B, the first token of a prompt of about 1,285 tokens came after 44.5 seconds instead of 203 on a PC with a Ryzen 7 7735HS.

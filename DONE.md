@@ -1,3 +1,7 @@
+## 2026-12-31  ✅ RESOLVED Stream Mamba-1 on CPU and package training notices (INF-G031 implementation milestone)
+
+The [full-size DeepSeek V2 Lite Chat run](docs/roadmap/07-LOCAL-AI-RUNTIME.md#full-size-mixture-of-experts-models) returned matching answers with resident and paged experts in the CLI. Extension 2026.11.362 bundles BFI 2026.12.35. The release candidate at 4e4afb2 produced matching Mamba-1 completions in [Node, Chrome and native inference](https://github.com/SeanHogg/builderforce-inference/actions/runs/52898105575). The picker excludes Mamba adapters and older engines without support. The standalone training module now carries the memory engine attribution and licence. [WebContainer training](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52896596199) passed in Chromium and Synapse.
+
 ## 2026-12-31  ✅ RESOLVED Long prompts with a mixture-of-experts model that fits in memory (OWN-G059)
 
 `BfiEngine` computed such a prompt 4 tokens at a time; BFI 2026.12.34 uses passes of up to 512 tokens, and extension 2026.11.361 carries it. Qwen3 30B-A3B, about 1,285 tokens, Ryzen 7 7735HS: 44.5 s until the first token instead of 203 s, with the same answer. A prompt of 148 tokens: 6.1 s instead of 17.3 s. The new long-prompt time was the same in two runs; the others are one run each. Longer passes take only memory that the load left free, and Stop ends one inside a layer. Draft models, loads with a LoRA adapter and the browser keep passes of 4.
