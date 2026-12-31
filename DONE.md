@@ -1,3 +1,7 @@
+## 2026-12-30  ✅ RESOLVED Prompt reuse and scoped CPU memory packages (INF-G031, P0 and native P1)
+
+The app pins [Memory and MCP 2026.10.118 with Engine 2026.10.70](https://github.com/SeanHogg/builderforce-memory/actions/runs/52893729454). The CPU session accepts a caller-provided Mamba-1 checkpoint and matching tokenizer. Each completion discards its working state. No trained weights ship with this update. The [runtime measurements](docs/roadmap/07-LOCAL-AI-RUNTIME.md#prompt-latency-and-working-memory) cover initial prompts, follow-ups and both model control passes.
+
 ## 2026-12-30  ✅ RESOLVED One agent list in the composer menu, on every surface (AE-G122)
 
 The `/` menu's Agents tab named the same installed agents under Coordinator, Roles and Installed agents. It now has one row per agent: who leads, who helps in Auto Flow, or who executes and reviews in Manual. The model list opens under BuilderForce, and agents that are not installed fold into one line. VS Code, the desktop app, the web Brain panel, Canvas and Studio, guests and the Chrome side panel all use the same brain-ui component. Design: `.builderforce/design/agents-auto-flow.html`.

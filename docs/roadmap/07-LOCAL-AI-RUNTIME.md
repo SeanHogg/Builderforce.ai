@@ -7,9 +7,13 @@ Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [
 
 ## Prompt latency and working memory
 
-Track [INF-G031](../../ROADMAP.md). Compare initial prompts, exact replays and follow-ups separately. Record the model file hash, engine revision, CPU and threads, load time, prompt and decode rates, time to first visible text, peak memory, reused tokens and answer quality. Require identical output bits across prompt splits. Keep the same prompts and checkpoints for both passes.
+[INF-G031](../../ROADMAP.md) tracks the rollout. The editor, browser and shared agent limit recalled material to 1,200 estimated tokens including formatting. They keep whole cited memories and can skip an oversized result to fit a later one.
 
-A Qwen3.5 run exercises the hybrid decoder. Validate the Mamba-1 decoder independently against a reference implementation. Incremental working memory must isolate project, stream and model revision, reset cleanly and preserve access to original evidence. Keep the existing model selection until measurements support a change.
+- On a Xeon 6975P-C with two threads, [Qwen3 0.6B Q4_K_M](https://github.com/SeanHogg/builderforce-inference/actions/runs/52829191182) time to first text for 2,050 tokens fell from 22.12 to 10.10 seconds. Prompt throughput rose from 92.68 to 202.96 tokens/s. Decode moved from 23.33 to 23.01 tokens/s. Peak memory ranges overlapped.
+- On a Xeon Platinum 8573C with two threads, [Qwen3.5 0.8B Q8](https://github.com/SeanHogg/builderforce-inference/actions/runs/52823012397) reused 1,984 of 2,042 follow-up tokens with a 1 GiB prefix budget. First text took 1.28 seconds versus 41.42 seconds, at a cost of 67 MiB additional median peak memory.
+- [Before](https://github.com/SeanHogg/builderforce-inference/actions/runs/52818115045) and [after](https://github.com/SeanHogg/builderforce-inference/actions/runs/52822343856) native Mamba-1 support, Qwen3.5 met two of three strict checks and SmolLM2 met none. The Mamba-130M F16 control matched all 96 greedy tokens from llama.cpp on x64. [Protocol and ranges](https://github.com/SeanHogg/builderforce-inference/blob/830913d/docs/design/prompt-state.md).
+
+[Incremental CPU generation](https://github.com/SeanHogg/builderforce-memory/blob/1aa7f62/packages/memory/README.md#incremental-cpu-completions) requires a verified checkpoint, tokenizer and project scope. The session discards state after each completion. This leaves project evidence and the default model selection unchanged.
 
 ## Routing tiers
 
