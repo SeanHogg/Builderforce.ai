@@ -262,6 +262,7 @@
     "lib/live/LiveSessionContext.tsx",
     "lib/localFirst/followDeviceRead.ts",
     "lib/localFirst/localWorkRoute.ts",
+    "lib/localFirst/studioBoot.ts",
     "lib/localFirst/useWebInferenceMode.ts",
     "lib/localFirst/webInferenceMode.ts",
     "lib/localFirst/webRequestAccount.ts",

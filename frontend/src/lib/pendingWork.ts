@@ -127,7 +127,7 @@ export function bindLocalBoard(boardId: string): Promise<ClaimedDraft | null> {
     }
     if (outcome.status !== 'bound') return null;
     // Here and nowhere else: this bind is the proof that the board was nobody's and is this person's now.
-    if (user) adoptRename(user, { id: destination.tenantId }, boardId);
+    if (user && destination.tenantId) adoptRename(user, { id: destination.tenantId }, boardId);
     for (const listener of boundListeners) listener(boardId);
     invalidateRecentCanvases();
     runtime.driver.trigger();

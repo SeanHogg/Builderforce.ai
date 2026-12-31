@@ -29,7 +29,8 @@ vi.mock('@/lib/ProjectScopeContext', () => ({ useOptionalProjectScope: () => nul
 vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { update: vi.fn() } }));
 vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => world.stage }));
 vi.mock('@/components/canvas/CanvasSyncBadge', () => ({ CanvasSyncBadge: () => null }));
-vi.mock('@/lib/localFirst/studioRuntime', () => ({
+vi.mock('@/lib/localFirst/studioBoot', () => ({
+  studioBootStarted: () => true,
   whenStudioRuntimeBooted: async () => ({
     store: { subscribe: (listener: () => void) => { world.listeners.add(listener); return () => { world.listeners.delete(listener); }; } },
   }),

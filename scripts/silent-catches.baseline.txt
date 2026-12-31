@@ -866,7 +866,7 @@
 ["guard","literal-promise-catch","frontend/src/lib/embeddedApps.ts",240]
 ["guard","literal-promise-catch","frontend/src/lib/embeddedApps.ts",241]
 ["guard","literal-promise-catch","frontend/src/lib/embeddedApps.ts",242]
-["guard","literal-promise-catch","frontend/src/lib/localFirst/studioRuntime.ts",122]
+["guard","literal-promise-catch","frontend/src/lib/localFirst/studioRuntime.ts",115]
 ["guard","literal-promise-catch","frontend/src/lib/mediaCapture.ts",217]
 ["guard","literal-promise-catch","frontend/src/lib/model-provider.ts",186]
 ["guard","literal-promise-catch","frontend/src/lib/model-provider.ts",187]

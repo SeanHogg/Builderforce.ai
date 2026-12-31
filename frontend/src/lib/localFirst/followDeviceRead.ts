@@ -10,18 +10,19 @@
  * has been quiet for `QUIET_MS`, or after `MAX_WAIT_MS` when it does not go quiet; a hidden tab reads on
  * return; and a read never overlaps the one before it.
  *
- * The runtime is reached on use, so the board library stays out of the first paint. It is waited for, not
- * booted here: a first read that failed before booting one is followed from when something does.
+ * The runtime is waited for (`studioBoot`), neither loaded nor booted here: the read is what boots it. A read
+ * that booted none did not reach the board library, so it is tried again.
  */
 import { reportStudioFailure } from '@/lib/pendingWork';
 import { isDocumentHidden } from '@/lib/polling/pollPolicy';
 import { retryWhenReachable } from '@/lib/retryWhenReachable';
+import { studioBootStarted, whenStudioRuntimeBooted } from './studioBoot';
 import type { StudioRuntime } from './studioRuntime';
 
 /** A list may lag its board: longer than the 150 ms the open board's own readers wait, and than the 300 ms autosave. */
 export const QUIET_MS = 500;
 export const MAX_WAIT_MS = 3_000;
-/** How often a runtime that could not be loaded is asked for again, each time once the origin answers. */
+/** How often a list whose runtime did not come up is read again, each time once the origin answers. */
 const MAX_RETRIES = 3;
 
 export interface FollowedRead {
@@ -74,11 +75,12 @@ export function followDeviceRead(read: () => Promise<void>): FollowedRead {
 
   const follow = (runtime: StudioRuntime): void => {
     known = runtime;
+    stopRetry?.();
     unsubscribe = runtime.store.subscribe(committed);
   };
   const attach = async (): Promise<void> => {
     if (stopped || unsubscribe) return;
-    const { whenStudioRuntimeBooted } = await import('./studioRuntime');
+    if (!studioBootStarted()) retryLater();
     const runtime = await whenStudioRuntimeBooted();
     if (stopped || unsubscribe || !runtime) return;
     follow(runtime);
@@ -87,14 +89,17 @@ export function followDeviceRead(read: () => Promise<void>): FollowedRead {
   };
 
   // The browser may have been online all along (one chunk that failed), so its `online` event is not enough.
-  const notAttached = (error: unknown): void => {
-    failed(error);
+  function retryLater(): void {
     stopRetry?.();
     if (stopped || retries >= MAX_RETRIES) return;
     retries += 1;
     stopRetry = retryWhenReachable(readAndAttach);
+  }
+  const notAttached = (error: unknown): void => {
+    failed(error);
+    retryLater();
   };
-  // The library or the runtime may not have loaded: read again, which boots it, and follow.
+  // Read again, which boots the runtime when it can, and follow.
   function readAndAttach(): void { if (!unsubscribe) run().then(attach).catch(notAttached); }
 
   const onVisible = (): void => { if (missed) reread(); };

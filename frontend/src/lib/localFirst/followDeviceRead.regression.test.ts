@@ -10,12 +10,13 @@ type Runtime = { store: { subscribe: (listener: () => void) => () => void } } | 
 const world = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
   boot: vi.fn<() => Promise<unknown>>(),
+  started: true,
   report: vi.fn(async () => undefined),
   /** The retries waiting for the origin to answer. */
   waiting: new Set<() => void>(),
 }));
 
-vi.mock('./studioRuntime', () => ({ whenStudioRuntimeBooted: world.boot }));
+vi.mock('./studioBoot', () => ({ whenStudioRuntimeBooted: world.boot, studioBootStarted: () => world.started }));
 vi.mock('@/lib/pendingWork', () => ({ reportStudioFailure: world.report }));
 vi.mock('@/lib/retryWhenReachable', () => ({ retryWhenReachable: (retry: () => void) => { world.waiting.add(retry); return () => { world.waiting.delete(retry); }; } }));
 
@@ -40,6 +41,7 @@ async function followed() {
 beforeEach(() => {
   world.listeners.clear();
   world.waiting.clear();
+  world.started = true;
   world.report.mockClear();
   world.boot.mockReset().mockResolvedValue(runtime);
 });
@@ -147,6 +149,22 @@ it('regression: a runtime that failed to load while the browser stayed online is
   stops.push(followDeviceRead(read).stop);
   await vi.waitFor(() => expect(world.waiting.size).toBe(1));
   originAnswers();
+  await vi.waitFor(() => expect(world.listeners.size).toBe(1));
+  expect(world.waiting.size).toBe(0);
+});
+
+it('regression: a read that booted no runtime is tried again while online, until one boots', async () => {
+  let boot: (value: Runtime) => void = () => undefined;
+  world.started = false;
+  world.boot.mockReturnValue(new Promise((resolve) => { boot = resolve; }));
+  const { followDeviceRead } = await newPage();
+  const read = vi.fn(async () => undefined);
+  stops.push(followDeviceRead(read).stop);
+  await vi.waitFor(() => expect(world.waiting.size).toBe(1));
+  originAnswers();
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+
+  boot(runtime);
   await vi.waitFor(() => expect(world.listeners.size).toBe(1));
   expect(world.waiting.size).toBe(0);
 });
