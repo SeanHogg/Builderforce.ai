@@ -22,7 +22,7 @@
  * Run: `pnpm exec playwright test tests/canvas-offline-acceptance.spec.ts` with BF_BASE_URL set.
  */
 
-import { chooseLocalModels, prepareCanvasPage, renameAndSync, renameBoard } from '../src/canvasNavigation';
+import { chooseModels, prepareCanvasPage, renameAndSync, renameBoard } from '../src/canvasNavigation';
 import { BOARD_PATH, createBoard, OFFLINE_TEST_TIMEOUT, PAGE_LOAD, requireSignedIn, visitOnline } from '../src/canvasOffline';
 import { changesWaiting, DRAIN_TIMEOUT, expectDrained, heldBoardIds, orRequestFailed, requireSyncRole, workspaceFetch } from '../src/canvasSyncChecks';
 import { randomUUID } from 'node:crypto';
@@ -39,10 +39,11 @@ const SEEDED_RECENT_BOARDS = 20;
 /** The prompt a board is started from, which is also its first title. */
 const STARTED_BOARD = 'An offline acceptance board';
 
-async function startCanvasBoard(page: Page): Promise<string> {
+/** `Local only` turns this device's sync off, by its promise: a board that is to reach the account is started in `Hybrid`. */
+async function startCanvasBoard(page: Page, mode: Parameters<typeof chooseModels>[1] = 'Local only'): Promise<string> {
   await page.getByRole('textbox', { name: 'Describe what to build' }).fill(STARTED_BOARD);
   await page.getByRole('button', { name: 'Build it', exact: true }).click();
-  await chooseLocalModels(page);
+  await chooseModels(page, mode);
   const boardId = await openedBoard(page);
   // The address comes first and the board is written behind it: on screen, it is on the device too, and the page may be left.
   await expectTitle(page, STARTED_BOARD);
@@ -270,7 +271,7 @@ test.describe('Canvas offline and outage acceptance', () => {
 
     // From the library's own prompt: `/create/new` is kept for offline use only once a board has been opened online.
     await context.setOffline(true);
-    const boardId = await startCanvasBoard(page);
+    const boardId = await startCanvasBoard(page, 'Hybrid');
     await openAndRename(page, boardId, 'Guest board bound at sign-in');
     await page.reload();
     await expectTitle(page, 'Guest board bound at sign-in');
