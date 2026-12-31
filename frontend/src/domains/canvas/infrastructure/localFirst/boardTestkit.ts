@@ -10,7 +10,7 @@
  * board that counts every accepted write. It is not the server; the real importers are `api/`'s.
  */
 
-import { createIndexedDbLocalFirstStore, type IndexedDbLocalFirstStore } from '@builderforce/local-first/indexed-db';
+import { createIndexedDbLocalFirstStore, type IndexedDbLocalFirstStore, type LeaseLockManager } from '@builderforce/local-first/indexed-db';
 import type { EntityDestination, HttpSyncFetch, JournalEvent, LocalRecord, SyncPullInput, SyncTransport } from '@builderforce/local-first';
 import type { CanvasBoard } from '../../domain/canvasBoard';
 import type { CanvasObject } from '../../domain/canvasObject';
@@ -52,6 +52,19 @@ export const testContext = (store: IndexedDbLocalFirstStore, deviceId = 'device-
 export function openTestBlobs(indexedDB: IDBFactory, dbName: string): BlobStore {
   // `crypto.subtle` is not in every test host; a hash only has to be stable here.
   return createBlobStore({ indexedDB, dbName, opfs: null, estimate: async () => undefined, hash: async (data) => `sha:${data.byteLength}` });
+}
+
+/** `navigator.locks` for the tabs of one browser (only `ifAvailable`): the names held now, and the request that takes one. */
+export function openTestLocks(): LeaseLockManager & { held: Set<string> } {
+  const held = new Set<string>();
+  return {
+    held,
+    request: async (name, _options, whileHeld) => {
+      const free = !held.has(name);
+      held.add(name);
+      return Promise.resolve(whileHeld(free ? { name } : null)).finally(() => { if (free) held.delete(name); });
+    },
+  };
 }
 
 export const sticky = (id: string, x: number, title = 'Note'): CanvasObject => ({

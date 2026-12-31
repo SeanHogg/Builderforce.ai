@@ -25089,6 +25089,7 @@
       "tone_info": "信息",
       "fileGeneric": "文件",
       "importReading": "正在读取文件…",
+      "importStalled": "此文件未读取完成，请重新添加。",
       "fileType": "类型",
       "fileSize": "大小",
       "filePreviewAlt": "{name} 的预览",

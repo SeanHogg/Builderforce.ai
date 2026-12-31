@@ -3,6 +3,7 @@ import type { CreationNodeData } from '../types';
 import styles from '../styles/bodies.module.css';
 import { creativePreviewImageUrl } from '@/lib/creationDeliverables';
 import { formatBytes } from '@builderforce/format-bytes';
+import { useImportStalled } from '../importActivity';
 import type { CreationBodyProps } from './types';
 import { textValue } from './shared';
 
@@ -17,28 +18,32 @@ import { textValue } from './shared';
  * {@link FileBody} because every import begins life as a `file` object and
  * becomes its real kind in place, so the stub and the thing it turns into are
  * one card that fills in rather than two that swap.
+ *
+ * A card whose import nobody is running any more says so instead of waiting for
+ * ever (`useImportStalled`): derived here, never written to the board.
  */
-function ImportPendingBody({ data }: { data: CreationNodeData }) {
+function ImportPendingBody({ id, data }: { id: string; data: CreationNodeData }) {
   const t = useTranslations('creationCanvas.node');
   const size = Number(data.fileSize);
+  const stalled = useImportStalled(id, data.importStartedAt);
   return <div className={styles.importPending} role="status" aria-live="polite">
-    <span className={styles.importSpinner} aria-hidden />
+    {!stalled && <span className={styles.importSpinner} aria-hidden />}
     <div>
-      <b>{t('importReading')}</b>
+      <b>{stalled ? t('importStalled') : t('importReading')}</b>
       <small>{textValue(data.fileName, data.title)}{Number.isFinite(size) && size > 0 ? ` · ${formatBytes(size)}` : ''}</small>
     </div>
     {/* Three lines of the page that is coming, so the wait reads as a document
         arriving rather than as a card that failed to render. */}
-    <div className={styles.importSkeleton} aria-hidden><i /><i /><i /></div>
+    {!stalled && <div className={styles.importSkeleton} aria-hidden><i /><i /><i /></div>}
   </div>;
 }
 
-export function FileBody({ data }: CreationBodyProps) {
+export function FileBody({ id, data }: CreationBodyProps) {
   const t = useTranslations('creationCanvas.node');
   const name = textValue(data.fileName, data.title);
   const mimeType = textValue(data.mimeType, t('fileGeneric'));
   const size = Number(data.fileSize);
-  if (data.importPending === true) return <ImportPendingBody data={data} />;
+  if (data.importPending === true) return <ImportPendingBody id={id} data={data} />;
   const preview = textValue(data.content, textValue(data.markdown));
   const image = creativePreviewImageUrl(data);
   return <div className={styles.fileBody}>

@@ -19,6 +19,7 @@ import { useCanvasObjectPlacement } from './useCanvasObjectPlacement';
 import { useCanvasConnectedSources } from './useCanvasConnectedSources';
 import { useCanvasTeammates } from './useCanvasTeammates';
 import { useCanvasFileIntake } from './useCanvasFileIntake';
+import { useInterruptedImports } from './useInterruptedImports';
 import { useCanvasTemplates } from './useCanvasTemplates';
 import { useCanvasBranching } from './useCanvasBranching';
 import { useCanvasProjectActions } from './useCanvasProjectActions';
@@ -118,6 +119,7 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   const connectedSources = useCanvasConnectedSources();
   const { seatTeammate } = useCanvasTeammates({ addAtCenter });
   const fileIntake = useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy: datasetImport.attachmentBytesStrategy, mediaSink, openBrainDock, seatTeammate });
+  useInterruptedImports({ boardLoaded, importCard: fileIntake.importCard });
   const templates = useCanvasTemplates();
   const branching = useCanvasBranching();
   const projectActions = useCanvasProjectActions();

@@ -145,7 +145,7 @@ export function datasetObjectData(
  * never extended.
  */
 export type AttachmentBytesReference = { sourceFileKey: string } | { sourceMediaUrl: string };
-export type AttachmentBytesStrategy = (file: File) => Promise<AttachmentBytesReference | null>;
+export type AttachmentBytesStrategy = (file: File, mediaId?: string) => Promise<AttachmentBytesReference | null>;
 
 /**
  * Where a dropped or pasted file's BYTES go: this device's blob store (`storeCanvasMedia`). `url` is
@@ -153,9 +153,9 @@ export type AttachmentBytesStrategy = (file: File) => Promise<AttachmentBytesRef
  * `media:<id>` itself, for a TEXT body that embeds the file (a figure in a document's markdown), which
  * keeps the reference and resolves it at render. The upload queue replaces both once the bytes are
  * uploaded. A port, so the application layer imports no infrastructure; it may throw (a storage cap),
- * and the caller tells the person. No byte of a file is ever written into a board as a data URL.
+ * and the caller tells the person. No byte of a file is ever written into a board as a data URL. `mediaId` names repeatable media.
  */
-export type CanvasMediaSink = (file: File, kind: CanvasVideoCaptureKind) => Promise<{ url: string; reference: string }>;
+export type CanvasMediaSink = (file: File, kind: CanvasVideoCaptureKind, mediaId?: string) => Promise<{ url: string; reference: string }>;
 
 /** A Word figure, held on this device through `sink`: the markdown carries its `media:<id>` reference. */
 const figureUploaderOver = (sink: CanvasMediaSink): DocxMediaUploader => async (file) => (await sink(file, 'import')).reference;

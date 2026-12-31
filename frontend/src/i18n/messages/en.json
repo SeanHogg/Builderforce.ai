@@ -25064,6 +25064,7 @@
       "tone_info": "Info",
       "fileGeneric": "File",
       "importReading": "Reading the file…",
+      "importStalled": "This file was not finished reading. Add it again.",
       "fileType": "Type",
       "fileSize": "Size",
       "filePreviewAlt": "Preview of {name}",

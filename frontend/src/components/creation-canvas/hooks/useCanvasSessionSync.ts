@@ -14,6 +14,7 @@ import { creationSessionsApi } from '@/lib/builderforceApi';
 import { BRAIN_RUN_HEARTBEAT_MS } from '@/lib/canvas/livePresence';
 import { createPresenceTracker } from '@/lib/canvas/presenceDelta';
 import { frameCanvasCards } from '../frameCanvasCards';
+import { importSaveKey } from '../importActivity';
 import { timelineToLocal } from '../localTimeline';
 import { journalableTimeline } from './journalableTimeline';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
@@ -83,18 +84,17 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
   }, [flowRef, initialFocusId, initialReading, initialSurface, loadingSession, nodes, openApp, requestReading, setSelectedId, setSurface]);
 
   /**
-   * AUTOSAVE. Debounced 300ms behind the edit that triggered it.
-   *
-   * One path, whoever the person is and whatever the network is doing: the board is committed to the
-   * store through the open `BoardSession` — a per-object diff and its journal events in ONE
-   * transaction — and the sync driver sends it when it can. A server that is down or a network that
-   * is gone is a held count in the sync indicator, never a failed save. What is left here is the
-   * SCHEDULING and the React state the result lands in; what a diff is, which writes are journaled
-   * and what a conflict is live in `boardSession` / `boardCommit`.
-   */
+   * AUTOSAVE. Debounced 300ms behind the edit that triggered it; a dropped file's card, and then its content, is saved at once
+   * (`importSaveKey`), because further edits keep resetting the debounce and a reload meanwhile would interrupt the import.
+   * One path, whoever the person is and whatever the network is doing: the board is committed to the store through the open
+   * `BoardSession` (a per-object diff and its journal events in ONE transaction) and the sync driver sends it when it can. A server that is
+   * down is a held count, never a failed save. Here is only the SCHEDULING and the React state; the rest is `boardSession` / `boardCommit`. */
+  const savedImportsRef = useRef('');
   useEffect(() => {
     if (!hydratedRef.current || !canEdit) return;
+    const imports = importSaveKey(nodes);
     const handle = window.setTimeout(() => {
+      savedImportsRef.current = imports;
       const signature = boardSignature({ nodes, edges });
       noteSaveState();
       const state: BoardState = { board: { nodes, edges }, timeline: timelineToLocal(timeline), viewport: viewportRef.current };
@@ -109,7 +109,7 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
           reportLocalFirstFailure('canvasAutosave', error);
           setNotice(t('noticeSaveFailed'));
         });
-    }, 300);
+    }, imports === savedImportsRef.current ? 300 : 0);
     return () => window.clearTimeout(handle);
   }, [ensureBoardSession, canEdit, edges, hydratedRef, lastSavedGraphRef, nodes, noteSaveState, setNotice, t, timeline, viewportRef]);
 

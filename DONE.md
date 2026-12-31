@@ -1,3 +1,15 @@
+## 2026-12-31  ✅ RESOLVED A file dropped on a board survives a reload while it is being read
+
+Reloading the page while a dropped file was being read, or just after, left its card at "Reading the file…" for good.
+
+- The device keeps the file until the finished card is saved. When the board is shown again, the card continues by itself, also offline. Leaving the board and coming back does the same.
+- Only one tab reads a given file, and a card is retried at most three times.
+- A finished card is saved at once.
+- A card that cannot continue on this device says that the file was not finished reading and asks for it again. That covers another person's file, a full device, a file too large to read, and a browser without Web Locks.
+- Reading a file again reuses the pictures already stored for it.
+
+The sign-in test of the QA suite starts its board in Hybrid, because "Local only" turns sync off by design. It passed in run [52916999378](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52916999378).
+
 ## 2026-12-31  ✅ RESOLVED Stream Mamba-1 on CPU and package training notices (INF-G031 implementation milestone)
 
 The [full-size DeepSeek V2 Lite Chat run](docs/roadmap/07-LOCAL-AI-RUNTIME.md#full-size-mixture-of-experts-models) returned matching answers with resident and paged experts in the CLI. Extension 2026.11.362 bundles BFI 2026.12.35. The release candidate at 4e4afb2 produced matching Mamba-1 completions in [Node, Chrome and native inference](https://github.com/SeanHogg/builderforce-inference/actions/runs/52898105575). The picker excludes Mamba adapters and older engines without support. The standalone training module now carries the memory engine attribution and licence. [WebContainer training](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52896596199) passed in Chromium and Synapse.

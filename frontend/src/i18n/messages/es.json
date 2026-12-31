@@ -25089,6 +25089,7 @@
       "tone_info": "Información",
       "fileGeneric": "Archivo",
       "importReading": "Leyendo el archivo…",
+      "importStalled": "Este archivo no se terminó de leer. Añádelo de nuevo.",
       "fileType": "Tipo",
       "fileSize": "Tamaño",
       "filePreviewAlt": "Vista previa de {name}",

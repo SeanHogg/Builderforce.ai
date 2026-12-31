@@ -80,6 +80,10 @@ export interface StoredBlob {
 export interface BlobPutOptions {
   /** The workspace the blob belongs to (a destination key): usage is counted per partition. */
   partition?: string;
+  /** Room that must be left on the device AFTER this blob: bytes that matter less than what is stored next. */
+  reserveBytes?: number;
+  /** The per-file cap of bytes that are never uploaded, in place of the workspace asset store's. Video keeps its own. */
+  fileBytes?: number;
 }
 
 export interface BlobStore {
@@ -87,6 +91,8 @@ export interface BlobStore {
   put(id: string, blob: Blob, options?: BlobPutOptions): Promise<StoredBlob>;
   get(id: string): Promise<Blob | undefined>;
   delete(id: string): Promise<void>;
+  /** The ids that start with `prefix`, from the key index alone: no other id is visited and no bytes are read. */
+  ids(prefix: string): Promise<string[]>;
   /**
    * Bytes held by a partition. Rows written before partitions existed have none and count against
    * every partition (conservative). With no partition: every byte held.
@@ -226,7 +232,9 @@ export function createBlobStore(options: BlobStoreOptions): BlobStore {
       const partition = putOptions?.partition ?? '';
       const mimeType = blob.type || 'application/octet-stream';
       const held = await row(id);
-      const refusal = admitBlob({ bytes: blob.size, mimeType }, (await usage(partition)) - (held && (held.partition === undefined || held.partition === partition) ? held.bytes : 0), await (options.estimate ?? browserEstimate)(), caps);
+      const estimate = await (options.estimate ?? browserEstimate)();
+      const room = estimate?.usage === undefined ? estimate : { ...estimate, usage: estimate.usage + (putOptions?.reserveBytes ?? 0) };
+      const refusal = admitBlob({ bytes: blob.size, mimeType }, (await usage(partition)) - (held && (held.partition === undefined || held.partition === partition) ? held.bytes : 0), room, { ...caps, fileBytes: putOptions?.fileBytes ?? caps.fileBytes });
       if (refusal) throw new BlobQuotaError(refusal);
       const data = await blob.arrayBuffer();
       const sha256 = await (options.hash ?? sha256Hex)(data);
@@ -250,6 +258,23 @@ export function createBlobStore(options: BlobStoreOptions): BlobStore {
       return handle ? handle.getFile() : undefined;
     },
     delete: remove,
+    async ids(prefix) {
+      const cursor = (await database()).transaction(BLOB_STORE, 'readonly').objectStore(BLOB_STORE).openKeyCursor();
+      const found: string[] = [];
+      return new Promise((resolve, reject) => {
+        cursor.onsuccess = () => {
+          const at = cursor.result;
+          const id = at ? String(at.key) : undefined;
+          if (!at || id === undefined) return resolve(found);
+          // Keys are ordered: jump to the first one that can match, and stop at the first that no longer does.
+          if (id < prefix) return at.continue(prefix);
+          if (!id.startsWith(prefix)) return resolve(found);
+          found.push(id);
+          at.continue();
+        };
+        cursor.onerror = () => reject(cursor.error ?? new Error('blob_store_cursor_failed'));
+      });
+    },
     usage,
     close() {
       const pending = opened;

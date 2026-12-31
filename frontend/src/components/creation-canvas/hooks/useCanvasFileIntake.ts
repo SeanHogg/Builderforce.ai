@@ -1,20 +1,19 @@
 /** Files and host captures arriving on the board — dropped, pasted, attached or captured. */
 import { useCallback, useEffect } from 'react';
-import { formatBytes } from '@builderforce/format-bytes';
 import { TEAMMATE_JOIN_EVENT, type TeammatePayload } from '@/lib/team/teammate';
 import { type CanvasHostCapture, canvasSurface } from '@/lib/canvasHost';
+import { holdImport } from '@/lib/canvasImportReceipt';
 import type { CreationNodeData, CreationObjectKind } from '../types';
-import { IMPORT_COLUMN_GAP, IMPORT_ROW_GAP, MAX_DROPPED_FILES, nextPaint } from '../canvasFileDrop';
+import { IMPORT_COLUMN_GAP, MAX_DROPPED_FILES, nextPaint } from '../canvasFileDrop';
 import { newNode } from '../canvasNodeHelpers';
 import { showAddedCanvasCards } from '../frameCanvasCards';
+import { clearPhaseWhenGivenUp, setImportPhase } from '../importActivity';
+import { useBoardClosedSignal } from './useBoardClosedSignal';
+import { useCanvasCardImport } from './useCanvasCardImport';
 import { useCanvasImportTranslation } from './useCanvasImportTranslation';
-import { type AttachmentBytesStrategy, type CanvasMediaSink, type ImportedCanvasObject, importCanvasFile } from '@/domains/canvas/application/ImportCanvasFile';
-import { toolErrorMessage } from '@/lib/toolErrorMessage';
+import type { AttachmentBytesStrategy, CanvasMediaSink } from '@/domains/canvas/application/ImportCanvasFile';
 import { trackActivity } from '@/lib/activity/tracker';
-import { useTranslations as useIntl } from 'next-intl';
-import { mediaRefusalKey } from '@/domains/canvas/infrastructure/localFirst/blobStore';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPromptSlice, useCanvasSelection } from '../canvasBoardSlices';
-import { useCanvasActionHistory } from '../canvasHistoryContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useCanvasHost } from '../canvasHostContext';
 
@@ -34,12 +33,11 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
   const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
-  const { journalRef } = useCanvasActionHistory();
   const { sessionId, canEdit } = useCanvasSessionFacts();
+  const closedSignal = useBoardClosedSignal(sessionId);
   // The "Translate to <locale>" offer for each imported document (PRD 42 · E2).
-  const mediaT = useIntl('canvasLibrary.media');
   const importTranslation = useCanvasImportTranslation(setNodes, placeAppendedRef);
-  const { offerFor: onImported } = importTranslation;
+  const importCard = useCanvasCardImport({ attachmentBytesStrategy, mediaSink, onImported: importTranslation.offerFor });
   // The keyboard half of §3.3. Only the board actually on the stage answers —
   // hidden cached boards hear the same event and must not quietly seat someone
   // on a canvas nobody is looking at.
@@ -90,11 +88,24 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
         fileName: file.name,
         fileSize: file.size,
         status: importLabel('statusImporting'),
+        // What an interrupted import needs to run again (the bytes are kept beside the card, `holdImport`) or to be told apart from a running one.
+        ...(file.type ? { mimeType: file.type } : {}),
         importPending: true,
+        importStartedAt: new Date().toISOString(),
       } as CreationNodeData;
+      setImportPhase(node.id, 'reading');
       return node;
     });
     setNodes((current) => [...current, ...placeAppendedRef.current(current, stubs)]);
+    // Started at once and awaited by nothing: neither the card nor the read waits for the bytes to be kept.
+    // Every file at once, not when its turn comes: closing the board gives up the ones not yet read as well.
+    const closed = closedSignal();
+    const holds = accepted.map((file, index) => {
+      const { id } = stubs[index]!;
+      const hold = holdImport(id, file, closed);
+      clearPhaseWhenGivenUp(id, hold.givenUp);
+      return hold;
+    });
     setSelectedId(stubs[0]!.id);
     setSelectedIds(stubs.map((node) => node.id));
     showAddedCanvasCards(flowRef, stubs.map((node) => node.id));
@@ -105,69 +116,25 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
     const objectKinds: string[] = [];
     let suggestion = '';
     for (const [index, file] of accepted.entries()) {
-      const stub = stubs[index]!;
-      // Dropping four files and getting four cards is the moment a person stops
-      // being able to explain what happened — so the journal records each one,
-      // with the kind it BECAME. "guide.htm → attachment" is the single line that
-      // explains why the agent could not read it.
-      const importDone = journalRef.current.begin('user', 'file.import', `${file.name} · ${formatBytes(file.size)}`);
-      const mediaWarnings = new Set<string>();
-      const noteMediaFailure = (error: unknown): never => {
-        const refusal = mediaRefusalKey(error);
-        mediaWarnings.add(refusal ? mediaT(refusal) : importLabel('failed', { name: file.name }));
-        throw error;
-      };
-      try {
-        const imported = await importCanvasFile(file, importLabel,
-          (attachment) => attachmentBytesStrategy(attachment).catch(noteMediaFailure),
-          { mediaSink: (media, kind) => mediaSink(media, kind).catch(noteMediaFailure) });
-        const [first, ...rest] = imported.objects;
-        if (!first) throw new Error('The file produced no object');
-        importDone({ ok: true, detail: `→ ${imported.objects.map((object) => object.kind).join(', ')}` });
-        // The stub BECOMES the artifact — same id, same position — so the card a
-        // person is already looking at fills in rather than being replaced by a
-        // second one somewhere else on the board.
-        const resolved = newNode(first.kind, stub.position);
-        // A workbook yields one object per sheet; the extras stack under the
-        // card that stood in for the file.
-        const extras = rest.map((object, offset) => {
-          const node = newNode(object.kind, { x: stub.position.x, y: stub.position.y + (offset + 1) * IMPORT_ROW_GAP });
-          node.data = { ...node.data, ...object.data } as CreationNodeData;
-          return node;
-        });
-        setNodes((current) => [
-          ...current.map((node) => node.id === stub.id
-            ? { ...node, data: { ...resolved.data, ...first.data, importPending: false } as CreationNodeData }
-            : node),
-          ...extras,
-        ]);
-        void onImported(stub.id, first);
-        objectKinds.push(first.kind, ...rest.map((object) => object.kind));
-        notices.push(imported.notice);
-        notices.push(...mediaWarnings);
-        if (!suggestion) suggestion = imported.suggestedPrompt;
-      } catch (error) {
-        importDone({ ok: false, detail: `unreadable — ${toolErrorMessage(error, 'import failed')}` });
-        setNodes((current) => current.map((node) => node.id === stub.id
-          ? { ...node, data: { ...node.data, status: importLabel('statusUnreadable'), importPending: false } as CreationNodeData }
-          : node));
-        // A storage refusal says WHY (too large for the workspace, or this device is full); anything else is the generic failure.
-        const refusal = mediaRefusalKey(error);
-        notices.push(refusal ? mediaT(refusal) : importLabel('failed', { name: file.name }));
-      }
-      // Each file's result paints before the next one takes the thread back.
-      await nextPaint();
+      const hold = holds[index]!;
+      const imported = await importCard(file, stubs[index]!, hold.givenUp);
+      hold.ended();
+      objectKinds.push(...imported.objectKinds);
+      notices.push(...imported.notices);
+      if (!suggestion) suggestion = imported.suggestedPrompt;
     }
+    // Nothing was imported here and nobody is left to tell: the board does both when it is next opened.
+    if (!objectKinds.length && holds.every((hold) => hold.givenUp.aborted)) return;
     if (files.length > MAX_DROPPED_FILES) notices.push(importLabel('tooManyFiles', { limit: MAX_DROPPED_FILES }));
     setNotice(notices.join(' · '));
     // Never overwrite something the person is part-way through typing.
     if (suggestion) setPrompt((current) => current.trim() ? current : suggestion);
     trackActivity('creation_object_added', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds, source } });
-  }, [attachmentBytesStrategy, canEdit, flowRef, importLabel, journalRef, mediaSink, mediaT, onImported, openBrainDock, placeAppendedRef, sessionId, setNodes, setNotice, setPrompt, setSelectedId, setSelectedIds, t]);
+  }, [canEdit, closedSignal, flowRef, importCard, importLabel, openBrainDock, placeAppendedRef, sessionId, setNodes, setNotice, setPrompt, setSelectedId, setSelectedIds, t]);
 
   const attachCanvasArtifact = useCallback(
     (file: File) => addFilesToCanvas([file], undefined, 'composer_attachment'),
     [addFilesToCanvas],
   );
-  return { addFilesToCanvas, attachCanvasArtifact, addHostCapture, importTranslation };
+  return { addFilesToCanvas, attachCanvasArtifact, addHostCapture, importCard, importTranslation };
 }

@@ -10,8 +10,8 @@ import { mediaUrl } from '@/domains/canvas/infrastructure/localFirst/boardRecord
  * signed-in people alike. The upload queue sends the bytes on once there is an account and a network.
  */
 export function boardMediaSink(boardId: string): CanvasMediaSink {
-  return async (file, kind) => {
-    const source = await storeCanvasMedia(file, kind, boardId);
+  return async (file, kind, mediaId) => {
+    const source = await storeCanvasMedia(file, kind, boardId, mediaId);
     return { url: source.url, reference: mediaUrl(source.id) };
   };
 }

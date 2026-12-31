@@ -25089,6 +25089,7 @@
       "tone_info": "Information",
       "fileGeneric": "Fichier",
       "importReading": "Lecture du fichier…",
+      "importStalled": "La lecture de ce fichier n’est pas allée jusqu’au bout. Ajoutez-le à nouveau.",
       "fileType": "Type",
       "fileSize": "Taille",
       "filePreviewAlt": "Aperçu de {name}",

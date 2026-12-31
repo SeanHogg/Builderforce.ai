@@ -51,15 +51,16 @@ function probe(url: string, kind: CanvasVideoSourceKind): Promise<{ durationSeco
  * device (a storage cap, no storage), which the caller reports, never an inline fallback.
  *
  * The returned `url` is what the page renders (an object URL over the stored bytes); the board commit
- * writes it as `media:<id>` (`boardMediaUrls`). The board is the one on screen, or `boardId`.
+ * writes it as `media:<id>` (`boardMediaUrls`). The board is the one on screen, or `boardId`. `mediaId` is
+ * for bytes that may be stored again (a file import that resumes): the media it names is reused.
  */
-export async function storeCanvasMedia(file: File, captureKind: CanvasVideoCaptureKind, boardId?: string): Promise<CanvasVideoSource> {
+export async function storeCanvasMedia(file: File, captureKind: CanvasVideoCaptureKind, boardId?: string, mediaId?: string): Promise<CanvasVideoSource> {
   const target = boardId ?? onScreenBoardId();
   if (!target) throw new Error('canvas_media_no_board');
   const runtime = await getStudioRuntime();
   if (!runtime) throw new Error(STUDIO_STORAGE_UNAVAILABLE);
   const kind = sourceKind(file);
-  const attached = await attachBoardMedia(runtime.ctx, runtime.blobs, { boardId: target, file, name: file.name });
+  const attached = await attachBoardMedia(runtime.ctx, runtime.blobs, { boardId: target, file, name: file.name, ...(mediaId ? { mediaId } : {}) });
   const url = registerMediaBlob(attached.mediaId, file);
   const metadata = await probe(url, kind);
   runtime.driver.trigger();
