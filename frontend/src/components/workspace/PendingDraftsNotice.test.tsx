@@ -106,6 +106,17 @@ describe('local draft actions on /create', () => {
     expect(removeLocalCreationSession).toHaveBeenCalledWith(draft.sessionId);
   });
 
+  it('regression: a rename this device cannot make keeps the editor open', async () => {
+    vi.mocked(updateLocalCreationSession).mockResolvedValueOnce({});
+    render(<PendingDraftsNotice />);
+    fireEvent.click(await screen.findByRole('button', { name: 'sessionManagement.rename' }));
+    const input = await screen.findByRole('textbox');
+    fireEvent.change(input, { target: { value: 'Renamed' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('sessionManagement.failed');
+    expect(input).toHaveValue('Renamed');
+  });
+
   it('distinguishes a failed read from an empty library', async () => {
     vi.mocked(listPendingDrafts).mockRejectedValueOnce(new Error('unavailable'));
     render(<PendingDraftsNotice />);

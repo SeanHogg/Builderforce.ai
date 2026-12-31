@@ -8308,8 +8308,8 @@ export const creationSessionsApi = {
   proofJourney: (id: string): Promise<ProofJourney> => request(`/api/creation-sessions/${encodeURIComponent(id)}/proof-journey`),
   recordOutcome: (id: string, body: { correlationId: string; action: string; phase: 'started' | 'succeeded' | 'failed' | 'validated' | 'reused'; actorType?: 'user' | 'agent' | 'brain' | 'system'; actorRef?: string; projectId?: number; metricKey?: string; metricValue?: number; unit?: string; artifactId?: string; durationMs?: number; costUsdMillicents?: number; metadata?: unknown }) =>
     request<{ recorded: boolean; duplicate: boolean; projectAttributed?: boolean }>(`/api/creation-sessions/${encodeURIComponent(id)}/outcomes`, { method: 'POST', body: JSON.stringify(body) }),
-  update: (id: string, body: { title?: string; description?: string | null; folderId?: string | null; status?: 'active' | 'archived'; mode?: string }) =>
-    request<CreationSessionSummary>(`/api/creation-sessions/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  update: (id: string, body: { title?: string; description?: string | null; folderId?: string | null; status?: 'active' | 'archived'; mode?: string }, init?: Pick<RequestInit, 'signal'>) =>
+    request<CreationSessionSummary>(`/api/creation-sessions/${encodeURIComponent(id)}`, { ...init, method: 'PATCH', body: JSON.stringify(body) }),
   /** Report the board's arc stage (`boardFrontier` of its objects): display-only, never versioned, editor or above. */
   setFrontier: (id: string, frontier: CanvasPhase) =>
     request<{ frontier: CanvasPhase }>(`/api/creation-sessions/${encodeURIComponent(id)}/frontier`, { method: 'PUT', body: JSON.stringify({ frontier }) }),

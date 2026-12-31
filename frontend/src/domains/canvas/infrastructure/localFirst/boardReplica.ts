@@ -4,7 +4,7 @@
  *
  * Reads: one board is its header plus the children that name it (`boardChildren.ts`).
  *
- * Writes from the server (`seedFromServer`, `ingestFromServer`) are not local edits. They land as
+ * Writes from the server (`seedFromServer`, `ingestFromServer`, `ingestServerTitle`) are not local edits. They land as
  * `imported` / `server-observed` records with a server mapping, WITHOUT a journal event — a journal
  * event would send the server its own data back. A record with an unsynced local edit is skipped, never
  * overwritten: one with a pending event, or one held back for its media (`heldBackRows.ts`), whose mapping
@@ -14,6 +14,8 @@
  */
 
 import {
+  destinationKey,
+  scanPendingOfRow,
   selectRecords,
   settleRefusedWrites,
   type EntityDestination,
@@ -47,6 +49,7 @@ import {
 } from './boardRecords';
 import type { RecordAuthor } from './boardAuthors';
 import { childRecordsOf } from './boardChildren';
+import { liveHeaderOf } from './boardHeader';
 import { heldBackRowsOf } from './heldBackRows';
 import { serverProvenance } from './boardWriter';
 import { sameServerValue } from './boardServerForm';
@@ -78,8 +81,8 @@ export interface BoardReplica {
 /** The board as the store holds it, or undefined when there is none (or it was deleted). */
 export async function readBoard(store: LocalFirstStore, boardId: string): Promise<BoardReplica | undefined> {
   return store.read(async (tx) => {
-    const header = await tx.get<BoardPayload>(CANVAS_BOARD, boardId);
-    if (!header || header.deletedAt) return undefined;
+    const header = await liveHeaderOf(tx, boardId);
+    if (!header) return undefined;
     const children = await childRecordsOf(tx, boardId);
     const graph = graphOf(children.objects, children.edges);
     const { board, rejected } = boardFromPersistedGraph(graph);
@@ -294,6 +297,30 @@ export async function ingestFromServer(
       }
     }
     return result;
+  });
+}
+
+/**
+ * A name the server has just accepted by request, written into this device's copy if it holds one under another
+ * name. `held` is the name that copy had when the request was made. While it still has it, the new name is written,
+ * whatever else of the header is unsent; another name given here since then is newer, and stays. With no copy at the
+ * time (undefined), any unsent change of the one that came since may be a name, and keeps it.
+ *
+ * The header's own server version is not known from the answer, so the board no longer counts as reconciled: the
+ * next reconcile reads it in once and takes that version, and the next local change is sent on top of it.
+ */
+export function ingestServerTitle(store: LocalFirstStore, boardId: string, title: string, destination: EntityDestination, held?: string): Promise<void> {
+  return store.transact(async (tx) => {
+    const header = await liveHeaderOf(tx, boardId);
+    if (!header || header.payload.title === title || destinationKey(header.destination) !== destinationKey(destination)) return;
+    if (held === undefined) {
+      const unsent: string[] = [];
+      await scanPendingOfRow(tx, boardId, (event) => { if (!event.deadLetter) unsent.push(event.eventId); }, destination);
+      if (unsent.length) return;
+    } else if (header.payload.title !== held && header.provenance?.source === 'local') return;
+    await settleRefusedWrites(tx, header);
+    const { serverRevision: _reconciled, ...kept } = header.payload;
+    await tx.put<BoardPayload>({ ...header, version: header.version + 1, baseVersion: header.version, updatedAt: new Date().toISOString(), payload: { ...kept, title }, provenance: serverProvenance() }, header.version);
   });
 }
 

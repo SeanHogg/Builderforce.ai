@@ -5,7 +5,7 @@ import { getOrSetClientCached, invalidateClientCache } from '@/infrastructure/ht
 import { clearGuestSession } from '@/domains/guest/infrastructure/guestSessionStore';
 import type { ChatMode } from '@/lib/brain';
 import type { LocalCreationSnapshot, ProjectTie } from '@/domains/canvas/domain/boardSnapshot';
-import type { LocalCreationEntry, writeLocalCreationSession as WriteContent } from '@/domains/canvas/infrastructure/localFirst/studioBoards';
+import type { AskServer, LocalCreationEntry, writeLocalCreationSession as WriteContent } from '@/domains/canvas/infrastructure/localFirst/studioBoards';
 import type { BoardObjectsRead } from '@/domains/canvas/infrastructure/localFirst/boardObjectsRead';
 
 export type { LocalCreationEntry };
@@ -279,14 +279,16 @@ function loadBoards() {
 }
 
 async function bindBoards() {
-  const [boards, runtime, checkpoints] = await Promise.all([
+  const [boards, runtime, checkpoints, { mayPushBoards }] = await Promise.all([
     import('@/domains/canvas/infrastructure/localFirst/studioBoards'),
     import('@/lib/localFirst/studioRuntime'),
     import('@/lib/creationCheckpoints'),
+    import('@/lib/localFirst/syncPushRole'),
   ]);
   boards.bindStudioBoardPorts({
     runtime: runtime.getStudioRuntime,
     destination: studioDestination,
+    mayPushBoards,
     afterRemove: checkpoints.clearLocalCheckpoints,
   });
   return boards;
@@ -380,6 +382,7 @@ export const writeLocalCreationSession = async (boardId: string, snapshot: Param
   await (await ready()).writeLocalCreationSession(boardId, snapshot);
   retryUnwritten();
 };
-export const updateLocalCreationSession = async (boardId: string, patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner' }): Promise<void> => (await ready()).updateLocalCreationSession(boardId, patch);
+export const updateLocalCreationSession = async (boardId: string, patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: CreationSessionSummary['role'] }): Promise<AskServer | undefined> => (await ready()).updateLocalCreationSession(boardId, patch);
+export const recordServerTitle = async (boardId: string, title: string, held?: string): Promise<void> => (await ready()).recordServerTitle(boardId, title, held);
 export const removeLocalCreationSession = async (boardId: string): Promise<void> => (await ready()).removeLocalCreationSession(boardId);
 export const mergeLocalCreationSessions = async (target: string, sources: string[]): Promise<LocalCreationSnapshot | null> => (await ready()).mergeLocalCreationSessions(target, sources);

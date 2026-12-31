@@ -28,6 +28,11 @@ export function useLocalDraftActions(drafts: readonly LocalCreationEntry[], onCh
     }
   }, [onChanged, failure]);
 
+  /** These boards are this device's alone: a change it answers it cannot make (the board is gone, or is no longer its own) has failed. */
+  const change = useCallback((sessionId: string, patch: { title: string } | { folder: string | null }) => edit((async () => {
+    if (await updateLocalCreationSession(sessionId, patch)) throw new Error('This device cannot change the board: it no longer holds it as its own');
+  })()), [edit]);
+
   // The folders these drafts already sit in — the move picker offers the list rather than a blank box.
   const folderNames = useMemo(
     () => [...new Set(drafts.map((draft) => draft.folder).filter((folder): folder is string => !!folder))].sort((a, b) => a.localeCompare(b)),
@@ -44,12 +49,12 @@ export function useLocalDraftActions(drafts: readonly LocalCreationEntry[], onCh
         session={draft}
         folders={folderNames}
         mergeCandidates={sessions.filter((candidate) => candidate.id !== sessionId)}
-        onRename={(title) => edit(updateLocalCreationSession(sessionId, { title }))}
-        onMove={(folder) => edit(updateLocalCreationSession(sessionId, { folder }))}
+        onRename={(title) => change(sessionId, { title })}
+        onMove={(folder) => change(sessionId, { folder })}
         onMerge={(sourceId) => edit(mergeLocalCreationSessions(sessionId, [sourceId]))}
         onDelete={() => edit(removeLocalCreationSession(sessionId)).catch(() => { toast.error(failure); })}
         localOnly
       />
     );
-  }, [byId, sessions, edit, folderNames, toast, failure]);
+  }, [byId, sessions, edit, change, folderNames, toast, failure]);
 }

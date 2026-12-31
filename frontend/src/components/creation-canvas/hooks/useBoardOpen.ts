@@ -24,6 +24,7 @@ import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailur
 import { getStudioRuntime, studioDestination } from '@/lib/localFirst/studioRuntime';
 import { listBoardConflicts } from '@/domains/canvas/infrastructure/localFirst/boardConflicts';
 import { reconcileBoard } from '@/domains/canvas/infrastructure/localFirst/boardOpen';
+import { readBoardHeader, touchesHeader } from '@/domains/canvas/infrastructure/localFirst/boardHeader';
 import { readBoard } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
 import { isBoardAccepted } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { openBoardSession, setOnScreenBoard, onScreenBoardId, type BoardSession, type BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
@@ -107,7 +108,7 @@ export function useBoardOpen() {
   const applyServerDetailRef = useLatestRef(applyServerDetail);
 
   // Putting a reconcile's board on screen, and the gate that holds a refresh back while this tab is busy.
-  const { applyOutcome, boardReconciled, flushRevision, markReconciled, noteAccepted, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showIfIdle, showReplica } = useBoardReadIn({
+  const { applyOutcome, boardReconciled, flushRevision, markReconciled, noteAccepted, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showHeader, showIfIdle, showReplica } = useBoardReadIn({
     canEdit, commitRevision, currentGraphRef, lastSavedGraphRef, persistence, sessionId, boardSessionRef, pendingRevisionRef, applyServerDetailRef,
     setServerReady, setSessionRole, setTitle, setNodes, setEdges, setTimeline, setSessionMode_, setBranchParentId, setNotice, t,
   });
@@ -197,19 +198,30 @@ export function useBoardOpen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
+  // Read through a ref: the follow below must not start over, and drop a change it was about to read, when a permission resolves.
+  const showIfIdleRef = useLatestRef(showIfIdle);
   /**
    * Another TAB of this browser changed this board (or the upload queue rewrote a url): the store is
-   * the truth, so what is on screen follows it — but never over edits this tab has not written yet.
+   * the truth, so what is on screen follows it — but never over edits this tab has not written yet. The
+   * header (a rename from the rail, say) is one record and no edit of this screen: it is followed at once.
    */
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
     let cancelled = false;
     let timer: number | undefined;
+    /** The header was written since it was last read. */
+    let headerMoved = false;
     void getStudioRuntime().then((runtime) => {
       if (cancelled || !runtime) return;
-      unsubscribe = runtime.store.subscribe(() => {
+      unsubscribe = runtime.store.subscribe((change) => {
+        headerMoved ||= touchesHeader(change, sessionId);
         window.clearTimeout(timer);
         timer = window.setTimeout(() => {
+          if (headerMoved) {
+            headerMoved = false;
+            void readBoardHeader(runtime.store, sessionId).then((header) => { if (header && !cancelled) showHeader(header); })
+              .catch((error: unknown) => reportLocalFirstFailure('useBoardOpen.header', error));
+          }
           // The server accepting the board is what makes its server-only calls (presence, live room) worth making.
           const destination = studioDestination();
           if (persistence === 'server' && destination.kind === 'bound') {
@@ -226,13 +238,13 @@ export function useBoardOpen() {
             const board = await renderable(runtime, replica);
             // Idle is re-checked AFTER the awaits, with none between it and the replacement; refused ⇒ the
             // next store event (the edit's save / the push ack) re-runs this follow, since the store still differs.
-            showIfIdle(replica, board);
+            showIfIdleRef.current(replica, board);
           }).catch((error: unknown) => reportLocalFirstFailure('useCanvasSession.follow', error));
         }, 150);
       });
     });
     return () => { cancelled = true; window.clearTimeout(timer); unsubscribe?.(); };
-  }, [noteAccepted, persistence, refreshGate, renderable, screenIdleRef, sessionId, showIfIdle]);
+  }, [noteAccepted, persistence, refreshGate, renderable, screenIdleRef, sessionId, showHeader, showIfIdleRef]);
 
   /**
    * The board this tab has open but the device does not hold yet — a create that failed, a room joiner's

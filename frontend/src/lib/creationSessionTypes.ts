@@ -5,6 +5,11 @@
 
 import type { CanvasPhase } from './canvasPhases';
 
+export type CreationSessionRole = 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
+
+/** Whether a role on a board may change it: the server's `requireSession(c, 'editor')` rank check. */
+export const canEditSession = (role: CreationSessionRole): boolean => role === 'editor' || role === 'runner' || role === 'owner';
+
 export interface CreationSessionSummary {
   id: string;
   title: string;
@@ -20,7 +25,7 @@ export interface CreationSessionSummary {
   revision: number;
   lastActivityAt: string;
   createdAt: string;
-  role: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
+  role: CreationSessionRole;
   pinned?: boolean;
   unread?: boolean;
   collaboratorCount?: number;

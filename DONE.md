@@ -1,3 +1,12 @@
+## 2026-12-31  ✅ RESOLVED The live QA suite is green (REL-G034, REL-03)
+
+Run [52942898351](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52942898351) passed 73 tests with none failed. One test, on-device generation, is skipped by design. The first run on 2026-12-30 had 18 failures.
+
+One test passed on its retry because a rename had not reached the device's copy of the board:
+
+- Renaming a board, from the rail or the library, now changes the copy on the device first and syncs from there. The server is asked directly only when the device cannot send the name, for example for a board it does not hold. A refused name is put back and reported; one the server gave no answer about is tried again later.
+- The open board's header follows a rename at once, also while there are unsaved edits.
+
 ## 2026-12-31  ✅ RESOLVED A picture copied to another board gets its own file (REL-G048)
 
 - Saving a card, connection or message that names another board's picture gives the board its own copy, or the uploaded file when both boards are in one workspace. Saving again makes no second copy.
@@ -2319,6 +2328,32 @@ evidence:
   - The first full Node 24 run passed 852/854 files and 7,540/7,542 tests with zero teardown errors. Its two remaining fixtures, token renewal and visitor journey, subsequently passed all 24 focused assertions on Node 24.
   - Final local `npm test` on Node 24.22.3 exited 0 with 30/30 guards, 854/854 files and 7,542/7,542 tests passing. Vitest logged a worker shutdown warning for `evermindEngineGraph.test.ts` and reported no test or process errors.
   - Four release workflow matrix legs now run the full Vitest suite in shards. The four frontend specs implicated in release 46563049943 subsequently passed 37 tests locally in UTC after the calendar and fixture fixes. At 40e78ae2d all four frontend Vitest shards exited successfully, covering 854 files with 7,550 tests passed and 2 skipped. All 30 frontend guards passed. The combined job failed in its separate package tests. See [release run 46569867671](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46569867671).
+blocker: null
+```
+
+### REL-03 — Run `qa-e2e` in CI
+
+```yaml roadmap
+id: REL-03
+program: reliability-release
+priority: P0
+status: done
+arc: other
+source: PRD-45
+dependencies:
+  - REL-01
+objective: Run `qa-e2e` in CI.
+acceptance:
+  - Run the advisory qa-e2e workflow after a successful frontend deployment on main. Require a successful Playwright job and record pass and skip counts.
+  - When Playwright fails, retain its red job, summary warning and report artifact while allowing the completed release to stand. When no frontend deploy succeeds, skip Playwright.
+evidence:
+  - [QA run 45835093207](https://github.com/SeanHogg/Builderforce.ai/actions/runs/45835093207) exercised Playwright after deployment. The job recorded 3 passed, 27 failed and 1 skipped. GitHub reports workflow success because the job is advisory.
+  - [QA run 46422979993](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46422979993) skipped Playwright after the release skipped frontend deployment.
+  - The Studio spec type-checks and Playwright discovers 10 cases locally.
+  - [December 8 QA job](https://github.com/SeanHogg/Builderforce.ai/actions/runs/48014622548/job/147300634713) passed credential preflight and installation. Tenant selection returned HTTP 428 (required terms v2.2.0, accepted v2.1.0). The job failed before Playwright started, so no tests ran and no report was produced.
+  - [Retry job](https://github.com/SeanHogg/Builderforce.ai/actions/runs/48016107959/job/147305502769) again returned HTTP 428 during tenant selection, with accepted v2.1.0 and required v2.2.0. No Playwright tests ran. The job uses the identity configured by the repository secret BF_QA_EMAIL.
+  - [Manual workflow validation at afc3007c3](https://github.com/SeanHogg/Builderforce.ai/actions/runs/48018816076/job/147314520512) logged the authenticated account ID, failed the setup step on HTTP 428 and marked Playwright skipped. The overall manual run failed. Separately, all three deployed smoke routes passed locally with the authorized workspace account.
+  - Live runs [52939847112](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52939847112) (72 passed, 2 flaky, 1 skipped) and [52942898351](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52942898351) (73 passed, 1 flaky, 1 skipped) succeeded on 2026-12-31. The second tested one deployed version (4cdf64921) from start to end. The skipped test needs a prepared on-device model.
 blocker: null
 ```
 

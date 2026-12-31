@@ -6,8 +6,9 @@
 
 import type { LocalFirstChange, LocalFirstStore, LocalFirstTransaction, LocalRecord } from '@builderforce/local-first';
 import { boardFromPersistedGraph, type CanvasBoard } from '../../domain/canvasBoard';
-import { CANVAS_BOARD, CANVAS_OBJECT, type BoardPayload, type ObjectPayload } from './boardRecords';
+import { CANVAS_BOARD, CANVAS_OBJECT, type ObjectPayload } from './boardRecords';
 import { objectRecordsOf } from './boardChildren';
+import { liveHeaderOf } from './boardHeader';
 import { graphOf } from './boardReplica';
 
 /** What {@link readBoardObjects} found: each held board's objects, and each board whose read failed. */
@@ -18,9 +19,7 @@ export interface BoardObjectsRead {
 
 /** A board's live object records, or undefined when this device does not hold it (or deleted it). */
 async function liveObjectRecordsOf(tx: LocalFirstTransaction, boardId: string): Promise<LocalRecord<ObjectPayload>[] | undefined> {
-  const header = await tx.get<BoardPayload>(CANVAS_BOARD, boardId);
-  if (!header || header.deletedAt) return undefined;
-  return objectRecordsOf(tx, boardId);
+  return (await liveHeaderOf(tx, boardId)) && objectRecordsOf(tx, boardId);
 }
 
 /** The DECODE step: object records → the board's nodes. Pure, so it runs outside any transaction. */

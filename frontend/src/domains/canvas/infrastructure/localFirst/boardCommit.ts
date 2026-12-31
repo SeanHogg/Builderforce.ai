@@ -27,6 +27,7 @@ import type { BlobStore } from './blobStore';
 import { recordTabConflict } from './boardConflicts';
 import { withWriter, writtenByTab } from './boardWriter';
 import { childRecordsOf } from './boardChildren';
+import { liveHeaderOf } from './boardHeader';
 import { isSent } from './heldBackRows';
 import { mergeFields } from './boardFieldMerge';
 import {
@@ -86,8 +87,8 @@ export interface BoardCommitResult {
 const EMPTY_BOARD: CanvasBoard = { nodes: [], edges: [] };
 
 async function liveHeader(tx: LocalFirstTransaction, boardId: string): Promise<LocalRecord<BoardPayload>> {
-  const header = await tx.get<BoardPayload>(CANVAS_BOARD, boardId);
-  if (!header || header.deletedAt) throw new BoardCommitError('board_not_found', `No local board: ${boardId}`);
+  const header = await liveHeaderOf(tx, boardId);
+  if (!header) throw new BoardCommitError('board_not_found', `No local board: ${boardId}`);
   return header;
 }
 

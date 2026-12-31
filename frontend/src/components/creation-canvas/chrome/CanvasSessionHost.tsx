@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
 import type { CreationSessionSummary } from '@/lib/builderforceApi';
+import { canEditSession } from '@/lib/creationSessionTypes';
 import { NEW_CHAT_MODE, type ChatMode } from '@/lib/brain';
 import { canvasLensDefinition, canvasLensSessionPath, type CanvasLens } from '@/lib/canvasLens';
 import { useCanvasNoticeWriters, useCanvasPromptSlice } from '../canvasBoardSlices';
@@ -70,7 +71,7 @@ export function CanvasSessionHost({ sessionId, persistence, lens, children }: { 
   const [role, setRole] = useState<CreationSessionSummary['role']>('owner');
   const [accountGate, setAccountGate] = useState<AccountGate | null>(null);
   const { connectedAccountGate, requireAccount, openAccountGate, hasAccount, claimingDraft, setClaimingDraft } = useCanvasAccountGate({ sessionId, setAccountGate, t });
-  const canEdit = persistence === 'local' || role === 'editor' || role === 'runner' || role === 'owner';
+  const canEdit = persistence === 'local' || canEditSession(role);
   const canRun = persistence === 'local' || role === 'runner' || role === 'owner';
   const boardPath = canvasLensSessionPath(canvasLensDefinition(lens).id, sessionId);
   const facts = useMemo<CanvasSessionFacts>(() => ({ sessionId, persistence, role, canEdit, notify: setNotice, requireAccount, lens, boardPath }), [boardPath, canEdit, lens, persistence, requireAccount, role, sessionId, setNotice]);

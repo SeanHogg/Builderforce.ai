@@ -30,7 +30,10 @@ import type { AdoptOptions } from './boardMediaAdopt';
 import { createBoard, deleteBoard, updateBoardHeader, type BoardWriteContext } from './boardCommit';
 import { dehydrateBoardMedia } from './boardMediaUrls';
 import { openBoardSession, activeBoardSession } from './boardSession';
-import { listBoardsWithTies, readBoard, type BoardReplica } from './boardReplica';
+import { ingestServerTitle, listBoardsWithTies, readBoard, type BoardReplica } from './boardReplica';
+import { isBoardAccepted } from './boardSyncOutcome';
+import { canEditSession } from '@/lib/creationSessionTypes';
+import { readBoardHeader, type BoardHeader } from './boardHeader';
 import { readBoardObjects, type BoardObjectsRead } from './boardObjectsRead';
 import { mediaIdsIn, type BoardPayload } from './boardRecords';
 
@@ -56,6 +59,8 @@ export interface StudioBoardsRuntime {
 export interface StudioBoardPorts {
   runtime(): Promise<StudioBoardsRuntime | undefined>;
   destination(): EntityDestination;
+  /** Whether the person's workspace role sends boards at all; absent, it does. */
+  mayPushBoards?(): boolean;
   /** Called once a board is gone (the checkpoint sidecar is the caller's to sweep). */
   afterRemove?(boardId: string): void;
 }
@@ -219,15 +224,37 @@ export async function writeLocalCreationSession(boardId: string, snapshot: Pick<
   }
 }
 
-/** Rename, file or change the mode of a board — the header, which syncs. */
+/**
+ * Whether a new name for this board is the server's to take or refuse: the journal would not carry it there.
+ * Another workspace's copy is never sent to this one; a role that may not edit the board is refused only at the
+ * push, long after the name was shown as saved; and a workspace role that sends nothing leaves it here, unless the
+ * server never heard of the board: that one is this device's to name.
+ */
+async function serverTakesName(store: LocalFirstStore, header: BoardHeader): Promise<boolean> {
+  if (header.destination.kind !== 'bound') return false;
+  const { destination, mayPushBoards } = bound();
+  const mine = destination();
+  if (destinationKey(header.destination) !== destinationKey(mine)) return true;
+  if (header.payload.role && !canEditSession(header.payload.role)) return true;
+  return mayPushBoards?.() === false && isBoardAccepted(store, header.id, mine);
+}
+
+/** The change is the server's to make. `title`: the name this device's copy has now, when it has one. */
+export interface AskServer { title?: string }
+
+/**
+ * Rename, file or change the mode of a board — the header, which syncs. Answers `AskServer`, with nothing
+ * written, when the change is the server's to make: this device holds no such board (or has no storage), or
+ * the patch is a name its journal would not carry (`serverTakesName`).
+ */
 export async function updateLocalCreationSession(
   boardId: string,
   patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: BoardPayload['role'] },
-): Promise<void> {
+): Promise<AskServer | undefined> {
   const runtime = await bound().runtime();
-  const replica = runtime ? await readBoard(runtime.store, boardId) : undefined;
-  if (!runtime || !replica) return;
-  const current = replica.header.payload;
+  const header = runtime ? await readBoardHeader(runtime.store, boardId) : undefined;
+  if (!runtime || !header) return {};
+  if (patch.title !== undefined && await serverTakesName(runtime.store, header)) return { title: header.payload.title };
   // Merge only the edited fields inside the transaction. A concurrent role refresh
   // or mode change must never replay a title read before the person's rename.
   const changes: Partial<BoardPayload> = {};
@@ -235,8 +262,18 @@ export async function updateLocalCreationSession(
   if (title) changes.title = title;
   if (patch.folder !== undefined) changes.folder = patch.folder?.trim().slice(0, 120) || undefined;
   if (patch.mode) changes.mode = patch.mode;
-  if (patch.role && patch.role !== current.role) changes.role = patch.role;
+  if (patch.role && patch.role !== header.payload.role) changes.role = patch.role;
   if (Object.keys(changes).length) await updateBoardHeader(runtime.ctx, boardId, changes);
+  return undefined;
+}
+
+/**
+ * The server took this name by request: the device's copy, if there is one, has it too (one can arrive while the
+ * request is out). `held` is the name `AskServer` gave when the request was made.
+ */
+export async function recordServerTitle(boardId: string, title: string, held?: string): Promise<void> {
+  const runtime = await bound().runtime();
+  if (runtime) await ingestServerTitle(runtime.store, boardId, title, bound().destination(), held);
 }
 
 /**

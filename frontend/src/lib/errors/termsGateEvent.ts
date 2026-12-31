@@ -32,14 +32,19 @@ const TERMS_GATE_STATUS = 428;
  */
 const TERMS_GATE_CODE = 'TERMS_ACCEPTANCE_REQUIRED';
 
+/** The ONE decision of "is this the terms gate?", for a response's status and code or an error that carries them. */
+export function isTermsGate(status: number, code: string | undefined): boolean {
+  return status === TERMS_GATE_STATUS && code === TERMS_GATE_CODE;
+}
+
 /**
- * The ONE decision of "is this response the terms gate?". Takes the already-parsed
+ * Tells the app about the gate when a response is one ({@link isTermsGate}). Takes the already-parsed
  * envelope (`readErrorBody` clones the response, so all three transports have it,
  * streaming included). Dispatches the gate event and returns true when it is the
  * gate, so the caller can skip the global error surface.
  */
 export function signalTermsGate(status: number, code: string | undefined): boolean {
-  if (status !== TERMS_GATE_STATUS || code !== TERMS_GATE_CODE) return false;
+  if (!isTermsGate(status, code)) return false;
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(TERMS_GATE_EVENT));
   }

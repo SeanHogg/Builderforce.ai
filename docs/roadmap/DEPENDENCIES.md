@@ -35,7 +35,6 @@ Open dependents only. Completed prerequisites keep their IDs in [DONE.md](../../
 | `SEC-08` | `AVR-06` |
 | `SEC-10` | `SEC-05` |
 | `SEC-13` | `SEC-03` |
-| `REL-03` | `REL-01` |
 | `REL-11` | `REL-03` |
 | `REL-12` | `REL-03` |
 | `REL-16` | `REL-01` |

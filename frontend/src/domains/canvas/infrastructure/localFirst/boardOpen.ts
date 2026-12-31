@@ -87,9 +87,10 @@ export async function seedBoardFromSource(
   return readBoard(options.store, boardId);
 }
 
-/** Roster, transcript, and read permissions can change without a Canvas graph revision. */
+/** Name, roster, transcript, and read permissions can change without a Canvas graph revision. */
 function changedAtCurrentRevision(snapshot: ServerBoardSnapshot, replica: BoardReplica): boolean {
   const header = replica.header.payload;
+  if (snapshot.title !== header.title) return true;
   if (snapshot.folder !== undefined && snapshot.folder !== header.serverFolder) return true;
   if (snapshot.branchParentId !== undefined && snapshot.branchParentId !== header.branchParentId) return true;
   if (snapshot.role !== undefined && snapshot.role !== header.role) return true;

@@ -10,6 +10,7 @@
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo, useRef, useState } from 'react';
 import type { useTranslations } from 'next-intl';
 import { normalizeChatMode } from '@/lib/brain';
+import { useLatestCallback } from '@/hooks/useLatestCallback';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { getStudioRuntime, studioDestination, type StudioRuntime } from '@/lib/localFirst/studioRuntime';
 import { hydrateBoardMedia } from '@/domains/canvas/infrastructure/localFirst/boardMediaUrls';
@@ -17,6 +18,7 @@ import { captureBoardConflicts, listBoardConflicts } from '@/domains/canvas/infr
 import { reconcileBoard, type BoardOpenOptions, type ReconcileOutcome } from '@/domains/canvas/infrastructure/localFirst/boardOpen';
 import { readBoard, type BoardReplica } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
 import { isBoardAccepted } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
+import type { BoardHeader } from '@/domains/canvas/infrastructure/localFirst/boardHeader';
 import type { BoardSession } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { BOARD_NOT_READABLE, createPullBoardSource } from '@/domains/canvas/infrastructure/localFirst/pullBoardSource';
 import { storedTimelineOf } from '@/domains/canvas/infrastructure/localFirst/studioBoards';
@@ -144,15 +146,29 @@ export function useBoardReadIn({
     if (revision !== null) commitRevision(revision);
   }, [commitRevision, pendingRevisionRef]);
 
+  /** The header last shown. A read begun before a rename can finish after it: an older header never replaces this one. */
+  const shownHeaderRef = useRef<BoardHeader | null>(null);
+  /**
+   * Put a board's name and mode on screen. They are not edits in progress, so this waits for no idle screen
+   * and touches no object. With `whole` both are set; otherwise only what the STORE changed since the last
+   * header, so an unrelated header write (the camera) leaves what a guest room put on screen.
+   */
+  const showHeader = useCallback((header: BoardHeader, whole = false): void => {
+    const last = shownHeaderRef.current?.id === header.id ? shownHeaderRef.current : null;
+    if (last && header.version < last.version) return;
+    shownHeaderRef.current = header;
+    if (whole || last?.payload.title !== header.payload.title) setTitle(header.payload.title);
+    // The mode a person armed (a guest in the homepage composer) rides on the board itself.
+    if (whole || last?.payload.mode !== header.payload.mode) setSessionMode_(normalizeChatMode(header.payload.mode));
+  }, [setSessionMode_, setTitle]);
+
   /** Put a replica's board on screen — the whole of it, title and mode and transcript included. */
   const showReplica = useCallback((replica: BoardReplica, board: CanvasBoard): CanvasBoard => {
     const header = replica.header.payload;
-    setTitle(header.title);
+    showHeader(replica.header, true);
     setNodes(board.nodes);
     setEdges(board.edges);
     setTimeline((current) => mergeTimelineTail(current, timelineFromLocal(storedTimelineOf(replica))));
-    // The mode a person armed (a guest in the homepage composer) rides on the board itself.
-    setSessionMode_(normalizeChatMode(header.mode));
     if (header.role) setSessionRole(header.role);
     if (header.branchParentId !== undefined) setBranchParentId(header.branchParentId);
     if (replica.rejected.length) setNotice(t('objectsRejected', { count: replica.rejected.length, kinds: rejectedObjectKinds(replica.rejected) }));
@@ -160,7 +176,7 @@ export function useBoardReadIn({
     lastSavedGraphRef.current = boardSignature(board);
     currentGraphRef.current = lastSavedGraphRef.current;
     return board;
-  }, [commitRevision, currentGraphRef, lastSavedGraphRef, setBranchParentId, setEdges, setNodes, setNotice, setSessionMode_, setSessionRole, setTimeline, setTitle, t]);
+  }, [commitRevision, currentGraphRef, lastSavedGraphRef, setBranchParentId, setEdges, setNodes, setNotice, setSessionRole, setTimeline, showHeader, t]);
 
   /**
    * The ONE place a store/server board replaces the screen: re-checked idle with nothing awaited between
@@ -206,7 +222,7 @@ export function useBoardReadIn({
     flushRevision();
     if (notice && outcome.rejected.length === 0) setNotice(notice);
     return 'shown';
-  }, [boardSessionRef, flushRevision, lastSavedGraphRef, pendingRevisionRef, renderable, screenIdle, sessionId, setNotice, setServerReady, setSessionRole, showIfIdle]);
+  }, [flushRevision, lastSavedGraphRef, pendingRevisionRef, renderable, screenIdle, sessionId, setNotice, setServerReady, setSessionRole, showIfIdle]);
 
   /**
    * THE apply of a reconcile, for the open and every later read-in alike: one that reached the server and was not
@@ -233,7 +249,8 @@ export function useBoardReadIn({
     const applied = await applyOutcome(runtime, outcome, notice);
     return applied === REFRESH_REFUSED ? REFRESH_REFUSED : undefined;
   }, [applyOutcome, reconcileOptions, sessionId]);
-  const readInRef = useLatestRef(readInFromServer);
+  const readIn = useLatestCallback(readInFromServer);
+  const isIdle = useLatestCallback(screenIdle);
   const screenIdleRef = useLatestRef(screenIdle);
   // OWN ECHO: every push this tab makes raises the server revision and the room announces it back. While
   // this tab has a commit running or queued, or an unsaved screen, the board on screen is newer than any
@@ -241,11 +258,11 @@ export function useBoardReadIn({
   // once the tab is idle, and the presence poll asks again because the revision was not advanced.
   // Unsent or HELD journal events never make it wait.
   const refreshGate = useMemo(() => createRefreshGate({
-    isIdle: () => screenIdleRef.current(),
-    run: (notice) => readInRef.current(notice),
+    isIdle,
+    run: readIn,
     onError: (error) => reportLocalFirstFailure('useBoardOpen.deferredRefresh', error),
-  }), [readInRef, screenIdleRef]);
+  }), [isIdle, readIn]);
   const refreshFromServer = useCallback(async (notice: string): Promise<void> => { await refreshGate.request(notice); }, [refreshGate]);
 
-  return { applyOutcome, boardReconciled, flushRevision, markReconciled, noteAccepted, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showIfIdle, showReplica };
+  return { applyOutcome, boardReconciled, flushRevision, markReconciled, noteAccepted, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showHeader, showIfIdle, showReplica };
 }

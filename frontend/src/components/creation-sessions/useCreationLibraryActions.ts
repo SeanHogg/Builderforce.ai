@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { creationSessionFoldersApi, creationSessionsApi } from '@/lib/builderforceApi';
 import { openedBoardHref } from '@/lib/openedBoardHref';
+import { renameBoard } from '@/components/navigation/useBoardRenames';
 import { trackActivity } from '@/lib/activity/tracker';
 import type { CreationLibraryItem, CreationLibraryResource } from '@/domains/canvas/domain/creationLibrary';
 
@@ -118,7 +119,8 @@ export function useCreationLibraryActions({ status, reload, reloadFolders, clear
       router.push(canvasSessionPath(sessionId, { share: '1' }));
     }, [router]),
     rename: useCallback(async (sessionId: string, title: string) => {
-      await creationSessionsApi.update(sessionId, { title });
+      const outcome = await renameBoard(sessionId, { title });
+      if (outcome.kind === 'refused') throw outcome.error;
       reload();
     }, [reload]),
     move: useCallback(async (sessionId: string, folderName: string | null) => {
