@@ -12,6 +12,8 @@ import { API_ORIGIN } from '../apiOrigin';
 import { recordedFailure } from '../reportError';
 import { getStoredTenant, getStoredTenantToken, getStoredUser } from '../auth';
 import { webInferencePolicyFor, webPlatformPolicy, webSignedIn } from './platformPolicy';
+import { tenantIdFromToken } from '../tokenClaims';
+import { mayPushDeviceWork } from './syncPushRole';
 import type { LocalWorkManagementBoot } from './workManagementBoot';
 import { createWebSyncDriver } from './webSyncDriver';
 
@@ -27,6 +29,11 @@ function accountDestination(): Destination | undefined {
 
 export function canSyncDeviceWork(): boolean {
   return !!accountDestination() && webInferencePolicyFor(webSignedIn()).snapshot.synchronize;
+}
+
+/** Signed in to a workspace whose role may not push: Sync keeps the work for this account, and the page names the role. */
+export function deviceWorkNeedsRole(): boolean {
+  return !!accountDestination() && !mayPushDeviceWork();
 }
 
 export function hasDeviceWorkAccount(): boolean {
@@ -75,13 +82,26 @@ export async function createDeviceTicketWithChat(runtime: Runtime, project: Loca
   }
 }
 
-/** Explicitly adopt this device's unbound work, then run the existing guarded sync driver. */
+/**
+ * Explicitly adopt this device's unbound work, then run the existing guarded sync driver.
+ *
+ * A role that may not push binds its work all the same: unbound, it would be the next account's to adopt
+ * on a shared browser. The driver sends nothing for that role, so this answers false while the work waits,
+ * and `deviceWorkNeedsRole` is the reason.
+ */
 export async function syncDeviceWork(runtime: Runtime): Promise<boolean> {
   const destination = accountDestination();
   if (!destination || !canSyncDeviceWork() || !webPlatformPolicy().allows('synchronize')) return false;
+  /**
+   * Still this account and workspace: asked before every bind and every send. Another tab's switch
+   * writes the token and the tenant one after the other, so a token that names another workspace
+   * means they were read halfway through it.
+   */
   const sameAccount = () => {
     const active = accountDestination();
-    return !!active && destinationKey(active) === destinationKey(destination);
+    const tokenTenantId = tenantIdFromToken(getStoredTenantToken());
+    return !!active && destinationKey(active) === destinationKey(destination)
+      && (tokenTenantId === null || tokenTenantId === destination.tenantId);
   };
   const { bindChatHistoryForSync } = await import('@seanhogg/builderforce-brain-embedded');
   if (!sameAccount()) return false;

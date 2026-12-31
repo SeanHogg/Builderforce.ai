@@ -342,7 +342,8 @@ export function stripRichSpans(text: string): string {
 
 /* ------------------------------------------------------------ block suffix --- */
 
-const BLOCK_SUFFIX = /\s*\{([^{}]*)\}\s*$/;
+/** Starts at the brace: a leading `\s*` would be tried again from every space of a long run. */
+const BLOCK_SUFFIX = /\{([^{}]*)\}\s*$/;
 
 /** A block's own attributes, taken off the end of its text. */
 export interface RichBlock {
@@ -362,10 +363,12 @@ export interface RichBlock {
  */
 export function readRichBlock(text: string): RichBlock {
   const match = BLOCK_SUFFIX.exec(text);
-  if (!match || text.slice(0, match.index).endsWith(']')) return { text, marks: {} };
+  if (!match) return { text, marks: {} };
+  const body = text.slice(0, match.index).trimEnd();
+  if (body.endsWith(']')) return { text, marks: {} };
   const { marks, align, recognised } = parseRichAttributes(match[1]!);
   if (!recognised) return { text, marks: {} };
-  return { text: text.slice(0, match.index), ...(align ? { align } : {}), marks };
+  return { text: body, ...(align ? { align } : {}), marks };
 }
 
 /** Write a block attribute suffix. */

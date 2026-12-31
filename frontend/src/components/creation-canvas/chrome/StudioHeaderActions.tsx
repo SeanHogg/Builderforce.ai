@@ -45,6 +45,6 @@ export function StudioPrimaryActions() {
 }
 
 export function StudioPersistence() {
-  const { persistence } = useCanvasSessionFacts();
-  return persistence === 'local' ? <CanvasSaveChip /> : <CanvasSyncIndicator />;
+  const { persistence, sessionId } = useCanvasSessionFacts();
+  return persistence === 'local' ? <CanvasSaveChip /> : <CanvasSyncIndicator boardId={sessionId} />;
 }

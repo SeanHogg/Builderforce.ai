@@ -27,9 +27,8 @@ import {
   resolveSellMotionCard, type CardResolution,
 } from '../../application/sales/sellMotionService';
 import { recordActivity, resolveActorFromContext } from '../../application/activity/activityLog';
+import { isUuid } from '../../domain/shared/uuid';
 import { parseOptionalBody, zJsonObject } from './requestBody';
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const text = (value: unknown, max: number): string =>
   typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -170,7 +169,7 @@ export function createSellMotionRoutes(db: Db): Hono<HonoEnv> {
     // Optional body; `text()` / `Number()` read each field defensively.
     const body = await parseOptionalBody(c, zJsonObject);
     const sourceSessionId = text(body.sourceSessionId, 64) || access.session.id;
-    if (!UUID_RE.test(sourceSessionId)) return c.json({ error: 'Invalid source board' }, 400);
+    if (!isUuid(sourceSessionId)) return c.json({ error: 'Invalid source board' }, 400);
 
     const provisioned = await provisionTrial(db, {
       sourceSessionId,
@@ -214,7 +213,7 @@ export function createSellMotionRoutes(db: Db): Hono<HonoEnv> {
     }
     const body = await parseOptionalBody(c, zJsonObject);
     const sourceSessionId = text(body.sourceSessionId, 64) || access.session.id;
-    if (!UUID_RE.test(sourceSessionId)) return c.json({ error: 'Invalid source board' }, 400);
+    if (!isUuid(sourceSessionId)) return c.json({ error: 'Invalid source board' }, 400);
 
     const copied = await handoffSession(db, {
       sourceSessionId,

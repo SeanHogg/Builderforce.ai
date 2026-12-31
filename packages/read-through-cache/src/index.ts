@@ -26,6 +26,10 @@
  * The API's module is now a thin adapter over ONE instance of this.
  */
 
+import { createBoundedSingleFlight } from './singleFlight';
+
+export { createBoundedSingleFlight, SHARED_LOAD_WAIT_MS } from './singleFlight';
+
 /** The three KV calls this cache makes — structural, so both the real
  *  `KVNamespace` and a test double satisfy it without a workers-types import. */
 export interface KvNamespaceLike {
@@ -45,6 +49,12 @@ export interface CacheTtlOptions {
    * option the KV format and TTLs are exactly as before.
    */
   staleOnError?: { ttlSeconds: number; when: (error: unknown) => boolean };
+  /**
+   * `getOrSet` only: how long concurrent misses share one load before a waiter runs its own
+   * (default 10 s, backing off to at most 40 s; see `singleFlight.ts`). Set it above the longest healthy
+   * run of a loader whose duplicate costs money or has side effects: a model call, a metered API, a write.
+   */
+  waitMs?: number;
 }
 
 /** The KV shape of an entry written with `staleOnError`. The marker makes it
@@ -110,6 +120,8 @@ export interface ReadThroughCache {
    *
    * Single-flight per isolate: concurrent misses on one key share ONE KV read and
    * ONE loader call, instead of every waiting request querying the source at once.
+   * The wait is bounded (`singleFlight.ts`): a load still pending after `opts.waitMs` is replaced
+   * by ONE waiter's own load, which the other waiters then share.
    */
   getOrSet<T>(kv: KvNamespaceLike | undefined, key: string, loader: () => Promise<T>, opts?: CacheTtlOptions): Promise<T>;
   /**
@@ -220,9 +232,10 @@ export function toJsonShape<T>(value: T): T {
 export function createReadThroughCache(options: ReadThroughCacheOptions = {}): ReadThroughCache {
   const l1 = new Map<string, L1Entry>();
   /** Misses currently being resolved, by key — what makes `getOrSet` single-flight.
-   *  `invalidate` drops the entry, and a load only writes back while it is still the
-   *  registered one, so a write racing an in-flight load cannot be overwritten by it. */
-  const inFlight = new Map<string, Promise<unknown>>();
+   *  `invalidate` and `set` forget the load, and only the current load writes back, so a
+   *  write racing an in-flight load cannot be overwritten by it — nor can a newer load's
+   *  value, by the late result of the overdue one it replaced. */
+  const flights = createBoundedSingleFlight();
   const onError = options.onError ?? (() => undefined);
   const defer = options.defer ?? (() => false);
   const retryDelete = options.retryDelete ?? ((op) => op());
@@ -277,19 +290,13 @@ export function createReadThroughCache(options: ReadThroughCacheOptions = {}): R
 
   return {
     async getOrSet<T>(kv: KvNamespaceLike | undefined, key: string, loader: () => Promise<T>, opts?: CacheTtlOptions): Promise<T> {
-      const now = Date.now();
-      const l1Hit = l1Get(key, now);
-      if (l1Hit) return l1Hit.value as T;
-
-      const pending = inFlight.get(key);
-      if (pending) return pending as Promise<T>;
+      const fromL1 = () => l1Get(key, Date.now()) as { value: T } | undefined;
+      const l1Hit = fromL1();
+      if (l1Hit) return l1Hit.value;
 
       const l1Ttl = opts?.l1TtlMs ?? L1_TTL_MS;
-      // `let` + definite assignment: the body compares against its OWN promise to
-      // tell whether an invalidate overtook it, so it must be able to name itself.
       const staleOnError = opts?.staleOnError;
-      let load!: Promise<T>;
-      load = (async (): Promise<T> => {
+      return flights.run<T>(key, async (flight) => {
         // The last-known-good value of an envelope whose fresh window has passed.
         let stale: { value: T } | undefined;
         if (kv) {
@@ -300,14 +307,14 @@ export function createReadThroughCache(options: ReadThroughCacheOptions = {}): R
             if (isStaleEnvelope(raw)) {
               if (raw.freshUntil > Date.now()) {
                 const value = raw.value as T;
-                if (inFlight.get(key) === load) l1.set(key, { value, expiresAt: Date.now() + l1Ttl });
+                if (flight.isCurrent()) l1.set(key, { value, expiresAt: Date.now() + l1Ttl });
                 return value;
               }
               stale = { value: raw.value as T };
             }
           } else if (raw != null) {
             const cached = raw as T;
-            if (inFlight.get(key) === load) l1.set(key, { value: cached, expiresAt: Date.now() + l1Ttl });
+            if (flight.isCurrent()) l1.set(key, { value: cached, expiresAt: Date.now() + l1Ttl });
             return cached;
           }
         }
@@ -319,25 +326,19 @@ export function createReadThroughCache(options: ReadThroughCacheOptions = {}): R
           if (!stale || !staleOnError?.when(error)) throw error;
           // Source refusing (e.g. DB outage): keep answering from last-known-good, and
           // hold it in L1 so a burst of requests does not re-hit the refusing source.
-          if (inFlight.get(key) === load) l1.set(key, { value: stale.value, expiresAt: Date.now() + l1Ttl });
+          if (flight.isCurrent()) l1.set(key, { value: stale.value, expiresAt: Date.now() + l1Ttl });
           return stale.value;
         }
-        // Invalidated while loading: the value may predate the write that invalidated
-        // it, so it answers THIS caller but is not cached for the next one.
-        if (inFlight.get(key) !== load) return fresh;
+        // Invalidated, overwritten by `set` or replaced as overdue while loading: the value may
+        // predate that change, so it answers THIS caller but is not cached for the next one.
+        if (!flight.isCurrent()) return fresh;
         l1.set(key, { value: fresh, expiresAt: Date.now() + l1Ttl });
         if (kv) {
           const write = kvWrite(kv, key, fresh, opts, 'getOrSet');
           if (!defer(write)) await write;
         }
         return fresh;
-      })();
-      inFlight.set(key, load);
-      try {
-        return await load;
-      } finally {
-        if (inFlight.get(key) === load) inFlight.delete(key);
-      }
+      }, { waitMs: opts?.waitMs, recheck: fromL1 });
     },
 
     async peek<T>(kv: KvNamespaceLike | undefined, key: string, opts?: Pick<CacheTtlOptions, 'staleOnError'>): Promise<T | null> {
@@ -361,12 +362,13 @@ export function createReadThroughCache(options: ReadThroughCacheOptions = {}): R
 
     async set<T>(kv: KvNamespaceLike | undefined, key: string, value: T, opts?: CacheTtlOptions): Promise<void> {
       l1.set(key, { value, expiresAt: Date.now() + (opts?.l1TtlMs ?? L1_TTL_MS) });
+      flights.forget(key);
       if (kv) await kvWrite(kv, key, value, opts, 'set');
     },
 
     async invalidate(kv: KvNamespaceLike | undefined, key: string, opts?: InvalidateOptions): Promise<void> {
       l1.delete(key);
-      inFlight.delete(key);
+      flights.forget(key);
       if (!kv) return;
       // The last-known-good spelling only when the caller's reads opted into `staleOnError`
       // (`opts.lkg`): every other key keeps its single delete.
@@ -391,7 +393,7 @@ export function createReadThroughCache(options: ReadThroughCacheOptions = {}): R
 
     clearL1(): void {
       l1.clear();
-      inFlight.clear();
+      flights.clear();
     },
   };
 }

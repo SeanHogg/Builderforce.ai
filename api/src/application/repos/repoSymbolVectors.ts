@@ -25,6 +25,7 @@
  */
 
 import type { MapSymbol, RepoGraph } from '@builderforce/code/graph';
+import { createBoundedSingleFlight } from '@builderforce/read-through-cache';
 import { sha256Hex, type IndexDoc } from '@seanhogg/builderforce-memory/knowledge';
 import { base64ToBytes, bytesToBase64 } from '../../domain/shared/bytes';
 import type { Env } from '../../env';
@@ -96,7 +97,13 @@ export function denseCandidates(graph: RepoGraph, cap: number = MAX_DENSE_DEFINI
 }
 
 const l1 = new Map<string, Map<string, Int8Array>>();
-const inFlight = new Map<string, Promise<RepoSymbolIndex | null>>();
+/**
+ * How long a caller waits on another request's pass before running its own. A healthy pass may
+ * start its last batch just inside {@link EMBED_BUDGET_MS} and wait out that call's own 20 s
+ * timeout, plus the R2 read, the R2 write and the index build around it.
+ */
+export const VECTORS_PASS_WAIT_MS = 40_000;
+const flights = createBoundedSingleFlight();
 
 function rememberL1(key: string, vectors: Map<string, Int8Array>): void {
   l1.delete(key);
@@ -111,7 +118,7 @@ function rememberL1(key: string, vectors: Map<string, Int8Array>): void {
 /** Test seam: forget every decoded repository. */
 export function clearRepoVectorsL1(): void {
   l1.clear();
-  inFlight.clear();
+  flights.clear();
 }
 
 async function readStored(bucket: R2Bucket, key: string): Promise<Map<string, Int8Array>> {
@@ -268,18 +275,18 @@ async function buildIndex(deps: RepoSymbolIndexDeps, key: string): Promise<RepoS
  * The dense index for a loaded repo graph, or null when there can be none (no R2, no
  * Workers AI credential, nothing embedded). Concurrent callers for one repository share
  * one embedding pass. Never throws.
+ *
+ * A pass left pending by a cancelled request is replaced after {@link VECTORS_PASS_WAIT_MS}.
+ * A second pass changes no answer: it may embed the same definitions again (Workers AI quota)
+ * and rewrite the repository's vectors object, where the last write wins; a vector that write
+ * lacks is embedded again by a later search, exactly as for two isolates today.
  */
 export async function loadRepoSymbolIndex(deps: RepoSymbolIndexDeps): Promise<RepoSymbolIndex | null> {
   if (!deps.env.UPLOADS || !knowledgeEmbeddingAvailable(deps.env)) return null;
   const key = repoVectorsObjectKey(deps.repo, KNOWLEDGE_EMBED_LINK.id, VECTORS_VERSION);
   // One pass per COMMIT: two runs on different commits share the stored vectors, not an index.
-  const flight = `${key}@${deps.repo.sha}`;
-  const pending = inFlight.get(flight);
-  if (pending) return pending;
-  const work = buildIndex(deps, key).catch((error) => {
+  return flights.run(`${key}@${deps.repo.sha}`, () => buildIndex(deps, key).catch((error) => {
     reportCaughtError(error, { source: SOURCE, operation: 'loadRepoSymbolIndex', level: 'warning', context: { key } });
     return null;
-  }).finally(() => inFlight.delete(flight));
-  inFlight.set(flight, work);
-  return work;
+  }), { waitMs: VECTORS_PASS_WAIT_MS });
 }

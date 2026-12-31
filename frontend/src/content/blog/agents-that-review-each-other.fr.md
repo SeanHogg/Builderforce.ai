@@ -14,20 +14,20 @@ Dans le chat de VS Code, ouvrez les options et choisissez l'onglet **Agents**. T
   "frame": "L'onglet Agents dans les options du chat de VS Code",
   "ratio": 1.62,
   "regions": [
-    { "label": "Mode", "note": "Chat ou Travail", "x": 4, "y": 8, "w": 28, "h": 24, "hue": "idea" },
-    { "label": "Modèle du coordinateur", "note": "Le modèle qui décide qui fait quoi", "x": 35, "y": 8, "w": 61, "h": 24, "hue": "idea" },
-    { "label": "Flux automatique", "note": "Activé par défaut. Choisit un constructeur et un relecteur différent pour chaque tâche", "x": 4, "y": 36, "w": 92, "h": 20, "hue": "make" },
-    { "label": "Constructeur", "note": "Fixé uniquement en Manuel", "x": 4, "y": 60, "w": 44, "h": 20, "hue": "make" },
-    { "label": "Relecteur", "note": "Fixé uniquement en Manuel", "x": 52, "y": 60, "w": 44, "h": 20, "hue": "prove" },
-    { "label": "Agents installés sur votre machine", "note": "Claude Code, Codex, Kimi, Gemini CLI et le runtime BuilderForce, au même endroit", "x": 4, "y": 84, "w": 92, "h": 12, "hue": "accent" }
+    { "label": "Mode", "note": "Chat ou Travail", "x": 4, "y": 4, "w": 92, "h": 14, "hue": "idea" },
+    { "label": "Flux automatique", "note": "Activé par défaut. Choisit un constructeur et un relecteur différent pour chaque tâche", "x": 4, "y": 21, "w": 92, "h": 16, "hue": "make" },
+    { "label": "Une ligne par agent", "note": "BuilderForce, Claude Code, Codex, Kimi et les autres : qui dirige le chat et qui aide", "x": 4, "y": 40, "w": 92, "h": 18, "hue": "accent" },
+    { "label": "Modèle", "note": "S'ouvre sous BuilderForce, l'agent dont vous choisissez le modèle", "x": 4, "y": 61, "w": 92, "h": 14, "hue": "idea" },
+    { "label": "Exécute", "note": "Le constructeur, choisi en Manuel", "x": 4, "y": 78, "w": 44, "h": 18, "hue": "make" },
+    { "label": "Relit", "note": "Le relecteur, choisi en Manuel", "x": 52, "y": 78, "w": 44, "h": 18, "hue": "prove" }
   ],
-  "caption": "Le mode, le modèle du coordinateur et chaque agent installé sont sur un seul onglet, donc plus besoin de les chercher dans les réglages."
+  "caption": "Le mode, chaque agent installé et le modèle de BuilderForce sont sur un seul onglet, donc plus besoin de les chercher dans les réglages."
 }
 ```
 
 - **Le mode** est Chat ou Travail.
-- **Le modèle du coordinateur** est le modèle qui décide qui fait quoi.
-- **Les agents installés sur votre machine** (Claude Code, Codex, Kimi, Gemini CLI et le runtime BuilderForce) sont listés au même endroit.
+- **La liste des agents** a une ligne pour BuilderForce et une pour chaque agent installé sur votre machine (Claude Code, Codex, Kimi, Gemini CLI et le runtime BuilderForce). **Dirige** indique qui répond dans le chat. **Aide** indique à qui BuilderForce peut confier du travail.
+- **Le modèle** s'ouvre sous BuilderForce. Les autres agents utilisent leur propre abonnement.
 
 ## Le flux automatique choisit le relecteur
 
@@ -90,7 +90,7 @@ Les diagrammes et graphiques aident à l'autre bout. Un diagramme Mermaid d'un f
 
 ## Ce que vous pouvez faire dès aujourd'hui
 
-- **Ouvrir un seul onglet Agents** et voir ensemble votre mode, le modèle du coordinateur et chaque agent installé.
+- **Ouvrir un seul onglet Agents** et voir ensemble votre mode, chaque agent installé et le modèle de BuilderForce.
 - **Laisser le flux automatique activé** et obtenir un relecteur qui n'est jamais le modèle ayant écrit le changement.
 - **Passer en Manuel** et fixer vous-même le constructeur et le relecteur.
 - **L'utiliser avec n'importe quel compte :** fixer des modèles Builderforce en payant, utiliser le pool gratuit, ou vous déconnecter et apporter votre propre connexion, modèle local ou agent installé.

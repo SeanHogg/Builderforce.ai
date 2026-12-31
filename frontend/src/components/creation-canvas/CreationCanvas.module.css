@@ -239,7 +239,13 @@
      map move out from under a docked Brain exactly like every panel above. */
   --canvas-reserved-left:var(--brain-dock-left, 0px);
   --canvas-reserved-right:var(--brain-dock-right, 0px);
+  /* The floating prompt's widest, and the most it leaves free at each side (`.composerDock`). */
+  --prompt-width:700px; --prompt-corner:300px;
+  /* The mini map needs 230px beside the prompt. On a stage too narrow for that it stands above the prompt: the
+     clamp is 0 while there is room and the whole prompt band as soon as there is not. */
+  --canvas-minimap-lift:clamp(0px, (var(--prompt-width) + 460px - (100% - var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px))) * 999, var(--composer-space));
 }
+@media (max-width:1100px) { .flowWrap { --prompt-width:520px; --prompt-corner:260px; } }
 /* Do not rely on the OS grab cursor:some Windows/Chrome combinations render it as
    an almost solid white shape on this board. The outlined SVG stays legible on both
    the canvas and cards while retaining the familiar whiteboard hand affordance. */

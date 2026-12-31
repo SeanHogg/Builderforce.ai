@@ -86,6 +86,8 @@ function scriptedRelay(asked: string[]) {
 
 /** The Agent World's stylesheet, as the extension serves it (`launcherPlugins.ts`). */
 let style = '';
+/** The entry's lazily loaded sibling modules, read as the extension reads them. */
+let chunks: ReadonlyMap<string, () => Promise<string>>;
 
 /** `researchTriggers`: replaces the research agent's triggers (a cron trigger, for the scheduler's agent fire). */
 async function writeProject(directory: string, options: { researchTriggers?: unknown[] } = {}): Promise<string> {
@@ -94,11 +96,13 @@ async function writeProject(directory: string, options: { researchTriggers?: unk
     stdin: { resolveDir: root, contents: `
       export { composeKit } from './packages/ide-templates/src/kits/index.ts';
       export { WORKFORCE_CONTROL_CSS as WORLD_CSS } from '@builderforce/agent-world';
+      export { pluginChunks } from './clients/vscode/src/composerCommands/launcherAgents/pluginChunks.ts';
     ` },
     tsconfig: join(root, 'frontend/tsconfig.json'), outfile: kitModule, bundle: true, platform: 'node', format: 'esm',
   });
-  const { composeKit, WORLD_CSS } = await import(pathToFileURL(kitModule).href);
+  const { composeKit, WORLD_CSS, pluginChunks } = await import(pathToFileURL(kitModule).href);
   style = WORLD_CSS;
+  chunks = pluginChunks(dirname(pluginBundle));
   const kit = composeKit('react-node', ['growth-workforce']);
   expect(kit.issues).toEqual([]);
   const agents = kit.manifest.agents as Record<string, Record<string, unknown>>;
@@ -140,7 +144,7 @@ test('launches the Growth Workforce into the Agent World, gates its actions, and
     projectDir,
     tls: { storeDir: join(directory, 'ca') },
     forwardAi: scriptedRelay(asked),
-    plugins: [{ id: 'agents', module: await readFile(pluginBundle, 'utf8'), style, config: { tab: 'Agents', failed: 'Failed: {message}', noModel: 'No model relay.', labels: {} } }],
+    plugins: [{ id: 'agents', module: await readFile(pluginBundle, 'utf8'), chunks, style, config: { tab: 'Agents', failed: 'Failed: {message}', noModel: 'No model relay.', labels: {} } }],
   });
   try {
     await page.goto(instance.url);
@@ -201,7 +205,7 @@ test('fires an agent\'s cron trigger through the launch\'s scheduler once the pe
     projectDir,
     tls: { storeDir: join(directory, 'ca') },
     forwardAi: scriptedRelay(asked),
-    plugins: [{ id: 'agents', module: await readFile(pluginBundle, 'utf8'), style, config: { tab: 'Agents', failed: 'Failed: {message}', noModel: 'No model relay.', labels: {} } }],
+    plugins: [{ id: 'agents', module: await readFile(pluginBundle, 'utf8'), chunks, style, config: { tab: 'Agents', failed: 'Failed: {message}', noModel: 'No model relay.', labels: {} } }],
   });
   try {
     await page.goto(instance.url);

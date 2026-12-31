@@ -16,6 +16,13 @@ describe('canonical Canvas resume renderer', () => {
     expect(resumeHtmlFile('Ada', rendered!)).toContain(rendered!.html);
   });
 
+  it('regression: a heading written inside a comment is not a section', () => {
+    const family = createResumeFamily({ title: 'Ada', markdown: '# Ada\n\n<!-- <h2>Draft</h2> -->\n\n## Experience\n\nBuilt engines.', idFactory: () => 'original' });
+    const { html } = renderedCanvasResume({ kind: 'resume', title: 'Ada', ...resumeNodePatch(family) })!;
+    expect(html.match(/<h2>/g)).toHaveLength(1);
+    expect(html).not.toContain('<h2>Draft');
+  });
+
   /** A Hired descriptor travels with the revision and outranks the stock id: it is the
    *  fuller statement of the layout, and the stock template alone would render the
    *  same résumé in the template's defaults. An invalid one falls back to the id. */

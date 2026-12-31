@@ -44,6 +44,7 @@ import { newBoardOwnerStatements } from './sessionMembers';
 import { creationEventStatement } from './creationEventWriter';
 import { newBoardPreview, previewKeepingFrontier, type BoardCopySource } from './boardFrontier';
 import { errorMessageOf } from '../../domain/shared/errors';
+import { isUuid } from '../../domain/shared/uuid';
 
 // ONE event insert for every writer: the planners below build it through `creationEventStatement`, and
 // the standalone appenders (cap-guarded) are re-exported so callers import event writes from here.
@@ -525,16 +526,11 @@ export function newCreationSessionStatements(db: Db, input: NewCreationSession):
 }
 
 /**
- * The canonical object/connection id shape. Exported so the public `/api/v1`
- * surface and the in-product routes test the SAME regex — a public endpoint with
- * a looser id pattern than the validator is a 500 waiting for its first caller.
- */
-export const CREATION_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-/**
  * Ids are compared the way POSTGRES compares them.
  *
- * `UUID_RE` accepts either case (`/i`), and every uniqueness check below used a
+ * What a canvas id may look like is `isUuid`, the one check the devices' ids are made
+ * against: any UUID version, since a derived id (`stableEntityId`) is a version 8 one.
+ * It accepts either case, and every uniqueness check below used a
  * case-SENSITIVE `Set` — so `A1B2…` and `a1b2…` passed validation as two
  * distinct objects, and then hit a `uuid` column that considers them the same
  * value. The request died on `duplicate key value violates unique constraint
@@ -553,14 +549,14 @@ export function validCreationGraph(objects: GraphObjectInput[], connections: Gra
   if (connections.length > MAX_CREATION_CONNECTIONS) return 'A session may contain at most 4,000 connections';
   const ids = new Set<string>();
   for (const object of objects) {
-    if (!CREATION_UUID_RE.test(object.id)) return `Invalid object id: ${object.id}`;
+    if (!isUuid(object.id)) return `Invalid object id: ${object.id}`;
     if (!isCreationObjectKind(object.kind)) return `Unsupported object kind: ${object.kind || 'missing'}`;
     if (ids.has(uuidKey(object.id))) return `Duplicate object id: ${object.id}`;
     ids.add(uuidKey(object.id));
   }
   const connectionIds = new Set<string>();
   for (const edge of connections) {
-    if (!CREATION_UUID_RE.test(edge.id)) return `Invalid connection id: ${edge.id}`;
+    if (!isUuid(edge.id)) return `Invalid connection id: ${edge.id}`;
     if (connectionIds.has(uuidKey(edge.id))) return `Duplicate connection id: ${edge.id}`;
     connectionIds.add(uuidKey(edge.id));
     if (!ids.has(uuidKey(edge.sourceObjectId)) || !ids.has(uuidKey(edge.targetObjectId))) return 'A connection references an object outside this session';

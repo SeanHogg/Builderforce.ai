@@ -1,26 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_AGENT_FLOW, planAgentFlow, type AgentFlowPolicy, type LocalAgentOption } from '@seanhogg/builderforce-brain-embedded';
 import { DEFAULT_PROMPT_OPTIONS_LABELS as L } from './types';
-import { flowAgentName, flowChipLabel, flowRoleModelText, fillTokens } from './agentFlowView';
+import { activeFlow, flowAgentName, flowChipLabel, leadingAgent, triggerText } from './agentFlowView';
+import type { PromptOptionsAgents } from './agentsTypes';
 
 const CLAUDE: LocalAgentOption = { id: 'claude-code', label: 'Claude Code', available: true };
 const CODEX: LocalAgentOption = { id: 'codex', label: 'Codex', available: true };
-const FREE = { product: 'free', canChoose: false } as const;
+/** BuilderForce's own installed runtime: the planner never picks it. */
+const RUNTIME: LocalAgentOption = { id: 'builderforce', label: 'BuilderForce runtime', available: true };
 
 describe('flowAgentName', () => {
   it('names BuilderForce, an installed agent, and falls back to the id', () => {
     expect(flowAgentName('builderforce', [CLAUDE], L)).toBe('BuilderForce');
     expect(flowAgentName('claude-code', [CLAUDE], L)).toBe('Claude Code');
     expect(flowAgentName('mystery', [CLAUDE], L)).toBe('mystery');
-  });
-});
-
-describe('flowRoleModelText', () => {
-  it('says what each kind of role runs on', () => {
-    expect(flowRoleModelText({ agent: 'codex', model: 'agent-own' }, [], FREE, L)).toBe('its own subscription');
-    expect(flowRoleModelText({ agent: 'builderforce', model: 'none' }, [], FREE, L)).toBe('no model');
-    expect(flowRoleModelText({ agent: 'builderforce', model: { mode: 'auto' } }, [], FREE, L)).toBe('Builderforce Free');
-    expect(flowRoleModelText({ agent: 'builderforce', model: { mode: 'model', model: 'm1' } }, [], FREE, L)).toBe('m1');
   });
 });
 
@@ -49,8 +42,60 @@ describe('flowChipLabel', () => {
   });
 });
 
-describe('fillTokens', () => {
-  it('leaves an unknown token literal', () => {
-    expect(fillTokens('{a} and {b}', { a: 'x' })).toBe('x and {b}');
+const WORK = { value: 'work' };
+const CHAT = { value: 'chat' };
+const MANUAL: AgentFlowPolicy = { mode: 'manual', disabled: [], executor: 'builderforce', reviewer: 'codex' };
+const host = (over: Partial<PromptOptionsAgents> = {}): PromptOptionsAgents => ({
+  signedIn: true, installed: [CLAUDE, CODEX], flow: DEFAULT_AGENT_FLOW, onFlowChange: () => {}, coordinator: { value: 'default', onChange: () => {} }, ...over,
+});
+
+describe('leadingAgent', () => {
+  it('is nobody while BuilderForce leads, and keeps an agent the host no longer lists', () => {
+    expect(leadingAgent(host())).toBeUndefined();
+    expect(leadingAgent(undefined)).toBeUndefined();
+    expect(leadingAgent(host({ coordinator: { value: 'local-agent:codex', onChange: () => {} } }))).toBe(CODEX);
+    expect(leadingAgent(host({ coordinator: { value: 'local-agent:gone', onChange: () => {} } }))).toEqual({ id: 'gone', label: 'gone', available: false });
+  });
+});
+
+describe('activeFlow', () => {
+  it('regression: no Flow without someone to help, except in Manual, so nobody is stuck in it', () => {
+    expect(activeFlow(host(), WORK)).toBe(DEFAULT_AGENT_FLOW);
+    expect(activeFlow(host({ installed: [] }), WORK)).toBeUndefined();
+    expect(activeFlow(host({ installed: [{ ...CLAUDE, available: false }, RUNTIME] }), WORK)).toBeUndefined();
+    expect(activeFlow(host({ installed: [], flow: MANUAL }), WORK)).toBe(MANUAL);
+  });
+
+  it('is off in Chat, while an installed agent leads, and where the surface runs no flow', () => {
+    expect(activeFlow(host(), CHAT)).toBeUndefined();
+    expect(activeFlow(host({ coordinator: { value: 'local-agent:codex', onChange: () => {} } }), WORK)).toBeUndefined();
+    expect(activeFlow(host({ onFlowChange: undefined }), WORK)).toBeUndefined();
+  });
+});
+
+describe('triggerText', () => {
+  const text = (agents: PromptOptionsAgents, mode = WORK, modelName: string | undefined = 'Builderforce Free') => {
+    const installed = agents.installed ?? [];
+    return triggerText({ agents, mode, modelName, labels: L, agentsModel: { installed, plan: agents.flow ? planAgentFlow(installed, agents.flow, 'free') : null } });
+  };
+
+  it('regression: an installed leader is named alone, in Work and in Chat', () => {
+    const agents = host({ installed: [RUNTIME, CODEX], coordinator: { value: 'local-agent:builderforce', onChange: () => {} } });
+    expect(text(agents)).toEqual({ who: 'BuilderForce runtime' });
+    expect(text(agents, CHAT)).toEqual({ who: 'BuilderForce runtime' });
+  });
+
+  it('regression: with nobody to help, Auto says the model only', () => {
+    expect(text(host({ installed: [] }))).toEqual({ model: 'Builderforce Free' });
+    expect(text(host(), CHAT)).toEqual({ model: 'Builderforce Free' });
+  });
+
+  it('regression: the Auto Flow chip already names the model, so it is not said twice', () => {
+    expect(text(host())).toEqual({ who: 'Auto Flow · Builderforce Free' });
+    expect(text(host({ flow: MANUAL }))).toEqual({ who: 'Manual · BuilderForce → Codex', model: 'Builderforce Free' });
+  });
+
+  it('signed out with nothing picked says no model', () => {
+    expect(triggerText({ agents: host({ installed: [] }), mode: WORK, modelName: undefined, labels: L, agentsModel: { installed: [], plan: null } })).toEqual({});
   });
 });

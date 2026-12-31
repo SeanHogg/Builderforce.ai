@@ -1,6 +1,6 @@
 /** The stylesheet reader the layout guards share. */
 import { describe, expect, it } from 'vitest';
-import { cssRules, mediaDeclarations } from './testCss';
+import { baseDeclarations, cssRules, mediaDeclarations } from './testCss';
 
 const CSS = `
 /* .gone { color:red; } */
@@ -23,6 +23,11 @@ describe('testCss', () => {
     it('reads only the asked media block, and nothing for an unknown selector', () => {
         expect(mediaDeclarations(CSS, '@media (max-width:760px)', '.a')).toBe('color:blue;');
         expect(mediaDeclarations(CSS, '@media (max-width:760px)', '.zzz')).toBe('');
+    });
+
+    it('reads only the top-level rules, every one of a selector joined', () => {
+        expect(baseDeclarations(`${CSS} .a { top:0; }`, '.a')).toBe('color:red;margin:0 1px;top:0;');
+        expect(baseDeclarations(CSS, '.shell')).toBe('');
     });
 
     it('refuses a stylesheet whose braces do not balance', () => {

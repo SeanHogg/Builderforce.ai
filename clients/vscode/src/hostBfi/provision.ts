@@ -18,28 +18,35 @@
  * `vscode`-free (the progress UI is injected), so it is unit tested in the harness.
  */
 import {
-  deviceArchitectures,
-  localArchitectureRefusal,
   localCatalogFor,
   localModelFit,
   type LocalCatalogModel,
   type LocalDeviceSupport,
+  type LocalModel,
+  type LocalModelFit,
+  type LocalModelUnfit,
 } from "@seanhogg/builderforce-local-inference";
 import { anyModelReady, type FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import { hostLog } from "../host/hostLog";
+import { hostModelFit } from "../models/tenantModelFit";
 import { messageOf } from "../shared/messageOf";
 
 /** Bonsai 4B (572 MB) is the largest row downloaded without being asked. */
 export const AUTO_PROVISION_MAX_BYTES = 600_000_000;
 
+/** The fit's answer for a model larger than the memory. */
+type ReadsFromDisk = NonNullable<LocalModel["readsFromDisk"]>;
+
 /** What the progress UI hears. */
 export type ProvisionEvent =
   /** `cancel` stops the download (the notification's Cancel). */
-  | { kind: "start"; model: LocalCatalogModel; cancel: () => void }
+  | { kind: "start"; model: LocalCatalogModel; cancel: () => void; readsFromDisk?: ReadsFromDisk }
   | { kind: "progress"; fraction: number }
   /** `onDemand`: a model asked for by name (a tenant model on first use), not Hybrid's auto pick. */
   | { kind: "done"; model: LocalCatalogModel; onDemand?: boolean }
   | { kind: "failed"; model: LocalCatalogModel; error: string }
+  /** The file landed, and only it showed that the model does not fit this machine. */
+  | { kind: "refused"; model: LocalCatalogModel }
   | { kind: "cancelled"; model: LocalCatalogModel };
 
 export interface ProvisionDeps {
@@ -54,6 +61,9 @@ export interface ProvisionDeps {
   report: (event: ProvisionEvent) => void;
   /** Rows beyond the static catalog a caller may ask for by ref (the tenant's own models). */
   rowOf?: (ref: string) => LocalCatalogModel | undefined;
+  /** The engine just refused a tenant's model whose listing did not say so (it was not asked then, or the file was not here):
+   *  the caller must find the reason once this is done (`tenantModelRefused`). Awaited. */
+  onRefused?: (ref: string, reason: LocalModelUnfit) => Promise<void>;
 }
 
 /** How an asked-for preparation ended. */
@@ -82,23 +92,28 @@ export interface ModelProvisioner {
   /**
    * ONE named model, downloaded before its first decode (a tenant model a route or the picker
    * selected while it was only `downloadable`): the same store transfer and progress UI, awaited.
-   * "cached" when it is already here, "no-fit" when the ref or tenant family is unsupported.
+   * "cached" when it is already here, "no-fit" when the ref is unknown or the tenant's model does not fit this device.
    * Concurrent asks for one ref share one download (the store joins transfers).
    */
   ensureModel(ref: string): Promise<ProvisionOutcome>;
 }
 
-/** The row to provision on a device with `support`, or null when none fits. */
+/** The row to provision on a device with `support`, or null when none fits. Only one held in memory: a model that runs
+ *  from disk, or may not run at all, is the person's own choice. */
 export function chooseAutoModel(
   support: LocalDeviceSupport,
   rows: readonly LocalCatalogModel[] = localCatalogFor("bfi"),
 ): LocalCatalogModel | null {
+  const heldInMemory = (row: LocalCatalogModel): boolean => {
+    const fit = localModelFit(row, support);
+    return fit.fits && !fit.readsFromDisk;
+  };
   const fitting = rows.filter(
     (row) =>
       row.recommended &&
       row.source.kind === "hf-file" &&
       row.bytes <= AUTO_PROVISION_MAX_BYTES &&
-      localModelFit(row, support).fits,
+      heldInMemory(row),
   );
   return fitting.reduce<LocalCatalogModel | null>((best, row) => (!best || row.bytes > best.bytes ? row : best), null);
 }
@@ -118,10 +133,30 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
     return download(model, false);
   };
 
+  const refuse = async (model: LocalCatalogModel, reason: LocalModelUnfit): Promise<ProvisionOutcome> => {
+    try {
+      await deps.onRefused?.(model.ref, reason);
+    } catch (e) {
+      hostLog(`[bfi] ${model.ref} does not fit this machine (${reason}), and its listing could not say so: ${messageOf(e)}`);
+    }
+    return "no-fit";
+  };
+
+  /** Why the downloaded `model` does not run here after all; an engine that cannot be asked refuses nothing (reported). */
+  const refusalOfFile = async (model: LocalCatalogModel): Promise<LocalModelUnfit | undefined> => {
+    try {
+      const fit = hostModelFit(model, await deps.support());
+      return fit?.fits === false ? fit.reason : undefined;
+    } catch (e) {
+      hostLog(`[bfi] whether ${model.ref} fits this machine is not known: ${messageOf(e)}`);
+      return undefined;
+    }
+  };
+
   /** The ONE download step: progress, cancel, outcome — Hybrid's auto pick and a named model alike. */
-  const download = async (model: LocalCatalogModel, onDemand: boolean): Promise<ProvisionOutcome> => {
+  const download = async (model: LocalCatalogModel, onDemand: boolean, readsFromDisk?: ReadsFromDisk): Promise<ProvisionOutcome> => {
     const abort = new AbortController();
-    deps.report({ kind: "start", model, cancel: () => abort.abort() });
+    deps.report({ kind: "start", model, cancel: () => abort.abort(), ...(readsFromDisk ? { readsFromDisk } : {}) });
     try {
       await deps.store.download(model.ref, (fraction) => deps.report({ kind: "progress", fraction }), abort.signal);
     } catch (e) {
@@ -135,6 +170,12 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
     } catch (e) {
       hostLog(`[bfi] re-reading the model cache after ${model.ref} downloaded failed: ${messageOf(e)}`);
     }
+    // Only the file says what its experts need, and it is here now.
+    const refusal = readsFromDisk === "unknown" ? await refusalOfFile(model) : undefined;
+    if (refusal) {
+      deps.report({ kind: "refused", model });
+      return refuse(model, refusal);
+    }
     deps.report({ kind: "done", model, ...(onDemand ? { onDemand } : {}) });
     return "downloaded";
   };
@@ -144,20 +185,22 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
   const ensureModel = async (ref: string): Promise<ProvisionOutcome> => {
     const model = localCatalogFor("bfi").find((row) => row.ref === ref) ?? deps.rowOf?.(ref);
     if (!model) return "no-fit";
-    // Tenant listings use the shipped CPU families. Before fetching a named file,
-    // check the installed engine as well, including an adapter’s base family.
-    if (model.source.kind === "tenant" && model.requires.architecture) {
+    // Before fetching a tenant's file, ask the installed engine as it is now: the listing's answer may be
+    // minutes old, or have had no engine to ask. An adapter's row carries its base's family.
+    let fit: LocalModelFit | undefined;
+    if (model.source.kind === "tenant" && model.runtime === "bfi") {
       try {
-        if (localArchitectureRefusal(model, deviceArchitectures(await deps.support()))) return "no-fit";
+        fit = hostModelFit(model, await deps.support());
       } catch (error) {
         deps.report({ kind: "failed", model, error: messageOf(error) });
         return "failed";
       }
     }
+    if (fit?.fits === false) return refuse(model, fit.reason);
     if ((await deps.store.status(ref)) === "ready") return "cached";
     let pending = named.get(ref);
     if (!pending) {
-      pending = download(model, true).finally(() => named.delete(ref));
+      pending = download(model, true, fit?.readsFromDisk).finally(() => named.delete(ref));
       named.set(ref, pending);
     }
     return pending;

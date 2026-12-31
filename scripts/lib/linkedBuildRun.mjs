@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import { acquireLock, livingKeeper } from './crossProcessLock.mjs';
 import { createInputReader, movedInputs } from './linkedBuildInputs.mjs';
 
@@ -59,7 +60,8 @@ function build(job, lock) {
       child.stdout.off('data', greet);
       child.stdout.on('data', (output) => chunks.push(output));
       try {
-        const line = greeting.split('\n')[0].trim();
+        // With FORCE_COLOR set (Playwright sets it for its workers) `console.log` colours the number.
+        const line = stripVTControlCharacters(greeting.split('\n')[0]).trim();
         if (!/^[1-9]\d*$/.test(line)) throw new Error(`its launcher said "${line}" where its process id belongs`);
         await lock.keepWith(Number(line));
         started = true;

@@ -61,3 +61,21 @@ export function subscribeWebInferenceMode(listener: () => void): () => void {
 export function notifyWebInferenceMode(): void {
   for (const listener of [...listeners]) listener();
 }
+
+/** The booted policy's re-apply (`platformPolicy`), or null before it boots. */
+let applySessionChange: (() => void) | null = null;
+
+/** The platform policy, once booted, is what a session change in this tab re-applies. */
+export function bindWebSessionChange(apply: () => void): void {
+  applySessionChange = apply;
+}
+
+/**
+ * A session began or ended in THIS tab. The auth provider calls it on every page, so it is a plain call: importing the
+ * policy there instead fetched a chunk after load, which fails on a page opened with no network. Before the policy
+ * boots there is nothing to re-apply (its boot reads the live session), only listeners to tell.
+ */
+export function notifyWebSessionChanged(): void {
+  if (applySessionChange) applySessionChange();
+  else notifyWebInferenceMode();
+}

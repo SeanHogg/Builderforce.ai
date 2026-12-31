@@ -1,6 +1,8 @@
-import { openPlace, prepareCanvasPage } from '../src/canvasNavigation';
+import { chooseLocalModels, openObjectPicker, openPlace, prepareCanvasPage, renameAndSync } from '../src/canvasNavigation';
+import { requireSyncRole } from '../src/canvasSyncChecks';
 import { randomUUID } from 'node:crypto';
-import { test, expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../src/sessionFixture';
 
 /**
  * Creation Canvas conformance.
@@ -24,12 +26,6 @@ const activeBoard = (page: Page) => page.locator('.stage-split__stage > [data-ac
 const WORKSPACE_PATH = /\/create\/[a-f0-9-]{36}$/i;
 /** A visitor with no account. A context that does not say so inherits the config's signed-in `storageState`. */
 const GUEST = { storageState: undefined };
-
-/** The first send in a new browser is held until the person says where models run (f792c124c6). */
-async function chooseLocalModels(page: Page) {
-  const modes = page.getByRole('group', { name: 'How should BuilderForce run models?', exact: true });
-  await modes.getByRole('button', { name: /^Local only/ }).press('Enter');
-}
 
 test('anonymous homepage prompt opens an unrestricted local Creation Session', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, ...GUEST });
@@ -67,9 +63,7 @@ test('the QA objects are in the object picker and land on the board', async ({ p
   await expect(page.getByTestId('canvas-session-title')).toBeVisible();
 
   await openPlace(page, 'Board');
-  const picker = page.getByTestId('canvas-object-picker');
-  if (!(await picker.isVisible())) await page.getByTestId('canvas-quick-add').click();
-  await expect(picker).toBeVisible();
+  const picker = await openObjectPicker(page);
 
   // The picker's search matches on KIND as well as on the localized label, so
   // filtering here stays locale-independent.
@@ -182,22 +176,39 @@ test('guest bookmarks keep distinct workspaces and explicit readings', async ({ 
   }
 });
 
-test('a guest opening the address of a private workspace cannot read its board', async ({ page, browser, baseURL }) => {
+test('a guest opening the address of a private workspace cannot read its board', async ({ page, browser, baseURL, bfSession }) => {
+  // One wait for a drain, and two first page loads.
+  test.setTimeout(180_000);
+  requireSyncRole(bfSession.current);
   await page.goto('/create/new');
   await expect(page).toHaveURL(WORKSPACE_PATH);
-  const title = page.getByTestId('canvas-session-title');
   const privateTitle = 'Private QA board ' + randomUUID();
-  await title.fill(privateTitle);
-  await title.blur();
-  await expect(title).toHaveValue(privateTitle);
+  // The server holds the title, so there is something a guest could be shown.
+  await renameAndSync(page, privateTitle);
   const path = new URL(page.url()).pathname;
   const context = await browser.newContext({ baseURL, ...GUEST });
   try {
     const guest = await context.newPage();
+    await prepareCanvasPage(guest);
+    const leaks: string[] = [];
+    guest.on('response', (response) => {
+      // A redirect has no body to read, and so nothing in it to leak.
+      response.text().then((body) => { if (body.includes(privateTitle)) leaks.push(new URL(response.url()).pathname); }, () => undefined);
+    });
     await guest.goto(path.replace('/create/', '/studio/'));
     expect(new URL(guest.url()).pathname).toBe(path);
-    await expect(guest.getByTestId('agent-world-surface')).toBeVisible();
-    await expect(guest.getByTestId('canvas-session-title')).not.toHaveValue(privateTitle);
+    // A second browser profile, so the World is downloaded again before it can draw.
+    await expect(guest.getByTestId('agent-world-surface')).toBeVisible({ timeout: 30_000 });
+    // Settled: the board has finished opening, and the guest has a prompt to use.
+    await expect(guest.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
+    await expect(guest.getByText('Loading session…', { exact: true })).toHaveCount(0);
+    // Nothing marks "no more answers will come" (the page keeps polling), so late ones get a fixed time to arrive.
+    await guest.waitForTimeout(5_000);
+    // The rail names a board only to someone who can read it, so a guest may have no title field at all: look everywhere instead.
+    const shown = await guest.evaluate((title) => document.title.includes(title) || document.documentElement.outerHTML.includes(title)
+      || [...document.querySelectorAll('input, textarea')].some((field) => (field as HTMLInputElement).value.includes(title)), privateTitle);
+    expect(shown, 'the private title is on the guest page').toBe(false);
+    expect(leaks, 'responses that carried the private title to the guest').toEqual([]);
   } finally {
     await context.close();
   }

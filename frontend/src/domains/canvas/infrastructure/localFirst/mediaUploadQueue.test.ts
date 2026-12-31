@@ -99,6 +99,20 @@ describe('media upload queue', () => {
     expect(await blobs.get(media.mediaId)).toBeUndefined();
   });
 
+  /** The literal `importSyncedCanvasMedia.test.ts` (api, `SENT_BY_CLIENT`) reads: change both together. */
+  it('regression: sends the manifest the server reads: the board, no object, the recorder\'s own MIME type', async () => {
+    const { ctx, blobs, store, boardId } = await boardWithMedia();
+    const take = new Blob([new Uint8Array([1, 2, 3])], { type: 'video/webm;codecs=vp9' });
+    const { mediaId } = await attachBoardMedia(ctx, blobs, { boardId, file: take, name: 'take.webm' });
+    const storageKey = '7/private/media/take.webm';
+    await createMediaUploadQueue({ ctx, blobs, activeTenantId: () => 'tenant-1', upload: async () => ({ url: privateUploadUrl(storageKey), storageKey }) }).drain();
+    const sent = (await store.read((tx) => tx.pending())).filter((event) => event.clientEntityId === mediaId);
+    expect(sent.map((event) => event.operation)).toEqual(['create']);
+    expect(sent[0]!.payload).toStrictEqual({
+      boardId, mimeType: 'video/webm;codecs=vp9', bytes: 3, sha256: 'sha:3', name: 'take.webm', status: 'uploaded', storageKey,
+    });
+  });
+
   it('only uploads media that belongs to the active workspace, and sends the workspace with the file', async () => {
     const { ctx, blobs, store, boardId } = await boardWithMedia();
     const scopes: string[] = [];

@@ -66,14 +66,24 @@ export async function selectPendingOf(
 
 /**
  * How many events still have work to do for `destination` (all when omitted): the pending
- * journal minus the dead-lettered, the blocked and those awaiting a bind.
+ * journal minus the dead-lettered, the blocked and those awaiting a bind. With `where`, only the
+ * events it admits are counted.
  */
-export async function countPending(tx: LocalFirstTransaction, destination?: EntityDestination): Promise<number> {
+export async function countPending(
+  tx: LocalFirstTransaction,
+  destination?: EntityDestination,
+  where?: (event: Readonly<JournalEvent>) => boolean,
+): Promise<number> {
   // The usual case is a count, not a walk: with no dead letter anywhere nothing is BLOCKED, and
   // with no row of a sync-bound type still waiting in the unbound partition nothing AWAITS A BIND —
   // so every live event counts, and the store keeps that number per partition.
   const counted = tx.pendingCount?.(destination);
-  if (counted && counted.dead === 0 && !(await hasRowAwaitingBind(tx))) return counted.live;
+  if (counted && counted.dead === 0 && !(await hasRowAwaitingBind(tx))) {
+    if (!where) return counted.live;
+    let admitted = 0;
+    await tx.scanPending((event) => { if (!event.deadLetter && where(event)) admitted += 1; }, destination);
+    return admitted;
+  }
   // Blocked events (behind a dead-lettered write that nothing replaced) are not work either:
   // they cannot be sent until the user supersedes that write, so they must not hold a drain open.
   // Nor are events waiting on an entity the next sync pass binds: only that bind releases them.
@@ -82,7 +92,7 @@ export async function countPending(tx: LocalFirstTransaction, destination?: Enti
   const blocked = unsendableEventIds(every, await loadMappedEntities(tx, every));
   const key = destination ? destinationKey(destination) : undefined;
   return every.filter((event) => !event.deadLetter && !blocked.has(event.eventId)
-    && (key === undefined || destinationKey(event.destination) === key)).length;
+    && (key === undefined || destinationKey(event.destination) === key) && (!where || where(event))).length;
 }
 
 /**

@@ -71,7 +71,7 @@ const ADAPTER_FORMAT = 'lora-adapter';
 const ADAPTER_EXT = '.safetensors';
 
 /** Whether a row is a LoRA adapter: `bfi` loads it over its base row (`source.baseRef`). */
-export function isTenantAdapterRow(row: LocalCatalogModel): boolean {
+export function isTenantAdapterRow(row: Pick<LocalCatalogModel, 'source'>): boolean {
   return row.source.kind === 'tenant' && row.source.adapterOf !== undefined;
 }
 

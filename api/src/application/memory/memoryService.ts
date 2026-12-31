@@ -52,6 +52,7 @@ import { agentMemory, projectFacts } from '../../infrastructure/database/schema'
 import { bumpCacheVersion, getCacheVersion, getOrSetCached, getOrSetCachedWhen } from '../../infrastructure/cache/readThroughCache';
 import { QA_CACHE_SOURCE, projectFactsVersion, type FactFileAnchor } from '../llm/projectFactsStore';
 import { stampFactRecall } from '../llm/projectFactsRecall';
+import { RECALL_WAIT_MS } from '../llm/retrievalK';
 import { writeProjectFact } from '../knowledge/writeProjectFact';
 import { deleteKnowledgeFact, type FactDeleteActor } from '../knowledge/deleteKnowledgeFact';
 import { knowledgeWritePortsFor } from '../knowledge/knowledgeWritePorts';
@@ -62,6 +63,7 @@ import { memoryVersionKey } from './memoryCacheVersion';
 import { memoryEmbeddingFieldsFor } from './memoryEmbeddingPolicy';
 import { loadRankedRecall, type RankedRecall } from './rankedRecall';
 import { isCacheableRecall, knowledgeCacheToken, openKnowledgeArm } from './recallKnowledgeArm';
+import { INDEX_BUILD_WAIT_MS } from '../knowledge/knowledgeIndexPort';
 import { projectKnowledgeRecallSource, type KnowledgeRecallSource } from '../knowledge/knowledgeRecallSource';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { clamp01 } from '../../domain/shared/numbers';
@@ -225,7 +227,8 @@ export async function recall(
       () => loadRankedRecall({ env, ctx, chain, query, n, armSource, knowledge, now: deps?.now?.() ?? Date.now() }),
       // An unreadable index answers this caller with the facts alone, and is asked again next time.
       isCacheableRecall,
-      { l1TtlMs: RECALL_L1_TTL_MS },
+      // The knowledge arm may build a cold index inside this load, on top of the recall itself.
+      { l1TtlMs: RECALL_L1_TTL_MS, waitMs: INDEX_BUILD_WAIT_MS + RECALL_WAIT_MS },
     );
     // Cache version tokens change on writes, not when the clock crosses an expiry.
     // Revalidate every cached entry at the return seam so neither L1 nor KV can keep

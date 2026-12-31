@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
+import { localModelFit, type LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
 import { AUTO_PROVISION_MAX_BYTES, chooseAutoModel, createModelProvisioner, hostModelProvisioner, type ProvisionEvent } from "./provision";
 
 /**
@@ -57,6 +57,24 @@ describe("chooseAutoModel", () => {
   it("falls to a smaller row on a machine whose RAM holds only that, and to none when nothing fits", () => {
     expect(chooseAutoModel(noGpuSmallRam)?.ref).toBe("local/bfi/bonsai-1.7b-q1_0");
     expect(chooseAutoModel({ ...noGpuSmallRam, backends: { cpu: { supported: false, simd: false, threads: 1 } } })).toBeNull();
+  });
+
+  it("regression: never takes a model unasked that runs from disk or may not run", () => {
+    const small = chooseAutoModel(noGpuSmallRam)!;
+    const cpu = { ...noGpuSmallRam.backends!.cpu!, architectures: ["qwen3", "qwen3moe"], pagesExperts: true };
+    // Within the download cap and larger than the other; the machine is below its RAM floor, so it is not held whole.
+    const moe = {
+      ...small,
+      ref: "local/bfi/moe",
+      bytes: AUTO_PROVISION_MAX_BYTES,
+      requires: { ...small.requires, architecture: "qwen3moe", cpu: { minDeviceMemoryBytes: 8 * GIB } },
+    };
+    const sizes = { architecture: "qwen3moe", totalBytes: 5e8, memoryBytes: 5e8, tokenBytes: 1, minBudgetBytes: 1, stepBytes: 0, contextTokens: 8_192 };
+    for (const expertSizes of [{}, { [moe.ref]: sizes }]) {
+      const support = { ...noGpuSmallRam, backends: { cpu: { ...cpu, expertSizes } } };
+      expect(localModelFit(moe, support)).toMatchObject({ fits: true, readsFromDisk: moe.ref in expertSizes ? true : "unknown" });
+      expect(chooseAutoModel(support, [moe, small])?.ref).toBe(small.ref);
+    }
   });
 });
 

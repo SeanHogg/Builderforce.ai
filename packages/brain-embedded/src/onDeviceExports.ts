@@ -79,7 +79,7 @@ export {
   type WorkerLike,
 } from './pageEngines/bfiWorkerEngine';
 export type { HfModelStore } from './pageEngines/hfModelStore';
-export type { BfiEngineInstance, BfiEngineStatic, BfiModelInfo, BfiModule } from './pageEngines/bfiEngine';
+export type { BfiEngineInstance, BfiEngineStatic, BfiExpertsInfo, BfiModelInfo, BfiModule } from './pageEngines/bfiEngine';
 export { deferredLocalModelStore } from './pageEngines/modelStore';
 export type { LocalModelRow, LocalModelState, LocalModelStore } from './pageEngines/modelStore';
 // How a picker lays that catalog out (curated rows by use, the rest behind "All models",

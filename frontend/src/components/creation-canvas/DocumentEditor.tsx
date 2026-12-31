@@ -39,8 +39,8 @@ import { Icon } from '@/components/ui/Icon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import styles from './styles/documents.module.css';
-import { htmlToMarkdown, markdownToHtml } from '@/lib/richText';
-import { resolveMarkdownMediaUrl } from '@/domains/canvas/infrastructure/localFirst/boardMediaUrls';
+import { markdownToHtml } from '@/lib/richText';
+import { createDocumentFigures } from './documentFigures';
 import {
   RICH_FONTS, RICH_SIZES, escapeHtml, richMarksCss, type RichAlign, type RichMarks,
 } from '@builderforce/creation-canvas-contract';
@@ -160,6 +160,7 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
    * re-writing the DOM (and dropping the caret) when the parent echoes back the
    * value we just committed. */
   const loaded = useRef<string | null>(null);
+  const [figures] = useState(createDocumentFigures);
   const savedRange = useRef<Range | null>(null);
   const autosave = useRef<number>(0);
   const [marks, setMarks] = useState<{ inline: readonly string[]; block: BlockFormat; code: boolean; list: boolean; align: RichAlign }>({ inline: [], block: 'p', code: false, list: false, align: 'left' });
@@ -198,16 +199,12 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
     const node = surface.current;
     if (!node || loaded.current === markdown) return;
     loaded.current = markdown;
-    node.innerHTML = markdownToHtml(markdown) || '<p><br></p>';
-    for (const image of node.querySelectorAll('img[src^="media:"]')) {
-      const reference = image.getAttribute('src')!;
-      const url = resolveMarkdownMediaUrl(reference);
-      if (!url) continue;
-      image.setAttribute('data-media-reference', reference);
-      image.setAttribute('src', url);
-    }
+    figures.write(node, markdownToHtml(markdown) || '<p><br></p>');
     measure();
-  }, [markdown, measure]);
+  }, [figures, markdown, measure]);
+
+  // `loaded` is cleared with the figures, so a remounted surface is written again with live ones.
+  useEffect(() => () => { loaded.current = null; figures.release(); }, [figures]);
 
   const readMarks = useCallback(() => {
     const node = surface.current;
@@ -225,11 +222,12 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
     const node = surface.current;
     if (!node) return;
     window.clearTimeout(autosave.current);
-    const next = htmlToMarkdown(node.innerHTML);
+    figures.load(node);
+    const next = figures.read(node);
     if (next === loaded.current) return;
     loaded.current = next;
     onCommit(next);
-  }, [onCommit]);
+  }, [figures, onCommit]);
 
   const scheduleCommit = useCallback(() => {
     measure();
@@ -310,8 +308,9 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
     if (kind === 'image') document.execCommand('insertHTML', false, `<img src="${escapeHtml(url)}" alt="">`);
     else if (range && !range.collapsed) document.execCommand('createLink', false, url);
     else document.execCommand('insertHTML', false, `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
+    figures.load(node);
     scheduleCommit();
-  }, [insertUrl, inserting, scheduleCommit]);
+  }, [figures, insertUrl, inserting, scheduleCommit]);
 
   const blockOptions = useMemo(() => [
     { value: 'p' as const, label: t('blockParagraph') },
@@ -487,7 +486,7 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
       aria-multiline
       aria-label={label}
       spellCheck
-      onInput={scheduleCommit}
+      onInput={(event) => { figures.afterInput(event.currentTarget, event.nativeEvent); scheduleCommit(); }}
       onBlur={commit}
       onFocus={readMarks}
       onKeyUp={readMarks}

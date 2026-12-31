@@ -17,7 +17,7 @@
  *     one definition, `webSignedIn` (a stored web or tenant session — a guest token
  *     is NOT one: an anonymous visitor stays Local only until they choose Hybrid),
  *     read live;
- *     the auth provider calls `refreshWebPlatformPolicy` when its session changes.
+ *     the auth provider's `notifyWebSessionChanged` re-applies it when its session changes.
  *     This module never reads a token's contents and never sends one.
  *   - ADVANCED OVERRIDES. Per-capability choices stored under
  *     `bf_platform_policy_v1` (written by the retired per-capability switches) still
@@ -43,7 +43,6 @@ import {
   type MutablePlatformPolicy,
   type PlatformCapability,
   type PlatformPolicySnapshot,
-  type PlatformRequestRecord,
 } from '@builderforce/local-first';
 import { isSessionStorageKey } from '../auth';
 import { reportBackgroundFailure } from '../reportError';
@@ -53,6 +52,7 @@ import {
 } from './webNetworkDenialSelfCheck';
 import {
   WEB_INFERENCE_MODE_STORAGE_KEY,
+  bindWebSessionChange,
   notifyWebInferenceMode,
   webSignedIn,
   writeStoredInferenceMode,
@@ -65,45 +65,28 @@ import {
   webPlatformCapabilityFor,
   webSocketRefusal,
 } from './webRequestGate';
+import {
+  recordPlatformRequest,
+  resetWebPlatformRequestAccount,
+  webPlatformRequestAccount,
+} from './webRequestAccount';
 
 export { webSignedIn };
 // THE gate's decisions live in the light `./webRequestGate` (socket openers import it
-// synchronously); this module enforces, records and boots them.
+// synchronously), enforced for `apiClient` in `./webRequestAccount`; this module boots them.
 export { WEB_PLATFORM_POLICY_STORAGE_KEY, webApiRequestRefusal, webInferencePolicyFor, webPlatformCapabilityFor, webSocketRefusal };
+export { resetWebPlatformRequestAccount, webPlatformRequestAccount };
 
 const policy: MutablePlatformPolicy = createPlatformPolicy();
-
-/** Bounded ring of recent decisions — the runtime request account (G27). */
-const requests: PlatformRequestRecord[] = [];
-const totals = { attempted: 0, blocked: 0 };
-const REQUEST_RING = 1_000;
-
-function recordRequest(record: PlatformRequestRecord): void {
-  totals[record.outcome] += 1;
-  requests.push(record);
-  if (requests.length > REQUEST_RING) requests.splice(0, requests.length - REQUEST_RING);
-}
 
 export function webPlatformPolicy(): MutablePlatformPolicy {
   return policy;
 }
 
-/** Attempted/blocked counts plus the recent decisions, for diagnostics and tests. */
-export function webPlatformRequestAccount(): { attempted: number; blocked: number; recent: readonly PlatformRequestRecord[] } {
-  return { ...totals, recent: [...requests] };
-}
-
-/** Test hook: reset the accounting without touching the policy itself. */
-export function resetWebPlatformRequestAccount(): void {
-  totals.attempted = 0;
-  totals.blocked = 0;
-  requests.length = 0;
-}
-
 const guarded = createGuardedPlatformFetch({
   policy,
   fetch: (input, init) => globalThis.fetch(input, init),
-  onRequest: recordRequest,
+  onRequest: recordPlatformRequest,
 });
 
 /**
@@ -117,24 +100,6 @@ export function webPlatformFetch(
   capability?: PlatformCapability,
 ): Promise<Response> {
   return guarded(input, init, capability ?? webPlatformCapabilityFor(input, init) ?? 'connected-feature');
-}
-
-// ---------------------------------------------------------------------------
-// The ONE gate for the web app's API transport
-// ---------------------------------------------------------------------------
-
-/**
- * {@link webApiRequestRefusal}, enforced: throws {@link PlatformAccessDenied} — before
- * the request exists — and records the block. `apiClient`'s transport calls this for
- * every request; a caller that treats its feature as best-effort (memory recall, the
- * personality block) already turns the throw into "nothing", so Local only shows no
- * error for them.
- */
-export function assertWebApiRequest(input: string, method: string, credentialed: boolean): void {
-  const refused = webApiRequestRefusal(input, method, credentialed);
-  if (!refused) return;
-  recordRequest({ capability: refused, url: input, outcome: 'blocked', at: new Date().toISOString() });
-  throw new PlatformAccessDenied(refused);
 }
 
 // ---------------------------------------------------------------------------
@@ -186,6 +151,7 @@ export function bootWebPlatformPolicy(): void {
   if (booted || typeof window === 'undefined') return;
   booted = true;
   applyPolicy();
+  bindWebSessionChange(refreshWebPlatformPolicy);
   window.addEventListener('storage', (event) => {
     // A guest token is not a session: minting one (the Hybrid opt-in) changes nothing
     // the policy derives from — the stored mode does.

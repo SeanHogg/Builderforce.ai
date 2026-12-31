@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepoGraph, RepoGraphBuilder } from '@builderforce/code/graph';
 import { MEMORY_EMBEDDING_DIMS } from '../memory/memoryEmbedding';
-import { clearRepoVectorsL1, definitionHash, loadRepoSymbolIndex, quantize } from './repoSymbolVectors';
+import { VECTORS_PASS_WAIT_MS, clearRepoVectorsL1, definitionHash, loadRepoSymbolIndex, quantize } from './repoSymbolVectors';
 import { fuseDefinitionHits } from './cloudRepoMap';
 
 const doubles = vi.hoisted(() => ({ dispatch: vi.fn() }));
@@ -85,6 +85,28 @@ describe('loadRepoSymbolIndex', () => {
     doubles.dispatch.mockRejectedValue(new Error('down'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await loadRepoSymbolIndex({ env: { UPLOADS: bucket(), ...creds }, repo: repo('a'), graph: graphOf(FILES) })).toBeNull();
+  });
+
+  it('regression: a pass left pending by a cancelled request is replaced once, after the pass bound', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const dead = { get: () => new Promise(() => undefined), put: vi.fn() } as unknown as R2Bucket;
+      void loadRepoSymbolIndex({ env: { UPLOADS: dead, ...creds }, repo: repo('a'), graph: graphOf(FILES) });
+      const own = bucket();
+      const waiters = Promise.all([1, 2].map(() =>
+        loadRepoSymbolIndex({ env: { UPLOADS: own, ...creds }, repo: repo('a'), graph: graphOf(FILES) })));
+
+      await vi.advanceTimersByTimeAsync(VECTORS_PASS_WAIT_MS - 1);
+      expect(own.get).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      // `waitFor` keeps the faked clock moving, should the index build yield on a timer.
+      const settled = vi.fn();
+      void waiters.then((indexes) => settled(indexes.map((index) => index?.embedded)));
+      await vi.waitFor(() => expect(settled).toHaveBeenCalledWith([3, 3]));
+      expect(embeddedTexts()).toHaveLength(3); // one pass embedded each definition once
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

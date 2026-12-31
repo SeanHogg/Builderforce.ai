@@ -1836,7 +1836,7 @@
 
 .bf-pmenu__check { flex: 0 0 auto; width: 12px; font-size: 11px; color: var(--bf-accent, #4f80ff); }
 
-/* Read-only "model in use" row — same metrics as an item, not interactive. */
+/* A read-only line — same metrics as an item, not interactive. */
 .bf-pmenu__info {
   display: flex;
   align-items: flex-start;
@@ -1888,7 +1888,7 @@
   background: var(--bf-accent-soft, rgba(79, 128, 255, 0.14));
 }
 
-.bf-pmenu__list { display: grid; gap: 3px; max-height: 240px; overflow-y: auto; }
+.bf-pmenu__list { display: grid; gap: 3px; }
 
 .bf-pmenu__option {
   display: grid;
@@ -2025,11 +2025,10 @@
 /* ──────────────────────────────────────────────────────────────────────────
    Every composer (`<PromptPanel>`): the web Brain, the docked chat box
    of the canvas Brain, a workspace dock and the editor panel. Inside the box the
-   `/` trigger reads as quiet text, "Work ▾", instead of
-   a slash, a mode icon, a mode pill and a monospace model name side by side. The
-   mode stays on its face because it decides whether the turn may dispatch real
-   work; the model in use is still named in the trigger's tooltip, its accessible
-   name and the menu it opens. Same control and same menu as every other composer.
+   `/` trigger reads as quiet text, "Work  Auto Flow · Builderforce Free ▾",
+   instead of a slash, a mode icon and a mode pill. The mode comes first because
+   it decides whether the turn may dispatch real work; who runs it truncates.
+   Same control and same menu as every other composer.
 
    Layered vars, like the rest of this sheet: the web app's tokens first, then the
    shared --bf-* theme mapping both hosts define, then a literal.
@@ -2078,10 +2077,8 @@
   font-weight: 600;
 }
 
-/* The mode's icon, and the model name beside a mode: named in the tooltip and the
-   menu instead. A host that wires no mode keeps the model as the trigger's face. */
-.bf-prompt-panel .bf-pmenu__mode > [aria-hidden='true'],
-.bf-prompt-panel .bf-pmenu__mode + .bf-pmenu__model {
+/* The mode's icon shows in the menu instead. */
+.bf-prompt-panel .bf-pmenu__mode > [aria-hidden='true'] {
   display: none;
 }
 
@@ -3357,9 +3354,9 @@
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
-   The `/` menu's AGENTS tab: Flow switch, signed-out banner, roles, installed
-   agents, and the Flow chip on the trigger. Theme variables only; every row
-   wraps so the tab stays usable at 360px.
+   The `/` menu's AGENTS tab: signed-out banner, segments, the agent list with
+   its model lines, the settings rows, and the Flow chip on the trigger. Theme
+   variables only; names wrap and the columns are fixed, so it fits at 360px.
    ────────────────────────────────────────────────────────────────────────── */
 .bf-pmenu__flow {
   min-width: 0;
@@ -3373,8 +3370,6 @@
 @media (max-width: 420px) {
   .bf-pmenu__flow { max-width: 72px; }
 }
-.bf-agents__section:focus { outline: none; }
-.bf-agents__section:focus-visible { outline: 2px solid var(--bf-accent, #4f80ff); outline-offset: 2px; border-radius: 7px; }
 /* Locked: the name and its tag are dimmed; the detail line says why, so it keeps the text colour. */
 .bf-pmenu__option.is-locked { cursor: default; }
 .bf-pmenu__option.is-locked:hover { background: transparent; }
@@ -3384,14 +3379,15 @@
 
 .bf-agents__seg {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
-  margin: 2px 9px 4px;
+  margin: 2px 6px 6px;
   padding: 2px;
   border-radius: 8px;
   background: var(--bf-surface-2, rgba(128, 128, 128, 0.12));
 }
 .bf-agents__segBtn {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 32px;
   padding: 4px 8px;
@@ -3405,7 +3401,6 @@
   cursor: pointer;
 }
 .bf-agents__segBtn.is-active { background: var(--bf-surface, #1e1e1e); color: var(--bf-text, inherit); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
-.bf-agents__segBtn:focus-visible { outline: 2px solid var(--bf-accent, #4f80ff); outline-offset: 1px; }
 
 .bf-agents__banner {
   display: flex;
@@ -3434,64 +3429,167 @@
 }
 .bf-agents__action:hover { background: var(--bf-accent-soft, rgba(79, 128, 255, 0.14)); }
 
-.bf-agents__roles {
+.bf-agents__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 6px; font-size: 13px; }
+.bf-agents__head > strong { flex: 1 1 auto; }
+.bf-agents__head .bf-agents__seg { margin: 0; }
+.bf-agents__icon {
   display: grid;
-  gap: 6px;
-  margin: 2px 9px 4px;
-  padding: 9px 10px;
-  border-radius: 7px;
-  background: var(--bf-surface-2, rgba(128, 128, 128, 0.12));
-  font-size: 12px;
-}
-.bf-agents__roleRow { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; }
-.bf-agents__roles dt { color: var(--bf-text-muted, #8a8a8a); }
-.bf-agents__roles dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.bf-agents__roles small { font-weight: 400; color: var(--bf-text-muted, #8a8a8a); }
-
-.bf-agents__pick { display: grid; gap: 8px; padding: 0 9px 4px; }
-.bf-agents__roleBlock { display: grid; gap: 4px; }
-.bf-agents__label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--bf-text-muted, #8a8a8a); }
-.bf-agents__select {
-  width: 100%;
-  min-height: 36px;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  border: 1px solid var(--bf-border, rgba(128, 128, 128, 0.35));
-  border-radius: 7px;
-  background: var(--bf-surface, #1e1e1e);
-  color: var(--bf-text, inherit);
-  font: inherit;
-  font-size: 13px;
-}
-.bf-agents__select:focus-visible { outline: 2px solid var(--bf-accent, #4f80ff); outline-offset: 1px; }
-.bf-agents__own {
-  padding: 6px 8px;
-  border: 1px dashed var(--bf-border, rgba(128, 128, 128, 0.35));
-  border-radius: 7px;
-  font-size: 12px;
-  color: var(--bf-text-muted, #8a8a8a);
-}
-
-.bf-agents__agent {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 9px;
-  font-size: 13px;
-}
-.bf-agents__agent.is-off { opacity: 0.55; }
-.bf-agents__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bf-success, #3fa45b); }
-.bf-agents__agent.is-off .bf-agents__dot { background: var(--bf-text-muted, #8a8a8a); }
-.bf-agents__toggle {
-  position: relative;
-  width: 34px;
-  height: 20px;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bf-text-muted, #8a8a8a);
+  cursor: pointer;
+}
+.bf-agents__icon:hover { background: var(--bf-accent-soft, rgba(79, 128, 255, 0.14)); color: var(--bf-text, inherit); }
+
+/* The list. Captions and rows share one track layout: leads · avatar + name · one fixed cell per column. */
+.bf-agents__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding-bottom: 4px; }
+.bf-agents__list:focus { outline: none; }
+.bf-agents__cols,
+.bf-agents__row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 6px; }
+.bf-agents__cols { padding-block: 2px 0; font-size: 11px; color: var(--bf-text-muted, #8a8a8a); }
+.bf-agents__colLead { flex: 1 1 0; min-width: 0; }
+.bf-agents__row { min-height: 38px; border-radius: 8px; }
+.bf-agents__row.is-leading { background: var(--bf-accent-soft, rgba(79, 128, 255, 0.14)); }
+.bf-agents__cell { flex: 0 0 56px; display: grid; place-items: center; min-width: 0; text-align: center; overflow-wrap: anywhere; }
+.bf-agents__name { flex: 1 1 0; min-width: 0; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+/* `block`, so the sentence can start with a capital whatever word its label starts with. */
+.bf-agents__state { display: block; font-size: 11px; color: var(--bf-text-muted, #8a8a8a); }
+.bf-agents__state::first-letter { text-transform: uppercase; }
+.bf-agents__mark {
+  flex: 0 0 24px;
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--bf-surface-2, rgba(128, 128, 128, 0.12));
+  color: var(--bf-accent, #4f80ff);
+}
+
+.bf-agents__radio,
+.bf-agents__switch {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.bf-agents__switch { min-width: 40px; }
+.bf-agents__radio::before {
+  content: '';
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--bf-text-muted, #8a8a8a);
+  border-radius: 50%;
+}
+.bf-agents__radio[aria-checked='true']::before { border: 5px solid var(--bf-accent, #4f80ff); }
+.bf-agents__radio:disabled,
+.bf-agents__switch:disabled { cursor: not-allowed; }
+.bf-agents__switch:disabled,
+.bf-agents__radio:disabled:not([aria-checked='true'])::before { opacity: 0.4; }
+
+/* What BuilderForce runs on, under its row; the list opens in place and scrolls with the tab. */
+.bf-agents__line { min-width: 0; padding: 0 6px; }
+.bf-agents__lineBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border: 1px solid var(--bf-border, rgba(128, 128, 128, 0.35));
+  border-radius: 8px;
+  background: transparent;
+  color: var(--bf-text, inherit);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.bf-agents__lineBtn:hover { background: var(--bf-accent-soft, rgba(79, 128, 255, 0.14)); }
+.bf-agents__lineCaption { flex: 0 0 auto; color: var(--bf-text-muted, #8a8a8a); }
+.bf-agents__lineName { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.bf-agents__lineList {
+  min-width: 0;
+  margin-top: 4px;
+  padding: 6px;
+  border: 1px solid var(--bf-border, rgba(128, 128, 128, 0.35));
+  border-radius: 8px;
+}
+.bf-agents__lineList .bf-pmenu__optName { overflow-wrap: anywhere; }
+.bf-agents__caret {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+[aria-expanded='true'] > .bf-agents__caret { transform: rotate(45deg); }
+
+.bf-agents__fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bf-text-muted, #8a8a8a);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.bf-agents__fold:hover { background: var(--bf-accent-soft, rgba(79, 128, 255, 0.14)); color: var(--bf-text, inherit); }
+.bf-agents__note { margin: 4px 6px 0; font-size: 12px; line-height: 1.4; color: var(--bf-text-muted, #8a8a8a); }
+
+.bf-agents__settings { padding-top: 4px; border-top: 1px solid var(--bf-border, rgba(128, 128, 128, 0.35)); }
+.bf-agents__settings:first-child { border-top: none; }
+.bf-agents__setting { align-items: center; }
+
+.bf-agents__list:focus-visible,
+.bf-agents__segBtn:focus-visible,
+.bf-agents__icon:focus-visible,
+.bf-agents__radio:focus-visible,
+.bf-agents__switch:focus-visible,
+.bf-agents__lineBtn:focus-visible,
+.bf-agents__fold:focus-visible,
+.bf-agents__setting:focus-visible { outline: 2px solid var(--bf-accent, #4f80ff); outline-offset: 1px; }
+
+@media (pointer: coarse) {
+  .bf-agents__segBtn,
+  .bf-agents__radio,
+  .bf-agents__switch,
+  .bf-agents__lineBtn,
+  .bf-agents__fold,
+  .bf-agents__action { min-height: 40px; }
+  .bf-agents__radio { min-width: 36px; }
+  .bf-agents__icon { width: 40px; height: 40px; }
+}
+
+/* The look of an on/off control; the button around it takes the press. */
+.bf-agents__toggle {
+  position: relative;
+  flex: 0 0 auto;
+  display: block;
+  width: 34px;
+  height: 20px;
   border-radius: 10px;
   background: var(--bf-border-strong, rgba(128, 128, 128, 0.55));
-  cursor: pointer;
 }
 .bf-agents__toggle::after {
   content: '';
@@ -3506,5 +3604,3 @@
 }
 .bf-agents__toggle.is-on { background: var(--bf-accent, #4f80ff); }
 .bf-agents__toggle.is-on::after { left: 17px; }
-.bf-agents__toggle:disabled { cursor: not-allowed; }
-.bf-agents__toggle:focus-visible { outline: 2px solid var(--bf-accent, #4f80ff); outline-offset: 2px; }

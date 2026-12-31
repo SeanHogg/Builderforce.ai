@@ -4,7 +4,7 @@ Work only an operator can do: repository settings, secrets, provider accounts an
 
 | Action | Unblocks | Needed |
 |---|---|---|
-| Point the CI QA identity at the owner account and set its password secret | `REL-03` | *Decision (user, 2026-12-18): CI uses the owner account seanhogg@gmail.com, not a separate QA account.* Set `BF_QA_EMAIL` = that address and `BF_QA_PASSWORD` = its password (repo secrets). The old QA identity failed tenant selection with HTTP 428 (accepted terms v2.1.0, required v2.2.0). |
+| Check the CI identity only if authentication regresses | `REL-03` | *Decision (user, 2026-12-18): CI uses the owner account seanhogg@gmail.com, not a separate QA account.* [Run 52760719009](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52760719009) authenticated successfully. No credential change is pending for the Playwright failures. |
 | Enable branch protection on `main`, require the release checks, and decide whether coverage and CodeQL are required | `REL-10`, `REL-G002` | GitHub branch rules or rulesets and required check names |
 | Grant read access to production run data for the autonomous baseline | `AE-01`, `AE-04` | A manager-role API token for the production tenant (`BF_API_TOKEN`, local env only) |
 | Supply a dedicated Stripe test-mode tenant and run a deployed test-mode upgrade | `COM-01`, `COM-G001` | Stripe is configured in GitHub Actions CI/CD (operator confirmed 2026-12-01). Only the upgrade evidence is open |

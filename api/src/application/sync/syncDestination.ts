@@ -17,7 +17,7 @@
  */
 
 import { TenantRole, hasMinRole } from '../../domain/shared/types';
-import { memoryFactDestinationKind } from '@builderforce/local-first';
+import { isCanvasOnlyPush, memoryFactDestinationKind } from '@builderforce/local-first';
 import {
   destinationKey,
   isJournalEventId,
@@ -37,9 +37,16 @@ export type SyncDestinationPurpose = 'push' | 'pull';
  * read-only on projects). Reading a destination (pull) needs any membership.
  * The project-in-tenant half is checked by {@link resolveSyncDestination}
  * before this runs. Tighten here — and only here — if binding moves to admins.
+ *
+ * One narrower case: a push that carries ONLY canvas entities to the workspace's own destination,
+ * a tenant and nothing else (`boardsOnly`, decided by `isCanvasOnlyPush` on the normalised
+ * destination), needs `contributor`, the workspace seat a board editor holds. The board's own
+ * role is the write gate there (each canvas importer reads it fresh), exactly as it is on the
+ * `/api/creation-sessions` routes.
  */
-export function mayBindSyncDestination(auth: SyncAuthContext, purpose: SyncDestinationPurpose): boolean {
-  return hasMinRole(auth.role, purpose === 'push' ? TenantRole.DEVELOPER : TenantRole.VIEWER);
+export function mayBindSyncDestination(auth: SyncAuthContext, purpose: SyncDestinationPurpose, boardsOnly = false): boolean {
+  if (purpose === 'pull') return hasMinRole(auth.role, TenantRole.VIEWER);
+  return hasMinRole(auth.role, boardsOnly ? TenantRole.CONTRIBUTOR : TenantRole.DEVELOPER);
 }
 
 export interface BoundSyncDestination {
@@ -77,7 +84,12 @@ export async function resolveSyncDestination(
   raw: EntityDestination,
   auth: SyncAuthContext,
   stores: Pick<SyncStores, 'findMapping' | 'references'>,
-  options: { purpose: SyncDestinationPurpose; projectsCreatedInBatch?: ReadonlySet<string> },
+  options: {
+    purpose: SyncDestinationPurpose;
+    projectsCreatedInBatch?: ReadonlySet<string>;
+    /** What a push carries: a boards-only one needs a lower role (see {@link mayBindSyncDestination}). */
+    events?: readonly { readonly entityType: string }[];
+  },
 ): Promise<ResolveSyncDestinationResult> {
   const normalised = normaliseSyncDestination(raw, auth);
   if (!normalised.ok) return { ok: false, status: 400, code: normalised.code };
@@ -105,7 +117,7 @@ export async function resolveSyncDestination(
     projectPending = verdict === 'pending' && options.purpose === 'push';
   }
 
-  if (!mayBindSyncDestination(auth, options.purpose)) {
+  if (!mayBindSyncDestination(auth, options.purpose, isCanvasOnlyPush(destination, options.events ?? []))) {
     return { ok: false, status: 403, code: 'destination_bind_forbidden' };
   }
   return { ok: true, destination, key: destinationKey(destination), projectPending };

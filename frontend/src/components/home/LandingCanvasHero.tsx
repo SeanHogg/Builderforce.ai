@@ -8,6 +8,7 @@ import { ChatInput, type ComposerStarters } from '@/components/ChatInput';
 import { applyTemplateEntry } from '@/lib/templates/apply';
 import { startGuestCreationSession } from '@/lib/guestPromptCapture';
 import { canvasSessionPath } from '@/lib/canvas/canvasHost';
+import { leaveForBoard } from '@/lib/canvas/leaveForBoard';
 import { useGuestComposer } from '@/lib/brain/hooks/useGuestComposer';
 import { SocialProofBar } from '@/components/marketing/SocialProofBar';
 import styles from './LandingCanvasHero.module.css';
@@ -99,6 +100,8 @@ export function LandingCanvasHero() {
   const [lensActive, setLensActive] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
   const blurRef = useRef<HTMLDivElement>(null);
+  /** A board is being written and the page is about to be left: a second submit would make a second board. */
+  const [leaving, setLeaving] = useState(false);
   // The visitor's first turn is armed HERE, before the canvas exists — so the mode
   // rides into the guest session rather than being a control that did nothing.
   const composerOptions = useGuestComposer();
@@ -128,7 +131,7 @@ export function LandingCanvasHero() {
 
   function startCreating(text: string) {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || leaving) return;
     // Creation starts without an account. The browser draft is claimed by
     // CreationSessionClient once the visitor signs in and has a workspace.
     // The intent is recorded BEFORE the navigation, by the shared starter.
@@ -136,7 +139,10 @@ export function LandingCanvasHero() {
     // so waiting for the canvas's first model call would keep no record at all
     // of the visitors who bounced on the way — exactly the drop-off worth
     // knowing about. The capture is `keepalive` and never delays the push.
-    router.push(canvasSessionPath(startGuestCreationSession(trimmed, { mode: composerOptions.chatMode, surface: 'landing' })));
+    const going = leaveForBoard(startGuestCreationSession(trimmed, { mode: composerOptions.chatMode, surface: 'landing' }), (id) => router.push(canvasSessionPath(id)));
+    if (typeof going === 'boolean') return;
+    setLeaving(true);
+    void going.finally(() => setLeaving(false));
   }
 
   /** Seed the composer instead of navigating: the board is an invitation. */
@@ -170,6 +176,7 @@ export function LandingCanvasHero() {
       value={prompt}
       onChange={setPrompt}
       onSubmit={() => startCreating(prompt)}
+      disabled={leaving}
       options={composerOptions}
       onEngage={() => setCanvasRevealed(true)}
     />
@@ -327,10 +334,11 @@ export function LandingCanvasHero() {
  * no model pin, no memory — those need a tenant behind them, and a control that
  * cannot do what it says is worse than no control.
  */
-function Composer({ value, onChange, onSubmit, options, onEngage }: {
+function Composer({ value, onChange, onSubmit, disabled, options, onEngage }: {
   value: string;
   onChange: (next: string) => void;
   onSubmit: () => void;
+  disabled: boolean;
   options: ReturnType<typeof useGuestComposer>;
   onEngage: () => void;
 }) {
@@ -370,6 +378,7 @@ function Composer({ value, onChange, onSubmit, options, onEngage }: {
         value={value}
         onChange={onChange}
         onSubmit={onSubmit}
+        disabled={disabled}
         placeholder={t('heroPromptPlaceholder')}
         ariaLabel={t('heroPromptAria')}
         submitLabel={t('heroGetStarted')}

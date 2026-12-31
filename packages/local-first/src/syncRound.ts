@@ -44,7 +44,23 @@ import { awaitsChatBind } from './chatBindLease.js';
 
 export { sendablePayload } from './outgoingScreen.js';
 
-export interface RoundLimits {
+/**
+ * One `synchronize` round. `pull: false` pushes ONLY — no pull before or after. A drain sending
+ * a long queue pulls once at the start and once at the end, not twice per batch: every request
+ * counts against the tenant's rate limit, which the person's own tabs share.
+ */
+export interface SyncRoundOptions {
+  readonly pull?: boolean;
+  /** A scope read verifies access without transmitting any queued writes. */
+  readonly push?: boolean;
+  /**
+   * Send only the events this admits. The rest stay pending, untouched, and so does an event that
+   * waits on one of them; everything else goes up as usual.
+   */
+  readonly only?: ((event: Readonly<JournalEvent>) => boolean) | undefined;
+}
+
+export interface RoundLimits extends Pick<SyncRoundOptions, 'only'> {
   readonly maxEvents: number;
   readonly maxBytes: number;
   /** Now, in ms: held events wait out their backoff. */
@@ -72,13 +88,15 @@ export async function pickRound(
   const holds = await ScreenHolds.load(tx, destination, outgoing, limits.at);
   const lookup = tx.pendingLookup?.();
   if (!lookup) return pickGeneral(tx, key, limits, holds);
+  // An event the round leaves out is not a candidate; what waits on it is skipped by `walk`.
+  const candidate = (event: Readonly<JournalEvent>): boolean => !event.deadLetter && limits.only?.(event) !== false;
 
   // A first look at the head of the queue: the journal keeps its events in sequence order, so the
   // next batch is almost always among the first fresh events — read just those, not the queue.
   const head: JournalEvent[] = [];
   let truncated = false;
   await tx.scanPending((event) => {
-    if (event.deadLetter || isHeldEvent(event)) return;
+    if (isHeldEvent(event) || !candidate(event)) return;
     if (head.length >= HEAD_WINDOW) { truncated = true; return SCAN_STOP; }
     head.push(event as JournalEvent);
   }, destination);
@@ -91,11 +109,11 @@ export async function pickRound(
 
   // The whole partition, in `batchEvents`' order: fresh work first, held events after it.
   const partition: JournalEvent[] = [];
-  await tx.scanPending((event) => { if (!event.deadLetter) partition.push(event as JournalEvent); }, destination);
+  await tx.scanPending((event) => { if (candidate(event)) partition.push(event as JournalEvent); }, destination);
   partition.sort(bySequence);
   const ordered = [...partition.filter((event) => !isHeldEvent(event)), ...partition.filter(isHeldEvent)];
   const picked = await walk(tx, key, lookup, ordered, limits, holds);
-  return { batch: picked.batch, refused: picked.refused, holds, whole: !picked.full };
+  return { batch: picked.batch, refused: picked.refused, holds, whole: !picked.full && !limits.only };
 }
 
 /** Fresh events read for the first look at a round (`pickRound`). */
@@ -193,13 +211,13 @@ async function pickGeneral(tx: LocalFirstTransaction, key: string, limits: Round
   // G10: an unbound event parked in the bound partition (a record rebound without its events, or a
   // destination smuggled onto an unbound value) is refused here, not pushed and not dropped.
   const { syncable, refused } = partitionUnboundPending(wireDependencies(sendable, every, mapped));
-  // An event its screen cannot decide yet is skipped, and so is what waits on it.
+  // An event the round leaves out, or its screen cannot decide yet, is skipped, and so is what waits on it.
   const waiting = new Set<string>();
   for (const event of syncable) {
-    if (event.dependsOn.some((id) => waiting.has(id)) || await holds.holds(event)) waiting.add(event.eventId);
+    if (limits.only?.(event) === false || event.dependsOn.some((id) => waiting.has(id)) || await holds.holds(event)) waiting.add(event.eventId);
   }
   const picked = batchEvents(syncable.filter((event) => !waiting.has(event.eventId)), limits.maxEvents, limits.maxBytes, limits.at);
-  return { batch: clone(picked.batch), refused, holds, whole: true };
+  return { batch: clone(picked.batch), refused, holds, whole: !limits.only };
 }
 
 export interface MaterializedRound {

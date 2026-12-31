@@ -1,6 +1,22 @@
+import { stableEntityId } from '@builderforce/local-first';
 import { describe, expect, it } from 'vitest';
-import { talkRatioPercent } from './sellMotionService';
+import { resolveSellMotionCard, talkRatioPercent } from './sellMotionService';
 import { readShareSettings, SHAREABLE_CANVAS_KINDS } from './prospectShare';
+
+describe('the card a sell motion names', () => {
+  /** A database that only says it was asked: the ids were let through. */
+  const db = new Proxy({}, { get: () => { throw new Error('asked the database'); } }) as Parameters<typeof resolveSellMotionCard>[0];
+  const resolve = (sessionId: string, objectId: string) =>
+    resolveSellMotionCard(db, { sessionId, objectId, tenantId: 1, userId: 'u1', expectedKind: 'call' });
+
+  it('regression: a board and a card whose ids a device derived are looked up like any other', async () => {
+    await expect(resolve(stableEntityId('canvas-legacy:board'), stableEntityId('canvas-legacy:card'))).rejects.toThrow('asked the database');
+  });
+
+  it('an id that is no UUID is refused without a query', async () => {
+    expect(await resolve('board-1', stableEntityId('canvas-legacy:card'))).toEqual({ ok: false, status: 400, error: 'Invalid id' });
+  });
+});
 
 /**
  * The two pure decisions in the sell motion that are easy to get plausibly wrong.

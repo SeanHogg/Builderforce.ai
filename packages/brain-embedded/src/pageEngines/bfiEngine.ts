@@ -19,7 +19,7 @@
  * The window a probe reports is the one the engine will SERVE: `bfi` sizes its KV cache
  * to the device (a 2 GiB budget, f16 when the adapter has `shader-f16`), so Bonsai 8B's
  * trained 65,536 tokens become ~14k in a browser; on the CPU an f32 cache under 512 MiB
- * (Bonsai 1.7B ≈ 2.3k). Before a load that is
+ * (Bonsai 1.7B ≈ 2.3k), or a q8_0 one for a model with experts (`bfiKvPlan.ts`). Before a load that is
  * `BfiEngine.contextFor` over the row's KV shape — the engine's own formula, never a
  * copy of it — and after one it is what the load actually allocated.
  *
@@ -32,26 +32,26 @@
 
 import {
   BFI_ENGINE_BASE_URL,
-  cpuMemoryCeiling,
   formatLocalModelRef,
   localCatalogFor,
   localCatalogModel,
   localModelFit,
+  type ExpertSizes,
   type LocalBackend,
   type LocalCatalogModel,
   type LocalDeviceSupport,
 } from '@seanhogg/builderforce-local-inference';
 import { createBfiBackendAdvisor, type BfiBackendAdvisor } from './bfiBackendAdvisor';
 import { bfiChunks, type BfiCrashes } from './bfiChunks';
-import { kvCompatibilityOf, planBfiLoad } from './bfiKvPlan';
-import { bfiLoadSource } from './bfiLoadSource';
+import { kvCompatibilityOf, planBfiLoad, type BfiLoadOptions } from './bfiKvPlan';
+import { bfiLoadSource, chosenExpertMemory } from './bfiLoadSource';
 import { predictedContext } from './bfiContext';
 import { GpuOpenTimeoutError, createWithinLimit, freeBfiEngine } from './bfiCreate';
 import { cpuRetryIsOurs, createGpuRefusals, gpuFailureCode, reportCpuMove } from './bfiCpuRetry';
 import { bfiError, crashError, gpuLoadError, unfitError } from './bfiErrors';
 import type { BfiEngineInstance, BfiModelInfo, BfiModule } from './bfiModule';
 import { releasing } from './bfiStreams';
-import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, downloadedRefs, restrictBackends, withGpuRefused } from './bfiSupport';
+import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, downloadedRefs, restrictBackends, withDeviceMemory, withExpertPaging, withGpuRefused } from './bfiSupport';
 import { catalogProbe } from './catalogProbe';
 import { reportPageEngineFailure } from './engineFailure';
 import { createEngineQueue } from './engineQueue';
@@ -68,7 +68,7 @@ import {
   type PageEngine,
 } from './types';
 
-export type { BfiContextShape, BfiEngineInstance, BfiEngineStatic, BfiModelInfo, BfiModule } from './bfiModule';
+export type { BfiContextShape, BfiEngineInstance, BfiEngineStatic, BfiExpertsInfo, BfiModelInfo, BfiModule } from './bfiModule';
 
 export interface BfiPageEngine extends PageEngine {
   /** The device's support record for the PICKER — every backend, whether or not this
@@ -102,6 +102,12 @@ export interface BfiEngineOptions {
   advisor?: BfiBackendAdvisor;
   /** Called after placement (including CPU retries), cleared when the stream releases its slot. */
   onServing?: (backend: LocalBackend | undefined) => void;
+  /** Called with what the engine says of each model it loaded, before that model serves. */
+  onLoaded?: (info: BfiModelInfo) => void;
+  /** The memory the person gives a mixture-of-experts model's experts, for the fit and a native engine's load (`chosenExpertMemory`). */
+  expertMemory?: BfiLoadOptions['expertMemory'];
+  /** What the experts of the downloaded ones of `rows` take, by ref, for the fit (`createExpertSizeReader`). A native engine's host only. */
+  expertSizes?: (rows: readonly LocalCatalogModel[]) => Promise<Readonly<Record<string, ExpertSizes>>>;
   /** How long an engine may take to open its device, awake (default `BFI_ENGINE_CREATE_TIMEOUT_MS`).
    *  Loading a model's weights is not limited. */
   createTimeoutMs?: number;
@@ -122,6 +128,7 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     localCatalogModel(ref) ?? options.rows?.().find((row) => row.ref === ref);
   /** The extra rows a probe may offer (a LoRA adapter's `status` is ready only with its base). */
   const servableExtraRows = (): LocalCatalogModel[] => (options.rows?.() ?? []).filter((row) => row.runtime === 'bfi');
+  const offeredRows = (): LocalCatalogModel[] => [...localCatalogFor('bfi'), ...servableExtraRows()];
   const backends = options.backends ?? (['webgpu', 'cpu'] as const);
   const advisor = options.advisor ?? createBfiBackendAdvisor();
   let module: Promise<BfiModule> | undefined;
@@ -205,36 +212,19 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     return new PageEngineError(503, 'bfi_engine_unavailable', errorMessage(e));
   };
 
-  // The wasm reports the RAM it can read (`navigator.deviceMemory`) and otherwise plans
-  // for the conservative phone size; the host knows better — its own RAM (`os.totalmem`),
-  // or whether an unreported device is a desktop (`cpuMemoryCeiling`).
-  const withDeviceMemory = (s: LocalDeviceSupport): LocalDeviceSupport => {
-    const cpu = s.backends?.cpu;
-    if (!cpu || cpu.deviceMemoryBytes !== undefined) return s;
-    const deviceMemoryBytes = options.deviceMemoryBytes;
-    return {
-      ...s,
-      backends: {
-        ...s.backends,
-        cpu: {
-          ...cpu,
-          ...(deviceMemoryBytes !== undefined ? { deviceMemoryBytes } : {}),
-          maxMemoryBytes: cpuMemoryCeiling(deviceMemoryBytes),
-        },
-      },
-    };
-  };
   // With nothing downloaded the picker's support read must not compile the wasm: the
   // record comes from what the realm can read itself — unless the engine's own read is
   // cheap (`supportFromEngine`). A module that will not load (or a support read that
   // throws) is "this device cannot run bfi" — with the reason reported, not dropped.
   const support = async (): Promise<LocalDeviceSupport> => {
     try {
-      const device =
-        options.supportFromEngine || (await anyBfiModelDownloaded(options.store))
-          ? withDeviceMemory(await (await bfi()).BfiEngine.support())
-          : await bfiSupportWithoutWasm(options.deviceMemoryBytes);
-      return withGpuRefused(device, refusals.forGood);
+      if (!options.supportFromEngine && !(await anyBfiModelDownloaded(options.store))) {
+        return withGpuRefused(await bfiSupportWithoutWasm(options.deviceMemoryBytes), refusals.forGood);
+      }
+      const { BfiEngine, wasm } = await bfi();
+      const device = withDeviceMemory(await BfiEngine.support(), options.deviceMemoryBytes);
+      const sizesOf = async () => (await options.expertSizes?.(offeredRows())) ?? {};
+      return withGpuRefused(wasm ? device : await withExpertPaging(device, sizesOf, options.expertMemory), refusals.forGood);
     } catch (e) {
       reportPageEngineFailure('bfi', 'support', e);
       return BFI_UNSUPPORTED;
@@ -274,13 +264,15 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
       if (backend === 'webgpu') gpuLost = undefined;
     }
     // A tenant LoRA adapter row opens as its base GGUF plus `loraAdapter` (`bfiLoadSource.ts`).
-    const source = bfiLoadSource(await options.store.open(row.ref), planBfiLoad(row, backend, device));
+    const from = await bfi();
+    const source = bfiLoadSource(await options.store.open(row.ref), planBfiLoad(row, backend, device), from, chosenExpertMemory(row.ref, device));
     let info: BfiModelInfo;
     try {
       info = await engine.load(source.stream, source.bytes, undefined, source.options);
     } finally {
       source.cancel();
     }
+    options.onLoaded?.(info);
     resident = { ref: row.ref, backend, compat };
     if (backend === 'webgpu' && !info.fallback) refusals.taken(row.ref);
     if (info.fallback) {
@@ -308,8 +300,7 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
   const prober = memoizedProbe('bfi', async () => {
     // Look in the store first: with nothing downloaded the wasm is never loaded.
     const extra = servableExtraRows();
-    const rows = [...localCatalogFor('bfi'), ...extra];
-    const ready = await downloadedRefs(options.store, rows.map((row) => row.ref));
+    const ready = await downloadedRefs(options.store, offeredRows().map((row) => row.ref));
     if (ready.size === 0) return null;
     const device = await servable();
     const { BfiEngine } = await bfi();

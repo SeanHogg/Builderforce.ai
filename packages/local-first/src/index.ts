@@ -19,6 +19,8 @@ export {
   type LocalId,
   type SyncId,
 } from './entityId.js';
+export { isCanvasOnlyPush } from './canvasPush.js';
+export { settleRefusedWrites } from './acceptedWrites.js';
 export { entityIdResolver, type EntityIdResolver, type SyncEntityType } from './entityIdResolver.js';
 export { CANVAS_ENTITY_TYPES, TERMINAL_EXECUTION_STATUSES, canvasTimelineRecordId, UNBOUND_DESTINATION, accountScopeOf, compareMappingAge, destinationKey, earliestMapping, inEntityScope, isTerminalExecutionStatus, normalizeServerMapping } from './records.js';
 export type {

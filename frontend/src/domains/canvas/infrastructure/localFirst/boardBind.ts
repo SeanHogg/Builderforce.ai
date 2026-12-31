@@ -14,13 +14,15 @@
  * Idempotent: a board that is already bound to this destination is `already-bound` and nothing is
  * written, so a retry after a crash (or a double click) cannot enqueue a second batch. A board bound
  * to a DIFFERENT destination is refused. Media that is not uploaded yet is not journaled, nor is any
- * object that refers to it: the upload queue journals those once the bytes are on the server.
+ * object, connection or message that refers to it (`heldBackRows.ts`): the upload queue journals those
+ * once the bytes are on the server.
  */
 
 import { destinationKey, guardCreationBinding, type EntityDestination, type LocalRecord } from '@builderforce/local-first';
-import { appendRecordEvent, unuploadedMediaIn } from './boardJournal';
+import { appendRecordEvent } from './boardJournal';
 import { BoardCommitError, type BoardWriteContext } from './boardCommit';
-import { childRecordsOf } from './boardReplica';
+import { childRecordsOf } from './boardChildren';
+import { unuploadedMediaIn } from './heldBackRows';
 import {
   CANVAS_BOARD,
   CANVAS_MEDIA,
@@ -73,6 +75,7 @@ export function bindBoardToAccount(ctx: BoardWriteContext, boardId: string, dest
     // it is the key every child waits on.
     await enqueue(movedHeader, { idempotencyKey: boardCreateKey(boardId), syncPayload: syncedBoardPayload(movedHeader.payload) });
     const children = await childRecordsOf(tx, boardId);
+    const heldBack = async (row: LocalRecord): Promise<boolean> => (await unuploadedMediaIn(tx, row.payload)).length > 0;
 
     for (const media of children.media) {
       const moved = await rebind(media);
@@ -83,20 +86,22 @@ export function bindBoardToAccount(ctx: BoardWriteContext, boardId: string, dest
     for (const object of children.objects) {
       const moved = await rebind(object);
       outcome.records += 1;
-      if ((await unuploadedMediaIn(tx, object.payload)).length > 0) continue;
+      if (await heldBack(object)) continue;
       const waits = mediaIdsIn(object.payload).map((id) => keyOf(CANVAS_MEDIA, id)).filter((key): key is string => key !== undefined);
       await enqueue(moved, { boardId, dependsOn: waits });
     }
     for (const edge of children.edges) {
       const moved = await rebind(edge);
       outcome.records += 1;
+      if (await heldBack(edge)) continue;
       const payload = edge.payload as EdgePayload;
       const waits = [payload.source, payload.target].map((id) => keyOf(CANVAS_OBJECT, id)).filter((key): key is string => key !== undefined);
       await enqueue(moved, { boardId, dependsOn: waits });
     }
     for (const message of children.timeline) {
-      await enqueue(await rebind(message), { boardId });
+      const moved = await rebind(message);
       outcome.records += 1;
+      if (!await heldBack(message)) await enqueue(moved, { boardId });
     }
     return { status: 'bound', ...outcome };
   });

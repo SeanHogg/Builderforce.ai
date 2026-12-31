@@ -10,6 +10,7 @@
  */
 
 import { REPO_GRAPH_VERSION, type SerializedRepoGraph } from '@builderforce/code/graph';
+import { createBoundedSingleFlight } from '@builderforce/read-through-cache';
 import type { Env } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 
@@ -42,7 +43,13 @@ export function repoVectorsObjectKey(p: Omit<RepoMapKeyParts, 'sha'>, space: str
 }
 
 const l1 = new Map<string, SerializedRepoGraph>();
-const inFlight = new Map<string, Promise<SerializedRepoGraph | null>>();
+/**
+ * How long a caller waits on another request's build before running its own. A healthy build
+ * may read the tarball for 20 s (`BUILD_DEADLINE_MS`, cloudRepoMap.ts), plus the R2 read, the
+ * archive request and the R2 write around it.
+ */
+export const REPO_GRAPH_BUILD_WAIT_MS = 30_000;
+const flights = createBoundedSingleFlight();
 
 function rememberL1(key: string, graph: SerializedRepoGraph): void {
   l1.delete(key);
@@ -79,33 +86,34 @@ async function writeR2(bucket: R2Bucket, key: string, graph: SerializedRepoGraph
  * The graph for `key`: L1, then R2, then `build` (stored to R2 and L1). Concurrent
  * callers for one key share a single build. `build` returning null (the repo could not
  * be read) is not cached, so the next call tries again.
+ *
+ * A build left pending by a cancelled request is replaced after {@link REPO_GRAPH_BUILD_WAIT_MS}.
+ * Only the current build stores, so the late graph of a replaced one (perhaps truncated by its
+ * deadline) never takes the place of a newer graph.
  */
 export async function getOrBuildRepoGraph(
   env: Pick<Env, 'UPLOADS'>,
   key: string,
   build: () => Promise<SerializedRepoGraph | null>,
 ): Promise<SerializedRepoGraph | null> {
-  const hot = l1.get(key);
-  if (hot) {
+  const fromL1 = (): { value: SerializedRepoGraph } | undefined => {
+    const hot = l1.get(key);
+    if (!hot) return undefined;
     rememberL1(key, hot);
-    return hot;
-  }
-  const pending = inFlight.get(key);
-  if (pending) return pending;
-  const run = (async () => {
+    return { value: hot };
+  };
+  const hit = fromL1();
+  if (hit) return hit.value;
+  return flights.run<SerializedRepoGraph | null>(key, async (flight) => {
     const stored = env.UPLOADS ? await readR2(env.UPLOADS, key) : null;
     const graph = stored ?? (await build());
     if (!graph) return null;
-    if (!stored && env.UPLOADS) await writeR2(env.UPLOADS, key, graph);
+    if (!flight.isCurrent()) return graph;
+    // L1 before the await: this build may be replaced, and a newer graph stored, during the R2 write.
     rememberL1(key, graph);
+    if (!stored && env.UPLOADS) await writeR2(env.UPLOADS, key, graph);
     return graph;
-  })();
-  inFlight.set(key, run);
-  try {
-    return await run;
-  } finally {
-    inFlight.delete(key);
-  }
+  }, { waitMs: REPO_GRAPH_BUILD_WAIT_MS, recheck: fromL1 });
 }
 
 /** Test seam: forget every L1 entry. */

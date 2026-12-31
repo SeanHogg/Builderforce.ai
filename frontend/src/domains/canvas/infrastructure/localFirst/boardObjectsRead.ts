@@ -7,7 +7,8 @@
 import type { LocalFirstChange, LocalFirstStore, LocalFirstTransaction, LocalRecord } from '@builderforce/local-first';
 import { boardFromPersistedGraph, type CanvasBoard } from '../../domain/canvasBoard';
 import { CANVAS_BOARD, CANVAS_OBJECT, type BoardPayload, type ObjectPayload } from './boardRecords';
-import { graphOf, objectRecordsOf } from './boardReplica';
+import { objectRecordsOf } from './boardChildren';
+import { graphOf } from './boardReplica';
 
 /** What {@link readBoardObjects} found: each held board's objects, and each board whose read failed. */
 export interface BoardObjectsRead {

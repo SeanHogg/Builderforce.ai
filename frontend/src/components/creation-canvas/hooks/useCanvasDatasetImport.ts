@@ -25,7 +25,7 @@ export function useCanvasDatasetImport({ mediaSink }: { mediaSink: CanvasMediaSi
    * (a storage cap) reaches the importer, which lands the file without its bytes.
    */
   const attachmentBytesStrategy: AttachmentBytesStrategy = useCallback(
-    async (file: File) => ({ sourceMediaUrl: (await mediaSink(file, 'import')).url }),
+    async (file, mediaId) => ({ sourceMediaUrl: (await mediaSink(file, 'import', mediaId)).url }),
     [mediaSink],
   );
 

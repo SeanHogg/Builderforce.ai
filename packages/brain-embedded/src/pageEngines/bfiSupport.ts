@@ -12,7 +12,9 @@ import {
   BFI_CPU_LIMITS,
   cpuMemoryCeiling,
   localCatalogFor,
+  type ExpertSizes,
   type LocalBackend,
+  type LocalCpuSupport,
   type LocalDeviceSupport,
 } from '@seanhogg/builderforce-local-inference';
 import { detectWasmSimd, probeDeviceMemoryBytes } from '@seanhogg/builderforce-memory-engine/device';
@@ -48,6 +50,37 @@ export async function anyBfiModelDownloaded(store: Pick<HfModelStore, 'status'>)
 export function withGpuRefused(support: LocalDeviceSupport, refs: Iterable<string>): LocalDeviceSupport {
   const all = new Set([...(support.gpuRefused ?? []), ...refs]);
   return all.size > 0 ? { ...support, gpuRefused: [...all] } : support;
+}
+
+/**
+ * `s` with the machine's RAM. The wasm reports the RAM it can read (`navigator.deviceMemory`) and otherwise plans for the
+ * conservative phone size; the host knows better: its own RAM (`os.totalmem`), or whether an unreported device is a
+ * desktop (`cpuMemoryCeiling`).
+ */
+export function withDeviceMemory(s: LocalDeviceSupport, deviceMemoryBytes?: number): LocalDeviceSupport {
+  const cpu = s.backends?.cpu;
+  if (!cpu || cpu.deviceMemoryBytes !== undefined) return s;
+  const known = { ...cpu, ...(deviceMemoryBytes !== undefined ? { deviceMemoryBytes } : {}), maxMemoryBytes: cpuMemoryCeiling(deviceMemoryBytes) };
+  return { ...s, backends: { ...s.backends, cpu: known } };
+}
+
+/**
+ * The record of a NATIVE engine, which is given the model file's path and so can read experts from disk. The wasm has only
+ * a stream: its record never gets this. An engine that lists no families is from before mixture-of-experts models. One
+ * that lists some and cannot page yet lists no such family either, so the fit refuses those models by family.
+ * `sizesOf`, asked only for such an engine, answers what the experts of the downloaded models take. `expertMemory` is the
+ * person's setting for them.
+ */
+export async function withExpertPaging(
+  s: LocalDeviceSupport,
+  sizesOf?: () => Promise<Readonly<Record<string, ExpertSizes>>>,
+  expertMemory?: LocalCpuSupport['expertMemory'],
+): Promise<LocalDeviceSupport> {
+  const cpu = s.backends?.cpu;
+  if (!cpu?.supported || !cpu.architectures) return s;
+  const expertSizes = await sizesOf?.();
+  const known = { ...(expertSizes ? { expertSizes } : {}), ...(expertMemory !== undefined ? { expertMemory } : {}) };
+  return { ...s, backends: { ...s.backends, cpu: { ...cpu, pagesExperts: true, ...known } } };
 }
 
 /** `support` restricted to the backends a host RUNS `bfi` on: any other backend reads as

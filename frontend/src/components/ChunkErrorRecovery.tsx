@@ -15,7 +15,8 @@ import { useAppToastSlot } from './appToastStack';
  * Each incident reloads the tab at most ONCE (the guard in `chunkErrorRecovery`).
  * When it already did, or cannot guard, the tab is NOT reloaded again: this shows a
  * non-blocking "a new version is available — reload to continue" notice whose
- * Reload is the person's own choice.
+ * Reload is the person's own choice. With the origin unreachable neither happens (no
+ * new version is known): the page stays as it is.
  */
 export function ChunkErrorRecovery() {
   const t = useTranslations('chunkError');

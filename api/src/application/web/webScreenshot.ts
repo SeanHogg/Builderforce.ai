@@ -157,6 +157,8 @@ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
  *  costs one render, not one per turn. */
 const SHOT_CACHE_KV_TTL_SECONDS = 6 * 60 * 60;
 const SHOT_CACHE_L1_TTL_MS = 10 * 60 * 1000;
+/** Concurrent requests share one billed render: its timeout, plus the host check and reading the image. */
+const SHOT_WAIT_MS = 2 * RENDER_TIMEOUT_MS;
 
 /**
  * Tokens that may carry the `Browser Rendering:Edit` scope, most specific first.
@@ -356,6 +358,6 @@ export async function captureWebScreenshotCached(
     env as Env,
     `web-shot:${viewport}:${fullPage ? 'full' : 'screen'}:${rawUrl.trim()}`,
     () => captureWebScreenshot(env, rawUrl, { viewport, fullPage }),
-    { kvTtlSeconds: SHOT_CACHE_KV_TTL_SECONDS, l1TtlMs: SHOT_CACHE_L1_TTL_MS },
+    { kvTtlSeconds: SHOT_CACHE_KV_TTL_SECONDS, l1TtlMs: SHOT_CACHE_L1_TTL_MS, waitMs: SHOT_WAIT_MS },
   );
 }

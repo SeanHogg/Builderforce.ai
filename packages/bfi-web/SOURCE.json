@@ -1,24 +1,24 @@
 {
   "repository": "SeanHogg/builderforce-inference",
   "crate": "crates/bfi-web",
-  "commit": "aeb2d9bfd90cc5f480173ca2e19d62be7e5eab5f",
-  "run": 52747719704,
-  "version": "2026.12.31",
+  "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
+  "run": 52910827227,
+  "version": "2026.12.34",
   "build": "wasm-pack build crates/bfi-web --target web --release --out-dir pkg",
   "threadsBuild": "node crates/bfi-web/build-threads.mjs",
-  "threadsCommit": "aeb2d9bfd90cc5f480173ca2e19d62be7e5eab5f",
+  "threadsCommit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
   "files": {
-    "bfi_web.js": "bd95158f433753e7b1b1ae651be89a1d8ecc0747289d80ac2f1e27399620f6e4",
-    "bfi_web.d.ts": "fc92df6d5e8e130b2f5f66114aa3d1b6c5dafb04518c7b2b20e6c14edc4816b5",
-    "bfi_web_bg.wasm": "280722941d7d6b94a338b2b4f4892c7844239f3b62d87d3dad1b035517941d93",
-    "threads/bfi_web.d.ts": "ab7a7287c41e4c2cca75325bb0bb4b76c76ed1034510082588dc4be7b78fc0fd",
-    "threads/bfi_web.js": "41b6258e090e81d3119f59661474c3ece462f8b051a3b9f94bb6344b22ea413f",
-    "threads/bfi_web_bg.wasm": "276dcda3ad28709dd6b8ed9db500b3c2a94e815f72f9b5ab930efb9b866f4c59",
+    "bfi_web.js": "5469dbeb69932e68ceb6aa621567fa0dde77c5e0be47efef0bcb73affa089dc7",
+    "bfi_web.d.ts": "e050d61da1ea539e5420c8eb527ef2acf8be31c80345786226555bf15686e276",
+    "bfi_web_bg.wasm": "b7e9b1d90f235dd11877caed1aa50a1c84a012e05741b965a5a0a3897dfafc85",
+    "threads/bfi_web.d.ts": "df6e0e44b81e3946fcee1191628870cc25d1b5506b94784c5890e1aa1fca381c",
+    "threads/bfi_web.js": "1ae3e47d49d6ae8f0dd10926de7c6e6787bb3250717aff8b52c8f1bc78c415e4",
+    "threads/bfi_web_bg.wasm": "909e445c23c4b38a7ae85a185e3f740cb9e6a0e77503a5a68393d42ae9e20eae",
     "threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.no-bundler.js": "91c38c810291e74887036a1eb1a0d599c3af5cb2cb28b62e396e27e661e21228"
   },
   "notices": {
     "LICENSE": "15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8",
-    "THIRD_PARTY_NOTICES": "ee1ddc764aec02c89da60ef84e476805693290ddcb74785f3471a8256b3b64af"
+    "THIRD_PARTY_NOTICES": "755c1087d754562b81a7f0044827aebf8dc53dd43bd1f6ab48494da81bbf78e5"
   },
   "stdNotices": {
     "THIRD_PARTY_NOTICES": "904372a05b6ccadbc43580073e471ced550012a73157b7d72d4630642138a284"

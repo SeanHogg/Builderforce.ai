@@ -3,7 +3,7 @@ import type { ComposerMenuSection, PromptOptionsOpenRequest, PromptOptionsTab } 
 
 /**
  * Open ONE composer's `/` menu on a tab — the remedy a chat banner offers when the fix
- * lives in the menu ("Download a local model", "Pick a model" → the Model tab, where
+ * lives in the menu ("Download a local model", "Pick a model" → the Agents tab, where
  * on-device models are listed and downloaded and a model is picked).
  *
  * Keyed by COMPOSER ID: the banner that raised the remedy names the composer it sits

@@ -11,6 +11,7 @@ import { N, obj, str, type Json } from '../builtinToolSchema';
 import { replayRoute, type BuiltinTool } from '../builtinToolContext';
 import { idArg } from '../builtinToolIds';
 import { argPatch, patchId, PATCH_BOOL, patchStr, queryPath } from '../builtinToolPatch';
+import { projectFileRoute, projectFilesRoute, readOptionalProjectFile, readProjectFile, writeProjectFile } from '../projectFileRoute';
 import { routeReplayTool } from './toolFactories';
 
 export const PLATFORM_TOOLS: BuiltinTool[] = [
@@ -28,10 +29,18 @@ export const PLATFORM_TOOLS: BuiltinTool[] = [
   routeReplayTool({ ...definitions['board_connections.sync'], method: 'POST', path: (a) => `/api/board-connections/${encodeURIComponent(str(a.id))}/sync` }),
 
   // ---- Project files (R2-backed; save uses a raw text/plain body) ----
-  routeReplayTool({ ...definitions['project_files.list'], method: 'GET', path: (a) => `/api/projects/${idArg(a.projectId, 'projectId')}/files` }),
-  routeReplayTool({ ...definitions['project_files.read'], method: 'GET', path: (a) => `/api/projects/${idArg(a.projectId, 'projectId')}/files/${str(a.path).split('/').map(encodeURIComponent).join('/')}` }),
-  { ...definitions['project_files.save'], run: (ctx, a) => replayRoute(ctx, 'PUT', `/api/projects/${idArg(a.projectId, 'projectId')}/files/${str(a.path).split('/').map(encodeURIComponent).join('/')}`, undefined, { rawText: str(a.content) }) },
-  routeReplayTool({ ...definitions['project_files.delete'], method: 'DELETE', path: (a) => `/api/projects/${idArg(a.projectId, 'projectId')}/files/${str(a.path).split('/').map(encodeURIComponent).join('/')}` }),
+  routeReplayTool({ ...definitions['project_files.list'], method: 'GET', path: (a) => projectFilesRoute(idArg(a.projectId, 'projectId')) }),
+  {
+    ...definitions['project_files.read'],
+    run: async (ctx, a) => {
+      const projectId = idArg(a.projectId, 'projectId');
+      return a.optional === true
+        ? readOptionalProjectFile(ctx, projectId, str(a.path))
+        : readProjectFile(ctx, projectId, str(a.path));
+    },
+  },
+  { ...definitions['project_files.save'], run: async (ctx, a) => writeProjectFile(ctx, idArg(a.projectId, 'projectId'), str(a.path), a.content) },
+  routeReplayTool({ ...definitions['project_files.delete'], method: 'DELETE', path: (a) => projectFileRoute(idArg(a.projectId, 'projectId'), str(a.path)) }),
 
   // ---- Projects: key availability check ----
   routeReplayTool({ ...definitions['projects.check_key'], method: 'GET', path: (a) => `/api/projects/check-key?key=${encodeURIComponent(str(a.key).trim().toUpperCase())}` }),

@@ -12,7 +12,8 @@
  * Vendored like `bfi-web` (PRD 34 §4): the bytes live in this repo and trace to a commit. One run on main of the
  * inference repo's `bfi-node` workflow, or of its `Release` workflow when that built bfi-node, gives everything: every platform's addon, and the licence notices of the
  * toolchain that built it. SOURCE.json records that run, its commit and the sha256 of every file. The JS face is the
- * one of that commit, and an addon whose build stamp names another commit is refused: the two only work together.
+ * one of that commit, and an addon whose build stamp names another commit is refused: the two only work together. So is
+ * a pair with different interface numbers (`lib/bfiNodeInterface.mjs`).
  *
  *   node scripts/vendor-bfi-node.mjs --run <id>   vendor that CI run (needs `gh`, logged in). A local build cannot be
  *                                                 vendored: only the workflow makes the notices that belong to a build
@@ -24,6 +25,7 @@
 import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ADDON_SOURCE, interfaceProblems, loadPair, requireOneInterface } from './lib/bfiNodeInterface.mjs';
 import { addonFileName, addonTagOf, assertAddonFile } from './lib/nativeAddonFormat.mjs';
 import { artifactKeys, diffAgainst, hashFile, mixedBuildProblems, noticeProblems, replaceVendored, REPOSITORY, requireStamp, runNotices, sourceRepository, vendorNotices, withCiRun, writeJson } from './lib/vendoredBuild.mjs';
 
@@ -54,6 +56,14 @@ function checkFormat(file) {
   }
 }
 
+/** This machine's addon at `addonFile`, loaded by `indexFile`: its mismatch, if any. One that cannot load here for another reason is only told. */
+function mismatchHere(indexFile, addonFile) {
+  if (!existsSync(addonFile)) return undefined;
+  const { mismatch, unloaded } = loadPair(indexFile, addonFile);
+  if (unloaded) console.warn(`bfi-node vendor: ${addonFile} does not load on this machine, so its interface was not asked: ${unloaded}`);
+  return mismatch;
+}
+
 const args = process.argv.slice(2);
 
 if (args.includes('--check')) {
@@ -67,6 +77,13 @@ if (args.includes('--check')) {
   };
   const problems = diffAgainst(vendorDir, expected, [...FACE_FILES, ...new Set([...addons, ...Object.keys(record.platforms ?? {}).map(fileOf)])]);
   problems.push(...noticeProblems({ name: 'bfi-node', vendorDir, record, source }), ...mixedBuildProblems(record));
+  // A missing index.js is already a problem above.
+  const index = join(vendorDir, 'index.js');
+  if (existsSync(index)) {
+    problems.push(...interfaceProblems({ indexJs: readFileSync(index, 'utf8'), record }));
+    const mismatch = mismatchHere(index, join(vendorDir, addonFileName()));
+    if (mismatch) problems.push(mismatch);
+  }
   if (record.dirty) problems.push(`the JS face was vendored from a dirty tree (${record.commit}) — commit the inference changes and re-vendor`);
   for (const [platform, p] of Object.entries(record.platforms ?? {})) {
     if (p.dirty) problems.push(`${fileOf(platform)} was built from a dirty tree (${p.commit}) — re-vendor it from a clean one`);
@@ -97,11 +114,15 @@ function vendorRun({ dir, run, commit }) {
     return text;
   };
   const face = FACE_FILES.map((name) => [name, atCommit(`${crate}/${name}`)]);
+  const shared = requireOneInterface({ indexJs: atCommit(`${crate}/index.js`), libRs: atCommit(`${crate}/${ADDON_SOURCE}`), commit });
   const { version } = JSON.parse(atCommit(`${crate}/package.json`));
   const license = atCommit('LICENSE');
 
   replaceVendored(vendorDir, (staged) => {
     for (const [name, text] of face) writeFileSync(join(staged, name), text);
+    const here = addons.find(({ from }) => from.endsWith(addonFileName()));
+    const mismatch = here && mismatchHere(join(staged, 'index.js'), here.from);
+    if (mismatch) throw new Error(mismatch);
     for (const { platform, from } of addons) copyFileSync(from, join(staged, fileOf(platform)));
     writeJson(join(staged, 'package.json'), { ...JSON.parse(readFileSync(join(staged, 'package.json'), 'utf8')), version });
     writeJson(join(staged, 'SOURCE.json'), {
@@ -110,6 +131,7 @@ function vendorRun({ dir, run, commit }) {
       commit,
       run,
       version,
+      interface: shared,
       build: `node ${crate}/build.mjs [--target <rust triple>]`,
       files: Object.fromEntries(FACE_FILES.map((name) => [name, hashFile(join(staged, name))])),
       ...vendorNotices({ vendorDir: staged, license, notices }),

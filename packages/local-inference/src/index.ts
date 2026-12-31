@@ -86,12 +86,12 @@ export {
   localModelLabel,
   probeLocalRuntimes,
   type FetchLike,
-  type LocalModel,
   type LocalProbeOptions,
   type LocalRuntimeProbe,
   type LocalRuntimeProber,
   type OllamaLoadedModel,
 } from './probe.js';
+export type { LocalModel } from './localModel.js';
 export { localCatalogView } from './catalogView.js';
 // The machine store's path is pure (no DOM, no Node), so the root carries it too: a Node
 // host reads it without pulling the browser-only `./model-store` adapters.
@@ -166,6 +166,8 @@ export {
   type LocalModelUnfit,
   type LocalWebGpuSupport,
 } from './fit.js';
+export { isDefaultExpertMemory } from './expertMemory.js';
+export { EXPERT_KV_DTYPE, modelHasExperts, type ExpertSizes } from './expertPaging.js';
 export { bytesPerParam, estimateWeightBytes } from './weightBytes.js';
 export {
   localFirstPlan,

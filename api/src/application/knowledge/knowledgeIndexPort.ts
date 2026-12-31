@@ -22,11 +22,15 @@ import { base64ToBytes, bytesToBase64 } from '../../domain/shared/bytes';
 import type { Env } from '../../env';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { DEFAULT_EMBEDDING_VENDOR_CALL_TIMEOUT_MS } from '../llm/embeddingVendors/types';
 import { getKnowledgeGraph, type KnowledgeGraphDeps } from './getKnowledgeGraph';
 
 const SOURCE = 'application/knowledge/knowledgeIndexPort.ts';
 /** A decoded index stays warm in the isolate this long. */
 const INDEX_L1_TTL_MS = 10 * 60_000;
+/** Concurrent cold misses share one build. It embeds every card in batches, each with its own
+ *  timeout and no overall one: this allows four batches that each run to their limit. */
+export const INDEX_BUILD_WAIT_MS = 4 * DEFAULT_EMBEDDING_VENDOR_CALL_TIMEOUT_MS;
 
 export interface KnowledgeIndexScope {
   namespace: string;
@@ -89,7 +93,7 @@ export function r2KnowledgeIndexPort(
           });
         }
         return bytesToBase64(bytes);
-      }, { l1TtlMs: INDEX_L1_TTL_MS });
+      }, { l1TtlMs: INDEX_L1_TTL_MS, waitMs: INDEX_BUILD_WAIT_MS });
       return blob ? loadKnowledgeIndex(base64ToBytes(blob), embedder) : null;
     },
   };

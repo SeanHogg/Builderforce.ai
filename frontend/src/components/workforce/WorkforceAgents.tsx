@@ -66,6 +66,7 @@ import {
   type CloudAgentFormState,
 } from './CloudAgentFormFields';
 import { useRuntimeSurfaceRefusal } from './RuntimeSurfaceSelect';
+import { useWorkspacePeople } from './useWorkspacePeople';
 import { useFormat } from "@/i18n/useFormat";
 import { faultText } from '@/lib/apiClient';
 import { type AgentKind, inviteBtn, cardStyle } from './workforceAgentChrome';
@@ -129,9 +130,6 @@ export function WorkforceAgents({ tenantId }: { tenantId?: number }) {
   const [purchasedAgents, setPurchasedAgents] = useState<PublishedAgent[]>([]);
 
   // --- People: human members + pending invites -----------------------------
-  const [members, setMembers] = useState<TenantMember[]>([]);
-  const [pendingInvites, setPendingInvites] = useState<PendingInvitation[]>([]);
-  const [loadingPeople, setLoadingPeople] = useState(true);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<TenantMember | null>(null);
@@ -140,6 +138,10 @@ export function WorkforceAgents({ tenantId }: { tenantId?: number }) {
 
   const [error, setError] = useState('');
   const { report: reportPlanLimit, show: showPlanLimit } = usePlanLimitWall();
+  const onPeopleError = useCallback((e: unknown) => {
+    if (!reportPlanLimit(e)) setError(faultText(e, tWf('errLoadMembers')));
+  }, [reportPlanLimit]);
+  const { members, setMembers, pendingInvites, setPendingInvites, loadingPeople, loadPeople } = useWorkspacePeople(onPeopleError);
 
   // --- "Add agent" create dialog -------------------------------------------
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -193,25 +195,6 @@ export function WorkforceAgents({ tenantId }: { tenantId?: number }) {
   const loadManifests = useCallback(() => {
     return artifactAssignments.agentManifests().then(setAgentManifests).catch(() => setAgentManifests({}));
   }, []);
-
-  // People (members + pending invites) require the tenant token; both share one
-  // loading flag since they render in the same section of the grid.
-  const loadPeople = useCallback(async () => {
-    if (!tenant || !tenantToken) { setLoadingPeople(false); return; }
-    setLoadingPeople(true);
-    try {
-      const [memberList, inviteList] = await Promise.all([
-        membersApi.list(String(tenant.id)),
-        membersApi.listInvitations(String(tenant.id)).catch(() => [] as PendingInvitation[]),
-      ]);
-      setMembers(memberList);
-      setPendingInvites(inviteList);
-    } catch (e) {
-      if (!reportPlanLimit(e)) setError(faultText(e, tWf('errLoadMembers')));
-    } finally {
-      setLoadingPeople(false);
-    }
-  }, [tenant, tenantToken, reportPlanLimit]);
 
   useEffect(() => { loadHosts(); loadCloud(); loadPurchased(); loadPeople(); loadManifests(); loadVscode(); }, [loadHosts, loadCloud, loadPurchased, loadPeople, loadManifests, loadVscode]);
 

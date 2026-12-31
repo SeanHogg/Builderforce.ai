@@ -27,6 +27,11 @@ describe('mayBindSyncDestination — the ONE first-bind policy', () => {
     for (const role of ['viewer', 'contributor', 'member', '']) expect(mayBindSyncDestination({ ...AUTH, role }, 'push')).toBe(false);
   });
 
+  it('lets a contributor bind a push of boards only, and still no viewer', () => {
+    for (const role of ['contributor', 'developer', 'manager', 'owner']) expect(mayBindSyncDestination({ ...AUTH, role }, 'push', true)).toBe(true);
+    for (const role of ['viewer', 'member', '']) expect(mayBindSyncDestination({ ...AUTH, role }, 'push', true)).toBe(false);
+  });
+
   it('lets any member read a destination', () => {
     expect(mayBindSyncDestination({ ...AUTH, role: 'viewer' }, 'pull')).toBe(true);
     expect(mayBindSyncDestination({ ...AUTH, role: 'nobody' }, 'pull')).toBe(false);
@@ -70,6 +75,32 @@ describe('resolveSyncDestination', () => {
       .toMatchObject({ ok: true, projectPending: false });
     expect(await resolveSyncDestination({ kind: 'bound', projectId: '../7' }, AUTH, s, { purpose: 'pull' }))
       .toEqual({ ok: false, status: 400, code: 'destination_project_invalid' });
+  });
+
+  it('takes a contributor\'s push only when it is boards only: every event a canvas entity, no project, no ticket', async () => {
+    const contributor = { ...AUTH, role: 'contributor' };
+    const boards = [{ entityType: 'canvas-board' }, { entityType: 'canvas-media' }];
+    const references = { ...stores({ owned: [41] }).references, ticketMemoryAccessible: async () => true };
+    const push = (destination: Parameters<typeof resolveSyncDestination>[0], events?: { entityType: string }[]) =>
+      resolveSyncDestination(destination, contributor, { ...stores(), references }, { purpose: 'push', ...(events ? { events } : {}) });
+    const forbidden = { ok: false, status: 403, code: 'destination_bind_forbidden' };
+    expect(await push({ kind: 'bound' }, boards)).toMatchObject({ ok: true });
+    expect(await push({ kind: 'bound' }, [...boards, { entityType: 'ticket' }])).toEqual(forbidden);
+    expect(await push({ kind: 'bound' }, [])).toEqual(forbidden);
+    expect(await push({ kind: 'bound' })).toEqual(forbidden);
+    expect(await push({ kind: 'bound', projectId: '41' }, boards)).toEqual(forbidden);
+    expect(await push({ kind: 'bound', ticketId: '5' }, boards)).toEqual({ ok: false, status: 403, code: 'destination_ticket_forbidden' });
+  });
+
+  it('regression: a contributor\'s boards go to the workspace\'s own destination, named with or without its tenant', async () => {
+    const push = (destination: Parameters<typeof resolveSyncDestination>[0], role: string) =>
+      resolveSyncDestination(destination, { ...AUTH, role }, stores(), { purpose: 'push', events: [{ entityType: 'canvas-board' }] });
+    const forbidden = { ok: false, status: 403, code: 'destination_bind_forbidden' };
+    expect(await push({ kind: 'bound', tenantId: '7' }, 'contributor')).toMatchObject({ ok: true, key: destinationKey({ kind: 'bound', tenantId: '7' }) });
+    for (const extra of [{ repository: 'r' }, { platformInstance: 'https://example.test' }, { accountId: 'user-7' }]) {
+      expect(await push({ kind: 'bound', ...extra }, 'contributor')).toEqual(forbidden);
+      expect(await push({ kind: 'bound', ...extra }, 'developer')).toMatchObject({ ok: true });
+    }
   });
 
   it('refuses a caller without write access with 403', async () => {

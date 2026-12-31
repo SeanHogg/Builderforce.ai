@@ -8,11 +8,8 @@
  * Validation against `INSIGHT_PANEL_KINDS` is the panel's job.
  */
 
+import { FOLLOW_PARAM, INSIGHT_PANEL_PARAMS, PANEL_PARAM, TIME_PARAM } from '@/lib/insightPanelParams';
 import type { InsightPanelLevel } from './panelKinds';
-
-export const PANEL_PARAM = 'panel';
-export const TIME_PARAM = 't';
-export const FOLLOW_PARAM = 'follow';
 
 export interface ParsedPanelParam {
   kind: string;
@@ -51,9 +48,7 @@ export function parsePanelParams(search: string | URLSearchParams): ParsedPanelP
 /** A copy of `params` addressing `level` (or no panel at all). Other params — the filter, the site — are kept. */
 export function withPanelParams(params: URLSearchParams, level: InsightPanelLevel | null): URLSearchParams {
   const next = new URLSearchParams(params);
-  next.delete(PANEL_PARAM);
-  next.delete(TIME_PARAM);
-  next.delete(FOLLOW_PARAM);
+  for (const param of INSIGHT_PANEL_PARAMS) next.delete(param);
   if (!level) return next;
   next.set(PANEL_PARAM, formatPanelValue(level));
   if (level.t != null) next.set(TIME_PARAM, String(Math.floor(level.t)));

@@ -33,6 +33,64 @@ export interface BfiModelInfo {
    *  `adapter_refused` (a merged target over it), or another error prefix. A GPU that runs out
    *  of memory during the load is not a fallback: see `load`. */
   fallback?: { code: string; detail: string };
+  /** Present for a mixture-of-experts model on the CPU: where its experts were when it was loaded. */
+  experts?: BfiExpertsInfo;
+}
+
+/** The experts of a model: all in memory, or read from its file when a token needs them, through
+ *  `budgetBytes` of memory. `fileBytes` is their size in the file, `bytesPerToken` what one token
+ *  uses of them, `heldBytes` what is in memory now, and `hitRate` (0 to 1) how often an expert
+ *  already was; null before the first was asked for. `times` are totals since the load. */
+export type BfiExpertsInfo =
+  | { memory: 'resident'; fileBytes: number; bytesPerToken: number }
+  | {
+      memory: 'paged';
+      fileBytes: number;
+      bytesPerToken: number;
+      budgetBytes: number;
+      heldBytes: number;
+      hitRate: number | null;
+      bytesRead: number;
+      times: BfiExpertTimes;
+    };
+
+/** What the experts of a model file take, for a host that says before a load whether the model fits.
+ *  A CPU load needs the memory of its weights, its KV cache, its working set and `stepBytes`. With
+ *  the experts read from disk (`modelPath`), `minBudgetBytes` is enough in place of `memoryBytes`. */
+export interface BfiExpertSizes {
+  /** The file's model family (`general.architecture`). `load` refuses it unless
+   *  `support().backends.cpu.architectures` lists it. */
+  architecture: string;
+  /** All of them in the file. */
+  totalBytes: number;
+  /** All of them in memory, where some weight types take more. */
+  memoryBytes: number;
+  /** What one token reads of the file when none of its experts is in memory. */
+  tokenBytes: number;
+  /** The least memory they can be read from disk through. */
+  minBudgetBytes: number;
+  /** What a step of such a model takes beside the working set, in a CPU load with the options given. */
+  stepBytes: number;
+  /** The context a CPU load with the options given serves on this machine: what `load` then reports
+   *  as `BfiModelInfo.contextTokens`. */
+  contextTokens: number;
+}
+
+/** Where the time of experts read from disk went, in nanoseconds. A job is one of the three
+ *  matrices of one expert. The readers work side by side, so their sums may be more than the time
+ *  that passed. */
+export interface BfiExpertTimes {
+  /** Requests waited for experts that were not in memory. */
+  waitedNs: number;
+  /** Jobs waited for a reader. */
+  queuedNs: number;
+  /** Readers read the file. */
+  readNs: number;
+  /** Readers converted and stored what they read. */
+  placedNs: number;
+  jobs: number;
+  /** How many readers there are. */
+  readers: number;
 }
 
 export interface BfiLoraAdapterInfo {
@@ -94,6 +152,19 @@ export interface BfiLoadOptions {
   draftModel?: BfiDraftModel;
   /** A LoRA adapter merged into the primary model as it streams in. `info.loraAdapter` reports it. */
   loraAdapter?: BfiLoraAdapter;
+  /** The path of the file `chunks` is the stream of; of a model in several parts, the first one,
+   *  with the others beside it. The weights are then read from the file: `chunks` is cancelled once
+   *  its header was seen to be the file's (`load_failed:` when it is not), and `onProgress` counts
+   *  the bytes of the weights that are read, so its total is not `totalBytes`. A file with the same header
+   *  and other weights is not noticed. Only with it can a mixture-of-experts model larger than
+   *  memory load. Give an absolute path. */
+  modelPath?: string;
+  /** On the CPU, the memory for the experts of a mixture-of-experts model: `'auto'` (all of them
+   *  when they fit, else as many as the memory allows), `'all'`, or a size such as `'24GiB'` or a number of bytes,
+   *  which needs `modelPath`. `support().backends.cpu.maxMemoryBytes` limits `'all'`, a size, and what
+   *  `'auto'` keeps. Experts that `'auto'` reads from the file may take more when it is free, and give
+   *  it back when other programs need it (not on macOS). Any other value is `load_failed:`. Unset: `BFI_EXPERT_MEMORY` when there is a `modelPath`, else `'auto'`. */
+  expertMemory?: string | number;
 }
 
 /** `chat()` request fields beyond OpenAI's. */
@@ -157,6 +228,8 @@ export interface BfiContextShape {
   recurrentLayerBytes?: number;
   backend?: BfiBackend;
   kvBudgetBytes?: number;
+  /** With `backend: 'cpu'`: the `kvDtype` that `load` will get. */
+  kvDtype?: "f16" | "f32" | "q8_0";
   f16?: boolean;
   maxStorageBufferBindingSizeBytes?: number;
   maxBufferSizeBytes?: number;
@@ -186,6 +259,8 @@ export interface BfiSupport {
   f16: boolean;
   backends: {
     webgpu: BfiBackendAccepts & { supported: boolean; reason?: string; maxBufferBytes: number; maxStorageBufferBindingSizeBytes: number; f16: boolean };
+    /** `maxMemoryBytes`: the most a model may keep. With `expertMemory: 'auto'`, experts that are read
+     *  from the file may take more, and give it back. */
     cpu: BfiBackendAccepts & { supported: true; simd: boolean; threads: number; kvBudgetBytes: number; maxMemoryBytes: number; deviceMemoryBytes?: number };
   };
   /** The recipe of this engine's `embed()` for a model that `embeddingModels` does not list, before
@@ -203,6 +278,14 @@ export declare class BfiEngine {
   static create(options?: BfiCreateOptions): Promise<BfiEngine>;
   static support(): Promise<BfiSupport>;
   static contextFor(shape: BfiContextShape): number;
+  /** The sizes of the experts of the model file at `path`, the first one of a model in several
+   *  parts; `null` for a model without experts. Reads headers only, and opens no device. Rejects
+   *  with `load_failed:` for a file that cannot be read. Give an absolute path. Sizes do not mean
+   *  that the model loads: `load` refuses a family that has them (`deepseek2`), so
+   *  compare `architecture` with `support().backends.cpu.architectures`. Give the `kvDtype` that
+   *  `load` will get: `contextTokens` and `stepBytes` depend on it. A value that `load` ignores is
+   *  ignored here too. Not in `bfi-web`. */
+  static expertSizes(path: string, options?: Pick<BfiLoadOptions, 'kvDtype'>): Promise<BfiExpertSizes | null>;
   /** Where the loaded model runs; before a load and after `unload`, the backend `create` opened.
    *  On an `auto` engine it can change with every `load` (see `BfiModelInfo.fallback`), so read
    *  it after the load, not once. */

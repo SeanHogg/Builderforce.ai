@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { trackActivity, flushActivity } from '@/lib/activity/tracker';
+import { recordedFailure } from '@/lib/reportError';
 
 function LegacyCreationRouteActivity() {
   const { authReady, isAuthenticated } = useAuth();
@@ -22,7 +23,7 @@ function LegacyCreationRouteActivity() {
       url.searchParams.delete(LEGACY_CREATION_ROUTE_PARAM);
       window.history.replaceState(null, '', url);
       if (isAuthenticated) trackActivity('creation_legacy_route_adapted', { ref: source });
-    });
+    }).catch(recordedFailure('Reading a legacy creation address', undefined));
     return () => { cancelled = true; };
   }, [authReady, isAuthenticated, search]);
 

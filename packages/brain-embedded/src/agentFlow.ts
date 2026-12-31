@@ -294,10 +294,25 @@ export function pinAgentRole(
   return next;
 }
 
-/** Manual mode: choose the model a BuilderForce-held role runs on (`{ mode: 'auto' }` clears the pin). */
+/**
+ * Manual mode: choose the model a BuilderForce-held role runs on (`{ mode: 'auto' }` clears the model pin and changes no agent).
+ *
+ * BuilderForce may hold the role only as the FALLBACK for a pinned agent that is not ready. A model belongs to BuilderForce, and
+ * {@link normalizeAgentFlow} drops it while the policy still names the other agent, so picking one pins BuilderForce to the role
+ * too. When that gives BuilderForce both roles, the reviewer's AGENT pin goes (a policy never names one agent twice) and its model
+ * stays: with no other agent ready, the reviewer is BuilderForce's clone, which holds that model.
+ */
 export function pinRoleModel(policy: AgentFlowPolicy, role: Role, model: ChatModelSelection): AgentFlowPolicy {
   const next: AgentFlowPolicy = { ...policy, mode: 'manual' };
-  if (model.mode === 'auto') delete next[MODEL_KEY[role]];
-  else next[MODEL_KEY[role]] = model;
+  if (model.mode === 'auto') {
+    delete next[MODEL_KEY[role]];
+    return next;
+  }
+  next[MODEL_KEY[role]] = model;
+  const holder = next[role];
+  if (holder && holder !== BUILDERFORCE_FLOW_AGENT_ID) {
+    next[role] = BUILDERFORCE_FLOW_AGENT_ID;
+    if (next.executor === next.reviewer) delete next.reviewer;
+  }
   return next;
 }

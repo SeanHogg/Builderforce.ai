@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CreationNodeData } from '../types';
-import { storeCanvasMedia } from '@/lib/canvasMediaStore';
+import { storeCanvasMedia } from '@/lib/boardMediaStore';
 import { isDisplayableImageUrl } from '@/lib/creationDeliverables';
 import { loadAuthedImage } from '@/lib/loadAuthedImage';
 import { useExportArtifact } from '../creative/useExportArtifact';

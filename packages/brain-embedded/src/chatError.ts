@@ -39,7 +39,7 @@ export type ChatErrorActionKind =
   /**
    * The person runs Specific model and picked none — Specific promises the pick and
    * nothing else, so the turn is refused rather than quietly run as Hybrid. Offer
-   * "Pick a model" (the composer's Model tab).
+   * "Pick a model" (the model list in the composer's Agents tab).
    */
   | 'no_specific_model'
   /**

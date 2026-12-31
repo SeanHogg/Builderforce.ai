@@ -98,7 +98,7 @@ export function CanvasStage() {
             {/* Only the selected board, on a visible stage, runs its live loops
                 (presence, Evermind refresh, standup status) — a kept board, or the
                 last board held behind a full-screen route, is not being looked at. */}
-            <BoardOnScreenProvider onScreen={selected && shown}>
+            <BoardOnScreenProvider onScreen={selected && shown} covered={shown && !onStage}>
               <CreationCanvas
                 sessionId={board.sessionId}
                 persistence={board.persistence}

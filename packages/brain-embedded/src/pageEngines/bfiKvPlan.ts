@@ -10,7 +10,7 @@
  *  - `quant.ts` + `paged.ts`: {@link planBfiLoad} sizes the engine's prefix-cache budget as
  *    a bounded number of tokens of KV at the dtype the backend really stores.
  */
-import { bytesPerParam, type LocalBackend, type LocalCatalogModel, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
+import { bytesPerParam, EXPERT_KV_DTYPE, modelHasExperts, type LocalBackend, type LocalCatalogModel, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import type { HfLoraAdapterSource } from '@seanhogg/builderforce-local-inference/model-store';
 import { encodeCompatibilityKey } from '../execution/kvcache/compatibility';
 import { kvBytesPerToken } from '../execution/kvcache/paged';
@@ -29,10 +29,14 @@ export interface BfiLoadOptions {
   /** A tenant LoRA adapter merged at load, read BEFORE the primary GGUF (bfi-node / bfi-web
    *  `BfiLoraAdapter`): what the store's `open` answered for an adapter row. */
   loraAdapter?: HfLoraAdapterSource;
+  /** The file the stream is of, for the native engine to read the weights from. The wasm refuses it (`bfiLoadSource.ts`). */
+  modelPath?: string;
+  /** The memory for a mixture-of-experts model's experts: `auto`, `all`, or a size such as `24GiB`, which needs `modelPath`. */
+  expertMemory?: string | number;
 }
 
-/** The KV dtypes the engine accepts (Rust `bfi-web` `TS_TYPES` / `bfi-node` `index.d.ts`). */
-export type BfiKvDtype = 'f16' | 'f32';
+/** The KV dtypes the engine accepts (Rust `bfi-web` `TS_TYPES` / `bfi-node` `index.d.ts`); `q8_0` on the CPU only. */
+export type BfiKvDtype = 'f16' | 'f32' | 'q8_0';
 
 /** The JS option name the engine reads for the prefix-cache budget. */
 export const BFI_PREFIX_BUDGET_OPTION = 'prefixCacheBudgetBytes' satisfies keyof BfiLoadOptions;
@@ -43,15 +47,21 @@ export const BFI_KV_DTYPE_OPTION = 'kvDtype' satisfies keyof BfiLoadOptions;
 /** Tokens of KV the prefix cache may hold (bounded by the model's trained window). */
 export const BFI_PREFIX_CACHE_TOKENS = 16_384;
 
-/** The element width of the KV cache a backend stores: WebGPU f16 where the adapter has it, else f32. */
-function kvElementBytes(backend: LocalBackend, support: LocalDeviceSupport): number {
-  if (backend !== 'webgpu' || !support.f16) return 4;
-  return planQuantization({ native: 'fp16', backend: 'bfi', preconvert: false }).bytesPerParam;
+/**
+ * The KV dtype a load of `row` on `backend` stores: WebGPU f16 where the adapter has it, else f32. On the CPU f32, and
+ * {@link EXPERT_KV_DTYPE} for a model with experts.
+ */
+export function kvDtypeOf(row: LocalCatalogModel, backend: LocalBackend, support: LocalDeviceSupport): BfiKvDtype {
+  if (backend === 'cpu') return modelHasExperts(row, support.backends?.cpu?.expertSizes) ? EXPERT_KV_DTYPE : 'f32';
+  return support.f16 ? 'f16' : 'f32';
 }
 
-/** The KV dtype a load on `backend` stores, as the compatibility key spells it. */
-const kvDtypeOf = (backend: LocalBackend, support: LocalDeviceSupport): BfiKvDtype =>
-  bytesPerParam('fp16') === kvElementBytes(backend, support) ? 'f16' : 'f32';
+/** The bytes one value of a KV cache of `dtype` takes. */
+function kvElementBytes(dtype: BfiKvDtype): number {
+  if (dtype === 'f32') return 4;
+  if (dtype === 'q8_0') return bytesPerParam(dtype);
+  return planQuantization({ native: 'fp16', backend: 'bfi', preconvert: false }).bytesPerParam;
+}
 
 /** The identity of what a load of `row` on `backend` would hold in its prefix cache. */
 export function kvCompatibilityOf(row: LocalCatalogModel, backend: LocalBackend, support: LocalDeviceSupport): CompatibilityKey {
@@ -61,16 +71,19 @@ export function kvCompatibilityOf(row: LocalCatalogModel, backend: LocalBackend,
     weightsHash: `${row.ref}:${row.bytes}`,
     tokenizerId: row.family,
     positionalConfig: `ctx=${row.contextTokens}`,
-    attentionConfig: `${kv ? `layers=${kv.layers}:kvHeads=${kv.kvHeads}:headDim=${kv.headDim}` : 'shape=unknown'}:${backend}:kv=${kvDtypeOf(backend, support)}`,
+    attentionConfig: `${kv ? `layers=${kv.layers}:kvHeads=${kv.kvHeads}:headDim=${kv.headDim}` : 'shape=unknown'}:${backend}:kv=${kvDtypeOf(row, backend, support)}`,
   });
 }
 
-/** The load options for `row` on `backend`; `{}` when the row has no KV shape to size from. */
+/** The load options for `row` on `backend`. A row with no KV shape to size from (a tenant's) leaves the engine its own
+ *  defaults: `{}`, except that q8_0 is said, which no engine takes by itself. */
 export function planBfiLoad(row: LocalCatalogModel, backend: LocalBackend, support: LocalDeviceSupport): BfiLoadOptions {
-  if (!row.kv) return {};
-  const perToken = kvBytesPerToken(row.kv.layers, row.kv.kvHeads * row.kv.headDim, kvElementBytes(backend, support));
+  const kvDtype = kvDtypeOf(row, backend, support);
+  const unsized: BfiLoadOptions = kvDtype === 'q8_0' ? { [BFI_KV_DTYPE_OPTION]: kvDtype } : {};
+  if (!row.kv) return unsized;
+  const perToken = kvBytesPerToken(row.kv.layers, row.kv.kvHeads * row.kv.headDim, kvElementBytes(kvDtype));
   const tokens = Math.min(row.contextTokens, BFI_PREFIX_CACHE_TOKENS);
   return perToken > 0 && tokens > 0
-    ? { [BFI_PREFIX_BUDGET_OPTION]: Math.round(perToken * tokens), [BFI_KV_DTYPE_OPTION]: kvDtypeOf(backend, support) }
-    : {};
+    ? { [BFI_PREFIX_BUDGET_OPTION]: Math.round(perToken * tokens), [BFI_KV_DTYPE_OPTION]: kvDtype }
+    : unsized;
 }

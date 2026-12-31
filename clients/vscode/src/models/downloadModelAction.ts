@@ -8,10 +8,12 @@
  * reported by the provisioner's own UI; only the outcomes it cannot report are said here.
  */
 import * as vscode from "vscode";
+import { MODEL_ARCHITECTURE_UNSUPPORTED } from "@builderforce/model-artifact";
 import { adapterBaseName, type ChatErrorAction } from "@seanhogg/builderforce-brain-embedded/chatError";
 import { hostModelProvisioner, type ProvisionOutcome } from "../hostBfi/provision";
 import { messageOf } from "../shared/messageOf";
-import { architectureUnsupportedText } from "./localModelLabels";
+import { localRowCopy } from "./localModelLabels";
+import { recheckTenantRefusal, tenantModelRefusal } from "./tenantModelRefusal";
 import { isUnsupportedTenantModel } from "./tenantModelRows";
 
 export const DOWNLOAD_MODEL_COMMAND = "builderforce.downloadModel";
@@ -20,7 +22,7 @@ export const DOWNLOAD_MODEL_COMMAND = "builderforce.downloadModel";
 export interface DownloadModelPorts {
   ensureModel(ref: string): Promise<ProvisionOutcome>;
   warn(message: string): void;
-  /** Whether the local engine could never load `ref` (its family): refused before any download. */
+  /** Whether `ref` cannot run on this machine (its family, or the memory): refused before any download. */
   isUnsupported?(ref: string): boolean;
 }
 
@@ -75,12 +77,15 @@ export async function downloadNamedModel(ref: unknown, ports: DownloadModelPorts
     ports.warn(vscode.l10n.t("No model was named to download."));
     return "invalid";
   }
+  await recheckTenantRefusal(ref);
   if (ports.isUnsupported?.(ref)) {
-    ports.warn(architectureUnsupportedText());
+    ports.warn(localRowCopy.unsupported(tenantModelRefusal(ref) ?? MODEL_ARCHITECTURE_UNSUPPORTED));
     return "no-fit";
   }
   const outcome = await ensureOrWarn(ref, ports);
-  const message = downloadOutcomeMessage(outcome, ref);
+  // The engine may have been asked only now, and have refused it: then its reason is known here.
+  const refused = outcome === "no-fit" ? tenantModelRefusal(ref) : undefined;
+  const message = refused ? localRowCopy.unsupported(refused) : downloadOutcomeMessage(outcome, ref);
   if (message) ports.warn(message);
   return outcome;
 }

@@ -113,7 +113,7 @@ export interface ChatInputProps {
   modelSelection?: ChatModelSelection;
   modelOptions?: ChatModelOptions;
   onModelSelectionChange?: (selection: ChatModelSelection) => void;
-  /** PRD 51 D3: the person's failover preference, mounted in the Model tab as brain-ui's one
+  /** PRD 51 D3: the person's failover preference, mounted in the Agents tab as brain-ui's one
    *  `FailoverControl`. The web chat and the Canvas both pass it; omit it only where the host has no per-user preference (guest). */
   failover?: PromptOptionsFailover;
   /**
@@ -122,7 +122,7 @@ export interface ChatInputProps {
    * Omit on a surface with no such banner; no request then reaches this composer.
    */
   composerId?: string;
-  /** Whether the viewer has an account (default true). `false` (the guest panel) gives the `/` menu's Agents tab its signed-out state: no Builderforce pool, no Status or Spent tabs. */
+  /** Whether the viewer has an account (default false, so a surface with an account must pass it). `false` (the guest panel) gives the `/` menu's Agents tab its signed-out state: no Builderforce pool, no Status or Spent tabs. */
   signedIn?: boolean;
   /** The Canvas session whose app team (workforce agents running in this tab) the Agents tab lists. Omit where there is none. */
   agentSessionId?: string;

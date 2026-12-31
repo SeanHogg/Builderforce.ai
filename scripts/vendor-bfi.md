@@ -20,4 +20,4 @@ node scripts/vendor-bfi-web.mjs --run <web-run-id>
 node scripts/vendor-bfi-web.mjs --check
 ```
 
-Check each SOURCE.json against the selected run and commit. Review the generated files, notices, version and hashes together before committing. Run `node --test scripts/lib/vendoredBuild.test.mjs` for the provenance checks.
+Check each SOURCE.json against the selected run and commit. Review the generated files, notices, version and hashes together before committing. Run `node --test scripts/lib/vendoredBuild.test.mjs scripts/lib/bfiNodeInterface.test.mjs` for the provenance and interface checks. `index.js` and the native addons must have the same interface number: vendoring and `--check` refuse a pair that differs.

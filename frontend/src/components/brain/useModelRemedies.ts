@@ -28,7 +28,7 @@ type Remedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocal
  *     model that keeps crashing "Pick a model" + "Manage on-device models".
  *
  * The handlers are brain-ui's ONE derivation (`modelRemedies`) over the web's mode; the
- * menu remedies open the `/` menu's Model tab of the composer `composerId` names — the
+ * menu remedies open the `/` menu's Agents tab (where the model list is) of the composer `composerId` names — the
  * one beside the banner that raised it, never every composer on the page.
  */
 export function useModelRemedies(onDismiss: () => void, composerId: string, retry?: () => void): Remedies {
@@ -43,7 +43,7 @@ export function useModelRemedies(onDismiss: () => void, composerId: string, retr
       composerId,
       onDismiss,
       // "Download {model}" (`adapter_base_missing` / `model_not_downloaded`): the browser's own model store downloads that
-      // ref, and the Model tab opens so its progress row is in view. The banner is dismissed on click, so a failed
+      // ref, and the Agents tab opens on the model list so its progress row is in view. The banner is dismissed on click, so a failed
       // download is said in a toast (it is also reported by `downloadBrowserModel`).
       downloadModel: async (ref) => {
         requestComposerMenu(composerId, 'agents', 'coordinator');
@@ -67,7 +67,7 @@ export function useModelRemedies(onDismiss: () => void, composerId: string, retr
       pickModel: t('pickModel'),
       // An on-device engine that crashed, went away mid-answer, or keeps crashing on one
       // model (`local_engine_failed`); the last offers "Pick a model" and "Manage
-      // on-device models" — both open the same Model tab, where the model is removed.
+      // on-device models" — both open the Agents tab's model list, where the model is removed.
       engineCrashed: t('engineCrashed'),
       engineDetached: t('engineDetached'),
       modelKeepsCrashing: t('modelKeepsCrashing'),
@@ -92,7 +92,7 @@ export function useModelRemedies(onDismiss: () => void, composerId: string, retr
       providerUnavailable: t('providerUnavailable'),
       providerDetails: t('providerDetails'),
       manageLocalModels: t('manageLocalModels'),
-      // The selected model stopped answering (`model_unresponsive`): the message names it, the button opens the Model tab.
+      // The selected model stopped answering (`model_unresponsive`): the message names it, the button opens the Agents tab's model list.
       modelUnresponsive: t('modelUnresponsive', { model: '{model}' }),
       chooseAnotherModel: t('chooseAnotherModel'),
       // The chosen model failed and failover is off (`failover_off`): the sentence, and the button to the failover control.

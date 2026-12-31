@@ -14,20 +14,20 @@ Daneben gibt es eine kleinere Lücke. Wenn ein Agent etwas erklärt, bekommen Si
   "frame": "Der Agenten-Tab in den Chat-Optionen von VS Code",
   "ratio": 1.62,
   "regions": [
-    { "label": "Modus", "note": "Chat oder Arbeit", "x": 4, "y": 8, "w": 28, "h": 24, "hue": "idea" },
-    { "label": "Modell des Koordinators", "note": "Das Modell, das entscheidet, wer was tut", "x": 35, "y": 8, "w": 61, "h": 24, "hue": "idea" },
-    { "label": "Auto-Ablauf", "note": "Standardmäßig an. Wählt für jede Aufgabe einen Entwickler und einen anderen Prüfer", "x": 4, "y": 36, "w": 92, "h": 20, "hue": "make" },
-    { "label": "Entwickler", "note": "Nur im manuellen Modus festgelegt", "x": 4, "y": 60, "w": 44, "h": 20, "hue": "make" },
-    { "label": "Prüfer", "note": "Nur im manuellen Modus festgelegt", "x": 52, "y": 60, "w": 44, "h": 20, "hue": "prove" },
-    { "label": "Auf Ihrem Rechner installierte Agenten", "note": "Claude Code, Codex, Kimi, Gemini CLI und die BuilderForce-Laufzeit, an einem Ort", "x": 4, "y": 84, "w": 92, "h": 12, "hue": "accent" }
+    { "label": "Modus", "note": "Chat oder Arbeit", "x": 4, "y": 4, "w": 92, "h": 14, "hue": "idea" },
+    { "label": "Auto-Ablauf", "note": "Standardmäßig an. Wählt für jede Aufgabe einen Entwickler und einen anderen Prüfer", "x": 4, "y": 21, "w": 92, "h": 16, "hue": "make" },
+    { "label": "Eine Zeile pro Agent", "note": "BuilderForce, Claude Code, Codex, Kimi und die übrigen: wer den Chat leitet und wer hilft", "x": 4, "y": 40, "w": 92, "h": 18, "hue": "accent" },
+    { "label": "Modell", "note": "Öffnet sich unter BuilderForce, dem Agenten, dessen Modell Sie wählen", "x": 4, "y": 61, "w": 92, "h": 14, "hue": "idea" },
+    { "label": "Führt aus", "note": "Der Entwickler, in Manuell gewählt", "x": 4, "y": 78, "w": 44, "h": 18, "hue": "make" },
+    { "label": "Prüft", "note": "Der Prüfer, in Manuell gewählt", "x": 52, "y": 78, "w": 44, "h": 18, "hue": "prove" }
   ],
-  "caption": "Modus, Modell des Koordinators und jeder installierte Agent stehen in einem Tab, Sie müssen sie nicht mehr in den Einstellungen suchen."
+  "caption": "Modus, jeder installierte Agent und das Modell von BuilderForce stehen in einem Tab, Sie müssen sie nicht mehr in den Einstellungen suchen."
 }
 ```
 
 - **Der Modus** ist Chat oder Arbeit.
-- **Das Modell des Koordinators** ist das Modell, das entscheidet, wer was tut.
-- **Die auf Ihrem Rechner installierten Agenten** (Claude Code, Codex, Kimi, Gemini CLI und die BuilderForce-Laufzeit) sind an einem Ort aufgelistet.
+- **Die Agentenliste** hat eine Zeile für BuilderForce und eine für jeden auf Ihrem Rechner installierten Agenten (Claude Code, Codex, Kimi, Gemini CLI und die BuilderForce-Laufzeit). **Leitet** zeigt, wer im Chat antwortet. **Hilft** zeigt, an wen BuilderForce Arbeit übergeben darf.
+- **Das Modell** öffnet sich unter BuilderForce. Die anderen Agenten laufen mit ihrem eigenen Abonnement.
 
 ## Der Auto-Ablauf wählt den Prüfer
 
@@ -90,7 +90,7 @@ Die Diagramme helfen am anderen Ende. Ein Mermaid-Diagramm eines Ablaufs oder ei
 
 ## Was Sie heute damit tun können
 
-- **Einen Agenten-Tab öffnen** und Modus, Modell des Koordinators und jeden installierten Agenten zusammen sehen.
+- **Einen Agenten-Tab öffnen** und Modus, jeden installierten Agenten und das Modell von BuilderForce zusammen sehen.
 - **Den Auto-Ablauf eingeschaltet lassen** und einen Prüfer bekommen, der nie das Modell ist, das die Änderung geschrieben hat.
 - **Auf Manuell wechseln** und Entwickler und Prüfer selbst festlegen.
 - **Mit jedem Konto arbeiten:** mit dem bezahlten Tarif Builderforce-Modelle festlegen, den kostenlosen Pool nutzen oder sich abmelden und die eigene Anmeldung, ein lokales Modell oder einen installierten Agenten mitbringen.

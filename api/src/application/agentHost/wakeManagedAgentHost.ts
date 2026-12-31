@@ -13,6 +13,7 @@
  * booting — it only waits for the attach. An online host, an unmanaged host and an unknown
  * host are never started.
  */
+import { createBoundedSingleFlight } from '@builderforce/read-through-cache';
 import { and, eq } from 'drizzle-orm';
 import type { Env } from '../../env';
 import { buildDatabase } from '../../infrastructure/database/connection';
@@ -85,13 +86,15 @@ const defaultDeps: WakeDeps = {
   now: () => Date.now(),
 };
 
-/** In-flight starts by host: concurrent dispatches in one isolate share ONE start. */
-const startsInFlight = new Map<number, Promise<boolean>>();
+/**
+ * In-flight starts by host: concurrent dispatches in one isolate share ONE start. The wait is
+ * bounded, because the start can belong to a dispatch that was cancelled. A replacement attempt
+ * inside the marker's life finds the marker and does not start the container a second time.
+ */
+const starts = createBoundedSingleFlight();
 
-async function startOnce(env: Env, hostId: number, managed: NonNullable<ManagedHostSnapshot['managed']>, deps: WakeDeps): Promise<boolean> {
-  const running = startsInFlight.get(hostId);
-  if (running) return running;
-  const attempt = (async (): Promise<boolean> => {
+function startOnce(env: Env, hostId: number, managed: NonNullable<ManagedHostSnapshot['managed']>, deps: WakeDeps): Promise<boolean> {
+  return starts.run(String(hostId), async () => {
     if (await peekCached<{ at: number }>(env, wakeMarkerKey(hostId))) return false;
     await setCached(env, wakeMarkerKey(hostId), { at: deps.now() }, { kvTtlSeconds: 60, l1TtlMs: MANAGED_HOST_WAKE_MARKER_TTL_MS });
     const started = await deps.start(env, managed);
@@ -107,9 +110,7 @@ async function startOnce(env: Env, hostId: number, managed: NonNullable<ManagedH
       return false;
     }
     return true;
-  })().finally(() => { startsInFlight.delete(hostId); });
-  startsInFlight.set(hostId, attempt);
-  return attempt;
+  });
 }
 
 export async function wakeManagedAgentHost(

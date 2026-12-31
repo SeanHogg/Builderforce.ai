@@ -1,6 +1,6 @@
 /**
- * The `/` Work panel's state for one Rovr chat — Mode, Effort + Thinking, Memory and the
- * Model — as the shared composer's `ComposerOptions`.
+ * The `/` Work panel's state for one Rovr chat — Mode, Effort + Thinking, Memory, the
+ * account state and the Model — as the shared composer's `ComposerOptions`.
  *
  * Mode, Effort, Thinking and Memory live on the chat's DEVICE record (the run host reads
  * them per run, `host/runOptions.ts`), so they hold offline and across panel reloads;
@@ -51,7 +51,8 @@ export interface RovrChatOptions {
   projectId: number | null;
 }
 
-export function useRovrChatOptions(chat: LocalChat | undefined, onChatsChanged: () => void): RovrChatOptions {
+/** `onSignIn` opens the panel's sign-in (Settings), for the signed-out banner over the agent list. */
+export function useRovrChatOptions(chat: LocalChat | undefined, onChatsChanged: () => void, onSignIn: () => void): RovrChatOptions {
   const services = useServices();
   const signedIn = useSignedIn();
   const projectId = useSetting((s) => s.taskProjectId(), null);
@@ -129,6 +130,8 @@ export function useRovrChatOptions(chat: LocalChat | undefined, onChatsChanged: 
     thinking: { value: source.thinking ?? false, onChange: (thinking) => patch({ thinking }) },
     memory: { enabled: memory.enabled, onChange: memory.setEnabled, available: memoryAvailable(signedIn, projectId) },
     model,
+    // BuilderForce alone: no installed agents, no `coordinator`, and Rovr's turns run no Agent Flow.
+    agents: { signedIn, onSignIn },
   };
 
   return { options, memoryGap, draft: { ...draft, memoryEnabled: memory.enabled }, signedIn, request, projectId };

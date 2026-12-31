@@ -51,7 +51,7 @@ export interface ChatErrorBannerLabels extends Pick<LocalModelLabels, LocalReaso
   noSpecificModel: string;
   /** The `model_lacks_tools` verdict: the picked model can only chat, and the turn needs tools. */
   modelLacksTools: string;
-  /** Open the composer's Model tab, where a model is picked. */
+  /** Open the composer's Agents tab, where a model is picked. */
   pickModel: string;
   /** The on-device engine crashed (a wasm trap) — replaces `bfi_engine_crashed`. */
   engineCrashed: string;
@@ -196,8 +196,8 @@ export interface ChatErrorBannerProps {
   /** For the `no_local_model` verdict: open where a local model is downloaded. Also the
    *  "Manage on-device models" remedy for a model that keeps crashing (it is removed there). */
   onDownloadLocalModel?: () => void;
-  /** For the `no_specific_model` verdict: open the composer's Model tab (the one that
-   *  raised it), where a model is picked or the mode changed. Also "try another model"
+  /** For the `no_specific_model` verdict: open the Agents tab of the composer that
+   *  raised it, where a model is picked (a pick moves the mode). Also "try another model"
    *  for a model that keeps crashing. */
   onPickModel?: (section?: ComposerMenuSection) => void;
   /** For the `provider_sign_in` verdict: start that provider's sign-in. Omit where the surface cannot (the web

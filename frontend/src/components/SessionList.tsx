@@ -25,15 +25,15 @@
  */
 
 import { CANVAS_ROUTE, DEVICE_BOARD_ROUTE, canvasSegmentOf, canvasSessionPath } from '@/lib/canvas/canvasHost';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { readSession, readSessionJson, removeSession, writeSession } from '@/lib/storage';
 import { useAuth } from '@/lib/AuthContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { creationSessionsApi } from '@/lib/builderforceApi';
-import { invalidateRecentCanvases, reportStudioFailure, updateLocalCreationSession } from '@/lib/pendingWork';
+import { invalidateRecentCanvases } from '@/lib/pendingWork';
+import { useBoardRenames } from '@/components/navigation/useBoardRenames';
 import { useRecentBoards, type RecentEntry } from '@/components/navigation/useRecentBoards';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { Icon } from '@/components/ui/Icon';
@@ -58,7 +58,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const tc = useTranslations('common');
   const router = useRouter();
   const pathname = usePathname() || '';
-  const { hasTenant, tenant, user } = useAuth();
+  const { hasTenant } = useAuth();
   // Optional variant: SessionList can mount in shells without a project scope
   // provider, same as TenantProjectSwitcher — it degrades to unfiltered.
   const projectScope = useOptionalProjectScope();
@@ -66,23 +66,19 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
 
   const stage = useOptionalActiveCanvas();
   const currentId = pathname === DEVICE_BOARD_ROUTE ? stage?.active?.sessionId ?? null : canvasSegmentOf(pathname);
-  const { entries, recent, setRecent, drafts, deviceBoards, readDevice, loading } = useRecentBoards(currentProjectId, currentId ?? pathname);
-  // Null keeps the default 42%-of-rail height (globals.css) until a drag sets
-  // an explicit px value. Seeded from a stored preference, or — the first
-  // time this browser sees the panel — from its own rendered height, so the
-  // very first drag starts from where the panel already visually is rather
-  // than snapping to an arbitrary constant.
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number | null>(null);
+  const boards = useRecentBoards(currentProjectId, currentId ?? pathname);
+  const { entries, recent, setRecent } = boards;
+  const { held, rename, shownTitle } = useBoardRenames(boards);
+  // The tallest the list grows before it scrolls. The stored preference is read after
+  // mount, so the first render matches the server's.
+  const [height, setHeight] = useState(SESSION_LIST_MIN_HEIGHT);
   useLayoutEffect(() => {
     const stored = readSessionListHeight();
-    if (stored != null) { setHeight(stored); return; }
-    const measured = scrollRef.current?.getBoundingClientRect().height;
-    if (measured) setHeight(clampSessionListHeight(measured));
+    if (stored != null) setHeight(stored);
   }, []);
   const resize = usePointerResize({
     axis: 'y',
-    value: height ?? SESSION_LIST_MIN_HEIGHT,
+    value: height,
     step: RESIZE_STEP,
     clamp: clampSessionListHeight,
     onChange: (next, settled) => {
@@ -103,53 +99,42 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   } : null;
 
   const activeSession = recent.find((session) => session.id === currentId);
-  const heldHere = drafts.some(board => board.sessionId === currentId)
-    || deviceBoards.some(board => board.sessionId === currentId);
+  const heldHere = currentId != null && held.has(currentId);
   const activeTitle = entries.find(entry => entry.id === currentId)?.title ?? null;
 
   // Where a canvas's name is renamed now that the canvas itself no longer carries an
   // editable title — this is the ONE place both the display and the edit live, so it
   // cannot say one name while a stale in-flight edit says another.
   const [titleDraft, setTitleDraft] = useState('');
-  // Reload can tear down IndexedDB between blur and commit. Keep this tab's
-  // intent only until the replica acknowledges it, scoped to the board and tenant.
-  const owner = user ? `${tenant?.id ?? 'none'}:${user.id}` : 'guest';
-  const renameKey = `builderforce:create:rename:${owner}:${currentId}`;
-  const saveTitle = useCallback((id: string, previous: string, title: string) => {
-    const pending = JSON.stringify({ previous, title });
-    writeSession(renameKey, pending);
-    void updateLocalCreationSession(id, { title })
-      .then(() => {
-        if (readSession(renameKey) === pending) removeSession(renameKey);
-        return readDevice();
-      })
-      .catch((error: unknown) => void reportStudioFailure('SessionList.rename', error));
-  }, [readDevice, renameKey]);
-
-  useEffect(() => {
+  /** The board's name as last shown or committed here: `activeTitle` lags a rename until the list is read again. */
+  const settledTitle = useRef('');
+  /** The board whose name is being typed: a list read again meanwhile must not replace what is in the input. */
+  const typingFor = useRef<string | null>(null);
+  // Before paint: the input mounts in the same commit the board becomes active, and would
+  // otherwise be seen empty until a passive effect filled in its name.
+  useLayoutEffect(() => {
     if (!currentId || activeTitle == null) return;
-    const pending = heldHere ? readSessionJson<{ previous: string; title: string }>(renameKey) : null;
-    if (pending && loading) return;
-    if (pending?.previous === activeTitle && typeof pending.title === 'string' && pending.title.trim()) {
-      setTitleDraft(pending.title);
-      saveTitle(currentId, activeTitle, pending.title);
-      return;
-    }
-    // A newer rename from another tab or device takes precedence.
-    if (pending) removeSession(renameKey);
-    setTitleDraft(activeTitle);
-  }, [currentId, activeTitle, heldHere, loading, renameKey, saveTitle]);
+    settledTitle.current = heldHere ? shownTitle(currentId, activeTitle) : activeTitle;
+    if (typingFor.current !== currentId) setTitleDraft(settledTitle.current);
+  }, [currentId, activeTitle, heldHere, shownTitle]);
+  const resetTitle = () => {
+    typingFor.current = null;
+    setTitleDraft(settledTitle.current);
+  };
   const commitTitle = () => {
+    typingFor.current = null;
     if (!currentId) return;
     const value = titleDraft.trim();
-    if (!value) { setTitleDraft(activeTitle ?? ''); return; }
+    if (!value) { resetTitle(); return; }
     // A board the device holds is renamed on the device: the header write is journaled, so the
     // server hears it too — one path, offline or not.
-    if (value === activeTitle) return;
     if (heldHere && activeTitle != null) {
-      saveTitle(currentId, activeTitle, value);
+      if (value === settledTitle.current) return;
+      rename(currentId, settledTitle.current, value);
+      settledTitle.current = value;
       return;
     }
+    if (value === activeTitle) return;
     if (activeSession && value !== activeSession.title) {
       setRecent((prev) => prev.map((session) => (session.id === currentId ? { ...session, title: value } : session)));
       void creationSessionsApi.update(currentId, { title: value })
@@ -189,9 +174,8 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="nav-sessions">
       <div
-        ref={scrollRef}
         className="nav-sessions__scroll"
-        style={height != null ? ({ '--nav-sessions-height': `${height}px` } as CSSProperties) : undefined}
+        style={{ '--nav-sessions-height': `${height}px` } as CSSProperties}
       >
         {/* Starting a new app lives in the rail's top cluster (`RailTop`); this is the way to the whole library. */}
         <Link href={CANVAS_ROUTE} className="nav-sessions__more" onClick={onNavigate}>
@@ -211,11 +195,11 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
                 className="nav-item-label nav-sessions__title-input"
                 aria-label={t('renameAria')}
                 value={titleDraft}
-                onChange={(event) => setTitleDraft(event.target.value)}
+                onChange={(event) => { typingFor.current = currentId; setTitleDraft(event.target.value); }}
                 onBlur={commitTitle}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur();
-                  else if (event.key === 'Escape') setTitleDraft(activeTitle ?? '');
+                  else if (event.key === 'Escape') resetTitle();
                 }}
               />
               <CanvasSyncBadge sessionId={currentId} />
@@ -231,31 +215,31 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
         {scoped ? (
           <>
             {tied.length > 0 && (
-              <div className="nav-sessions__recents">
+              <div>
                 <div className="ui-eyebrow nav-sessions__label">
                   {t('tiedToProject')}
                   <span className="nav-sessions__count">({tiedAll.length})</span>
                 </div>
-                <div className="nav-sessions__recent-list">{tied.map(renderEntry)}</div>
+                {tied.map(renderEntry)}
               </div>
             )}
             {unfiled.length > 0 && (
-              <div className="nav-sessions__recents">
+              <div>
                 <div className="ui-eyebrow nav-sessions__label">
                   {tc('unfiled')}
                   <span className="nav-sessions__count">({unfiledAll.length})</span>
                 </div>
-                <div className="nav-sessions__recent-list">{unfiled.map(renderEntry)}</div>
+                {unfiled.map(renderEntry)}
               </div>
             )}
           </>
         ) : unfiled.length > 0 && (
-          <div className="nav-sessions__recents">
+          <div>
             <div className="ui-eyebrow nav-sessions__label">
               {t('recents')}
               <span className="nav-sessions__count">({unfiledAll.length})</span>
             </div>
-            <div className="nav-sessions__recent-list">{unfiled.map(renderEntry)}</div>
+            {unfiled.map(renderEntry)}
           </div>
         )}
       </div>
@@ -265,7 +249,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
         role="separator"
         aria-orientation="horizontal"
         aria-label={t('resizeAria')}
-        aria-valuenow={height ?? SESSION_LIST_MIN_HEIGHT}
+        aria-valuenow={height}
         aria-valuemin={SESSION_LIST_MIN_HEIGHT}
         aria-valuemax={SESSION_LIST_MAX_HEIGHT}
         tabIndex={0}

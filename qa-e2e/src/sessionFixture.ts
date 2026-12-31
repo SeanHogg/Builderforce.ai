@@ -48,7 +48,8 @@ export const test = base.extend<{ adoptRotatedSession: void }, { bfSession: Work
   }, { scope: 'worker' }],
 
   storageState: async ({ storageState, bfSession, baseURL }, use) => {
-    if (projectId() != null) {
+    // `playwright.anon.config.ts` runs guest cases with no account to sign in.
+    if (projectId() != null || process.env.BF_QA_ANONYMOUS === '1') {
       await use(storageState);
       return;
     }

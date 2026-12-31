@@ -12,15 +12,15 @@
  *
  * Which board wins reuses what the canvas already has rather than a second rule: `adoptRemoteBoard`
  * decides whether the server's board is newer and translates its graph (and says what it could not
- * render), and `mergeCollaboratorBoards` — local last — is the rebase when this device still has
- * unsent edits. The store ends up holding the same union: records with a pending local edit are
- * never overwritten (`ingestFromServer`).
+ * render). The rebase, when this device still has unsent edits, is the read-in itself: records with an
+ * unsynced local edit (pending, or held back for its media) or a newer accepted version are never
+ * overwritten (`ingestFromServer`), so the store holds the server's board with this device's edits over it.
  */
 
 import type { EntityDestination, LocalFirstStore } from '@builderforce/local-first';
 import { adoptRemoteBoard } from '../../application/AdoptRemoteBoard';
 import { boardSignature, type CanvasSessionPort } from '../../application/PersistCanvas';
-import { mergeCollaboratorBoards, type CanvasBoard, type RejectedCanvasObject } from '../../domain/canvasBoard';
+import type { CanvasBoard, RejectedCanvasObject } from '../../domain/canvasBoard';
 import { reportLocalFirstFailure, type LocalFirstFailureSink } from '@/lib/localFirst/reportLocalFirstFailure';
 import { ingestFromServer, mappedKeysOf, pendingIdsOf, readBoard, seedFromServer, type BoardReplica } from './boardReplica';
 import type { ServerBoardSnapshot } from './boardRecords';
@@ -51,7 +51,7 @@ export type ReconcileOutcome =
   | {
     kind: 'seeded' | 'replaced' | 'rebased';
     replica: BoardReplica;
-    /** The board `mergeCollaboratorBoards` produced for a rebase (local last); the store holds the same objects. */
+    /** For a rebase, the board to show: the stored one, read after the server's was read in. */
     rebased?: CanvasBoard;
     /** Objects the server's board carried that this build cannot render. */
     rejected: RejectedCanvasObject[];
@@ -130,12 +130,10 @@ export async function reconcileBoard(options: BoardOpenOptions, boardId: string,
     const { pending, fresh } = applied;
     if (!fresh) return { kind: 'offline', error: 'replica_lost' };
     if (pending.size === 0) return { kind: 'replaced', replica: fresh, rejected: decision.rejected };
-    // The rebase: the server's board, with this device's UNSENT objects laid over it (local last).
-    const unsent: CanvasBoard = {
-      nodes: replica.board.nodes.filter((node) => pending.has(node.id)),
-      edges: replica.board.edges.filter((edge) => pending.has(edge.id)),
-    };
-    return { kind: 'rebased', replica: fresh, rebased: mergeCollaboratorBoards(unsent, decision.board), rejected: decision.rejected };
+    // The store's board IS the rebase. The snapshot is older than a write the server accepted while it was in
+    // flight, and the read-in knows it (the row's mapping is ahead), so no row is taken from the snapshot itself:
+    // on screen, an older value would be saved back over the newer one.
+    return { kind: 'rebased', replica: fresh, rebased: fresh.board, rejected: decision.rejected };
   } catch (error) {
     // The expected failure is the network being down; it is still REPORTED, never swallowed, and the
     // replica stays the board on screen.

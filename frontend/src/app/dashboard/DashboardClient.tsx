@@ -41,6 +41,7 @@ import { fetchPendingApprovalCount, fetchTaskCounts } from '@/lib/dashboardCount
 import type { WorkspaceCanvasPanel } from '@/components/workspace-canvas/WorkspaceCanvas';
 import { WorkspacePanelList } from '@/components/workspace-canvas/WorkspacePanelList';
 import { usePublishReferenceChrome, usePublishReferenceSelect, usePublishStageSelect, useReferenceRailActive } from '@/lib/referenceChrome';
+import { leaveForBoard } from '@/lib/canvas/leaveForBoard';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
 import { openedBoardHref } from '@/lib/openedBoardHref';
 import { usePlanLimitWall } from '@/components/usePlanLimitWall';
@@ -168,10 +169,10 @@ export default function DashboardPage() {
       // THE one start-a-session use case (`lib/canvas/startCreationSession.ts`): a server
       // session, or — if the server is briefly unavailable — the intent kept on a local
       // board that is claimed into the workspace on the next load.
-      const { sessionId } = await startCreationSession({ prompt: p, isAuthenticated, hasTenant, surface: 'canvas' });
+      const left = await leaveForBoard(startCreationSession({ prompt: p, isAuthenticated, hasTenant, surface: 'canvas' }), ({ sessionId }) => router.push(openedBoardHref({ sessionId })));
+      if (!left) return; // They switched tabs meanwhile: the prompt stays in the box.
       setSentPrompts((prev) => [...prev, p]);
       setPrompt('');
-      router.push(openedBoardHref({ sessionId }));
     } catch (error) {
       // Only a plan limit reaches here; the quota line below the box already says why.
       reportPlanLimit(error);

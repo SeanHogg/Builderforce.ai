@@ -1,7 +1,6 @@
 /**
  * The model list the Agents tab shows: the rows `buildModelItems` makes, grouped by who they belong to
- * (brain-embedded's `groupModelItems`, which also applies the viewer's account state). One row component, shared with
- * the flat list `ModelPane` still renders for a host that wires no account state.
+ * (brain-embedded's `groupModelItems`, which also applies the viewer's account state).
  */
 import {
   modelCategoryLabel,
@@ -19,11 +18,11 @@ const GROUP_LABEL = {
   workspace: 'agentsGroupWorkspace',
 } as const satisfies Record<ModelGroup, keyof PromptOptionsLabels>;
 
-export function modelGroupLabel(group: ModelGroup, labels: PromptOptionsLabels): string {
+function modelGroupLabel(group: ModelGroup, labels: PromptOptionsLabels): string {
   return labels[GROUP_LABEL[group]];
 }
 
-/** One model row (also used by the flat list). An `unavailable` one shows its reason and cannot be picked; it is
+/** One model row. An `unavailable` one shows its reason and cannot be picked; it is
  *  `aria-disabled`, not `disabled`, so the keyboard still reaches it and a screen reader says why. */
 export function ModelOption({ item, active, labels, onPick }: {
   item: ModelItem;

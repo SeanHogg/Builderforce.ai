@@ -5,7 +5,7 @@ vi.mock('@/lib/builderforceApi', () => ({ brain: {} }));
 vi.mock('@/lib/apiClient', () => ({ apiRequestStream: (path: string) => stream(path) }));
 vi.mock('@/lib/auth', () => ({ AUTH_API_URL: 'https://api.example.com' }));
 
-import { fetchCanvasMediaBlob } from './canvasMediaStore';
+import { MediaDownloadDropped, fetchCanvasMediaBlob } from './canvasMediaStore';
 
 beforeEach(() => { stream.mockReset(); vi.unstubAllGlobals(); });
 
@@ -49,6 +49,15 @@ describe('fetchCanvasMediaBlob', () => {
     await expect(fetchCanvasMediaBlob('https://evil.example.net/api/brain/uploads/k')).rejects.toThrow('rejected');
     expect(stream).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('tells a download that stopped part-way from a refused URL, keeping the browser\'s own error', async () => {
+    const dropped = new TypeError('network error');
+    stream.mockResolvedValue({ ok: true, blob: async () => { throw dropped; } });
+    const error: unknown = await fetchCanvasMediaBlob('https://api.example.com/api/brain/uploads/k').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(MediaDownloadDropped);
+    expect(error).toMatchObject({ name: 'TypeError', message: 'network error', cause: dropped });
+    await expect(fetchCanvasMediaBlob('/api/brain/uploads/../x')).rejects.not.toBeInstanceOf(MediaDownloadDropped);
   });
 
   it('throws on a refused read', async () => {

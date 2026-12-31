@@ -106,6 +106,23 @@ export class ReplayRouteError extends Error {
 }
 
 /**
+ * Whether URL parsing would resolve a `.` or `..` segment of this path, so the request would
+ * reach a different route than the one the tool named. `encodeURIComponent('..')` is still `..`,
+ * so encoding an argument does not prevent it. Matches what the URL parser treats as a dot
+ * segment: spaces and control characters at either end are stripped, tabs and newlines are
+ * dropped anywhere, `%2e` counts as a dot, and `\` separates segments.
+ */
+function hasDotSegment(path: string): boolean {
+  // Walked from each end: a trailing-run regex reads a long inner run of spaces again from every space in it.
+  let start = 0;
+  let end = path.length;
+  while (start < end && path.charCodeAt(start) <= 32) start += 1;
+  while (end > start && path.charCodeAt(end - 1) <= 32) end -= 1;
+  const pathname = path.slice(start, end).replace(/[\t\n\r]/g, '').split(/[?#]/, 1)[0]!;
+  return pathname.split(/[\\/]/).some((segment) => /^(?:\.|%2e){1,2}$/i.test(segment));
+}
+
+/**
  * Run a platform action by REPLAYING the real `/api/*` route in-process (reuses
  * its logic AND its role-gate authz — the single source of truth). Forwards the
  * caller's JWT when present (real-user identity/role/segment); mints a short-lived
@@ -120,10 +137,16 @@ export async function replayRoute(
   /** Send `body.text` as a raw text/plain body instead of JSON (e.g. project file
    *  contents, whose route reads `c.req.text()`). `form` sends a multipart body (e.g. a
    *  site publish) — no content-type is set so `Request` writes the boundary itself.
-   *  Precedence: `rawText`, then `form`, then the JSON `body`. */
-  opts?: { rawText?: string; form?: FormData },
+   *  Precedence: `rawText`, then `form`, then the JSON `body`.
+   *  `rawResponse` returns a 2xx body as its exact text, never parsed (file contents: a
+   *  package.json is text here, not an object). A failure still throws with the parsed body. */
+  opts?: { rawText?: string; form?: FormData; rawResponse?: boolean },
 ): Promise<unknown> {
   if (!ctx.env) throw new Error('route replay unavailable in this context');
+  if (hasDotSegment(path)) {
+    const refusal = { error: 'Path segments "." and ".." are not allowed' };
+    throw new ReplayRouteError(`${method} ${path} → 400 ${JSON.stringify(refusal)}`.slice(0, 400), 400, refusal);
+  }
   // The port decides WHERE a replay is served: an explicit per-call binding wins,
   // else the one this Worker configured at module load (in-process app on the API,
   // the API service binding on the gateway). This module never imports the
@@ -168,6 +191,7 @@ export async function replayRoute(
   const noopCtx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext;
   const res = await replay(req, ctx.env, ctx.executionCtx ?? noopCtx);
   const text = await res.text();
+  if (res.ok && opts?.rawResponse) return text;
   let parsed: unknown;
   try { parsed = text ? JSON.parse(text) : null; } catch { parsed = text; }
   if (!res.ok) {

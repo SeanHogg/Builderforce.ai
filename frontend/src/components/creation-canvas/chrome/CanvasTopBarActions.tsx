@@ -32,7 +32,7 @@ export function CanvasTopBarActions() {
   const share = actions && actions.sessionId === active.sessionId ? actions.share : null;
   return (
     <div role="group" aria-label={t('label')} data-testid="canvas-top-bar-actions" className={styles.actions}>
-      <CanvasSyncIndicator />
+      <CanvasSyncIndicator boardId={active.sessionId} />
       <BoardActionButtons share={share} />
     </div>
   );

@@ -14,7 +14,7 @@ import {
   type CanvasVideoTrackKind,
 } from '@builderforce/creation-canvas-contract';
 import type { CreationNodeData } from './types';
-import { storeCanvasMedia } from '@/lib/canvasMediaStore';
+import { storeCanvasMedia } from '@/lib/boardMediaStore';
 import { useCanvasMediaCapture } from '@/hooks/useCanvasMediaCapture';
 import { renderCanvasVideo } from '@/lib/canvasVideoRender';
 import { useAuthedMediaUrl } from '@/lib/useAuthedMediaUrl';

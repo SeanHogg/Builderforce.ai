@@ -42,7 +42,7 @@ const directory = async (): Promise<string> => {
   return root;
 };
 afterEach(async () => {
-  await Promise.all(directories.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(directories.splice(0).map((root) => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 })));
 });
 
 const mainOf = (root: string): LocalFirstSnapshot | undefined =>

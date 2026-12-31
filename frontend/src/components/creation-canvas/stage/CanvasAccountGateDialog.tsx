@@ -4,6 +4,7 @@ import { GuestSignupCta } from '@/components/GuestSignupCta';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasNavigate, canvasSurface } from '@/lib/canvasHost';
 import { bindLocalBoard, whenBoardAccepted } from '@/lib/pendingWork';
+import { mayPushBoards } from '@/lib/localFirst/syncPushRole';
 import { faultText } from '@/lib/apiClient';
 import type { AccountGate } from '../canvasBoardTypes';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
@@ -49,7 +50,7 @@ export function CanvasAccountGateDialog({ gate, onClose, hasAccount, claimingDra
                 void bindLocalBoard(sessionId)
                   // The saved board opens through the lens it was being seen through (Studio stays Studio).
                   // Share and invite are server actions: they wait for the server to have the board (the button shows its pending state meanwhile).
-                  .then(async (claimed) => { const id = claimed?.sessionId ?? sessionId; if (await whenBoardAccepted(id)) canvasNavigate(canvasLensSessionPath(lens, id)); else notify(t('noticeSaveToAccountFailed')); })
+                  .then(async (claimed) => { const id = claimed?.sessionId ?? sessionId; if (await whenBoardAccepted(id)) canvasNavigate(canvasLensSessionPath(lens, id)); else notify(mayPushBoards() ? t('noticeSaveToAccountFailed') : t('sync.state.needsRole')); })
                   .catch((error) => notify(faultText(error, t('noticeSaveToAccountFailed'))))
                   .finally(() => { setClaimingDraft(false); onClose(); });
               }}>{claimingDraft ? t('noticeSavingToAccount') : t('gateSaveToAccount')}</button>

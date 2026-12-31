@@ -11,7 +11,7 @@
  * control (who answers, who is addressed) arrives as `context`; anything shown above
  * the text (queued turns, starters) as `status`.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
 import { PromptPanel } from '../PromptPanel';
 import { PromptOptionsMenu } from '../promptOptions/PromptOptionsMenu';
 import { promptOptionsLabels, type PromptOptionsLabels } from '../promptOptions/types';
@@ -41,6 +41,7 @@ import { useDraftIsEmpty, type ContextUsage } from '@seanhogg/builderforce-brain
 import { ComposerTextBox, type ComposerTextSource } from './ComposerTextBox';
 import { composerLabels, type ComposerLabels } from './labels';
 import { UNUSED_STORE } from './unusedDraftStore';
+import { useComposerFocus } from './useComposerFocus';
 import { useUploadGate } from './useUploadGate';
 import { attachmentPreviewLabels, type AttachmentPreviewLabels } from '../attachments/labels';
 import type { AttachmentDownload } from '../attachments/types';
@@ -88,7 +89,7 @@ export interface BrainComposerBaseProps {
   ariaLabel?: string;
   rows?: number;
   submitOnEnter?: boolean;
-  /** Bump to focus the box and put the caret at the end (a seeded prompt). */
+  /** Bump to focus the box and put the caret at the end (a seeded prompt); see `useComposerFocus` for its first load. */
   focusToken?: number;
   /** Run shaping for the `/` Work panel. */
   options: ComposerOptions;
@@ -180,13 +181,7 @@ function BrainComposerInner(props: BrainComposerProps) {
     }
   }, [draftStore]);
 
-  useEffect(() => {
-    if (focusToken == null) return;
-    const el = textareaRef.current;
-    if (!el) return;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-  }, [focusToken]);
+  useComposerFocus(textareaRef, focusToken);
 
   const canSubmit = !empty && !disabled;
   // The first-run question: a turn sent before the person chose where models run is held

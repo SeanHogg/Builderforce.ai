@@ -34,7 +34,7 @@
 
 import type { IndexDoc, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { StagedGraph } from './contract.js';
-import { buildCards, upsertBudget, upsertInSlices } from './cooperativeUpsert.js';
+import { buildCards, upsertBudget, upsertInSlices, yieldIfSpent, type UpsertBudget, type UpsertPacing } from './cooperativeUpsert.js';
 import { cardSignature, forgetRecords, recordCards, type GraphRecords } from './hostIndexGraph.js';
 import type { LoadedIndex } from './persistence.js';
 
@@ -58,13 +58,23 @@ export interface StagedCards {
     signatures: string[];
 }
 
-/** Step 1: every graph's cards, yielding through `pause` (the host's injected yield, if any). Touches no engine or record. */
-export async function stageCards(batch: readonly StagedGraph[], pause: (() => Promise<void>) | undefined): Promise<StagedCards[]> {
-    const budget = upsertBudget(pause);
+/** Each card's {@link cardSignature} (a hash of its keys), a turn given whenever the running slice is spent. */
+async function signCards(cards: readonly IndexDoc[], budget: UpsertBudget): Promise<string[]> {
+    const signatures: string[] = [];
+    for (const card of cards) {
+        signatures.push(cardSignature(card));
+        if (budget.timed && budget.due()) await budget.pause();
+    }
+    return signatures;
+}
+
+/** Step 1: every graph's cards and signatures, yielding as `pacing` says. Touches no engine or record. */
+export async function stageCards(batch: readonly StagedGraph[], pacing: UpsertPacing): Promise<StagedCards[]> {
+    const budget = upsertBudget(pacing);
     const staged: StagedCards[] = [];
     for (const { graph, extraKeys } of batch) {
         const cards = await buildCards(graph, extraKeys, budget);
-        staged.push({ graph, cards, signatures: cards.map(cardSignature) });
+        staged.push({ graph, cards, signatures: await signCards(cards, budget) });
     }
     return staged;
 }
@@ -97,7 +107,7 @@ export async function commitCards(
     target: CommitTarget,
     staged: readonly StagedCards[],
     removeIds: readonly string[],
-    pause: (() => Promise<void>) | undefined,
+    pacing: UpsertPacing,
 ): Promise<number> {
     const touched = [...staged.flatMap((s) => s.cards.map((c) => c.id)), ...removeIds];
     // No card staged and nothing removed: no engine change, nothing to journal. A graph with no node can still carry edges:
@@ -107,12 +117,16 @@ export async function commitCards(
         for (const s of staged) recordCards(target.records, s.graph, s.cards, s.signatures);
         return 0;
     }
+    const budget = upsertBudget(pacing);
     const engine = target.engine();
     const held = removeIds.filter((id) => engine.has(id));
     const journal = engine.journal(touched);
-    const between = upsertBudget(pause).pause;
     try {
-        for (const s of staged) await upsertInSlices(engine, s.cards, between);
+        for (const s of staged) {
+            await yieldIfSpent(budget);
+            await upsertInSlices(engine, s.cards, budget.pause);
+        }
+        await yieldIfSpent(budget);
         if (removeIds.length > 0) engine.remove([...removeIds]);
     } catch (e) {
         try {

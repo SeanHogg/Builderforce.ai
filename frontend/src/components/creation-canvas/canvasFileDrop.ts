@@ -1,6 +1,7 @@
 
 
 import type { CanvasMediaSink } from '@/domains/canvas/application/ImportCanvasFile';
+import { storeCanvasMedia } from '@/lib/boardMediaStore';
 import { mediaUrl } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
 
 /**
@@ -9,10 +10,8 @@ import { mediaUrl } from '@/domains/canvas/infrastructure/localFirst/boardRecord
  * signed-in people alike. The upload queue sends the bytes on once there is an account and a network.
  */
 export function boardMediaSink(boardId: string): CanvasMediaSink {
-  return async (file, kind) => {
-    // Loaded on use, as everywhere: the store's runtime stays out of the board's first paint.
-    const { storeCanvasMedia } = await import('@/lib/canvasMediaStore');
-    const source = await storeCanvasMedia(file, kind, boardId);
+  return async (file, kind, mediaId) => {
+    const source = await storeCanvasMedia(file, kind, boardId, mediaId);
     return { url: source.url, reference: mediaUrl(source.id) };
   };
 }

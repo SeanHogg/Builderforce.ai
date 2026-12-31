@@ -9,6 +9,7 @@ const row = {
   bytes: 1000,
   contextTokens: 8192,
   kv: { layers: 28, kvHeads: 8, headDim: 128 },
+  requires: { minBufferBytes: 1 },
 } as unknown as LocalCatalogModel;
 const device = (f16: boolean): LocalDeviceSupport => ({ supported: true, f16, maxBufferBytes: 2 ** 28 });
 

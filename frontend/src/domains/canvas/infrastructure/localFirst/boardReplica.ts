@@ -2,24 +2,22 @@
  * THE BOARD REPLICA — read a board's records out of the local-first store, and let the SERVER's
  * version of a board in without journaling it.
  *
- * Reads: one board is its header plus the children that name it (`boardId`), found through
- * secondary indexes so opening a board costs that board and never a walk of every board on the
- * device.
+ * Reads: one board is its header plus the children that name it (`boardChildren.ts`).
  *
  * Writes from the server (`seedFromServer`, `ingestFromServer`) are not local edits. They land as
  * `imported` / `server-observed` records with a server mapping, WITHOUT a journal event — a journal
- * event would send the server its own data back. A record with a pending local event is skipped (an
- * unsynced edit is never overwritten); a record the server no longer lists, that the server DID once
- * hold and that has no pending edit, is tombstoned locally (also without an event).
+ * event would send the server its own data back. A record with an unsynced local edit is skipped, never
+ * overwritten: one with a pending event, or one held back for its media (`heldBackRows.ts`), whose mapping
+ * stays where it was so a server version it has not seen is a conflict when it is sent. A record the server
+ * no longer lists, that the server DID once hold and that has no unsynced edit, is tombstoned locally (also
+ * without an event).
  */
 
 import {
-  defineRecordIndex,
-  selectByIndex,
   selectRecords,
+  settleRefusedWrites,
   type EntityDestination,
   type LocalFirstStore,
-  type LocalFirstTransaction,
   type LocalRecord,
 } from '@builderforce/local-first';
 import {
@@ -31,7 +29,6 @@ import {
 import {
   CANVAS_BOARD,
   CANVAS_EDGE,
-  CANVAS_MEDIA,
   CANVAS_OBJECT,
   CANVAS_RECORD_SCHEMA_VERSION,
   CANVAS_TIMELINE,
@@ -49,43 +46,10 @@ import {
   type TimelinePayload,
 } from './boardRecords';
 import type { RecordAuthor } from './boardAuthors';
+import { childRecordsOf } from './boardChildren';
+import { heldBackRowsOf } from './heldBackRows';
 import { serverProvenance } from './boardWriter';
 import { sameServerValue } from './boardServerForm';
-
-const OBJECTS_BY_BOARD = defineRecordIndex<ObjectPayload>(CANVAS_OBJECT, 'by-board', (row) => row.payload.boardId);
-const EDGES_BY_BOARD = defineRecordIndex<EdgePayload>(CANVAS_EDGE, 'by-board', (row) => row.payload.boardId);
-const TIMELINE_BY_BOARD = defineRecordIndex<TimelinePayload>(CANVAS_TIMELINE, 'by-board', (row) => row.payload.boardId);
-const MEDIA_BY_BOARD = defineRecordIndex<MediaPayload>(CANVAS_MEDIA, 'by-board', (row) => row.payload.boardId);
-
-export interface BoardChildren {
-  objects: LocalRecord<ObjectPayload>[];
-  edges: LocalRecord<EdgePayload>[];
-  timeline: LocalRecord<TimelinePayload>[];
-  media: LocalRecord<MediaPayload>[];
-}
-
-const byCreation = (a: LocalRecord, b: LocalRecord): number => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id);
-
-/** A board's LIVE object records, in creation order (z-order). */
-export async function objectRecordsOf(tx: LocalFirstTransaction, boardId: string): Promise<LocalRecord<ObjectPayload>[]> {
-  return (await selectByIndex(tx, OBJECTS_BY_BOARD, boardId)).sort(byCreation);
-}
-
-/** A board's LIVE child records, in creation order (z-order for objects). */
-export async function childRecordsOf(tx: LocalFirstTransaction, boardId: string): Promise<BoardChildren> {
-  const [objects, edges, timeline, media] = await Promise.all([
-    objectRecordsOf(tx, boardId),
-    selectByIndex(tx, EDGES_BY_BOARD, boardId),
-    selectByIndex(tx, TIMELINE_BY_BOARD, boardId),
-    selectByIndex(tx, MEDIA_BY_BOARD, boardId),
-  ]);
-  return {
-    objects,
-    edges: edges.sort(byCreation),
-    timeline: timeline.sort(byCreation),
-    media: media.sort(byCreation),
-  };
-}
 
 /** The persisted graph of a board's records — the one conversion every reader goes through. */
 export function graphOf(objects: readonly LocalRecord<ObjectPayload>[], edges: readonly LocalRecord<EdgePayload>[]): PersistedCanvasGraph {
@@ -142,10 +106,8 @@ export interface BoardListEntry {
   destination: EntityDestination;
 }
 
-/** Every live board on this device, newest first — the library's offline list. */
-export async function listBoards(store: LocalFirstStore): Promise<BoardListEntry[]> {
-  const headers = await store.read((tx) => tx.list<BoardPayload>(CANVAS_BOARD));
-  return headers
+const boardEntriesOf = (headers: readonly LocalRecord<BoardPayload>[]): BoardListEntry[] =>
+  headers
     .filter((row) => !row.deletedAt)
     .map((row) => ({
       boardId: row.id,
@@ -155,28 +117,36 @@ export async function listBoards(store: LocalFirstStore): Promise<BoardListEntry
       destination: row.destination,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+/** Every live board on this device, newest first — the library's offline list. */
+export async function listBoards(store: LocalFirstStore): Promise<BoardListEntry[]> {
+  return boardEntriesOf(await store.read((tx) => tx.list<BoardPayload>(CANVAS_BOARD)));
 }
 
 /**
- * The projects each board on this device is tied to, from its project cards: ONE scan over the object
- * records (not a query per board). Boards with no project card are absent.
+ * The same list with the projects each board is tied to, from its project cards: ONE scan over the object
+ * records (not a query per board), in the one store read, which loads the whole snapshot each time.
+ * Boards with no project card are absent from `ties`.
  */
-export async function projectTiesByBoard(store: LocalFirstStore): Promise<Map<string, number[]>> {
-  const cards = await store.read((tx) => selectRecords<ObjectPayload>(tx, CANVAS_OBJECT, (row) =>
-    !row.deletedAt && row.payload.kind === 'project' && row.payload.resourceType === 'project'));
+export async function listBoardsWithTies(store: LocalFirstStore): Promise<{ boards: BoardListEntry[]; ties: Map<string, number[]> }> {
+  const { headers, cards } = await store.read(async (tx) => ({
+    headers: await tx.list<BoardPayload>(CANVAS_BOARD),
+    cards: await selectRecords<ObjectPayload>(tx, CANVAS_OBJECT, (row) =>
+      !row.deletedAt && row.payload.kind === 'project' && row.payload.resourceType === 'project'),
+  }));
   const ties = new Map<string, number[]>();
   for (const card of cards) {
     const projectId = Number(card.payload.resourceId);
     if (!Number.isInteger(projectId) || projectId <= 0) continue;
     ties.set(card.payload.boardId, [...(ties.get(card.payload.boardId) ?? []), projectId]);
   }
-  return ties;
+  return { boards: boardEntriesOf(headers), ties };
 }
 
-/** The ids of this board's records (its own and its children's) that have an unsent journal event. */
+/** The ids of this board's records (its own and its children's) with an unsent edit: a journal event, or one held back for its media. */
 export async function pendingIdsOf(store: LocalFirstStore, boardId: string): Promise<Set<string>> {
   return store.read(async (tx) => {
-    const ids = new Set<string>();
+    const ids = new Set<string>((await heldBackRowsOf(tx, boardId)).map((row) => row.id));
     await tx.scanPending((event) => {
       if (event.deadLetter) return;
       const owner = event.entityType === CANVAS_BOARD ? event.clientEntityId : (event.payload as { boardId?: string } | null)?.boardId;
@@ -186,7 +156,7 @@ export async function pendingIdsOf(store: LocalFirstStore, boardId: string): Pro
   });
 }
 
-/** Whether any live pending event belongs to this board. */
+/** Whether this board has any unsent edit (`pendingIdsOf`). */
 export async function hasPendingFor(store: LocalFirstStore, boardId: string): Promise<boolean> {
   return (await pendingIdsOf(store, boardId)).size > 0;
 }
@@ -229,15 +199,16 @@ export async function ingestFromServer(
   const boardId = snapshot.id;
   return store.transact(async (tx) => {
     const result: IngestResult = { written: 0, skippedPending: 0, removed: 0 };
-    const hasPending = new Set<string>();
+    /** The rows with an unsynced local edit: held back for their media, or with an event waiting to be sent. */
+    const unsynced = new Set<string>((await heldBackRowsOf(tx, boardId)).map((row) => key(row.entityType, row.id)));
     await tx.scanPending((event) => {
-      if (!event.deadLetter) hasPending.add(key(event.entityType, event.clientEntityId));
+      if (!event.deadLetter) unsynced.add(key(event.entityType, event.clientEntityId));
     });
     const versionOf = (id: string): number => snapshot.versions?.[id] ?? snapshot.revision;
 
     /** One server row → one record, unless the device has an unsynced edit of it or deleted it. */
     const ingest = async <T>(entityType: LocalRecord['entityType'], id: string, payload: T, version: number, author?: RecordAuthor): Promise<void> => {
-      if (hasPending.has(key(entityType, id))) {
+      if (unsynced.has(key(entityType, id))) {
         result.skippedPending += 1;
         return;
       }
@@ -254,6 +225,8 @@ export async function ingestFromServer(
       // must be ingested (an equal payload returns just below).
       if (existing && snapshot.versions?.[id] !== undefined && known > version) return;
       await tx.putMapping({ destination, entityType, clientEntityId: id, serverId: id, serverVersion: Math.max(version, known) });
+      // The row is about to hold the server's value (or already does): a change of it the server refused is over.
+      await settleRefusedWrites(tx, { entityType, id, destination });
       // OWN ECHO: the server's canonical copy of what this device holds (it fills in the nulls a push leaves out) is the
       // same value — rewriting it would stamp this device's own write as a newer, server-authored version, and the tab's
       // next edit of the object would read it as another writer's. The header compares whole (it carries device fields).
@@ -309,13 +282,14 @@ export async function ingestFromServer(
       const children = await childRecordsOf(tx, boardId);
       for (const row of [...children.objects, ...children.edges]) {
         const listed = live.has(key(row.entityType, row.id));
-        if (listed || hasPending.has(key(row.entityType, row.id))) continue;
+        if (listed || unsynced.has(key(row.entityType, row.id))) continue;
         // Never held by the server (an unsynced local row) is not a server deletion.
         if (!(await tx.mapping(row.entityType, row.id, destination))) continue;
         // A row the server only accepted AFTER this snapshot was read is missing from it because the
         // snapshot is older, not because the server deleted it.
         if (options.mappedBefore && !options.mappedBefore.has(key(row.entityType, row.id))) continue;
         await tx.put<ObjectPayload | EdgePayload>({ ...row, version: row.version + 1, baseVersion: row.version, updatedAt: stamp, deletedAt: stamp, provenance: serverProvenance() }, row.version);
+        await settleRefusedWrites(tx, row);
         result.removed += 1;
       }
     }

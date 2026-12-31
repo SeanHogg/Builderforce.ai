@@ -537,6 +537,14 @@
     "message": "CPU",
     "description": "Badge: this model runs on the CPU here (no GPU)"
   },
+  "lmReadsFromDisk": {
+    "message": "Se ejecuta desde el disco, más lento",
+    "description": "Badge: this model is larger than the memory and a part of it is read from disk while it answers"
+  },
+  "lmMayNotRun": {
+    "message": "Mayor que la memoria, puede que no funcione",
+    "description": "Badge: this model is larger than the memory, and only its downloaded file can say whether it runs"
+  },
   "lmGroupTools": {
     "message": "Agentes y herramientas",
     "description": "Model picker section: models that can use tools (agents)"
@@ -853,10 +861,6 @@
     "message": "Todos",
     "description": "Filter: all"
   },
-  "optModelLocked": {
-    "message": "Elegir modelo requiere un plan de pago o una cuenta de proveedor conectada.",
-    "description": "Why models cannot be chosen"
-  },
   "optAccountSettings": {
     "message": "Ajustes de la cuenta",
     "description": "Link to account settings"
@@ -864,10 +868,6 @@
   "optStatus": {
     "message": "Estado",
     "description": "Pestaña: cuenta / uso / BuilderForce Models"
-  },
-  "optInferenceMode": {
-    "message": "Ejecutar modelos",
-    "description": "Section: where models run"
   },
   "optInferenceModeHybrid": {
     "message": "Híbrido",
@@ -904,6 +904,54 @@
   "optInferenceModeAskBody": {
     "message": "Puedes cambiarlo cuando quieras eligiendo un modelo en el menú /, en Agentes.",
     "description": "First-run question: it can be changed later"
+  },
+  "optAgentsAnswers": {
+    "message": "Responde en el chat",
+    "description": "Agent list, Chat mode: what BuilderForce does"
+  },
+  "optAgentsWholeTurn": {
+    "message": "Hace todo el turno",
+    "description": "Agent list, Work mode: BuilderForce makes the changes and reviews them"
+  },
+  "optAgentsRoleOn": {
+    "message": "{role}, {source}",
+    "description": "Agent list: what an agent does, and what it runs on"
+  },
+  "optAgentsNoModel": {
+    "message": "sin modelo",
+    "description": "Agent list: there is no model to run on"
+  },
+  "optAgentsNotSignedIn": {
+    "message": "No has iniciado sesión. Builderforce Free y PRO requieren una cuenta.",
+    "description": "Banner over the agent list, signed out"
+  },
+  "optAgentsNeedsAccount": {
+    "message": "Requiere una cuenta",
+    "description": "Why memory cannot be used signed out"
+  },
+  "optAgentsGroupDevice": {
+    "message": "Este dispositivo",
+    "description": "Model list group: models that run here"
+  },
+  "optAgentsGroupLogins": {
+    "message": "Tus propios inicios de sesión",
+    "description": "Model list group: models of the person's own provider logins"
+  },
+  "optAgentsGroupWorkspace": {
+    "message": "Modelos del espacio de trabajo",
+    "description": "Model list group: models set up in the workspace"
+  },
+  "optAgentsPinPool": {
+    "message": "Fijar un modelo del grupo",
+    "description": "Locked model list row on the free plan"
+  },
+  "optAgentsFreeHint": {
+    "message": "Builderforce Free elige un modelo del grupo en cada turno y cambia de modelo dentro del grupo si falla. No puedes fijar un modelo del grupo. Al conectar una cuenta de proveedor puedes fijar sus modelos.",
+    "description": "Why the free plan's model list is short"
+  },
+  "optAgentsSignedOutHint": {
+    "message": "Sin sesión, BuilderForce se ejecuta con tus propios inicios de sesión y los modelos de este dispositivo.",
+    "description": "Over the model list, signed out"
   },
   "noLocalModel": {
     "message": "Ningún modelo de este dispositivo puede responder. Cambia a Híbrido o descarga un modelo local.",
@@ -1919,9 +1967,5 @@
   "translationGetTranslator": {
     "message": "Descargar",
     "description": "Chat: action beside the hint that opens the model picker's Download"
-  },
-  "modelStudioIncompleteSplit": {
-    "message": "Todas las filas quedaron en una sola partición. Añade ejemplos de más grupos independientes y vuelve a crear el conjunto para obtener datos de entrenamiento y evaluación.",
-    "description": "Model Studio dataset split warning"
   }
 }

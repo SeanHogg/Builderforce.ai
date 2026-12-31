@@ -87,8 +87,8 @@ export const APPROVED_PERMANENT = [
   },
   // The live Canvas browser tests follow the deployed app; each edit reviewed against its product commit, 2026-12-25.
   ...[
-    ['qa-e2e/tests/creation-canvas.spec.ts', '6343fd08f9f368f98332723d21d6f02066b3db44', 'Guest cases open a context without the signed-in storage state. The first send picks Local only through one helper. The narrow World case asserts the World and its own no-WebGL notice in place of the deleted fallback heading. The workforce kit case fills in the brief, asserts that nothing is reviewed before it, then opens the permission review and sees Accept and activate. Earlier corrections (active headers, visible workforce names, return from Code to Preview) are kept.'],
-    ['qa-e2e/tests/creation-canvas-release.spec.ts', 'b455b791b0283ecf144acb4374e4e4a9ec1b466b', 'The delivery case serves its board through the sync pull and answers the sync push itself. The outline cases expect the cards their template places, by exact name, and the workflow case places the Campaign studio template first, because a new board holds only Brain. Earlier corrections (Board and World navigation, More menu, Marketplace pack, tutorial, sync status) are kept.'],
+    ['qa-e2e/tests/creation-canvas.spec.ts', '7a440c0d317ecc7131699a2100fedaf31e1c726c', 'Guest cases open a context without the signed-in storage state. The first send picks Local only through one helper. The narrow World case asserts the World and its own no-WebGL notice in place of the deleted fallback heading. The workforce kit case fills in the brief, asserts that nothing is reviewed before it, then opens the permission review and sees Accept and activate. Earlier corrections (active headers, visible workforce names, return from Code to Preview) are kept. 2026-12-30: shared picker and rename helpers. The private-board case first proves the server holds the title, then checks the whole guest page and every response for it, not only the title field.'],
+    ['qa-e2e/tests/creation-canvas-release.spec.ts', 'b7fe36ca6e8bc0d46720a52f3846ea3720f53a75', 'The delivery case serves its board through the sync pull and answers the sync push itself. The outline cases expect the cards their template places, by exact name, and the workflow case places the Campaign studio template first, because a new board holds only Brain. Earlier corrections (Board and World navigation, More menu, Marketplace pack, tutorial, sync status) are kept. 2026-12-30: the delivery case opens each card from the outline and stops any request that names its invented board. The Brain review case scripts a removal, the only change that still waits for review, and checks the card before and after. A guest Voice shows the save notice; dictation moved to a new workspace case. The Dashboard and Brainstorm cases check the list the server holds. One new case expects a reply from a real model.'],
   ].map(([file, blob, changed]) => ({
     file, blob, changed, approvedBy: APPROVED_BY,
     reason: 'Deliberate product changes moved what these tests drive: board sync (057a1dd8e), the model choice before the first send, the team brief before the grants (0fddc220c), the World without a separate fallback page (c54669dca0), and new boards without sample cards. No scenario is dropped.',
@@ -279,7 +279,7 @@ export const APPROVED_PERMANENT = [
   })),
   // User-approved locator and navigation corrections. Keep all existing acceptance scenarios.
   ...[
-    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '1d7f04c7318b06c79b11dc915eb225272420d270', 'Use the library card instead of Recents and open Board for document and figure checks before and after reload.'],
+    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '55402262f4a1d8ab13aa829cb276b40869d0b6e4', 'Use the library card instead of Recents and open Board for document and figure checks before and after reload. 2026-12-30: boards are opened by title and checked against the board ids the server lists. The outage case expects the alert of the project route. The seeding case counts real workspace boards. The dropped-media case moved, with every check, to canvas-offline-media.spec.ts. 2026-12-31: the sign-in case starts its board in Hybrid, because Local only turns sync off by design.'],
     ['qa-e2e/tests/accessibility-wcag22.spec.ts', 'e49207d357318209847321ea167b2b43eb0b3f7e', 'Use the named complementary region and exercise the necessary-only action by keyboard.'],
   ].map(([file, blob, changed]) => ({
     file, blob, changed, approvedBy: 'user',
@@ -299,7 +299,7 @@ export const APPROVED_PERMANENT = [
     ['frontend/src/components/creation-canvas/testing/canvasContextReads.test.tsx', '4a58e656e3a822b60e3ff7e43247b8c92d806040', 'Surface names and paths read studio -> canvas.'],
     ['frontend/src/components/navigation/RailTop.test.tsx', 'e9c60fe098ca3f13e403f11b675e78929c4d6a3a', 'The rail entry expected is the canvas route.'],
     ['frontend/src/components/navigation/useLeaveBoardGuard.test.tsx', '090598d0c78e407528a071b4fe82529007f618a5', 'Board paths read /create instead of /studio.'],
-    ['frontend/src/components/navigation/useNewCanvas.test.tsx', '8efd0d9d5e6f4affb67cdf63958a6d8b54dfbbcf', 'The new-canvas destination is the canvas path builder.'],
+    ['frontend/src/components/navigation/useNewCanvas.test.tsx', '23e2ca1361b63b11b308ef49a97241ba9876ef4f', 'The new-canvas destination is the canvas path builder. 2026-12-30: cases are added for a board write still open, an unmounted menu and a second press; the mock gains the exports they need. No assertion changes.'],
     ['frontend/src/lib/canvas/startCreationSession.test.ts', 'c382d6502a2f560c475492566dec47092502eda1', "surface: 'studio' becomes surface: 'canvas'; the expected outcomes are unchanged."],
     ['frontend/src/lib/canvasLens.test.ts', 'db19bd234018edbe27340d329afffbde24255b6b', 'Studio-path lens cases are removed (the studio lens is gone); canvas lens cases now come from the one board-path builder.'],
     ['frontend/src/lib/openedBoardHref.test.ts', 'd18c617f3687adc1d905198b69f905994d3372e3', 'Opened-board hrefs read /create instead of /studio.'],
@@ -797,8 +797,8 @@ export const APPROVED_PERMANENT = [
   // test-side mistakes. The planning model approved fixing the TEST where the code is right.
   {
     file: 'packages/agent-tools/src/knowledge/index/cooperativeUpsert.test.ts',
-    blob: '8b9693239982fc5096ddef6f4b5d9f22374c908f',
-    changed: "After the injected upsert failure, size() is expected to be 0 (the previous revision) instead of UPSERT_SLICE; the comment says why.",
+    blob: '2a2e0b156fee82793950c3122c6a76314527fcf5',
+    changed: "After the injected upsert failure, size() is expected to be 0 (the previous revision) instead of UPSERT_SLICE; the comment says why. 2026-12-31: one regression case added (commits share one time slice); nothing else changed.",
     reason: "MEM-09 acceptance: a failed incremental refresh leaves the last complete revision queryable, so the partial first slice is rolled back rather than left visible",
     approvedBy: APPROVED_BY,
   },
@@ -1005,8 +1005,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/agent-tools/src/knowledge/index/hostIndexCommit.test.ts',
-    blob: '3df94e40f930a2bf01051127401b53357dcf2da7',
-    changed: "Type the discard spy to its port, cover an edge-only commit, and preserve empty-batch journal and engine checks.",
+    blob: '1bfafee8288a1c6ed72f29fbae2e343c98a24d75',
+    changed: "Type the discard spy to its port, cover an edge-only commit, and preserve empty-batch journal and engine checks. 2026-12-31: one regression case added (signing counts against the slice); nothing else changed.",
     reason: "Check the records update independently of engine writes and retain rollback coverage.",
     approvedBy: APPROVED_BY,
   },

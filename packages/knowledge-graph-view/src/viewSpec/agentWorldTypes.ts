@@ -162,6 +162,8 @@ export interface AgentWorldSurfaceProps {
      */
     /** Whether the shell can take keyboard shortcuts. */
     interactive?: boolean;
+    /** A host panel is open over the whole World: the first-visit coach waits until it is gone. Absent ⇒ nothing covers it. */
+    covered?: boolean;
     focusTab?: { tab: AgentWorldTab; nonce: number };
     asks?: readonly AgentWorldRow[];
     chats?: readonly (AgentWorldRow & { watching?: boolean })[];

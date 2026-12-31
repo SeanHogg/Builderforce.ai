@@ -19,14 +19,16 @@
    and bottom-aligned, which is where every chat product people already use puts it.
    It shifts by exactly the width a docked Brain reserved, so it stays centred on
    whatever board is left — and it never moves when Brain floats, docks, or closes.
-   The 300px reserve keeps it clear of the zoom rail and the minimap. */
+   Its side margins (`--prompt-corner` at most) shrink with the stage, never under 16px, so the prompt keeps its full
+   width (`--prompt-width`) for as long as the stage has it. Both are set on `.flowWrap` (CreationCanvas.module.css),
+   which also lifts the mini map above the prompt where the margin no longer clears it. */
 /* z-index ABOVE the floating chrome (`.floatCard`, 20): the prompt is the board's primary
    input, and its own popovers — the model menu, the starting-point picker, the attachment
    list — open upward out of it. Below the chrome, any of those that reached a card's band
    was painted through by it. It no longer OVERLAPS the command bar (that band is measured
    now), but "we calculated that they cannot touch" is not a reason to leave the more
    important of the two underneath. */
-.composerDock { position:absolute; z-index:21; right:calc(300px + var(--brain-dock-right, 0px)); bottom:10px; left:calc(300px + var(--brain-dock-left, 0px)); box-sizing:border-box; width:auto; max-width:700px; margin-inline:auto; display:flex; flex-direction:column; align-items:center; }
+.composerDock { position:absolute; z-index:21; --prompt-margin:clamp(16px, (100% - var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px) - var(--prompt-width)) / 2, var(--prompt-corner)); right:calc(var(--prompt-margin) + var(--brain-dock-right, 0px)); bottom:10px; left:calc(var(--prompt-margin) + var(--brain-dock-left, 0px)); box-sizing:border-box; width:auto; max-width:var(--prompt-width); margin-inline:auto; display:flex; flex-direction:column; align-items:center; }
 /* The height grip: a full-width strip straddling the card's top edge, with a short
    bar that shows only on hover or focus. It used to be a knob sitting ON the border,
    over the first line of whatever was being typed. */
@@ -87,11 +89,6 @@
 .composerActionsTrigger > svg { display:block; width:18px; height:18px; }
 .composerActionsTrigger:hover,.composerActionsTrigger:focus-visible { border-color:var(--canvas-accent); color:var(--canvas-accent); outline:none; }
 
-@media (max-width:1100px) {
-  /* Narrower side panels leave a narrower centre; the prompt stays centred but
-     stops short of the object panel rather than sliding under it. */
-  .composerDock { right:calc(260px + var(--brain-dock-right, 0px)); left:calc(260px + var(--brain-dock-left, 0px)); max-width:520px; }
-}
 /* The reusable PromptPanel owns the visible surface; this class only docks it. */
 .composer { background:transparent!important; border:0!important; box-shadow:none!important; padding:0!important; }
 

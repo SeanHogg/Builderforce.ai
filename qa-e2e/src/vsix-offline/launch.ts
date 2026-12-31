@@ -69,12 +69,19 @@ export function resolveVsCode(): VsCodeInstall {
 }
 
 /**
- * Build + package the VSIX with the existing `clients/vscode` scripts. Runs
- * while the network is still up (esbuild/vite/vsce may fetch); the produced
- * .vsix is what the denied instance installs.
+ * The .vsix the denied instance installs: the one `BF_A6_VSIX` names, else built
+ * here with the existing `clients/vscode` scripts while the network is still up
+ * (esbuild/vite/vsce may fetch). A build empties `clients/vscode/out`, which
+ * `webcontainer-workforce.spec.ts` reads, so a run of the whole suite packages
+ * once BEFORE Playwright starts and names the file.
  */
 export function packageVsix(): VsixArtifact {
   const name = 'builderforce.vsix';
+  const prebuilt = process.env.BF_A6_VSIX;
+  if (prebuilt) {
+    if (!existsSync(prebuilt)) throw new Error(`BF_A6_VSIX names no file: ${prebuilt}. Packaging the extension failed; see that step.`);
+    return { path: prebuilt, name };
+  }
   const output = path.join(mkdtempSync(path.join(tmpdir(), 'bf-a6-package-')), name);
   run('node', ['vsce-platform.mjs', 'package', '--out', output], VSIX_DIR);
   if (!existsSync(output)) throw new Error(`vsce did not produce ${output}`);

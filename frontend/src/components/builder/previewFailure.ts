@@ -59,7 +59,7 @@ export function isRetryableDecline(code: RunDeclineCode | undefined): boolean {
 }
 
 /** Agent-facing (like the other recorded failures, English): what a `staleClient` decline is, in plain words. */
-export const STALE_CLIENT_MESSAGE = 'A newer version of Builderforce was deployed while this tab was open; the page is reloading to load it (reload it if it does not).';
+export const STALE_CLIENT_MESSAGE = 'Part of Builderforce itself could not be loaded: a newer version was deployed while this tab was open, or the network is down. The page reloads by itself when a reload can help (reload it once online if it does not). The project is not at fault.';
 
 /**
  * The words the terminal and the stopped card put after (under) a decline's worded reason: the runtime's own (the failure's message) — except for a

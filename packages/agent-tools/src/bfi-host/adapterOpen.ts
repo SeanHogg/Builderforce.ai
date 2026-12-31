@@ -77,6 +77,13 @@ export function withTenantAdapters(store: Omit<FileModelStore, 'anyReady'>, deps
         return own === 'ready' && base ? 'ready' : 'absent';
     };
 
+    /** The engine opens the base's file for an adapter. */
+    const fileOf = async (ref: string): Promise<string | undefined> => {
+        const adapter = adapterOf(ref);
+        if (!adapter) return store.fileOf?.(ref);
+        return adapter.baseRow ? store.fileOf?.(adapter.baseRef) : undefined;
+    };
+
     const open = async (ref: string): Promise<HfOpenedModel> => {
         const adapter = adapterOf(ref);
         if (!adapter) return store.open(ref);
@@ -111,6 +118,7 @@ export function withTenantAdapters(store: Omit<FileModelStore, 'anyReady'>, deps
         return {
             stream: base.stream,
             bytes: base.bytes,
+            ...(base.path ? { path: base.path } : {}),
             loraAdapter: { chunks: weights.stream, totalBytes: weights.bytes, config, ...(architecture ? { architecture } : {}) },
         };
     };
@@ -131,6 +139,7 @@ export function withTenantAdapters(store: Omit<FileModelStore, 'anyReady'>, deps
     return {
         ...store,
         status,
+        fileOf,
         open,
         download,
         anyReady: (refs) => anyModelReady(status, refs),

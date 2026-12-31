@@ -20,6 +20,8 @@ export interface TokenClaims {
   tid?: string | number;
   /** The user the token was minted for. */
   sub?: string;
+  /** Tenant tokens: the workspace role it was minted with. The server never grants more than this. */
+  role?: string;
   /** Issued-at and expiry, unix seconds. */
   iat?: number;
   exp?: number;

@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react';
 import { NextIntlClientProvider, useTranslations } from 'next-intl';
 import { ChunkErrorFallback } from '@/components/ChunkErrorBoundary';
-import { chunkRecoveryAlreadyAttempted, isChunkLoadError, recoverFromChunkError } from '@/lib/chunkErrorRecovery';
+import { chunkRecoveryAlreadyAttempted, isChunkLoadError, recoverFromChunkError, settledRecovery, type ChunkRecoveryOutcome } from '@/lib/chunkErrorRecovery';
 import { reportRenderCrash } from '@/lib/reportError';
+import { retryWhenReachable } from '@/lib/retryWhenReachable';
 import { savedTheme } from '@/lib/theme';
 import { defaultMessages } from '@/i18n/catalog';
 import { ignoreEnvironmentFallback } from '@/i18n/onError';
@@ -15,8 +16,9 @@ import './globals.css';
  * of Next's bare "Application error: a client-side exception has occurred".
  *
  * A chunk-load failure (a stalled or stale asset) self-heals the same way
- * `ChunkErrorBoundary` does — `recoverFromChunkError` always reaches a reload, and
- * the shared `ChunkErrorFallback` shows the progress / manual Reload. Anything else
+ * `ChunkErrorBoundary` does — `recoverFromChunkError` decides, and the shared
+ * `ChunkErrorFallback` shows the progress, the manual Reload, or that the app cannot be
+ * reached (recovery runs again once it can). Anything else
  * is reported and offers "Try again".
  *
  * It replaces the root layout, so it owns `<html><body>` and the locale provider.
@@ -43,11 +45,26 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
 function ChunkRecovery({ error }: { error: Error }) {
   // Decided once, before the effect writes the loop-guard stamp (which would flip it to "failed").
   const [recovering] = useState(() => !chunkRecoveryAlreadyAttempted(error));
+  const [outcome, setOutcome] = useState<ChunkRecoveryOutcome | null>(null);
   useEffect(() => {
     reportRenderCrash(error, { boundary: 'global-error' });
-    void recoverFromChunkError(false, error);
+    let mounted = true;
+    let stopRetry = () => {};
+    const recover = () => {
+      void recoverFromChunkError(false, error).then(settledRecovery).then((next) => {
+        if (!mounted) return;
+        setOutcome(next);
+        if (next === 'offline') stopRetry = retryWhenReachable(recover);
+      });
+    };
+    recover();
+    return () => {
+      mounted = false;
+      stopRetry();
+    };
   }, [error]);
-  return <ChunkErrorFallback recovering={recovering} />;
+  const offline = outcome === 'offline';
+  return <ChunkErrorFallback recovering={recovering && !offline && outcome !== 'notice'} offline={offline} />;
 }
 
 function GenericError({ error, reset }: { error: Error; reset: () => void }) {

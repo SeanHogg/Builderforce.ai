@@ -186,9 +186,9 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
   const { composerModels, modelSelection, chooseModel, catalogLoaded } = models;
   // PRD 51 D3: the failover preference, one value shared with the web chat.
   const failover = useFailoverControl(init.labels);
-  // "Pick a model" (the error banner beside this composer) opens this menu's Agents tab, on its coordinator.
+  // "Pick a model" (the error banner beside this composer) opens this menu's Agents tab, on its model.
   const openMenu = useComposerMenuRequest(composerId);
-  // Who is signed in, the installed agents, the Agent Flow policy and the coordinator (the chat's persona choice).
+  // Who is signed in, the installed agents, the Agent Flow policy and who leads (the chat's persona choice).
   const agents = useComposerAgents(init, persona, onPersona);
   // One object until a setting moves: the menu (and the composer around it) is memoized on it, so a streamed token or a
   // keystroke elsewhere in the surface does not rebuild the model list.

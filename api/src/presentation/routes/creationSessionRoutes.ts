@@ -159,6 +159,7 @@ import {
 } from '../../application/creation/canvasCollaboratorCapacity';
 import { SEAT_KIND } from '../../domain/tenant/SeatKind';
 import { boundedIntParam, limitParam, offsetParam } from '../../domain/shared/boundedInt';
+import { isUuid } from '../../domain/shared/uuid';
 // THE graph write. The delete/re-insert/bump/event/snapshot sequence below used to be
 // spelled out twice in this file (`PUT /:id/graph` and `POST /:id/commands`) and had
 // already started to differ between the two copies; the public `/api/v1` item CRUD is
@@ -176,7 +177,6 @@ import {
   creationObjectSearchText,
   isCreationEventWriteConflict,
   newCreationSessionStatements,
-  CREATION_UUID_RE as UUID_RE,
   uuidKey,
   validCreationGraph,
   type GraphConnectionInput,
@@ -442,7 +442,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
   /** Workspace manager or above: backfill the tenant's boards into the pull projection, one page per call (`afterId` pages; `dryRun` only counts). */
   router.post('/sync-projection/backfill', requireRole(TenantRole.MANAGER), async (c) => {
     const body = await parseOptionalBody(c, BackfillProjectionBody);
-    if (body.afterId && !UUID_RE.test(body.afterId)) return c.json({ error: 'Invalid afterId' }, 400);
+    if (body.afterId && !isUuid(body.afterId)) return c.json({ error: 'Invalid afterId' }, 400);
     const page = await backfillCanvasSyncPage(db, canvasProjectionScope(c.get('tenantId') as number), {
       afterId: body.afterId, limit: body.limit, dryRun: body.dryRun === true,
     });
@@ -831,7 +831,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const { tenantId, segmentId } = scope(c);
     const userId = c.get('userId') as string;
     const templateId = c.req.param('templateId');
-    if (!UUID_RE.test(templateId)) return c.json({ error: 'Invalid template id' }, 400);
+    if (!isUuid(templateId)) return c.json({ error: 'Invalid template id' }, 400);
     const deleted = await deleteOwnCanvasTemplate(db, c.env as Env, { tenantId, segmentId, userId, id: templateId });
     if (!deleted) return c.json({ error: 'Template not found or not editable' }, 404);
     return c.body(null, 204);
@@ -1321,7 +1321,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireSession(c);
     if (!access) return c.json({ error: 'Session not found' }, 404);
     const objectId = c.req.query('objectId');
-    if (objectId && !UUID_RE.test(objectId)) return c.json({ error: 'Invalid object id' }, 400);
+    if (objectId && !isUuid(objectId)) return c.json({ error: 'Invalid object id' }, 400);
     const comments = await listCanvasComments(db, access.session, objectId ?? null);
     return c.json({ comments });
   });
@@ -1330,7 +1330,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireSession(c, 'editor');
     if (!access) return c.json({ error: 'Session not found' }, 404);
     const objectId = c.req.param('objectId');
-    if (!UUID_RE.test(objectId)) return c.json({ error: 'Invalid object id' }, 400);
+    if (!isUuid(objectId)) return c.json({ error: 'Invalid object id' }, 400);
     const registered = await findObject(db, access.session.tenantId, 'canvas_resume', objectId);
     if (!registered) return c.json({ shares: [] });
     return c.json({ shares: await getObjectShares(db, c.env, access.session.tenantId, registered.id) });
@@ -1340,7 +1340,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireSession(c, 'editor');
     if (!access) return c.json({ error: 'Session not found' }, 404);
     const objectId = c.req.param('objectId');
-    if (!UUID_RE.test(objectId)) return c.json({ error: 'Invalid object id' }, 400);
+    if (!isUuid(objectId)) return c.json({ error: 'Invalid object id' }, 400);
     const registered = await ensureResumeObject(db, c.env, access, objectId);
     if (!registered) return c.json({ error: 'Only a public resume can be shared' }, 409);
     const body = await parseOptionalBody(c, ResumeShareBody);
@@ -1363,7 +1363,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireSession(c, 'editor');
     if (!access) return c.json({ error: 'Session not found' }, 404);
     const objectId = c.req.param('objectId');
-    const registered = UUID_RE.test(objectId) ? await findObject(db, access.session.tenantId, 'canvas_resume', objectId) : null;
+    const registered = isUuid(objectId) ? await findObject(db, access.session.tenantId, 'canvas_resume', objectId) : null;
     if (!registered) return c.json({ error: 'Resume share not found' }, 404);
     const shareId = c.req.param('shareId');
     const ownsShare = (await getObjectShares(db, c.env, access.session.tenantId, registered.id)).some((share) => share.id === shareId);
@@ -1392,7 +1392,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const body = await parseOptionalBody(c, ProspectShareBody);
 
     const objectId = typeof body.objectId === 'string' && body.objectId.trim() ? body.objectId.trim() : null;
-    if (objectId && !UUID_RE.test(objectId)) return c.json({ error: 'Invalid object id' }, 400);
+    if (objectId && !isUuid(objectId)) return c.json({ error: 'Invalid object id' }, 400);
 
     let objectKind: string | null = null;
     let objectTitle: string | null = null;
@@ -1465,7 +1465,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (!access) return c.json({ error: 'Session not found' }, 404);
     const objectId = c.req.query('objectId');
     if (objectId) {
-      if (!UUID_RE.test(objectId)) return c.json({ error: 'Invalid object id' }, 400);
+      if (!isUuid(objectId)) return c.json({ error: 'Invalid object id' }, 400);
       const card = await findCardShare(db, c.env, access.session.tenantId, objectId);
       if (!card) return c.json({ error: 'This card has never been shared' }, 404);
       const engagement = await readProspectEngagement(db, access.session.tenantId, card.objectId);
@@ -1488,7 +1488,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (!content || content.length > 5_000) return c.json({ error: 'Comment must be between 1 and 5,000 characters' }, 400);
     const objectId = body.objectId || null;
     if (objectId) {
-      if (!UUID_RE.test(objectId)) return c.json({ error: 'Invalid object id' }, 400);
+      if (!isUuid(objectId)) return c.json({ error: 'Invalid object id' }, 400);
       const [object] = await db.select({ id: creationSessionObjects.id }).from(creationSessionObjects)
         .where(and(eq(creationSessionObjects.id, objectId), eq(creationSessionObjects.sessionId, access.session.id))).limit(1);
       if (!object) return c.json({ error: 'Object not found in this session' }, 404);
@@ -1496,7 +1496,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const parentCommentId = body.parentCommentId || null;
     let parentCreator: string | null = null;
     if (parentCommentId) {
-      if (!UUID_RE.test(parentCommentId)) return c.json({ error: 'Invalid parent comment id' }, 400);
+      if (!isUuid(parentCommentId)) return c.json({ error: 'Invalid parent comment id' }, 400);
       parentCreator = await findCommentCreator(db, access.session, parentCommentId);
       if (parentCreator === null) return c.json({ error: 'Parent comment not found' }, 404);
     }
@@ -1533,7 +1533,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireSession(c, 'commenter');
     if (!access) return c.json({ error: 'Session not found or comments are not allowed' }, 404);
     const commentId = c.req.param('commentId');
-    if (!UUID_RE.test(commentId)) return c.json({ error: 'Invalid comment id' }, 400);
+    if (!isUuid(commentId)) return c.json({ error: 'Invalid comment id' }, 400);
     const body = await parseOptionalBody(c, ResolvedBody);
     if (typeof body.resolved !== 'boolean') return c.json({ error: 'resolved is required' }, 400);
     const userId = c.get('userId') as string;
@@ -1700,7 +1700,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireSession(c, 'editor');
     if (!access) return c.json({ error: 'Session not found or not editable' }, 404);
     const objectId = c.req.param('objectId');
-    if (!UUID_RE.test(objectId)) return c.json({ error: 'Invalid object id' }, 400);
+    if (!isUuid(objectId)) return c.json({ error: 'Invalid object id' }, 400);
     const body = await parseOptionalBody(c, LockBody);
     const action = body.action ?? 'acquire';
     const userId = c.get('userId') as string;
@@ -1727,7 +1727,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireSession(c);
     if (!access) return c.json({ error: 'Session not found' }, 404);
     const objectId = c.req.param('objectId');
-    if (!UUID_RE.test(objectId)) return c.json({ error: 'Invalid object id' }, 400);
+    if (!isUuid(objectId)) return c.json({ error: 'Invalid object id' }, 400);
     const [object, owners] = await Promise.all([
       db.select({ id: creationSessionObjects.id, kind: creationSessionObjects.kind }).from(creationSessionObjects).where(and(eq(creationSessionObjects.id, objectId), eq(creationSessionObjects.sessionId, access.session.id))).limit(1).then((rows) => rows[0]),
       listSessionMembers(db, access.session).then((members) => members.filter((member) => member.role === 'owner')),
@@ -1788,7 +1788,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (!targetAccess) return c.json({ error: 'Target session not found or not editable' }, 404);
     const body = await parseOptionalBody(c, MergeBody);
     const sourceId = body.sourceSessionId ?? '';
-    if (!UUID_RE.test(sourceId) || sourceId === targetAccess.session.id) return c.json({ error: 'A different source session is required' }, 400);
+    if (!isUuid(sourceId) || sourceId === targetAccess.session.id) return c.json({ error: 'A different source session is required' }, 400);
     const userId = c.get('userId') as string;
     const sourceAccess = await resolveSessionAccess(db, sourceId, targetAccess.session.tenantId, userId, c.env, grantReadFor('editor'));
     if (!sourceAccess || ROLE_RANK[sourceAccess.role as SessionRole] < ROLE_RANK.editor || sourceAccess.session.segmentId !== targetAccess.session.segmentId) {
@@ -1902,7 +1902,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireSession(c, 'editor');
     if (!access) return c.json({ error: 'Session not found or not editable' }, 404);
     const templateId = c.req.param('templateId');
-    if (!UUID_RE.test(templateId)) return c.json({ error: 'Invalid template id' }, 400);
+    if (!isUuid(templateId)) return c.json({ error: 'Invalid template id' }, 400);
     const userId = c.get('userId') as string;
     const template = access.session.segmentId
       ? await getCanvasTemplate(db, c.env as Env, { tenantId: access.session.tenantId, segmentId: access.session.segmentId, userId, id: templateId })
@@ -2107,7 +2107,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
         if (type === 'object.add') {
           const kind = typeof command.kind === 'string' ? command.kind.slice(0, 48) : '';
           if (!isCreationObjectKind(kind)) { reject(index, `Unsupported object kind: ${kind || 'missing'}`); return; }
-          const id = typeof command.id === 'string' && UUID_RE.test(command.id) ? command.id : crypto.randomUUID();
+          const id = isUuid(command.id) ? command.id : crypto.randomUUID();
           const clientId = typeof command.clientId === 'string' ? command.clientId.slice(0, 128) : undefined;
           if (objects.some((object) => object.id === id)) { reject(index, 'Object id already exists'); return; }
           const resourceRef = command.resourceRef && typeof command.resourceRef === 'object' ? command.resourceRef as { type?: unknown; id?: unknown } : null;
@@ -2143,7 +2143,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
           const sourceObjectId = resolveId(command.sourceId);
           const targetObjectId = resolveId(command.targetId);
           if (!objects.some((object) => object.id === sourceObjectId) || !objects.some((object) => object.id === targetObjectId)) { reject(index, 'Connection endpoint not found'); return; }
-          const id = typeof command.id === 'string' && UUID_RE.test(command.id) ? command.id : crypto.randomUUID();
+          const id = isUuid(command.id) ? command.id : crypto.randomUUID();
           const kind = command.kind == null ? 'reference' : command.kind;
           if (!isCreationConnectionKind(kind)) { reject(index, `Unsupported connection kind: ${String(kind)}`); return; }
           connections.push({ id, sourceObjectId, targetObjectId, kind, label: typeof command.label === 'string' ? command.label : null });
@@ -2269,7 +2269,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireSession(c, 'owner');
     if (!access) return c.json({ error: 'Session not found or invitations are not editable' }, 404);
     const invitationId = c.req.param('invitationId');
-    if (!UUID_RE.test(invitationId)) return c.json({ error: 'Invalid invitation id' }, 400);
+    if (!isUuid(invitationId)) return c.json({ error: 'Invalid invitation id' }, 400);
     // Scoped to this session's object before revoking, so an owner of one session
     // cannot revoke an invitation belonging to another.
     const object = await findSessionObject(db, access.session);
@@ -2469,14 +2469,14 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
   router.post('/:id/presence', async (c) => {
     const sessionId = c.req.param('id') ?? '';
     const userId = c.get('userId') as string;
-    const access = UUID_RE.test(sessionId) ? await resolvePresenceAccess(db, sessionId, c.get('tenantId') as number, userId, c.env) : null;
+    const access = isUuid(sessionId) ? await resolvePresenceAccess(db, sessionId, c.get('tenantId') as number, userId, c.env) : null;
     if (!access || ROLE_RANK[access.role as SessionRole] < ROLE_RANK.viewer) return c.json({ error: 'Session not found' }, 404);
     const body = await parseOptionalBody(c, PresenceBody);
     const now = new Date();
     const revision = Number.isFinite(body.revision) ? Math.max(0, Math.floor(body.revision!)) : access.session.canvasRevision;
     const viewport = body.viewport && typeof body.viewport === 'object' ? body.viewport : access.session.viewport;
     const cursor = body.cursor && typeof body.cursor === 'object' ? body.cursor : null;
-    const selection = Array.isArray(body.selection) ? body.selection.filter((id): id is string => typeof id === 'string' && UUID_RE.test(id)).slice(0, 100) : [];
+    const selection = Array.isArray(body.selection) ? body.selection.filter((id): id is string => isUuid(id)).slice(0, 100) : [];
     const followingUserId = typeof body.followingUserId === 'string' && body.followingUserId !== userId ? body.followingUserId : null;
     if (followingUserId) {
       if (!(await sessionMemberRole(db, access.session, followingUserId))) return c.json({ error: 'Follow target is not a session member' }, 400);
@@ -2752,7 +2752,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       // A `/` composer command's rows are the person talking to the host, not the conversation: not seeded onto the board.
       initialTimeline = withoutComposerCommandRows(transcript).map((m) => ({ id: m.id, role: m.role, content: m.content, createdAt: m.createdAt }));
     } else if (resourceType === 'workflow') {
-      if (!UUID_RE.test(resourceId)) return c.json({ error: 'Invalid workflow id' }, 400);
+      if (!isUuid(resourceId)) return c.json({ error: 'Invalid workflow id' }, 400);
       const [definition] = await db.select({ id: workflowDefinitions.id, name: workflowDefinitions.name, projectId: workflowDefinitions.projectId })
         .from(workflowDefinitions).where(and(
           eq(workflowDefinitions.id, resourceId), eq(workflowDefinitions.tenantId, tenantId), eq(workflowDefinitions.segmentId, segmentId),

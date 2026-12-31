@@ -24,20 +24,20 @@ In the VS Code chat, open the options and choose the **Agents** tab. Three thing
   "frame": "The Agents tab in the VS Code chat options",
   "ratio": 1.62,
   "regions": [
-    { "label": "Mode", "note": "Chat or Work", "x": 4, "y": 8, "w": 28, "h": 24, "hue": "idea" },
-    { "label": "Coordinator model", "note": "The model that decides who does what", "x": 35, "y": 8, "w": 61, "h": 24, "hue": "idea" },
-    { "label": "Auto Flow", "note": "On by default. Picks a builder and a different reviewer for each task", "x": 4, "y": 36, "w": 92, "h": 20, "hue": "make" },
-    { "label": "Builder", "note": "Pinned only in Manual", "x": 4, "y": 60, "w": 44, "h": 20, "hue": "make" },
-    { "label": "Reviewer", "note": "Pinned only in Manual", "x": 52, "y": 60, "w": 44, "h": 20, "hue": "prove" },
-    { "label": "Agents installed on your machine", "note": "Claude Code, Codex, Kimi, Gemini CLI and the BuilderForce runtime, listed in one place", "x": 4, "y": 84, "w": 92, "h": 12, "hue": "accent" }
+    { "label": "Mode", "note": "Chat or Work", "x": 4, "y": 4, "w": 92, "h": 14, "hue": "idea" },
+    { "label": "Auto Flow", "note": "On by default. Picks a builder and a different reviewer for each task", "x": 4, "y": 21, "w": 92, "h": 16, "hue": "make" },
+    { "label": "One row per agent", "note": "BuilderForce, Claude Code, Codex, Kimi and the rest: who leads the chat and who helps", "x": 4, "y": 40, "w": 92, "h": 18, "hue": "accent" },
+    { "label": "Model", "note": "Opens under BuilderForce, the agent whose model you choose", "x": 4, "y": 61, "w": 92, "h": 14, "hue": "idea" },
+    { "label": "Executes", "note": "The builder, picked in Manual", "x": 4, "y": 78, "w": 44, "h": 18, "hue": "make" },
+    { "label": "Reviews", "note": "The reviewer, picked in Manual", "x": 52, "y": 78, "w": 44, "h": 18, "hue": "prove" }
   ],
-  "caption": "The mode, the coordinator's model and every installed agent are on one tab, so you no longer hunt for them across settings."
+  "caption": "The mode, every installed agent and BuilderForce's model are on one tab, so you no longer hunt for them across settings."
 }
 ```
 
 - **Mode** is Chat or Work.
-- **The coordinator's model** is the model that decides who does what.
-- **The agents installed on your machine** (Claude Code, Codex, Kimi, Gemini CLI and the BuilderForce runtime) are listed in one place.
+- **The agent list** has one row for BuilderForce and one for each agent installed on your machine (Claude Code, Codex, Kimi, Gemini CLI and the BuilderForce runtime). **Leads** is who answers the chat. **Helps** is who BuilderForce may hand work to.
+- **The model** opens under BuilderForce. The other agents run on their own subscription.
 
 ## Auto Flow picks the reviewer
 
@@ -100,7 +100,7 @@ The diagrams and charts help the other end. A Mermaid diagram of a flow, or a ch
 
 ## What you can do with it today
 
-- **Open one Agents tab** and see your mode, the coordinator's model and every installed agent together.
+- **Open one Agents tab** and see your mode, every installed agent and BuilderForce's model together.
 - **Leave Auto Flow on** and get a reviewer that is never the model that wrote the change.
 - **Switch to Manual** and pin the builder and the reviewer yourself.
 - **Use it on any account:** pin Builderforce models on Paid, use the Free pool, or sign out and bring your own login, local model or installed agent.

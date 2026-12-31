@@ -19,7 +19,8 @@ const readPolicy = (): AgentFlowPolicy => webFlowSettingsPort.read();
  * workforce agents running in this tab), the Agent Flow policy stored on this device, and the account tier. It also notes the tier, the
  * own-account model ids and the on-device models under the composer's session (`noteWebFlowFacts`), so the turn this composer starts
  * plans with exactly what the tab showed, and no other composer's facts. A surface that omits `signedIn` is SIGNED OUT: it never
- * gets the pool.
+ * gets the pool. Only a canvas turn runs Agent Flow (`webFlowTurn`), so a composer with no `agentSessionId` (the Brain panel) gets
+ * neither a roster nor a policy: its list is BuilderForce alone, with no switch that would do nothing.
  */
 export function useWebAgentsTab(p: Pick<ChatInputProps, 'signedIn' | 'modelOptions' | 'modelIdentity' | 'agentSessionId'>): Pick<PromptOptionsAgents, 'installed' | 'flow' | 'onFlowChange'> | undefined {
   const { signedIn = false, modelOptions, modelIdentity, agentSessionId } = p;
@@ -44,5 +45,6 @@ export function useWebAgentsTab(p: Pick<ChatInputProps, 'signedIn' | 'modelOptio
     read();
     return subscribeWorkforces(read);
   }, [agentSessionId]);
-  return useMemo(() => (signedIn ? { installed, flow: policy, onFlowChange: (next: AgentFlowPolicy) => { writeWebAgentFlow(next); } } : undefined), [signedIn, installed, policy]);
+  const runsFlow = signedIn && !!agentSessionId;
+  return useMemo(() => (runsFlow ? { installed, flow: policy, onFlowChange: (next: AgentFlowPolicy) => { writeWebAgentFlow(next); } } : undefined), [runsFlow, installed, policy]);
 }

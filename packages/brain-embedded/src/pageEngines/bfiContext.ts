@@ -4,9 +4,10 @@
  */
 import type { LocalBackend, LocalCatalogModel, LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import type { BfiEngineStatic } from './bfiEngine';
+import { kvDtypeOf } from './bfiKvPlan';
 
-/** `bfi`'s context floor — a load never goes below it — so a row with no KV shape is
- *  predicted at the honest minimum, never at its trained window. */
+/** `bfi`'s context floor — a load never goes below it — so a row with no KV shape, and no
+ *  window the engine read from its file, is predicted at the honest minimum, never at its trained window. */
 const BFI_CONTEXT_FLOOR = 2_048;
 
 /** The window `bfi` will serve for `row` on this device and backend, before anything
@@ -18,13 +19,18 @@ export function predictedContext(
   backend: LocalBackend,
 ): number {
   const cpuBudget = support.backends?.cpu?.kvBudgetBytes;
+  // What the load will ask for (`planBfiLoad`); f32 is the engine's own rule for the CPU.
+  const kvDtype = kvDtypeOf(row, backend, support);
+  // A tenant's row has no shape; of a downloaded model with experts the engine read the window from the file.
+  const read = backend === 'cpu' ? support.backends?.cpu?.expertSizes?.[row.ref]?.contextTokens : undefined;
   const planned = !row.kv
-    ? 0
+    ? (read ?? 0)
     : backend === 'cpu'
       ? engine.contextFor({
           ...row.kv,
           trainedContext: row.contextTokens,
           backend: 'cpu',
+          ...(kvDtype === 'q8_0' ? { kvDtype } : {}),
           ...(cpuBudget ? { kvBudgetBytes: cpuBudget } : {}),
         })
       : engine.contextFor({

@@ -54,8 +54,13 @@ import {
   type DemoBlueprint,
   type DemoPersonaKey,
 } from './demoPersonas';
-import { DAY_MS } from '../../domain/shared/time';
+import { DAY_MS, MINUTE_MS } from '../../domain/shared/time';
 import { bumpTenantProjectCount } from '../tenant/tenantResourceCounts';
+
+/** Concurrent first visitors share one seeding. A second load normally finds the tenant and its user and
+ *  returns; it seeds again, clearing rows the first is writing, only if it runs before both rows exist.
+ *  A chosen number: the seeding is many sequential database statements with no timeout of their own. */
+const DEMO_SEED_WAIT_MS = MINUTE_MS;
 
 /** Daily token allowance for a demo tenant — enough to try the Brain, never enough to hurt. */
 const DEMO_TOKEN_DAILY_LIMIT = 200_000;
@@ -563,5 +568,5 @@ export async function getDemoSessionTarget(env: Env, persona: DemoPersonaKey): P
     const seeded = await lookup();
     if (!seeded) throw new Error(`Demo persona '${persona}' could not be provisioned`);
     return seeded;
-  }, { kvTtlSeconds: 3600 });
+  }, { kvTtlSeconds: 3600, waitMs: DEMO_SEED_WAIT_MS });
 }

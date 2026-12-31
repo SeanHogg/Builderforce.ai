@@ -537,6 +537,14 @@
     "message": "CPU",
     "description": "Badge: this model runs on the CPU here (no GPU)"
   },
+  "lmReadsFromDisk": {
+    "message": "从磁盘运行，速度较慢",
+    "description": "Badge: this model is larger than the memory and a part of it is read from disk while it answers"
+  },
+  "lmMayNotRun": {
+    "message": "超出内存容量，可能无法运行",
+    "description": "Badge: this model is larger than the memory, and only its downloaded file can say whether it runs"
+  },
   "lmGroupTools": {
     "message": "智能体与工具",
     "description": "Model picker section: models that can use tools (agents)"
@@ -853,10 +861,6 @@
     "message": "全部",
     "description": "Filter: all"
   },
-  "optModelLocked": {
-    "message": "选择模型需要付费套餐或已连接的服务商账户。",
-    "description": "Why models cannot be chosen"
-  },
   "optAccountSettings": {
     "message": "账户设置",
     "description": "Link to account settings"
@@ -864,10 +868,6 @@
   "optStatus": {
     "message": "状态",
     "description": "选项卡：账户 / 用量 / BuilderForce Models"
-  },
-  "optInferenceMode": {
-    "message": "模型运行方式",
-    "description": "Section: where models run"
   },
   "optInferenceModeHybrid": {
     "message": "混合",
@@ -904,6 +904,54 @@
   "optInferenceModeAskBody": {
     "message": "你可以随时在 / 菜单的“代理”中选择模型来更改此设置。",
     "description": "First-run question: it can be changed later"
+  },
+  "optAgentsAnswers": {
+    "message": "回答聊天",
+    "description": "Agent list, Chat mode: what BuilderForce does"
+  },
+  "optAgentsWholeTurn": {
+    "message": "完成整轮工作",
+    "description": "Agent list, Work mode: BuilderForce makes the changes and reviews them"
+  },
+  "optAgentsRoleOn": {
+    "message": "{role}，{source}",
+    "description": "Agent list: what an agent does, and what it runs on"
+  },
+  "optAgentsNoModel": {
+    "message": "无模型",
+    "description": "Agent list: there is no model to run on"
+  },
+  "optAgentsNotSignedIn": {
+    "message": "尚未登录。Builderforce Free 和 PRO 需要账户。",
+    "description": "Banner over the agent list, signed out"
+  },
+  "optAgentsNeedsAccount": {
+    "message": "需要账户",
+    "description": "Why memory cannot be used signed out"
+  },
+  "optAgentsGroupDevice": {
+    "message": "此设备",
+    "description": "Model list group: models that run here"
+  },
+  "optAgentsGroupLogins": {
+    "message": "你自己的登录",
+    "description": "Model list group: models of the person's own provider logins"
+  },
+  "optAgentsGroupWorkspace": {
+    "message": "工作区模型",
+    "description": "Model list group: models set up in the workspace"
+  },
+  "optAgentsPinPool": {
+    "message": "固定池中的模型",
+    "description": "Locked model list row on the free plan"
+  },
+  "optAgentsFreeHint": {
+    "message": "Builderforce Free 每轮从池中选择模型，并在池内故障切换。你无法固定池中的模型。连接提供商账户后即可固定其模型。",
+    "description": "Why the free plan's model list is short"
+  },
+  "optAgentsSignedOutHint": {
+    "message": "未登录时，BuilderForce 使用你自己的登录和此设备上的模型运行。",
+    "description": "Over the model list, signed out"
   },
   "noLocalModel": {
     "message": "本设备上没有可回答的模型。请切换到混合模式，或下载本地模型。",
@@ -1919,9 +1967,5 @@
   "translationGetTranslator": {
     "message": "下载",
     "description": "Chat: action beside the hint that opens the model picker's Download"
-  },
-  "modelStudioIncompleteSplit": {
-    "message": "所有行都分到了同一组。请添加来自更多独立组的示例，然后重新构建数据集，以便同时获得训练和评估数据。",
-    "description": "Model Studio dataset split warning"
   }
 }

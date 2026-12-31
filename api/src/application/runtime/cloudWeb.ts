@@ -59,6 +59,9 @@ export const FETCH_TIMEOUT_MS = 15_000;
 
 const CACHE_KV_TTL_SECONDS = 600;
 const CACHE_L1_TTL_MS = 60_000;
+/** Concurrent identical searches share one vendor call, which is billed and metered: its timeout, plus
+ *  the allowance check before it and the usage row after it. */
+const SEARCH_WAIT_MS = 2 * FETCH_TIMEOUT_MS;
 
 // The egress policy (a pure rule set) lives in `cloudWebEgress.ts`; callers keep importing it from here.
 export { classifyWebEgress };
@@ -261,6 +264,7 @@ export async function searchWeb(env: Env, backing: CloudWebSearchBacking, rawQue
   }, {
     kvTtlSeconds: CACHE_KV_TTL_SECONDS,
     l1TtlMs: CACHE_L1_TTL_MS,
+    waitMs: SEARCH_WAIT_MS,
   });
   // A vendor blip (or a cap that resets) must be retryable on the next step, never
   // pinned for the TTL — same rule as a failed fetch.

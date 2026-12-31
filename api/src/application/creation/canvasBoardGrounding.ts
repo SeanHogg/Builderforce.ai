@@ -20,7 +20,8 @@ import { clipText } from '@builderforce/spend-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { readPublicBoardGraph } from '../publicApi/publicCanvasBoardService';
-import { CREATION_UUID_RE, type GraphObjectInput } from './creationGraphWriter';
+import type { GraphObjectInput } from './creationGraphWriter';
+import { isUuid } from '../../domain/shared/uuid';
 import { resolveSessionAccess } from './sessionAccess';
 
 /** Whole-digest ceiling. A board is summarised, not dumped: this is a system-prompt
@@ -42,7 +43,7 @@ export function creationSessionIdFromMetadata(metadata: string | null | undefine
   if (!metadata) return null;
   try {
     const id = (JSON.parse(metadata) as { creationSessionId?: unknown }).creationSessionId;
-    return typeof id === 'string' && CREATION_UUID_RE.test(id) ? id : null;
+    return isUuid(id) ? id : null;
   } catch {
     return null;
   }

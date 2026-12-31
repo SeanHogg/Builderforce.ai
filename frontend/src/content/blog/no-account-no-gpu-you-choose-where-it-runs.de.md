@@ -18,12 +18,12 @@ Keine dieser Bedingungen ist ein Grund, jemanden am Nachdenken zu hindern. Eine 
 
 ## Eine Frage, auf jeder Oberfläche dieselbe
 
-Öffnen Sie das `/`-Menü im Eingabefeld, wählen Sie **Model (Modell)**, und als Erstes sehen Sie **Modelle ausführen**. Es gibt drei Antworten, und sie bedeuten auf builderforce.ai, in der VS-Code-Erweiterung und im Rovr-Seitenbereich in Chrome dasselbe.
+Wenn Sie zum ersten Mal eine Nachricht senden, werden Sie möglicherweise gefragt, wie BuilderForce Modelle ausführen soll. Die Antwort ändern Sie, indem Sie im `/`-Menü unter **Agenten** ein Modell wählen: Ein Modell auf diesem Gerät bedeutet „Nur lokal“, der Builderforce-Eintrag bedeutet Hybrid, und jedes andere Modell bedeutet „Bestimmtes Modell“. Die drei Modi bedeuten auf builderforce.ai, in der VS-Code-Erweiterung und im Rovr-Seitenbereich in Chrome dasselbe.
 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "/-Menü · Modell · Modelle ausführen",
+  "frame": "Wo Modelle laufen",
   "ratio": 1.7,
   "regions": [
     { "label": "Nur lokal", "note": "Nur Modelle auf diesem Gerät. Nichts wird an die Cloud gesendet – kein Prompt, keine Live-Verbindung", "x": 3, "y": 8, "w": 94, "h": 22, "hue": "good" },
@@ -135,7 +135,7 @@ Der teuerste Moment eines Projekts ist nicht das Bauen. Es ist die Idee, die nie
 - **Ein Modell festlegen, wenn es darauf ankommt.** **Bestimmtes Modell** führt genau das aus, was Sie gewählt haben, ohne stillen Ersatz.
 - **Teure Läufe erkennen.** Insights markiert Läufe, die bei Kosten, Dauer und Tool-Fehlern weit außerhalb des Normalen liegen.
 
-Öffnen Sie das `/`-Menü, wählen Sie **Model (Modell)** und legen Sie fest, wie es laufen soll.
+Öffnen Sie das `/`-Menü, gehen Sie zu **Agenten** und wählen Sie das Modell, mit dem es laufen soll.
 
 ---
 

@@ -9,7 +9,7 @@ BuilderForce helps people and agents take an [idea through creation, operation a
 
 ## Programs
 
-**Engineering acceptance on 2026-12-23 is 23.1% (36 of 156 program entries).** Each entry counts once when its acceptance criteria are met. Of the 120 open entries, 51 are in progress, 21 are blocked and 48 are planned. Twenty-seven open entries still cite a generic program-level acceptance criterion.
+**Engineering acceptance on 2026-12-30 is 23.1% (36 of 156 program entries).** Each entry counts once when its acceptance criteria are met. Of the 120 open entries, 52 are in progress, 20 are blocked and 48 are planned. Twenty open entries still cite a generic program-level acceptance criterion.
 
 The [strategy](./docs/roadmap/00-STRATEGY.md) proposes 90-day capacity shares across programs. Shared percentages count once. See [dependencies](./docs/roadmap/DEPENDENCIES.md) and [acceptance gates](./docs/roadmap/ACCEPTANCE-GATES.md).
 
@@ -18,8 +18,8 @@ The [strategy](./docs/roadmap/00-STRATEGY.md) proposes 90-day capacity shares ac
 | WC — BuilderForce Runtime | P0 | BuilderForce Runtime and execution infrastructure: 35% | 3 | 17 / 20 | 85.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) | **Acceptance gated.** All three open entries (WC-02, WC-05, WC-06) need deployed enforcement evidence from SEC-03. Run their browser and IDE verification alongside Security. |
 | AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 15 | 2 / 22 | 9.1% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) | **Parallel by task.** Multi-repository execution can proceed. The golden-path run (AE-06) needs WC-02, SEC-03 and REL-03. Agent handoffs (AE-14) need the AVR-04 manifest. |
 | AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 19 | 0.0% | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) | **Parallel by task.** Start with the portable host (AVR-01). Agent memory (AVR-08) needs MEM-02. The factory (AVR-10) needs AVR-04 and scoped permissions from SEC-08. |
-| SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) | **Parallel by task.** Start W10 enforcement (SEC-01). Project 11 access is verified. Deployed ingress and egress (SEC-03) still need a live fixture preview. External API declarations (SEC-04) need WC-02. Agent permissions (SEC-08) need AVR-06. |
-| REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 8 | 6 / 16 | 37.5% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) | **Parallel by task.** Post-deploy QA (REL-03) awaits the BF_QA_* secrets pointing at the owner account (decision 2026-12-18). A green QA job is required for AE-06. Branch protection (REL-10) can proceed independently with an operator. |
+| SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) | **Parallel by task.** Finish W10 enforcement (SEC-01) and verify workspace isolation (SEC-09). Deployed ingress and egress (SEC-03) still need a live fixture preview. External API declarations (SEC-04) need WC-02. Agent permissions (SEC-08) need AVR-06. |
+| REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 8 | 6 / 16 | 37.5% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) | **Parallel by task.** Post-deploy QA (REL-03) authenticated and reached Playwright. Investigate the 20 failures in REL-G034. A green QA job is required for AE-06. Branch protection (REL-10) can proceed independently with an operator. |
 | HOST — Application Hosting | P1 | Hosting, billing and commercialization: 7% (with COM) | 2 | 0 / 13 | 0.0% | [06](./docs/roadmap/06-APPLICATION-HOSTING.md) | **Parallel by task.** Gateway and domain work can proceed. Live preview (HOST-02) needs WC-06, SEC-03 and staged ingress. Persistent execution (HOST-06) needs HOST-03 and operator provisioning. Its WC-13 prerequisite is accepted. |
 | AI — Local AI Runtime | P1 | Local AI, memory and knowledge: 10% (with MEM) | 2 | 3 / 16 | 18.8% | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) | **Parallel by task.** Provider and cache work can proceed. Task routing (AI-06) consumes AE-22 outcomes. Model evaluation (AI-12) needs AVR-14. For concurrent inference (AI-10), WC-18 is accepted but runtime limit enforcement still needs confirmation. |
 | MEM — BuilderForce Memory and Knowledge | P1 | Local AI, memory and knowledge: 10% (with AI) | 1 | 5 / 14 | 35.7% | [08](./docs/roadmap/08-EVERMIND-KNOWLEDGE.md) | **Parallel now.** Recall evaluation (MEM-01), offline persistence (MEM-03), incremental extraction (MEM-09), RepoMap (MEM-10) and transcript summarization (MEM-12) are accepted. The recall index integration (MEM-02) is next and supplies AVR-08. |
@@ -28,31 +28,26 @@ The [strategy](./docs/roadmap/00-STRATEGY.md) proposes 90-day capacity shares ac
 
 ## Immediate execution order
 
-Clear release checks, record the deployed QA result and verify preview isolation on ticket 7056. [Operator actions](./docs/roadmap/OPERATOR-DECISIONS.md) can proceed in parallel.
+**Start now** with the failing QA suite, runtime isolation checks and the production baseline request. These can run in parallel. Within each workstream, verify prerequisites before accepting dependent entries. [Operator actions](./docs/roadmap/OPERATOR-DECISIONS.md) include production data access and a Stripe test tenant.
 
-| Rank | Work item | Entries |
+| Rank | Next action and evidence needed | Entries |
 |---|---|---|
-| 1 | Record a green post-deploy QA run | `REL-03` |
-| 2 | Fix critical tenant and runtime isolation gaps | `SEC-02`, `SEC-09` |
-| 3 | Finalize Application Manifest v1 | `WC-02` |
-| 4 | Enable secure live application preview | `WC-06`, `HOST-02` |
-| 5 | Complete Security Shield enforcement | `SEC-01`, `SEC-03` |
-| 6 | Verify deployed networking for the reference application | `WC-05` |
-| 7 | Consolidate autonomous execution engines | `AE-02` |
-| 8 | Fix autonomous trigger and dispatch failures | `AE-04`, `AE-05` |
-| 9 | Implement deterministic progress and blocker reporting | `AE-07`, `AE-08` |
-| 10 | Verify deterministic completion gates | `AE-10` |
-| 11 | Establish golden-path autonomous execution E2E | `AE-06` |
-| 12 | Verify durable execution checkpoints and redispatch | `AE-12` |
-| 13 | Implement portable Brain execution host | `AVR-01`, `AVR-02` |
-| 14 | Implement virtualized agent environments | `AVR-03`, `AVR-04` |
-| 15 | Integrate agent memory and knowledge retrieval | `MEM-02` |
-| 16 | Implement persistent hosting and resource metering | `HOST-06`, `COM-02` |
-| 17 | Enable paid execution and tenant upgrades | `COM-01` |
+| 1 | Reproduce the Canvas timeouts and missing extension build separately. Record passes and skips from a green post-deploy Playwright job. Investigate the intermittent Pipeline timing failure independently. | `REL-03`, `REL-G034`, `REL-G035` |
+| 2 | Finish W10 enforcement and test tenant and workspace separation across running environments. Prepare a live sandbox for project 11 in parallel. | `SEC-01`, `SEC-09` |
+| 3 | Have an operator capture 30 days of production autonomy and trigger metrics. Record the date, revision and most frequent error classes. | `AE-01` |
+| 4 | Verify app identity, signed ingress, denied cross-project access, egress and revocation on a deployed sandbox. The recorded execution for ticket 7056 (32752) had no sandbox. Confirm a live preview before testing. | `SEC-02`, `SEC-03`, `AE-G035` |
+| 5 | Use the deployed enforcement results to verify the same v1 manifest and network routes in the browser and IDE. | `WC-02`, `WC-05` |
+| 6 | Verify live preview on both hosts, then check replacement of the older service worker in a browser. | `WC-06`, `HOST-G034` |
+| 7 | Verify hosted preview access and isolation through staged ingress after runtime preview passes. | `HOST-02` |
+| 8 | Once the baseline is available, fix the top three trigger error classes and route single-agent cloud dispatch through the coordinator’s run manifest. | `AE-04`, `AE-02` |
+| 9 | Enforce lifecycle transitions on that path and exercise dispatch admission and retry recovery. | `AE-03`, `AE-05` |
+| 10 | Run a reference ticket through to an independently verified pull request once QA, deployed enforcement and the manifest pass. Retain CI evidence. | `AE-06` |
+
+**Follow-on work.** Progress detection (`AE-07`) precedes typed blockers and completion gates (`AE-08`, `AE-10`). Checkpoint recovery (`AE-12`) follows dispatch recovery. Portable hosts (`AVR-01`) and recall integration (`MEM-02`) can proceed independently. Persistent hosting needs gateway routing (`HOST-01` → `HOST-03` → `HOST-06`). Metering follows budget enforcement (`AE-11` → `COM-02`). A deployed test upgrade (`COM-01`) can proceed as soon as a test tenant is available.
 
 ## Delivery phases
 
-Use the exit gates to advance. Weeks are estimates. Security, reliability and commercialization run throughout.
+Phase 0 remains open pending production metrics and green QA. Weeks are planning estimates. Use the exit gates to advance. Security, reliability and commercialization run throughout.
 
 | Phase | Weeks | Exit gate |
 |---|---|---|
@@ -66,11 +61,11 @@ Use the exit gates to advance. Weeks are estimates. Security, reliability and co
 
 ### Idea → Deploy milestones
 
-Compare each release with the [six-modality assessment](./DONE.md#idea--deploy-assessment-recorded-2026-12-02). These targets measure customer journeys separately from program acceptance.
+The dates below are original targets. R0 remains open. Reassess readiness against the [December 2 six-modality assessment](./DONE.md#idea--deploy-assessment-recorded-2026-12-02) after deployed verification. These targets measure customer journeys separately from program acceptance.
 
 | Milestone | Remaining work | Target |
 |---|---|---|
-| R0 · Dec 2026 | Test signed preview and egress on a published project (`SEC-03`, ticket 7056) and verify the browser CSP (`HOST-G034`). | WC 20/20 and cloud preview ≥70% |
+| R0 · Dec 2026 | Verify signed preview and egress on a live sandbox for a published project (`SEC-03`, ticket 7056) and verify the browser CSP (`HOST-G034`). | WC 20/20 and cloud preview ≥70% |
 | R1 · Jan 2027 | Verify a manifest app reaches production from both Web IDE and Canvas without manual workflow edits. | Deploy ≥70% |
 | R2 · Feb 2027 | Unify execution and parallel tool calls (`AE-G044`, `AE-G041`), extend Canvas tools and VSIX stages (`UP-G009`, `UP-G010`), finish chat and publish links (`UP-G004`, `UP-G020`) and verify Studio publishing, authenticated QA, WebGPU and isolated database outage recovery (`WC-G007`). | Each modality ≥60% and autonomous tickets ≥25% |
 | R3 · Mar 2027 | Persist gateway jobs beyond sessions, finish offline Read/Prove (`WC-G013`) and evaluate optional Vercel and Netlify targets. | Operate ≥60% and overall ≥75% |
@@ -113,7 +108,7 @@ Use [reviewed wording](./frontend/src/lib/content/product.ts). Beta claims must 
 | P1 | Same work in VS Code | Beta | A web↔extension parity matrix; contract tests are partial | `UX-11` |
 | P1 | Connected delivery, no sprawl | Beta | Health and recovery in `connectorManifest.ts`; board sync has them | `AE-16` |
 | P1 | Costs connect to outcomes | Beta | Unattributed-spend coverage and reconciliation | `COM-03` |
-| P2 | Create "anything" | Beta | Limits, exports and owner in `creationObjectRegistry` | `WC-17` |
+| P2 | Create "anything" | Beta | Verify limits, exports and ownership across creation types | `WC-17` covers six starter kits only |
 | P2 | Model/provider freedom | Planned | Provider copy from the live catalog; "30+ providers" is hardcoded | `AI-02` |
 | P2 | Fair comparisons | Planned | Source review and renewal of dated vendor facts (release guard implemented) | `COM-10` |
 | P2 | Value for CEOs/revenue leaders | Beta | Measured production values and one customer proof | `COM-09` |
@@ -127,17 +122,19 @@ Everything else is in [work outside the programs](./docs/roadmap/DISPOSITIONS.md
 
 ## Consolidated Gap Register
 
-**434 outstanding gaps as of 2026-12-29.** Several gaps can contribute to one program entry. Estimates include tests and review for one engineer and exclude external waits. Shared work makes the estimates non-additive.
+**455 outstanding gaps as of 2026-12-30.** Several gaps can contribute to one program entry. Estimates include tests and review for one engineer and exclude external waits. Shared work makes the estimates non-additive.
 
 | Stage | Next milestone | Open | Blocked | Partial | Verify | Unconfirmed | Total |
 |---|---|---:|---:|---:|---:|---:|---:|
 | [💡 Idea](#-idea--read--prove) | Verify survey delivery and attribution | 0 | 0 | 0 | 1 | 0 | 1 |
-| [🔨 Make](#-make--build) | Unify execution and verify live preview | 20 | 25 | 21 | 22 | 4 | 92 |
+| [🔨 Make](#-make--build) | Unify execution and verify live preview | 23 | 24 | 21 | 23 | 4 | 95 |
 | [⚙️ Run](#️-run--operate-the-company) | SOC 2 Type I | 4 | 8 | 0 | 5 | 2 | 19 |
 | [📊 Measure](#-measure--grade-the-proof) | `experiment` cards measured | 4 | 2 | 1 | 0 | 1 | 8 |
-| [📣 Reach](#-reach--sell-be-found-grow) | First paying tenant and first customer proof | 5 | 19 | 1 | 9 | 1 | 35 |
-| [🧰 OTHER](#-other--enabling-work-outside-the-arc) | $0 platform plan | 74 | 59 | 76 | 54 | 16 | 279 |
-| **Total** | | 107 | 113 | 99 | 91 | 24 | 434 |
+| [📣 Reach](#-reach--sell-be-found-grow) | First paying tenant and first customer proof | 4 | 19 | 2 | 7 | 1 | 33 |
+| [🧰 OTHER](#-other--enabling-work-outside-the-arc) | Restore green QA and confirm the Pipeline timing budget | 84 | 59 | 82 | 58 | 16 | 299 |
+| **Total** | | 119 | 112 | 106 | 94 | 24 | 455 |
+
+The table counts each gap ID once. **Open** includes TODO. **Partial** includes In progress and Rollout.
 
 **Open** needs implementation. **Blocked** needs a dependency cleared first. **Partial** estimates the remaining work. **Verify** needs evidence. **Unconfirmed** needs investigation before scheduling. Split estimates of 16 days or more before assigning work.
 
@@ -516,7 +513,7 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 - `REL-G008` **Blocked · ≤1d** **A red commit still publishes to the CDN.** *Blocker: operator decision; release order is deliberate.*
 - `REL-G009` **Verify · ≤1d** **Flaky or heap-bound tests:** `CreationCanvas.test.tsx`, `agents/sandbox/registry.test.ts:207`, `useBrainConversation.test.tsx`, `harness/scenarios.test.ts`.
 - `REL-G010` **Open · 2–5d** **CI safety:** no ephemeral-DB migrate dry-run; `production` reviewer rule unset; no CodeQL workflow.
-- `REL-G034` **Open · 2–5d** **The "QA end-to-end" workflow is red on every finished run since at least 2026-12-28.** Run [52760719009](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52760719009) had 20 failures and 48 passes. The failing files are `canvas-offline-acceptance`, `creation-canvas-release`, `creation-canvas`, `vsix-offline-acceptance` and `webcontainer-workforce` in `qa-e2e/tests`. Many canvas tests time out on elements that never become visible or editable, and two stop with "Build the VS Code extension first". The causes are not diagnosed. Fixing them makes a red run mean something again and gives `REL-03` its green run.
+- `REL-G034` **Open · 2–5d** **The December 30 QA workflow failed in Playwright after authentication succeeded.** Run [52760719009](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52760719009) had 20 failures and 48 passes. The failing files are `canvas-offline-acceptance`, `creation-canvas-release`, `creation-canvas`, `vsix-offline-acceptance` and `webcontainer-workforce` in `qa-e2e/tests`. Many canvas tests time out on elements that never become visible or editable, and two stop with "Build the VS Code extension first". The causes are not diagnosed. Fixing them makes a red run mean something again and gives `REL-03` its green run.
 - `REL-G035` **Open · ≤1d** **The Pipeline bench fails on 1 ms of timing noise.** `plan-only` on cloud has a 15 ms budget for `surface:host_model_setup` p50. It measured 16 ms in run [52714652136](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52714652136) and on the first attempt of [52757140747](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52757140747), which passed when rerun on the same commit. Give small millisecond budgets a tolerance above the runner's noise, or confirm an overrun with a second measurement before failing. Do not raise the budget itself.
 - `REL-G012` **Blocked · ≤1d** **builderforce-inference console builds only when nested.** *Blocker: operator decision on checkout layout.*
 - `REL-G013` **Blocked · ≤1d** **Open VSX keeps `builderforce.builderforce-ai` inactive, so VSCodium and Cursor users can't install it.** Since 629942b30 (2026-12-01) `ovsx publish` answers "already published, but currently isn't active and therefore not visible"; Release run 51725047462 (2026-12-25) got the same answer for 2026.11.326. The upload itself works and `OVSX_PAT` is valid. Releases no longer go red: the job now logs a warning, so a green Release does not mean the extension is listed. The Marketplace publish is unaffected, and BuilderForce Desktop bundles the extension. *Blocker: the operator must sign in at open-vsx.org with the account behind `OVSX_PAT` and (1) re-sign the Eclipse Publisher Agreement under Settings → Profile, (2) claim the `builderforce` namespace, then re-run the publish job. No code change can reactivate it.* (Absorbs COM-G041.)

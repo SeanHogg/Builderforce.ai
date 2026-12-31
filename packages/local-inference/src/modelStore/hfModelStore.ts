@@ -46,6 +46,9 @@ export interface HfLoraAdapterSource {
 export interface HfOpenedModel {
   stream: ReadableStream<Uint8Array>;
   bytes: number;
+  /** The absolute path of the file `stream` reads (an adapter row's: its base's), from a store that keeps files. Only an
+   *  engine in the same machine's process can use it: it never goes to a webview or a page. */
+  path?: string;
   loraAdapter?: HfLoraAdapterSource;
 }
 

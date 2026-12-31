@@ -5,13 +5,15 @@
  * of the existing workforce. Self-contained: loads its own candidate lists via
  * {@link useAssignableWorkforce} and decides its own manager-only visibility.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { listMyAgents, listPurchasedAgents } from '@/lib/api';
 import { membersApi } from '@/lib/auth/members';
 import { listEngagements } from '@/lib/freelance/engagements';
 import { kanbanApi } from '@/lib/builderforceApi';
+import { useIsWorkspaceAdmin } from '@/lib/rbac';
+import { useNewestRun } from '@/hooks/useNewestRun';
 import { Select } from '@/components/Select';
 import type { AssigneeKind } from '@/lib/kanban';
 
@@ -29,13 +31,18 @@ export interface AssignableWorkforce {
  *  `enabled=false` to defer the fetch until the caller actually needs the lists (e.g.
  *  a roster card only needs them once a picker opens). */
 export function useAssignableWorkforce(enabled = true): AssignableWorkforce {
-  const { tenant, tenantToken } = useAuth();
+  const { tenant, tenantToken, authReady } = useAuth();
+  const isAdmin = useIsWorkspaceAdmin();
   const [agents, setAgents] = useState<AssigneeCandidate[]>([]);
   const [humans, setHumans] = useState<AssigneeCandidate[]>([]);
   const [hires, setHires] = useState<AssigneeCandidate[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // The newest load wins: an answer for the workspace or role just left must not overwrite the current one.
+  const beginRun = useNewestRun();
+
   const load = useCallback(async () => {
+    const superseded = beginRun();
     setLoading(true);
     try {
       // Prefer the ONE cached server-side union (agents incl. marketplace-hired,
@@ -43,45 +50,55 @@ export function useAssignableWorkforce(enabled = true): AssignableWorkforce {
       // endpoint is unavailable, so the picker never breaks on an older backend.
       try {
         const w = await kanbanApi.assignable();
+        if (superseded()) return;
         setAgents(w.agents);
         setHumans(w.humans);
         setHires(w.hires);
         return;
-      } catch { /* fall through to the client fan-out */ }
+      } catch { if (superseded()) return; /* else fall through to the client fan-out */ }
 
       const [mine, purchased] = await Promise.all([
         listMyAgents().catch(() => []),
         listPurchasedAgents().catch(() => []),
       ]);
+      if (superseded()) return;
       const byId = new Map<string, AssigneeCandidate>();
       for (const a of [...mine, ...purchased]) byId.set(a.id, { ref: a.id, name: a.name });
       setAgents([...byId.values()]);
 
-      if (tenant && tenantToken) {
+      // The member roster is a manager's read, so nobody else asks for it.
+      if (isAdmin && tenant && tenantToken) {
         const members = await membersApi.list(String(tenant.id)).catch(() => []);
+        if (superseded()) return;
         setHumans(members.map((m) => ({ ref: m.id, name: m.displayName ?? m.username ?? m.email })));
       } else {
         setHumans([]);
       }
 
       const engagements = await listEngagements().catch(() => []);
+      if (superseded()) return;
       setHires(
         engagements
           .filter((e) => e.status !== 'terminated' && e.status !== 'declined')
           .map((e) => ({ ref: e.freelancerUserId, name: e.freelancerName ?? e.freelancerUserId })),
       );
     } finally {
-      setLoading(false);
+      if (!superseded()) setLoading(false);
     }
-  }, [tenant, tenantToken]);
+  }, [beginRun, isAdmin, tenant, tenantToken]);
 
-  // Fetch once when first enabled; re-runs only if enabled flips true or the tenant changes.
-  const [fetched, setFetched] = useState(false);
+  // Fetch once per workspace and role, when enabled. `load` also changes with every token renewal, which
+  // is no reason to ask again, so the scope already asked for is what decides. The stored session is
+  // waited for: before it is read there is no workspace to ask about.
+  const scope = `${tenant?.id ?? ''}:${tenant?.role ?? ''}`;
+  const askedScope = useRef<string | null>(null);
   useEffect(() => {
-    if (enabled && !fetched) { setFetched(true); void load(); }
-  }, [enabled, fetched, load]);
+    if (!enabled || authReady === false || askedScope.current === scope) return;
+    askedScope.current = scope;
+    void load();
+  }, [authReady, enabled, scope, load]);
 
-  return { agents, humans, hires, loading: loading && (enabled || fetched), reload: () => void load() };
+  return { agents, humans, hires, loading: loading && enabled, reload: () => void load() };
 }
 
 const KINDS: { id: AssigneeKind; labelKey: string }[] = [

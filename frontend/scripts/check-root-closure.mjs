@@ -45,6 +45,18 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +7 files (2026-12-30, interrupted renames and creations are finished by the next page) — what `SessionList`
+ *     and `pendingWork` held inline, split out, plus the note of a board not yet written. `lib/canvas/boardRenames.ts`,
+ *     `components/navigation/useBoardRenames.ts`, `components/navigation/PendingRenames.tsx` (the same, while the rail is
+ *     collapsed), `components/navigation/heldBoardTitles.ts`, `lib/localFirst/followDeviceRead.ts` with
+ *     `lib/localFirst/studioBoot.ts` (the store is only named as a type) and `lib/canvas/unwrittenBoards.ts` (must note a board synchronously, before any chunk loads).
+ *     All small, importing only what the rail already did.
+ *   +3 files (2026-12-30, leave the page only once a new board is written) — `lib/canvas/leaveForBoard.ts`
+ *     (~35 lines of code, imports only `pendingWork`, already in the closure, and the next two),
+ *     `lib/withTimeout.ts` (~15 lines, no imports) and `lib/insightPanelParams.ts` (four constants:
+ *     which parameters are the Insights panel's, not the page's). The rail's "New app", the shell's legacy
+ *     prompt redirect and the `show_canvas` bridge call it on the way to a board. It exists for OFFLINE navigation, where a
+ *     lazy chunk is exactly what may not load, so the edge is load-bearing.
  *   +1 file (2026-12-19, board header tools in the app TopBar) — `components/shell/BoardHeaderSlot.ts`
  *     (3 lines, imports only `react`'s `createContext`). `AppShell` provides it so the board/World header
  *     tools portal into the TopBar instead of drawing a second header row. A context the always-mounted

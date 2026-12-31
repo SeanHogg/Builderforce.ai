@@ -18,6 +18,7 @@ import { createServer } from 'node:http';
 import { chromium } from 'playwright';
 import { REPLAY_EXPORT_JOB, runReplayExport, validateReplayExportJob } from './replayExport.mjs';
 import { runBaseUrlFor, selfTestStateFor, unauthenticatedRunRefusal } from './selfTestState.mjs';
+import { firstLine, readJson, typeInto, withShortError } from './shortError.mjs';
 import {
   PAGE_CAPTURE_JOB,
   PAGE_RENDER_JOB,
@@ -48,7 +49,7 @@ function makeApi(baseUrl, token) {
     async post(path, body) {
       const res = await fetch(url(path), { method: 'POST', headers, body: JSON.stringify(body) });
       if (!res.ok) throw new Error(`POST ${path} → ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
-      return res.json();
+      return readJson(res, `POST ${path}`);
     },
     async patch(path, body) {
       const res = await fetch(url(path), { method: 'PATCH', headers, body: JSON.stringify(body) });
@@ -57,7 +58,7 @@ function makeApi(baseUrl, token) {
     async get(path) {
       const res = await fetch(url(path), { headers });
       if (!res.ok) throw new Error(`GET ${path} → ${res.status}`);
-      return res.json();
+      return readJson(res, `GET ${path}`);
     },
     /** POST raw bytes (a PNG screenshot) rather than JSON. */
     async postBinary(path, bytes, contentType) {
@@ -67,7 +68,7 @@ function makeApi(baseUrl, token) {
         body: bytes,
       });
       if (!res.ok) throw new Error(`POST ${path} → ${res.status}`);
-      return res.json();
+      return readJson(res, `POST ${path}`);
     },
   };
 }
@@ -85,14 +86,14 @@ async function loginPersona(browser, baseUrl, secret) {
   try {
     const page = await context.newPage();
     await page.goto(loginUrl, { waitUntil: 'domcontentloaded' });
-    await page.locator(sel.usernameSelector ?? USERNAME_SEL).first().fill(secret.username);
+    await typeInto(page.locator(sel.usernameSelector ?? USERNAME_SEL).first(), 'username', secret.username);
     const pwVisible = await page.locator(sel.passwordSelector ?? PASSWORD_SEL).first().isVisible().catch(() => false);
     if (!pwVisible) {
       await page.locator(sel.submitSelector ?? SUBMIT_SEL).first().click().catch(() => {});
       await page.locator(sel.passwordSelector ?? PASSWORD_SEL).first().waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
     }
-    await page.locator(sel.passwordSelector ?? PASSWORD_SEL).first().fill(secret.password);
-    await page.locator(sel.submitSelector ?? SUBMIT_SEL).first().click();
+    await typeInto(page.locator(sel.passwordSelector ?? PASSWORD_SEL).first(), 'password', secret.password);
+    await withShortError('The login form could not be submitted', () => page.locator(sel.submitSelector ?? SUBMIT_SEL).first().click());
     await page.waitForLoadState('networkidle').catch(() => {});
     return await context.storageState();
   } finally {
@@ -201,7 +202,7 @@ async function explore(page, plan) {
           try {
             await page.locator(step.selector).first().fill(step.value ?? 'qa-probe', { timeout: STEP_TIMEOUT });
           } catch (err) {
-            push({ type: 'assertion', route: ctx.route, selector: step.selector, heat: ctx.heat, message: `could not fill ${step.label ?? step.selector}: ${errMsg(err)}` });
+            push({ type: 'assertion', route: ctx.route, selector: step.selector, heat: ctx.heat, message: `could not fill ${step.label ?? step.selector}: ${firstLine(err)}` });
           }
         } else if (step.action === 'expect') {
           await checkHealth(page, ctx.route, ctx.heat, push);

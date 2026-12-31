@@ -25,7 +25,7 @@ import { parseBody, z } from './requestBody';
 import { runAgentCanvasTool } from '../../application/canvas/runAgentCanvasTool';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env, HonoEnv } from '../../env';
-import { CREATION_UUID_RE } from '../../application/creation/creationGraphWriter';
+import { isUuid } from '../../domain/shared/uuid';
 
 const AgentToolShape = z.object({
   tool: z.string().min(1).max(120),
@@ -36,7 +36,7 @@ const AgentToolShape = z.object({
     name: z.string().max(160).optional(),
   }),
 });
-const AgentToolBody = AgentToolShape.extend({ sessionId: z.string().regex(CREATION_UUID_RE) });
+const AgentToolBody = AgentToolShape.extend({ sessionId: z.string().refine((id): boolean => isUuid(id)) });
 
 type AgentToolInput = z.infer<typeof AgentToolShape>;
 
@@ -72,7 +72,7 @@ export function createLegacyCanvasToolRoutes(db: Db): Hono<HonoEnv> {
   router.use('*', authMiddleware);
   router.post('/:id/agent-canvas-tool', async (c) => {
     const sessionId = c.req.param('id') ?? '';
-    if (!CREATION_UUID_RE.test(sessionId)) return c.json({ error: 'Board not found' }, 404);
+    if (!isUuid(sessionId)) return c.json({ error: 'Board not found' }, 404);
     return handleAgentCanvasTool(c, db, sessionId, await parseBody(c, AgentToolShape));
   });
   return router;

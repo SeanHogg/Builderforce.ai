@@ -48,8 +48,10 @@ const BROUGHT_ALONG_DIR = 'packages/agent-run/test';
  * 22 → 27 (2026-11-25): `qa-e2e/tests/studio-offline-acceptance.spec.ts` — five `test.skip(condition, reason)` precondition
  * guards (customer-project mode, no signed-in session, no prepared on-device model); each runs its assertion whenever its
  * environment is present, so none disables one.
+ * 27 → 28 (2026-12-30): `qa-e2e/tests/canvas-offline-media.spec.ts` and `qa-setup.unit.spec.ts` — the same customer-project
+ * precondition (`BF_PROJECT_ID`) the other specs of the suite use (26 were counted before them).
  */
-const SKIP_MARKER_BASELINE = 27;
+const SKIP_MARKER_BASELINE = 28;
 
 /** True under CI (GitHub Actions sets `CI=true`). */
 const IN_CI = Boolean(process.env.CI) && !['false', '0'].includes(String(process.env.CI).toLowerCase());

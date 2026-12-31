@@ -28,12 +28,12 @@ None of those is a reason to stop someone thinking. An idea at eleven at night, 
 
 ## One question, asked on every surface
 
-Open the `/` menu in the composer, choose **Model**, and the first thing you see is **Run models**. It has three answers, and they mean the same thing on builderforce.ai, in the VS Code extension and in the Rovr side panel in Chrome.
+The first time you send a message, you may be asked how BuilderForce should run models. You change the answer by choosing a model in the `/` menu, under **Agents**: a model on this device means Local only, the Builderforce entry means Hybrid, and any other model means Specific model. The three modes mean the same thing on builderforce.ai, in the VS Code extension and in the Rovr side panel in Chrome.
 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "/ menu · Model · Run models",
+  "frame": "Where models run",
   "ratio": 1.7,
   "regions": [
     { "label": "Local only", "note": "Only models on this device. Nothing is sent to the cloud — not a prompt, not a live connection", "x": 3, "y": 8, "w": 94, "h": 22, "hue": "good" },
@@ -145,7 +145,7 @@ The most expensive moment in any project is not the build. It is the idea that n
 - **Pin one model when it matters.** **Specific model** runs exactly what you picked, with no silent substitution.
 - **Spot the expensive runs.** Insights flags runs far outside the normal range for cost, time and tool failures.
 
-Open the `/` menu, choose **Model**, and pick how you want it to run.
+Open the `/` menu, go to **Agents**, and choose the model you want it to run on.
 
 ---
 

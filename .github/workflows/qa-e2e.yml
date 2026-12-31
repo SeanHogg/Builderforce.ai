@@ -108,19 +108,39 @@ jobs:
         working-directory: clients/vscode
         run: node --input-type=module -e "import {downloadAndUnzipVSCode} from '@vscode/test-electron'; await downloadAndUnzipVSCode()"
 
+      # Before Playwright, never inside it: a build empties clients/vscode/out, where webcontainer-workforce.spec.ts reads the
+      # launcher's agents plugin. The offline spec installs this same package (BF_A6_VSIX). When packaging fails the job
+      # is red, and the conditions below still run the live tests; those two specs then fail and name the cause.
+      - name: Build and package the VS Code extension
+        id: vsix
+        working-directory: clients/vscode
+        env:
+          # The linked packages' dts builds, as in release.yml's package-extension job.
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          file="$RUNNER_TEMP/builderforce.vsix"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          node vsce-platform.mjs package --out "$file"
+
       - name: Install the Playwright browser
+        id: browser
+        if: ${{ !cancelled() && steps.vsix.outcome != 'skipped' }}
         working-directory: qa-e2e
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Authenticate and load QA specs
+        id: pull
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         working-directory: qa-e2e
         run: pnpm run pull
 
       - name: Run Playwright
         id: playwright
+        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
         working-directory: qa-e2e
         env:
           BFWC_DOTNET_BUNDLE: ${{ steps.dotnet.outputs.dir }}
+          BF_A6_VSIX: ${{ steps.vsix.outputs.file }}
         run: xvfb-run -a pnpm test
 
       - name: Summarize what ran

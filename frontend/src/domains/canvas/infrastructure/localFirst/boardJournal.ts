@@ -17,7 +17,8 @@
  *   - Every child event waits on its board's creating write (`boardCreateKey`).
  *   - A payload that refers to media whose bytes are not uploaded yet is written but NOT journaled:
  *     the server must never hold an object pointing at a blob it cannot serve. The upload queue
- *     journals it, rewritten, once the media is `uploaded`.
+ *     journals it, rewritten, once the media is `uploaded`, and until then `heldBackRows.ts` is how the
+ *     rest of the app knows the row is unsynced.
  */
 
 import {
@@ -28,15 +29,9 @@ import {
   type LocalFirstTransaction,
   type LocalRecord,
 } from '@builderforce/local-first';
-import {
-  CANVAS_MEDIA,
-  CANVAS_RECORD_SCHEMA_VERSION,
-  boardCreateKey,
-  eventKey,
-  mediaIdsIn,
-  type MediaPayload,
-} from './boardRecords';
+import { CANVAS_RECORD_SCHEMA_VERSION, boardCreateKey, eventKey } from './boardRecords';
 import { localProvenance } from './boardWriter';
+import { unuploadedMediaIn } from './heldBackRows';
 
 export interface JournalContext {
   deviceId: string;
@@ -70,16 +65,6 @@ async function queuedEventsOf(tx: LocalFirstTransaction, record: LocalRecord): P
     if (!event.deadLetter && event.entityType === record.entityType) queued += 1;
   }, record.destination);
   return queued;
-}
-
-/** The media a payload names that is not uploaded yet — the reason its event must wait. */
-export async function unuploadedMediaIn(tx: LocalFirstTransaction, payload: unknown): Promise<string[]> {
-  const waiting: string[] = [];
-  for (const mediaId of mediaIdsIn(payload)) {
-    const media = await tx.get<MediaPayload>(CANVAS_MEDIA, mediaId);
-    if (media && !media.deletedAt && media.payload.status !== 'uploaded') waiting.push(mediaId);
-  }
-  return waiting;
 }
 
 /** Enqueue the event of a record just written (see the module comment for the rules). */

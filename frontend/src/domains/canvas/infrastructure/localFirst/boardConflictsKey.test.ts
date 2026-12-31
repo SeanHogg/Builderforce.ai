@@ -14,9 +14,11 @@ import { captureBoardConflicts, listBoardConflicts, resolveBoardConflict } from 
 import { commitBoardDiff, createBoard } from './boardCommit';
 import { openBoard } from './boardOpen';
 import { readBoard } from './boardReplica';
+import { CANVAS_OBJECT } from './boardRecords';
+import { isBoardChangeRefused } from './boardSyncOutcome';
 import { createPullBoardSource } from './pullBoardSource';
 import {
-  ACCOUNT, boardOf, createFakeBoardServer, openTestStore, sticky, testContext, uuid, type FakeBoardServer,
+  ACCOUNT, AT, boardOf, createFakeBoardServer, openTestStore, sticky, testContext, uuid, type FakeBoardServer,
 } from './boardTestkit';
 
 const open: Array<{ close(): void }> = [];
@@ -74,5 +76,34 @@ describe('server conflicts are keyed by object', () => {
     await resolveBoardConflict(b, rows[0]!.id, 'theirs');
     expect(await listBoardConflicts(dbB, boardId)).toEqual([]);
     expect((await syncB.syncNow()).pending).toBe(0);
+  });
+
+  it('regression: keeping an edit as a copy ends an earlier refusal of the object the server deleted', async () => {
+    const store = openTestStore(indexedDB, `key-copy-${uuid()}`);
+    open.push(store);
+    const ctx = testContext(store);
+    const [boardId, x] = [uuid(), uuid()];
+    await createBoard(ctx, { boardId, destination: ACCOUNT, header: { title: 'Copied' }, board: boardOf([sticky(x, 0, 'X')]) });
+    await store.transact(async (tx) => {
+      for (const event of await tx.pending()) {
+        await tx.putMapping({ destination: ACCOUNT, entityType: event.entityType, clientEntityId: event.clientEntityId, serverId: event.clientEntityId, serverVersion: 1 });
+        await tx.acknowledge([event.eventId]);
+      }
+    });
+    const saved = (await readBoard(store, boardId))!.board;
+    await commitBoardDiff(ctx, boardId, saved, retitle(saved, x, 'edited'));
+    await store.transact(async (tx) => {
+      for (const event of await tx.pending()) if (event.clientEntityId === x) await tx.deadLetter(event.eventId, 'canvas_object_invalid', AT);
+      const local = (await tx.get(CANVAS_OBJECT, x))!;
+      await tx.putConflict({
+        id: 'deleted-there', clientEntityId: x, entityType: CANVAS_OBJECT, local,
+        remote: { ...local, version: 2, deletedAt: AT }, reason: 'edit_vs_remote_delete', createdAt: AT,
+      });
+    });
+    expect(await isBoardChangeRefused(store, boardId, ACCOUNT)).toBe(true);
+
+    await resolveBoardConflict(ctx, 'deleted-there', 'restore-copy');
+    expect(await isBoardChangeRefused(store, boardId, ACCOUNT)).toBe(false);
+    expect((await readBoard(store, boardId))!.board.nodes.map((node) => node.data.title)).toEqual(['edited']);
   });
 });

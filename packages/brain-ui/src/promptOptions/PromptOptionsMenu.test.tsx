@@ -77,7 +77,7 @@ describe('<PromptOptionsMenu> tabs', () => {
     act(() => { effortTab.click(); });
     expect(el.textContent).toContain('Balanced');
     expect(el.textContent).toContain('Thinking');
-    expect(el.textContent).not.toContain('Just answer');
+    expect(el.querySelector('[title="Just answer"]')).toBeNull();
     unmount();
   });
 });

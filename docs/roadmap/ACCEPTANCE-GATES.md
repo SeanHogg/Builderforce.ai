@@ -24,7 +24,7 @@ Every `continue-on-error` and `|| true` in `release.yml` and `builderforce-agent
 | `release.yml` MCP registry probe (`curl … \|\| true`) | Status code is kept and gated by the checks after the loop; reason stated |
 | `release.yml` diagnostic `head` / `cat … \|\| true` | Diagnostics only; reason stated |
 | `release.yml` `Ensure UPLOADS lifecycle rules` (`continue-on-error`) | Pre-existing stated reason: a loud warning and job-summary line, and a missing rule only keeps blobs longer |
-| `qa-e2e.yml` `qa-e2e` job (`continue-on-error`) | Fail-open, reason stated: runs after the deploy has shipped and is advisory; the job stays red with a summary warning and report artifact |
+| `qa-e2e.yml` `qa-e2e` job | Playwright failures fail the separate QA workflow and retain the summary and report. Release has already shipped |
 | `builderforce-agent.yml` cleanup step | Best-effort teardown under `if: always()`; reason stated |
 | `qa-e2e/package.json` `ci` | **Fixed**: exits with Playwright's status after reporting |
 

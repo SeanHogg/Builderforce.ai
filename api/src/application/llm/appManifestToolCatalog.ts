@@ -36,7 +36,8 @@ import { MANIFEST_PATH, MANIFEST_READ_PATHS, previewManifestSchema, readChildRoo
 import { PREVIEW_DEFAULT_EGRESS } from '@seanhogg/builderforce-webcontainers/preview-headers';
 import { agentTeamFiles, applyAgentTeam, listAgentTeamParts } from '@builderforce/ide-templates/kits';
 import { ownedProjectId } from './ownedProjectId';
-import { ReplayRouteError, replayRoute, type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
+import { readOptionalProjectFile, writeProjectFile } from './projectFileRoute';
+import type { BuiltinCtx, BuiltinTool } from './builtinToolContext';
 
 /**
  * The caller's own project, or a tool error — THE access check a project-scoped manifest
@@ -104,9 +105,6 @@ export interface ManifestFileStore {
   write(ctx: BuiltinCtx, projectId: number, text: string): Promise<void>;
 }
 
-const projectFileRoute = (projectId: number, path: string) =>
-  `/api/projects/${projectId}/files/${path.split('/').map(encodeURIComponent).join('/')}`;
-
 /**
  * Any text file of the project, by project-relative path — the port the team tool reads and
  * writes its agent briefs through. The default replays the same project file routes as the
@@ -120,17 +118,11 @@ export interface ProjectTextFileStore {
 
 export const PROJECT_TEXT_FILES: ProjectTextFileStore = {
   async read(ctx, projectId, path) {
-    try {
-      const body = await replayRoute(ctx, 'GET', projectFileRoute(projectId, path));
-      // The route answers text; `replayRoute` hands JSON text back already parsed.
-      return typeof body === 'string' ? body : JSON.stringify(body);
-    } catch (error) {
-      if (error instanceof ReplayRouteError && error.status === 404) return undefined;
-      throw error;
-    }
+    const file = await readOptionalProjectFile(ctx, projectId, path);
+    return file.found ? file.content : undefined;
   },
   async write(ctx, projectId, path, text) {
-    await replayRoute(ctx, 'PUT', projectFileRoute(projectId, path), undefined, { rawText: text });
+    await writeProjectFile(ctx, projectId, path, text);
   },
 };
 

@@ -87,6 +87,76 @@ describe('replayRoute failure', () => {
   });
 });
 
+describe('replayRoute path', () => {
+  it.each([
+    '/api/jobs/..',
+    '/api/jobs/./proposals',
+    '/api/jobs/%2e%2E/proposals',
+    '/api/jobs/.%2e',
+    '/api/jobs\\..\\x',
+    '/api/jobs/.\t./x',
+    '/api/jobs/..?status=open',
+    '/api/jobs/.. ',
+    '/api/jobs/..\x01',
+    '/api/jobs/..\x00',
+    '/api/jobs/.. \t\x01',
+  ])('regression: refuses a path that names a different route: %j', async (path) => {
+    const err = await replayRoute(ctx(), 'GET', path).then(() => null, (e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ReplayRouteError);
+    expect(statusOf(err)).toBe(400);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    '/api/jobs/v1..2',
+    '/api/jobs/.env',
+    '/api/jobs/...',
+    '/api/jobs/%252e%252e',
+    '/api/jobs?from=../x',
+  ])('replays a path whose dots are ordinary text: %j', async (path) => {
+    request.mockResolvedValue(new Response('{}', { status: 200 }));
+
+    await replayRoute(ctx(), 'GET', path);
+
+    expect((request.mock.calls[0]![0] as Request).url).toBe(`https://internal${path}`);
+  });
+
+  /** Compared with a plain path of the same length: reading the run again from every space is thousands of times slower. */
+  it('regression: answers a path holding a long run of spaces in time in line with its length', async () => {
+    request.mockImplementation(async () => new Response('{}', { status: 200 }));
+    const time = async (path: string): Promise<number> => {
+      let best = Infinity;
+      for (let run = 0; run < 3; run += 1) {
+        const started = performance.now();
+        await replayRoute(ctx(), 'GET', path);
+        best = Math.min(best, performance.now() - started);
+      }
+      return best;
+    };
+
+    const spaced = await time(`/api/jobs/a${' '.repeat(60_000)}b`);
+    const plain = await time(`/api/jobs/a${'x'.repeat(60_000)}b`);
+
+    expect(spaced).toBeLessThan(200 * Math.max(plain, 1));
+  });
+});
+
+describe('replayRoute rawResponse', () => {
+  it.each(['{\n  "a": 1\n}\n', '123', '', 'null'])('returns the body text exactly: %j', async (text) => {
+    request.mockResolvedValue(new Response(text, { status: 200 }));
+
+    await expect(replayRoute(ctx(), 'GET', '/api/x', undefined, { rawResponse: true })).resolves.toBe(text);
+  });
+
+  it('still throws with the parsed error body', async () => {
+    request.mockResolvedValue(new Response(JSON.stringify({ error: 'File not found' }), { status: 404 }));
+
+    await expect(replayRoute(ctx(), 'GET', '/api/x', undefined, { rawResponse: true }))
+      .rejects.toMatchObject({ status: 404, body: { error: 'File not found' }, message: 'GET /api/x → 404 {"error":"File not found"}' });
+  });
+});
+
 describe('replayRoute multipart', () => {
   it('sends opts.form as multipart with a boundary and no forced content-type', async () => {
     request.mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));

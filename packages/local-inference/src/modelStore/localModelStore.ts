@@ -102,7 +102,8 @@ export function createLocalModelStore(options: LocalModelStoreOptions): LocalMod
       return false;
     });
     if (!fit.fits) return { ...row, state: 'unsupported' as const, reason: fit.reason, ...(ready ? { downloaded: true } : {}) };
-    return { ...row, state: ready ? ('ready' as const) : ('absent' as const), backend: fit.backend };
+    const { backend: placed, readsFromDisk } = fit;
+    return { ...row, state: ready ? ('ready' as const) : ('absent' as const), backend: placed, ...(readsFromDisk ? { readsFromDisk } : {}) };
   }
 
   /** The built-in model's row in the probe's state: `ready` = installed, `downloadable` =

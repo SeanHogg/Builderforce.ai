@@ -77,6 +77,7 @@ export default [
   // the LICENSE beside every package.json that declares MIT. The rules' own tests are plain node:test.
   ['check:bfi-notices', '../../scripts/lib/bfiNotices.test.mjs'],
   ['check:bfi-vendoring', '../../scripts/lib/vendoredBuild.test.mjs'],
+  ['check:bfi-node-interface', '../../scripts/lib/bfiNodeInterface.test.mjs'],
   ['check:license-files', '../../scripts/check-license-files.mjs'],
   ['check:license-files-rule', '../../scripts/lib/licenseFiles.test.mjs'],
   ['check:pinned-texts', '../../scripts/lib/pinnedTexts.test.mjs'],

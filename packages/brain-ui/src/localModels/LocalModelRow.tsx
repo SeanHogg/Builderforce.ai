@@ -11,7 +11,7 @@ import { useState } from 'react';
 import type { LocalModelRow as LocalModelRowData } from '@seanhogg/builderforce-brain-embedded';
 import type { LocalModelLabels } from './labels';
 import { fill } from '../spend/format';
-import { backendBadge, downloadActionLabel, isBuiltInRow, localModelMeta, progressPercent, unsupportedReason } from './localModelView';
+import { backendBadge, diskBadge, downloadActionLabel, isBuiltInRow, localModelMeta, progressPercent, unsupportedReason } from './localModelView';
 
 export interface LocalModelRowProps {
   row: LocalModelRowData;
@@ -41,6 +41,7 @@ export function LocalModelRow({ row, labels, active, failed, locale, onSelect, o
   const progressText = indeterminate ? labels.localDownloadingUnknown : fill(labels.localDownloading, { percent });
   const meta = localModelMeta(row, labels, locale);
   const backend = backendBadge(row, labels);
+  const disk = diskBadge(row, labels);
 
   return (
     <li className={`bf-lmodel${active ? ' is-active' : ''}${row.state === 'unsupported' ? ' is-unsupported' : ''}`} data-state={row.state}>
@@ -55,6 +56,7 @@ export function LocalModelRow({ row, labels, active, failed, locale, onSelect, o
           {row.label}
           {row.tools && <span className="bf-lmodel__badge">{labels.localTools}</span>}
           {backend && <span className="bf-lmodel__badge" data-backend={row.backend}>{backend}</span>}
+          {disk && <span className="bf-lmodel__badge">{disk}</span>}
         </span>
         <span className="bf-lmodel__meta">{meta}</span>
         {row.state === 'unsupported' && <span className="bf-lmodel__reason">{unsupportedReason(row, labels)}</span>}

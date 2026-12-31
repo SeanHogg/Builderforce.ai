@@ -4,8 +4,8 @@ Open dependents only. Completed prerequisites keep their IDs in [DONE.md](../../
 
 | Entry | Needs |
 |---|---|
-| `WC-02` | `WC-01` |
-| `WC-05` | `WC-04` |
+| `WC-02` | `WC-01`, `SEC-03` |
+| `WC-05` | `WC-04`, `SEC-03` |
 | `WC-06` | `WC-05`, `SEC-03` |
 | `AE-02` | `AE-01` |
 | `AE-03` | `AE-02` |

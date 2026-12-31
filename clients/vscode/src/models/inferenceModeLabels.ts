@@ -1,6 +1,6 @@
 /**
  * THE editor's copy for where models run — ONE definition for every surface: the
- * webview's mode control (the `/` menu's Model tab), its first-run question and the chat
+ * webview's first-run question (after it, a model pick in the `/` menu's Agents tab moves the mode) and the chat
  * banner's `no_local_model` / `no_specific_model` remedies (merged into the panel's label
  * bundle under `app.<field>`, the keys the webview reads back through `promptMenuLabels`
  * / `chatErrorLabels`), and the native Command Palette QuickPick (`noLocalModelPrompt.ts`
@@ -17,7 +17,6 @@ import type { InferenceModeLabels } from "@seanhogg/builderforce-brain-ui";
 function modeCopy(): InferenceModeLabels {
   const t = vscode.l10n.t;
   return {
-    inferenceMode: t("Run models"),
     inferenceModeHybrid: t("Hybrid"),
     inferenceModeHybridHint: t("This device first, then BuilderForce cloud when it needs to"),
     inferenceModeLocalOnly: t("Local only"),

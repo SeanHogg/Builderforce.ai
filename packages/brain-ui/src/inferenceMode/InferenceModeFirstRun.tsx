@@ -1,8 +1,8 @@
 /**
  * The FIRST-RUN question — "How should BuilderForce run models?" — asked once, the first
  * time a person the host asks (`needsChoice`) sends a turn without having chosen a mode. Two answers: Hybrid
- * (recommended) and Local only; Specific model is chosen in the `/` menu's Model tab,
- * beside the picker it needs. THE first-run gate (`useInferenceModeGate`) holds the turn
+ * (recommended) and Local only; Specific model is chosen by picking one in the
+ * `/` menu's Agents tab. THE first-run gate (`useInferenceModeGate`) holds the turn
  * behind this and sends it the moment a mode is picked, so the question never costs a re-type.
  *
  * It appears because the person pressed Send, so it takes focus (the recommended answer)

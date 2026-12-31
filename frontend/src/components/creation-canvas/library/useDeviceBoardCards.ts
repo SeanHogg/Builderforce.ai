@@ -5,6 +5,7 @@ import { useBrowserOnline } from '@/hooks/useBrowserOnline';
 import { useViewerSession } from '@/lib/viewerSession';
 import { listPendingDrafts, listWorkspaceBoards, readHeldBoardNodes, subscribeDraftBound, type LocalCreationEntry } from '@/lib/pendingWork';
 import type { ReadinessNode } from '@/lib/canvasPhaseReadiness';
+import { followDeviceRead, keepEqual } from '@/lib/localFirst/followDeviceRead';
 import { reportBackgroundFailure } from '@/lib/reportError';
 import { canvasBoardHref } from '@/lib/canvas/canvasHost';
 import type { CanvasCard } from './CanvasCardList';
@@ -54,7 +55,7 @@ const EMPTY: DeviceBoards = { cards: [], pending: [] };
  * The boards this device holds — a guest's, a no-workspace account's and the workspace's own — so the
  * list is whole with no workspace and with no network. Each opens from the device shell while offline.
  * The canvas library shows it only where the workspace library cannot list boards, so it never asks
- * the server.
+ * the server. It follows the replica: a rename the rail finishes after this list was read shows here too.
  */
 export function useDeviceBoards(scope: BoardScope = 'device'): DeviceBoards & { refresh: () => void; failed: boolean } {
   // The canvas tree has no AuthProvider in every host: the viewer session answers either way.
@@ -85,19 +86,19 @@ export function useDeviceBoards(scope: BoardScope = 'device'): DeviceBoards & { 
       bound.add(id);
       setResult((previous) => previous && { ...previous, boards: reconcile(previous.boards) });
     });
-    readDeviceBoardCards(scope)
+    const follow = followDeviceRead(() => readDeviceBoardCards(scope)
       .then((next) => {
         if (cancelled) return;
         setFailed(false);
-        setResult({ tenantId, boards: reconcile(next) });
+        setResult((previous) => keepEqual(previous, { tenantId, boards: reconcile(next) }));
       })
       .catch((error: unknown) => {
         if (cancelled) return;
         setResult(null);
         setFailed(true);
         void reportBackgroundFailure({ title: 'CanvasDeviceBoardsFailed', message: error instanceof Error ? error.message : String(error), level: 'warning' });
-      });
-    return () => { cancelled = true; unsubscribe(); };
+      }));
+    return () => { cancelled = true; unsubscribe(); follow.stop(); };
   }, [authReady, tenantId, revision, scope]);
 
   // A board held on this device opens from its replica while offline (the device shell), its server page otherwise.

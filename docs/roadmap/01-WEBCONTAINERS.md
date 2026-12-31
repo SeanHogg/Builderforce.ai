@@ -2,7 +2,7 @@
 
 **Priority: P0.** The universal execution environment. The WebContainer evolves from an in-browser development runtime into a portable application and agent execution environment, and the common substrate for applications, agents, AI models and workforces.
 
-**Runtime.** Every consumer (`api`, `api/session-container`, `frontend`, `studio`, `agent-workforce`, `agent-world`, `clients/vscode`) pins `@seanhogg/builderforce-webcontainers@2026.11.71` from npm, with no local patches.
+**Runtime.** Every consumer (`api`, `api/session-container`, `frontend`, `studio`, `agent-workforce`, `agent-world`, `clients/vscode`) pins `@seanhogg/builderforce-webcontainers@2026.11.78` from npm, with no local patches.
 
 Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [00-STRATEGY.md](./00-STRATEGY.md#entry-format).
 
@@ -115,6 +115,7 @@ arc: make
 source: PRD-31
 dependencies:
   - WC-01
+  - SEC-03
 objective: Application Manifest v1.
 acceptance:
   - Browser and IDE validate the same v1 files with the runtime's shared manifest parser. The browser validates before replacing the active runtime lease, and the canonical path takes precedence over legacy paths.
@@ -141,6 +142,7 @@ arc: make
 source: PRD-31
 dependencies:
   - WC-04
+  - SEC-03
 objective: Virtual networking and ingress.
 acceptance:
   - Services reach each other through virtual networking and are exposed only through the manifest-declared ingress, verified by an ingress routing test.

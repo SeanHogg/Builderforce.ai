@@ -93,7 +93,7 @@ vi.mock('./canvasGraphReads', () => ({
 }));
 
 const NOW = new Date('2026-02-01T10:00:00.000Z');
-const DESTINATION: EntityDestination = { kind: 'bound', tenantId: '7', accountId: 'user-7' };
+const DESTINATION: EntityDestination = { kind: 'bound', tenantId: '7' };
 const AUTH = { tenantId: 7, userId: 'user-7', role: 'developer', segmentId: 'seg-1' };
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
 
@@ -158,13 +158,13 @@ function harness() {
     importSyncedCanvasMedia: (e, c, s) => importSyncedCanvasMedia(e, c, s, tx),
   };
   const stores = createMemorySyncStores({ importers, now: () => NOW });
-  const push = (events: Array<ReturnType<typeof ev>>) => handleSyncPush({
+  const push = (events: Array<ReturnType<typeof ev>>, role = AUTH.role, destination = DESTINATION) => handleSyncPush({
     batchId: 'batch-1',
     protocolVersion: SYNC_PROTOCOL_VERSION,
     deviceId: 'device-a',
-    destination: DESTINATION,
+    destination,
     events,
-  }, { auth: AUTH, now: NOW, stores });
+  }, { auth: { ...AUTH, role }, now: NOW, stores });
   return { stores, push };
 }
 
@@ -178,6 +178,57 @@ beforeEach(() => {
   world.timeline.clear();
   world.snapshots.length = 0;
   world.explodeOn.clear();
+});
+
+describe('handleSyncPush — the workspace role a board push needs', () => {
+  const FORBIDDEN = { ok: false, status: 403, code: 'destination_bind_forbidden' };
+
+  it('regression: a contributor can sync a board they made, as the board routes already let them', async () => {
+    const response = await harness().push([boardEvent(), cardEvent(2, CARD_A)], 'contributor');
+    expect(statuses(response)).toEqual(['accepted', 'accepted']);
+  });
+
+  it('takes every canvas entity type from a contributor', async () => {
+    const response = await harness().push([boardEvent(), cardEvent(2, CARD_A), cardEvent(3, CARD_B), edgeEvent(), timelineEvent(), mediaEvent()], 'contributor');
+    expect(statuses(response)).toEqual(Array(6).fill('accepted'));
+  });
+
+  it('still refuses a contributor on a board they only view', async () => {
+    world.boards.set(BOARD, { tenantId: 7, status: 'active', roles: { 'user-7': 'viewer' }, objects: new Set() });
+    const response = await harness().push([{ ...cardEvent(2, CARD_A), dependsOn: [] }], 'contributor');
+    expect(response.ok && response.receipts[0]).toMatchObject({ status: 'rejected', detail: 'canvas_board_forbidden' });
+  });
+
+  it('still refuses a contributor when the push holds anything but boards, or names a project', async () => {
+    const chat = ev(9, 'chat', uuid(9), { title: 'Chat' });
+    expect(await harness().push([boardEvent(), chat], 'contributor')).toEqual(FORBIDDEN);
+    const project = uuid(77);
+    expect(await harness().push([boardEvent()], 'contributor', { ...DESTINATION, projectId: project })).toEqual(FORBIDDEN);
+    expect(await harness().push([], 'contributor')).toMatchObject({ ok: false });
+  });
+
+  it('refuses an event that names a project of its own inside a contributor\'s boards-only push', async () => {
+    const elsewhere = { ...cardEvent(2, CARD_A), destination: { ...DESTINATION, projectId: uuid(77) } };
+    const response = await harness().push([boardEvent(), elsewhere], 'contributor');
+    expect(statuses(response)).toEqual(['accepted', 'rejected']);
+    expect(response.ok && response.receipts[1]).toMatchObject({ detail: 'destination_mismatch' });
+  });
+
+  it.each([
+    ['repository', { repository: 'r' }], ['platformInstance', { platformInstance: 'https://example.test' }], ['accountId', { accountId: 'user-7' }],
+  ])('regression: a contributor pushes to the workspace\'s own destination, so one with a %s is refused', async (_field, extra) => {
+    const other = { ...DESTINATION, ...extra };
+    const board = { ...boardEvent(), destination: other };
+    expect(await harness().push([board], 'contributor', other)).toEqual(FORBIDDEN);
+    expect(statuses(await harness().push([board], 'developer', other))).toEqual(['accepted']);
+    // The batch names the workspace's own destination and one event another: that event is refused.
+    const mixed = await harness().push([boardEvent(), { ...cardEvent(2, CARD_A), destination: other }], 'contributor');
+    expect(mixed.ok && mixed.receipts[1]).toMatchObject({ status: 'rejected', detail: 'destination_mismatch' });
+  });
+
+  it('still refuses a workspace viewer', async () => {
+    expect(await harness().push([boardEvent()], 'viewer')).toEqual(FORBIDDEN);
+  });
 });
 
 describe('handleSyncPush — canvas entities', () => {

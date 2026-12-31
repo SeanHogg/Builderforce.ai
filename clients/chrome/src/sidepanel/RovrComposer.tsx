@@ -1,6 +1,6 @@
 /**
  * Rovr's prompt area — THE shared `BrainComposer` (the box, `+`, the `/` Work panel with
- * Mode, Effort, Model and Status) the web and the editor mount, bound to the side panel:
+ * Agents, Effort and Status) the web and the editor mount, bound to the side panel:
  * its options are the chat's device record (`useRovrChatOptions`), the Status tab reads
  * through the panel's API client when signed in, and an upgrade opens the web app's
  * pricing page in a tab. Its tool row carries WHERE Rovr acts (`SiteChip`).
@@ -45,10 +45,10 @@ export interface RovrComposerProps {
 export function RovrComposer({ composerId, draftStore, onSubmit, running, onStop, onQueue, sendSteers, chatOptions, onOpenSettings, above, showSuggestions, contextUsage, historyEntries }: RovrComposerProps) {
   const { options, memoryGap, request, projectId } = chatOptions;
   const labels = useMemo(() => rovrComposerLabels(memoryGap), [memoryGap]);
-  // Where models run — the `/` menu's Run models control and the first-run question.
+  // Where models run — moved by a model pick in the `/` menu and by the first-run question.
   // Nothing until the policy's first read: never the refused placeholder shown as a choice.
   const inferenceMode = useInferenceModeOption();
-  // "Pick a model" (the banner beside this composer) opens this menu on its Model tab.
+  // "Pick a model" (the banner beside this composer) opens this menu's Agents tab, on its model.
   const openMenu = useComposerMenuRequest(composerId);
   const composerOptions = useMemo(
     () => ({ ...options, ...(inferenceMode ? { inferenceMode } : {}), ...(openMenu ? { openMenu } : {}) }),

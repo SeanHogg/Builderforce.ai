@@ -11,8 +11,8 @@
  */
 
 import { sanitizeComposerCommand } from '../composerCommands/composerCommandMark';
-import { CREATION_UUID_RE } from './creationGraphWriter';
 import { errorMessageOf } from '../../domain/shared/errors';
+import { isUuid } from '../../domain/shared/uuid';
 
 export type TimelineRole = 'user' | 'assistant' | 'system';
 
@@ -137,7 +137,7 @@ export function sanitizeTimelineMetadata(
   return {
     ...(typeof meta.scope === 'string' ? { scope: meta.scope.slice(0, 32) } : {}),
     ...(Array.isArray(meta.objectIds)
-      ? { objectIds: meta.objectIds.filter((id): id is string => typeof id === 'string' && CREATION_UUID_RE.test(id)).slice(0, 100) }
+      ? { objectIds: meta.objectIds.filter((id): id is string => isUuid(id)).slice(0, 100) }
       : {}),
     ...(typeof meta.model === 'string' ? { model: meta.model.slice(0, 120) } : {}),
     ...(typeof meta.error === 'boolean' ? { error: meta.error } : {}),

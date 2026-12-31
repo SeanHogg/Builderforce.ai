@@ -161,6 +161,35 @@ describe('scheduled renewal', () => {
   });
 });
 
+describe('the workspace role after a renewal', () => {
+  /** Renew with a stored tenant holding `storedRole`; the re-minted workspace token carries `claims`. */
+  async function renewWith(storedRole: string, claims: Record<string, unknown>) {
+    const tenantToken = jwt({ tid: 14, ...claims });
+    localStorage.setItem(WEB_KEY, webToken(900, 800));
+    localStorage.setItem('bf_tenant_token', jwt({ tid: 14, role: storedRole }));
+    localStorage.setItem('bf_tenant', JSON.stringify({ id: '14', name: 'Acme', role: storedRole }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      renewResponse(String(input).endsWith('/api/auth/tenant-token') ? tenantToken : webToken(900)));
+    const { renewSession } = await import('./tokenRenewal');
+    expect(await renewSession()).toBe('renewed');
+    expect(localStorage.getItem('bf_tenant_token')).toBe(tenantToken);
+    return JSON.parse(localStorage.getItem('bf_tenant') ?? '{}') as Record<string, unknown>;
+  }
+
+  it('regression: a promotion reaches the stored workspace', async () => {
+    expect(await renewWith('contributor', { role: 'manager' })).toEqual({ id: '14', name: 'Acme', role: 'manager' });
+  });
+
+  it('regression: a demotion reaches the stored workspace', async () => {
+    expect(await renewWith('manager', { role: 'viewer' })).toEqual({ id: '14', name: 'Acme', role: 'viewer' });
+  });
+
+  it('keeps the stored role when the token names none this build knows', async () => {
+    expect((await renewWith('developer', {})).role).toBe('developer');
+    expect((await renewWith('developer', { role: 'archduke' })).role).toBe('developer');
+  });
+});
+
 describe('single flight', () => {
   it('shares one attempt between concurrent callers in a tab', async () => {
     localStorage.setItem(WEB_KEY, webToken(900, 800));

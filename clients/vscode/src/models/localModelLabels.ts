@@ -14,16 +14,16 @@
 
 import * as vscode from "vscode";
 import type { LocalModelLabels } from "@seanhogg/builderforce-brain-ui";
+import { LOCAL_UNSUPPORTED_LABEL } from "@seanhogg/builderforce-brain-embedded/chatError";
+import type { LocalModel, LocalRowCopy } from "./localModels";
 
 /** The bundle key a list field travels under — read back by the webview's `chatLabels.ts`. */
 const localModelBundleKey = (field: keyof LocalModelLabels): string => `app.${field}`;
 
-/** Why a tenant model of a family the local engine cannot load does not run: the pickers, a refused download and a refused pick say this one sentence. */
-export const architectureUnsupportedText = (): string => vscode.l10n.t("This model's type isn't supported by the local engine yet.");
-
-export function localModelLabels(): Record<string, string> {
+/** THE copy of the list, in the editor's language. */
+function localModelCopy(): LocalModelLabels {
   const t = vscode.l10n.t;
-  const copy: LocalModelLabels = {
+  return {
     localCatalogHeading: t("Download to run in this editor window"),
     localDownload: t("Download ({size})"),
     localDownloading: t("Downloading… {percent}%"),
@@ -43,9 +43,11 @@ export function localModelLabels(): Record<string, string> {
     localReasonVram: t("Needs more GPU memory than this device has."),
     localReasonMemory: t("Needs more memory than this device has to run without a GPU."),
     localReasonEngine: t("This engine is not available here yet."),
-    localReasonArchitecture: architectureUnsupportedText(),
+    localReasonArchitecture: t("This model's type isn't supported by the local engine yet."),
     localBackendGpu: t("GPU"),
     localBackendCpu: t("CPU"),
+    localReadsFromDisk: t("Runs from disk, slower"),
+    localMayNotRun: t("Larger than memory, may not run"),
     localGroupTools: t("Agents & tools"),
     localGroupChat: t("Chat"),
     localGroupCoding: t("Coding"),
@@ -54,6 +56,23 @@ export function localModelLabels(): Record<string, string> {
     localAllModels: t("All models ({count})"),
     localFewerModels: t("Fewer models"),
   };
+}
+
+/** What the pickers say of a tenant model that cannot run here, or runs from disk: the list's own words. A refused
+ *  download and a refused pick say the same reason. */
+export const localRowCopy: LocalRowCopy = {
+  unsupported: (reason) => localModelCopy()[LOCAL_UNSUPPORTED_LABEL[reason]],
+  disk: (readsFromDisk) => localModelCopy()[readsFromDisk === "unknown" ? "localMayNotRun" : "localReadsFromDisk"],
+};
+
+/** `name`, and that the model runs from disk or may not run, where a sentence about its download names it. */
+export function nameWithDisk(name: string, readsFromDisk: LocalModel["readsFromDisk"]): string {
+  const disk = readsFromDisk && localRowCopy.disk(readsFromDisk);
+  return disk ? `${name} (${disk})` : name;
+}
+
+export function localModelLabels(): Record<string, string> {
+  const copy = localModelCopy();
   return Object.fromEntries(
     (Object.keys(copy) as Array<keyof LocalModelLabels>).map((field) => [localModelBundleKey(field), copy[field]]),
   );

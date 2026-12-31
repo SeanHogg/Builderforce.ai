@@ -1,6 +1,6 @@
 /**
  * PRD 51 D3 — "Auto-select another model on failover", the ONE control both surfaces mount
- * from the `/` menu's Model tab. A switch (off by default) and, when a specific model is
+ * from the `/` menu's Agents tab. A switch (off by default) and, when a specific model is
  * picked, the person's ORDERED failover list: the models that may answer, in this order, if
  * the pick fails. Nothing answers on a model the person did not choose until they opt in.
  *

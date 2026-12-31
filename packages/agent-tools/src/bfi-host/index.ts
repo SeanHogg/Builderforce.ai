@@ -1,5 +1,6 @@
 export { nativeAddonPath, loadNativeBfi, type AddonLookup, type BfiNodeFace } from './native.js';
 export { suppliedFileStamp } from './pinnedFile.js';
+export { createExpertSizeReader, type ExpertSizeReader } from './expertSizes.js';
 export { createFileModelStore, fileStamp, modelFileStamp, withModelFileOverride, type FileFetch, type FileModelStore, type FileModelStoreOptions, type TenantCatalogSnapshot } from './modelFiles.js';
 export type { SpanWorkspace } from './tenantDownload.js';
 export { anyModelReady } from './anyReady.js';

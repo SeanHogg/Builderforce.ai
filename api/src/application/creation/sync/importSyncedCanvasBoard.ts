@@ -131,11 +131,13 @@ async function createBoard(
  * A board that already exists under this id (created through the HTTP routes before the device
  * synced it), adopted into the push's destination; null when the caller sees none. Adopting needs an
  * editor. A board of another tenant, or one the caller is not on, is invisible here and stays a conflict.
+ * A deleted board gets no live record: it is answered as deleted, as an update of it is.
  */
 async function adoptExistingBoard(db: Db, ctx: SyncImportContext, id: string): Promise<BoundedImportOutcome | null> {
   const access = await resolveSessionAccess(db, id, ctx.auth.tenantId, ctx.auth.userId, undefined, grantReadFor('editor'));
   if (!access) return null;
   if (!roleReaches(access.role, 'editor')) return rejected('canvas_board_forbidden');
+  if (access.session.status === 'deleted') return rejected('canvas_board_deleted');
   return appliedNew(id, 1, ctx.destinationKey, canonical({ title: access.session.title, mode: access.session.mode as ChatMode }));
 }
 

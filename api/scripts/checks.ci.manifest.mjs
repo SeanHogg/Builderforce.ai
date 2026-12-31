@@ -22,4 +22,6 @@ export default [
   // scripts/ensure-linked-builds.mjs run by several processes at once over a small FIXTURE workspace: it starts dozens of
   // node and npm processes (plain node:test).
   ['check:linked-builds-concurrent', '../../scripts/ensure-linked-builds.concurrent.test.mjs'],
+  ['check:linked-builds-force-color', '../../scripts/ensure-linked-builds.forceColor.test.mjs'],
+  ['check:qa-container-errors', '../qa-container/shortError.test.mjs'],
 ];

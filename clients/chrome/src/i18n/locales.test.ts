@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { INFERENCE_MODE_LABEL_FIELDS, LOCAL_MODEL_LABEL_FIELDS, TRANSLATION_LABEL_FIELDS } from '@seanhogg/builderforce-brain-ui';
+import { DEFAULT_AGENTS_LABELS, INFERENCE_MODE_LABEL_FIELDS, LOCAL_MODEL_LABEL_FIELDS, TRANSLATION_LABEL_FIELDS } from '@seanhogg/builderforce-brain-ui';
 import { composerMessageKey } from '../sidepanel/labels/composerLabels';
 import { rovrLocalModelKey } from '../sidepanel/labels/localModelLabels';
 import { rovrTranslationKey } from '../sidepanel/labels/translationLabels';
@@ -18,6 +18,20 @@ import { MESSAGE_KEYS } from './keys';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
 const LOCALES = ['en', 'de', 'es', 'fr', 'zh_CN'];
+
+/** Agent list copy Rovr never shows: it has no installed agents and runs no Agent Flow. */
+const AGENTS_NOT_IN_ROVR: ReadonlyArray<keyof typeof DEFAULT_AGENTS_LABELS> = [
+  'agentsSwitchAria', 'agentsAutoFlow', 'agentsManual', 'agentsAutoHint', 'agentsManualHint',
+  'agentsLeads', 'agentsHelps', 'agentsExecutes', 'agentsReviews',
+  'agentsLeadsAria', 'agentsHelpsAria', 'agentsExecutesAria', 'agentsReviewsAria',
+  'agentsPlans', 'agentsWholeTurnOwn', 'agentsOwnSubscription', 'agentsAppTeam', 'agentsExecutesWith', 'agentsReviewsWith',
+  'agentsReady', 'agentsUnavailable', 'agentsNotInstalledCount', 'agentsRunsAlone', 'agentsManage', 'agentsRefresh',
+  'agentsChipAuto', 'agentsChipAutoNone', 'agentsChipManual', 'agentsChipManualSolo',
+  // Rovr offers no signed-out actions (`PromptOptionsModel.signedOutActions`).
+  'addApiKey', 'useKimiLogin', 'useLocalModel', 'useInstalledAgent',
+];
+/** Names that read the same in every language. */
+const AGENTS_BRANDS: ReadonlyArray<keyof typeof DEFAULT_AGENTS_LABELS> = ['agentsBuilderForce', 'agentsGroupBuilderforce', 'agentsProBadge'];
 
 const catalog = (locale: string): Record<string, { message: string }> =>
   JSON.parse(fs.readFileSync(path.join(root, '_locales', locale, 'messages.json'), 'utf8'));
@@ -73,11 +87,20 @@ describe('Rovr locale catalogs', () => {
     for (const field of TRANSLATION_LABEL_FIELDS) expect(MESSAGE_KEYS).toContain(rovrTranslationKey(field));
   });
 
-  it('every inference-mode label key resolves (the `/` Model tab and the first-run question)', () => {
+  it('every inference-mode label key resolves (the `/` Agents tab and the first-run question)', () => {
     for (const field of INFERENCE_MODE_LABEL_FIELDS) {
       const key = composerMessageKey(`options.${field}`, null);
       expect(key, field).toBeDefined();
       expect(MESSAGE_KEYS).toContain(key);
+    }
+  });
+
+  it('regression: every agent list label Rovr can show resolves, so a new one is never silently English', () => {
+    const exempt = new Set<string>([...AGENTS_NOT_IN_ROVR, ...AGENTS_BRANDS]);
+    for (const field of Object.keys(DEFAULT_AGENTS_LABELS)) {
+      const key = composerMessageKey(`options.${field}`, null);
+      if (exempt.has(field)) expect(key, field).toBeUndefined();
+      else expect(MESSAGE_KEYS, field).toContain(key);
     }
   });
 

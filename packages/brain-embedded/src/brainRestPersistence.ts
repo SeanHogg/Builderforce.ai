@@ -83,11 +83,12 @@ export interface BrainRestOptions {
 }
 
 /** Build the `?a=b` suffix for a chat listing, or '' when nothing is set. */
-function listQuery(params?: { projectId?: string; limit?: number; offset?: number }): string {
+function listQuery(params?: { projectId?: string; limit?: number; offset?: number; archived?: 'only' }): string {
   const q = new URLSearchParams();
   if (params?.projectId) q.set('projectId', params.projectId);
   if (params?.limit != null) q.set('limit', String(params.limit));
   if (params?.offset != null) q.set('offset', String(params.offset));
+  if (params?.archived) q.set('archived', params.archived);
   const query = q.toString();
   return query ? `?${query}` : '';
 }
@@ -121,7 +122,7 @@ export function createBrainRestPersistence(opts: BrainRestOptions) {
      * un-archived and are filtered out client-side).
      */
     listArchivedChats: (params?: { projectId?: string; limit?: number; offset?: number }) =>
-      request<{ chats: BrainChat[] }>(`/api/brain/chats${listQuery(params)}&archived=only`.replace('?&', '?'))
+      request<{ chats: BrainChat[] }>(`/api/brain/chats${listQuery({ ...params, archived: 'only' })}`)
         .then((r) => (r.chats ?? []).filter((c) => c.isArchived === true)),
 
     getChat: (id: number) => request<BrainChat>(`/api/brain/chats/${id}`),

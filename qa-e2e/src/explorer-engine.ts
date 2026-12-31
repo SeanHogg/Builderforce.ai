@@ -14,6 +14,7 @@
  */
 
 import type { ConsoleMessage, Page, Request, Response } from '@playwright/test';
+import { firstLine } from '../../api/qa-container/shortError.mjs';
 import type { ExploreFinding, ExploreFindingType, ExplorePlanStep } from './bf';
 
 /** Error-boundary / crash text that means the route rendered broken. */
@@ -112,7 +113,7 @@ export async function explore(page: Page, plan: ExplorePlanStep[]): Promise<Expl
               try {
                 await page.locator(step.selector).first().fill(step.value ?? 'qa-probe', { timeout: STEP_TIMEOUT });
               } catch (err) {
-                push({ type: 'assertion', route: ctx.route, selector: step.selector, heat: ctx.heat, message: `could not fill ${step.label ?? step.selector}: ${errMsg(err)}` });
+                push({ type: 'assertion', route: ctx.route, selector: step.selector, heat: ctx.heat, message: `could not fill ${step.label ?? step.selector}: ${firstLine(err)}` });
               }
             }
             break;

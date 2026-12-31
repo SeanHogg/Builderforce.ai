@@ -21,7 +21,7 @@ describe("inferenceModeLabels — the chat error banner's adapter base labels", 
 
   it("regression: all inference mode labels match the web in every language", () => {
     const labels = Object.entries(inferenceModeLabels()).filter(([key]) => key.startsWith("app.inferenceMode"));
-    expect(labels).toHaveLength(10);
+    expect(labels).toHaveLength(9);
     for (const [name, lang] of Object.entries(WEB)) {
       const bundle = JSON.parse(readFileSync(join(__dirname, "..", "..", "l10n", `bundle.l10n${name}.json`), "utf8"));
       const web = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "..", "frontend", "src", "i18n", "messages", `${lang}.json`), "utf8"));

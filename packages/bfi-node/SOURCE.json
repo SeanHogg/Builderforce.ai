@@ -1,41 +1,42 @@
 {
   "repository": "SeanHogg/builderforce-inference",
   "crate": "crates/bfi-node",
-  "commit": "aeb2d9bfd90cc5f480173ca2e19d62be7e5eab5f",
-  "run": 52747719704,
-  "version": "2026.12.31",
+  "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
+  "run": 52910822580,
+  "version": "2026.12.34",
+  "interface": 4,
   "build": "node crates/bfi-node/build.mjs [--target <rust triple>]",
   "files": {
-    "index.js": "39232c929841650d2d792aae2e0b7df63c25bf7a3b356f9c546e512b60087465",
-    "index.d.ts": "741e692b662c57f5674cee0b0c79e12d90e29ba0b676fecba1240132e8e70a9a"
+    "index.js": "2da4f7271be7d5c4fedcdecb2f7822db685581095a0034ddd05e0ccc157512e7",
+    "index.d.ts": "ec64d1665f4d536ee683222be4e16fa7b88f8fda6ef6bc86f39cc3e06e5ea30f"
   },
   "notices": {
     "LICENSE": "15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8",
-    "THIRD_PARTY_NOTICES": "a874a498e801e51dce3c543361f4fc6a5f824bec555c53f664de9422ba21daef"
+    "THIRD_PARTY_NOTICES": "fb78e6cb9b944f3e415eab576c9a0b8f02c3398ea7d0bbd0b01f4ae96a07b6fa"
   },
   "stdNotices": {
     "THIRD_PARTY_NOTICES": "06bf472fe550e60ef17f5be35fd89898bac2cfbedf160916dad76d01f3907a41"
   },
   "platforms": {
     "darwin-arm64": {
-      "commit": "aeb2d9bfd90cc5f480173ca2e19d62be7e5eab5f",
-      "run": 52747719704,
-      "sha256": "db077b2bb203a8a4f68f7eae24c24fe8d74292c9bd5445ffeb304f0d9df5ae73"
+      "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
+      "run": 52910822580,
+      "sha256": "5efcb28cd2bcf17c618da5195b2303148cb5c8785a41177a747257634c56a15f"
     },
     "darwin-x64": {
-      "commit": "aeb2d9bfd90cc5f480173ca2e19d62be7e5eab5f",
-      "run": 52747719704,
-      "sha256": "ee8ff0336beaf5ed4dd7b09c77623af8e8d82dbfd0cbbbdc950a042368e16c31"
+      "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
+      "run": 52910822580,
+      "sha256": "1b1d6f88159f92a2e782b1a96d2a0106904f944a9829b052a00116fad652153c"
     },
     "linux-x64": {
-      "commit": "aeb2d9bfd90cc5f480173ca2e19d62be7e5eab5f",
-      "run": 52747719704,
-      "sha256": "a07668a5300c706fb67a1ff5b624f3ad685cd296ebc11bf24fb16c8fb0f57685"
+      "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
+      "run": 52910822580,
+      "sha256": "36b41e9398f553282ceb8f6425432c56523f8e180073514c7bc157965b6e1d50"
     },
     "win32-x64": {
-      "commit": "aeb2d9bfd90cc5f480173ca2e19d62be7e5eab5f",
-      "run": 52747719704,
-      "sha256": "f4b7bd7e7196a4ba2e8ab0b5613461d8b26831a4663f550e090ff4a1c4d443e5"
+      "commit": "6010908888aee3a2e08cc20c82cc1cbff9c368a4",
+      "run": 52910822580,
+      "sha256": "0915951011981543346ee1e76e01650fa9ea2fbf633e73782019c7f2f7b7e49c"
     }
   }
 }

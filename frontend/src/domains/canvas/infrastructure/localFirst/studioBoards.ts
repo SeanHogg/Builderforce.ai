@@ -29,7 +29,7 @@ import type { BlobStore } from './blobStore';
 import { createBoard, deleteBoard, updateBoardHeader, type BoardWriteContext } from './boardCommit';
 import { dehydrateBoardMedia } from './boardMediaUrls';
 import { openBoardSession, activeBoardSession } from './boardSession';
-import { listBoards, projectTiesByBoard, readBoard, type BoardReplica } from './boardReplica';
+import { listBoardsWithTies, readBoard, type BoardReplica } from './boardReplica';
 import { readBoardObjects, type BoardObjectsRead } from './boardObjectsRead';
 import type { BoardPayload } from './boardRecords';
 
@@ -145,12 +145,37 @@ export async function readHeldBoardNodes(boardIds: readonly string[]): Promise<B
   return runtime && boardIds.length ? readBoardObjects(runtime.store, boardIds) : { nodes: new Map(), failed: [] };
 }
 
-async function entries(keep: (destination: EntityDestination) => boolean): Promise<LocalCreationEntry[]> {
+type HeldBoards = ReturnType<typeof listBoardsWithTies>;
+let listing: { store: LocalFirstStore; boards: HeldBoards } | undefined;
+
+/**
+ * The device's boards, one snapshot load for every list asked for while it is under way: a rail refresh
+ * asks for two, and the library and the switcher for theirs at the same moment. A commit ends the
+ * sharing, so a list asked for after a write never joins a load from before it.
+ */
+function heldBoards(store: LocalFirstStore): HeldBoards {
+  if (listing?.store === store) return listing.boards;
+  const mine = { store, boards: listBoardsWithTies(store) };
+  listing = mine;
+  const end = (): void => {
+    unsubscribe();
+    if (listing === mine) listing = undefined;
+  };
+  const unsubscribe = store.subscribe(end);
+  void mine.boards.then(end, end);
+  return mine.boards;
+}
+
+async function entries(keep: (destination: EntityDestination) => boolean, withTies = false): Promise<LocalCreationEntry[]> {
   const runtime = await bound().runtime();
   if (!runtime) return [];
-  return (await listBoards(runtime.store))
+  const { boards, ties } = await heldBoards(runtime.store);
+  return boards
     .filter((entry) => keep(entry.destination))
-    .map((entry) => ({ sessionId: entry.boardId, title: entry.title, ...(entry.folder ? { folder: entry.folder } : {}), updatedAt: entry.updatedAt }));
+    .map((entry) => {
+      const projectIds = withTies ? ties.get(entry.boardId) : undefined;
+      return { sessionId: entry.boardId, title: entry.title, ...(entry.folder ? { folder: entry.folder } : {}), updatedAt: entry.updatedAt, ...(projectIds ? { projectIds } : {}) };
+    });
 }
 
 /** Boards built before anybody was signed in (or with no workspace yet): the ones sign-in can bind. Newest first. */
@@ -159,10 +184,7 @@ export const listLocalCreationSessions = (): Promise<LocalCreationEntry[]> => en
 /** Boards bound to the workspace in use: the library's offline list (the server's list stays the online one). */
 export async function listWorkspaceBoards(): Promise<LocalCreationEntry[]> {
   const mine = destinationKey(bound().destination());
-  const [boards, runtime] = await Promise.all([entries((destination) => destination.kind === 'bound' && destinationKey(destination) === mine), bound().runtime()]);
-  if (!runtime || boards.length === 0) return boards;
-  const ties = await projectTiesByBoard(runtime.store);
-  return boards.map((board) => (ties.has(board.sessionId) ? { ...board, projectIds: ties.get(board.sessionId)! } : board));
+  return entries((destination) => destination.kind === 'bound' && destinationKey(destination) === mine, true);
 }
 
 /**

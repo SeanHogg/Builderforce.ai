@@ -22,7 +22,7 @@ import {
 } from '@seanhogg/builderforce-memory/knowledge';
 import { createTimeBudget } from '../timeBudgetedYield.js';
 import type { HostKnowledgeIndexCore, Recall, StagedGraph } from './contract.js';
-import { upsertBudget } from './cooperativeUpsert.js';
+import { upsertBudget, type UpsertBudget } from './cooperativeUpsert.js';
 import { commitCards, stageCards, type CommitTarget } from './hostIndexCommit.js';
 import { lacksVectors } from './embedderRebuild.js';
 import { isFileRefusal } from './embeddingRefused.js';
@@ -54,6 +54,7 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
     private readonly store: PersistedIndexStore;
     private readonly seeds: SeedRunner | undefined;
     private readonly upkeep: HostIndexUpkeep;
+    private readonly pacing: UpsertBudget;
     /** The host's sink, which this index never lets stop it. */
     private readonly report: (e: unknown) => void;
     private chain: Promise<unknown> = Promise.resolve();
@@ -68,11 +69,10 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
     /** Every engine mutation (upsert slices, removes, `similar`'s cards, the idle pass's compaction) and every swap of the engine runs behind this, after running reads drain ({@link read}). */
     private readonly gate: ReadGate;
     /**
-     * Cards `similar` added for a review's new claims before the graph (and so a node) backs
-     * them. They answer no search and are never persisted; the next graph upsert (or
-     * {@link discardProvisional}) drops the ones it does not hold — so a review that stopped
-     * before writing leaves nothing behind. Only cards `similar` ADDED are tracked here: a
-     * claim an earlier run already indexed is an ordinary card.
+     * Cards `similar` added for a review's new claims before the graph (and so a node) backs them. They answer no search and
+     * are never persisted; the next graph upsert (or {@link discardProvisional}) drops the ones it does not hold — so a review
+     * that stopped before writing leaves nothing behind. Only cards `similar` ADDED are tracked here: a claim an earlier run
+     * already indexed is an ordinary card.
      */
     private readonly provisional = new Set<string>();
 
@@ -84,8 +84,8 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
             live: this, store: this.store, records: this.records, gate: this.gate, provisional: this.provisional,
             exclusive: (work) => this.exclusive(work), dropEngine: () => this.dropEngine(), report: this.report,
         });
-        const seed = o.seed;
-        this.seeds = seed ? new SeedRunner(() => seed(this), this.report) : undefined;
+        this.pacing = upsertBudget(o.pause);
+        this.seeds = o.seed && new SeedRunner(() => o.seed!(this), this.report);
     }
 
     get rootId(): string {
@@ -349,10 +349,10 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
     private async commit(batch: readonly StagedGraph[], removeIds: readonly string[], settle: ReadonlySet<string> | undefined, kept: boolean): Promise<void> {
         await this.unlessRefused(() => this.exclusive(async () => {
             if (kept) await this.persistable();
-            const staged = await stageCards(batch, this.o.pause);
+            const staged = await stageCards(batch, this.pacing);
             await this.gate.write(async () => {
                 const phantoms = settle ? [...this.provisional].filter((id) => !settle.has(id)) : [];
-                const changed = await commitCards(this.commitTarget, staged, [...removeIds, ...phantoms], this.o.pause);
+                const changed = await commitCards(this.commitTarget, staged, [...removeIds, ...phantoms], this.pacing);
                 this.churn += changed;
                 this.upkeep.wrote([], removeIds);
                 if (changed > 0) this.upkeep.noteUnembedded(this.index!);

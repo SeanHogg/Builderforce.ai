@@ -7,6 +7,7 @@ import {
   type AgentHost, type VscodeConnection,
 } from '@/lib/builderforceApi';
 import { readAgentHosts } from '@/lib/dashboardReads';
+import { useIsWorkspaceAdmin } from '@/lib/rbac';
 import { createLiveRunsReader, EMPTY_LIVE_RUNS, type LiveRunsSnapshot } from '@/lib/liveRunsApi';
 
 /** The sparkline window — runs started per day, counted by the server. */
@@ -68,6 +69,7 @@ export interface WorkforcePresenceOptions {
 
 export function useWorkforcePresence({ live = true }: WorkforcePresenceOptions = {}): WorkforcePresence {
   const { isAuthenticated, hasTenant, tenant, tenantToken } = useAuth();
+  const isAdmin = useIsWorkspaceAdmin();
 
   const [vscodeConns, setVscodeConns] = useState<VscodeConnection[]>([]);
   const [hosts, setHosts] = useState<AgentHost[]>([]);
@@ -92,12 +94,15 @@ export function useWorkforcePresence({ live = true }: WorkforcePresenceOptions =
     if (liveRuns.status === 'fulfilled') setRuns(liveRuns.value);
     // Members resolve human names/avatars and add web-session presence; they need
     // the tenant token and change slowly, so a failure just degrades gracefully.
-    if (tenant && tenantToken) {
+    // The roster is a manager's read: anyone else keeps the editor and agent presence.
+    if (!isAdmin) {
+      setMembers((prev) => (prev.length ? [] : prev));
+    } else if (tenant && tenantToken) {
       membersApi.list(String(tenant.id))
         .then((m) => setMembers(Array.isArray(m) ? m : []))
         .catch(() => { /* keep last */ });
     }
-  }, [isAuthenticated, hasTenant, tenant, tenantToken, reader]);
+  }, [isAuthenticated, hasTenant, isAdmin, tenant, tenantToken, reader]);
 
   // The shared poller, not a bare setInterval: it skips ticks while the tab is
   // hidden (four requests every 30s from every background tab otherwise), backs

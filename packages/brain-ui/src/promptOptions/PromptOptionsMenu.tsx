@@ -11,13 +11,13 @@ import type {
   PromptOptionsMemory,
   PromptOptionsMode,
   PromptOptionsSession,
-} from './ModePane';
+} from './modeTypes';
 import type { PromptOptionsModel } from './ModelPane';
 import type { PromptOptionsInferenceMode } from '../inferenceMode/types';
 import { ActionsPane, type PromptOptionsCommands } from './ActionsPane';
 import { AgentsPane } from './AgentsPane';
 import type { PromptOptionsAgents } from './agentsTypes';
-import { flowChipLabel } from './agentFlowView';
+import { triggerText } from './agentFlowView';
 import { useAgentsModel } from './useAgentsModel';
 
 export type {
@@ -26,7 +26,7 @@ export type {
   PromptOptionsMode,
   PromptOptionsModeChoice,
   PromptOptionsSession,
-} from './ModePane';
+} from './modeTypes';
 export type { PromptOptionsModel } from './ModelPane';
 export type { PromptOptionsCommands } from './ActionsPane';
 export type { PromptOptionsInferenceMode } from '../inferenceMode/types';
@@ -60,7 +60,7 @@ export interface PromptOptionsMenuProps {
   agents?: PromptOptionsAgents;
   /**
    * A host's request to OPEN the menu on a tab (e.g. a "Download a local model" remedy
-   * sending the person to the Model tab). Each new `token` opens it once; the same token
+   * sending the person to the Agents tab). Each new `token` opens it once; the same token
    * again does nothing, so a re-render never re-opens a menu the person closed.
    */
   openOn?: PromptOptionsOpenRequest;
@@ -90,7 +90,7 @@ const EFFORT_LABEL: Record<Effort, 'effortQuick' | 'effortBalanced' | 'effortTho
 
 export type PromptOptionsTab = 'agents' | 'effort' | 'actions' | 'status' | 'spend';
 
-/** A part of the Agents tab a request can scroll to and focus: the coordinator's model list, or its failover control (the `failover_off` remedy). */
+/** A part of the Agents tab a request opens and focuses: BuilderForce's Model line, or the failover control in it (the `failover_off` remedy). */
 export type ComposerMenuSection = 'coordinator' | 'failover';
 
 /** Open the `/` menu on `tab`; bump `token` for each new request. */
@@ -165,20 +165,19 @@ export function PromptOptionsMenu({
   const sectionFocused = useCallback(() => setFocusSection(undefined), []);
 
   const identity = model?.identity ?? DEFAULT_MODEL_IDENTITY;
-  // The account state, model list, BYO ids and flow plan: computed ONCE here for the chip, then handed to the Agents tab.
+  // The account state, model list, BYO ids and flow plan: computed ONCE here for the trigger, then handed to the Agents tab.
   const agentsModel = useAgentsModel(agents, model, labels, identity);
-  const { tier, items, plan } = agentsModel;
+  const { tier, items } = agentsModel;
   const modelInUseNow = useMemo(
     () => (model ? modelInUse(model.selection, items, labels, model.effective, identity) : null),
     [model, items, labels, identity],
   );
   // Signed out there is no Builderforce pool, so an unpinned "Auto" is not the product's name: say nothing rather than that.
   const inUse = agents && tier === 'signedOut' && model?.selection.mode === 'auto' ? null : modelInUseNow;
-  // The Flow chip: what the plan will do, named on the trigger beside the mode (Work mode only - Chat has no roles).
-  const flowChip = useMemo(() => {
-    if (!agents?.flow || !agents.onFlowChange || !plan || mode?.value === 'chat') return null;
-    return flowChipLabel({ plan, policy: agents.flow, agents: agentsModel.installed, labels, ...(inUse ? { modelName: inUse.name } : {}) });
-  }, [agents, plan, agentsModel.installed, mode?.value, labels, inUse]);
+  const trigger = useMemo(
+    () => triggerText({ agents, agentsModel, mode, modelName: inUse?.name, labels }),
+    [agents, agentsModel, mode, inUse, labels],
+  );
 
   const hasAgentsTab = !!(mode || memory || autoMode || session || model || agents);
   const hasEffortTab = !!(onEffortChange || onThinkingChange || onExecutionStepsChange);
@@ -193,12 +192,12 @@ export function PromptOptionsMenu({
 
   const activeMode = mode?.choices.find((choice) => choice.value === mode.value);
   // The trigger names what is ARMED — the mode first, because it decides whether this
-  // turn may dispatch real work, then the flow and the model that will run it.
+  // turn may dispatch real work, then who runs it and on which model.
   const title = [
     labels.options,
     activeMode && `${labels.mode}: ${activeMode.label}`,
-    flowChip,
-    inUse && `${labels.modelInUse}: ${inUse.name}`,
+    trigger.who,
+    trigger.model && `${labels.modelInUse}: ${trigger.model}`,
   ].filter(Boolean).join(' · ');
 
   const tabs: { id: PromptOptionsTab; label: string }[] = [];
@@ -226,8 +225,8 @@ export function PromptOptionsMenu({
           {activeMode.icon && <span aria-hidden="true">{activeMode.icon}</span>}
           {activeMode.label}
         </span>}
-        {flowChip && <span className="bf-pmenu__flow">{flowChip}</span>}
-        {inUse && <span className="bf-pmenu__model">{inUse.name}</span>}
+        {trigger.who && <span className="bf-pmenu__flow">{trigger.who}</span>}
+        {trigger.model && <span className="bf-pmenu__model">{trigger.model}</span>}
       </button>
 
       {open && (

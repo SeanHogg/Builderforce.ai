@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import { DOCUMENT_REMARK_PLUGINS, MARKDOWN_REHYPE_PLUGINS } from '@/lib/markdownPipeline';
 import styles from '../styles/bodies.module.css';
 import documentsStyles from '../styles/documents.module.css';
 import { authoredMarkdown, canvasDocument } from '@/lib/canvasDocuments';
+import { AuthedImg } from '../creative/AuthedMedia';
 import { DocumentEditor } from '../DocumentEditor';
 import type { CreationBodyProps } from './types';
 import { useCreationNodeActions } from './nodeActions';
@@ -19,6 +20,14 @@ import { MEDIA_URL_PREFIX } from '@/domains/canvas/infrastructure/localFirst/boa
  */
 const documentUrlTransform = (url: string): string =>
   (url.startsWith(MEDIA_URL_PREFIX) ? resolveMarkdownMediaUrl(url) : undefined) ?? defaultUrlTransform(url);
+
+/** Once uploaded, a figure is a private upload: a bare `<img>` cannot send the token it needs, so with no copy on this device it was a broken picture. */
+const DOCUMENT_COMPONENTS: Components = {
+  img: ({ node: _node, src, alt, ...rest }) => (typeof src === 'string' && src
+    ? <AuthedImg {...rest} src={src} alt={alt} />
+    // eslint-disable-next-line @next/next/no-img-element -- a figure whose bytes are not on this page: only its description shows
+    : <img {...rest} alt={alt ?? ''} />),
+};
 
 /**
  * A document object rendered AS a document — the pages, headings, tables and
@@ -82,7 +91,7 @@ export function DocumentBody({ data }: CreationBodyProps) {
     {actions}
     <div className={`${styles.documentSheet} nowheel nodrag`} role="region" aria-label={data.title} tabIndex={0}>
       <div className={styles.documentPage} data-paginated={paginated ? 'true' : undefined}>
-        <div className={documentsStyles.documentMarkdown}><ReactMarkdown remarkPlugins={DOCUMENT_REMARK_PLUGINS} rehypePlugins={MARKDOWN_REHYPE_PLUGINS} urlTransform={documentUrlTransform}>{pages[page] ?? document.markdown}</ReactMarkdown></div>
+        <div className={documentsStyles.documentMarkdown}><ReactMarkdown remarkPlugins={DOCUMENT_REMARK_PLUGINS} rehypePlugins={MARKDOWN_REHYPE_PLUGINS} urlTransform={documentUrlTransform} components={DOCUMENT_COMPONENTS}>{pages[page] ?? document.markdown}</ReactMarkdown></div>
         {paginated && <span className={styles.documentPageNumber} aria-hidden>{page + 1}</span>}
       </div>
     </div>

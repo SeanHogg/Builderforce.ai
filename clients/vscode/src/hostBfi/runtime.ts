@@ -30,6 +30,7 @@ import * as path from "node:path";
 import { Worker } from "node:worker_threads";
 import {
   createEmbeddingHost,
+  createExpertSizeReader,
   createFileModelStore,
   createHubLfsLookup,
   loadNativeBfi,
@@ -38,6 +39,7 @@ import {
   type FileFetch,
   type FileModelStore,
   type SpanWorkspace,
+  type TenantCatalogSnapshot,
 } from "@builderforce/agent-tools/node-bfi-host";
 import type { ArtifactManifest, OwnModelSpan } from "@builderforce/model-artifact";
 import { addonFileName, loadBfiNode } from "@seanhogg/bfi-node";
@@ -50,7 +52,7 @@ import {
   type LocalDeviceSupport,
 } from "@seanhogg/builderforce-local-inference";
 import { createEngineWorker, type EngineWorkerHandle } from "@seanhogg/builderforce-brain-embedded";
-import { bfiSupportWithoutWasm, createBfiEmbedder, withGpuRefused, type BfiEmbedder, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
+import { bfiSupportWithoutWasm, createBfiEmbedder, withExpertPaging, withGpuRefused, type BfiEmbedder, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
 import type { HostPageEngineBridge, PageEnginePort } from "../panels/pageEngineBridge";
 import { createModelFileServer, type ModelFileServer } from "./modelFileServer";
 import { nativeFailureLine } from "./nativeFailure";
@@ -89,6 +91,8 @@ export interface HostBfiRuntimeOptions {
   /** Where a failure that is not a thrown error is reported (default `console.error`). */
   report?: (line: string) => void;
   onActivity?: (frame: HostBfiActivity | undefined) => void;
+  /** The memory for a mixture-of-experts model's experts (`HostBfiWorkerData.expertMemory`), read when a worker starts. */
+  expertMemory?: () => string;
   /**
    * The native addon is here but did not load, so the host runs the slower wasm: called once
    * per runtime (default: a line to `report`). Never called where the build ships no addon.
@@ -115,8 +119,9 @@ export interface HostBfiRuntime {
   /** The engine runs natively (`@seanhogg/bfi-node`) rather than as wasm. Reading it
    *  loads the addon (once). */
   readonly native: boolean;
-  /** This engine's device record, without starting the worker. */
-  support(): Promise<LocalDeviceSupport>;
+  /** This engine's device record, without starting the worker. `snapshot`: a listing being read, whose rows and files
+   *  the record is about instead of the published ones. */
+  support(snapshot?: TenantCatalogSnapshot): Promise<LocalDeviceSupport>;
   /**
    * The native search embedder defaults to Qwen3-Embedding 0.6B Q8_0 on its own CPU engine.
    * Returns null without the addon. Running WebAssembly here would block the extension host.
@@ -138,7 +143,7 @@ export const HOST_BFI_WASM_FILE = "bfi_web_bg.wasm";
 export const HOST_BFI_PROBE_TIMEOUT_MS = 10_000;
 
 const RUNTIMES = HOST_FALLBACK_RUNTIMES.map((r) => r.id);
-const REFS = RUNTIMES.flatMap((runtime) => localCatalogFor(runtime).filter((m) => m.source.kind === "hf-file").map((m) => m.ref));
+const ROWS = RUNTIMES.flatMap((runtime) => localCatalogFor(runtime).filter((m) => m.source.kind === "hf-file"));
 
 export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRuntime {
   const out = path.join(options.extensionPath, "out");
@@ -189,11 +194,14 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
         workspace,
       })
     : baseStore;
+  /** Every model this host can have on disk: the catalog's files and the tenant's own. */
+  const servedRows = (snapshot?: TenantCatalogSnapshot): LocalCatalogModel[] => [...ROWS, ...(snapshot?.rows ?? tenantRows()).filter((row) => row.runtime === "bfi")];
+  const expertSizes = createExpertSizeReader({ store, engine: () => nativeModule()?.BfiEngine, report });
   const spawnWorker = options.spawn ?? ((script, workerData) => new Worker(script, { workerData }));
   let detach: (() => void) | undefined;
   let disposed = false;
-  /** The running worker, and the tenant traces and workspace it last received (spawn data or a traces frame). */
-  let live: { worker: Pick<Worker, "postMessage">; traces: string } | undefined;
+  /** The running worker, the experts' memory it was started with, and the tenant traces and workspace it last received (spawn data or a traces frame). */
+  let live: { worker: Pick<Worker, "postMessage">; expertMemory: string | undefined; traces: string } | undefined;
   /** The models the running worker's GPU refused; a fresh worker tries them again. */
   const gpuRefused = new Set<string>();
   /** A tenant row listed after the spawn: hand the worker the new trace map, so its serve span rides the host's trace. */
@@ -212,9 +220,10 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       // Each tenant artifact's host-memoized trace, so a row the worker rebuilds from an older
       // manifest (no trace) serves on the SAME trace as its route and download spans.
       const now = { tenantTraces: tenantTracesOf(tenantRows()), workspace: workspace() };
-      const spawned: HostBfiWorkerData = { ...data, ...(native ? { nativePath: native } : {}), ...now };
+      const expertMemory = options.expertMemory?.();
+      const spawned: HostBfiWorkerData = { ...data, ...(native ? { nativePath: native } : {}), ...(expertMemory ? { expertMemory } : {}), ...now };
       const w = spawnWorker(path.join(out, HOST_BFI_WORKER_FILE), spawned);
-      const current = { worker: w, traces: JSON.stringify(now) };
+      const current = { worker: w, expertMemory, traces: JSON.stringify(now) };
       live = current;
       const gone = () => {
         if (live === current) {
@@ -263,7 +272,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   const run = async (): Promise<void> => {
     await migrated;
     // A downloaded tenant model attaches the port too; a LoRA adapter reads ready only with its base.
-    const refs = [...REFS, ...tenantRows().filter((row) => row.runtime === "bfi").map((row) => row.ref)];
+    const refs = servedRows().map((row) => row.ref);
     // Unreadable is UNKNOWN, never "no model": the port stays as it is, so a passing I/O error
     // cannot end the answer a worker is streaming.
     const ready = await store.anyReady(refs).catch((e: unknown) => {
@@ -291,9 +300,13 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   let inflight: Promise<void> | undefined;
   let queued: Promise<void> | undefined;
 
-  const support = async (): Promise<LocalDeviceSupport> => {
+  const support = async (snapshot?: TenantCatalogSnapshot): Promise<LocalDeviceSupport> => {
     const native = nativeModule();
-    return withGpuRefused(await (native ? native.BfiEngine.support() : bfiSupportWithoutWasm(data.deviceMemoryBytes)), gpuRefused);
+    if (!native) return withGpuRefused(await bfiSupportWithoutWasm(data.deviceMemoryBytes), gpuRefused);
+    // The memory a running worker loads with is the one it was started with, whatever the setting says by now.
+    const expertMemory = live ? live.expertMemory : options.expertMemory?.();
+    const device = await withExpertPaging(await native.BfiEngine.support(), () => expertSizes(servedRows(snapshot), snapshot), expertMemory);
+    return withGpuRefused(device, gpuRefused);
   };
 
   // The app's native default embedder over the native addon, and the

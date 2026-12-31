@@ -50,15 +50,15 @@ export interface ModelRoute {
    */
   unauthorized?: { provider: LocalRuntimeId; detail: string };
   /**
-   * The pick can never run (the local engine loads no model of its family) and nothing else may
+   * The pick cannot run here (the local engine loads no model of its family, or this machine's memory cannot hold it) and nothing else may
    * answer: Specific, and a reviewer's own pick in every mode. The turn fails with this typed code
    * ({@link refusedPickError}); `detail` is the localized reason.
    */
   refused?: { model: string; code: string; detail: string };
   /**
    * The pick cannot run on this machine and another model answers: Hybrid answers with Auto (not
-   * authorized, not downloaded, or a family the engine cannot load), Local only with another model
-   * on this machine (the family only). Carried so `routeStream` tells the person through the same
+   * authorized, not downloaded, or a model that cannot run here), Local only with another model
+   * on this machine (a model that cannot run here only). Carried so `routeStream` tells the person through the same
    * fallback notice a failed pick gets, instead of other models answering unexplained.
    */
   pickUnavailable?: { model: string; detail: string };

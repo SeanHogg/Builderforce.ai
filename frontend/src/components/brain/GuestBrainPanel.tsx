@@ -60,7 +60,7 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
   const { conv, room } = s;
   const promptHistory = useUserPromptHistory(conv.messages);
   // A guest gets the same remedies as the Brain — "Download a local model" / "Pick a
-  // model" open THIS composer's Model tab (keyed by its id), which exists because the
+  // model" open THIS composer's Agents tab (keyed by its id), which exists because the
   // composer below is handed the on-device model list.
   const composerId = useId();
   const { labels: remedyLabels, ...remedies } = useModelRemedies(conv.clearError, composerId, conv.retryLastTurn);

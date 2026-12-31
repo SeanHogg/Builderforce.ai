@@ -67,10 +67,11 @@ export function agentDraftPreview(draft: AgentDraft): ManifestAgent {
 export async function projectHasAppManifest(projectId: number): Promise<boolean> {
   for (const path of MANIFEST_READ_PATHS) {
     try {
-      await callBuiltinTool('project_files.read', { projectId, path }, { expectedErrors: [404] });
-      return true;
+      // `optional`: most projects have no manifest, so its absence is an answer and not a failed request.
+      const file = (await callBuiltinTool('project_files.read', { projectId, path, optional: true }, { expectedErrors: [404] })) as { found?: boolean } | null;
+      if (file?.found !== false) return true;
     } catch (error) {
-      // Absent at this path is the next path's turn; anything else is a real failure.
+      // An API deployed before `optional` still says 404 for an absent file; anything else is a real failure.
       if (error instanceof ApiRequestError && error.status === 404) continue;
       throw error;
     }

@@ -372,6 +372,67 @@ describe('pinRoleModel', () => {
   });
 });
 
+describe('pinRoleModel for a role BuilderForce holds as the fallback of an agent that is not ready', () => {
+  const CLAUDE_OFF = agent('claude-code', false, 'Claude Code');
+  const CODEX_OFF = agent('codex', false, 'Codex');
+  const OTHER = { mode: 'model', model: 'other-x' } as const;
+  /** What a host does with a pick: store it, read it back through normalize, plan from that. */
+  const reread = (policy: AgentFlowPolicy) => normalizeAgentFlow(JSON.parse(JSON.stringify(policy)));
+
+  it('regression: an executor model picked while the pinned executor is not ready is kept, with the reviewer pinned to BuilderForce', () => {
+    const before = manual({ executor: 'claude-code', reviewer: 'builderforce', reviewerModel: OTHER });
+    expect(planAgentFlow([CLAUDE_OFF], before, PAID).executor.agent).toBe('builderforce');
+    const policy = reread(pinRoleModel(before, 'executor', GPT));
+    expect(policy).toEqual({ mode: 'manual', disabled: [], executor: 'builderforce', executorModel: GPT, reviewerModel: OTHER });
+    const plan = planAgentFlow([CLAUDE_OFF], policy, PAID);
+    expect(plan.executor).toEqual({ agent: 'builderforce', model: GPT });
+    expect(plan.reviewer).toEqual({ agent: 'builderforce', model: OTHER, clone: true });
+    expect(plan.reasons).toEqual([]);
+  });
+
+  it('regression: a reviewer model picked while the pinned reviewer is not ready is kept on the clone when BuilderForce executes', () => {
+    const before = manual({ executor: 'builderforce', executorModel: OTHER, reviewer: 'codex' });
+    const policy = reread(pinRoleModel(before, 'reviewer', GPT));
+    expect(policy).toEqual({ mode: 'manual', disabled: [], executor: 'builderforce', executorModel: OTHER, reviewerModel: GPT });
+    const plan = planAgentFlow([CODEX_OFF], policy, PAID);
+    expect(plan.executor).toEqual({ agent: 'builderforce', model: OTHER });
+    expect(plan.reviewer).toEqual({ agent: 'builderforce', model: GPT, clone: true });
+  });
+
+  it('regression: a reviewer model picked for the fallback is kept when an installed agent executes', () => {
+    const before = manual({ executor: 'claude-code', reviewer: 'codex' });
+    expect(pair(planAgentFlow([CLAUDE, CODEX_OFF], before, PAID))).toEqual(['claude-code', 'builderforce']);
+    const policy = reread(pinRoleModel(before, 'reviewer', GPT));
+    expect(policy).toEqual({ mode: 'manual', disabled: [], executor: 'claude-code', reviewer: 'builderforce', reviewerModel: GPT });
+    const plan = planAgentFlow([CLAUDE, CODEX_OFF], policy, PAID);
+    expect(plan.executor.agent).toBe('claude-code');
+    expect(plan.reviewer).toEqual({ agent: 'builderforce', model: GPT });
+  });
+
+  it('regression: with both pinned agents not ready, a model picked for each role in turn is kept', () => {
+    const agents = [CLAUDE_OFF, CODEX_OFF];
+    const first = reread(pinRoleModel(manual({ executor: 'claude-code', reviewer: 'codex' }), 'executor', GPT));
+    expect(first).toMatchObject({ executor: 'builderforce', executorModel: GPT, reviewer: 'codex' });
+    const plan = planAgentFlow(agents, reread(pinRoleModel(first, 'reviewer', OTHER)), PAID);
+    expect(plan.executor).toEqual({ agent: 'builderforce', model: GPT });
+    expect(plan.reviewer).toEqual({ agent: 'builderforce', model: OTHER, clone: true });
+  });
+
+  it('regression: an auto pick stores no model, so the pinned agent keeps the role for when it is ready again', () => {
+    const before = manual({ executor: 'claude-code', reviewer: 'builderforce' });
+    const policy = reread(pinRoleModel(before, 'executor', { mode: 'auto' }));
+    expect(policy).toEqual(before);
+    expect(planAgentFlow([CLAUDE_OFF], policy, PAID).executor).toEqual({ agent: 'builderforce', model: { mode: 'auto' } });
+    expect(planAgentFlow([CLAUDE], policy, PAID).executor).toEqual({ agent: 'claude-code', model: 'agent-own' });
+  });
+
+  it('does not mutate the policy it was given', () => {
+    const before = manual({ executor: 'claude-code', reviewer: 'builderforce' });
+    pinRoleModel(before, 'executor', GPT);
+    expect(before).toEqual(manual({ executor: 'claude-code', reviewer: 'builderforce' }));
+  });
+});
+
 describe('a reviewer model pin when BuilderForce executes', () => {
   it('regression: the pin of a reviewer clone is kept (no separate reviewer agent), not dropped', () => {
     const plan = planAgentFlow([], pinRoleModel(DEFAULT_AGENT_FLOW, 'reviewer', GPT), PAID);

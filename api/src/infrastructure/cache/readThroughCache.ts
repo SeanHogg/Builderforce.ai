@@ -104,7 +104,9 @@ export async function getOrSetCached<T>(
   return cache.getOrSet(cacheL2Kv(env), key, loader, withStaleOnUnavailable(opts));
 }
 
-type CacheOpts = { kvTtlSeconds?: number; l1TtlMs?: number; staleOnUnavailableSeconds?: number };
+/** `waitMs`: set it, above the loader's longest healthy run, wherever a duplicate load costs money or has
+ *  side effects (a model call, a metered API, a write). See `CacheTtlOptions.waitMs`; default 10 s. */
+type CacheOpts = { kvTtlSeconds?: number; l1TtlMs?: number; staleOnUnavailableSeconds?: number; waitMs?: number };
 
 /** Carries a loaded value past the cache write: thrown and caught ONLY by {@link getOrSetCachedWhen}. */
 class UncachedValue<T> {

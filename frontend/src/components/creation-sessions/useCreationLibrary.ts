@@ -6,6 +6,7 @@ import { listIdeProjects } from '@/lib/ideProjectsApi';
 import type { IdeProject, Project, PublishedAgent } from '@/lib/types';
 import { useModalityCopy } from '@/lib/useModalityCopy';
 import { creationLibraryItems, type CreationLibraryFacet, type CreationLibraryItem } from '@/domains/canvas/domain/creationLibrary';
+import { newerTitle, useHeldWorkspaceBoards } from '@/components/navigation/heldBoardTitles';
 import { UNFILED, type FolderSelection } from './CreationFolderBar';
 
 const SESSIONS_PAGE_SIZE = 24;
@@ -121,7 +122,9 @@ export function useCreationLibrary(): CreationLibrarySurface {
 
   // Memoized because it feeds the item mapping and the folder options below: a fresh
   // `[]` on every render would re-map every item in the library on every keystroke.
-  const sessions = useMemo(() => page?.sessions ?? NO_SESSIONS, [page]);
+  // A board renamed on this device keeps its new name here while the server has yet to hear it, as in the rail.
+  const held = useHeldWorkspaceBoards();
+  const sessions = useMemo(() => page?.sessions.map((session) => ({ ...session, title: newerTitle(session, held) })) ?? NO_SESSIONS, [held, page]);
   const hasMore = page?.hasMore ?? false;
   const loading = page?.key !== requestKey;
 

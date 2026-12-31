@@ -30,6 +30,7 @@
 
 import { TenantAiService } from '../llm/tenantProxy';
 import { completeJson, JSON_OBJECT_FORMAT } from '../llm/completeJson';
+import { MODEL_CALL_WAIT_MS } from '../llm/vendors/attemptTimeout';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -230,7 +231,7 @@ export class ResumeAiService extends TenantAiService {
         if (out.content) return { content: out.content, model: out.result?.resolvedModel ?? null };
         if (out.reason === 'empty') throw new ModelUnavailableError('The model returned an empty reply.');
         throw new ModelUnavailableError(out.status ? `The model service answered ${out.status}.` : `The model call failed: ${out.detail}`);
-      }, { kvTtlSeconds: CACHE_TTL_SECONDS });
+      }, { kvTtlSeconds: CACHE_TTL_SECONDS, waitMs: MODEL_CALL_WAIT_MS });
       return { content: stored.content, model: stored.model, cached, failure: null };
     } catch (error) {
       // Never rethrown: the deterministic half is a complete, useful answer on its own,

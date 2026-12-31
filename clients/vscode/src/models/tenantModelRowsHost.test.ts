@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
+  create: vi.fn((_deps: unknown) => undefined),
   rows: {
     rows: () => [],
     localModels: () => [],
@@ -16,16 +17,42 @@ vi.mock("../bfApi/transport", () => ({ authed: vi.fn() }));
 vi.mock("../bfApi/session", () => ({ onSessionChange: vi.fn() }));
 vi.mock("./tenantModelRows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./tenantModelRows")>()),
-  createTenantModelRows: () => h.rows,
+  createTenantModelRows: (deps: unknown) => {
+    h.create(deps);
+    return h.rows;
+  },
 }));
 
 import { onSessionChange } from "../bfApi/session";
-import { installedTenantModelRows } from "./tenantModelRows";
+import { installedTenantModelRows, type TenantModelRowsDeps } from "./tenantModelRows";
 import { installEditorTenantModelRows } from "./tenantModelRowsHost";
 
 describe("installEditorTenantModelRows", () => {
+  it("regression: the rows are judged by the host engine's record, for the listing being read", async () => {
+    const record = { supported: false, f16: false, maxBufferBytes: 0 };
+    const host = { store: { status: async () => "absent" as const }, support: vi.fn(async () => record), refresh: vi.fn(async () => undefined), pushTenantTraces: vi.fn() };
+    const installed = installEditorTenantModelRows({} as never, host, vi.fn());
+    const deps = h.create.mock.calls.at(-1)![0] as TenantModelRowsDeps;
+    const snapshot = { rows: [], manifestOf: () => undefined };
+    expect(await deps.support!(snapshot)).toBe(record);
+    expect(host.support).toHaveBeenCalledExactlyOnceWith(snapshot);
+    installed.dispose();
+  });
+
+  it("regression: the editor's start and a session change read the models without asking for them; the picker asks", async () => {
+    const host = { store: { status: async () => "absent" as const }, support: vi.fn(), refresh: vi.fn(async () => undefined), pushTenantTraces: vi.fn() };
+    vi.mocked(onSessionChange).mockClear();
+    h.rows.refresh.mockClear();
+    const installed = installEditorTenantModelRows({} as never, host, vi.fn());
+    (vi.mocked(onSessionChange).mock.calls[0]![0] as () => void)();
+    expect(h.rows.refresh.mock.calls.map(([asked]) => asked ?? false)).toEqual([false, false]);
+    await installed.refresh();
+    expect(h.rows.refresh).toHaveBeenLastCalledWith(true);
+    installed.dispose();
+  });
+
   it("regression: THE installed rows' refresh also re-reads the host when the rows changed, and the slot empties on dispose", async () => {
-    const host = { store: { status: async () => "absent" as const }, refresh: vi.fn(async () => undefined), pushTenantTraces: vi.fn() };
+    const host = { store: { status: async () => "absent" as const }, support: vi.fn(), refresh: vi.fn(async () => undefined), pushTenantTraces: vi.fn() };
     const installed = installEditorTenantModelRows({} as never, host, vi.fn());
     await vi.waitFor(() => expect(host.refresh).toHaveBeenCalledTimes(1));
     host.refresh.mockClear();
@@ -47,6 +74,7 @@ describe("installEditorTenantModelRows", () => {
     const order: string[] = [];
     const host = {
       store: { status: async () => "absent" as const },
+      support: vi.fn(),
       refresh: vi.fn(async () => void order.push("host.refresh")),
       pushTenantTraces: vi.fn(() => void order.push("pushTenantTraces")),
     };

@@ -158,6 +158,9 @@ function checkLabels(texts) {
       if (renamed.has(kind)) continue;
       const label = messages?.creationCanvas?.object?.[kind];
       if (typeof label !== 'string' || !label.trim()) findings.push({ file, line: 1, message: 'Missing canvas label for ' + kind });
+      // The object picker prints this line under the label; without it the row shows the raw key.
+      const description = messages?.creationCanvas?.objectDescription?.[kind];
+      if (typeof description !== 'string' || !description.trim()) findings.push({ file, line: 1, message: 'Missing canvas description for ' + kind });
     }
   }
   return findings;

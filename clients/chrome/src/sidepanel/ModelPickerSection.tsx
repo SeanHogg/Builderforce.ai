@@ -18,7 +18,7 @@ export function ModelPickerSection() {
   const labels = useMemo(rovrLocalModelLabels, []);
   const locale = useMemo(() => chrome.i18n.getUILanguage(), []);
   const local = useLocalModels(services.pageEngines.store);
-  // The ONE pin — the composer's `/` Model tab reads and sets the same one.
+  // The ONE pin — the composer's `/` Agents tab reads and sets the same one.
   const [pinned, choose, pick] = usePinnedModel();
 
   // A pinned model that was removed (or no longer fits this device) cannot serve a turn;

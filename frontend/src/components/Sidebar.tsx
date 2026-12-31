@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
+import { readLocalJson, writeLocalJson } from '@/lib/storage';
 import {
   STAGES,
   findActiveGroup,
@@ -18,6 +19,7 @@ import SessionList from './SessionList';
 import { isStageRoute } from '@/lib/workbenchPolicy';
 import { useNavGroups } from '@/lib/destinations/useDestinations';
 import { NavCollapseToggle } from './navigation/NavCollapseToggle';
+import { PendingRenames } from './navigation/PendingRenames';
 import { RailTop } from './navigation/RailTop';
 import { RailBottom } from './navigation/RailBottom';
 import { CommandPalette } from './workspace/CommandPalette';
@@ -69,15 +71,7 @@ interface SidebarProps {
  *  collapsed rail, so neither may infer the other. */
 const COLLAPSE_KEY = 'bf-nav-stage-collapsed';
 
-function readCollapsed(): Record<string, boolean> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(COLLAPSE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
-  } catch {
-    return {};
-  }
-}
+const readCollapsed = (): Record<string, boolean> => readLocalJson<Record<string, boolean>>(COLLAPSE_KEY) ?? {};
 
 function GroupLink({ group, active, onNavigate, t, badge = 0, locked = false, lockHint }: {
   group: NavGroup;
@@ -161,7 +155,7 @@ export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = fal
   const toggleStage = useCallback((stage: Stage) => {
     setCollapsedStages((prev) => {
       const next = { ...prev, [stage]: !prev[stage] };
-      try { window.localStorage.setItem(COLLAPSE_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+      writeLocalJson(COLLAPSE_KEY, next);
       return next;
     });
   }, []);
@@ -198,7 +192,7 @@ export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = fal
           {/* The person's own work leads. Collapsed to the icon rail there is no
               room for titles, so the sessions fold away and the destinations
               stay — the rail is a way back to a place, not to a board. */}
-          {!collapsed && <SessionList onNavigate={onMobileClose} />}
+          {collapsed ? <PendingRenames /> : <SessionList onNavigate={onMobileClose} />}
           <div className="nav-section">
             {STAGES.map((stage) => {
               const rows = groupsForStage(groups, stage);

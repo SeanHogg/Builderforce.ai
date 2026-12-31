@@ -23,7 +23,7 @@ import { agentHosts, projects, workflowDefinitions } from '../../infrastructure/
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { connectedConnectorKeys as connectedKeys } from '../connectors/connectorTools';
-import { executeConnectorAction } from '../connectors/connectorRuntime';
+import { CONNECTOR_READ_WAIT_MS, executeConnectorAction } from '../connectors/connectorRuntime';
 import {
   resolveGuidedPlan,
   type GuidedPlan,
@@ -204,7 +204,7 @@ async function resolveSourcedOptions(
     }
     // Short TTL: a customer who just created the audience they are looking for
     // should not have to wait five minutes to see it.
-  }, { kvTtlSeconds: 60, l1TtlMs: 30_000 });
+  }, { kvTtlSeconds: 60, l1TtlMs: 30_000, waitMs: CONNECTOR_READ_WAIT_MS });
 }
 
 /**

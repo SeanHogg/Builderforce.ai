@@ -2,6 +2,12 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.359]
+
+- The `/` menu's Agents tab now shows one list of agents in place of the Coordinator, Roles and Installed agents sections. Choose who leads the chat, who helps, or in Manual who executes and who reviews. The model list opens under BuilderForce. Agents that are not installed fold into one line.
+- When an installed agent such as Claude Code leads the chat, the menu no longer names an executor and a reviewer that never run.
+- In Manual, a model you pick for BuilderForce while it stands in for an agent that is not ready is now kept.
+
 ## [2026.11.358]
 
 - Updated the bundled local engine to BFI 2026.12.31. When the GPU runs out of memory during a local chat, the chat now reports it. Before, the reply could turn into garbage text. When several local chats share a GPU, a GPU error now reaches the chat that caused it. Existing search indexes remain compatible on the same host.

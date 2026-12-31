@@ -1,3 +1,4 @@
+import { SHARED_LOAD_WAIT_MS } from '@builderforce/read-through-cache';
 import { describe, expect, it, vi } from 'vitest';
 import {
   MANAGED_HOST_WAKE_POLL_MS,
@@ -84,6 +85,24 @@ describe('wakeManagedAgentHost', () => {
     const retry = harness({ managed: true, attachAfterLoads: 1 });
     expect((await wakeManagedAgentHost(env, hostId, { deps: retry.deps })).woke).toBe(true);
     expect(retry.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: a start left pending by a cancelled dispatch does not hold the next one, nor start twice', async () => {
+    vi.useFakeTimers();
+    try {
+      const hostId = hostSeq++;
+      const cancelled = harness({ managed: true });
+      cancelled.start.mockReturnValueOnce(new Promise(() => undefined));
+      void wakeManagedAgentHost(env, hostId, { deps: cancelled.deps });
+      const next = harness({ managed: true, attachAfterLoads: 1 });
+      const result = wakeManagedAgentHost(env, hostId, { deps: next.deps });
+      await vi.advanceTimersByTimeAsync(SHARED_LOAD_WAIT_MS);
+      expect(await result).toEqual({ managed: true, woke: false, online: true });
+      expect(cancelled.start).toHaveBeenCalledTimes(1);
+      expect(next.start).not.toHaveBeenCalled(); // the wake marker is still live
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('regression: dispatching to a sleeping managed host starts it', async () => {

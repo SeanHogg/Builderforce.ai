@@ -321,8 +321,8 @@ describe('the one composer, read from context (AE-G089)', () => {
     expect(updateBrainDock).toHaveBeenCalledWith({ open: true, mode: 'docked' });
   });
 
-  /** PRD 51 D3: the Canvas Model tab carries the SAME failover control the web chat does. */
-  const modelTabInput = (failover?: Props['input']['failover']): Props['input'] => ({
+  /** PRD 51 D3: the Canvas Agents tab carries the SAME failover control the web chat does. */
+  const modelListInput = (failover?: Props['input']['failover']): Props['input'] => ({
     value: 'x', onChange: vi.fn(),
     modelSelection: { mode: 'model', model: 'free/qwen' },
     modelOptions: { configured: [], byo: [], free: ['free/qwen'], plan: [], paid: [] },
@@ -333,20 +333,22 @@ describe('the one composer, read from context (AE-G089)', () => {
   // The failover control is a paid, signed-in account's: the composer is signed in only when the board persists to the server (account states).
   beforeEach(() => { session.persistence = 'server'; });
   afterEach(() => { delete session.persistence; });
-  const openModelTab = () => {
+  const openModelList = () => {
     fireEvent.click(document.querySelector('.bf-pmenu__trigger')!);
     fireEvent.click(document.getElementById('bf-pmenu-tab-agents')!);
+    // The model list opens under BuilderForce's row.
+    fireEvent.click(screen.getByRole('button', { name: /^Model/, expanded: false }));
   };
 
-  it('regression: the Canvas composer mounts the failover control in its Model tab', () => {
-    renderComposer({ surface: 'graph', input: modelTabInput({ settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn() }) });
-    openModelTab();
+  it('regression: the Canvas composer mounts the failover control in its Agents tab', () => {
+    renderComposer({ surface: 'graph', input: modelListInput({ settings: { autoSelectOnFailover: false, failoverModels: [] }, onChange: vi.fn() }) });
+    openModelList();
     expect(screen.getByRole('switch')).toBeInTheDocument();
   });
 
   it('shows no failover control where the host passes none', () => {
-    renderComposer({ surface: 'graph', input: modelTabInput() });
-    openModelTab();
+    renderComposer({ surface: 'graph', input: modelListInput() });
+    openModelList();
     expect(screen.queryByRole('switch')).toBeNull();
   });
 });

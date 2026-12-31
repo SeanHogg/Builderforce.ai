@@ -35,7 +35,7 @@ import {
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
-import { executeConnectorAction } from '../connectors/connectorRuntime';
+import { CONNECTOR_READ_WAIT_MS, executeConnectorAction } from '../connectors/connectorRuntime';
 import { connectedConnectorKeys } from '../connectors/connectorTools';
 import type { ReviewOutcome } from './performanceReview';
 import type { LocalEmployee } from './rosterReconciliation';
@@ -144,7 +144,7 @@ const reqCacheKey = (tenantId: number) => `people:requisitions:${tenantId}`;
 
 /** Short enough that a sync run minutes ago is visible, long enough that three
  *  tools in one conversation cost one upstream call. */
-const READ_TTL = { kvTtlSeconds: 300, l1TtlMs: 60_000 };
+const READ_TTL = { kvTtlSeconds: 300, l1TtlMs: 60_000, waitMs: CONNECTOR_READ_WAIT_MS };
 
 /** The roster, from whichever HRIS / payroll / directory is connected. */
 export async function fetchRoster(

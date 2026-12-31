@@ -14,6 +14,9 @@
 
 import { defineConfig, devices } from '@playwright/test';
 
+// Workers inherit it: the session fixture then leaves every page signed out.
+process.env.BF_QA_ANONYMOUS = '1';
+
 function resolvedBaseUrl(): string {
   return (process.env.BF_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 }

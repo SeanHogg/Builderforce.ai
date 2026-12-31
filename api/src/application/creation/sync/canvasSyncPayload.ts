@@ -4,7 +4,8 @@
  * board reference is.
  */
 
-import { CREATION_UUID_RE, uuidKey } from '../creationGraphWriter';
+import { isUuid } from '../../../domain/shared/uuid';
+import { uuidKey } from '../creationGraphWriter';
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; detail: string };
 
@@ -13,9 +14,12 @@ export function payloadRecord(payload: unknown): Record<string, unknown> | null 
   return payload && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, unknown> : null;
 }
 
-/** The ONE spelling of a canvas row id: a creation UUID, lowercased (Postgres compares `uuid` case-insensitively). */
+/**
+ * The ONE spelling of a canvas row id: a UUID of any version (a device derives some of its ids, `stableEntityId`),
+ * lowercased (Postgres compares `uuid` case-insensitively).
+ */
 export function canvasRowId(raw: unknown): string | null {
-  return typeof raw === 'string' && CREATION_UUID_RE.test(raw) ? uuidKey(raw) : null;
+  return isUuid(raw) ? uuidKey(raw) : null;
 }
 
 /** `payload.boardId` — the board a child record belongs to. */

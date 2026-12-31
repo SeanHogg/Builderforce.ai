@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import { CanvasCardList } from '@/components/creation-canvas/library/CanvasCardList';
 import { useDeviceBoards } from '@/components/creation-canvas/library/useDeviceBoardCards';
 import { useCreationLibraryView } from '@/components/creation-sessions/libraryViewPreference';
+import { mayPushBoards } from '@/lib/localFirst/syncPushRole';
 import { useLocalDraftActions } from './useLocalDraftActions';
 import styles from '@/components/creation-canvas/library/CanvasLibraryHome.module.css';
 
@@ -12,7 +13,8 @@ import styles from '@/components/creation-canvas/library/CanvasLibraryHome.modul
  * exists, so in the ordinary flow this renders nothing. It exists for the case
  * the bridge cannot cover: a claim that failed (offline, session quota reached)
  * would otherwise leave real work sitting on this device with no surface
- * admitting it is there. Self-gating — no pending drafts, no notice. Without a
+ * admitting it is there. For a role that may not save boards (a viewer), opening the board would not
+ * save it, so the notice names the role. Self-gating — no pending drafts, no notice. Without a
  * workspace these boards are listed (once) by "On this device" instead.
  */
 export function PendingDraftsNotice() {
@@ -25,7 +27,7 @@ export function PendingDraftsNotice() {
 
   return (
     <>
-      <p className={styles.notice}>{t('pendingHint')}</p>
+      <p className={styles.notice}>{mayPushBoards() ? t('pendingHint') : t('pendingNeedsRole')}</p>
       <CanvasCardList
         paginate
         id="pending-drafts-title"

@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { canvasSessionPath } from '@/lib/canvas/canvasHost';
+import { leaveForBoard } from '@/lib/canvas/leaveForBoard';
 import AppShell from './AppShell';
 import PublicShell from './PublicShell';
 import MarketingShell from './MarketingShell';
@@ -100,7 +101,7 @@ function LegacyPromptCanvasRedirect() {
     if (started.current) return;
     started.current = true;
     const prompt = new URLSearchParams(window.location.search).get('prompt')?.trim() ?? '';
-    router.replace(canvasSessionPath(startGuestCreationSession(prompt, { surface: 'brain' })));
+    void leaveForBoard(startGuestCreationSession(prompt, { surface: 'brain' }), (id) => router.replace(canvasSessionPath(id)));
   }, [router]);
   return <div style={{ minHeight: '60vh', display: 'grid', placeItems: 'center' }}>{t('openingCanvas')}</div>;
 }

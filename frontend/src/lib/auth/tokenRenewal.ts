@@ -23,6 +23,7 @@
  * simply could not be reached (offline, 5xx) never signs anyone out; it retries.
  */
 
+import { parseTenantRole } from '@builderforce/tenant-role';
 import {
   getStoredTenant,
   getStoredTenantToken,
@@ -111,7 +112,9 @@ async function remintTenantToken(webToken: string): Promise<void> {
   if (!tenant || !getStoredTenantToken()) return;
   try {
     const res = await getTenantToken(webToken, tenant.id);
-    persistTenantSession(res.token, tenant);
+    // The new token carries the role the membership has NOW; the stored tenant's is from the last sign-in.
+    const role = parseTenantRole(decodeTokenClaims(res.token).role) ?? tenant.role;
+    persistTenantSession(res.token, { ...tenant, role });
   } catch (error) {
     // A failed re-mint never fails the renewal (the next 401 renews again), but it is recorded.
     // Loaded lazily: the reporter sends through the API client, which imports this module.

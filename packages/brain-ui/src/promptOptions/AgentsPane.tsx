@@ -1,11 +1,11 @@
 /**
  * The `/` menu's AGENTS tab - who works, how, and on which model - in one pane, in this order:
- *   Flow (Auto Flow | Manual) · Mode (Chat | Work, auto-approve, memory) · Coordinator (BuilderForce + its model list, or an
- *   installed agent) · Roles (Work mode) · Installed agents (which may take part).
+ *   signed-out banner · Chat | Work · the agent list under its header (Auto Flow | Manual) · auto-approve, memory and, in
+ *   Chat, the actions on the conversation.
  *
  * The viewer's account state, model list and flow plan (`useAgentsModel`) are computed ONCE by the menu and arrive as
- * one value; the account state decides what each part offers, and no part is handed a `canPin`-style flag. It replaces the separate Mode and Model tabs and holds no state of its own beyond
- * what the menu already owns: the policy and the persona come in as props and go out through their handlers.
+ * one value; the account state decides what each part offers, and no part is handed a `canPin`-style flag. The policy and
+ * the persona come in as props and go out through their handlers.
  */
 import {
   normalizeAgentFlow,
@@ -13,20 +13,15 @@ import {
   type ModelIdentityContext,
 } from '@seanhogg/builderforce-brain-embedded';
 import type { PromptOptionsInferenceMode } from '../inferenceMode/types';
+import { AgentList } from './AgentList';
+import { isChatMode } from './agentFlowView';
+import { AgentsHeader } from './AgentsHeader';
 import type { PromptOptionsAgents } from './agentsTypes';
-import { CoordinatorSection } from './CoordinatorSection';
-import { FlowSwitch } from './FlowSwitch';
-import { InstalledAgentsSection } from './InstalledAgentsSection';
-import {
-  ModePane,
-  type PromptOptionsAutoMode,
-  type PromptOptionsMemory,
-  type PromptOptionsMode,
-  type PromptOptionsSession,
-} from './ModePane';
-import type { ComposerMenuSection } from './PromptOptionsMenu';
+import type { PromptOptionsAutoMode, PromptOptionsMemory, PromptOptionsMode, PromptOptionsSession } from './modeTypes';
 import type { PromptOptionsModel } from './ModelPane';
-import { RolesSection } from './RolesSection';
+import type { ComposerMenuSection } from './PromptOptionsMenu';
+import { Segment } from './Segment';
+import { SettingsRows } from './SettingsRows';
 import type { PromptOptionsLabels } from './types';
 import type { AgentsModel } from './useAgentsModel';
 
@@ -52,82 +47,53 @@ export interface AgentsPaneProps {
 export function AgentsPane({
   labels, agents, agentsModel, mode, memory, autoMode, session, model, identity, inUse, inferenceMode, focusSection, onSectionFocused, close,
 }: AgentsPaneProps) {
-  const { tier, installed, items, plan } = agentsModel;
-  const policy = agents?.flow;
-  const onFlowChange = agents?.onFlowChange;
-  const flowWired = !!policy && !!onFlowChange;
-  const commit = (next: AgentFlowPolicy) => onFlowChange?.(normalizeAgentFlow(next));
-
-  const chat = mode?.value === 'chat';
-  // Memory needs an account; signed out the row shows, inert, and says so.
-  const signedOutMemory = memory && tier === 'signedOut' ? { ...memory, unavailableReason: labels.agentsNeedsAccount } : memory;
-  const hasMode = !!(mode || memory || autoMode || session);
-
+  const signedOut = agentsModel.tier === 'signedOut';
+  const commit = (next: AgentFlowPolicy) => agents?.onFlowChange?.(normalizeAgentFlow(next));
   return (
     <>
-      {tier === 'signedOut' && (
+      {signedOut && (
         <div className="bf-agents__banner" role="note">
           <span>{labels.agentsNotSignedIn}</span>
           {agents?.onSignIn && (
-            <button type="button" className="bf-agents__action" onClick={() => { close(); agents?.onSignIn?.(); }}>
+            <button type="button" className="bf-agents__action" onClick={() => { close(); agents.onSignIn?.(); }}>
               {labels.agentsSignIn}
             </button>
           )}
         </div>
       )}
 
-      {flowWired && (
-        <FlowSwitch mode={policy.mode} labels={labels} onChange={(next) => commit({ ...policy, mode: next })} />
-      )}
+      {/* A pick keeps the menu open: the list below depends on the mode. */}
+      {mode && <Segment label={labels.mode} value={mode.value} choices={mode.choices} onChange={mode.onChange} />}
 
-      {hasMode && (
+      {(model || agents) && (
         <>
-          {flowWired && <div className="bf-pmenu__sep" />}
-          <div className="bf-pmenu__group">{labels.mode}</div>
-          <ModePane
-            labels={labels}
-            mode={mode}
-            memory={signedOutMemory}
-            autoMode={autoMode}
-            // Consolidate and Fork act on a chat's conversation: shown in Chat mode (and wherever no mode is wired).
-            session={mode && !chat ? undefined : session}
-            close={close}
-            closeOnModePick={false}
-          />
-        </>
-      )}
-
-      {(model || agents?.coordinator) && (
-        <>
-          <div className="bf-pmenu__sep" />
-          <CoordinatorSection
+          <AgentsHeader labels={labels} agents={agents} mode={mode} commit={commit} />
+          <AgentList
             labels={labels}
             agents={agents}
-            tier={tier}
+            agentsModel={agentsModel}
+            mode={mode}
             model={model}
             identity={identity}
             inUse={inUse}
             inferenceMode={inferenceMode}
-            focusSection={focusSection === 'coordinator'}
-            focusFailover={focusSection === 'failover'}
-            onFocused={onSectionFocused}
-            onPicked={close}
+            commit={commit}
+            focusSection={focusSection}
+            onSectionFocused={onSectionFocused}
+            close={close}
           />
         </>
       )}
 
-      {flowWired && plan && (
-        <>
-          <div className="bf-pmenu__sep" />
-          {chat ? (
-            <div className="bf-pmenu__info"><span className="bf-pmenu__desc">{labels.agentsRolesChatNote}</span></div>
-          ) : (
-            <RolesSection labels={labels} policy={policy} plan={plan} installed={installed} items={items} identity={identity} tier={tier} commit={commit} />
-          )}
-          <div className="bf-pmenu__sep" />
-          <InstalledAgentsSection labels={labels} installed={installed} policy={policy} commit={commit} />
-        </>
-      )}
+      <SettingsRows
+        labels={labels}
+        // Memory needs an account; signed out the row shows, inert, and says so.
+        memory={memory && signedOut ? { ...memory, unavailableReason: labels.agentsNeedsAccount } : memory}
+        autoMode={autoMode}
+        // Consolidate and Fork act on a chat's conversation: shown in Chat mode (and wherever no mode is wired).
+        session={mode && !isChatMode(mode) ? undefined : session}
+        close={close}
+      />
     </>
   );
 }

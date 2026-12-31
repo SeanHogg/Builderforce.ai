@@ -9,6 +9,7 @@
  */
 
 import { chromium } from '@playwright/test';
+import { typeInto, withShortError } from '../../api/qa-container/shortError.mjs';
 import type { CredentialSecret } from './bf';
 
 const USERNAME_HEURISTIC =
@@ -39,7 +40,7 @@ export async function loginPersona(baseUrl: string, secret: CredentialSecret) {
     const page = await context.newPage();
     await page.goto(loginUrl, { waitUntil: 'domcontentloaded' });
 
-    await page.locator(usernameSel).first().fill(secret.username);
+    await typeInto(page.locator(usernameSel).first(), 'username', secret.username);
 
     // Two-step (identifier-first) flows: the password field isn't on the page
     // until the username is submitted. If we can't see a password field yet,
@@ -59,8 +60,8 @@ export async function loginPersona(baseUrl: string, secret: CredentialSecret) {
         .catch(() => {});
     }
 
-    await page.locator(passwordSel).first().fill(secret.password);
-    await page.locator(submitSel).first().click();
+    await typeInto(page.locator(passwordSel).first(), 'password', secret.password);
+    await withShortError('The login form could not be submitted', () => page.locator(submitSel).first().click());
 
     // Give the app a moment to establish the session (redirect / token write).
     await page.waitForLoadState('networkidle').catch(() => {});
@@ -69,7 +70,7 @@ export async function loginPersona(baseUrl: string, secret: CredentialSecret) {
       page.url().includes(loginPath) &&
       (await page.locator(passwordSel).count()) > 0;
     if (stillOnLogin) {
-      throw new Error(`login appears to have failed for ${secret.username} (still on ${loginPath})`);
+      throw new Error(`login appears to have failed for credential ${secret.id} (still on ${loginPath})`);
     }
 
     return await context.storageState();

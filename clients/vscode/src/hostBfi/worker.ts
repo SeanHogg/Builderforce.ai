@@ -18,10 +18,11 @@
 import { readFileSync } from "node:fs";
 import { parentPort, workerData } from "node:worker_threads";
 import { createBfiEngine, forgetBfiWeb, loadBfiWeb, serveEngineWorker, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
-import { createFileModelStore, createHubLfsLookup, loadNativeBfi, storedTenantRowsReader } from "@builderforce/agent-tools/node-bfi-host";
+import { createExpertSizeReader, createFileModelStore, createHubLfsLookup, loadNativeBfi, storedTenantRowsReader } from "@builderforce/agent-tools/node-bfi-host";
 import { localCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { loadBfiNode } from "@seanhogg/bfi-node";
-import { HOST_BFI_ACTIVITY, type HostBfiActivity, HOST_BFI_GPU_REFUSED_FRAME, type HostBfiGpuRefusedFrame, type HostBfiWorkerData } from "./protocol";
+import { HOST_BFI_GPU_REFUSED_FRAME, type HostBfiGpuRefusedFrame, type HostBfiWorkerData } from "./protocol";
+import { createWorkerActivity } from "./workerActivity";
 import { createWorkerSpans } from "./workerSpans";
 
 const port = parentPort;
@@ -58,23 +59,27 @@ const native = loadNativeBfi<BfiModule>({ loadBfiNode }, data.nativePath, (error
 const rows = storedTenantRowsReader(data.modelDir);
 const rowOf = (ref: string) => localCatalogModel(ref) ?? rows().find((row) => row.ref === ref);
 
+// `hubDigests`: an `hf-file` download is verified against the hub API's LFS sha256 first —
+// the same lookup every other store host passes (parity with local-inference's download).
+const store = createFileModelStore(data.modelDir, undefined, {
+  rows,
+  hubDigests: createHubLfsLookup(fetch, (error) => console.error("[bfi] hub LFS digest lookup failed:", error)),
+});
+
 // The first decode of each tenant model posts its `own_model.serve` span to the host (`workerSpans.ts`).
 const engine = spans.wrap(
   createBfiEngine({
     loadBfi: async () => native ?? loadBfiWeb(readFileSync(data.wasmPath)),
-    // `hubDigests`: an `hf-file` download is verified against the hub API's LFS sha256 first —
-    // the same lookup every other store host passes (parity with local-inference's download).
-    store: createFileModelStore(data.modelDir, undefined, {
-      rows,
-      hubDigests: createHubLfsLookup(fetch, (error) => console.error("[bfi] hub LFS digest lookup failed:", error)),
-    }),
+    store,
     rows,
+    expertSizes: createExpertSizeReader({ store, engine: () => native?.BfiEngine }),
     deviceMemoryBytes: data.deviceMemoryBytes,
     // Native: the GPU (wgpu) and the CPU. Wasm: the CPU only — the webview's worker is the
     // one that serves WebGPU then.
     backends: native ? ["webgpu", "cpu"] : ["cpu"],
     ...(native ? { supportFromEngine: true } : {}),
-    onServing: (backend) => port.postMessage({ type: HOST_BFI_ACTIVITY, native: !!native, backend } satisfies HostBfiActivity),
+    ...createWorkerActivity(!!native, (frame) => port.postMessage(frame)),
+    ...(data.expertMemory !== undefined ? { expertMemory: data.expertMemory } : {}),
     onTrap: (error) => served.fatal(error),
     onGpuRefused: (ref) => port.postMessage({ type: HOST_BFI_GPU_REFUSED_FRAME, ref } satisfies HostBfiGpuRefusedFrame),
   }),
