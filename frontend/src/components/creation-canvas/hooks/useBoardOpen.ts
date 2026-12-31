@@ -26,6 +26,8 @@ import { listBoardConflicts } from '@/domains/canvas/infrastructure/localFirst/b
 import { reconcileBoard } from '@/domains/canvas/infrastructure/localFirst/boardOpen';
 import { readBoardHeader, touchesHeader } from '@/domains/canvas/infrastructure/localFirst/boardHeader';
 import { readBoard } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
+import { storedCameraOf } from '@/domains/canvas/infrastructure/localFirst/boardCamera';
+import type { BoardViewport } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
 import { isBoardAccepted } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { openBoardSession, setOnScreenBoard, onScreenBoardId, type BoardSession, type BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { awaitBoardCreated, updateLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';
@@ -41,7 +43,7 @@ export function useBoardOpen() {
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { flowRef } = useCanvasFlowRefs();
   const { commitRevision, currentGraphRef, hydratedRef, lastSavedGraphRef, pendingViewportRef, sessionOpenCorrelationRef, viewportRef } = useCanvasRefsSlice();
-  const { setTitle } = useCanvasViewSlice();
+  const { setTitle, setCameraStored } = useCanvasViewSlice();
   const { setBranchParentId } = useCanvasBranchingSlice();
   /** Told ONCE, with the board as it loaded (local snapshot or server copy) — never on later edits. The loader is the one place that knows when "the board" stops meaning the starter. */
   const { settleLoadedPhase: onBoardLoaded } = useCanvasSurfaceSlice();
@@ -82,6 +84,17 @@ export function useBoardOpen() {
     return () => { if (onScreenBoardId() === sessionId) setOnScreenBoard(null); };
   }, [onScreen, sessionId]);
 
+  /**
+   * Put the board's stored camera on screen: THE writer, for this device's copy and the server's alike. The state calls off the
+   * flow's own fit, so it is set no later than the render the cards land in; the ref is for a flow that mounts after this.
+   */
+  const placeStoredCamera = useCallback((camera: BoardViewport) => {
+    viewportRef.current = camera;
+    pendingViewportRef.current = camera;
+    setCameraStored(true);
+    void flowRef.current?.setViewport(camera);
+  }, [flowRef, pendingViewportRef, setCameraStored, viewportRef]);
+
   /** The server's facts about this SESSION (role, roster, personal camera) — not board records. */
   const applyServerDetail = useCallback((detail: CreationSessionCollaboration, objectIds: Set<string>, placeViewport: boolean) => {
     setBranchParentId(detail.session.branchParentSessionId ?? null);
@@ -96,15 +109,10 @@ export function useBoardOpen() {
     setServerRoleResolved(true);
     // Kept with the replica: a viewer who opens this board offline must not be offered an editor's board.
     void updateLocalCreationSession(sessionId, { role: detail.role }).catch((error: unknown) => reportLocalFirstFailure('useBoardOpen.role', error));
-    const camera = detail.personalViewport;
-    if (placeViewport && camera && typeof camera.x === 'number' && typeof camera.y === 'number' && typeof camera.zoom === 'number') {
-      const restored = { x: camera.x, y: camera.y, zoom: camera.zoom };
-      viewportRef.current = restored;
-      pendingViewportRef.current = restored;
-      void flowRef.current?.setViewport(restored);
-    }
+    const camera = storedCameraOf(detail.personalViewport);
+    if (placeViewport && camera) placeStoredCamera(camera);
     pendingRevisionRef.current = detail.session.canvasRevision ?? 1;
-  }, [flowRef, pendingViewportRef, setAllMembers, setBranchParentId, setCurrentUserId, setMembers, setPersistedObjectIds, setSelectedId, setSelectedIds, setSessionRole, sessionId, viewportRef]);
+  }, [placeStoredCamera, setAllMembers, setBranchParentId, setCurrentUserId, setMembers, setPersistedObjectIds, setSelectedId, setSelectedIds, setSessionRole, sessionId]);
   const applyServerDetailRef = useLatestRef(applyServerDetail);
 
   // Putting a reconcile's board on screen, and the gate that holds a refresh back while this tab is busy.
@@ -140,8 +148,8 @@ export function useBoardOpen() {
         // One synchronous block: the board, its title and the loaded flags land in the SAME render.
         const board = showReplica(replica, await renderable(runtime, replica));
         if (cancelled) return;
-        const viewport = replica.header.payload.viewport;
-        if (viewport) { hadViewport = true; viewportRef.current = viewport; pendingViewportRef.current = viewport; void flowRef.current?.setViewport(viewport); }
+        const camera = storedCameraOf(replica.header.payload.viewport);
+        if (camera) { hadViewport = true; placeStoredCamera(camera); }
         boardSessionRef.current?.dispose();
         boardSessionRef.current = openBoardSession(runtime.ctx, replica);
         onBoardLoaded(board.nodes);

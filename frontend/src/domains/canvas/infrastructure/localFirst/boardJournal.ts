@@ -56,6 +56,8 @@ export interface RecordWrite<T> {
   dependsOn?: readonly string[];
   /** Tombstone the record. */
   deleted?: boolean;
+  /** An existing record keeps its `updatedAt`: the write is no edit of it (a pan), so it is no newer for it. */
+  keepUpdatedAt?: boolean;
 }
 
 /** How many live events of this row are waiting to be sent. */
@@ -114,7 +116,7 @@ export async function writeRecord<T>(
       ...live,
       version: existing.version + 1,
       baseVersion: existing.version,
-      updatedAt: stamp,
+      updatedAt: write.keepUpdatedAt ? existing.updatedAt : stamp,
       payload: write.payload,
       // This write's author: the next tab to commit over it can tell its own bump from another tab's.
       provenance: localProvenance(ctx),

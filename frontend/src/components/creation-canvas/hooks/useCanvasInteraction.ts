@@ -11,6 +11,8 @@ import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { recordedFailure } from '@/lib/reportError';
+import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
+import { activeBoardSession } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { writeBrainDockPreferences } from '../brainDockPreferences';
 import type { CreationFlowNode } from '../CreationNode';
 import { useCanvasDrawingSlice, useCanvasGraph, useCanvasPanelsSlice, useCanvasRefsSlice, useCanvasSelection, useCanvasTurnSlice } from '../canvasBoardSlices';
@@ -181,10 +183,16 @@ export function useCanvasInteraction() {
     viewportRef.current = viewport;
     // A follower is watching this pan happen, not reading about it eight seconds later.
     if (presenceLive) sendPresence({ viewport });
-    if (persistence !== 'local' || !hydratedRef.current) return;
+    if (!hydratedRef.current) return;
+    if (persistence !== 'local') {
+      // The camera is this device's own (never journaled), so a viewer's is kept too. No open session: nothing to keep it on yet.
+      activeBoardSession(sessionId)?.keepViewport(viewport)
+        .catch((error: unknown) => reportLocalFirstFailure('useCanvasInteraction.viewport', error));
+      return;
+    }
     const snapshot = currentSnapshot(viewport);
     persistSnapshot(snapshot);
-  }, [currentSnapshot, hydratedRef, persistSnapshot, persistence, presenceLive, sendPresence, viewportRef]);
+  }, [currentSnapshot, hydratedRef, persistSnapshot, persistence, presenceLive, sendPresence, sessionId, viewportRef]);
   const pointer = useCanvasDrawingPointer();
   return { openBrainDock, setConnectionStyle, ...pointer, onCanvasNodesChange, onConnect, connectionProps, onNodeClick, onSelectionChange, clearSelection, onViewportChange, interactionProps };
 }

@@ -1,3 +1,12 @@
+## 2026-12-31  ✅ RESOLVED A signed-in board opens where it was left
+
+QA run [52998005281](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52998005281) failed the offline media test on all four tries. The document card was on the board but outside the part on screen, so it was not drawn. The board had restored its saved position, and React Flow's own "fit all cards", still waiting from the empty board, then ran over it. That fit was sized for the full stage, before the board shrinks into its panel.
+
+- A board with a saved position no longer runs that fit. The server's default position, sent when nobody has set one, counts as none, so a board new to a device is still fitted.
+- A signed-in board saves its position when a move ends. It used to wait for the next change to a card, so a pan followed by a reload was lost.
+- Moving around a workspace board no longer changes its "edited" time, which decides whether this device's name for the board or the server's is the newer one.
+- Known limit: a position the old fit already saved on a device stays until the person moves the board or presses Fit.
+
 ## 2026-12-31  ✅ RESOLVED A document keeps its colours in full screen
 
 In dark mode, opening a document on the Canvas and pressing Full screen turned the page white with near-white text, a contrast of 1.1 where 4.5 is required. Full screen is drawn outside the canvas, where the canvas palette is not defined, so the paper fell back to white.

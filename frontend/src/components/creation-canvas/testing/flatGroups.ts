@@ -22,7 +22,7 @@ export const BOARD_STATE_GROUPS = {
   focus: ['frameFocus', 'setFrameFocus', 'trainingFocus', 'setTrainingFocus', 'gameShipFocus', 'setGameShipFocus', 'publishFocus', 'setPublishFocus', 'releaseFocus', 'setReleaseFocus', 'talktrackOpen', 'setTalktrackOpen'],
   live: ['liveSession', 'presentMode', 'presentModeRef', 'setPresentMode', 'followingUserId', 'setFollowingUserId', 'liveRoom'],
   drawing: ['drawing', 'setDrawing', 'drawingMode', 'canvasGesture', 'setCanvasGesture', 'connectionKind', 'setConnectionKind', 'connectionStyle', 'setConnectionStyleState'],
-  view: ['minimapOpen', 'setMinimapOpen', 'showHidden', 'setShowHidden', 'phoneViewport', 'runnableApp', 'title', 'setTitle', 'scopeMode', 'setScopeMode', 'evermindLiveByNodeId', 'setEvermindLiveByNodeId'],
+  view: ['minimapOpen', 'setMinimapOpen', 'cameraStored', 'setCameraStored', 'showHidden', 'setShowHidden', 'phoneViewport', 'runnableApp', 'title', 'setTitle', 'scopeMode', 'setScopeMode', 'evermindLiveByNodeId', 'setEvermindLiveByNodeId'],
   branching: ['branchParentId', 'setBranchParentId', 'mergeReview', 'setMergeReview', 'creatingBuild', 'setCreatingBuild'],
   i18n: ['fmt', 'locale', 't', 'canvasText', 'canvasTextRef', 'canvasNotices', 'templateText', 'tMiro', 'tSocial', 'tStep', 'tPoll', 'importLabel', 'errorText', 'router', 'toast'],
   turn: ['guestLimit', 'setGuestLimit', 'describeTurnError', 'modelRefusal', 'setModelRefusal', 'modeGate', 'canvasComposerId', 'canvasRun', 'thinking', 'brainRunStartedAt', 'brainTrace', 'activeAgentIds', 'setActiveAgentIds'],
