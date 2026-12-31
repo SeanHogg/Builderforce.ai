@@ -6,7 +6,7 @@
   "type": "module",
   "dependencies": {
     "@sinclair/typebox": "0.34.48",
-    "ws": "^8.19.0",
+    "ws": "^8.23.4",
     "zod": "^4.3.6"
   },
   "devDependencies": {
