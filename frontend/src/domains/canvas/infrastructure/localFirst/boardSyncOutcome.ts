@@ -13,6 +13,7 @@
 
 import type { EntityDestination, JournalEvent, LocalFirstStore } from '@builderforce/local-first';
 import { CANVAS_BOARD, boardCreateKey } from './boardRecords';
+import { countHeldBack } from './heldBackRows';
 
 /** The code the canvas importer answers with when the workspace is over its saved-board limit. */
 export const BOARD_PLAN_LIMIT_CODE = 'CREATION_SESSION_QUOTA';
@@ -30,19 +31,30 @@ export async function isBoardOnDevice(store: LocalFirstStore, boardId: string): 
   });
 }
 
-/**
- * How many events of THIS board `destination` is still owed: the header's own, and every child's (each
- * waits on the board's creating write). A dead-lettered event is never sent again, so it is not owed.
- */
-export async function countBoardOwed(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<number> {
+/** What `destination` is still owed of one board. */
+export interface BoardOwed {
+  /** Events waiting in the journal: the header's own, and every child's (each waits on the board's creating write). */
+  events: number;
+  /** Rows with no event yet, held back until their media is uploaded (`heldBackRows.ts`). */
+  heldBack: number;
+}
+
+/** What is still owed of THIS board. A dead-lettered event is never sent again, so it is not owed. */
+export async function boardOwed(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<BoardOwed> {
   const ofBoard = isEventOfBoard(boardId);
   return store.read(async (tx) => {
-    let owed = 0;
+    let events = 0;
     await tx.scanPending((event) => {
-      if (!event.deadLetter && ofBoard(event)) owed += 1;
+      if (!event.deadLetter && ofBoard(event)) events += 1;
     }, destination);
-    return owed;
+    return { events, heldBack: await countHeldBack(tx, boardId, destination) };
   });
+}
+
+/** {@link boardOwed} as one number: a board is saved only when it is zero. */
+export async function countBoardOwed(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<number> {
+  const { events, heldBack } = await boardOwed(store, boardId, destination);
+  return events + heldBack;
 }
 
 /** Whether a journal event is the board's own or one of its children's. */

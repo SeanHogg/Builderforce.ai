@@ -1,3 +1,10 @@
+## 2026-12-31  ✅ RESOLVED A card waiting for its picture is kept, and saves once the picture is uploaded
+
+- A card, connection or message that names a picture still to be uploaded counts as unsent everywhere: reading the board from the server leaves it alone, the header says that it waits, and its files stay on the device. If someone else changed the card meanwhile, the person is asked, as for any other conflict.
+- After a read from the server the screen shows the board as the device holds it, so a write accepted during the read stays.
+- The server takes every record id the shared package makes. Records it refused for their id are sent once more, with their latest content.
+- When an upload finishes, connections and messages that name the picture are sent too, not only cards.
+
 ## 2026-12-31  ✅ RESOLVED Verify packaged local inference and retire two broken agent CLI versions (INF-G031, REL-G031)
 
 [BuilderForce Desktop 2026.12.32](https://github.com/SeanHogg/builderforce-inference/releases/tag/v2026.12.32) includes [extension 2026.11.362](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52915234687) and [BFI 2026.12.35](https://github.com/SeanHogg/builderforce-inference/releases/tag/bfi-v2026.12.35). The two extension registries served the same archive as CI. A Windows installation opened the branded welcome screen and activated the extension. Its native addon answered a Qwen3 0.6B question offline. Mamba-130M F16 reproduced the 24-token Node and WebAssembly completion. That answer was off topic. See [the CPU comparisons](docs/roadmap/07-LOCAL-AI-RUNTIME.md#prompt-latency-and-working-memory) for prompt latency, memory costs and model controls.

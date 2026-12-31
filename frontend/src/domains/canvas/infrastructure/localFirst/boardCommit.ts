@@ -25,7 +25,7 @@ import { privateUploadUrl } from '@/lib/canvasMediaStore';
 import { writeRecord, type JournalContext } from './boardJournal';
 import { recordTabConflict } from './boardConflicts';
 import { withWriter, writtenByTab } from './boardWriter';
-import { childRecordsOf } from './boardReplica';
+import { childRecordsOf } from './boardChildren';
 import { mergeFields } from './boardFieldMerge';
 import {
   CANVAS_BOARD,

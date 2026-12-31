@@ -10,14 +10,17 @@
  * the wrong tenant. A success is ONE transaction:
  *
  *   - the manifest becomes `uploaded` with its `storageKey` and is journaled (its first event);
- *   - every object of the board that referred to `media:<id>` is rewritten to the uploaded URL (and
- *     `storageKey`) and journaled, `dependsOn` the manifest's event — a normal edit, so peers get it,
- *     and the server never holds an object pointing at a blob it cannot serve.
+ *   - every object, connection and message of the board that referred to `media:<id>` (the rows
+ *     `heldBackRows.ts` finds) is rewritten to the uploaded URL (and `storageKey`) and journaled,
+ *     `dependsOn` the manifest's event — a normal edit, so peers get it, and the server never holds an
+ *     object pointing at a blob it cannot serve. A row naming a second medium still to upload is
+ *     rewritten but stays held back: the last of its uploads is the one that journals it. A message
+ *     already sent is left as it is (the server never changes one).
  *
  * A failure backs off (`UPLOAD_BACKOFF_BASE_MS`, doubling to `UPLOAD_BACKOFF_MAX_MS`): the item is not
  * tried again until `nextAttemptAt`. After `maxAttempts` (5) the item is `failed`, is reported, and
- * waits for a person's manual `retry` (`BoardMediaIssues`). The local blob is evicted only once the object's rewrite has
- * synced AND a grace period (7 days) has passed (`evictUploaded`); thumbnails are the caller's.
+ * waits for a person's manual `retry` (`BoardMediaIssues`). The local blob is evicted only once nothing of its board is
+ * unsent AND a grace period (7 days) has passed (`evictUploaded`); thumbnails are the caller's.
  */
 
 import { selectRecords, type LocalRecord } from '@builderforce/local-first';
@@ -25,16 +28,13 @@ import { reportLocalFirstFailure, type LocalFirstFailureSink } from '@/lib/local
 import type { BlobStore } from './blobStore';
 import type { BoardWriteContext } from './boardCommit';
 import { writeRecord } from './boardJournal';
-import { childRecordsOf } from './boardReplica';
+import { heldBackRowsOf, mediaAwaitingUpload, type HeldBackRow } from './heldBackRows';
 import {
   CANVAS_MEDIA,
-  CANVAS_OBJECT,
   eventKey,
   rewriteMediaRefs,
-  mediaUrl,
   syncedMediaPayload,
   type MediaPayload,
-  type ObjectPayload,
 } from './boardRecords';
 
 export const MAX_UPLOAD_ATTEMPTS = 5;
@@ -87,7 +87,7 @@ export function createMediaUploadQueue(options: MediaUploadQueueOptions) {
       return writeRecord(tx, ctx, media, { entityType: CANVAS_MEDIA, id: mediaId, payload: { ...media.payload, ...patch }, destination: media.destination, boardId: media.payload.boardId, journal: false });
     });
 
-  /** The success transaction: manifest uploaded, referring objects rewritten, both journaled. */
+  /** The success transaction: manifest uploaded, referring rows rewritten, both journaled. */
   const finish = (mediaId: string, uploaded: UploadedFile, tenantId: string): Promise<boolean> =>
     ctx.store.transact(async (tx) => {
       const media = await tx.get<MediaPayload>(CANVAS_MEDIA, mediaId);
@@ -101,14 +101,12 @@ export function createMediaUploadQueue(options: MediaUploadQueueOptions) {
       const written = await writeRecord(tx, ctx, media, {
         entityType: CANVAS_MEDIA, id: mediaId, payload, destination: media.destination, boardId: payload.boardId, syncPayload: syncedMediaPayload(payload),
       });
-      const children = await childRecordsOf(tx, payload.boardId);
-      for (const object of children.objects) {
-        if (!JSON.stringify(object.payload).includes(mediaUrl(mediaId))) continue;
-        await writeRecord<ObjectPayload>(tx, ctx, object, {
-          entityType: CANVAS_OBJECT,
-          id: object.id,
-          payload: rewriteMediaRefs(object.payload, mediaId, uploaded),
-          destination: object.destination,
+      for (const row of await heldBackRowsOf(tx, payload.boardId, new Set([mediaId]))) {
+        await writeRecord<HeldBackRow['payload']>(tx, ctx, row, {
+          entityType: row.entityType,
+          id: row.id,
+          payload: rewriteMediaRefs(row.payload, mediaId, uploaded),
+          destination: row.destination,
           boardId: payload.boardId,
           dependsOn: [eventKey(CANVAS_MEDIA, mediaId, written.version)],
         });
@@ -193,14 +191,19 @@ export function createMediaUploadQueue(options: MediaUploadQueueOptions) {
       return drain();
     },
     /**
-     * Delete the local blobs of media that are `uploaded`, whose rewrite no longer has a pending event,
-     * and that were last written more than `graceMs` ago. Returns the ids evicted.
+     * Delete the local blobs of media that are `uploaded`, whose board has nothing unsent (no pending event,
+     * no row held back for other media), and that were last written more than `graceMs` ago. Returns the ids evicted.
      */
     async evictUploaded(graceMs: number = BLOB_EVICTION_GRACE_MS): Promise<string[]> {
       const cutoff = (ctx.now?.() ?? new Date()).getTime() - graceMs;
       const candidates = await ctx.store.read(async (tx) => {
         const uploaded = await selectRecords<MediaPayload>(tx, CANVAS_MEDIA, (row) => !row.deletedAt && row.payload.status === 'uploaded' && Date.parse(row.updatedAt) <= cutoff);
+        if (uploaded.length === 0) return uploaded;
         const owed = new Set<string>();
+        const waiting = await mediaAwaitingUpload(tx);
+        for (const boardId of new Set(uploaded.map((row) => row.payload.boardId))) {
+          if ((await heldBackRowsOf(tx, boardId, waiting)).length > 0) owed.add(boardId);
+        }
         await tx.scanPending((event) => { if (!event.deadLetter) owed.add((event.payload as { boardId?: string } | null)?.boardId ?? event.clientEntityId); });
         return uploaded.filter((row) => !owed.has(row.payload.boardId) && !owed.has(row.id));
       });

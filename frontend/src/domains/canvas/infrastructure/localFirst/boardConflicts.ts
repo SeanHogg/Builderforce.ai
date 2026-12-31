@@ -28,6 +28,7 @@ import {
 import { appendRecordEvent, writeRecord, type JournalContext } from './boardJournal';
 import { localProvenance, serverProvenance, withWriter } from './boardWriter';
 import { sameServerValue, withServerBoardFields } from './boardServerForm';
+import { unuploadedMediaIn } from './heldBackRows';
 import {
   CANVAS_BOARD,
   CANVAS_EDGE,
@@ -95,12 +96,14 @@ const newestOf = (events: readonly JournalEvent[]): JournalEvent | undefined =>
 
 /**
  * Keep this device's value over the server's version `serverVersion`: the server's version becomes the new base, so the
- * re-sent write is the NEXT one, not a second conflict. The caller has acknowledged the held events.
+ * re-sent write is the NEXT one, not a second conflict. The caller has acknowledged the held events. A value naming
+ * media that is not uploaded is not queued here: the upload queue sends it, over this same base, once it is.
  */
 async function rebaseOntoServer(tx: LocalFirstTransaction, current: LocalRecord, serverVersion: number, stamp: string): Promise<void> {
   await tx.putMapping({ destination: current.destination, entityType: current.entityType, clientEntityId: current.id, serverId: current.id, serverVersion });
   const rewritten: LocalRecord = { ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp };
   await tx.put(rewritten, current.version);
+  if ((await unuploadedMediaIn(tx, current.payload)).length > 0) return;
   await appendRecordEvent(
     tx,
     rewritten,

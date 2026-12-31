@@ -8,7 +8,7 @@
  * no surface opens a second store, a second driver or a second queue.
  *
  * Boot order (design §6): open the store, THEN import the legacy `builderforce:create:local-*` boards, THEN queue
- * refused media once more (`mediaResend.ts`), THEN start the driver — so the first board open sees every import.
+ * refused rows once more (`mediaResend.ts`), THEN start the driver — so the first board open sees every import.
  *
  * ONE partition. The store is opened in the unbound partition for every visitor; a record carries its own
  * destination (unbound for a guest, the workspace's once bound), and the driver pushes only the one
@@ -23,7 +23,7 @@ import type { BoardWriteContext } from '@/domains/canvas/infrastructure/localFir
 import { pageTabId } from '@/domains/canvas/infrastructure/localFirst/boardWriter';
 import { importLegacyBoards } from '@/domains/canvas/infrastructure/localFirst/legacyBoardImport';
 import { createMediaUploadQueue, type MediaUploadQueue } from '@/domains/canvas/infrastructure/localFirst/mediaUploadQueue';
-import { resendRefusedMedia } from '@/domains/canvas/infrastructure/localFirst/mediaResend';
+import { resendRefusedIds, resendRefusedMedia } from '@/domains/canvas/infrastructure/localFirst/mediaResend';
 import { reportLocalFirstFailure } from './reportLocalFirstFailure';
 import { studioDestination } from '@/lib/pendingWork';
 import { announceStudioBoot } from './studioBoot';
@@ -78,7 +78,7 @@ async function boot(): Promise<StudioRuntime | undefined> {
   } catch (error) {
     reportLocalFirstFailure('studioRuntime.legacyImport', error);
   }
-  await resendRefusedMedia(store).catch((error: unknown) => reportLocalFirstFailure('studioRuntime.mediaResend', error));
+  for (const resend of [resendRefusedIds, resendRefusedMedia]) await resend(store).catch((error: unknown) => reportLocalFirstFailure('studioRuntime.resend', error));
   const driver = createWebSyncDriver({ store, deviceId: handle.deviceId, destination: studioDestination, ...(handle.lease ? { lease: handle.lease } : {}) });
   const queue = createMediaUploadQueue({ ctx, blobs, activeTenantId });
   const drain = (): void => { void queue.drain().catch((error: unknown) => reportLocalFirstFailure('studioRuntime.mediaDrain', error)); };
