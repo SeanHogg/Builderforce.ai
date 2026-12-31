@@ -95,7 +95,7 @@ function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
       shellRef, hydratedRef, revisionRef, commitRevision, revealObjectRef, composerDockRef, topChromeSpaceRef,
       inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, turnToolCallsRef,
       lastSavedGraphRef, sessionOpenCorrelationRef: useRef(crypto.randomUUID()), currentGraphRef, saveInFlightRef,
-      activePresenceInitializedRef: useRef(false), activeMemberIdsRef: useRef<Set<string>>(new Set()), viewportRef: useRef(DEFAULT_BOARD_CAMERA),
+      activePresenceInitializedRef: useRef(false), activeMemberIdsRef: useRef<Set<string>>(new Set()), viewportRef: useRef({ ...DEFAULT_BOARD_CAMERA }),
       cursorRef: useRef<{ x: number; y: number } | null>(null),
       /** The live socket, when it is open — the channel pointer frames go out on. */
       liveSocketRef: useRef<WebSocket | null>(null),
