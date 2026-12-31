@@ -35,7 +35,7 @@ export interface UseCanvasBrainConversationDeps {
 
 export function useCanvasBrainConversation({ sessionId, timeline, modelSelection, failover, setFailover, notify, evermindProjectId }: UseCanvasBrainConversationDeps) {
   const { llmModels, failoverPolicy, pickFallbackModel, windowSources } = useBrainFailoverWiring(modelSelection, failover);
-  // PRD 51 D3: the SAME failover control the web chat mounts in its Model tab (`BrainComposer`), bound to the same preference.
+  // PRD 51 D3: the SAME failover control the web chat mounts in its Agents tab (`BrainComposer`), bound to the same preference.
   const tBrain = useTranslations('brain');
   const ratingFailureLabel = useRatingFailureLabel();
   const failoverControl = useMemo(() => buildWebFailover(failover, setFailover, (key) => tBrain(key as never)), [failover, setFailover, tBrain]);

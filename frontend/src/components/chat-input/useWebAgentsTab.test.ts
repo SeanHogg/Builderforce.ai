@@ -59,6 +59,16 @@ describe('useWebAgentsTab', () => {
     expect(webFlowFactsOf('tab-a').tier).toBe('signedOut');
   });
 
+  it('regression: a signed-in composer with no session (the Brain panel) offers no roster and no Flow switch, because its turns run no Agent Flow', () => {
+    const { result, rerender } = renderHook(
+      ({ session }: { session?: string }) => useWebAgentsTab({ signedIn: true, modelOptions: OPTIONS, modelIdentity: { product: 'pro', canChoose: true }, agentSessionId: session }),
+      { initialProps: {} as { session?: string } },
+    );
+    expect(result.current).toBeUndefined();
+    rerender({ session: 'tab-canvas' });
+    expect(result.current).toMatchObject({ installed: [], flow: expect.any(Object), onFlowChange: expect.any(Function) });
+  });
+
   it('regression: the Agent Flow policy is read and written through the flowSettings port', () => {
     const { result } = renderHook(() => useWebAgentsTab({ signedIn: true, modelOptions: OPTIONS, agentSessionId: 'tab-policy' }));
     result.current!.onFlowChange!({ mode: 'manual', disabled: ['x'] });

@@ -18,12 +18,12 @@ Ninguna de esas es una razón para que alguien deje de pensar. Una idea a las on
 
 ## Una pregunta, la misma en cada superficie
 
-Abre el menú `/` en el compositor, elige **Model (Modelo)** y lo primero que verás es **Ejecutar modelos**. Tiene tres respuestas, y significan lo mismo en builderforce.ai, en la extensión de VS Code y en el panel lateral de Rovr en Chrome.
+La primera vez que envías un mensaje, puede que se te pregunte cómo debe ejecutar los modelos BuilderForce. Cambias la respuesta eligiendo un modelo en el menú `/`, en **Agentes**: un modelo de este dispositivo significa Solo local, la opción de Builderforce significa Híbrido y cualquier otro modelo significa Modelo concreto. Los tres modos significan lo mismo en builderforce.ai, en la extensión de VS Code y en el panel lateral de Rovr en Chrome.
 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Menú / · Modelo · Ejecutar modelos",
+  "frame": "Dónde se ejecutan los modelos",
   "ratio": 1.7,
   "regions": [
     { "label": "Solo local", "note": "Solo modelos en este dispositivo. Nada se envía a la nube: ni un prompt, ni una conexión en vivo", "x": 3, "y": 8, "w": 94, "h": 22, "hue": "good" },
@@ -135,7 +135,7 @@ El momento más caro de cualquier proyecto no es la construcción. Es la idea qu
 - **Fija un modelo cuando importa.** **Modelo específico** ejecuta exactamente lo que elegiste, sin sustituciones silenciosas.
 - **Detecta las ejecuciones caras.** Insights señala las ejecuciones muy fuera de lo normal en coste, tiempo y fallos de herramientas.
 
-Abre el menú `/`, elige **Model (Modelo)** y decide cómo quieres que se ejecute.
+Abre el menú `/`, ve a **Agentes** y elige el modelo con el que quieres que se ejecute.
 
 ---
 

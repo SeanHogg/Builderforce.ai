@@ -17,9 +17,20 @@ describe("agentsMenuWebviewLabels", () => {
   });
 
   it("keeps brain-ui's {token} placeholders literal for the menu to fill", () => {
-    expect(labels["app.agentsMayTakePart"]).toBe("{name} may take part");
+    expect(labels["app.agentsHelpsAria"]).toBe("{name} helps");
+    expect(labels["app.agentsRoleOn"]).toBe("{role}, {source}");
+    expect(labels["app.agentsNotInstalledCount"]).toBe("{count} not installed");
     expect(labels["app.agentsChipManual"]).toBe("Manual · {executor} → {reviewer}");
     expect(labels["app.agentsChipAuto"]).toBe("Auto Flow · {model}");
+  });
+
+  it("regression: words the one agent list, and none of the Coordinator, Roles and Installed agents sections it replaced", () => {
+    expect(labels["app.agentsLeads"]).toBe("Leads");
+    expect(labels["app.agentsHelps"]).toBe("Helps");
+    expect(labels["app.agentsModel"]).toBe("Model");
+    for (const field of ["agentsCoordinator", "agentsRolesManual", "agentsInstalled", "agentsMayTakePart"]) {
+      expect(labels[`app.${field}`]).toBeUndefined();
+    }
   });
 
   it("does not repeat the three rows that keep the existing local-agent keys", () => {

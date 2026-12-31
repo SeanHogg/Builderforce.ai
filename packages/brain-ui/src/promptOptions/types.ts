@@ -36,9 +36,9 @@ export type {
 export interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels, InferenceModeLabels, AgentsLabels {
   /** Trigger title/aria — the menu as a whole. */
   options: string;
-  /** Section heading for the conversation-mode block (Chat | Work). */
+  /** Names the Chat | Work switch, and the mode in the trigger's tooltip. */
   mode: string;
-  /** Section heading + row label for persistent project memory. */
+  /** Row label for persistent project memory. */
   memory: string;
   /** Auto-approve canvas/tool actions for the next turn. */
   autoMode: string;
@@ -64,17 +64,13 @@ export interface PromptOptionsLabels extends ModelChoiceLabels, LocalModelLabels
   executionSteps: string;
   on: string;
   off: string;
-  /** Section heading for the model block. */
-  model: string;
-  /** Heading of the read-only "what is running this turn" row. */
+  /** Names the model in the trigger's tooltip. */
   modelInUse: string;
   searchModels: string;
   filterModels: string;
   chooseModel: string;
   noModels: string;
   all: string;
-  /** Shown instead of the list when the tenant may not pin a model at all. */
-  modelLocked: string;
   accountSettings: string;
   /** Tab heading for account / usage / Evermind details. Hosts may omit it — the merge fills English "Status". */
   status?: string;
@@ -120,14 +116,12 @@ export const DEFAULT_PROMPT_OPTIONS_LABELS: PromptOptionsLabels = {
   executionSteps: 'Show execution steps',
   on: 'On',
   off: 'Off',
-  model: 'Model',
   modelInUse: 'Model in use',
   searchModels: 'Search models…',
   filterModels: 'Filter models',
   chooseModel: 'Choose model',
   noModels: 'No matching models',
   all: 'All',
-  modelLocked: 'Model choice needs a paid plan or a connected provider account.',
   accountSettings: 'Account settings',
   status: 'Status',
   ...COMPOSER_ACTION_LABELS,

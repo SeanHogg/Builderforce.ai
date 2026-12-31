@@ -98,7 +98,7 @@ export function BrainComposer() {
   const pause = useRunPause(chats.activeChatId);
   // The Status tab reads the Evermind of the project this chat is about.
   const account = useMemo(() => ({ projectId: ctxProjectId ?? null }), [ctxProjectId]);
-  // PRD 51 D3: the shared failover control in the Model tab, bound to the account preference.
+  // PRD 51 D3: the shared failover control in the Agents tab, bound to the account preference.
   const { failover: failoverSettings, setFailover } = prefs;
   const failover = useMemo(() => buildWebFailover(failoverSettings, setFailover, (key) => tBrain(key as never)), [failoverSettings, setFailover, tBrain]);
   const personaLookup = useLabelLookup(personaPath);

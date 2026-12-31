@@ -1,53 +1,56 @@
 /** The copy of the `/` menu's AGENTS tab and the composer's Flow chip. Hosts supply their own; English is the default. */
 export interface AgentsLabels {
-  /** Tab heading. */
+  /** Tab heading, and the heading over the agent list. */
   agentsTab: string;
-  /** Section heading over the Auto Flow | Manual switch. */
-  agentsFlow: string;
   /** Aria label of the Auto Flow | Manual switch. */
   agentsSwitchAria: string;
   agentsAutoFlow: string;
   agentsManual: string;
-  /** One line under the Auto Flow segment. */
+  /** Tooltip of the Auto Flow segment. */
   agentsAutoHint: string;
-  /** One line under the Manual segment. */
+  /** Tooltip of the Manual segment. */
   agentsManualHint: string;
-  /** Section heading: who the chat is answered / coordinated by. */
-  agentsCoordinator: string;
-  /** Heads the installed agents a chat can be coordinated by. */
-  agentsOrAgent: string;
-  /** What names BuilderForce in the plan, the coordinator row and the selects. */
+  /** What names BuilderForce in its row and on the chip. */
   agentsBuilderForce: string;
-  /** Beside a coordinator agent: it brings its own model, so there is no model list. `{name}` is the agent. */
-  agentsUsesOwnModel: string;
-  /** Roles section heading, Auto Flow (the coordinator picks) and Manual (the person picks). */
-  agentsRolesAuto: string;
-  agentsRolesManual: string;
+  /** Column captions: who answers the chat, and who BuilderForce may hand work to. */
+  agentsLeads: string;
+  agentsHelps: string;
+  /** Column captions (Manual), and the role names in a row's sentence. */
   agentsExecutes: string;
   agentsReviews: string;
-  /** The reviewer when BuilderForce reviews as an independent clone of itself. */
-  agentsReviewClone: string;
-  /** Shown in Chat mode, where nobody executes or reviews. */
-  agentsRolesChatNote: string;
-  /** Auto Flow plan: a role an installed agent holds runs on its own subscription. */
+  /** Accessible names of a row's controls; `{name}` is the agent. */
+  agentsLeadsAria: string;
+  agentsHelpsAria: string;
+  agentsExecutesAria: string;
+  agentsReviewsAria: string;
+  /** BuilderForce leads and holds no role. */
+  agentsPlans: string;
+  /** Chat mode: the leader's row. */
+  agentsAnswers: string;
+  /** BuilderForce holds both roles. */
+  agentsWholeTurn: string;
+  /** An installed agent leads: it runs the turn by itself. */
+  agentsWholeTurnOwn: string;
+  /** A row that holds one role: `{role}` and what it runs on, `{source}`. */
+  agentsRoleOn: string;
+  /** What an installed agent runs on. */
   agentsOwnSubscription: string;
-  /** Auto Flow plan: a BuilderForce role with no model (signed out, nothing local). */
+  /** What an app-team agent (web) is. */
+  agentsAppTeam: string;
+  /** A BuilderForce role with no model (signed out, nothing local). */
   agentsNoModel: string;
-  /** Manual: the two selects. */
-  agentsExecutesChanges: string;
-  agentsReviewsChanges: string;
-  /** Manual: aria of a BuilderForce role's model select; `{role}` is the role's name. */
-  agentsRoleModel: string;
-  /** Manual: option meaning the routed pool. */
-  agentsPoolDefault: string;
-  /** Installed agents section. */
-  agentsInstalled: string;
-  /** Aria label of an agent's toggle; `{name}` is the agent. */
-  agentsMayTakePart: string;
+  /** The model lines under the BuilderForce row: what it leads with, and what each Manual role it holds runs on. */
+  agentsModel: string;
+  agentsExecutesWith: string;
+  agentsReviewsWith: string;
+  /** BuilderForce's row while another agent leads. */
   agentsReady: string;
   /** An agent that cannot run and gave no reason. */
   agentsUnavailable: string;
-  agentsNoAgents: string;
+  /** The fold over the agents that cannot run; `{count}` is how many. */
+  agentsNotInstalledCount: string;
+  /** Under the list while an installed agent leads; `{name}` is that agent. */
+  agentsRunsAlone: string;
   agentsManage: string;
   agentsRefresh: string;
   /** Signed-out banner and its action. */
@@ -66,11 +69,12 @@ export interface AgentsLabels {
   agentsProBadge: string;
   /** What Builderforce Free does instead of a pin. */
   agentsFreeHint: string;
-  /** Signed out: what the model list holds. */
+  /** Signed out: the ways to get a model without an account. */
   addApiKey: string;
   useKimiLogin: string;
   useLocalModel: string;
   useInstalledAgent: string;
+  /** Signed out: what the model list holds. */
   agentsSignedOutHint: string;
   /** The composer chip: `{model}` is what BuilderForce runs on. */
   agentsChipAuto: string;
@@ -84,32 +88,35 @@ export interface AgentsLabels {
 
 export const DEFAULT_AGENTS_LABELS: AgentsLabels = {
   agentsTab: 'Agents',
-  agentsFlow: 'Flow',
   agentsSwitchAria: 'How agents work together',
   agentsAutoFlow: 'Auto Flow',
   agentsManual: 'Manual',
   agentsAutoHint: 'BuilderForce coordinates and picks who makes the changes and who reviews them.',
   agentsManualHint: 'You pick who makes the changes and who reviews them.',
-  agentsCoordinator: 'Coordinator',
-  agentsOrAgent: 'Or an installed agent coordinates',
   agentsBuilderForce: 'BuilderForce',
-  agentsUsesOwnModel: "Uses {name}'s own model",
-  agentsRolesAuto: 'Roles · picked by the coordinator',
-  agentsRolesManual: 'Roles',
+  agentsLeads: 'Leads',
+  agentsHelps: 'Helps',
   agentsExecutes: 'Executes',
   agentsReviews: 'Reviews',
-  agentsReviewClone: 'Independent BuilderForce review',  agentsRolesChatNote: 'Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.',
-  agentsOwnSubscription: 'its own subscription',
+  agentsLeadsAria: '{name} leads',
+  agentsHelpsAria: '{name} helps',
+  agentsExecutesAria: '{name} executes',
+  agentsReviewsAria: '{name} reviews',
+  agentsPlans: 'Plans and hands out the work',
+  agentsAnswers: 'Answers the chat',
+  agentsWholeTurn: 'Does the whole turn',
+  agentsWholeTurnOwn: 'Does the whole turn on its own subscription',
+  agentsRoleOn: '{role}, {source}',
+  agentsOwnSubscription: 'own subscription',
+  agentsAppTeam: 'your app team',
   agentsNoModel: 'no model',
-  agentsExecutesChanges: 'Executes changes',
-  agentsReviewsChanges: 'Reviews changes',
-  agentsRoleModel: 'Model for {role}',
-  agentsPoolDefault: 'Routed pool',
-  agentsInstalled: 'Installed agents · may take part',
-  agentsMayTakePart: '{name} may take part',
+  agentsModel: 'Model',
+  agentsExecutesWith: 'Executes with',
+  agentsReviewsWith: 'Reviews with',
   agentsReady: 'Ready',
   agentsUnavailable: 'Not installed',
-  agentsNoAgents: 'No installed agents found',
+  agentsNotInstalledCount: '{count} not installed',
+  agentsRunsAlone: '{name} runs this chat by itself. Choose BuilderForce to share the work between agents.',
   agentsManage: 'Manage local agents…',
   agentsRefresh: 'Re-detect agents',
   agentsNotSignedIn: 'Not signed in. Builderforce Free and PRO need an account.',

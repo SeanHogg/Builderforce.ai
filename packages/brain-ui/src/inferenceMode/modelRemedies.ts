@@ -10,8 +10,8 @@
  *     applies the mode FIRST, then re-sends the refused turn when the host can (`retry`),
  *     so the person's request is answered rather than left for them to type again.
  *   - "Download a local model" — the host's download place when it has one (the editor's
- *     model picker, Rovr's settings), else this composer's `/` menu on its Model tab.
- *   - "Pick a model" — this composer's `/` menu on its Model tab (Run models + the picker).
+ *     model picker, Rovr's settings), else this composer's `/` menu on its Agents tab.
+ *   - "Pick a model" — this composer's `/` menu on its Agents tab, at BuilderForce's model list.
  *
  * Every remedy dismisses the banner: the menu or the new mode is now the answer to it.
  * The menu opened is the one beside the banner (`composerId`), never every composer on
@@ -26,13 +26,13 @@ import { requestComposerMenu } from '../promptOptions/composerMenuRequest';
 export interface ModelRemedyPorts {
   /** The mode in force, or undefined while the host has not read it yet. */
   mode: InferenceMode | undefined;
-  /** Apply a mode — the same handler the `/` menu's Run models control calls. */
+  /** Apply a mode — the same handler a model pick in the `/` menu calls. */
   setMode: (mode: InferenceMode) => void | Promise<void>;
   /** The composer beside the banner — its `/` menu is the one the remedies open. */
   composerId: string;
   /** Clear the banner (the run's error). */
   onDismiss: () => void;
-  /** Where this host downloads an on-device model; omitted ⇒ the composer's Model tab. */
+  /** Where this host downloads an on-device model; omitted ⇒ the model list in the composer's Agents tab. */
   downloadLocalModel?: () => void;
   /** Re-send the turn the verdict refused, once the mode has moved. Omitted ⇒ not re-sent. */
   retry?: () => void;
@@ -47,7 +47,7 @@ export type ModelRemedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onD
 
 export function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLocalModel, retry, downloadModel }: ModelRemedyPorts): ModelRemedies {
   // The Agents tab, on its coordinator: that is where the model list (and the on-device models) now live.
-  const openModelTab = () => requestComposerMenu(composerId, 'agents', 'coordinator');
+  const openAgentsTab = () => requestComposerMenu(composerId, 'agents', 'coordinator');
   return {
     ...(mode === 'local-only'
       ? {
@@ -70,7 +70,7 @@ export function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLo
         }
       : {}),
     onDownloadLocalModel: () => {
-      (downloadLocalModel ?? openModelTab)();
+      (downloadLocalModel ?? openAgentsTab)();
       onDismiss();
     },
     // `failover` opens the Agents tab focused on the failover control (the `failover_off` remedy); otherwise on the coordinator.

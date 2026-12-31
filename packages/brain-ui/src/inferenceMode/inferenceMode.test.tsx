@@ -62,7 +62,7 @@ describe('the `/` menu and the inference mode', () => {
       />,
     );
     act(() => { (el.querySelector('.bf-pmenu__trigger') as HTMLButtonElement).click(); });
-    expect(el.querySelector('[aria-label="Run models"]')).toBeNull();
+    expect(el.textContent).not.toContain(DEFAULT_INFERENCE_MODE_LABELS.inferenceModeLocalOnly);
     expect(el.querySelector('[role="tablist"]')?.textContent).not.toContain('Model');
     expect(el.querySelector('[role="tablist"]')?.textContent).toContain('Agents');
     unmount();
@@ -85,7 +85,7 @@ describe('<PromptOptionsMenu openOn>', () => {
     const { el, rerender, unmount } = mount(<PromptOptionsMenu {...props} openOn={{ tab: 'agents', token: 1 }} />);
     rerender(<PromptOptionsMenu {...props} openOn={{ tab: 'agents', token: 2, section: 'coordinator' }} />);
     expect(el.querySelector('#bf-pmenu-tab-agents')?.getAttribute('aria-selected')).toBe('true');
-    expect(el.textContent).toContain('Just answer');
+    expect(el.querySelector('[role="radio"][title="Just answer"]')?.textContent).toBe('Chat');
     unmount();
   });
 });
@@ -348,6 +348,7 @@ describe('a model pick moves the mode with it', () => {
       />,
     );
     act(() => { (el.querySelector('.bf-pmenu__trigger') as HTMLButtonElement).click(); });
+    act(() => { (el.querySelector('.bf-agents__lineBtn') as HTMLButtonElement).click(); });
     const rows = Array.from(el.querySelectorAll('button')).filter((b) => b.getAttribute('role') === 'option');
     const item = rows.find((b) => name.test(b.textContent ?? '')) as HTMLButtonElement | undefined;
     if (item) act(() => { item.click(); });

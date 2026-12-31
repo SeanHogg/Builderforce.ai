@@ -14,20 +14,20 @@ En el chat de VS Code, abre las opciones y elige la pestaña **Agentes**. Tres c
   "frame": "La pestaña Agentes en las opciones del chat de VS Code",
   "ratio": 1.62,
   "regions": [
-    { "label": "Modo", "note": "Chat o Trabajo", "x": 4, "y": 8, "w": 28, "h": 24, "hue": "idea" },
-    { "label": "Modelo del coordinador", "note": "El modelo que decide quién hace qué", "x": 35, "y": 8, "w": 61, "h": 24, "hue": "idea" },
-    { "label": "Flujo automático", "note": "Activado por defecto. Elige un constructor y un revisor distinto para cada tarea", "x": 4, "y": 36, "w": 92, "h": 20, "hue": "make" },
-    { "label": "Constructor", "note": "Solo se fija en Manual", "x": 4, "y": 60, "w": 44, "h": 20, "hue": "make" },
-    { "label": "Revisor", "note": "Solo se fija en Manual", "x": 52, "y": 60, "w": 44, "h": 20, "hue": "prove" },
-    { "label": "Agentes instalados en tu máquina", "note": "Claude Code, Codex, Kimi, Gemini CLI y el runtime de BuilderForce, en un solo lugar", "x": 4, "y": 84, "w": 92, "h": 12, "hue": "accent" }
+    { "label": "Modo", "note": "Chat o Trabajo", "x": 4, "y": 4, "w": 92, "h": 14, "hue": "idea" },
+    { "label": "Flujo automático", "note": "Activado por defecto. Elige un constructor y un revisor distinto para cada tarea", "x": 4, "y": 21, "w": 92, "h": 16, "hue": "make" },
+    { "label": "Una fila por agente", "note": "BuilderForce, Claude Code, Codex, Kimi y los demás: quién dirige el chat y quién ayuda", "x": 4, "y": 40, "w": 92, "h": 18, "hue": "accent" },
+    { "label": "Modelo", "note": "Se abre bajo BuilderForce, el agente cuyo modelo eliges", "x": 4, "y": 61, "w": 92, "h": 14, "hue": "idea" },
+    { "label": "Ejecuta", "note": "El constructor, elegido en Manual", "x": 4, "y": 78, "w": 44, "h": 18, "hue": "make" },
+    { "label": "Revisa", "note": "El revisor, elegido en Manual", "x": 52, "y": 78, "w": 44, "h": 18, "hue": "prove" }
   ],
-  "caption": "El modo, el modelo del coordinador y cada agente instalado están en una sola pestaña, así que ya no hay que buscarlos entre los ajustes."
+  "caption": "El modo, cada agente instalado y el modelo de BuilderForce están en una sola pestaña, así que ya no hay que buscarlos entre los ajustes."
 }
 ```
 
 - **Modo** es Chat o Trabajo.
-- **El modelo del coordinador** es el modelo que decide quién hace qué.
-- **Los agentes instalados en tu máquina** (Claude Code, Codex, Kimi, Gemini CLI y el runtime de BuilderForce) aparecen en un solo lugar.
+- **La lista de agentes** tiene una fila para BuilderForce y otra para cada agente instalado en tu máquina (Claude Code, Codex, Kimi, Gemini CLI y el runtime de BuilderForce). **Dirige** es quién responde en el chat. **Ayuda** es a quién puede pasar trabajo BuilderForce.
+- **El modelo** se abre bajo BuilderForce. Los demás agentes funcionan con su propia suscripción.
 
 ## El flujo automático elige al revisor
 
@@ -90,7 +90,7 @@ Los diagramas y gráficos ayudan en el otro extremo. Un diagrama Mermaid de un f
 
 ## Qué puedes hacer hoy
 
-- **Abrir una pestaña Agentes** y ver juntos tu modo, el modelo del coordinador y cada agente instalado.
+- **Abrir una pestaña Agentes** y ver juntos tu modo, cada agente instalado y el modelo de BuilderForce.
 - **Dejar activado el flujo automático** y tener un revisor que nunca es el modelo que escribió el cambio.
 - **Cambiar a Manual** y fijar tú el constructor y el revisor.
 - **Usarlo con cualquier cuenta:** fijar modelos de Builderforce con el plan de pago, usar el grupo gratuito, o cerrar sesión y traer tu propio inicio de sesión, modelo local o agente instalado.

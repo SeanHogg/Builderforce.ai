@@ -49,7 +49,7 @@ describe('useCanvasBrainConversation', () => {
     expect((seen[0]!.ratingFailureLabel as (reason: string) => string)('boom')).toBe('t:ratingSaveFailed');
   });
 
-  it('regression: returns the failover control the Model tab mounts (PRD 51 D3), bound to the preference and its saver', () => {
+  it('regression: returns the failover control the Agents tab mounts (PRD 51 D3), bound to the preference and its saver', () => {
     const { result } = renderHook(() => useCanvasBrainConversation(deps));
     expect(result.current.failoverControl.settings).toBe(deps.failover);
     expect(result.current.failoverControl.onChange).toBe(setFailover);

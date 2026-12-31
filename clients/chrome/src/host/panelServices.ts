@@ -58,7 +58,7 @@ export interface PanelServices {
    */
   brainConfig: BrainConfig;
   session: Session;
-  /** The mode-derived platform policy — the `/` menu's Run models control reads and sets it. */
+  /** The mode-derived platform policy — a model pick in the `/` menu and the first-run question set it. */
   policy: RovrPlatformPolicy;
   api: ApiClient;
   /** The same authenticated call answering the raw `Response` — the `fetch` a shared client

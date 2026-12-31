@@ -13,7 +13,8 @@ Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([
   **BuilderForce: Choose Inference Mode**.
 - **Use the agents you already have** — BuilderForce, Claude Code, Codex, Kimi and Gemini work in
   the same chat. **Auto Flow** picks which one makes the change and which one reviews it; you can
-  also choose them yourself.
+  also choose them yourself. The **Agents** tab of the `/` menu lists each agent once, with who
+  leads the chat and who helps.
 - **Knowledge graph** — **Review with BuilderForce** turns a folder into a graph of what its code
   does. You can export it as a knowledge pack or upload it.
 - **Run the app beside the chat** — `/launch` starts the workspace app in the in-browser runtime.

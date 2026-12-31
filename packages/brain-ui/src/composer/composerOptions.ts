@@ -13,7 +13,7 @@ import type {
   PromptOptionsMemory,
   PromptOptionsMode,
   PromptOptionsSession,
-} from '../promptOptions/ModePane';
+} from '../promptOptions/modeTypes';
 import type { PromptOptionsModel } from '../promptOptions/ModelPane';
 import type { PromptOptionsInferenceMode } from '../inferenceMode/types';
 import type { PromptOptionsAgents, PromptOptionsCommands, PromptOptionsMenuProps, PromptOptionsOpenRequest } from '../promptOptions/PromptOptionsMenu';
@@ -35,7 +35,7 @@ export interface ComposerOptions {
   /** Where models run (Hybrid · Local only · Specific). `needsChoice` holds the next turn
    *  behind the first-run question. */
   inferenceMode?: PromptOptionsInferenceMode;
-  /** The Agents tab's account state, installed agents, Agent Flow policy and coordinator. The web wires `signedIn` only. */
+  /** What the Agents tab lists: the account state, the agents (installed, or the canvas's app team), the Agent Flow policy and who leads. */
   agents?: PromptOptionsAgents;
   /** Open the `/` menu on a tab (a remedy sending the person to the Agents tab). */
   openMenu?: PromptOptionsOpenRequest;

@@ -34,12 +34,12 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     // A surface that omits `signedIn` is signed out: the Agents tab never offers it the pool.
     autoMode, onAutoModeChange, commands, signedIn = false,
   } = p;
-  // Where models run (Hybrid · Local only · Specific) rides the Model tab, so it is offered
+  // Where models run (Hybrid · Local only · Specific) rides the Agents tab, so it is offered
   // wherever a model is: the surfaces that run Brain turns. Signed in and never asked,
   // the composer asks once before the next turn (`needsChoice`).
   const inference = useWebInferenceMode();
   // "Download a local model" / "Pick a model" (the error banner beside THIS composer)
-  // asks this menu — and only this one — to open on its Model tab.
+  // asks this menu — and only this one — to open on its Agents tab.
   const openMenu = useComposerMenuRequest(composerId);
   const offersModel = !!(onModelSelectionChange && modelOptions && modelSelection);
   // The Agents tab's roster, Agent Flow policy and tier: the web's bindings of the shared Agent Flow ports.
@@ -73,7 +73,8 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     ...(offersModel
       ? {
           inferenceMode: { value: inference.value, onChange: inference.onChange, needsChoice: inference.needsChoice },
-          // The Agents tab: who is signed in decides what the coordinator can run on. The web has no installed agents.
+          // The Agents tab: who is signed in decides what BuilderForce can run on. No `coordinator`: the web has no installed
+          // agent that could lead, and the canvas app team arrives through `webAgents`.
           agents: { signedIn, ...(signedIn ? { ...webAgents } : { onSignIn: goToSignIn }) },
           ...(openMenu ? { openMenu } : {}),
         }

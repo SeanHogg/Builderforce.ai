@@ -1,7 +1,7 @@
 /**
  * The on-device model list's copy (brain-ui's shared `LocalModelList`) from Rovr's
  * catalogs, through brain-ui's ONE key table (`localModelLabelsFrom`) — used by Settings →
- * Model and by the composer's `/` Model tab (`composerLabels.ts`).
+ * Model and by the composer's `/` Agents tab (`composerLabels.ts`).
  */
 import { localModelLabelsFrom, type LocalModelLabels } from '@seanhogg/builderforce-brain-ui';
 import { t, type MessageKey } from '../../i18n/t';

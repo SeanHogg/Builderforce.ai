@@ -145,16 +145,15 @@ export type {
   PromptOptionsCommands,
   PromptOptionsAgents,
 } from './promptOptions/PromptOptionsMenu';
-// The Agents tab's pure pieces: the account-state hook and the sentences the Flow chip and plan say.
+// The Agents tab's account-state hook.
 export { useViewerTier } from './promptOptions/useViewerTier';
-export { flowChipLabel, flowAgentName, flowRoleModelText } from './promptOptions/agentFlowView';
 // The Actions tab's pane, also how a host renders a typed `/help` answer (incl. "no such command").
 export { ActionsPane, type ActionsPaneProps } from './promptOptions/ActionsPane';
 export { DEFAULT_PROMPT_OPTIONS_LABELS, promptOptionsLabels } from './promptOptions/types';
 export { DEFAULT_AGENTS_LABELS, type AgentsLabels } from './promptOptions/agentsLabels';
 // The on-device model list (PRD 34): the page engines' catalog rows a person downloads,
 // runs and removes — presentational row + list, the hook over a host's local model store,
-// and their copy. The `/` menu's Model tab renders them; Rovr's side panel reuses them.
+// and their copy. The `/` menu's Agents tab renders them; Rovr's side panel reuses them.
 export { LocalModelRow } from './localModels/LocalModelRow';
 export type { LocalModelRowProps } from './localModels/LocalModelRow';
 export { LocalModelList } from './localModels/LocalModelList';
@@ -168,7 +167,7 @@ export {
   LOCAL_UNSUPPORTED_LABEL,
   localModelLabelsFrom,
 } from './localModels/labels';
-// Where models run — Hybrid · Local only · Specific — the Model tab's control and the
+// Where models run — Hybrid · Local only · Specific — moved by a pick in the Agents tab's model list, and the
 // first-run question every host's composer asks through `ComposerOptions.inferenceMode`.
 export type { PromptOptionsInferenceMode } from './inferenceMode/types';
 export type { ComposerMenuSection, PromptOptionsOpenRequest, PromptOptionsTab } from './promptOptions/PromptOptionsMenu';
@@ -480,7 +479,7 @@ export type { FullBrainComposerLabels } from './composer/brainComposerLabels';
 // pending entitlement and the pin → choice rule, once for every host.
 export { composerModel, composerCatalogLoaded, withLocalModels, modelSelectionFrom } from './composer/composerModel';
 export type { ComposerModelCatalog, ComposerModelInput } from './composer/composerModel';
-// PRD 51 D3: the ONE failover control (auto-select switch + ordered list), mounted by the `/` menu's Model tab on every surface.
+// PRD 51 D3: the ONE failover control (auto-select switch + ordered list), mounted by the `/` menu's Agents tab on every surface.
 export { FailoverControl, DEFAULT_FAILOVER_LABELS } from './promptOptions/FailoverControl';
 export type { FailoverLabels, FailoverCandidate, FailoverControlProps, PromptOptionsFailover } from './promptOptions/FailoverControl';
 

@@ -256,13 +256,11 @@ export const brainChatLabels = webviewLabels({
   // `Change model` QuickPick and travels as `init.modelLabels`
   // (see `modelChoiceLabels.ts`), so the two pickers cannot word the same row
   // differently.
-  "app.model": "Model",
   "app.modelInUse": "Model in use",
   "app.searchModels": "Search models…",
   "app.filterModels": "Filter models",
   "app.noModels": "No matching models",
   "app.all": "All",
-  "app.modelLocked": "Model choice needs a paid plan or a connected provider account.",
   "app.accountSettings": "Account settings",
   "app.status": "Status",
   "app.statusLoading": "Loading account…",

@@ -1,15 +1,15 @@
-/** What a person sees of a model no local engine loads: the error sentence, the locked row and the role select. */
+/** What a person sees of a model no local engine loads: the error sentence, the locked row and the model list. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ReactElement } from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chatErrorAction, planAgentFlow, type AgentFlowPolicy, type ModelItem } from '@seanhogg/builderforce-brain-embedded';
+import { chatErrorAction, type ModelItem } from '@seanhogg/builderforce-brain-embedded';
 import { ChatErrorBanner, DEFAULT_CHAT_ERROR_LABELS } from './ChatErrorBanner';
 import { DEFAULT_LOCAL_MODEL_LABELS } from './localModels/labels';
+import { ModelChoiceList } from './promptOptions/ModelChoiceList';
 import { ModelOption } from './promptOptions/ModelGroupList';
-import { RolesSection } from './promptOptions/RolesSection';
 import { DEFAULT_PROMPT_OPTIONS_LABELS } from './promptOptions/types';
 import { ErrorRow } from './timeline/StepRows';
 import { timelineLabelsFrom } from './timelineCatalog';
@@ -74,15 +74,16 @@ describe('the locked row', () => {
   });
 });
 
-it("regression: a role's model select shows why a model cannot be picked", () => {
-  const policy: AgentFlowPolicy = { mode: 'manual', disabled: [], executor: 'builderforce', reviewer: 'builderforce' };
+it("regression: a role's model list shows why a model cannot be picked", () => {
+  const onPick = vi.fn();
   const el = mount(
-    <RolesSection labels={DEFAULT_PROMPT_OPTIONS_LABELS} policy={policy} plan={planAgentFlow([], policy, 'paid')} installed={[]} items={[LOCKED, OPEN]}
-      identity={{ product: 'pro', canChoose: true }} tier="paid" commit={() => {}} />,
+    <ModelChoiceList labels={DEFAULT_PROMPT_OPTIONS_LABELS} items={[LOCKED, OPEN]} identity={{ product: 'pro', canChoose: true }} tier="paid" activeKey="" onPick={onPick} />,
   );
-  const option = (key: string) => el.querySelector<HTMLOptionElement>(`option[value="${key}"]`)!;
-  expect(option(LOCKED.key).textContent).toBe(`Old bot · ${REASON}`);
-  expect(option(LOCKED.key).disabled).toBe(true);
-  expect(option(OPEN.key).textContent).toBe('Bot');
-  expect(option(OPEN.key).disabled).toBe(false);
+  const option = (name: string) => [...el.querySelectorAll<HTMLButtonElement>('[role="option"]')].find((node) => node.textContent?.includes(name))!;
+  expect(option('Old bot').textContent).toContain(REASON);
+  expect(option('Old bot').getAttribute('aria-disabled')).toBe('true');
+  act(() => option('Old bot').click());
+  expect(onPick).not.toHaveBeenCalled();
+  act(() => option('tenant_model:bot').click());
+  expect(onPick).toHaveBeenCalledWith(OPEN);
 });

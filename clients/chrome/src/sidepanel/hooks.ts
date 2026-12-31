@@ -125,7 +125,7 @@ export function useSetting<T>(read: (settings: RovrSettings) => Promise<T>, init
 }
 
 /** The model pinned for every turn (`local/<runtime>/<model>` or a gateway id), or null for automatic
- *  routing — the ONE pin Settings → Model, the `/` Model tab and Kimi connect all set.
+ *  routing — the ONE pin Settings → Model, the `/` Agents tab and Kimi connect all set.
  *
  *  `choose` sets the pin and nothing else: the `/` menu's own pick (brain-ui `ModelPane` moves
  *  the mode itself) and a pin the panel clears on its own (a removed model). `pick` is a

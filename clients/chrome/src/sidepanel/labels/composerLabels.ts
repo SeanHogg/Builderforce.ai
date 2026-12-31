@@ -1,6 +1,6 @@
 /**
  * The shared composer's copy (`BrainComposer` — the prompt box, its `+` menu, the `/`
- * Work panel's Mode / Effort / Model / Status tabs, the @-mention and #-ticket pickers),
+ * Work panel's Agents, Effort and Status tabs, the @-mention and #-ticket pickers),
  * from Rovr's own catalogs (`chrome.i18n`) through brain-ui's ONE key table
  * (`brainComposerLabelsFrom`), which also holds the English. This file only says which
  * Rovr message each canonical key reads; parameterised copy gets Chrome's `$1` with the
@@ -97,18 +97,32 @@ const OPTIONS_KEY: Readonly<Record<string, MessageKey>> = {
   thinking: 'optThinking',
   on: 'cmpOn',
   off: 'cmpOff',
-  model: 'modelHeading',
   modelInUse: 'optModelInUse',
   searchModels: 'optSearchModels',
   filterModels: 'optFilterModels',
   chooseModel: 'optChooseModel',
   noModels: 'optNoModels',
   all: 'optAll',
-  modelLocked: 'optModelLocked',
   accountSettings: 'optAccountSettings',
   status: 'optStatus',
-  // Where models run — the Model tab's control and the first-run question.
-  inferenceMode: 'optInferenceMode',
+  // The agent list. Rovr has no installed agents, so the copy about them keeps brain-ui's English; so do the brand names.
+  agentsTab: 'ctAgents',
+  agentsModel: 'modelHeading',
+  agentsSignIn: 'signIn',
+  agentsGroupAccounts: 'connHeading',
+  agentsAnswers: 'optAgentsAnswers',
+  agentsWholeTurn: 'optAgentsWholeTurn',
+  agentsRoleOn: 'optAgentsRoleOn',
+  agentsNoModel: 'optAgentsNoModel',
+  agentsNotSignedIn: 'optAgentsNotSignedIn',
+  agentsNeedsAccount: 'optAgentsNeedsAccount',
+  agentsGroupDevice: 'optAgentsGroupDevice',
+  agentsGroupLogins: 'optAgentsGroupLogins',
+  agentsGroupWorkspace: 'optAgentsGroupWorkspace',
+  agentsPinPool: 'optAgentsPinPool',
+  agentsFreeHint: 'optAgentsFreeHint',
+  agentsSignedOutHint: 'optAgentsSignedOutHint',
+  // Where models run — the first-run question.
   inferenceModeHybrid: 'optInferenceModeHybrid',
   inferenceModeHybridHint: 'optInferenceModeHybridHint',
   inferenceModeLocalOnly: 'optInferenceModeLocalOnly',

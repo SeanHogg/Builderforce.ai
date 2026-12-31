@@ -43,6 +43,12 @@ function renderComposer(props: Partial<React.ComponentProps<typeof ChatInput>> =
 /** The `/` control — the only place the composer offers model choice. */
 const trigger = () => screen.getByRole('button', { name: /chatInput\.options/ });
 
+/** Opens the menu, then the model list under BuilderForce's row. */
+const openModelList = () => {
+  fireEvent.click(trigger());
+  fireEvent.click(screen.getByRole('button', { name: /chatInput\.agentsModel/, expanded: false }));
+};
+
 describe('ChatInput `/` options menu', () => {
   it('keeps the diagnostic report available from Actions in a read-only chat', async () => {
     const getDiagnostics = vi.fn(() => 'chat diagnostics');
@@ -102,7 +108,7 @@ describe('ChatInput `/` options menu', () => {
   it('switches the model from the panel', () => {
     const { onModelSelectionChange } = renderComposer();
 
-    fireEvent.click(trigger());
+    openModelList();
     const list = screen.getByRole('listbox');
     fireEvent.change(screen.getByRole('textbox', { name: /searchModels/ }), { target: { value: 'k2.5' } });
     fireEvent.click(within(list).getByText('direct/kimi-code/kimi-k2.5'));
@@ -115,7 +121,7 @@ describe('ChatInput `/` options menu', () => {
   it('filters by funding category', () => {
     renderComposer();
 
-    fireEvent.click(trigger());
+    openModelList();
     fireEvent.click(screen.getByRole('button', { name: /categoryByo/ }));
     const list = screen.getByRole('listbox');
     expect(within(list).getByText('direct/kimi-code/kimi-k2.5')).toBeTruthy();
@@ -125,13 +131,23 @@ describe('ChatInput `/` options menu', () => {
   it('says why instead of offering a dead list when the tenant may not pin a model', () => {
     renderComposer({ modelIdentity: { product: 'free', canChoose: false } });
 
-    fireEvent.click(trigger());
+    openModelList();
     // The Agents tab shows a viewer who may not pin the short list and says why the pool is locked: a
     // disabled row, no search box and no funding filters (a dead, searchable list is never offered).
     expect(screen.queryByRole('textbox', { name: /searchModels/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /categoryByo/ })).toBeNull();
     const locked = screen.getAllByRole('option').filter((row) => row.getAttribute('aria-disabled') === 'true');
     expect(locked.length).toBeGreaterThan(0);
+  });
+
+  it('regression: with no session (the Brain panel) the list is BuilderForce alone: no Flow switch, no column and no empty agent section', () => {
+    renderComposer();
+
+    fireEvent.click(trigger());
+    expect(screen.getByText('chatInput.agentsBuilderForce')).toBeTruthy();
+    expect(screen.queryByText('chatInput.agentsManual')).toBeNull();
+    expect(screen.queryByText('chatInput.agentsLeads')).toBeNull();
+    expect(screen.queryByText('chatInput.agentsHelps')).toBeNull();
   });
 
   it('still carries run shaping — effort and thinking — alongside the model', () => {

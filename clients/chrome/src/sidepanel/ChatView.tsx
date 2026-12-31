@@ -105,7 +105,7 @@ export function ChatView({ chats, chatId, onNewChat, onChatsChanged, onOpenSetti
     onDraftSeedTaken?.();
   }, [draftSeed, draftSeedSend, onDraftSeedTaken, draftStore]);
   const chat = chats.find((c) => c.id === chatId);
-  const chatOptions = useRovrChatOptions(chat, onChatsChanged);
+  const chatOptions = useRovrChatOptions(chat, onChatsChanged, onOpenSettings);
   // The transcript's copy — and the pending question's, from the same `brain.timeline` catalog.
   const [labels, askLabels] = useMemo(() => {
     // A failed turn reads the same in the error row and in the banner below (`labels.chatError`).
@@ -295,7 +295,7 @@ export function ChatView({ chats, chatId, onNewChat, onChatsChanged, onOpenSetti
               onSignIn={onOpenSettings}
               // Nothing can take the turn for a reason sign-in won't fix: brain-ui's ONE
               // remedies — Hybrid (only on Local only), Settings (where on-device models are
-              // downloaded), and this composer's Model tab for "Pick a model".
+              // downloaded), and this composer's Agents tab for "Pick a model".
               {...modelRemedies({
                 mode: inferenceMode.loaded ? inferenceMode.mode : undefined,
                 setMode: (mode) => services.policy.setInferenceMode(mode),

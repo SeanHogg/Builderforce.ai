@@ -1,3 +1,17 @@
+## 2026-12-30  ✅ RESOLVED One agent list in the composer menu, on every surface (AE-G122)
+
+The `/` menu's Agents tab named the same installed agents under Coordinator, Roles and Installed agents. It now has one row per agent: who leads, who helps in Auto Flow, or who executes and reviews in Manual. The model list opens under BuilderForce, and agents that are not installed fold into one line. VS Code, the desktop app, the web Brain panel, Canvas and Studio, guests and the Chrome side panel all use the same brain-ui component. Design: `.builderforce/design/agents-auto-flow.html`.
+
+Defects fixed with it:
+
+- An installed agent that leads the chat no longer appears beside an executor and a reviewer that never run.
+- The BuilderForce runtime has no Helps switch, because the planner never hands it work.
+- The web Brain panel no longer shows an Auto Flow | Manual switch, because only canvas turns run the flow.
+- The Chrome side panel has the grouped list in place of the old flat model list.
+- In Manual, a model picked for BuilderForce while it stands in for an agent that is not ready is kept.
+
+Shipped in VS Code extension 2026.11.359 and Chrome extension 2026.10.42. Installed agents cannot be run from the web until AVR-18 is built.
+
 ## 2026-12-31  Going offline no longer blanks the app or loses a new board
 
 The first post-deploy QA run on the fixed site, [52865838100](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52865838100), had 10 failures, down from 18. The next one, [52887245863](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52887245863), has 67 passes and 7 failures. All seven need a QA workspace where the account is a Developer or higher (`REL-G034`).

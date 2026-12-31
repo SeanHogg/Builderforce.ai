@@ -1,6 +1,6 @@
 /**
  * The page engines' downloadable catalog as a list — presentational over the
- * {@link useLocalModels} state a container hands it (the `/` menu's Model tab, Rovr's
+ * {@link useLocalModels} state a container hands it (the `/` menu's Agents tab, Rovr's
  * side panel). Selecting a ready row reports its `local/<runtime>/<model>` ref; the
  * container routes it through the SAME selection path a cloud model takes.
  *

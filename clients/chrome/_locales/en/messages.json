@@ -987,10 +987,6 @@
     "message": "All",
     "description": "Filter: all"
   },
-  "optModelLocked": {
-    "message": "Model choice needs a paid plan or a connected provider account.",
-    "description": "Why models cannot be chosen"
-  },
   "optAccountSettings": {
     "message": "Account settings",
     "description": "Link to account settings"
@@ -998,10 +994,6 @@
   "optStatus": {
     "message": "Status",
     "description": "Tab: account / usage / BuilderForce Models"
-  },
-  "optInferenceMode": {
-    "message": "Run models",
-    "description": "Section: where models run"
   },
   "optInferenceModeHybrid": {
     "message": "Hybrid",
@@ -1038,6 +1030,54 @@
   "optInferenceModeAskBody": {
     "message": "You can change this any time by choosing a model in the / menu, under Agents.",
     "description": "First-run question: it can be changed later"
+  },
+  "optAgentsAnswers": {
+    "message": "Answers the chat",
+    "description": "Agent list, Chat mode: what BuilderForce does"
+  },
+  "optAgentsWholeTurn": {
+    "message": "Does the whole turn",
+    "description": "Agent list, Work mode: BuilderForce makes the changes and reviews them"
+  },
+  "optAgentsRoleOn": {
+    "message": "{role}, {source}",
+    "description": "Agent list: what an agent does, and what it runs on"
+  },
+  "optAgentsNoModel": {
+    "message": "no model",
+    "description": "Agent list: there is no model to run on"
+  },
+  "optAgentsNotSignedIn": {
+    "message": "Not signed in. Builderforce Free and PRO need an account.",
+    "description": "Banner over the agent list, signed out"
+  },
+  "optAgentsNeedsAccount": {
+    "message": "Needs an account",
+    "description": "Why memory cannot be used signed out"
+  },
+  "optAgentsGroupDevice": {
+    "message": "This device",
+    "description": "Model list group: models that run here"
+  },
+  "optAgentsGroupLogins": {
+    "message": "Your own logins",
+    "description": "Model list group: models of the person's own provider logins"
+  },
+  "optAgentsGroupWorkspace": {
+    "message": "Workspace models",
+    "description": "Model list group: models set up in the workspace"
+  },
+  "optAgentsPinPool": {
+    "message": "Pin a pool model",
+    "description": "Locked model list row on the free plan"
+  },
+  "optAgentsFreeHint": {
+    "message": "Builderforce Free picks a pool model each turn and fails over inside the pool. You cannot pin a pool model. Connecting a provider account lets you pin its models.",
+    "description": "Why the free plan's model list is short"
+  },
+  "optAgentsSignedOutHint": {
+    "message": "Signed out, BuilderForce runs on your own logins and models on this device.",
+    "description": "Over the model list, signed out"
   },
   "noLocalModel": {
     "message": "No model on this device can answer. Switch to Hybrid, or download a local model.",
@@ -2055,9 +2095,5 @@
   "translationGetTranslator": {
     "message": "Download",
     "description": "Chat: action beside the hint that opens the model picker's Download"
-  },
-  "modelStudioIncompleteSplit": {
-    "message": "All rows landed in one split. Add examples from more independent groups and rebuild to get both training and evaluation data.",
-    "description": "Model Studio dataset split warning"
   }
 }

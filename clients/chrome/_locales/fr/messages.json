@@ -861,10 +861,6 @@
     "message": "Tous",
     "description": "Filter: all"
   },
-  "optModelLocked": {
-    "message": "Le choix du modèle nécessite un forfait payant ou un compte fournisseur connecté.",
-    "description": "Why models cannot be chosen"
-  },
   "optAccountSettings": {
     "message": "Paramètres du compte",
     "description": "Link to account settings"
@@ -872,10 +868,6 @@
   "optStatus": {
     "message": "État",
     "description": "Onglet : compte / consommation / BuilderForce Models"
-  },
-  "optInferenceMode": {
-    "message": "Exécution des modèles",
-    "description": "Section: where models run"
   },
   "optInferenceModeHybrid": {
     "message": "Hybride",
@@ -912,6 +904,54 @@
   "optInferenceModeAskBody": {
     "message": "Vous pouvez le modifier à tout moment en choisissant un modèle dans le menu /, sous Agents.",
     "description": "First-run question: it can be changed later"
+  },
+  "optAgentsAnswers": {
+    "message": "Répond dans le chat",
+    "description": "Agent list, Chat mode: what BuilderForce does"
+  },
+  "optAgentsWholeTurn": {
+    "message": "Fait tout le tour",
+    "description": "Agent list, Work mode: BuilderForce makes the changes and reviews them"
+  },
+  "optAgentsRoleOn": {
+    "message": "{role}, {source}",
+    "description": "Agent list: what an agent does, and what it runs on"
+  },
+  "optAgentsNoModel": {
+    "message": "aucun modèle",
+    "description": "Agent list: there is no model to run on"
+  },
+  "optAgentsNotSignedIn": {
+    "message": "Non connecté. Builderforce Free et PRO nécessitent un compte.",
+    "description": "Banner over the agent list, signed out"
+  },
+  "optAgentsNeedsAccount": {
+    "message": "Nécessite un compte",
+    "description": "Why memory cannot be used signed out"
+  },
+  "optAgentsGroupDevice": {
+    "message": "Cet appareil",
+    "description": "Model list group: models that run here"
+  },
+  "optAgentsGroupLogins": {
+    "message": "Vos propres connexions",
+    "description": "Model list group: models of the person's own provider logins"
+  },
+  "optAgentsGroupWorkspace": {
+    "message": "Modèles de l'espace de travail",
+    "description": "Model list group: models set up in the workspace"
+  },
+  "optAgentsPinPool": {
+    "message": "Épingler un modèle du pool",
+    "description": "Locked model list row on the free plan"
+  },
+  "optAgentsFreeHint": {
+    "message": "Builderforce Free choisit un modèle du pool à chaque tour et bascule à l'intérieur du pool en cas d'échec. Vous ne pouvez pas épingler un modèle du pool. Connecter un compte fournisseur vous permet d'épingler ses modèles.",
+    "description": "Why the free plan's model list is short"
+  },
+  "optAgentsSignedOutHint": {
+    "message": "Hors connexion, BuilderForce fonctionne avec vos propres connexions et les modèles de cet appareil.",
+    "description": "Over the model list, signed out"
   },
   "noLocalModel": {
     "message": "Aucun modèle de cet appareil ne peut répondre. Passez en mode Hybride ou téléchargez un modèle local.",
@@ -1927,9 +1967,5 @@
   "translationGetTranslator": {
     "message": "Télécharger",
     "description": "Chat: action beside the hint that opens the model picker's Download"
-  },
-  "modelStudioIncompleteSplit": {
-    "message": "Toutes les lignes sont dans le même sous-ensemble. Ajoutez des exemples provenant d’autres groupes indépendants et recréez le jeu de données pour obtenir des données d’entraînement et d’évaluation.",
-    "description": "Model Studio dataset split warning"
   }
 }

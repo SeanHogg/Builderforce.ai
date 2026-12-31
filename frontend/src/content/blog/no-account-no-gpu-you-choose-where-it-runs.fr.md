@@ -18,12 +18,12 @@ Aucune de ces conditions n’est une raison d’empêcher quelqu’un de réflé
 
 ## Une question, la même sur chaque surface
 
-Ouvrez le menu `/` dans le compositeur, choisissez **Model (Modèle)**, et la première chose que vous voyez est **Exécuter les modèles**. Il propose trois réponses, qui veulent dire la même chose sur builderforce.ai, dans l’extension VS Code et dans le panneau latéral Rovr de Chrome.
+La première fois que vous envoyez un message, BuilderForce peut vous demander comment exécuter les modèles. Pour changer de réponse, choisissez un modèle dans le menu `/`, sous **Agents** : un modèle sur cet appareil signifie Local uniquement, l’entrée Builderforce signifie Hybride, et tout autre modèle signifie Modèle précis. Les trois modes veulent dire la même chose sur builderforce.ai, dans l’extension VS Code et dans le panneau latéral Rovr de Chrome.
 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Menu / · Modèle · Exécuter les modèles",
+  "frame": "Où s’exécutent les modèles",
   "ratio": 1.7,
   "regions": [
     { "label": "Local uniquement", "note": "Uniquement les modèles de cet appareil. Rien n’est envoyé au cloud : ni un prompt, ni une connexion en direct", "x": 3, "y": 8, "w": 94, "h": 22, "hue": "good" },
@@ -135,7 +135,7 @@ Le moment le plus coûteux d’un projet n’est pas la construction. C’est l�
 - **Épingler un modèle quand cela compte.** **Modèle spécifique** exécute exactement ce que vous avez choisi, sans substitution silencieuse.
 - **Repérer les exécutions coûteuses.** Insights signale les exécutions très éloignées de la normale en coût, en durée et en échecs d’outils.
 
-Ouvrez le menu `/`, choisissez **Model (Modèle)**, et décidez comment il doit s’exécuter.
+Ouvrez le menu `/`, allez dans **Agents** et choisissez le modèle à utiliser.
 
 ---
 
