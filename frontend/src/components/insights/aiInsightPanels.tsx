@@ -15,6 +15,7 @@
 import dynamic from 'next/dynamic';
 import type { ComponentType, ReactNode } from 'react';
 import type { Capability } from '@/lib/rbac';
+import { requiredSurface } from '../recoverableSurface';
 import { AiImpactSummary, EngineeringSummary, RecommendationsSummary, LlmUsageSummary } from './AiInsightSummaries';
 
 /**
@@ -40,13 +41,13 @@ import { AiImpactSummary, EngineeringSummary, RecommendationsSummary, LlmUsageSu
  * `check-frontend-architecture.mjs` fails the build if a static import ever
  * re-closes this loop.
  */
-const AiImpactLens = dynamic(() => import('./AiImpactLens').then((module) => module.AiImpactLens), { ssr: false });
-const EngineeringLens = dynamic(() => import('./EngineeringLens').then((module) => module.EngineeringLens), { ssr: false });
-const RecommendationsLens = dynamic(() => import('./RecommendationsLens').then((module) => module.RecommendationsLens), { ssr: false });
-const LlmUsageLens = dynamic(() => import('./LlmUsageLens').then((module) => module.LlmUsageLens), { ssr: false });
-const CostEfficiencyLens = dynamic(() => import('./cost/CostEfficiencyLens').then((module) => module.CostEfficiencyLens), { ssr: false });
+const AiImpactLens = requiredSurface(() => dynamic(() => import('./AiImpactLens').then((module) => module.AiImpactLens), { ssr: false }));
+const EngineeringLens = requiredSurface(() => dynamic(() => import('./EngineeringLens').then((module) => module.EngineeringLens), { ssr: false }));
+const RecommendationsLens = requiredSurface(() => dynamic(() => import('./RecommendationsLens').then((module) => module.RecommendationsLens), { ssr: false }));
+const LlmUsageLens = requiredSurface(() => dynamic(() => import('./LlmUsageLens').then((module) => module.LlmUsageLens), { ssr: false }));
+const CostEfficiencyLens = requiredSurface(() => dynamic(() => import('./cost/CostEfficiencyLens').then((module) => module.CostEfficiencyLens), { ssr: false }));
 // The cost card pulls the cost client + formatter; a dynamic edge keeps them out of the root closure.
-const CostEfficiencySummary = dynamic(() => import('./cost/CostEfficiencySummary').then((module) => module.CostEfficiencySummary), { ssr: false });
+const CostEfficiencySummary = requiredSurface(() => dynamic(() => import('./cost/CostEfficiencySummary').then((module) => module.CostEfficiencySummary), { ssr: false }));
 
 /** Stable ids (also the `?panel=` deep-link + Brain enum values). */
 export type AiInsightPanelId = 'ai-impact' | 'engineering' | 'llm-usage' | 'cost-efficiency' | 'recommendations';

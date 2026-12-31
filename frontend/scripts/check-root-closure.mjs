@@ -45,6 +45,11 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +3 files (2026-12-31, a shell extra whose chunk fails no longer takes the page down) — `components/recoverableSurface.tsx`
+ *     (~50 lines, imports only `react` and `ChunkErrorBoundary`, already here) wraps every `dynamic()` of the shell,
+ *     `components/RootOptionalSurfaces.tsx` holds three such `dynamic()` declarations moved out of `app/layout.tsx` (a
+ *     server component cannot retry a chunk), and `components/guest/LazyGuestAccountPrompt.tsx` holds the one that `AppShell`
+ *     and `ui/SectionState` each declared. They handle a chunk that failed, so they cannot be chunks themselves.
  *   +7 files (2026-12-30, interrupted renames and creations are finished by the next page) — what `SessionList`
  *     and `pendingWork` held inline, split out, plus the note of a board not yet written. `lib/canvas/boardRenames.ts`,
  *     `components/navigation/useBoardRenames.ts`, `components/navigation/PendingRenames.tsx` (the same, while the rail is

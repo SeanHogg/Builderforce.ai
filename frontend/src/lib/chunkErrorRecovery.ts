@@ -111,7 +111,7 @@ let reloadInFlight: Promise<ChunkRecoveryOutcome> | null = null;
 let reloadForced = false;
 
 /** Announce "a new version is available — reload to continue": the root notice ({@link ChunkErrorRecovery}) shows it. */
-function raiseNewVersionNotice(): void {
+export function raiseNewVersionNotice(): void {
   noticeRaised = true;
   noticeListeners.forEach((listener) => listener());
 }
@@ -150,9 +150,10 @@ function reloadHeld(): boolean {
 
 /**
  * What a recovery did: reloaded the tab, raised the notice instead, left everything as it is because this origin cannot
- * be reached (`offline`), or did nothing (no window).
+ * be reached (`offline`), left the decision to a caller that may not reload because it can be (`reachable`), or did
+ * nothing (no window).
  */
-export type ChunkRecoveryOutcome = 'reloading' | 'notice' | 'offline' | 'none';
+export type ChunkRecoveryOutcome = 'reloading' | 'notice' | 'offline' | 'reachable' | 'none';
 
 /**
  * Recover from a chunk-load error: purge stale caches/SW, then hard-reload onto the current build — ONCE per incident.
@@ -165,15 +166,18 @@ export type ChunkRecoveryOutcome = 'reloading' | 'notice' | 'offline' | 'none';
  * made with no network is lost) and nothing is touched: no purge, no automatic reload, no
  * notice (no new version is known), and neither the incident's guard nor the time window is spent, so the same chunk
  * still recovers once the network is back. A forced reload then reloads from the offline copy, without the purge.
+ *
+ * `mayReload: false` is a failure the page works without: it never spends the incident's reload, and with the origin
+ * reachable it ends in `reachable`, so the caller tries again or raises the notice.
  */
-export async function recoverFromChunkError(force = false, error?: unknown): Promise<ChunkRecoveryOutcome> {
+export async function recoverFromChunkError(force = false, error?: unknown, mayReload = true): Promise<ChunkRecoveryOutcome> {
   if (typeof window === 'undefined') return 'none';
   // A reload is already on its way (the purge is running): a second failing chunk of the same stale build is part of
   // the same reload, not a reason to raise the notice over the page that is about to go.
   if (reloadInFlight) return joinReload(reloadInFlight, force);
   const guard = RELOAD_GUARD_PREFIX + chunkErrorKey(error);
   // Claimed at once; given back when this incident does not reload after all, or the page is left before the probe answers.
-  let claimed = !force && !chunkRecoveryAlreadyAttempted(error ?? null) && writeSession(guard, String(Date.now()));
+  let claimed = !force && mayReload && !chunkRecoveryAlreadyAttempted(error ?? null) && writeSession(guard, String(Date.now()));
   const release = () => {
     if (claimed) removeSession(guard);
     claimed = false;
@@ -200,6 +204,7 @@ export async function recoverFromChunkError(force = false, error?: unknown): Pro
     window.location.reload();
     return 'reloading';
   }
+  if (!mayReload) return 'reachable';
   // Unsaved work is read after the probe (it may have appeared meanwhile), and a held reload does not spend the guard.
   if (!force && (!claimed || reloadHeld())) {
     release();
@@ -270,17 +275,18 @@ function withinBound(work: Promise<void>, ms: number): Promise<void> {
  * (a self-healing crash is otherwise invisible) and start the loop-guarded recovery, and
  * answer true; if it is anything else answer false so the boundary can re-throw it to the
  * generic boundary above. `onOutcome` hears what the recovery did, so the boundary shows
- * that instead of guessing.
+ * that instead of guessing. `mayReload` is {@link recoverFromChunkError}'s.
  */
 export function reportAndRecoverFromChunkCrash(
   error: Error,
   boundary: string,
   componentStack: string | null | undefined,
   onOutcome?: (outcome: ChunkRecoveryOutcome) => void,
+  mayReload = true,
 ): boolean {
   if (!isChunkLoadError(error)) return false;
   reportRenderCrash(error, { boundary, componentStack: componentStack ?? null });
-  void recoverFromChunkError(false, error).then(settledRecovery).then(onOutcome);
+  void recoverFromChunkError(false, error, mayReload).then(settledRecovery).then(onOutcome);
   return true;
 }
 

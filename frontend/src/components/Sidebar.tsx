@@ -16,6 +16,7 @@ import {
 import { destinationReachable } from '@/lib/shellRouting';
 import { isSeat, seatHueVar } from '@/lib/seats';
 import SessionList from './SessionList';
+import { optionalSurface } from './recoverableSurface';
 import { isStageRoute } from '@/lib/workbenchPolicy';
 import { useNavGroups } from '@/lib/destinations/useDestinations';
 import { NavCollapseToggle } from './navigation/NavCollapseToggle';
@@ -25,7 +26,7 @@ import { RailBottom } from './navigation/RailBottom';
 import { CommandPalette } from './workspace/CommandPalette';
 
 // Signed-in only, and it reads the workspace's installs: kept out of the first-paint closure.
-const InstalledAppsNav = dynamic(() => import('./navigation/InstalledAppsNav').then((m) => m.InstalledAppsNav), { ssr: false });
+const InstalledAppsNav = optionalSurface(() => dynamic(() => import('./navigation/InstalledAppsNav').then((m) => m.InstalledAppsNav), { ssr: false }));
 
 /**
  * The left panel — the ARC (PRD 21 §3.2, §11.4.1).

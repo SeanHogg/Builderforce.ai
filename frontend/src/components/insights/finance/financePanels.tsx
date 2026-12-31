@@ -17,6 +17,7 @@
 import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 import type { Capability } from '@/lib/rbac';
+import { requiredSurface } from '@/components/recoverableSurface';
 
 /**
  * The lenses load ON DEMAND — the same reason, and the same cycle, as the AI and
@@ -29,11 +30,11 @@ import type { Capability } from '@/lib/rbac';
  * takes no part in module-evaluation order, and a drawer-only lens has no
  * business in the shared chunk of a page that never opens one.
  */
-const FinanceLens = dynamic(() => import('@/components/insights/FinanceLens').then((module) => module.FinanceLens), { ssr: false });
-const AllocationLens = dynamic(() => import('@/components/insights/AllocationLens').then((module) => module.AllocationLens), { ssr: false });
-const ForecastPanel = dynamic(() => import('@/components/insights/ForecastPanel').then((module) => module.ForecastPanel), { ssr: false });
-const RdReconciliationLens = dynamic(() => import('@/components/insights/RdReconciliationLens').then((module) => module.RdReconciliationLens), { ssr: false });
-const FinopsLens = dynamic(() => import('./FinopsLens').then((module) => module.FinopsLens), { ssr: false });
+const FinanceLens = requiredSurface(() => dynamic(() => import('@/components/insights/FinanceLens').then((module) => module.FinanceLens), { ssr: false }));
+const AllocationLens = requiredSurface(() => dynamic(() => import('@/components/insights/AllocationLens').then((module) => module.AllocationLens), { ssr: false }));
+const ForecastPanel = requiredSurface(() => dynamic(() => import('@/components/insights/ForecastPanel').then((module) => module.ForecastPanel), { ssr: false }));
+const RdReconciliationLens = requiredSurface(() => dynamic(() => import('@/components/insights/RdReconciliationLens').then((module) => module.RdReconciliationLens), { ssr: false }));
+const FinopsLens = requiredSurface(() => dynamic(() => import('./FinopsLens').then((module) => module.FinopsLens), { ssr: false }));
 
 /** Stable, gateway-safe ids (also the `?drill=` deep-link + Brain enum values). */
 export type FinancePanelId = 'finance' | 'allocation' | 'devfinops' | 'forecast' | 'rdReconciliation';

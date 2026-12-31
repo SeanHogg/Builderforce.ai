@@ -1,3 +1,13 @@
+## 2026-12-31  ✅ RESOLVED A part of the app that cannot be loaded no longer replaces the page
+
+Found in QA run [52948242445](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52948242445): the network went away just after the canvas library loaded, and "Couldn't load part of the app" replaced the whole page. The report does not name the part that failed.
+
+- The app frame loads its extras on demand: the footer, the chat button, the announcements and others. One that cannot be loaded now shows nothing, the page stays as it is, and the extra appears once the app can be reached.
+- The board, the public page content and the guest chat say in their own place that they could not be loaded.
+- An extra never reloads the page. It is tried once more, and only then is the "new version" notice shown. The privacy check that runs before any request still reloads the page once, because nothing works without it.
+- The insight side panels say when a view could not be loaded, and it appears once the app can be reached.
+- A test checks every on-demand part of the frame, so a new one cannot be added without this. The parts inside the chat and the canvas are `REL-G051`.
+
 ## 2026-12-31  ✅ RESOLVED The live QA suite is green (REL-G034, REL-03)
 
 Run [52942898351](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52942898351) passed 73 tests with none failed. One test, on-device generation, is skipped by design. The first run on 2026-12-30 had 18 failures.

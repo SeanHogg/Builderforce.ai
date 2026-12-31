@@ -21,6 +21,7 @@
 import dynamic from 'next/dynamic';
 import type { ComponentType, ReactNode } from 'react';
 import type { Capability } from '@/lib/rbac';
+import { requiredSurface } from '../recoverableSurface';
 import {
   DeliverySummary, BottleneckSummary, DoraSummary, SpaceSummary, BenchmarkingSummary, FunnelSummary,
   AutonomySummary,
@@ -70,15 +71,15 @@ export interface DeliveryPanelDef {
  * — the hub and the widget registry render them straight away, and none of them
  * reaches the widget registry.
  */
-const DeliveryLens = dynamic(() => import('./DeliveryLens').then((module) => module.DeliveryLens), { ssr: false });
-const AutonomyLens = dynamic(() => import('./AutonomyLens').then((module) => module.AutonomyLens), { ssr: false });
-const BottleneckLens = dynamic(() => import('./BottleneckLens').then((module) => module.BottleneckLens), { ssr: false });
-const DoraLens = dynamic(() => import('./DoraLens').then((module) => module.DoraLens), { ssr: false });
-const SpaceLens = dynamic(() => import('./SpaceLens').then((module) => module.SpaceLens), { ssr: false });
-const BenchmarkingLens = dynamic(() => import('./BenchmarkingLens').then((module) => module.BenchmarkingLens), { ssr: false });
-const FunnelLens = dynamic(() => import('./FunnelLens').then((module) => module.FunnelLens), { ssr: false });
-const CrossTeamBenchmarkLens = dynamic(() => import('./CrossTeamBenchmarkLens').then((module) => module.CrossTeamBenchmarkLens), { ssr: false });
-const DelayTaxonomyLens = dynamic(() => import('./DelayTaxonomyLens').then((module) => module.DelayTaxonomyLens), { ssr: false });
+const DeliveryLens = requiredSurface(() => dynamic(() => import('./DeliveryLens').then((module) => module.DeliveryLens), { ssr: false }));
+const AutonomyLens = requiredSurface(() => dynamic(() => import('./AutonomyLens').then((module) => module.AutonomyLens), { ssr: false }));
+const BottleneckLens = requiredSurface(() => dynamic(() => import('./BottleneckLens').then((module) => module.BottleneckLens), { ssr: false }));
+const DoraLens = requiredSurface(() => dynamic(() => import('./DoraLens').then((module) => module.DoraLens), { ssr: false }));
+const SpaceLens = requiredSurface(() => dynamic(() => import('./SpaceLens').then((module) => module.SpaceLens), { ssr: false }));
+const BenchmarkingLens = requiredSurface(() => dynamic(() => import('./BenchmarkingLens').then((module) => module.BenchmarkingLens), { ssr: false }));
+const FunnelLens = requiredSurface(() => dynamic(() => import('./FunnelLens').then((module) => module.FunnelLens), { ssr: false }));
+const CrossTeamBenchmarkLens = requiredSurface(() => dynamic(() => import('./CrossTeamBenchmarkLens').then((module) => module.CrossTeamBenchmarkLens), { ssr: false }));
+const DelayTaxonomyLens = requiredSurface(() => dynamic(() => import('./DelayTaxonomyLens').then((module) => module.DelayTaxonomyLens), { ssr: false }));
 
 const WIDE = 'min(960px, 96vw)';
 

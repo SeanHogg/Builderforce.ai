@@ -22,19 +22,9 @@
  */
 
 import type { CSSProperties } from 'react';
-import dynamic from 'next/dynamic';
+import { LazyGuestAccountPrompt } from '@/components/guest/LazyGuestAccountPrompt';
 import { isSignedOutFailure } from '@/lib/apiClient';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
-
-/**
- * Off the first paint: this module sits in the root layout's static closure,
- * and the invitation is needed only by a guest whose read was refused. Same
- * cut `AppShell` makes for its own copy, for the same `check:root-closure` reason.
- */
-const GuestAccountPrompt = dynamic(
-  () => import('@/components/guest/GuestAccountPrompt').then((module) => module.GuestAccountPrompt),
-  { ssr: false },
-);
 
 /**
  * What a card inside a data section looks like.
@@ -63,7 +53,7 @@ export function SectionLoading({ label }: { label: string }) {
  */
 export function SectionError({ error }: { error: unknown }) {
   const errorMessage = useErrorMessage();
-  if (isSignedOutFailure(error)) return <GuestAccountPrompt />;
+  if (isSignedOutFailure(error)) return <LazyGuestAccountPrompt />;
   const message = errorMessage(error);
   if (!message) return null;
   return (

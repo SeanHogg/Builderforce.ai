@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { BoardHeaderSlot } from './shell/BoardHeaderSlot';
 import { usePathname } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import { optionalSurface, requiredSurface } from './recoverableSurface';
+import { LazyGuestAccountPrompt } from './guest/LazyGuestAccountPrompt';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 import MarketingHeader from './MarketingHeader';
@@ -31,27 +33,18 @@ function CanvasLoading() {
   return <div role="status" style={{ flex: 1, display: 'grid', placeItems: 'center' }}>{t('loading')}</div>;
 }
 
-const CanvasStage = dynamic(
+/** The board itself: a chunk that cannot be loaded says so on the stage and leaves the shell around it alone. */
+const CanvasStage = requiredSurface(() => dynamic(
   () => import('./canvas/CanvasStage').then((module) => module.CanvasStage),
   { ssr: false, loading: CanvasLoading },
-);
-/**
- * Loaded off the first paint for the same reason as the stage: it renders
- * nothing for a signed-in person and for a guest until a read on this route
- * has been refused, so it must not cost every visitor its parse. `ssr: false`
- * because the wall it reads is written by the browser's transport.
- */
-const GuestAccountPrompt = dynamic(
-  () => import('./guest/GuestAccountPrompt').then((module) => module.GuestAccountPrompt),
-  { ssr: false },
-);
+));
 
 /**
  * Off the first paint too: the roster renders nothing until a board is on the stage and its
  * roster read has answered, so its chips (and their avatar sizing, `lib/avatarSources`) must
  * not cost every route its parse (`check-root-closure.mjs`).
  */
-const TeamBar = dynamic(() => import('./team/TeamBar').then((module) => module.TeamBar));
+const TeamBar = optionalSurface(() => dynamic(() => import('./team/TeamBar').then((module) => module.TeamBar)));
 
 function isProjectIdPage(pathname: string | null): boolean {
   return pathname != null && /^\/projects\/[^/]+$/.test(pathname);
@@ -125,7 +118,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // cannot disagree about whether it is there.
   const page = (
     <>
-      <GuestAccountPrompt placement="shell" />
+      <LazyGuestAccountPrompt placement="shell" />
       {children}
     </>
   );
