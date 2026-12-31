@@ -12,7 +12,9 @@
  * events stay pending (the coordinator only acknowledges what a receipt settled) and the status
  * carries the held count.
  *
- * WHO PUSHES: `createWebSyncLease` — one tab at a time (Web Locks), fenced within the tab.
+ * WHO PUSHES: `createWebSyncLease` — one tab at a time (Web Locks), fenced within the tab. What the
+ * signed-in role may push is `syncPushRole.ts`: for a role that saves boards only, a round carries
+ * boards only and everything else stays pending on this device.
  *
  * WHAT IT SENDS WITH: the same bearer + locale headers every API call carries (`getAuthHeaders`),
  * through the guarded platform fetch, so a denied `synchronize` capability stops the request
@@ -27,10 +29,12 @@ import {
   countPending,
   createHttpSyncTransport,
   createSyncCoordinator,
+  isCanvasOnlyPush,
   parseRetryAfter,
   type EntityDestination,
   type HttpSyncFetch,
   type HttpSyncHeaders,
+  type JournalEvent,
   type LocalFirstStore,
   type PlatformPolicy,
   type SyncLease,
@@ -40,7 +44,7 @@ import { API_ORIGIN } from '../apiOrigin';
 import { getAuthHeaders } from '../apiClient';
 import { webPlatformFetch, webPlatformPolicy } from './platformPolicy';
 import { reportLocalFirstFailure, type LocalFirstFailureSink } from './reportLocalFirstFailure';
-import { mayPushDeviceWork } from './syncPushRole';
+import { devicePushPermit } from './syncPushRole';
 import { createWebSyncLease } from './webSyncLease';
 
 export type WebSyncState = 'idle' | 'syncing' | 'held' | 'offline' | 'denied' | 'unbound' | 'busy';
@@ -50,9 +54,15 @@ export type WebSyncSummary = NonNullable<Awaited<ReturnType<SyncCoordinator['syn
 
 export interface WebSyncStatus {
   state: WebSyncState;
-  /** Set beside `unbound` when the work is owed but this role may not push it. Never outlives the state it explains. */
-  heldFor?: 'role';
-  /** Events still owed to the server (held ones included): what the sync indicator shows. */
+  /**
+   * Set beside `unbound`: `role` when all that is owed is work this role may not push; `refusal`, for one board only
+   * (`useStudioSyncStatus(boardId)`), when the server refused a change of it for good. Never outlives the state it explains.
+   */
+  heldFor?: 'role' | 'refusal';
+  /**
+   * Events still owed to the server (held ones included): what the sync indicator shows. Beside `heldFor`
+   * it counts the work kept back; otherwise only what this role may push.
+   */
   pending: number;
   lastSummary?: WebSyncSummary;
   /** ISO instant of the last round the server answered. */
@@ -73,8 +83,6 @@ export interface WebSyncDriverOptions {
   deviceId: string;
   /** The destination to push, read each round (the signed-in account can change). Unbound sends nothing. */
   destination: () => EntityDestination;
-  /** Whether the caller's role may push, read each round (`mayPushDeviceWork` by default). When not, nothing is sent. */
-  mayPush?: () => boolean;
   /** The page's platform policy by default. */
   policy?: PlatformPolicy;
   /** The guarded platform fetch by default; tests inject one. */
@@ -131,6 +139,10 @@ function classify(error: unknown): FailureKind {
   return 'unexpected';
 }
 
+/** The server's answer to a push the caller's role may not make (`mayBindSyncDestination`). */
+const isBindRefusal = (error: unknown): boolean =>
+  error instanceof HttpSyncTransportError && error.status === 403 && error.detail === 'destination_bind_forbidden';
+
 function guardedFetch(): HttpSyncFetch {
   return (url, init) =>
     webPlatformFetch(
@@ -143,7 +155,6 @@ function guardedFetch(): HttpSyncFetch {
 export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDriver {
   const now = options.now ?? Date.now;
   const report = options.report ?? reportLocalFirstFailure;
-  const mayPush = options.mayPush ?? mayPushDeviceWork;
   const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
   const timerMs = options.timerMs ?? DEFAULT_TIMER_MS;
   const backoffBaseMs = options.backoffBaseMs ?? DEFAULT_BACKOFF_BASE_MS;
@@ -197,9 +208,9 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
   let intervalTimer: ReturnType<typeof setTimeout> | undefined;
   let unsubscribeStore: (() => void) | undefined;
 
-  const countOwed = async (destination: EntityDestination): Promise<number> => {
+  const countOwed = async (destination: EntityDestination, only?: (event: Readonly<JournalEvent>) => boolean): Promise<number> => {
     try {
-      return await options.store.read((tx) => countPending(tx, destination));
+      return await options.store.read((tx) => countPending(tx, destination, only));
     } catch (error) {
       report('webSyncDriver.countPending', error);
       return current.pending;
@@ -222,23 +233,32 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
     return { state: 'held', lastError: message, nextAttemptAt: new Date(notBefore).toISOString() };
   };
 
+  /**
+   * Nothing this role may push is owed (any more). Work the server refuses from this role stays on this
+   * device, and the status says so; with none of it, nothing is kept back and it reads as settled. This is
+   * the workspace's answer; one board's is `useStudioSyncStatus(boardId)`.
+   */
+  const publishKeptBack = async (destination: EntityDestination, settled: Partial<WebSyncStatus> = {}): Promise<WebSyncStatus> => {
+    const pending = await countOwed(destination);
+    const kept: Pick<WebSyncStatus, 'state' | 'heldFor'> = pending > 0 ? { state: 'unbound', heldFor: 'role' } : { state: isOnline() ? 'idle' : 'offline' };
+    return publish({ ...settled, ...kept, pending });
+  };
+
   const round = async (): Promise<WebSyncStatus> => {
     const destination = options.destination();
     if (destination.kind !== 'bound') return publish({ state: 'unbound' });
-    // The server refuses this role's push every time: owed work stays on this device, and the status says
-    // so. With nothing owed there is nothing kept back, so it reads as settled. This is the workspace's
-    // answer; one board's is `useStudioSyncStatus(boardId)`.
-    if (!mayPush()) {
-      const pending = await countOwed(destination);
-      return publish(pending > 0 ? { state: 'unbound', heldFor: 'role', pending } : { state: isOnline() ? 'idle' : 'offline', pending });
-    }
-    if (!isOnline()) return publish({ state: 'offline', pending: await countOwed(destination) });
+    const { scope, refused } = devicePushPermit();
+    if (scope === 'none') return publishKeptBack(destination);
+    const only = scope === 'boards' ? (event: Readonly<JournalEvent>) => isCanvasOnlyPush(destination, [event]) : undefined;
+    const owed = only ? { pending: await countOwed(destination, only) } : undefined;
+    if (owed?.pending === 0) return publishKeptBack(destination);
+    if (!isOnline()) return publish({ state: 'offline', ...(owed ?? { pending: await countOwed(destination) }) });
     if (now() < notBefore) return current;
-    publish({ state: 'syncing' });
+    publish({ state: 'syncing', ...owed });
     let outcome: Partial<WebSyncStatus> & { state: WebSyncState };
     let again = false;
     try {
-      const summary = await coordinator.synchronize(destination, { pull: options.pull ?? false });
+      const summary = await coordinator.synchronize(destination, { pull: options.pull ?? false, only });
       if (summary === undefined) {
         outcome = { state: 'busy' };
       } else {
@@ -249,9 +269,17 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
         again = summary.pushed + summary.duplicates > 0;
       }
     } catch (error) {
-      outcome = failed(error);
+      const bindRefused = isBindRefusal(error);
+      if (bindRefused) refused();
+      // Asked for less, the server may take it: go again at once, with no backoff. Each step is reported once per token.
+      if (bindRefused && devicePushPermit().scope !== scope) {
+        report('webSyncDriver.pushRefused', error);
+        rerun = true;
+        outcome = { state: 'held', lastError: error instanceof Error ? error.message : String(error) };
+      } else outcome = failed(error);
     }
-    const pending = await countOwed(destination);
+    const pending = await countOwed(destination, only);
+    if (only && pending === 0 && outcome.state === 'idle') return publishKeptBack(destination, outcome);
     const status = publish({ ...outcome, pending });
     if (again && pending > 0) rerun = true;
     return status;
@@ -296,7 +324,8 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
     notBefore = 0;
     void syncNow();
   };
-  const onOffline = (): void => { publish({ state: 'offline' }); };
+  // Work kept back for the role stays kept back whatever the network does: said again, so a reader looks again.
+  const onOffline = (): void => { publish(current.heldFor ? { state: current.state, heldFor: current.heldFor } : { state: 'offline' }); };
   const onFocus = (): void => { trigger(); };
 
   return {

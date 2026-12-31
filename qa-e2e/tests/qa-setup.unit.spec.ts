@@ -14,26 +14,28 @@ test('regression: the sign-in is logged by the process that starts the run, not 
   expect(announcesSignIn({})).toBe(false);
 });
 
-test('canvas sync pushes need Developer or higher', () => {
-  for (const role of ['developer', 'manager', 'owner']) expect(canPushCanvasSync(role), role).toBe(true);
-  for (const role of ['viewer', 'contributor', 'member', '', undefined, null]) expect(canPushCanvasSync(role), String(role)).toBe(false);
+test('canvas sync pushes need Contributor or higher', () => {
+  for (const role of ['contributor', 'developer', 'manager', 'owner']) expect(canPushCanvasSync(role), role).toBe(true);
+  for (const role of ['viewer', 'member', '', undefined, null]) expect(canPushCanvasSync(role), String(role)).toBe(false);
 });
 
-test('regression: a contributor workspace is named in a warning with the usable workspaces, by id and role only', () => {
+test('regression: a viewer workspace is named in a warning with the usable workspaces, by id and role only', () => {
   const all = [
-    { id: 11, role: 'contributor', name: 'Secret name', slug: 'secret-slug' },
+    { id: 11, role: 'viewer', name: 'Secret name', slug: 'secret-slug' },
     { id: 12, role: 'viewer', name: 'Other name' },
     { id: 13, role: 'owner', name: 'Third name' },
     { id: 14, role: 'developer', name: 'Fourth name' },
+    { id: 15, role: 'contributor', name: 'Fifth name' },
   ];
   const { info, warning } = describeWorkspaceRole(all[0], all);
-  expect(info).toBe('Using workspace #11 (contributor)');
+  expect(info).toBe('Using workspace #11 (viewer)');
   expect(warning).toContain('BF_QA_TENANT_ID');
-  expect(warning).toContain('#13 (owner), #14 (developer)');
+  expect(warning).toContain('#13 (owner), #14 (developer), #15 (contributor)');
   expect(warning).not.toContain('#12');
   expect(`${info}${warning}`).not.toMatch(/name|slug/i);
 
   expect(describeWorkspaceRole(all[3], all)).toEqual({ info: 'Using workspace #14 (developer)' });
+  expect(describeWorkspaceRole(all[4], all)).toEqual({ info: 'Using workspace #15 (contributor)' });
   expect(describeWorkspaceRole(all[0], all.slice(0, 2)).warning).toContain('no workspace with that access');
 });
 

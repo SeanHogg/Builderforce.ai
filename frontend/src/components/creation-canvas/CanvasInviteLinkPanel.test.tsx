@@ -6,11 +6,14 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   create: vi.fn(),
   revoke: vi.fn(),
+  unsavedText: vi.fn(),
 }));
 
 vi.mock('@/lib/builderforceApi', () => ({
   creationSessionsApi: { inviteLinks: { list: mocks.list, create: mocks.create, revoke: mocks.revoke } },
 }));
+
+vi.mock('./hooks/useUnsavedBoardText', () => ({ useUnsavedBoardText: () => mocks.unsavedText }));
 
 vi.mock('@/lib/canvasHost', () => ({ canvasWebOrigin: () => 'https://builderforce.ai' }));
 
@@ -20,6 +23,17 @@ describe('inviting to a saved canvas by link', () => {
     mocks.create.mockReset();
     mocks.revoke.mockReset();
     mocks.list.mockResolvedValue({ links: [] });
+    mocks.unsavedText.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('regression: makes no link for a board that is not saved yet, and says why', async () => {
+    mocks.unsavedText.mockResolvedValue('not saved yet');
+    render(<CanvasInviteLinkPanel sessionId="s1" role="owner" />);
+    const create = await screen.findByRole('button', { name: 'creationCanvas.inviteLinkCreate' });
+    create.click();
+    expect(await screen.findByText('not saved yet')).toBeInTheDocument();
+    expect(mocks.create).not.toHaveBeenCalled();
+    await waitFor(() => expect(create).toBeEnabled());
   });
 
   it('renders nothing for anybody but the owner, and asks the API nothing', () => {
@@ -47,6 +61,15 @@ describe('inviting to a saved canvas by link', () => {
     await waitFor(() => expect(field).toHaveValue(`https://builderforce.ai/create/join/${'b'.repeat(64)}`));
     // The token is shown once and only once, so the note that says so must be there too.
     expect(screen.getByText('creationCanvas.inviteLinkCopyNow')).toBeInTheDocument();
+  });
+
+  it('regression: the button is busy and says so while the link is being made', async () => {
+    mocks.create.mockReturnValue(new Promise(() => undefined));
+    render(<CanvasInviteLinkPanel sessionId="s1" role="owner" />);
+    const create = await screen.findByRole('button', { name: 'creationCanvas.inviteLinkCreate' });
+    create.click();
+    await waitFor(() => expect(create).toHaveAttribute('aria-busy', 'true'));
+    expect(create).toHaveTextContent('creationCanvas.inviteLinkCreating');
   });
 
   it('mints the role the owner chose, not a default', async () => {

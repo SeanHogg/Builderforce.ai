@@ -118,7 +118,7 @@ describe('whenBoardAccepted', () => {
   it('regression: answers no at once for a role whose work is never sent, and the board is bound to them all the same', async () => {
     const { store, boardId } = await guestBoard();
     world.destination = ACCOUNT;
-    world.token = `h.${btoa(JSON.stringify({ tid: ACCOUNT.tenantId, role: 'contributor' }))}.s`;
+    world.token = `h.${btoa(JSON.stringify({ tid: ACCOUNT.tenantId, role: 'viewer' }))}.s`;
     // Bound, not left unbound: an unbound board is the next account's to claim on a shared browser.
     await bindLocalBoard(boardId);
     expect((await readBoard(store, boardId))!.destination).toMatchObject({ kind: 'bound', tenantId: ACCOUNT.tenantId });
@@ -126,6 +126,24 @@ describe('whenBoardAccepted', () => {
     trigger.mockClear();
     await expect(whenBoardAccepted(boardId)).resolves.toBe(false);
     expect(trigger).not.toHaveBeenCalled();
+  });
+
+  it('regression: a contributor\'s board is sent, and the answer comes once the server has it', async () => {
+    const { store, boardId } = await guestBoard();
+    world.destination = ACCOUNT;
+    world.token = `h.${btoa(JSON.stringify({ tid: ACCOUNT.tenantId, role: 'contributor' }))}.s`;
+    await bindLocalBoard(boardId);
+    const { destination } = (await readBoard(store, boardId))!;
+    let published = (): void => undefined;
+    const runtime = world.runtime as { driver: object };
+    runtime.driver = { trigger, subscribe: (listener: () => void) => { published = listener; return () => undefined; } };
+
+    trigger.mockClear();
+    const accepted = whenBoardAccepted(boardId);
+    await vi.waitFor(() => expect(trigger).toHaveBeenCalledTimes(1));
+    await store.transact((tx) => tx.putMapping({ destination, entityType: 'canvas-board', clientEntityId: boardId, serverId: boardId, serverVersion: 1 }));
+    published();
+    await expect(accepted).resolves.toBe(true);
   });
 });
 

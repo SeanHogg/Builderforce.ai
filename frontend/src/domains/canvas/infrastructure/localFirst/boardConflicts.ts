@@ -18,6 +18,7 @@
 
 import {
   CANVAS_ENTITY_TYPES,
+  settleRefusedWrites,
   type JournalEvent,
   type LocalFirstStore,
   type LocalFirstTransaction,
@@ -156,6 +157,7 @@ export async function captureBoardConflicts(
       const unsent = bothLive && sameServerValue(local.entityType, mine, newestOf(pending)?.payload);
       if (unsent && sameServerValue(local.entityType, mine, theirs.payload)) {
         await tx.acknowledge(pending.map((row) => row.eventId));
+        await settleRefusedWrites(tx, local);
         await tx.putMapping({ destination: local.destination, entityType: local.entityType, clientEntityId: local.id, serverId: local.id, serverVersion: theirs.version });
         continue;
       }
@@ -261,6 +263,7 @@ export async function resolveBoardConflict(plain: ConflictResolveContext, confli
     const remoteDeleted = Boolean(remote.deletedAt);
 
     if (choice === 'theirs') {
+      await settleRefusedWrites(tx, current);
       // A board takes the server's fields only: its device-only header fields (viewport, role, …) are this device's own.
       const payload = current.entityType === CANVAS_BOARD && !remoteDeleted
         ? withServerBoardFields(current.payload as BoardPayload, remote.payload)
@@ -271,6 +274,7 @@ export async function resolveBoardConflict(plain: ConflictResolveContext, confli
       await rebaseOntoServer(tx, current, remote.version, stamp);
     } else {
       // restore-copy (and `mine` against a delete, which can only mean this): the edit lives on under a new id.
+      await settleRefusedWrites(tx, current);
       const copyId = (ctx.newId ?? (() => crypto.randomUUID()))();
       const boardId = (current.payload as { boardId: string }).boardId;
       await tx.put({ ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp, deletedAt: stamp, provenance: serverProvenance() }, current.version);

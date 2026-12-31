@@ -148,7 +148,7 @@ export function bindLocalBoard(boardId: string): Promise<ClaimedDraft | null> {
 export async function whenBoardAccepted(boardId: string, timeoutMs = 20_000): Promise<boolean> {
   const destination = studioDestination();
   if (destination.kind !== 'bound') return false;
-  const [{ getStudioRuntime }, { isBoardAccepted }, { mayPushDeviceWork }] = await Promise.all([
+  const [{ getStudioRuntime }, { isBoardAccepted }, { mayPushBoards }] = await Promise.all([
     import('@/lib/localFirst/studioRuntime'),
     import('@/domains/canvas/infrastructure/localFirst/boardSyncOutcome'),
     import('@/lib/localFirst/syncPushRole'),
@@ -157,7 +157,7 @@ export async function whenBoardAccepted(boardId: string, timeoutMs = 20_000): Pr
   if (!runtime) return false;
   if (await isBoardAccepted(runtime.store, boardId, destination)) return true;
   // Nothing will be sent for this role, so there is no answer to wait for.
-  if (!mayPushDeviceWork()) return false;
+  if (!mayPushBoards()) return false;
   runtime.driver.trigger();
   return new Promise<boolean>((resolve) => {
     let unsubscribe: (() => void) | undefined;

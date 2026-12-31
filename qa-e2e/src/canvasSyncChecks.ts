@@ -11,7 +11,7 @@ export const DRAIN_TIMEOUT = 75_000;
 /** A proof that work reaches the server cannot hold for a role the server refuses: fail at once and say so, never skip. */
 export function requireSyncRole(session: BfSession | null): void {
   const role = session?.tenant.role ?? 'unknown';
-  expect(canPushCanvasSync(role), `The QA account's role in workspace #${session?.tenant.id ?? 'unknown'} is "${role}". Canvas sync pushes need Developer or `
+  expect(canPushCanvasSync(role), `The QA account's role in workspace #${session?.tenant.id ?? 'unknown'} is "${role}". Canvas sync pushes need Contributor or `
     + 'higher (the server answers 403 destination_bind_forbidden). Set the repository variable BF_QA_TENANT_ID to a workspace where the account has that role.').toBe(true);
 }
 

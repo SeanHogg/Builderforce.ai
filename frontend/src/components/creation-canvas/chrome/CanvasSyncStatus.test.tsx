@@ -37,6 +37,13 @@ describe('CanvasSyncStatus', () => {
     expect(status.textContent).toMatch(/creationCanvas\.sync\.pending 2/);
   });
 
+  it('regression: a change the server refused for good is said, and the board does not read as saved', () => {
+    render(<CanvasSyncStatus state="unbound" heldFor="refusal" pending={0} />);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('creationCanvas.sync.state.refused');
+    expect(status).toHaveAttribute('aria-label', 'creationCanvas.sync.state.refused');
+  });
+
   it('keeps an outage calm: a held count is not an alert', () => {
     render(<CanvasSyncStatus state="held" pending={2} />);
     expect(screen.queryByRole('alert')).toBeNull();

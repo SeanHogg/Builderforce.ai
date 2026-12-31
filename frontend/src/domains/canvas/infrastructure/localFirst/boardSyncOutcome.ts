@@ -11,7 +11,7 @@
  *     (the one `PlanLimitWall`) is shown from this fact. An upgrade lets the same held event through.
  */
 
-import type { EntityDestination, LocalFirstStore } from '@builderforce/local-first';
+import type { EntityDestination, JournalEvent, LocalFirstStore } from '@builderforce/local-first';
 import { CANVAS_BOARD, boardCreateKey } from './boardRecords';
 
 /** The code the canvas importer answers with when the workspace is over its saved-board limit. */
@@ -35,13 +35,43 @@ export async function isBoardOnDevice(store: LocalFirstStore, boardId: string): 
  * waits on the board's creating write). A dead-lettered event is never sent again, so it is not owed.
  */
 export async function countBoardOwed(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<number> {
-  const createKey = boardCreateKey(boardId);
+  const ofBoard = isEventOfBoard(boardId);
   return store.read(async (tx) => {
     let owed = 0;
     await tx.scanPending((event) => {
-      if (!event.deadLetter && (event.clientEntityId === boardId || event.dependsOn.includes(createKey))) owed += 1;
+      if (!event.deadLetter && ofBoard(event)) owed += 1;
     }, destination);
     return owed;
+  });
+}
+
+/** Whether a journal event is the board's own or one of its children's. */
+const isEventOfBoard = (boardId: string) => {
+  const createKey = boardCreateKey(boardId);
+  return (event: Readonly<JournalEvent>): boolean => event.clientEntityId === boardId || event.dependsOn.includes(createKey);
+};
+
+/**
+ * Whether the server refused a change of THIS board for good and nothing has taken its place: what this
+ * device shows is then not what the server has. A later write of the same row the server accepted, or the
+ * server's own value read in over it, takes the refused change's place and settles it in the journal
+ * (`settleRefusedWrites`), so it is no longer there to be found. The refused event's `baseVersion` says
+ * nothing here: it was predicted when the change was made.
+ */
+export async function isBoardChangeRefused(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<boolean> {
+  const ofBoard = isEventOfBoard(boardId);
+  return store.read(async (tx) => {
+    const refused: Array<Pick<JournalEvent, 'entityType' | 'clientEntityId'>> = [];
+    await tx.scanPending((event) => {
+      if (event.deadLetter && ofBoard(event)) refused.push(event);
+    }, destination);
+    for (const { entityType, clientEntityId } of refused) {
+      const row = await tx.get(entityType, clientEntityId);
+      if (row && !row.deletedAt) return true;
+      // Gone here: only a row the server still holds differs.
+      if (await tx.mapping(entityType, clientEntityId, destination)) return true;
+    }
+    return false;
   });
 }
 

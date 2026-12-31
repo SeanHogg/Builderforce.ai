@@ -24476,7 +24476,8 @@
         "offline": "离线 · 已保存在此设备",
         "denied": "此设备已关闭同步",
         "unbound": "仅保存在此设备",
-        "needsRole": "仅保存在此设备 · 同步需要开发者角色",
+        "needsRole": "仅保存在此设备 · 同步需要贡献者或更高角色",
+        "refused": "未完全保存 · 工作区未接受某项更改",
         "busy": "正在另一个标签页中同步"
       },
       "pending": "{count, plural, other {# 项更改等待发送}}"
@@ -26371,6 +26372,8 @@
     "collaboratorInvitedEmail": "已通过邮件邀请协作者",
     "collaboratorInvited": "已在 Builderforce 中邀请协作者",
     "inviteFailed": "邀请失败",
+    "inviting": "邀请中……",
+    "inviteBoardNotSaved": "此画布尚未保存到你的工作区，因此暂时无法邀请他人。你的内容保留在此设备上。保存完成后请重试。",
     "largeSessionHint": "仅渲染可见对象。使用框架或隐藏较重的对象可保持导航流畅。",
     "tourLabel": "引导式导览",
     "tourOfferTitle": "欢迎使用创作画布",
@@ -33455,7 +33458,7 @@
   "canvasLibrary": {
     "pendingTitle": "等待保存",
     "pendingHint": "这些画布仍保存在此浏览器中。打开其中一个即可将其保存到您的工作区。",
-    "pendingNeedsRole": "这些画布仅保存在此浏览器中。将其保存到此工作区需要开发者或更高角色。",
+    "pendingNeedsRole": "这些画布仅保存在此浏览器中。将其保存到此工作区需要贡献者或更高角色。",
     "pendingBadge": "尚未保存",
     "boardsFailed": "无法加载此设备上的画板。",
     "untitled": "未命名画布",

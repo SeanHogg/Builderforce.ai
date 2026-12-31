@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
+import { storageCapReachedError } from '../../../domain/tenant/planLimitError';
 import { ctx, dbOf, event, mapping, stores } from '../../sync/importers/__fixtures__/importerHarness';
 import { importSyncedCanvasMedia } from './importSyncedCanvasMedia';
 
-const seams = vi.hoisted(() => ({ resolve: vi.fn() }));
+const seams = vi.hoisted(() => ({ resolve: vi.fn(), storage: vi.fn() }));
 vi.mock('../sessionAccess', async (original) => ({
   ...(await original<typeof import('../sessionAccess')>()),
   resolveSessionAccess: seams.resolve,
 }));
+vi.mock('../../storage/tenantStorageCap', () => ({ assertTenantStorageAvailable: seams.storage }));
 
 const BOARD = '22222222-2222-4222-8222-222222222222';
 const OBJECT = '33333333-3333-4333-8333-333333333333';
@@ -25,6 +27,78 @@ const mapped = (body: unknown) => mapping({ serverId: MEDIA, serverVersion: 1, p
 
 beforeEach(() => {
   seams.resolve.mockReset().mockResolvedValue(session('editor'));
+  seams.storage.mockReset().mockResolvedValue(undefined);
+});
+
+describe('importSyncedCanvasMedia — the workspace\'s storage cap and the manifest\'s fields', () => {
+  const INVALID = { status: 'rejected', detail: 'canvas_media_invalid' };
+  const atCap = () => seams.storage.mockRejectedValue(storageCapReachedError({ usedBytes: 5, capBytes: 5, plan: 'free' }));
+
+  it('regression: a create and a changed manifest are held at the storage cap', async () => {
+    atCap();
+    const held = { status: 'rejected', detail: 'storage_cap_reached' };
+    expect(await run(op('create'))).toEqual(held);
+    expect(await run(op('update', manifest({ name: 'v2.png' })), mapped(normalised()))).toEqual(held);
+    expect(seams.storage.mock.calls.map((call) => call[1])).toEqual([7, 7]);
+  });
+
+  it('acknowledges an unchanged manifest and a delete at the cap', async () => {
+    atCap();
+    expect(await run(op('update'), mapped(normalised()))).toMatchObject({ status: 'applied', serverVersion: 1 });
+    expect(await run(op('delete', { boardId: BOARD }), mapped(normalised()))).toMatchObject({ status: 'applied', serverVersion: 2 });
+  });
+
+  it('regression: takes the manifest\'s own fields only, within a size bound', async () => {
+    expect(await run(op('create', manifest({ note: 'x' })))).toEqual(INVALID);
+    expect(await run(op('update', manifest({ note: 'x' })), mapped(normalised()))).toEqual(INVALID);
+    expect(await run(op('create', manifest({ nextAttemptAt: 'x'.repeat(9_000) })))).toEqual(INVALID);
+  });
+
+  it('accepts a device\'s upload bookkeeping and does not keep it', async () => {
+    const outcome = await run(op('create', manifest({ attempts: 1, nextAttemptAt: '2026-01-01T00:00:00.000Z' })));
+    expect(outcome).toMatchObject({ status: 'applied' });
+    expect((outcome as { payload: unknown }).payload).toEqual(normalised());
+  });
+
+  it('accepts the longest name and storage key a manifest may have', async () => {
+    const longest = manifest({ name: '\u0001"'.repeat(127), status: 'uploaded', storageKey: '"'.repeat(512) });
+    expect(await run(op('create', longest))).toMatchObject({ status: 'applied' });
+  });
+});
+
+/**
+ * A manifest exactly as the web client sends it once the bytes are uploaded. The same literal is held to
+ * the client's own code by `mediaUploadQueue.test.ts` (frontend, "sends the manifest the server reads"):
+ * media is added to a board, so no object is named, and a recorded clip's type carries its codecs.
+ */
+const SENT_BY_CLIENT = {
+  boardId: BOARD, mimeType: 'video/webm;codecs=vp9', bytes: 3, sha256: 'a'.repeat(64), name: 'take.webm',
+  status: 'uploaded', storageKey: '7/private/media/take.webm',
+};
+/** What is kept of it, in the canonical field order the comparison hashes. */
+const KEPT = { boardId: BOARD, objectId: null, ...SENT_BY_CLIENT, mimeType: 'video/webm' };
+
+describe('importSyncedCanvasMedia — the manifest the web client sends', () => {
+  it('regression: is accepted without an object and with MIME parameters', async () => {
+    const outcome = await run(op('create', SENT_BY_CLIENT));
+    expect(outcome).toMatchObject({ status: 'applied', serverVersion: 1 });
+    expect((outcome as { payload: unknown }).payload).toEqual(KEPT);
+  });
+
+  it('is unchanged when it is sent again, spelled either way', async () => {
+    for (const again of [SENT_BY_CLIENT, { ...SENT_BY_CLIENT, objectId: null }, { ...SENT_BY_CLIENT, mimeType: 'Video/WebM; codecs="vp9,opus"' }]) {
+      expect(await run(op('create', again), mapped(KEPT))).toMatchObject({ status: 'applied', serverVersion: 1 });
+      expect(await run(op('update', again), mapped(KEPT))).toMatchObject({ status: 'applied', serverVersion: 1 });
+    }
+  });
+
+  it.each(['nope', '', 0, false, {}])('refuses the malformed object id %j', async (objectId) => {
+    expect(await run(op('create', { ...SENT_BY_CLIENT, objectId }))).toEqual({ status: 'rejected', detail: 'canvas_media_invalid' });
+  });
+
+  it.each([';codecs=vp9', 'video;codecs=vp9', 'video/;codecs=vp9'])('refuses the MIME type %j', async (mimeType) => {
+    expect(await run(op('create', { ...SENT_BY_CLIENT, mimeType }))).toEqual({ status: 'rejected', detail: 'canvas_media_invalid' });
+  });
 });
 
 describe('importSyncedCanvasMedia', () => {

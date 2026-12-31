@@ -1,3 +1,13 @@
+## 2026-12-30  ✅ RESOLVED Contributors can save the boards they edit (REL-G036)
+
+A workspace Contributor's boards, and their edits to boards shared with them, now save to the workspace and reach other people. The board's own role still decides who may change it. Projects, tickets and chats still need Developer or higher, and stay on the device for a Contributor.
+
+- When the workspace grants less than the browser expected, boards still go up and no longer wait behind other work.
+- A board with a change the workspace did not accept says so, instead of "Saved".
+- Inviting someone to a board that is not saved yet names the reason, and the button shows that it is working.
+- Files on boards count toward the workspace's storage limit, and a deleted board does not come back when an old device syncs.
+- Images, audio and video added to a board save to the workspace. The server refused them because the app did not name a card, or because a recording named its codecs. Files refused before are sent once more, and the cards that waited for them follow.
+
 ## 2026-12-30  ✅ RESOLVED Prompt reuse and scoped CPU memory packages (INF-G031, P0 and native P1)
 
 The app pins [Memory and MCP 2026.10.118 with Engine 2026.10.70](https://github.com/SeanHogg/builderforce-memory/actions/runs/52893729454). The CPU session accepts a caller-provided Mamba-1 checkpoint and matching tokenizer. Each completion discards its working state. No trained weights ship with this update. The [runtime measurements](docs/roadmap/07-LOCAL-AI-RUNTIME.md#prompt-latency-and-working-memory) cover initial prompts, follow-ups and both model control passes.

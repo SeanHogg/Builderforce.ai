@@ -279,7 +279,7 @@ export const APPROVED_PERMANENT = [
   })),
   // User-approved locator and navigation corrections. Keep all existing acceptance scenarios.
   ...[
-    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '47639c4044d68a9f645556abbe4f6eeb872d2212', 'Use the library card instead of Recents and open Board for document and figure checks before and after reload. 2026-12-30: boards are opened by title and checked against the board ids the server lists. The outage case expects the alert of the project route. The seeding case counts real workspace boards. The dropped-media case moved, with every check, to canvas-offline-media.spec.ts.'],
+    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', 'b1535abebe0beb2bbc907b096c2875677f6d97c7', 'Use the library card instead of Recents and open Board for document and figure checks before and after reload. 2026-12-30: boards are opened by title and checked against the board ids the server lists. The outage case expects the alert of the project route. The seeding case counts real workspace boards. The dropped-media case moved, with every check, to canvas-offline-media.spec.ts.'],
     ['qa-e2e/tests/accessibility-wcag22.spec.ts', 'e49207d357318209847321ea167b2b43eb0b3f7e', 'Use the named complementary region and exercise the necessary-only action by keyboard.'],
   ].map(([file, blob, changed]) => ({
     file, blob, changed, approvedBy: 'user',

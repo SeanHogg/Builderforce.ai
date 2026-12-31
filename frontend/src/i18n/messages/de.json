@@ -24476,7 +24476,8 @@
         "offline": "Offline · auf diesem Gerät gespeichert",
         "denied": "Die Synchronisierung ist auf diesem Gerät deaktiviert",
         "unbound": "Nur auf diesem Gerät gespeichert",
-        "needsRole": "Nur auf diesem Gerät gespeichert · Synchronisierung erfordert die Rolle „Entwickler“",
+        "needsRole": "Nur auf diesem Gerät gespeichert · Synchronisierung erfordert mindestens die Rolle „Mitwirkender“",
+        "refused": "Nicht vollständig gespeichert · der Workspace hat eine Änderung nicht angenommen",
         "busy": "Synchronisierung läuft in einem anderen Tab"
       },
       "pending": "{count, plural, one {# Änderung wartet} other {# Änderungen warten}}"
@@ -26371,6 +26372,8 @@
     "collaboratorInvitedEmail": "Mitarbeiter per E-Mail eingeladen",
     "collaboratorInvited": "Mitarbeiter in Builderforce eingeladen",
     "inviteFailed": "Einladung fehlgeschlagen",
+    "inviting": "Wird eingeladen…",
+    "inviteBoardNotSaved": "Dieses Canvas ist noch nicht in Ihrem Workspace gespeichert, daher kann noch niemand eingeladen werden. Ihre Arbeit liegt auf diesem Gerät. Versuchen Sie es erneut, sobald es gespeichert ist.",
     "largeSessionHint": "Nur sichtbare Objekte werden gerendert. Nutzen Sie Rahmen oder blenden Sie schwere Objekte aus, damit die Navigation schnell bleibt.",
     "tourLabel": "Geführte Tour",
     "tourOfferTitle": "Willkommen im Creation Canvas",
@@ -33455,7 +33458,7 @@
   "canvasLibrary": {
     "pendingTitle": "Warten auf Speicherung",
     "pendingHint": "Diese Canvas liegen noch in diesem Browser. Öffne einen, um ihn in deinem Workspace zu speichern.",
-    "pendingNeedsRole": "Diese Canvas liegen nur in diesem Browser. Um sie in diesem Workspace zu speichern, ist mindestens die Rolle „Entwickler“ erforderlich.",
+    "pendingNeedsRole": "Diese Canvas liegen nur in diesem Browser. Um sie in diesem Workspace zu speichern, ist mindestens die Rolle „Mitwirkender“ erforderlich.",
     "pendingBadge": "Noch nicht gespeichert",
     "boardsFailed": "Die Boards auf diesem Gerät konnten nicht geladen werden.",
     "untitled": "Unbenannter Canvas",

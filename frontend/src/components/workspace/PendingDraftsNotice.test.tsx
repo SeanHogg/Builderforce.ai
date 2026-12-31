@@ -49,8 +49,19 @@ describe('local draft actions on /create', () => {
     expect(screen.getAllByRole('columnheader')).toHaveLength(4);
   });
 
-  it('regression: names the role instead of offering to save where the role may not push', async () => {
+  it('regression: offers a contributor to save, as their boards are saved to the workspace', async () => {
     window.localStorage.setItem('bf_tenant_token', `h.${btoa(JSON.stringify({ tid: 14, role: 'contributor' }))}.s`);
+    try {
+      render(<PendingDraftsNotice />);
+      expect(await screen.findByText('canvasLibrary.pendingHint')).toBeInTheDocument();
+      expect(screen.queryByText('canvasLibrary.pendingNeedsRole')).toBeNull();
+    } finally {
+      window.localStorage.removeItem('bf_tenant_token');
+    }
+  });
+
+  it('regression: names the role instead of offering to save where the role may not push', async () => {
+    window.localStorage.setItem('bf_tenant_token', `h.${btoa(JSON.stringify({ tid: 14, role: 'viewer' }))}.s`);
     try {
       render(<PendingDraftsNotice />);
       expect(await screen.findByText('canvasLibrary.pendingNeedsRole')).toBeInTheDocument();

@@ -24476,7 +24476,8 @@
         "offline": "Hors ligne · enregistré sur cet appareil",
         "denied": "La synchronisation est désactivée sur cet appareil",
         "unbound": "Enregistré sur cet appareil uniquement",
-        "needsRole": "Enregistré sur cet appareil uniquement · la synchronisation nécessite le rôle Développeur",
+        "needsRole": "Enregistré sur cet appareil uniquement · la synchronisation nécessite le rôle Contributeur ou supérieur",
+        "refused": "Enregistrement incomplet · l’espace de travail n’a pas accepté une modification",
         "busy": "Synchronisation dans un autre onglet"
       },
       "pending": "{count, plural, one {# modification en attente} other {# modifications en attente}}"
@@ -26371,6 +26372,8 @@
     "collaboratorInvitedEmail": "Collaborateur invité par e-mail",
     "collaboratorInvited": "Collaborateur invité dans Builderforce",
     "inviteFailed": "Échec de l’invitation",
+    "inviting": "Invitation…",
+    "inviteBoardNotSaved": "Ce canevas n’est pas encore enregistré dans votre espace de travail : personne ne peut donc y être invité. Votre travail est conservé sur cet appareil. Réessayez une fois qu’il est enregistré.",
     "largeSessionHint": "Seuls les objets visibles sont rendus. Utilisez des cadres ou masquez les objets lourds pour garder une navigation fluide.",
     "tourLabel": "Visite guidée",
     "tourOfferTitle": "Bienvenue dans le Canvas de création",
@@ -33455,7 +33458,7 @@
   "canvasLibrary": {
     "pendingTitle": "En attente d’enregistrement",
     "pendingHint": "Ces canevas sont encore conservés dans ce navigateur. Ouvrez-en un pour l’enregistrer dans votre espace de travail.",
-    "pendingNeedsRole": "Ces canevas sont conservés uniquement dans ce navigateur. Les enregistrer dans cet espace de travail nécessite le rôle Développeur ou supérieur.",
+    "pendingNeedsRole": "Ces canevas sont conservés uniquement dans ce navigateur. Les enregistrer dans cet espace de travail nécessite le rôle Contributeur ou supérieur.",
     "pendingBadge": "Pas encore enregistré",
     "boardsFailed": "Impossible de charger les tableaux sur cet appareil.",
     "untitled": "Canevas sans titre",

@@ -319,6 +319,7 @@ export async function handleSyncPush(body: unknown, deps: SyncPushDeps): Promise
   const bound = await resolveSyncDestination(batch.destination, deps.auth, deps.stores, {
     purpose: 'push',
     projectsCreatedInBatch,
+    events: batch.events,
   });
   if (!bound.ok) return { ok: false, status: bound.status, code: bound.code };
 

@@ -17,7 +17,7 @@
  *   9. an edit made through the REST route from a second context appears when the board is reopened.
  * Dropped media is proved in `canvas-offline-media.spec.ts`.
  *
- * Proofs 3, 6, 8 and 9 send work to the server, so they need a Developer in the QA workspace (`requireSyncRole`).
+ * Proofs 3, 6, 8 and 9 send work to the server, so they need a Contributor or higher in the QA workspace (`requireSyncRole`).
  *
  * Run: `pnpm exec playwright test tests/canvas-offline-acceptance.spec.ts` with BF_BASE_URL set.
  */

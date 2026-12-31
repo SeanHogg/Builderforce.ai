@@ -10,6 +10,7 @@ import {
   type CreationSessionSummary,
   type MintedCanvasInviteLink,
 } from '@/lib/builderforceApi';
+import { useUnsavedBoardText } from './hooks/useUnsavedBoardText';
 
 /**
  * "Send someone the link" for a canvas that belongs to a workspace.
@@ -46,6 +47,7 @@ export function CanvasInviteLinkPanel({ sessionId, role }: {
   const [linkRole, setLinkRole] = useState<CanvasInviteLinkRole>('editor');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const unsavedText = useUnsavedBoardText(sessionId);
 
   const isOwner = role === 'owner';
 
@@ -62,11 +64,17 @@ export function CanvasInviteLinkPanel({ sessionId, role }: {
 
   if (!isOwner) return null;
 
+  const mint = async () => {
+    const unsaved = await unsavedText();
+    if (unsaved) { setNotice(unsaved); return; }
+    setMinted(await creationSessionsApi.inviteLinks.create(sessionId, { role: linkRole }));
+    refresh();
+  };
+
   const create = () => {
     setBusy(true);
     setNotice('');
-    creationSessionsApi.inviteLinks.create(sessionId, { role: linkRole })
-      .then((link) => { setMinted(link); refresh(); })
+    mint()
       .catch((error) => setNotice(faultText(error, t('inviteLinkFailed'))))
       .finally(() => setBusy(false));
   };
@@ -101,7 +109,7 @@ export function CanvasInviteLinkPanel({ sessionId, role }: {
           <option value="commenter">{t('roleCommenter')}</option>
           <option value="editor">{t('roleEditor')}</option>
         </select>
-        <button type="button" onClick={create} disabled={busy}>
+        <button type="button" onClick={create} disabled={busy} aria-busy={busy}>
           {busy ? t('inviteLinkCreating') : t('inviteLinkCreate')}
         </button>
       </div>

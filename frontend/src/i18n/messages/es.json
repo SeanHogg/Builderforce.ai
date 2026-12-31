@@ -24476,7 +24476,8 @@
         "offline": "Sin conexión · guardado en este dispositivo",
         "denied": "La sincronización está desactivada en este dispositivo",
         "unbound": "Guardado solo en este dispositivo",
-        "needsRole": "Guardado solo en este dispositivo · sincronizar requiere el rol de Desarrollador",
+        "needsRole": "Guardado solo en este dispositivo · sincronizar requiere el rol de Colaborador o superior",
+        "refused": "No se guardó todo · el espacio de trabajo no aceptó un cambio",
         "busy": "Sincronizando en otra pestaña"
       },
       "pending": "{count, plural, one {# cambio en espera} other {# cambios en espera}}"
@@ -26371,6 +26372,8 @@
     "collaboratorInvitedEmail": "Colaborador invitado por correo",
     "collaboratorInvited": "Colaborador invitado en Builderforce",
     "inviteFailed": "Error al invitar",
+    "inviting": "Invitando…",
+    "inviteBoardNotSaved": "Este lienzo aún no está guardado en tu espacio de trabajo, así que no se puede invitar a nadie. Tu trabajo se conserva en este dispositivo. Vuelve a intentarlo cuando esté guardado.",
     "largeSessionHint": "Solo se renderizan los objetos visibles. Usa marcos u oculta objetos pesados para mantener la navegación rápida.",
     "tourLabel": "Visita guiada",
     "tourOfferTitle": "Te damos la bienvenida al Lienzo de Creación",
@@ -33455,7 +33458,7 @@
   "canvasLibrary": {
     "pendingTitle": "Pendientes de guardar",
     "pendingHint": "Estos lienzos siguen guardados en este navegador. Abre uno para guardarlo en tu espacio de trabajo.",
-    "pendingNeedsRole": "Estos lienzos están guardados solo en este navegador. Guardarlos en este espacio de trabajo requiere el rol de Desarrollador o superior.",
+    "pendingNeedsRole": "Estos lienzos están guardados solo en este navegador. Guardarlos en este espacio de trabajo requiere el rol de Colaborador o superior.",
     "pendingBadge": "Aún no guardado",
     "boardsFailed": "No se pudieron cargar los tableros de este dispositivo.",
     "untitled": "Lienzo sin título",

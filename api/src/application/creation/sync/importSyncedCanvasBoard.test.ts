@@ -63,6 +63,13 @@ describe('importSyncedCanvasBoard — create', () => {
     expect(tx.calls.filter((c) => c.kind === 'insert')).toEqual([]);
   });
 
+  it('regression: a deleted board is answered as deleted and gets no live record', async () => {
+    access.resolve.mockResolvedValue(session('owner', 'deleted'));
+    const tx = dbOf();
+    expect(await run(create(), { tx })).toEqual({ status: 'rejected', detail: 'canvas_board_deleted' });
+    expect(tx.calls.filter((c) => c.kind === 'insert')).toEqual([]);
+  });
+
   it('answers a replay from its mapping, and a different payload under the same id as a conflict', async () => {
     access.resolve.mockResolvedValue(session('owner'));
     const same = { title: 'Roadmap', mode: 'work' };

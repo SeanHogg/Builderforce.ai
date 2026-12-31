@@ -17,6 +17,7 @@ import {
   defineRecordIndex,
   selectByIndex,
   selectRecords,
+  settleRefusedWrites,
   type EntityDestination,
   type LocalFirstStore,
   type LocalFirstTransaction,
@@ -260,6 +261,8 @@ export async function ingestFromServer(
       // must be ingested (an equal payload returns just below).
       if (existing && snapshot.versions?.[id] !== undefined && known > version) return;
       await tx.putMapping({ destination, entityType, clientEntityId: id, serverId: id, serverVersion: Math.max(version, known) });
+      // The row is about to hold the server's value (or already does): a change of it the server refused is over.
+      await settleRefusedWrites(tx, { entityType, id, destination });
       // OWN ECHO: the server's canonical copy of what this device holds (it fills in the nulls a push leaves out) is the
       // same value — rewriting it would stamp this device's own write as a newer, server-authored version, and the tab's
       // next edit of the object would read it as another writer's. The header compares whole (it carries device fields).
@@ -322,6 +325,7 @@ export async function ingestFromServer(
         // snapshot is older, not because the server deleted it.
         if (options.mappedBefore && !options.mappedBefore.has(key(row.entityType, row.id))) continue;
         await tx.put<ObjectPayload | EdgePayload>({ ...row, version: row.version + 1, baseVersion: row.version, updatedAt: stamp, deletedAt: stamp, provenance: serverProvenance() }, row.version);
+        await settleRefusedWrites(tx, row);
         result.removed += 1;
       }
     }

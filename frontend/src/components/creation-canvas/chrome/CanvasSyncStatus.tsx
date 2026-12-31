@@ -17,7 +17,7 @@ export interface CanvasSyncStatusProps {
   state: WebSyncState;
   /** Events still owed to the server (held ones included). */
   pending: number;
-  /** Why work is kept on this device, when the driver knows: the role may not send it. */
+  /** Why work is kept on this device, when that is known: the role may not send it, or the server refused it for good. */
   heldFor?: WebSyncStatus['heldFor'];
 }
 
@@ -37,7 +37,7 @@ export function CanvasSyncStatus({ state, pending, heldFor }: CanvasSyncStatusPr
       case 'held': return t('state.held');
       case 'offline': return t('state.offline');
       case 'denied': return t('state.denied');
-      case 'unbound': return heldFor === 'role' ? t('state.needsRole') : t('state.unbound');
+      case 'unbound': return heldFor === 'role' ? t('state.needsRole') : heldFor === 'refusal' ? t('state.refused') : t('state.unbound');
       case 'busy': return t('state.busy');
     }
   };
@@ -59,7 +59,7 @@ export function CanvasSyncStatus({ state, pending, heldFor }: CanvasSyncStatusPr
         color: 'var(--text-secondary)',
       }}
     >
-      <span aria-hidden="true" style={{ width: 8, height: 8, flexShrink: 0, borderRadius: 'var(--radius-full)', background: TONE[state] }} />
+      <span aria-hidden="true" style={{ width: 8, height: 8, flexShrink: 0, borderRadius: 'var(--radius-full)', background: heldFor === 'refusal' ? 'var(--error)' : TONE[state] }} />
       <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {text}
       </span>

@@ -11,6 +11,7 @@ import { CanvasInviteLinkPanel } from '../CanvasInviteLinkPanel';
 import { useCanvasMenusSlice, useCanvasTemplatesSlice } from '../canvasBoardSlices';
 import { useCanvasRoom } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useUnsavedBoardText } from '../hooks/useUnsavedBoardText';
 import { useCanvasSessionFacts } from './canvasSessionContext';
 import styles from '../styles/chrome.module.css';
 import commandBarStyles from '../styles/commandBar.module.css';
@@ -61,8 +62,25 @@ export function CanvasInviteSheet() {
   const { inviteDraft: draft } = useCanvasTemplatesSlice();
   const { sharedRoom, inRoom, currentUserId, allMembers, setAllMembers, pendingInvitations, setPendingInvitations } = useCanvasRoom();
   const { exportSession: onExport } = useCanvasActionGroup('files');
+  const unsavedText = useUnsavedBoardText(sessionId);
+  const [inviting, setInviting] = useState(false);
   if (!open) return null;
-  const invite = () => { void creationSessionsApi.invite(sessionId, { email: draft.email.trim() }, draft.role).then(async (result) => { if ('acceptPath' in result) { await copyTextToClipboard(`${canvasWebOrigin()}${result.acceptPath}`); setPendingInvitations((current) => [...current.filter((item) => item.id !== result.invitationId), { id: result.invitationId, email: result.email, role: result.role as SessionRole, expiresAt: result.expiresAt, acceptedAt: null, revokedAt: null, createdAt: new Date().toISOString() }]); notify(result.emailSent ? t('invitationEmailed') : t('invitationSavedLinkCopied')); } else { const detail = await creationSessionsApi.get(sessionId); setAllMembers(detail.members); notify(result.emailSent ? t('collaboratorInvitedEmail') : t('collaboratorInvited')); } draft.setEmail(''); }).catch((error) => notify(faultText(error, t('inviteFailed')))); };
+  const sendInvite = async () => {
+    const unsaved = await unsavedText();
+    if (unsaved) { notify(unsaved); return; }
+    const result = await creationSessionsApi.invite(sessionId, { email: draft.email.trim() }, draft.role);
+    if ('acceptPath' in result) {
+      await copyTextToClipboard(`${canvasWebOrigin()}${result.acceptPath}`);
+      setPendingInvitations((current) => [...current.filter((item) => item.id !== result.invitationId), { id: result.invitationId, email: result.email, role: result.role as SessionRole, expiresAt: result.expiresAt, acceptedAt: null, revokedAt: null, createdAt: new Date().toISOString() }]);
+      notify(result.emailSent ? t('invitationEmailed') : t('invitationSavedLinkCopied'));
+    } else {
+      const detail = await creationSessionsApi.get(sessionId);
+      setAllMembers(detail.members);
+      notify(result.emailSent ? t('collaboratorInvitedEmail') : t('collaboratorInvited'));
+    }
+    draft.setEmail('');
+  };
+  const invite = () => { setInviting(true); void sendInvite().catch((error) => notify(faultText(error, t('inviteFailed')))).finally(() => setInviting(false)); };
   const changeRole = (member: SessionMember, role: SessionRole) => { void creationSessionsApi.members.update(sessionId, member.userId, role).then(() => setAllMembers((current) => current.map((item) => item.userId === member.userId ? { ...item, role } : item))).catch((error) => notify(faultText(error, t('roleUpdateFailed')))); };
   const removeMember = (member: SessionMember) => { void creationSessionsApi.members.remove(sessionId, member.userId).then(() => setAllMembers((current) => current.filter((item) => item.userId !== member.userId))).catch((error) => notify(faultText(error, t('memberRemovalFailed')))); };
   const revokeInvitation = (invitation: CreationSessionInvitation) => { void creationSessionsApi.invitations.revoke(sessionId, invitation.id).then(() => { setPendingInvitations((current) => current.filter((item) => item.id !== invitation.id)); notify(t('invitationRevoked')); }).catch((error) => notify(faultText(error, t('invitationRevokeFailed')))); };
@@ -96,7 +114,7 @@ export function CanvasInviteSheet() {
           because the link is the one that works when all you have is a chat window.
           The panel is owner-gated and decides that itself. */}
       <CanvasInviteLinkPanel sessionId={sessionId} role={sessionRole} />
-      <div><input value={draft.email} onChange={(event) => draft.setEmail(event.target.value)} placeholder={t('emailPlaceholder')} /><select aria-label={t('invitationRole')} value={draft.role} onChange={(event) => draft.setRole(event.target.value as SessionRole)}><RoleOptions /></select><button disabled={!draft.email.trim()} onClick={invite}>{t('invite')}</button></div>
+      <div><input value={draft.email} onChange={(event) => draft.setEmail(event.target.value)} placeholder={t('emailPlaceholder')} /><select aria-label={t('invitationRole')} value={draft.role} onChange={(event) => draft.setRole(event.target.value as SessionRole)}><RoleOptions /></select><button disabled={inviting || !draft.email.trim()} aria-busy={inviting} onClick={invite}>{inviting ? t('inviting') : t('invite')}</button></div>
       {sessionRole === 'owner' && <div aria-label={t('sessionMembers')}>{allMembers.map((member) => <div key={member.userId} style={LIST_ROW_STYLE}>
         <span>{member.displayName || t('collaborator')}{member.userId === currentUserId ? ` ${t('youSuffix')}` : ''}</span>
         <select aria-label={t('roleFor', { name: member.displayName || member.userId })} value={member.role} onChange={(event) => changeRole(member, event.target.value as SessionRole)}><RoleOptions /></select>

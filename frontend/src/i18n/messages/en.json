@@ -24451,7 +24451,8 @@
         "offline": "Offline · saved on this device",
         "denied": "Sync is turned off for this device",
         "unbound": "Saved on this device only",
-        "needsRole": "Saved on this device only · syncing requires the Developer role",
+        "needsRole": "Saved on this device only · syncing requires the Contributor role or higher",
+        "refused": "Not fully saved · the workspace did not accept a change",
         "busy": "Syncing in another tab"
       },
       "pending": "{count, plural, one {# change waiting} other {# changes waiting}}"
@@ -26346,6 +26347,8 @@
     "collaboratorInvitedEmail": "Collaborator invited by email",
     "collaboratorInvited": "Collaborator invited in Builderforce",
     "inviteFailed": "Invite failed",
+    "inviting": "Inviting…",
+    "inviteBoardNotSaved": "This canvas is not saved to your workspace yet, so nobody can be invited to it. Your work is kept on this device. Try again once it is saved.",
     "largeSessionHint": "Only visible Objects are rendered. Use frames or hide heavy Objects to keep navigation fast.",
     "tourLabel": "Guided tour",
     "tourOfferTitle": "Welcome to the Creation Canvas",
@@ -32713,7 +32716,7 @@
   "canvasLibrary": {
     "pendingTitle": "Waiting to be saved",
     "pendingHint": "These canvases are still held in this browser. Open one to save it to your workspace.",
-    "pendingNeedsRole": "These canvases are held in this browser only. Saving them to this workspace requires the Developer role or higher.",
+    "pendingNeedsRole": "These canvases are held in this browser only. Saving them to this workspace requires the Contributor role or higher.",
     "pendingBadge": "Not saved yet",
     "boardsFailed": "Couldn’t load the boards on this device.",
     "untitled": "Untitled canvas",

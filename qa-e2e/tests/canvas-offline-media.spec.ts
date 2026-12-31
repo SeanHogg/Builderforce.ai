@@ -3,7 +3,7 @@
  * uploaded URL after reconnect, and still render from that URL once the device copy is evicted.
  * The other proofs are in `canvas-offline-acceptance.spec.ts`.
  *
- * It sends work to the server, so it needs a Developer in the QA workspace (`requireSyncRole`).
+ * It sends work to the server, so it needs a Contributor or higher in the QA workspace (`requireSyncRole`).
  *
  * Run: `pnpm exec playwright test tests/canvas-offline-media.spec.ts` with BF_BASE_URL set.
  */

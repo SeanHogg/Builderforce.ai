@@ -86,6 +86,14 @@ describe('storeTenantAsset', () => {
       .toEqual({ error: 'type-not-allowed', type: 'application/x-msdownload' });
   });
 
+  it.each([false, true])('regression: a recorded clip that names its codecs is kept as the video it is (private: %s)', async (isPrivate) => {
+    const bucket = fakeBucket();
+    const clip = fakeFile('take.webm', 'video/webm;codecs=vp9', 11 * 1024 * 1024);
+    const stored = await storeTenantAsset(bucket, clip, actor, { private: isPrivate });
+    expect(stored).toMatchObject({ name: 'take.webm', type: 'video/webm' });
+    expect(bucket.objects[(stored as { key: string }).key]?.type).toBe('video/webm');
+  });
+
   it('stores an allowed file under a tenant-prefixed key', async () => {
     const bucket = fakeBucket();
     const stored = await storeTenantAsset(bucket, fakeFile('a.png', 'image/png', 10), actor);

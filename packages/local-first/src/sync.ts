@@ -11,9 +11,10 @@ import { partitionUnboundPending, type UnboundSyncRefusal } from './creationDest
 import { destinationsForSync, readOfflineDestinations } from './destinationRebind.js';
 import type { LocalFirstStore, LocalFirstTransaction } from './store.js';
 import type { CoordinatorLeaseFence } from './syncLease.js';
+import { acknowledgeAccepted } from './acceptedWrites.js';
 import { rebaseImportsOntoMapping, rebaseNewerWrites } from './journalRules.js';
 import { nextHoldTransition, type HoldStatus } from './holdLimits.js';
-import { takeRound } from './syncRound.js';
+import { takeRound, type SyncRoundOptions } from './syncRound.js';
 import { withOwnPayload, type OutgoingPayloads } from './outgoingScreen.js';
 import { addSyncSummary, countReceipt, emptySyncSummary, type SyncSummary } from './syncSummary.js';
 import { parseSyncId, type SyncId } from './entityId.js';
@@ -84,17 +85,6 @@ function transportInit(fence: CoordinatorLeaseFence | undefined): SyncTransportI
   return fence ? { signal: fence.signal } : undefined;
 }
 
-/**
- * One `synchronize` round. `pull: false` pushes ONLY — no pull before or after. A drain sending
- * a long queue pulls once at the start and once at the end, not twice per batch: every request
- * counts against the tenant's rate limit, which the person's own tabs share.
- */
-export interface SyncRoundOptions {
-  readonly pull?: boolean;
-  /** A scope read verifies access without transmitting any queued writes. */
-  readonly push?: boolean;
-}
-
 export interface SyncCoordinatorOptions {
   store: LocalFirstStore;
   transport: SyncTransport;
@@ -128,6 +118,7 @@ export interface SnapshottedSyncInput {
   readonly liveLookup?: () => unknown;
 }
 
+export type { SyncRoundOptions } from './syncRound.js';
 export type { SyncSummary } from './syncSummary.js';
 export { wireDependencies } from './syncBatch.js';
 
@@ -301,7 +292,7 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
     // Everything the batch carries is committed BEFORE the push: a resend after a lost response
     // must carry the bytes the server already hashed (`syncRound.ts`).
     const { batch, bytes, refused } = await takeRound(
-      options.store, destination, { maxEvents, maxBytes, at: now().getTime() }, () => assertFenceHolds(fence), options.outgoing,
+      options.store, destination, { maxEvents, maxBytes, at: now().getTime(), only: round.only }, () => assertFenceHolds(fence), options.outgoing,
     );
     const summary: SyncSummary = { ...emptySyncSummary(refused.length), pulled: pulled.count, conflicts: pulled.conflicts, bytes };
     if (batch.length === 0) return summary;
@@ -362,8 +353,7 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
         }
         if (receipt.status === 'accepted' || receipt.status === 'duplicate') acknowledged.push(event.eventId);
         const permanent = receipt.status === 'rejected' && isPermanentRefusal(receipt.detail);
-        // A refusal no resend can fix is dead-lettered (not re-sent, not counted). Dependents are
-        // NOT dead-lettered: they are blocked while no live event holds that key.
+        // A refusal no resend can fix is dead-lettered. Dependents are not: they are BLOCKED until replaced.
         if (permanent) await tx.deadLetter(event.eventId, receipt.detail ?? 'rejected', now().toISOString());
         // Anything else the server did not take (including an unknown refusal) is a HOLD.
         const holds = receipt.status === 'dependency_pending' || receipt.status === 'conflict'
@@ -375,7 +365,7 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
           else await tx.hold(event.eventId, next.hold);
         }
       }
-      await tx.acknowledge(acknowledged);
+      await acknowledgeAccepted(tx, batch, acknowledged, destination);
     });
     if (round.pull === false) return summary;
     const caughtUp = await pull(destination, fence);

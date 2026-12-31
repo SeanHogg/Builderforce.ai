@@ -1,4 +1,4 @@
-import { assetMaxBytes } from '@builderforce/asset-limits';
+import { assetMaxBytes, bareMimeType } from '@builderforce/asset-limits';
 import { isKeyOwnedByTenant } from '../../domain/shared/r2Keys';
 import { signPublishUpload, signUpload } from '../../infrastructure/auth/uploadSign';
 
@@ -164,19 +164,21 @@ export async function storeTenantAsset(
   if (!bucket) return { error: 'unconfigured' };
   if (!file) return { error: 'no-file' };
 
-  const allowInline = isAllowedAsset(file.type, file.name);
+  // A recorded clip names its codecs (`video/webm;codecs=vp9`): the policy is about the type alone.
+  const type = bareMimeType(file.type);
+  const allowInline = isAllowedAsset(type, file.name);
   const opaqueAttachment = options.private && !allowInline;
-  const maxBytes = assetMaxBytes(opaqueAttachment ? 'application/octet-stream' : file.type);
+  const maxBytes = assetMaxBytes(opaqueAttachment ? 'application/octet-stream' : type);
   if (file.size > maxBytes) return { error: 'too-large', maxBytes };
-  if (!opaqueAttachment && !allowInline) return { error: 'type-not-allowed', type: file.type };
+  if (!opaqueAttachment && !allowInline) return { error: 'type-not-allowed', type };
 
   const key = options.private ? privateMediaKey(actor.tenantId, file.name) : assetKey(actor.tenantId, actor.userId, file.name);
   await bucket.put(key, file.stream(), {
-    httpMetadata: { contentType: opaqueAttachment ? 'application/octet-stream' : file.type, ...(opaqueAttachment ? { contentDisposition: 'attachment' } : {}) },
+    httpMetadata: { contentType: opaqueAttachment ? 'application/octet-stream' : type, ...(opaqueAttachment ? { contentDisposition: 'attachment' } : {}) },
     customMetadata: { originalName: file.name, tenantId: String(actor.tenantId), ...(options.private ? { private: '1' } : {}) },
   });
 
-  return { key, name: file.name, type: file.type, size: file.size, ...(options.private ? { private: true } : {}) };
+  return { key, name: file.name, type, size: file.size, ...(options.private ? { private: true } : {}) };
 }
 
 /**

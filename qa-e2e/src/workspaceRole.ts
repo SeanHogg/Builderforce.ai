@@ -7,9 +7,9 @@ export interface WorkspaceMembership {
   role?: string;
 }
 
-/** The API's rule for a canvas sync push (`mayBindSyncDestination`); below it the push answers 403 `destination_bind_forbidden`. */
+/** The API's rule for a boards-only sync push (`mayBindSyncDestination`); below it the push answers 403 `destination_bind_forbidden`. */
 export function canPushCanvasSync(role: string | null | undefined): boolean {
-  return hasMinRole(role, TenantRole.DEVELOPER);
+  return hasMinRole(role, TenantRole.CONTRIBUTOR);
 }
 
 /** CI logs name the account and workspace. Every Playwright worker signs in again, so only the process that started the run says so. */
@@ -32,6 +32,6 @@ export function describeWorkspaceRole(
     : 'This account has no workspace with that access. Grant it one, then set the repository variable BF_QA_TENANT_ID to its id.';
   return {
     info,
-    warning: `Canvas sync pushes need Developer or higher, so workspace ${listed(selected)} will refuse them with 403 destination_bind_forbidden. ${fix}`,
+    warning: `Canvas sync pushes need Contributor or higher, so workspace ${listed(selected)} will refuse them with 403 destination_bind_forbidden. ${fix}`,
   };
 }

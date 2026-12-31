@@ -29,6 +29,22 @@ beforeEach(async () => {
   await sync.join('eddie', BOARD, 'editor');
 });
 
+/** A dropped picture's manifest as the web client sends it: it names the board and no object. */
+const picture = {
+  boardId: BOARD, mimeType: 'image/png', bytes: 1, sha256: 'a'.repeat(64), name: 'logo.png', status: 'uploaded', storageKey: '7/private/media/logo.png',
+};
+
+it('regression: a picture dropped on a board reaches the next device: its manifest, then the card that shows it', async () => {
+  const content = { title: 'Logo', url: 'https://api.example/api/brain/uploads/7/private/media/logo.png', storageKey: picture.storageKey };
+  expect(await sync.push('olive', [
+    ['canvas-media', uuid(23), 'create', picture],
+    ['canvas-object', uuid(24), 'create', { boardId: BOARD, kind: 'image', canvasData: { x: 1 }, content }],
+  ])).toEqual(['accepted', 'accepted']);
+  const pulled = await sync.pull('eddie', BOARD);
+  expect(pulled.find((row) => row.id === uuid(24))?.payload).toMatchObject({ kind: 'image', content });
+  expect((await sync.record('canvas-media', uuid(23)))?.payload).toEqual({ ...picture, objectId: null });
+});
+
 describe('an object somebody else is editing', () => {
   const lock = (who: string, seconds: number) => sync.pg.query(
     `UPDATE creation_session_objects SET locked_by = $1, lock_expires_at = $2 WHERE id = $3`,
@@ -71,6 +87,12 @@ describe('a workspace at its storage cap', () => {
     ])).toEqual(Array(3).fill('rejected:storage_cap_reached'));
     expect(await count('creation_sessions')).toBe(1);
     expect(await count('creation_session_timeline')).toBe(0);
+  });
+
+  it('regression: the storage cap applies to a synced media manifest', async () => {
+    atCap();
+    expect(await sync.push('olive', [['canvas-media', uuid(23), 'create', picture]])).toEqual(['rejected:storage_cap_reached']);
+    expect(await sync.record('canvas-media', uuid(23))).toBeUndefined();
   });
 
   it('can still delete, to make room', async () => {
