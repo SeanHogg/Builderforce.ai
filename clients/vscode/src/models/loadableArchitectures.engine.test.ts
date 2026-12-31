@@ -57,4 +57,12 @@ it("the vendored addon reports the shared CPU families and only Qwen3 on support
   expect([...cpu.architectures].sort()).toEqual([...LOADABLE_GGUF_ARCHITECTURES].sort());
   expect(webgpu.supported).toBe(support.supported);
   expect(webgpu.architectures).toEqual(webgpu.supported ? ["qwen3"] : []);
+
+  // Mamba-130M keeps one fixed recurrent state, independent of the number of tokens.
+  const { BfiEngine } = loadBfiNode(addon);
+  const shape = { layers: 24, recurrentLayers: 24, recurrentLayerBytes: 116_736, trainedContext: 2048, kvHeads: 0, headDim: 0 };
+  const kvBudgetBytes = shape.recurrentLayers * shape.recurrentLayerBytes;
+  expect(BfiEngine.contextFor({ ...shape, backend: "cpu", kvBudgetBytes })).toBe(shape.trainedContext);
+  expect(BfiEngine.contextFor({ ...shape, backend: "cpu", kvBudgetBytes: kvBudgetBytes - 1 })).toBe(0);
+  expect(BfiEngine.contextFor({ ...shape, backend: "webgpu", kvBudgetBytes })).toBe(0);
 }, 60_000);

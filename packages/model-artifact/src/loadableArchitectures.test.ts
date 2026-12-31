@@ -10,7 +10,7 @@ import {
 
 describe('isLoadableArchitecture', () => {
   it('regression: only the CPU families the released engine loads are listed, two of them with experts', () => {
-    expect(LOADABLE_GGUF_ARCHITECTURES).toEqual(['qwen3', 'qwen35', 'llama', 'phi3', 'gemma3', 'qwen3moe', 'glm4moe']);
+    expect(LOADABLE_GGUF_ARCHITECTURES).toEqual(['qwen3', 'qwen35', 'llama', 'phi3', 'gemma3', 'mamba', 'qwen3moe', 'glm4moe']);
     expect(LEGACY_GGUF_ARCHITECTURES).toEqual(['qwen3']);
     for (const name of LOADABLE_GGUF_ARCHITECTURES) expect(isLoadableArchitecture(name)).toBe(true);
   });
@@ -21,7 +21,7 @@ describe('isLoadableArchitecture', () => {
   });
 
   it('regression: other architectures and partial matches remain unsupported', () => {
-    for (const name of ['mamba', 'qwen2', 'qwen', 'deepseek2']) expect(isLoadableArchitecture(name)).toBe(false);
+    for (const name of ['mamba2', 'mamba3', 'Mamba', 'qwen2', 'qwen', 'deepseek2']) expect(isLoadableArchitecture(name)).toBe(false);
   });
 
   it('regression: the name is compared exactly, as the engine does', () => {
@@ -45,17 +45,17 @@ describe('isLoadableArchitecture', () => {
 
 describe('localEngineRefusal', () => {
   it('refuses an unsupported family only for the formats bfi runs', () => {
-    expect(localEngineRefusal({ format: 'gguf', architecture: 'mamba' })).toBe(MODEL_ARCHITECTURE_UNSUPPORTED);
-    expect(localEngineRefusal({ format: 'lora-adapter', architecture: 'mamba' })).toBe(MODEL_ARCHITECTURE_UNSUPPORTED);
+    expect(localEngineRefusal({ format: 'gguf', architecture: 'mamba2' })).toBe(MODEL_ARCHITECTURE_UNSUPPORTED);
+    expect(localEngineRefusal({ format: 'lora-adapter', architecture: 'mamba2' })).toBe(MODEL_ARCHITECTURE_UNSUPPORTED);
     for (const format of ['onnx', 'evermind', 'safetensors', 'hf-bundle', 'not-a-format']) {
-      expect(localEngineRefusal({ format, architecture: 'mamba' })).toBeUndefined();
+      expect(localEngineRefusal({ format, architecture: 'mamba2' })).toBeUndefined();
     }
   });
 
   it('passes a loadable or unknown family, and honours a given list', () => {
     for (const format of ['gguf', 'lora-adapter']) {
       for (const architecture of LOADABLE_GGUF_ARCHITECTURES) {
-        if (format === 'gguf' || !EXPERT_GGUF_ARCHITECTURES.includes(architecture)) expect(localEngineRefusal({ format, architecture })).toBeUndefined();
+        if (format === 'gguf' || ['qwen3', 'qwen35', 'llama', 'phi3', 'gemma3'].includes(architecture)) expect(localEngineRefusal({ format, architecture })).toBeUndefined();
         expect(localEngineRefusal({ format, architecture }, [])).toBe(MODEL_ARCHITECTURE_UNSUPPORTED);
       }
     }
@@ -63,10 +63,11 @@ describe('localEngineRefusal', () => {
     expect(localEngineRefusal({ format: 'gguf', architecture: 'mamba' }, ['mamba'])).toBeUndefined();
   });
 
-  it('regression: an adapter over a family with experts stays refused, though the family itself loads', () => {
-    for (const architecture of ['qwen3moe', 'glm4moe']) {
+  it('regression: Mamba and expert families refuse adapters even when listed by the engine', () => {
+    for (const architecture of ['mamba', 'qwen3moe', 'glm4moe']) {
       expect(localEngineRefusal({ format: 'gguf', architecture })).toBeUndefined();
       expect(localEngineRefusal({ format: 'lora-adapter', architecture })).toBe(MODEL_ARCHITECTURE_UNSUPPORTED);
+      expect(localEngineRefusal({ format: 'lora-adapter', architecture }, [architecture])).toBe(MODEL_ARCHITECTURE_UNSUPPORTED);
     }
   });
 

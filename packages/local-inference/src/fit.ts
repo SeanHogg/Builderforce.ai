@@ -211,7 +211,7 @@ function cpuFit(model: Pick<LocalCatalogModel, 'requires' | 'bytes'> & { ref?: s
 
 /**
  * Why the engine cannot load this row: no GGUF of its family (`requires.architecture`, an
- * adapter's is its base's) loads, or it is an adapter over a family with experts; else undefined. The
+ * adapter's is its base's) loads, or it is an adapter over Mamba or a family with experts; else undefined. The
  * API's own rule (`localEngineRefusal`). Needs no support record, so a listing, a route and
  * a download ask it before any engine starts. `loadable` is the engine's own list, when a host has one.
  */
