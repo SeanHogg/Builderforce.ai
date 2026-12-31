@@ -20,7 +20,9 @@ export interface BfiModelInfo {
      *  `unsupported_type`, `gpu_buffer_limit` (a matrix over the device's largest buffer),
      *  `adapter_refused` (a merged target over it), or another error prefix. A GPU that runs out
      *  of memory during the load is not a fallback: see `load`. */
-    fallback?: { code: string; detail: string }
+    fallback?: { code: string; detail: string };
+    /** Present for a mixture-of-experts model on the CPU: all of them are in memory here. */
+    experts?: { memory: "resident"; fileBytes: number; bytesPerToken: number }
 }
 export interface BfiLoraAdapterInfo { targets: number; rank: number; scale: number }
 /** A PEFT LoRA adapter merged into the model at load (on WebGPU merged on the CPU and uploaded
@@ -71,7 +73,12 @@ export interface BfiLoadOptions {
      *  with a different vocabulary is refused (`draft_vocab_mismatch:`) and decoding stays plain. */
     draftModel?: BfiDraftModel;
     /** A LoRA adapter merged into the primary model as it streams in. `info.loraAdapter` reports it. */
-    loraAdapter?: BfiLoraAdapter
+    loraAdapter?: BfiLoraAdapter;
+    /** `bfi-node` only: the path of the model's file, to read the weights from. A browser has no
+     *  files to read, so here a load with it is refused (`load_failed:`). */
+    modelPath?: string;
+    /** `bfi-node` only, refused here too: the memory for the experts of a mixture-of-experts model. */
+    expertMemory?: string | number
 }
 
 /** `chat()` request fields beyond OpenAI's. */
@@ -127,9 +134,11 @@ export interface BfiContextShape {
      *  `4 · (V · d² + (conv_kernel - 1) · (2 · K + V) · d)`, from the header's `qwen35.ssm.*`
      *  (V = time_step_rank, K = group_count, d = state_size). Default 0. */
     recurrentLayerBytes?: number;
-    /** Which backend's rule to apply (default `webgpu`). `cpu`: f32 KV, no buffer cap,
-     *  512 MiB default budget — what a CPU `load` serves. */
+    /** Which backend's rule to apply (default `webgpu`). `cpu`: f32 KV unless `kvDtype`,
+     *  no buffer cap, 512 MiB default budget — what a CPU `load` serves. */
     backend?: BfiBackend;
+    /** With `backend: "cpu"`: the `kvDtype` that `load` will get. */
+    kvDtype?: "f16" | "f32" | "q8_0";
     kvBudgetBytes?: number; f16?: boolean;
     maxStorageBufferBindingSizeBytes?: number;
     maxBufferSizeBytes?: number;
@@ -265,10 +274,10 @@ export interface InitOutput {
     readonly bfiengine_load: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly bfiengine_support: () => number;
     readonly bfiengine_unload: (a: number) => void;
-    readonly __wasm_bindgen_func_elem_6976: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_6991: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_5496: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_354: (a: number, b: number) => void;
+    readonly __wasm_bindgen_func_elem_7228: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_7243: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_5748: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_357: (a: number, b: number) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number) => void;

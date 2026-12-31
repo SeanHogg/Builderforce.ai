@@ -69,7 +69,7 @@ describe("chooseAutoModel", () => {
       bytes: AUTO_PROVISION_MAX_BYTES,
       requires: { ...small.requires, architecture: "qwen3moe", cpu: { minDeviceMemoryBytes: 8 * GIB } },
     };
-    const sizes = { architecture: "qwen3moe", totalBytes: 5e8, memoryBytes: 5e8, tokenBytes: 1, minBudgetBytes: 1, stepBytes: 0 };
+    const sizes = { architecture: "qwen3moe", totalBytes: 5e8, memoryBytes: 5e8, tokenBytes: 1, minBudgetBytes: 1, stepBytes: 0, contextTokens: 8_192 };
     for (const expertSizes of [{}, { [moe.ref]: sizes }]) {
       const support = { ...noGpuSmallRam, backends: { cpu: { ...cpu, expertSizes } } };
       expect(localModelFit(moe, support)).toMatchObject({ fits: true, readsFromDisk: moe.ref in expertSizes ? true : "unknown" });

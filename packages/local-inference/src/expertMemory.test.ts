@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isDefaultExpertMemory, placeExperts, type ExpertPlan } from './expertMemory.js';
 
 /** The setting for the experts' memory, in bfi's spelling (`expert_memory/setting.rs`). The three cases are in `fitExperts.test.ts`. */
-const experts = { architecture: 'qwen3moe', totalBytes: 1e15, memoryBytes: 1e15, tokenBytes: 1, minBudgetBytes: 1, stepBytes: 0 };
+const experts = { architecture: 'qwen3moe', totalBytes: 1e15, memoryBytes: 1e15, tokenBytes: 1, minBudgetBytes: 1, stepBytes: 0, contextTokens: 8_192 };
 
 /** Whether `setting` is read as exactly `bytes`: they fit under a ceiling of as many, and not under one less. */
 const readAs = (setting: string | number, bytes: number): boolean => {

@@ -31,8 +31,10 @@ export interface BfiContextShape {
   kvHeads: number;
   headDim: number;
   trainedContext: number;
-  /** Which backend's rule (default WebGPU); `cpu` = f32 KV, no buffer cap. */
+  /** Which backend's rule (default WebGPU); `cpu` = KV of `kvDtype` (default f32), no buffer cap. */
   backend?: LocalBackend;
+  /** The KV type a CPU load is asked for (`BfiLoadOptions.kvDtype`), so the prediction is that load's. */
+  kvDtype?: BfiLoadOptions['kvDtype'];
   kvBudgetBytes?: number;
   f16?: boolean;
   maxStorageBufferBindingSizeBytes?: number;
@@ -63,9 +65,9 @@ export interface BfiEngineStatic {
   support(): Promise<LocalDeviceSupport>;
   /** The context a load will serve on this shape and device (pure; 0 on a bad shape). */
   contextFor(shape: BfiContextShape): number;
-  /** What the experts of the model file at `path` take, from its header; null for a model without experts. A native
-   *  addon only, and not in an older one. */
-  expertSizes?(path: string): Promise<ExpertSizes | null>;
+  /** What the experts of the model file at `path` take, from its header, and the context of a CPU load with `kvDtype`
+   *  (default f32); null for a model without experts. A native addon only, and not in an older one. */
+  expertSizes?(path: string, options?: { kvDtype?: 'f32' | 'q8_0' }): Promise<ExpertSizes | null>;
 }
 
 export interface BfiModule {

@@ -2,7 +2,8 @@
 /**
  * `@seanhogg/bfi-node` — the `BfiEngine` class of `@seanhogg/bfi-web` (Builderforce spec
  * 34 §3.1), running natively in a Node process: wgpu on Vulkan (Metal on macOS), or the
- * CPU on every core. Same contract, so a host's `bfi` page engine takes either module.
+ * CPU on every core. Same contract, so a host's `bfi` page engine takes either module. Only
+ * here: `expertSizes`, and the load options `modelPath` and `expertMemory`, which need files.
  *
  * `loadBfiNode(addonPath?)` returns `{ BfiEngine }`. The addon is the prebuilt
  * `bfi_node.<platform>-<arch>.node`; a host that copies it elsewhere (an extension's
@@ -16,8 +17,8 @@ function addonFileName(platform = process.platform, arch = process.arch) {
 }
 
 /** The addon interface this file calls: the `INTERFACE` of `src/lib.rs`. Both change together,
- *  with every change to what the addon exports. */
-const INTERFACE = 2;
+ *  when what the addon exports is no longer that of the last released build with this number. */
+const INTERFACE = 4;
 
 /** `{ BfiEngine }` over the addon at `addonPath` (default: next to this file). Throws an
  *  Error with `code` 'addon_mismatch' when that addon is from another build and has another
@@ -41,6 +42,32 @@ function failure(kind, payload) {
   const error = new Error(payload);
   if (kind === 'trap') error.name = 'RuntimeError';
   return error;
+}
+
+/** The payload of the `done` that `ask`'s event function gets, or the failure it gets instead. */
+function answerOf(ask) {
+  return new Promise((resolve, reject) => {
+    ask((kind, payload) => (kind === 'done' ? resolve(payload) : reject(failure(kind, payload))));
+  });
+}
+
+/** End `reader`'s stream. What that throws or rejects with is not the load's: a host's own reader
+ *  may have no `cancel`, or one that returns no promise, and one whose stream has ended rejects. */
+function cancel(reader) {
+  try {
+    Promise.resolve(reader?.cancel?.()).catch(() => {});
+  } catch {
+    // It threw where a stream's own reader rejects.
+  }
+}
+
+/** A promise, and the function that settles it. */
+function deferred() {
+  let give;
+  const given = new Promise((resolve) => {
+    give = resolve;
+  });
+  return { given, give };
 }
 
 function engineClass(native) {
@@ -80,12 +107,18 @@ function engineClass(native) {
 
     /** The capability record (`BfiSupport`): a wgpu adapter probe — never a device. */
     static async support() {
-      probing ??= new Promise((resolve, reject) => {
-        native.support((kind, payload) => (kind === 'done' ? resolve(payload) : reject(failure(kind, payload))));
-      }).finally(() => {
+      probing ??= answerOf((onEvent) => native.support(onEvent)).finally(() => {
         probing = undefined;
       });
       return JSON.parse(await probing);
+    }
+
+    /** What the experts of the model file at `path` take (`BfiExpertSizes`), from its header; null
+     *  for a model without experts. `options` are those `load` will get: `kvDtype` changes the
+     *  context and the step. Opens no device and loads nothing. */
+    static async expertSizes(path, options) {
+      const wire = options ? JSON.stringify(options) : null;
+      return JSON.parse(await answerOf((onEvent) => native.expertSizes(path, wire, onEvent)));
     }
 
     /** The context `load` will serve for a shape (`BfiContextShape`). */
@@ -103,7 +136,8 @@ function engineClass(native) {
      *  decoding; only its `totalBytes` crosses to the engine (the bytes follow on `pushChunk`).
      *  `options.loraAdapter` (`{ chunks, totalBytes, config, architecture? }`) streams the
      *  adapter's safetensors BEFORE the GGUF and merges it at load; without `chunks` it is
-     *  refused (`adapter_refused:`), never dropped. */
+     *  refused (`adapter_refused:`), never dropped. With `options.modelPath` the engine reads the
+     *  weights from that file, and `chunks` is cancelled once its header was compared. */
     async load(chunks, totalBytes, onProgress, options) {
       const engine = this.#engine;
       const { draftModel, loraAdapter, ...rest } = options ?? {};
@@ -124,6 +158,10 @@ function engineClass(native) {
         settle = { resolve, reject };
       });
       const claim = {};
+      /** One for each stream that was begun, in the order of `streams`. */
+      const readers = [];
+      /** For each of `streams`: the engine needs no more of it. */
+      const skips = streams.map(deferred);
       // Claimed synchronously: a `busy:` (or disposed) engine throws HERE, before the
       // stream is touched — its bytes must never reach the load that is running, and
       // (as in bfi-web) the caller keeps its stream.
@@ -135,6 +173,10 @@ function engineClass(native) {
           } catch {
             // A progress callback's failure is the host's, never the load's.
           }
+        } else if (kind === 'skip') {
+          // Ends the read in flight, and the pump goes on with the next stream.
+          skips[Number(payload)]?.give(true);
+          cancel(readers[Number(payload)]);
         } else if (kind === 'done') {
           const info = JSON.parse(payload);
           if (this.#claim === claim) this.#serving = info.backend;
@@ -148,9 +190,9 @@ function engineClass(native) {
       // waiting for a chunk that never comes.
       // The adapter's stream precedes the primary's and the draft's follows it, on the same
       // channel: each ends with `endChunks`.
-      const readers = [];
+      const over = done.then(() => false, () => false);
       const pump = (async () => {
-        for (const stream of streams) {
+        for (const [index, stream] of streams.entries()) {
           let reader;
           try {
             reader = stream.getReader();
@@ -168,7 +210,9 @@ function engineClass(native) {
             engine.endChunks();
           } catch (e) {
             engine.failChunks(String(e?.message ?? e));
-            return;
+            // That ends the load, unless the engine needs no more of this stream: then the next
+            // one follows.
+            if (!(await Promise.race([over, skips[index].given]))) return;
           } finally {
             reader.releaseLock();
           }
@@ -176,7 +220,7 @@ function engineClass(native) {
       })();
       // A load that ended early (bad header, unload, trap) stops reading the streams: the
       // engine rejects the push in flight, and cancelling ends the read in flight.
-      done.catch(() => readers.forEach((reader) => reader.cancel().catch(() => {})));
+      done.catch(() => readers.forEach(cancel));
       try {
         return await done;
       } finally {
@@ -245,8 +289,8 @@ function engineClass(native) {
       this.#engine.unload();
     }
 
-    /** Stop the engine thread: a running chat ends `aborted` at its next step, a running
-     *  load at its next chunk; the model is freed. */
+    /** Stop the engine thread: a running chat ends `aborted` at its next step, or inside one that
+     *  reads experts from disk, a running load at its next chunk; the model is freed. */
     dispose() {
       this.#engine.dispose();
     }

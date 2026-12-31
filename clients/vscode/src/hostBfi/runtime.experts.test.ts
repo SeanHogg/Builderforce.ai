@@ -53,7 +53,7 @@ describe("installHostBfiRuntime — mixture-of-experts models", () => {
     const file = fileURLToPath(import.meta.url);
     const moe = { ...localCatalogModel(REF)!, ref: "local/bfi/tenant-moe" };
     const row = { ...moe, requires: { ...moe.requires, architecture: "qwen3moe" } };
-    const sizes = { architecture: "qwen3moe", totalBytes: 40, memoryBytes: 50, tokenBytes: 4, minBudgetBytes: 8, stepBytes: 2 };
+    const sizes = { architecture: "qwen3moe", totalBytes: 40, memoryBytes: 50, tokenBytes: 4, minBudgetBytes: 8, stepBytes: 2, contextTokens: 21_000 };
     const options = (engine: object) => ({
       nativePath: "/ext/out/bfi_node.win32-x64.node",
       loadNative: () => ({ BfiEngine: { ...native.BfiEngine, ...engine } }),
@@ -65,7 +65,7 @@ describe("installHostBfiRuntime — mixture-of-experts models", () => {
     expect((await runtime.support()).backends?.cpu?.expertSizes).toEqual({ [row.ref]: sizes });
     await runtime.support();
     expect(expertSizes).toHaveBeenCalledTimes(1);
-    expect(expertSizes).toHaveBeenCalledWith(file);
+    expect(expertSizes).toHaveBeenCalledWith(file, { kvDtype: "q8_0" });
     expect((await install(options({})).runtime.support()).backends?.cpu).toMatchObject({ pagesExperts: true, expertSizes: {} });
     // A listing being read: its rows and files, not the published ones.
     const listed = { ...row, ref: "local/bfi/tenant-new" };

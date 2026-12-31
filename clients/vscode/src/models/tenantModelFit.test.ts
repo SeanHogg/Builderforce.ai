@@ -44,7 +44,7 @@ const FILE = 40 * GIB;
 const REF = "local/bfi/tenant-moe";
 const FAMILIES = ["qwen3", "qwen3moe"];
 const MOE: TenantArtifactView = { id: "moe", format: "gguf", architecture: "qwen3moe", promoted: true, manifest: { id: "moe", files: [{ path: "model.gguf", bytes: FILE }] } };
-const sizes = { architecture: "qwen3moe", totalBytes: 36 * GIB, memoryBytes: 36 * GIB, tokenBytes: GIB, minBudgetBytes: 2 * GIB, stepBytes: 0 };
+const sizes = { architecture: "qwen3moe", totalBytes: 36 * GIB, memoryBytes: 36 * GIB, tokenBytes: GIB, minBudgetBytes: 2 * GIB, stepBytes: 0, contextTokens: 8_192 };
 const MEMORY = "Needs more memory than this device has to run without a GPU.";
 
 /** The engine of a PC with 32 GiB, which may take 16 of them. */

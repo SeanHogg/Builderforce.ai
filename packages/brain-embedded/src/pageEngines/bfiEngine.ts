@@ -19,7 +19,7 @@
  * The window a probe reports is the one the engine will SERVE: `bfi` sizes its KV cache
  * to the device (a 2 GiB budget, f16 when the adapter has `shader-f16`), so Bonsai 8B's
  * trained 65,536 tokens become ~14k in a browser; on the CPU an f32 cache under 512 MiB
- * (Bonsai 1.7B ≈ 2.3k). Before a load that is
+ * (Bonsai 1.7B ≈ 2.3k), or a q8_0 one for a model with experts (`bfiKvPlan.ts`). Before a load that is
  * `BfiEngine.contextFor` over the row's KV shape — the engine's own formula, never a
  * copy of it — and after one it is what the load actually allocated.
  *

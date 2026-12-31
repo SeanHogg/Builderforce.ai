@@ -14,6 +14,9 @@ export function bytesPerParam(quantization: string): number {
       return 0.625;
     case 'q8':
       return 1;
+    // GGUF's `Q8_0`: 32 values of 8 bits and their 16-bit scale.
+    case 'q8_0':
+      return 34 / 32;
     case 'fp16':
       return 2;
     default:

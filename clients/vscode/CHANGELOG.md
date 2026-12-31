@@ -2,6 +2,13 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.360]
+
+- Updated the bundled local engine to BFI 2026.12.33. It runs mixture-of-experts models such as Qwen3 30B-A3B and GLM 4.5 Air, also when the model is larger than your memory: it keeps the experts it uses most in memory and reads the others from disk. GLM 4.5 Air (73 GB) answers at about one token per second on a PC with 64 GB.
+- While it reads a model from disk, the engine gives memory back within a few seconds when other programs need it. `builderforce.localModels.expertMemory` sets a fixed amount instead.
+- Models with experts keep a longer conversation in the same memory: about 21,000 tokens for GLM 4.5 Air, where it was about 5,600.
+- Stop now ends the reading of a long prompt without waiting for the prompt to finish.
+
 ## [2026.11.359]
 
 - The `/` menu's Agents tab now shows one list of agents in place of the Coordinator, Roles and Installed agents sections. Choose who leads the chat, who helps, or in Manual who executes and who reviews. The model list opens under BuilderForce. Agents that are not installed fold into one line.

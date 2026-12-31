@@ -167,7 +167,7 @@ export {
   type LocalWebGpuSupport,
 } from './fit.js';
 export { isDefaultExpertMemory } from './expertMemory.js';
-export type { ExpertSizes } from './expertPaging.js';
+export { EXPERT_KV_DTYPE, modelHasExperts, type ExpertSizes } from './expertPaging.js';
 export { bytesPerParam, estimateWeightBytes } from './weightBytes.js';
 export {
   localFirstPlan,

@@ -130,7 +130,7 @@ The main settings. The rest are in the Settings editor under **BuilderForce**.
 | `builderforce.permissionMode` | `ask` | How the agent applies edits (`ask` \| `acceptEdits`). |
 | `builderforce.localModels.enabled` | `true` | Offer models on this machine in the model picker. |
 | `builderforce.localModels.engine` | `auto` | Which local engine to use. `auto` tries the built-in engine (BFI) first. |
-| `builderforce.localModels.expertMemory` | `auto` | Memory for the experts of a mixture-of-experts model: `auto` (the engine decides), `all` (never read from disk, so the whole model must fit), or a size such as `24GiB` (always read from disk, with at most that much in memory). |
+| `builderforce.localModels.expertMemory` | `auto` | Memory for the experts of a mixture-of-experts model: `auto` (the engine decides, and while it reads from disk it gives some memory back within a few seconds when other programs need it), `all` (never read from disk, so the whole model must fit), or a size such as `24GiB` (always read from disk, with at most that much in memory). |
 | `builderforce.localModels.llamacppUrl` / `.unslothUrl` | `""` | Your llama.cpp or Unsloth server (empty = not looked for). |
 | `builderforce.localModels.ollamaUrl` | `http://127.0.0.1:11434` | Your Ollama runtime. `/v1/models` and `/v1/chat/completions` are appended, so the bare address and the `/v1` form both work. |
 | `builderforce.localModels.freetokenUrl` | `http://127.0.0.1:1919` | Your FreeToken engine, same URL rules as above. |

@@ -13,6 +13,14 @@ describe('tenantRoutingRow: the GGUF family', () => {
     for (const architecture of ['qwen3', 'qwen35', 'llama', 'gemma3', 'phi3', null, undefined]) expect(rowOf('gguf', architecture)?.residency).toBe('local');
   });
 
+  it('regression: the two loadable families with experts route to a device, never to the cloud; deepseek2 and an adapter over them nowhere', () => {
+    for (const architecture of ['qwen3moe', 'glm4moe']) {
+      expect(rowOf('gguf', architecture)?.residency).toBe('local');
+      expect(rowOf('lora-adapter', architecture)).toBeNull();
+    }
+    expect(rowOf('gguf', 'deepseek2')).toBeNull();
+  });
+
   it('regression: evermind and onnx are never judged by a GGUF family', () => {
     expect(rowOf('evermind', 'text')?.residency).toBe('cloud');
     expect(rowOf('onnx', 'gemma2')?.residency).toBe('local');

@@ -14,7 +14,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const SIZES = { architecture: 'qwen3moe', totalBytes: 40, memoryBytes: 50, tokenBytes: 4, minBudgetBytes: 8, stepBytes: 2 };
+const SIZES = { architecture: 'qwen3moe', totalBytes: 40, memoryBytes: 50, tokenBytes: 4, minBudgetBytes: 8, stepBytes: 2, contextTokens: 21_000 };
 /** The GPU, and a CPU engine that lists its families, as every one with experts does. */
 const device: LocalDeviceSupport = { ...gpu, backends: { cpu: { ...roomyCpu, architectures: ['qwen3', 'qwen3moe'] } } };
 
@@ -40,6 +40,11 @@ describe('bfi engine — a model file on this machine', () => {
     const load = await answered({ moe: true, expertMemory });
     expect(load[1]).toBe(42);
     expect(load[3]).toMatchObject({ modelPath: FILE, expertMemory });
+  });
+
+  it('regression: a model with experts is loaded with a q8_0 conversation, and another as before', async () => {
+    expect((await answered({ moe: true }))[3]).toMatchObject({ kvDtype: 'q8_0' });
+    expect((await answered())[3]).toMatchObject({ kvDtype: 'f32' });
   });
 
   it('regression: a setting the engine cannot read reaches it for a model with experts, and stops no other', async () => {
@@ -93,6 +98,31 @@ describe('bfi engine — support for experts read from disk', () => {
   });
 });
 
+describe('bfi engine — the window of a downloaded tenant model with experts, before its first load', () => {
+  /** What the probe, which local-first routing reads, says of a tenant's GLM on a PC without a GPU. */
+  const windowOf = async (options: Partial<BfiEngineOptions>, wasm = false) => {
+    const { kv: _kv, ...base } = localCatalogModel(REF)!;
+    const glm = { ...base, ref: 'local/bfi/tenant-glm', model: 'tenant-glm', contextTokens: 131_072, requires: { ...base.requires, architecture: 'glm4moe' } };
+    const { module } = fakeBfi(streaming);
+    module.BfiEngine.support = async () => ({ ...gpu, supported: false, backends: { cpu: { ...roomyCpu, architectures: ['qwen3', 'glm4moe'] } } });
+    if (wasm) module.wasm = true;
+    // `supportFromEngine`: without it the record is the engine's only once a catalog model is downloaded too.
+    const host = { loadBfi: async () => module, store: fakeStore([glm.ref]), rows: () => [glm], supportFromEngine: true };
+    const probe = await createBfiEngine({ ...host, ...options }).probe();
+    return probe?.models.map(({ ref, contextTokens }) => ({ ref, contextTokens }));
+  };
+  const expertSizes = async () => ({ 'local/bfi/tenant-glm': { ...SIZES, architecture: 'glm4moe' } });
+
+  it('regression: is the engine\'s own number, not the floor of 2,048 tokens', async () => {
+    expect(await windowOf({ expertSizes })).toEqual([{ ref: 'local/bfi/tenant-glm', contextTokens: 21_000 }]);
+  });
+
+  it('regression: stays at the floor where the engine read no file: an older addon, and the browser\'s wasm', async () => {
+    expect(await windowOf({})).toEqual([{ ref: 'local/bfi/tenant-glm', contextTokens: 2_048 }]);
+    expect(await windowOf({ expertSizes }, true)).toEqual([{ ref: 'local/bfi/tenant-glm', contextTokens: 2_048 }]);
+  });
+});
+
 describe('bfi engine — a setting the engine refuses', () => {
   it('regression: is told in the engine\'s own words, as any other failed load', () => {
     const words = 'expertMemory="plenty" is not auto, all or a size such as 24GiB';
@@ -104,7 +134,7 @@ describe('bfi backend advisor — a model read from disk', () => {
   it('regression: placing it on the CPU by plan keeps what the fit said', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const base = localCatalogModel(REF)!;
-    const experts = { architecture: 'qwen3', totalBytes: base.bytes, memoryBytes: base.bytes, tokenBytes: 1, minBudgetBytes: 1, stepBytes: 0 };
+    const experts = { architecture: 'qwen3', totalBytes: base.bytes, memoryBytes: base.bytes, tokenBytes: 1, minBudgetBytes: 1, stepBytes: 0, contextTokens: 8_192 };
     // Room for the KV cache and the working set, and not for the experts.
     const cpu = { ...roomyCpu, pagesExperts: true, expertSizes: { [REF]: experts }, maxMemoryBytes: roomyCpu.kvBudgetBytes! + 2 ** 28 + 2 ** 20 };
     const advisor = createBfiBackendAdvisor({ controller: { cpuOnly: true } });

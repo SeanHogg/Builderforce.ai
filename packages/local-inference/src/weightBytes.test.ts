@@ -9,6 +9,10 @@ describe('bytesPerParam', () => {
     expect(bytesPerParam('fp16')).toBe(2);
     expect(bytesPerParam('mystery')).toBe(0.5);
   });
+
+  it('regression: q8_0 counts the scale of each block, 34 bytes for 32 values', () => {
+    expect(32 * bytesPerParam('q8_0')).toBe(34);
+  });
 });
 
 describe('estimateWeightBytes', () => {

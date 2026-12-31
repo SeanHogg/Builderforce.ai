@@ -7,7 +7,7 @@ import { createExpertSizeReader } from "./expertSizes.js";
 import { createFileModelStore, withModelFileOverride } from "./modelFiles.js";
 import { manifestFor, manifestsOf, storeManifest } from "./tenantManifest.testUtil.js";
 
-const sizes = { architecture: "qwen3moe", totalBytes: 40, memoryBytes: 50, tokenBytes: 4, minBudgetBytes: 8, stepBytes: 2 };
+const sizes = { architecture: "qwen3moe", totalBytes: 40, memoryBytes: 50, tokenBytes: 4, minBudgetBytes: 8, stepBytes: 2, contextTokens: 21_000 };
 const dirs: string[] = [];
 const tempDir = (): string => {
   const dir = mkdtempSync(path.join(tmpdir(), "bf-experts-"));
@@ -37,11 +37,22 @@ describe("createExpertSizeReader", () => {
     expect(await Promise.all([sizesOf(rows), sizesOf(rows)])).toEqual([{ moe: sizes }, { moe: sizes }]);
     expect(await sizesOf(rows)).toEqual({ moe: sizes });
     expect(read).toHaveBeenCalledTimes(1);
-    expect(read).toHaveBeenCalledWith(pathOf("moe"));
+    // For the K/V type the load uses: the step's memory and the context depend on it.
+    expect(read).toHaveBeenCalledWith(pathOf("moe"), { kvDtype: "q8_0" });
 
     writeFileSync(pathOf("moe"), "OTHER WEIGHTS");
     await sizesOf(rows);
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("regression: an answer is not carried over to another reader, so none outlives the addon that gave it", async () => {
+    const { store } = files("moe");
+    const { contextTokens: _none, ...older } = sizes;
+    const rows = [row("moe", "qwen3moe")];
+    const before = createExpertSizeReader({ store, engine: () => ({ expertSizes: async () => older as typeof sizes }) });
+    expect(await before(rows)).toEqual({ moe: older });
+    const after = createExpertSizeReader({ store, engine: () => ({ expertSizes: async () => sizes }) });
+    expect(await after(rows)).toEqual({ moe: sizes });
   });
 
   it("regression: asks for every downloaded model, whatever its family is said to be, and names only those with experts", async () => {

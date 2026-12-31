@@ -21,7 +21,7 @@ describe('withExpertPaging', () => {
   });
 
   it('regression: carries what the experts of the downloaded models take', async () => {
-    const sizes = { [`local/bfi/${BONSAI}`]: { architecture: 'qwen3moe', totalBytes: 40, memoryBytes: 50, tokenBytes: 4, minBudgetBytes: 8, stepBytes: 2 } };
+    const sizes = { [`local/bfi/${BONSAI}`]: { architecture: 'qwen3moe', totalBytes: 40, memoryBytes: 50, tokenBytes: 4, minBudgetBytes: 8, stepBytes: 2, contextTokens: 8_192 } };
     const support = await withExpertPaging(withCpu({ ...roomyCpu, architectures: ['qwen3moe'] }), async () => sizes);
     expect(support.backends?.cpu).toMatchObject({ pagesExperts: true, expertSizes: sizes });
     expect(support.backends?.cpu).not.toHaveProperty('expertMemory');

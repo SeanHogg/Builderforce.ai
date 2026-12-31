@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { familyHasExperts, heldWeightBytes, pagedBytes, type ExpertSizes } from './expertPaging.js';
+import { familyHasExperts, heldWeightBytes, modelHasExperts, pagedBytes, type ExpertSizes } from './expertPaging.js';
 
 /** bfi's `ExpertSizes` rule (`paged_sizes.rs`): `others = whole - memory_bytes`, `least = others + min_budget`. */
-const experts: ExpertSizes = { architecture: 'qwen3moe', totalBytes: 800, memoryBytes: 900, tokenBytes: 20, minBudgetBytes: 50, stepBytes: 30 };
+const experts: ExpertSizes = { architecture: 'qwen3moe', totalBytes: 800, memoryBytes: 900, tokenBytes: 20, minBudgetBytes: 50, stepBytes: 30, contextTokens: 8_192 };
 
 describe('expert sizes', () => {
   it('a model held whole takes its experts at their size in memory, not in the file, and the memory of a step', () => {
@@ -22,5 +22,14 @@ describe('expert sizes', () => {
     expect(familyHasExperts('qwen3moe')).toBe(true);
     expect(familyHasExperts('qwen3')).toBe(false);
     for (const unnamed of [undefined, null, ' ']) expect(familyHasExperts(unnamed)).toBeUndefined();
+  });
+
+  it('regression: a model has experts by its family (GLM 4.5 too), or by what the engine found in its file', () => {
+    const named = (architecture?: string) => ({ ref: 'local/bfi/m', requires: architecture ? { architecture } : {} });
+    for (const family of ['qwen3moe', 'glm4moe']) expect(modelHasExperts(named(family), undefined)).toBe(true);
+    for (const row of [named('qwen3'), named()]) {
+      expect(modelHasExperts(row, { 'local/bfi/other': experts })).toBe(false);
+      expect(modelHasExperts(row, { 'local/bfi/m': experts })).toBe(true);
+    }
   });
 });

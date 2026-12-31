@@ -1,10 +1,11 @@
 /**
  * What the experts of the downloaded models take, for the fit (`LocalCpuSupport.expertSizes`): the engine reads
- * it from each model file's header, once per state of the file (`suppliedFileStamp`).
+ * it from each model file's header, once per state of the file (`suppliedFileStamp`), for the K/V type the load will use.
+ * Answers live as long as the reader, in memory only, so none outlives the addon that gave it.
  *
  * Node only (fs, through the stamp).
  */
-import type { ExpertSizes, LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
+import { EXPERT_KV_DTYPE, type ExpertSizes, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import type { FileModelStore, TenantCatalogSnapshot } from './modelFiles.js';
 import { messageOf, reportStoreProblem } from './partFile.js';
 import { suppliedFileStamp } from './pinnedFile.js';
@@ -13,7 +14,7 @@ export interface ExpertSizeReaderDeps {
     store: Pick<FileModelStore, 'fileOf'>;
     /** The native engine, which reads one model file (null for a model without experts). None, or one from before that
      *  read, answers no sizes. Called per listing, so asking for a reader does not load the addon. */
-    engine: () => { expertSizes?(file: string): Promise<ExpertSizes | null> } | undefined;
+    engine: () => { expertSizes?(file: string, options?: { kvDtype?: 'f32' | 'q8_0' }): Promise<ExpertSizes | null> } | undefined;
     report?: (line: string) => void;
 }
 
@@ -32,7 +33,7 @@ export function createExpertSizeReader({ store, engine, report = reportStoreProb
         if (stamp === undefined) return null;
         const held = known.get(file);
         if (held?.stamp === stamp) return held.sizes;
-        const sizes = engine()?.expertSizes?.(file);
+        const sizes = engine()?.expertSizes?.(file, { kvDtype: EXPERT_KV_DTYPE });
         if (!sizes) return null;
         const asked = { stamp, sizes };
         known.set(file, asked);

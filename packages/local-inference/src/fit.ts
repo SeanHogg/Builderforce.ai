@@ -16,11 +16,11 @@
  * a family no supported backend loads fits none, whatever the memory.
  */
 
-import { LEGACY_GGUF_ARCHITECTURES, MODEL_ARCHITECTURE_UNSUPPORTED, isLoadableArchitecture } from '@builderforce/model-artifact';
+import { LEGACY_GGUF_ARCHITECTURES, MODEL_ARCHITECTURE_UNSUPPORTED, localEngineRefusal } from '@builderforce/model-artifact';
 import { BFI_CPU_LIMITS } from './bfiLimits.generated.js';
 import type { LocalCatalogModel } from './catalog.js';
 import { placeExperts } from './expertMemory.js';
-import { familyHasExperts, heldWeightBytes, type ExpertSizes } from './expertPaging.js';
+import { heldWeightBytes, modelHasExperts, type ExpertSizes } from './expertPaging.js';
 import { isTenantAdapterRow } from './tenantCatalog.js';
 
 /** Where a model runs on this device. */
@@ -195,7 +195,7 @@ function webGpuFit(model: Pick<LocalCatalogModel, 'requires'> & Partial<Pick<Loc
  *  of the weights, does not apply to a model that is read from disk. */
 function cpuFit(model: Pick<LocalCatalogModel, 'requires' | 'bytes'> & { ref?: string }, cpu: LocalCpuSupport): LocalModelFit {
   const refused: LocalModelFit = { fits: false, reason: 'memory_insufficient' };
-  const { cpu: declared, architecture } = model.requires;
+  const { cpu: declared } = model.requires;
   if (!declared || !cpu.supported) return refused;
   const experts = cpu.expertSizes?.[model.ref ?? ''];
   const ceiling = cpu.maxMemoryBytes ?? cpuMemoryCeiling(cpu.deviceMemoryBytes);
@@ -203,7 +203,7 @@ function cpuFit(model: Pick<LocalCatalogModel, 'requires' | 'bytes'> & { ref?: s
   const hasFloor = (cpu.deviceMemoryBytes ?? assumedDeviceMemoryBytes()) >= declared.minDeviceMemoryBytes;
   const fitsWhole = hasFloor && whole <= ceiling;
   const held: LocalModelFit = { fits: true, backend: 'cpu' };
-  if (!cpu.pagesExperts || !(experts || familyHasExperts(architecture))) return fitsWhole ? held : refused;
+  if (!cpu.pagesExperts || !modelHasExperts(model, cpu.expertSizes)) return fitsWhole ? held : refused;
   const place = placeExperts({ setting: cpu.expertMemory, whole, ceiling, fitsWhole, experts });
   if (place === 'refused') return refused;
   return place === 'memory' ? held : { ...held, readsFromDisk: place === 'disk' ? true : 'unknown' };
@@ -211,14 +211,16 @@ function cpuFit(model: Pick<LocalCatalogModel, 'requires' | 'bytes'> & { ref?: s
 
 /**
  * Why the engine cannot load this row: no GGUF of its family (`requires.architecture`, an
- * adapter's is its base's) loads, or undefined. Needs no support record, so a listing, a route and
+ * adapter's is its base's) loads, or it is an adapter over a family with experts; else undefined. The
+ * API's own rule (`localEngineRefusal`). Needs no support record, so a listing, a route and
  * a download ask it before any engine starts. `loadable` is the engine's own list, when a host has one.
  */
 export function localArchitectureRefusal(
-  model: Pick<LocalCatalogModel, 'requires'>,
+  { requires, source }: Pick<LocalCatalogModel, 'requires'> & Partial<Pick<LocalCatalogModel, 'source'>>,
   loadable?: readonly string[],
 ): typeof MODEL_ARCHITECTURE_UNSUPPORTED | undefined {
-  return isLoadableArchitecture(model.requires.architecture, loadable) ? undefined : MODEL_ARCHITECTURE_UNSUPPORTED;
+  const format = source && isTenantAdapterRow({ source }) ? 'lora-adapter' : 'gguf';
+  return localEngineRefusal({ format, architecture: requires.architecture }, loadable);
 }
 
 /** The families a SUPPORTED backend loads: its own list, or the legacy list for engines predating this field. */
@@ -241,11 +243,12 @@ export function deviceArchitectures(support: LocalDeviceSupport): string[] {
 /** What the fit reads of a row. */
 type FittedModel = Pick<LocalCatalogModel, 'requires'> & Partial<Pick<LocalCatalogModel, 'bytes' | 'ref' | 'source'>>;
 
-/** Whether `row` is an adapter over a model with experts, which the engine refuses to load: adapters are for dense models. */
-function isExpertAdapter({ ref, requires, source }: FittedModel, cpu: LocalCpuSupport | undefined): boolean {
+/** Whether `row` is an adapter over a model in whose file the engine found experts, whatever family it is listed as
+ *  ({@link localArchitectureRefusal} judges the family). The engine refuses it: adapters are for dense models. */
+function isExpertAdapter({ ref, source }: FittedModel, cpu: LocalCpuSupport | undefined): boolean {
   if (source?.kind !== 'tenant' || !isTenantAdapterRow({ source })) return false;
   const sizes = cpu?.expertSizes;
-  return Boolean(sizes?.[ref ?? ''] || sizes?.[source.baseRef ?? ''] || familyHasExperts(requires.architecture));
+  return Boolean(sizes?.[ref ?? ''] || sizes?.[source.baseRef ?? '']);
 }
 
 /** `row` with the family the engine read from its file, where the row names none (an older artifact's). */

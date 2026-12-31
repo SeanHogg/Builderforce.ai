@@ -12,12 +12,13 @@
 import { artifactFormat, isArtifactFormat } from './formats.js';
 
 /**
- * CPU families verified with real GGUFs on bfi 2026.12.26 (release probe 52047687293).
+ * CPU families of the shipped engine: five verified with real GGUFs on bfi 2026.12.26 (release
+ * probe 52047687293), and from 2026.12.32 the mixture-of-experts `qwen3moe` and `glm4moe`.
  * The API and preflight listings use this set because CPU is always available in the
  * shipped engine. An installed engine supplies its own list for each supported backend.
- * A supported family can still have individual files the loader refuses.
+ * A supported family can still have individual files the loader refuses, or that a device has no memory for.
  */
-export const LOADABLE_GGUF_ARCHITECTURES: readonly string[] = ['qwen3', 'qwen35', 'llama', 'phi3', 'gemma3'];
+export const LOADABLE_GGUF_ARCHITECTURES: readonly string[] = ['qwen3', 'qwen35', 'llama', 'phi3', 'gemma3', 'qwen3moe', 'glm4moe'];
 
 /** Engines predating per-backend lists were only verified with Qwen3. */
 export const LEGACY_GGUF_ARCHITECTURES: readonly string[] = ['qwen3'];
@@ -26,7 +27,7 @@ export const LEGACY_GGUF_ARCHITECTURES: readonly string[] = ['qwen3'];
  * The mixture-of-experts families of `bfi`. The native engine can read their experts from disk, so a model of one can
  * run without all of it in memory. This says nothing about whether an engine loads the family: that is the list above.
  */
-export const EXPERT_GGUF_ARCHITECTURES: readonly string[] = ['qwen3moe'];
+export const EXPERT_GGUF_ARCHITECTURES: readonly string[] = ['qwen3moe', 'glm4moe'];
 
 /** The typed reason a model is refused for its family: the code a picker, a route and the API share. */
 export const MODEL_ARCHITECTURE_UNSUPPORTED = 'architecture_unsupported';
@@ -51,7 +52,8 @@ export interface EngineArtifact {
 
 /**
  * {@link MODEL_ARCHITECTURE_UNSUPPORTED} when the artifact runs on `bfi` (the format registry's
- * `runsOn`: gguf and LoRA adapters) and its family is not loadable, else undefined. Formats of
+ * `runsOn`: gguf and LoRA adapters) and its family is not loadable, or it is an adapter over a family
+ * with experts (the engine merges adapters into dense models only), else undefined. Formats of
  * other engines (onnx, evermind) are never refused here.
  */
 export function localEngineRefusal(
@@ -59,5 +61,6 @@ export function localEngineRefusal(
   loadable?: readonly string[],
 ): typeof MODEL_ARCHITECTURE_UNSUPPORTED | undefined {
   if (!isArtifactFormat(artifact.format) || !artifactFormat(artifact.format).runsOn.includes('bfi')) return undefined;
-  return isLoadableArchitecture(artifact.architecture, loadable) ? undefined : MODEL_ARCHITECTURE_UNSUPPORTED;
+  const adaptsExperts = artifact.format === 'lora-adapter' && EXPERT_GGUF_ARCHITECTURES.includes(artifact.architecture ?? '');
+  return !adaptsExperts && isLoadableArchitecture(artifact.architecture, loadable) ? undefined : MODEL_ARCHITECTURE_UNSUPPORTED;
 }

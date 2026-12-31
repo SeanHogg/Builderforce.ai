@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { LOADABLE_GGUF_ARCHITECTURES } from '@builderforce/model-artifact';
 import { BFI_CPU_LIMITS } from './bfiLimits.generated.js';
-import { localModelFit, type LocalCpuSupport, type LocalDeviceSupport } from './fit.js';
+import { localArchitectureRefusal, localModelFit, type LocalCpuSupport, type LocalDeviceSupport } from './fit.js';
 
 /** A mixture-of-experts model on the CPU: held whole, read from disk in part, or refused. */
 const GIB = 1024 ** 3;
 const REF = 'local/bfi/mixture';
-const experts = { architecture: 'qwen3moe', totalBytes: 40 * GIB, memoryBytes: 40 * GIB, tokenBytes: GIB, minBudgetBytes: 2 * GIB, stepBytes: 0 };
+const experts = { architecture: 'qwen3moe', totalBytes: 40 * GIB, memoryBytes: 40 * GIB, tokenBytes: GIB, minBudgetBytes: 2 * GIB, stepBytes: 0, contextTokens: 8_192 };
 const model = {
   ref: REF,
   bytes: 44 * GIB,
@@ -99,6 +100,28 @@ describe('localModelFit — a model whose experts can be read from disk', () => 
     expect(localModelFit({ ...adapter, source: over(undefined) }, device(44))).toEqual({ fits: true, backend: 'cpu' });
     const dense = { ...adapter, source: { ...over('base'), baseRef: 'local/bfi/dense' }, requires: { ...model.requires, architecture: 'qwen3' } };
     expect(localModelFit(dense, device(44))).toEqual({ fits: true, backend: 'cpu' });
+  });
+
+  it('regression: before any engine answers, an adapter over a family with experts is refused and the family itself is not', () => {
+    for (const architecture of ['qwen3moe', 'glm4moe']) {
+      const row = { requires: { minBufferBytes: 1, architecture }, source: { kind: 'tenant' as const, artifactId: 'a1', files: ['model'], baseRef: REF } };
+      expect(localArchitectureRefusal(row)).toBeUndefined();
+      expect(localArchitectureRefusal({ ...row, source: { ...row.source, adapterOf: 'base' } })).toBe('architecture_unsupported');
+    }
+  });
+
+  it('regression: a real GLM 4.5 Air file runs from disk on a PC with 64 GiB, and is too large for the browser', () => {
+    const file = 73e9;
+    const glm = { ref: REF, bytes: file, requires: { architecture: 'glm4moe', minBufferBytes: 1, cpu: { minDeviceMemoryBytes: 2 * file } } };
+    const cpu = { deviceMemoryBytes: 64 * GIB, architectures: LOADABLE_GGUF_ARCHITECTURES };
+    const pc = { ...cpu, maxMemoryBytes: 32 * GIB, kvBudgetBytes: 2 * GIB };
+    const sizes = { ...experts, architecture: 'glm4moe', totalBytes: 68e9, memoryBytes: 75e9 };
+    expect(localModelFit(glm, device(0, { ...pc, expertSizes: {} }))).toEqual({ fits: true, backend: 'cpu', readsFromDisk: 'unknown' });
+    expect(localModelFit(glm, device(0, { ...pc, expertSizes: { [REF]: sizes } }))).toEqual({ fits: true, backend: 'cpu', readsFromDisk: true });
+    // The wasm reads no files, and its memory ends at 4 GiB; its GPU loads only qwen3.
+    const browser = device(0, { ...cpu, maxMemoryBytes: BFI_CPU_LIMITS.wasm32MemoryBytes, pagesExperts: false, expertSizes: {} });
+    expect(localModelFit(glm, browser)).toEqual(refused);
+    expect(localModelFit(glm, { ...browser, supported: true, maxBufferBytes: 4 * GIB })).toEqual(refused);
   });
 
   it('regression: a row that names no family is judged by the one its file names', () => {
