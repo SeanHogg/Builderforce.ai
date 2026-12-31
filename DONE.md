@@ -35,6 +35,7 @@ Defects fixed with it:
 - The web Brain panel no longer shows an Auto Flow | Manual switch, because only canvas turns run the flow.
 - The Chrome side panel has the grouped list in place of the old flat model list.
 - In Manual, a model picked for BuilderForce while it stands in for an agent that is not ready is kept.
+- On the Create page the menu opens downward. It opened upward into the space above the message box, which cut off the agent rows and, on a tablet, put the tabs under the page header where they could not be clicked.
 
 Shipped in VS Code extension 2026.11.360 and Chrome extension 2026.10.42. Installed agents cannot be run from the web until AVR-18 is built.
 
