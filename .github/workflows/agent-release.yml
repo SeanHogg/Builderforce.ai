@@ -85,6 +85,10 @@ jobs:
           cache-scope: package-agents
           filters: ${{ env.AGENT_RUNTIME_FILTERS }}
 
+      # The runtime install now includes its workspace links. Inspect that same tree before packing.
+      - name: Check the CLI production licences
+        run: node "$GITHUB_WORKSPACE/scripts/check-copyleft-deps.mjs" agent-runtime
+
       # agent-runtime/vendor/ is gitignored (Docker builds exclude it too), so a
       # fresh checkout here has neither the A2UI renderer sources nor a prebuilt
       # bundle (the A2UI app itself lives at apps/shared/BuilderforceKit/Tools/

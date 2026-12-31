@@ -60,4 +60,32 @@ describe("login-qr", () => {
     expect(createWaSocketMock).toHaveBeenCalledTimes(2);
     expect(logoutWebMock).not.toHaveBeenCalled();
   });
+
+  // waitForWaConnection rejects with Baileys' lastDisconnect: the error is wrapped, not bare as above.
+  const lastDisconnect = (statusCode: number) => ({
+    error: Object.assign(new Error("Stream Errored"), { output: { statusCode } }),
+    date: new Date(),
+  });
+
+  it("regression: restarts login on a 515 in the shape a real connection reports it", async () => {
+    waitForWaConnectionMock
+      .mockRejectedValueOnce(lastDisconnect(515))
+      .mockResolvedValueOnce(undefined);
+
+    await startWebLoginWithQr({ timeoutMs: 5000 });
+    const result = await waitForWebLogin({ timeoutMs: 5000 });
+
+    expect(result.connected).toBe(true);
+    expect(createWaSocketMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("regression: clears the login on a 401 in the shape a real connection reports it", async () => {
+    waitForWaConnectionMock.mockRejectedValueOnce(lastDisconnect(401));
+
+    await startWebLoginWithQr({ timeoutMs: 5000 });
+    const result = await waitForWebLogin({ timeoutMs: 5000 });
+
+    expect(result.connected).toBe(false);
+    expect(logoutWebMock).toHaveBeenCalledTimes(1);
+  });
 });

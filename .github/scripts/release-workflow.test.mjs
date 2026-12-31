@@ -308,6 +308,16 @@ test('regression: the agent-runtime jobs install its ui and extensions from ONE 
   assert.match(text, /pnpm --config\.ignore-scripts=true pack/, 'pnpm pack rewrites workspace:* specifiers');
 });
 
+test('regression: the agent CLI licence check sees the installed tree and blocks packing', () => {
+  const job = jobBlocks(readGithub('workflows/agent-release.yml')).get('package-agents');
+  const code = codeLines(job).join('\n');
+  const installed = code.indexOf('uses: ./.github/actions/pnpm-install');
+  const check = code.indexOf('run: node "$GITHUB_WORKSPACE/scripts/check-copyleft-deps.mjs" agent-runtime');
+  const pack = code.indexOf('pnpm --config.ignore-scripts=true pack');
+  assert.ok(installed !== -1 && installed < check && check < pack);
+  assert.doesNotMatch(code, /continue-on-error:\s*true/);
+});
+
 test('regression: only the job that publishes the agent CLI can publish, and it publishes the file that was tried', () => {
   const text = readGithub('workflows/agent-release.yml');
   const jobs = jobBlocks(text);

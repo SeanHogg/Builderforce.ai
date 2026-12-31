@@ -201,6 +201,21 @@ describe("web session", () => {
     expect(inFlight).toBe(0);
   });
 
+  it("regression: gives Baileys a key store that writes no message secrets", async () => {
+    const set = vi.fn();
+    useMultiFileAuthStateMock.mockResolvedValueOnce({
+      state: { creds: {} as never, keys: { get: vi.fn(), set } as never },
+      saveCreds: vi.fn(),
+    });
+
+    await createWaSocket(false, false);
+    const { keys } = vi.mocked(baileys.makeWASocket).mock.calls[0][0].auth;
+    await keys.set({ "message-secret": { one: { secret: new Uint8Array(32) } } });
+    expect(set).not.toHaveBeenCalled();
+    await keys.set({ "lid-mapping": { one: "two" } });
+    expect(set).toHaveBeenCalledWith({ "lid-mapping": { one: "two" } });
+  });
+
   it("rotates creds backup when creds.json is valid JSON", async () => {
     const creds = mockCredsJsonSpies("{}");
     const backupSuffix = path.join(

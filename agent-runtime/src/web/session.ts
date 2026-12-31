@@ -20,7 +20,11 @@ import {
   resolveWebCredsBackupPath,
   resolveWebCredsPath,
 } from "./auth-store.js";
+import { tolerateFailedBaileysRequests } from "./baileys-rejections.js";
+import { getStatusCode } from "./disconnect-status.js";
+import { withoutMessageSecrets } from "./message-secrets.js";
 
+export { getStatusCode } from "./disconnect-status.js";
 export {
   getWebAuthAgeMs,
   logoutWeb,
@@ -102,6 +106,7 @@ export async function createWaSocket(
   const logger = toPinoLikeLogger(baseLogger, verbose ? "info" : "silent");
   const authDir = resolveUserPath(opts.authDir ?? resolveDefaultWebAuthDir());
   await ensureDir(authDir);
+  tolerateFailedBaileysRequests();
   const sessionLogger = getChildLogger({ module: "web-session" });
   maybeRestoreCredsFromBackup(authDir);
   const { state, saveCreds } = await useMultiFileAuthState(authDir);
@@ -109,7 +114,7 @@ export async function createWaSocket(
   const sock = makeWASocket({
     auth: {
       creds: state.creds,
-      keys: makeCacheableSignalKeyStore(state.keys, logger),
+      keys: withoutMessageSecrets(makeCacheableSignalKeyStore(state.keys, logger)),
     },
     version,
     logger,
@@ -184,13 +189,6 @@ export async function waitForWaConnection(sock: ReturnType<typeof makeWASocket>)
 
     sock.ev.on("connection.update", handler);
   });
-}
-
-export function getStatusCode(err: unknown) {
-  return (
-    (err as { output?: { statusCode?: number } })?.output?.statusCode ??
-    (err as { status?: number })?.status
-  );
 }
 
 function safeStringify(value: unknown, limit = 800): string {
