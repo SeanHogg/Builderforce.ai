@@ -204,9 +204,10 @@ describe('a change of the board the server refused for good', () => {
 
   it('says nothing once the server\'s own value of the card is read in', async () => {
     const { boardId, cardId } = await boardWithRefusedEdit();
+    const card = (await store.read((tx) => tx.get<ObjectPayload>(CANVAS_OBJECT, cardId)))!.payload;
     await ingestFromServer(store, {
       id: boardId, title: 'Board', revision: 5, versions: { [boardId]: 1, [cardId]: 2 }, timeline: [],
-      graph: { objects: [persistedObjectOf(cardId, { boardId, kind: 'sticky', canvasData: { x: 9 }, content: { title: 'Theirs' } } as ObjectPayload)], connections: [] },
+      graph: { objects: [persistedObjectOf(cardId, { ...card, content: { ...card.content, title: 'Theirs' } })], connections: [] },
     }, ACCOUNT);
     expect(await isBoardChangeRefused(store, boardId, ACCOUNT)).toBe(false);
   });
