@@ -76,7 +76,8 @@ const SENT_BY_CLIENT = {
   status: 'uploaded', storageKey: '7/private/media/take.webm',
 };
 /** What is kept of it, in the canonical field order the comparison hashes. */
-const KEPT = { boardId: BOARD, objectId: null, ...SENT_BY_CLIENT, mimeType: 'video/webm' };
+const { boardId: sentBoardId, ...sentFields } = SENT_BY_CLIENT;
+const KEPT = { boardId: sentBoardId, objectId: null, ...sentFields, mimeType: 'video/webm' };
 
 describe('importSyncedCanvasMedia — the manifest the web client sends', () => {
   it('regression: is accepted without an object and with MIME parameters', async () => {
