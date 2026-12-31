@@ -28,8 +28,8 @@ export interface HostIndexOptions {
     detachRebuild?: boolean;
     /**
      * The yield of a graph upsert's card build and slices (asked after every card), and of the load-time signature recording
-     * of a stored index (asked after every stored card, `recordStoredSignatures`). Default: a fresh time budget per upsert and
-     * per load (`upsertBudget`). Tests inject one.
+     * of a stored index (asked after every stored card, `recordStoredSignatures`). Default: one time budget for all of the
+     * index's commits, which can follow each other without a turn between, and a fresh one per load (`upsertBudget`). Tests inject one.
      */
     pause?: () => Promise<void>;
     /** How long embedding `texts` texts may take before it counts as failed (`embedDeadline.ts`). Tests inject one. */

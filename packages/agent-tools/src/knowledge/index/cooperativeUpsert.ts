@@ -11,13 +11,28 @@ import { createTimeBudget, type TimeBudgetedYieldOptions } from '../timeBudgeted
 /** Cards written to the engine between two looks at the time budget. */
 export const UPSERT_SLICE = 256;
 
+/** An upsert's budget. `timed`: `due()` reads a clock; false for an injected bare pause, asked only after every card and between slices. */
+export interface UpsertBudget extends CooperativeBudget {
+    readonly timed: boolean;
+}
+
+/** What paces an upsert: a budget already running (one index's commits share one), an injected bare pause, or neither (a fresh budget). */
+export type UpsertPacing = UpsertBudget | (() => Promise<void>) | undefined;
+
 /**
- * One upsert's budget. Production: the time-budgeted slice itself, whose `due()` is one clock read — the card build awaits
+ * The budget of `pacing`. Production: the time-budgeted slice itself, whose `due()` is one clock read — the card build awaits
  * only when a slice is spent, never once per card. An injected bare `pause` (tests) has no clock: it is asked after every card.
- * `clock` lets a test drive the production budget without real time.
+ * `clock` lets a test drive the production budget without real time. A running budget is returned as it is: steps that follow
+ * each other in microtasks must share one, because a fresh slice per step forgets the work done since the last real turn.
  */
-export function upsertBudget(pause?: () => Promise<void>, clock?: TimeBudgetedYieldOptions): CooperativeBudget {
-    return pause ? { due: () => true, pause } : createTimeBudget(clock);
+export function upsertBudget(pacing?: UpsertPacing, clock?: TimeBudgetedYieldOptions): UpsertBudget {
+    if (typeof pacing === 'object') return pacing;
+    return pacing ? { due: () => true, pause: pacing, timed: false } : { ...createTimeBudget(clock), timed: true };
+}
+
+/** A turn of the event loop when the running slice is spent, at the steps an injected bare pause is not asked for. */
+export async function yieldIfSpent(budget: UpsertBudget): Promise<void> {
+    if (budget.timed && budget.due()) await budget.pause();
 }
 
 /** `toCards(g)` with each card's extra exact keys (the code pack's exported symbols) merged in, yielding when the budget is due. */

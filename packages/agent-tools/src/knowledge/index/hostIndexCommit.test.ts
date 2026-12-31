@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createKnowledgeIndex, srcRef, type KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { StagedGraph } from './contract.js';
+import { upsertBudget } from './cooperativeUpsert.js';
 import { commitCards, rethrow, stageCards, type CommitTarget } from './hostIndexCommit.js';
 import { cardSignature, type GraphRecords } from './hostIndexGraph.js';
 import type { LoadedIndex } from './persistence.js';
@@ -58,6 +59,17 @@ describe('stageCards / commitCards', () => {
         expect(staged[0]!.cards.map((c) => c.id)).toEqual([srcRef(ROOT, 'src/a/one.ts')]);
         expect(staged[0]!.cards[0]!.keys).toContain('oneFn');
         expect(staged[0]!.signatures).toEqual(staged[0]!.cards.map(cardSignature));
+    });
+
+    it('regression: hashing the signatures counts against the running slice and gives a turn when it is spent', async () => {
+        // A clock that moves 1 ms per look: 80 looks while the cards are built, so only the signing can pass the 100 ms slice.
+        let clock = 0;
+        const yieldNow = vi.fn(async () => {});
+        const budget = upsertBudget(undefined, { budgetMs: 100, now: () => ++clock, yieldNow });
+        const [staged] = await stageCards([{ graph: graphOf(Array.from({ length: 80 }, (_, i) => `src/a/f${i}.ts`)) }], budget);
+        expect(yieldNow).toHaveBeenCalledTimes(1);
+        expect(staged!.cards).toHaveLength(80);
+        expect(staged!.signatures).toEqual(staged!.cards.map(cardSignature));
     });
 
     it('writes every staged graph and the removals, and counts the churn', async () => {

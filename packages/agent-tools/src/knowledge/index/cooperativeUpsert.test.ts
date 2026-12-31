@@ -95,6 +95,27 @@ describe('cooperativeUpsert helpers', () => {
 });
 
 describe('host knowledge index — cooperative upsert (DEFER-G023)', () => {
+    it('regression: commits that follow each other share one time slice, so a chain of short ones still gives the event loop a turn (/scan p99)', async () => {
+        let clock = 1_000;
+        vi.spyOn(Date, 'now').mockImplementation(() => clock);
+        const index = host();
+        await index.size();
+        // Each engine write costs 30 ms of the shared 40 ms slice.
+        const write = engineProto.upsert;
+        vi.spyOn(engineProto, 'upsert').mockImplementation(async function (this: Engine, docs: IndexDoc[]) {
+            clock += 30;
+            return write.call(this, docs);
+        });
+        const laps = vi.spyOn(globalThis, 'setImmediate');
+        await index.upsertGraph(graphOf(10));
+        expect(laps).not.toHaveBeenCalled();
+        await index.upsertGraph(graphOf(10));
+        expect(laps).toHaveBeenCalledTimes(1);
+        const direct = createKnowledgeIndex();
+        await direct.upsert(toCards(graphOf(10)));
+        expect(await index.digest()).toBe(direct.digest());
+    });
+
     it('regression: a graph upserted in slices equals toCards + one direct engine upsert (digest, size, search), and yields while it works', async () => {
         const g = graphOf();
         let pauses = 0;

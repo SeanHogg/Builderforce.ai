@@ -1,3 +1,19 @@
+## 2026-12-31  Going offline no longer blanks the app or loses a new board
+
+The first post-deploy QA run on the fixed site, [52865838100](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52865838100), had 10 failures, down from 18. The next one, [52887245863](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52887245863), has 67 passes and 7 failures. All seven need a QA workspace where the account is a Developer or higher (`REL-G034`).
+
+- When part of the app cannot load, the page first checks that Builderforce can be reached. Offline, it keeps the saved copy of the app, says what is wrong and recovers when the connection returns. Before this, it cleared that copy and reloaded to a blank page.
+- A new board that was still being saved when the page changed is saved by the next page.
+- A board renamed just before leaving gets its new name on the next page, without opening the board again.
+- Lists of boards on the device follow changes with fewer reads of the local store, and the sidebar lists the new boards after a workspace switch.
+- The credit link in the footer is underlined, so it does not rely on colour alone.
+
+The suite's own setup also closes the Canvas introduction when the account prompt opens over it.
+
+## 2026-12-31  The editor's `/scan` gives typing a turn between index saves
+
+`/scan` saves the knowledge index twice in a row. Each step started a new time slice, so the chain could hold the editor for about 100 ms. All saves of one index now share one slice, and hashing the cards counts towards it. On a 1,500-node graph the longest hold fell from 118–215 ms to 47–58 ms on one PC. A 6,000-node graph still reaches 73–126 ms (`REL-G043`).
+
 ## 2026-12-30  Fixes for the failing QA end-to-end run
 
 The post-deploy browser suite had 18 failures in run [52800676120](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52800676120). Some were product defects and some were tests that no longer matched the product. A green run on the live site is still needed to close `REL-G034`.
