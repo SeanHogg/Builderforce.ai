@@ -14357,6 +14357,10 @@
         "title": "Kimi K3 como programador o planificador, desde tu propia cuenta de Kimi",
         "description": "Una suscripción a Kimi solo era accesible a través de un entorno de ejecución aparte que actuaba de intermediario. Ahora eliges Kimi K3 en VS Code o Rovr, inicias sesión una vez cuando el primer turno lo necesita y tu propio equipo llama a Kimi directamente."
       },
+      "run-models-larger-than-your-memory": {
+        "title": "Ejecuta modelos de IA más grandes que la memoria de tu equipo",
+        "description": "BuilderForce ya ejecuta un modelo de 73 GB en un PC con 62,8 GiB de memoria, en privado y sin conexión. Es lento, cerca de un token por segundo, así que sirve para una revisión, un plan o un borrador durante la noche, no para un chat en directo. Úsalo en la extensión de VS Code, en BuilderForce Desktop o con la línea de comandos bfi."
+      },
       "local-models-in-the-desktop-app": {
         "title": "Tus propios modelos de IA, en tu propio equipo",
         "description": "Descarga BuilderForce Desktop, elige un tipo de proyecto de IA y se descarga un modelo a la medida de tu equipo que funciona sin conexión y sin medición. Los desarrolladores tienen el mismo motor, bfi, como línea de comandos de código abierto."

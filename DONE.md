@@ -1,3 +1,15 @@
+## 2026-12-31  ✅ RESOLVED Mixture-of-experts models, also larger than memory, in bfi and the editor (OWN-G055, OWN-G056, OWN-G058)
+
+BFI 2026.12.33, extension 2026.11.360 and BuilderForce Desktop 2026.12.31 run Qwen3 MoE and GLM 4.5 Air. The command line also runs the DeepSeek V2 family, which GLM 4.7 Flash uses; the extension’s engine does not (OWN-G060, although the message of commit bd6a9e873 says it does). Experts that do not fit in memory stay in the file and are read when a token needs them. Design: `docs/design/moe.md` in `builderforce-inference`.
+
+- **Correctness.** CI compares a small Qwen3 MoE and the first three blocks of GLM 4.5 Air, DeepSeek V2 Lite and GLM 4.7 Flash with llama.cpp; all pass. GLM 4.5 Air and Qwen3 30B-A3B answered and called a tool correctly at full size.
+- **Speed on a PC with a Ryzen 7 7735HS, 62.8 GiB and an NVMe drive.** GLM 4.5 Air (73 GB): 0.9 to 1.2 tokens per second. In the extension’s engine a prompt of 1,101 tokens takes 187 s until the first token, where it took 1,280 s before passes of up to 2,048 tokens. Qwen3 30B-A3B: 5.6 to 5.9 with everything in memory, 3.1 to 3.7 with 8 GiB for its experts (hit rate 0.71 to 0.75).
+- **Memory.** `auto` takes what is free less 2 GiB and gives it back when other programs need it. The extra memory of a long prompt is counted and lent by the experts.
+- **Editor.** The load gets the model’s path and `builderforce.localModels.expertMemory`. The picker’s fit check counts paging. These models keep their conversation as q8_0, so GLM 4.5 Air has about 21,000 tokens of context instead of 5,600. Stop took effect within 0.1 s in the middle of GLM’s long prompt.
+- **Command line.** `bfi run` uses the model’s chat template.
+
+Limits that remain are OWN-G059 and OWN-G060. Differences in tool use are OWN-G057.
+
 ## 2026-12-30  ✅ RESOLVED Contributors can save the boards they edit (REL-G036)
 
 A workspace Contributor's boards, and their edits to boards shared with them, now save to the workspace and reach other people. The board's own role still decides who may change it. Projects, tickets and chats still need Developer or higher, and stay on the device for a Contributor.

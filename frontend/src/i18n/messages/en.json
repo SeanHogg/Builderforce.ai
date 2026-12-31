@@ -14328,6 +14328,10 @@
         "title": "Kimi K3 as your coder or your planner — from your own Kimi account",
         "description": "A Kimi subscription used to be reachable only through a separate runtime relaying for it. Now you pick Kimi K3 in VS Code or Rovr, sign in once when the first turn needs it, and your own machine calls Kimi directly."
       },
+      "run-models-larger-than-your-memory": {
+        "title": "Run AI models larger than your computer's memory",
+        "description": "BuilderForce now runs a 73 GB model on a PC with 62.8 GiB of memory, privately and offline. It is slow, about one token per second, so it suits a review, a plan or an overnight draft, not a live chat. Use it in the VS Code extension, in BuilderForce Desktop or with the bfi command line."
+      },
       "local-models-in-the-desktop-app": {
         "title": "Your own AI models, on your own machine",
         "description": "Download BuilderForce Desktop, pick an AI project type, and a model sized for your computer is fetched and runs offline, unmetered. Developers get the same engine, bfi, as an open-source command line."

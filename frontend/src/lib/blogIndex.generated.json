@@ -1,5 +1,18 @@
 [
   {
+    "slug": "run-models-larger-than-your-memory",
+    "title": "Run AI models larger than your computer's memory",
+    "date": "2026-12-31",
+    "description": "BuilderForce now runs a 73 GB model on a PC with 62.8 GiB of memory, privately and offline. It is slow, about one token per second, so it suits a review, a plan or an overnight draft, not a live chat. Use it in the VS Code extension, in BuilderForce Desktop or with the bfi command line.",
+    "tags": [
+      "llm",
+      "local-first",
+      "on-device",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "local-models-in-the-desktop-app",
     "title": "Your own AI models, on your own machine",
     "date": "2026-12-23",
