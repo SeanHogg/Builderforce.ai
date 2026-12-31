@@ -1,3 +1,7 @@
+## 2026-12-31  ✅ RESOLVED Long prompts with a mixture-of-experts model that fits in memory (OWN-G059)
+
+`BfiEngine` computed such a prompt 4 tokens at a time; BFI 2026.12.34 uses passes of up to 512 tokens, and extension 2026.11.361 carries it. Qwen3 30B-A3B, about 1,285 tokens, Ryzen 7 7735HS: 44.5 s until the first token instead of 203 s, with the same answer. A prompt of 148 tokens: 6.1 s instead of 17.3 s. The new long-prompt time was the same in two runs; the others are one run each. Longer passes take only memory that the load left free, and Stop ends one inside a layer. Draft models, loads with a LoRA adapter and the browser keep passes of 4.
+
 ## 2026-12-31  ✅ RESOLVED Mixture-of-experts models, also larger than memory, in bfi and the editor (OWN-G055, OWN-G056, OWN-G058)
 
 BFI 2026.12.33, extension 2026.11.360 and BuilderForce Desktop 2026.12.31 run Qwen3 MoE and GLM 4.5 Air. The command line also runs the DeepSeek V2 family, which GLM 4.7 Flash uses; the extension’s engine does not (OWN-G060, although the message of commit bd6a9e873 says it does). Experts that do not fit in memory stay in the file and are read when a token needs them. Design: `docs/design/moe.md` in `builderforce-inference`.
@@ -8,7 +12,7 @@ BFI 2026.12.33, extension 2026.11.360 and BuilderForce Desktop 2026.12.31 run Qw
 - **Editor.** The load gets the model’s path and `builderforce.localModels.expertMemory`. The picker’s fit check counts paging. These models keep their conversation as q8_0, so GLM 4.5 Air has about 21,000 tokens of context instead of 5,600. Stop took effect within 0.1 s in the middle of GLM’s long prompt.
 - **Command line.** `bfi run` uses the model’s chat template.
 
-Limits that remain are OWN-G059 and OWN-G060. Differences in tool use are OWN-G057.
+The limits that remain are in OWN-G060. Differences in tool use are OWN-G057.
 
 ## 2026-12-30  ✅ RESOLVED Contributors can save the boards they edit (REL-G036)
 

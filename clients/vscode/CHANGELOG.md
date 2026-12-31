@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.361]
+
+- Updated the bundled local engine to BFI 2026.12.34. When a mixture-of-experts model fits in memory, it now reads long prompts much faster: with Qwen3 30B-A3B, the first token of a prompt of about 1,285 tokens came after 44.5 seconds instead of 203 on a PC with a Ryzen 7 7735HS.
+
 ## [2026.11.360]
 
 - Updated the bundled local engine to BFI 2026.12.33. It runs mixture-of-experts models such as Qwen3 30B-A3B and GLM 4.5 Air, also when the model is larger than your memory: it keeps the experts it uses most in memory and reads the others from disk. GLM 4.5 Air (73 GB) answers at about one token per second on a PC with 64 GB.
