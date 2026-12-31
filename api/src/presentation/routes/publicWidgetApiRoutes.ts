@@ -44,7 +44,7 @@ import {
 import { CANVAS_WEBHOOK_EVENTS } from '../../application/seams/webhookService';
 import { requirePublicApiKey, type PublicApiContext } from '../../application/publicApi/publicApiAuth';
 import { touchTenantApiKey } from '../../application/llm/tenantApiKeyService';
-import { CREATION_UUID_RE as UUID_RE } from '../../application/creation/creationGraphWriter';
+import { isUuid } from '../../domain/shared/uuid';
 import { parseBody, parseOptionalBody, z, zJsonObject } from './requestBody';
 
 /** Re-point / disable. Each field optional; `updateCanvasWidget` owns the URL and status rules. */
@@ -126,7 +126,7 @@ export function createPublicWidgetRoutes(db: Db): Hono<HonoEnv> {
     if (!resolved.ok) return c.json({ error: resolved.error }, resolved.status);
     const id = c.req.param('id');
     // Same-shaped 404 for a malformed id, an unknown id and another tenant's id.
-    if (!UUID_RE.test(id)) return c.json({ error: 'Widget not found' }, 404);
+    if (!isUuid(id)) return c.json({ error: 'Widget not found' }, 404);
     const widget = await getCanvasWidget(db, c.env, resolved.tenantId, id);
     if (!widget) return c.json({ error: 'Widget not found' }, 404);
     return c.json({ widget });
@@ -152,7 +152,7 @@ export function createPublicWidgetRoutes(db: Db): Hono<HonoEnv> {
     const resolved = await auth(c, 'manage:widgets');
     if (!resolved.ok) return c.json({ error: resolved.error }, resolved.status);
     const id = c.req.param('id');
-    if (!UUID_RE.test(id)) return c.json({ error: 'Widget not found' }, 404);
+    if (!isUuid(id)) return c.json({ error: 'Widget not found' }, 404);
     const body = await parseOptionalBody(c, WidgetPatchSchema);
     const result = await updateCanvasWidget(db, c.env, {
       tenantId: resolved.tenantId, widgetId: id,
@@ -169,7 +169,7 @@ export function createPublicWidgetRoutes(db: Db): Hono<HonoEnv> {
     const resolved = await auth(c, 'manage:widgets');
     if (!resolved.ok) return c.json({ error: resolved.error }, resolved.status);
     const id = c.req.param('id');
-    if (!UUID_RE.test(id)) return c.json({ error: 'Widget not found' }, 404);
+    if (!isUuid(id)) return c.json({ error: 'Widget not found' }, 404);
     const removed = await deleteCanvasWidget(db, c.env, { tenantId: resolved.tenantId, widgetId: id });
     if (!removed) return c.json({ error: 'Widget not found' }, 404);
     return c.json({ ok: true, id });

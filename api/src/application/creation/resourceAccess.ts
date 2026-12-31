@@ -28,7 +28,8 @@ import {
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { resolveChatAccess } from '../brain/chatAccess';
 import { partitionAgentRefs } from './agentRefPartition';
-import { CREATION_UUID_RE as UUID_RE, type GraphObjectInput } from './creationGraphWriter';
+import type { GraphObjectInput } from './creationGraphWriter';
+import { isUuid } from '../../domain/shared/uuid';
 
 export const restrictedResourceContent = (kind: string) => ({
   kind, title: 'Access required', status: 'Permission missing', redacted: true, canRequestAccess: true,
@@ -53,7 +54,7 @@ export async function redactCanvasPullResources<R extends { entityType: string; 
     });
   }
   if (!referenced.size) return rows;
-  const boardIds = [...new Set([...referenced.values()].map(({ boardId }) => boardId).filter((id) => UUID_RE.test(id)))];
+  const boardIds = [...new Set([...referenced.values()].map(({ boardId }) => boardId).filter((id) => isUuid(id)))];
   const boards = boardIds.length ? await db.select({ id: creationSessions.id, segmentId: creationSessions.segmentId })
     .from(creationSessions).where(scopedToTenant(creationSessions, tenantId, inArray(creationSessions.id, boardIds))) : [];
   const segments = new Map(boards.map(({ id, segmentId }) => [id, segmentId]));
@@ -109,7 +110,7 @@ export async function validateResourceAccess(
 
   const workflowIds = ids('workflow');
   if (workflowIds.length) {
-    if (workflowIds.some((id) => !UUID_RE.test(id))) return 'A Workflow reference is invalid';
+    if (workflowIds.some((id) => !isUuid(id))) return 'A Workflow reference is invalid';
     const [definitions, executions] = await Promise.all([
       db.select({ id: workflowDefinitions.id }).from(workflowDefinitions).where(and(
         eq(workflowDefinitions.tenantId, tenantId), eq(workflowDefinitions.segmentId, segmentId), inArray(workflowDefinitions.id, workflowIds),
@@ -164,7 +165,7 @@ export async function validateResourceAccess(
 
   const ceremonyIds = ids('ceremony');
   if (ceremonyIds.length) {
-    if (ceremonyIds.some((id) => !UUID_RE.test(id))) return 'A ceremony reference is invalid';
+    if (ceremonyIds.some((id) => !isUuid(id))) return 'A ceremony reference is invalid';
     const found = await db.select({ id: ceremonySessions.id }).from(ceremonySessions).where(and(
       eq(ceremonySessions.tenantId, tenantId), eq(ceremonySessions.segmentId, segmentId), inArray(ceremonySessions.id, ceremonyIds),
     ));

@@ -43,11 +43,10 @@ import { computeControlCoverage } from '../finops/socControls';
 import { condenseTranscript } from '../llm/condense';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { DAY_MS } from '../../domain/shared/time';
+import { isUuid } from '../../domain/shared/uuid';
 
 const text = (value: unknown, max: number): string =>
   typeof value === 'string' ? value.trim().slice(0, max) : '';
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // ---------------------------------------------------------------------------
 // The card port — what the sell-motion routes are allowed to touch
@@ -79,7 +78,7 @@ export async function resolveSellMotionCard(
   db: Db,
   input: { sessionId: string; objectId: string; tenantId: number; userId: string; expectedKind: string },
 ): Promise<CardResolution> {
-  if (!UUID_RE.test(input.sessionId) || !UUID_RE.test(input.objectId)) {
+  if (!isUuid(input.sessionId) || !isUuid(input.objectId)) {
     return { ok: false, status: 400, error: 'Invalid id' };
   }
   const access = await requireSessionRole(db, input.sessionId, input.tenantId, input.userId, 'editor');

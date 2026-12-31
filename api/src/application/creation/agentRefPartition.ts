@@ -10,7 +10,7 @@
  *
  * Null when a numeric ref is outside int4 — it cannot name any row.
  */
-import { CREATION_UUID_RE } from './creationGraphWriter';
+import { isUuid } from '../../domain/shared/uuid';
 
 export interface AgentRefPartition {
   numeric: number[];
@@ -30,5 +30,5 @@ export function partitionAgentRefs(agentIds: readonly string[]): AgentRefPartiti
       text.push(id);
     }
   }
-  return { numeric, text, uuid: text.filter((id) => CREATION_UUID_RE.test(id)) };
+  return { numeric, text, uuid: text.filter((id) => isUuid(id)) };
 }

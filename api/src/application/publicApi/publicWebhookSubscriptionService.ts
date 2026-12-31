@@ -27,7 +27,7 @@ import {
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { generateApiKey } from '../../infrastructure/auth/HashService';
 import { isWebhookEvent, WEBHOOK_EVENTS } from '../seams/webhookService';
-import { CREATION_UUID_RE as UUID_RE } from '../creation/creationGraphWriter';
+import { isUuid } from '../../domain/shared/uuid';
 import { parseEvents } from '../seams/webhookService';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 
@@ -103,7 +103,7 @@ export async function createWebhookSubscription(
   // rather than a confirmation that it exists somewhere.
   let sessionId: string | null = null;
   if (args.boardId) {
-    if (!UUID_RE.test(args.boardId)) return { ok: false, error: 'Board not found', status: 404 };
+    if (!isUuid(args.boardId)) return { ok: false, error: 'Board not found', status: 404 };
     const [board] = await db
       .select({ id: creationSessions.id })
       .from(creationSessions)
@@ -153,7 +153,7 @@ export async function patchWebhookSubscription(
   db: Db,
   args: PatchWebhookSubscriptionArgs,
 ): Promise<WebhookSubscriptionWriteResult> {
-  if (!UUID_RE.test(args.id)) return { ok: false, error: 'Subscription not found', status: 404 };
+  if (!isUuid(args.id)) return { ok: false, error: 'Subscription not found', status: 404 };
 
   const patch: Partial<typeof webhookSubscriptions.$inferInsert> = { updatedAt: new Date() };
   if (args.url !== undefined) {
@@ -186,7 +186,7 @@ export async function patchWebhookSubscription(
 }
 
 export async function deleteWebhookSubscription(db: Db, tenantId: number, id: string): Promise<boolean> {
-  if (!UUID_RE.test(id)) return false;
+  if (!isUuid(id)) return false;
   const [row] = await db
     .delete(webhookSubscriptions)
     .where(scopedToTenant(webhookSubscriptions, tenantId, eq(webhookSubscriptions.id, id)))
@@ -232,7 +232,7 @@ export async function deleteSegmentWebhookSubscription(
   segmentId: string,
   id: string,
 ): Promise<boolean> {
-  if (!UUID_RE.test(id)) return false;
+  if (!isUuid(id)) return false;
   const [row] = await db
     .delete(webhookSubscriptions)
     .where(scopedToTenant(
@@ -252,7 +252,7 @@ export async function deleteSegmentWebhookSubscription(
  * an empty list instead of a 404.
  */
 export async function findWebhookSubscriptionId(db: Db, tenantId: number, id: string): Promise<string | null> {
-  if (!UUID_RE.test(id)) return null;
+  if (!isUuid(id)) return null;
   const [sub] = await db
     .select({ id: webhookSubscriptions.id })
     .from(webhookSubscriptions)

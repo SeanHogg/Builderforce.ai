@@ -10,9 +10,10 @@
  * marketplace listing projection, the public `/api/v1` canvas service, and the
  * claim-failure diagnostics.
  */
-import { CREATION_UUID_RE as UUID_RE, creationObjectSearchText, uuidKey, validCreationGraph, type GraphConnectionInput, type GraphObjectInput } from './creationGraphWriter';
+import { creationObjectSearchText, uuidKey, validCreationGraph, type GraphConnectionInput, type GraphObjectInput } from './creationGraphWriter';
 import type { CreationObjectKind } from '@builderforce/creation-canvas-contract';
 import { errorMessageOf } from '../../domain/shared/errors';
+import { isUuid } from '../../domain/shared/uuid';
 
 // Re-exported because they MOVED, not because they changed: `creationListings.ts`,
 // the public `/api/v1` canvas service and this module's own tests import them from
@@ -65,7 +66,7 @@ export function pgFailureDetail(error: unknown): { code: string | null; constrai
 /**
  * How many of `values` are distinct once case is ignored.
  *
- * The claim's own primary-key collision had exactly this shape: `UUID_RE` accepts
+ * The claim's own primary-key collision had exactly this shape: `isUuid` accepts
  * either case, the `uuid` column does not distinguish them, and a validator using
  * a case-SENSITIVE Set therefore passed two ids that Postgres then rejected as
  * one. Reporting BOTH counts is what makes the next occurrence readable — equal
@@ -189,5 +190,5 @@ export function durableCreationGraph(
  * account.
  */
 export function sanitizeClaimConnectionIds(connections: GraphConnectionInput[]): GraphConnectionInput[] {
-  return connections.map((edge) => (UUID_RE.test(edge.id) ? edge : { ...edge, id: crypto.randomUUID() }));
+  return connections.map((edge) => (isUuid(edge.id) ? edge : { ...edge, id: crypto.randomUUID() }));
 }

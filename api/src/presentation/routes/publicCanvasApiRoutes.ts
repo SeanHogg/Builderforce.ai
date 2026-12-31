@@ -42,8 +42,8 @@ import { Hono } from 'hono';
 import { isCreationObjectKind } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { HonoEnv } from '../../env';
+import { isUuid } from '../../domain/shared/uuid';
 import {
-  CREATION_UUID_RE as UUID_RE,
   validCreationGraph,
   type GraphObjectInput,
 } from '../../application/creation/creationGraphWriter';
@@ -166,7 +166,7 @@ export function createPublicCanvasRoutes(db: Db): Hono<HonoEnv> {
     if (!isCreationObjectKind(kind)) {
       return c.json({ error: `Unsupported item kind: ${kind || 'missing'}`, code: 'UNSUPPORTED_KIND' }, 400);
     }
-    const id = typeof body.id === 'string' && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
+    const id = isUuid(body.id) ? body.id : crypto.randomUUID();
 
     const graph = await readPublicBoardGraph(db, c.env, board);
     if (graph.objects.some((o) => o.id.toLowerCase() === id.toLowerCase())) {

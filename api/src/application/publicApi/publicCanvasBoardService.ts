@@ -28,11 +28,8 @@ import {
 } from '../../infrastructure/cache/readThroughCache';
 import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/relay/broadcastRoom';
 import { commitBoardGraph } from '../canvas/commitBoardGraph';
-import {
-  CREATION_UUID_RE as UUID_RE,
-  type GraphConnectionInput,
-  type GraphObjectInput,
-} from '../creation/creationGraphWriter';
+import { isUuid } from '../../domain/shared/uuid';
+import type { GraphConnectionInput, GraphObjectInput } from '../creation/creationGraphWriter';
 import { emitWebhookEvent, type WebhookEvent } from '../seams/webhookService';
 
 export type PublicBoardRow = typeof creationSessions.$inferSelect;
@@ -79,7 +76,7 @@ export async function findPublicBoard(
   tenantId: number,
   boardId: string,
 ): Promise<PublicBoardRow | null> {
-  if (!UUID_RE.test(boardId)) return null;
+  if (!isUuid(boardId)) return null;
   const [board] = await db
     .select()
     .from(creationSessions)
@@ -179,7 +176,7 @@ export async function publicWidgetRefsValid(
     .filter((o) => o.resourceType === CANVAS_WIDGET_RESOURCE_TYPE && o.resourceId)
     .map((o) => o.resourceId as string))];
   if (!ids.length) return null;
-  if (ids.some((id) => !UUID_RE.test(id))) return 'A widget reference is invalid';
+  if (ids.some((id) => !isUuid(id))) return 'A widget reference is invalid';
   const rows = await db
     .select({ id: canvasWidgets.id })
     .from(canvasWidgets)

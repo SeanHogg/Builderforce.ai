@@ -8,7 +8,7 @@ import type { Context } from 'hono';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env, HonoEnv } from '../../env';
 import { requireSessionRole, type SessionAccess, type SessionRole } from '../../application/creation/sessionAccess';
-import { CREATION_UUID_RE } from '../../application/creation/creationGraphWriter';
+import { isUuid } from '../../domain/shared/uuid';
 
 /** The one answer for "no such board", "not yours" and "your role cannot do this". */
 export const SESSION_NOT_EDITABLE = { error: 'Session not found or not editable' } as const;
@@ -19,6 +19,6 @@ export const SESSION_NOT_EDITABLE = { error: 'Session not found or not editable'
  */
 export function requireRouteSession(db: Db, c: Context<HonoEnv>, minimum: SessionRole): Promise<SessionAccess | null> {
   const sessionId = c.req.param('id') ?? '';
-  if (!CREATION_UUID_RE.test(sessionId)) return Promise.resolve(null);
+  if (!isUuid(sessionId)) return Promise.resolve(null);
   return requireSessionRole(db, sessionId, c.get('tenantId') as number, c.get('userId') as string, minimum, c.env as Env);
 }
