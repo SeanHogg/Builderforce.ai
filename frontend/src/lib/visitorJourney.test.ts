@@ -77,7 +77,7 @@ describe('visitor event flush', () => {
     localStorage.setItem('bf_visitor_id', 'visitor-test');
     writeStoredInferenceMode('hybrid');
     vi.stubGlobal('navigator', { onLine: true });
-    // The real transport lazily imports the platform gate before it calls fetch.
+    // Loaded so the policy module is in place; the transport itself reads the light gate synchronously.
     await import('./localFirst/platformPolicy');
   });
   afterEach(() => {

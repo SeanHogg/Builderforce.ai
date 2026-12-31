@@ -1,6 +1,6 @@
 import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
 import { UNBOUND_DESTINATION, type EntityDestination } from '@builderforce/local-first';
-import { getStoredTenant, getStoredTenantToken } from '@/lib/auth';
+import { getStoredTenant, getStoredTenantToken, getStoredUser } from '@/lib/auth';
 import { getOrSetClientCached, invalidateClientCache } from '@/infrastructure/http/readThrough';
 import { clearGuestSession } from '@/domains/guest/infrastructure/guestSessionStore';
 import type { ChatMode } from '@/lib/brain';
@@ -9,6 +9,8 @@ import type { LocalCreationEntry, writeLocalCreationSession as WriteContent } fr
 import type { BoardObjectsRead } from '@/domains/canvas/infrastructure/localFirst/boardObjectsRead';
 
 export type { LocalCreationEntry };
+import { adoptRename } from './canvas/boardRenames';
+import { boardsToWrite, noteUnwritten, retryUnwritten, writeNoted, type NewBoard, type UnwrittenBoard } from './canvas/unwrittenBoards';
 import { readLocalJson, writeLocalJson } from './storage';
 
 /**
@@ -102,6 +104,8 @@ export function bindLocalBoard(boardId: string): Promise<ClaimedDraft | null> {
   const attempt = (async (): Promise<ClaimedDraft | null> => {
     const destination = studioDestination();
     if (destination.kind !== 'bound') return null;
+    // Read with the destination: a switch while the bind runs must not make this someone else's.
+    const user = getStoredUser();
     await awaitBoardCreated(boardId);
     // The board library loads here, on use: the shell reaches this module on every route.
     const [{ getStudioRuntime }, { readBoard }, { bindBoardToAccount, BoardCommitError }] = await Promise.all([
@@ -122,6 +126,8 @@ export function bindLocalBoard(boardId: string): Promise<ClaimedDraft | null> {
       throw error;
     }
     if (outcome.status !== 'bound') return null;
+    // Here and nowhere else: this bind is the proof that the board was nobody's and is this person's now.
+    if (user) adoptRename(user, { id: destination.tenantId }, boardId);
     for (const listener of boundListeners) listener(boardId);
     invalidateRecentCanvases();
     runtime.driver.trigger();
@@ -294,6 +300,7 @@ const inFlight = new Set<Promise<void>>();
  * only once ALL have settled: one board's must not end the wait for another still being written.
  */
 export async function awaitBoardCreated(_boardId?: string): Promise<void> {
+  resumeCreations();
   for (const result of await Promise.allSettled([...inFlight])) if (result.status === 'rejected') throw result.reason;
 }
 
@@ -309,7 +316,8 @@ export async function reportStudioFailure(where: string, error: unknown): Promis
 /** Creations run one after another: two writers opening the one store at once would contend for it. */
 let creations: Promise<void> = Promise.resolve();
 
-function track(write: () => Promise<void>): void {
+function track(entry: UnwrittenBoard): void {
+  const write = (): Promise<void> => writeNoted(entry, loadBoards);
   // A board that could not be written is reported here AND on its first commit (the canvas creates the
   // board then, and tells the person when that fails too) — a failed create is never only a log line.
   const settled: Promise<void> = creations
@@ -321,33 +329,41 @@ function track(write: () => Promise<void>): void {
   inFlight.add(settled);
 }
 
+let resumed = false;
+
+/** Write the boards an earlier page of this tab was left before writing (`canvas/unwrittenBoards`): once a page, before any board is read. */
+function resumeCreations(): void {
+  if (resumed) return;
+  resumed = true;
+  for (const entry of boardsToWrite()) track(entry);
+}
+
+/** The destination is the person's AT CREATION: a sign-in between this call and the write must not rebind it. */
+function create(board: NewBoard): string {
+  resumeCreations();
+  const entry: UnwrittenBoard = { boardId: crypto.randomUUID(), destination: studioDestination(), board };
+  noteUnwritten(entry);
+  track(entry);
+  return entry.boardId;
+}
+
 /**
  * A new board from a prompt; the id at once, the write tracked. A `project` is the tie the board is
  * born with: a project card in the snapshot, written and synced like any object — so it survives
  * an offline create.
  */
 export function createLocalCreationSession(prompt: string, mode?: ChatMode, project?: ProjectTie): string {
-  const boardId = crypto.randomUUID();
-  // The destination is the person's AT CREATION: a sign-in between this call and the write must not rebind it.
-  const destination = studioDestination();
-  track(async () => (await loadBoards()).writeSessionBoard(boardId, prompt, mode, destination, project));
-  return boardId;
+  return create({ kind: 'prompt', prompt, mode, project });
 }
 
 /** A board seeded with notes — the Brain's `show_canvas` landing. */
 export function createLocalCreationBoard(input: { title?: string; text?: string; stickies: readonly string[] }): string {
-  const boardId = crypto.randomUUID();
-  const destination = studioDestination();
-  track(async () => (await loadBoards()).writeNotesBoard(boardId, input, destination));
-  return boardId;
+  return create({ kind: 'notes', input });
 }
 
 /** A starter supplies its authored board before the first sync. */
 export function createLocalStarterBoard(snapshot: LocalCreationSnapshot): string {
-  const boardId = crypto.randomUUID();
-  const destination = studioDestination();
-  track(async () => (await loadBoards()).writeNewStudioBoard(boardId, snapshot, destination));
-  return boardId;
+  return create({ kind: 'starter', snapshot });
 }
 
 /** Load the verbs once every pending creation has landed. */
@@ -360,7 +376,10 @@ export const listLocalCreationSessions = async (): Promise<LocalCreationEntry[]>
 export const listWorkspaceBoards = async (): Promise<LocalCreationEntry[]> => (await ready()).listWorkspaceBoards();
 export const readLocalCreationSession = async (boardId: string): Promise<LocalCreationSnapshot | null> => (await ready()).readLocalCreationSession(boardId);
 export const readHeldBoardNodes = async (boardIds: readonly string[]): Promise<BoardObjectsRead> => (await ready()).readHeldBoardNodes(boardIds);
-export const writeLocalCreationSession = async (boardId: string, snapshot: Parameters<typeof WriteContent>[1]): Promise<void> => (await ready()).writeLocalCreationSession(boardId, snapshot);
+export const writeLocalCreationSession = async (boardId: string, snapshot: Parameters<typeof WriteContent>[1]): Promise<void> => {
+  await (await ready()).writeLocalCreationSession(boardId, snapshot);
+  retryUnwritten();
+};
 export const updateLocalCreationSession = async (boardId: string, patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner' }): Promise<void> => (await ready()).updateLocalCreationSession(boardId, patch);
 export const removeLocalCreationSession = async (boardId: string): Promise<void> => (await ready()).removeLocalCreationSession(boardId);
 export const mergeLocalCreationSessions = async (target: string, sources: string[]): Promise<LocalCreationSnapshot | null> => (await ready()).mergeLocalCreationSessions(target, sources);

@@ -12,13 +12,16 @@ const world = vi.hoisted(() => ({
   destination: { kind: 'unbound' } as EntityDestination,
   claim: vi.fn(),
   token: 'token',
+  tenantId: 'tenant-1',
+  user: null as null | { id: string },
 }));
 
 vi.mock('@/lib/brain', () => ({ NEW_CHAT_MODE: 'chat', normalizeChatMode: (mode: unknown) => (mode === 'work' ? 'work' : 'chat') }));
 vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { claim: world.claim, list: vi.fn() } }));
 vi.mock('@/lib/auth', () => ({
-  getStoredTenant: () => (world.destination.kind === 'bound' ? { id: 'tenant-1' } : null),
+  getStoredTenant: () => (world.destination.kind === 'bound' ? { id: world.tenantId } : null),
   getStoredTenantToken: () => (world.destination.kind === 'bound' ? world.token : null),
+  getStoredUser: () => world.user,
   AUTH_API_URL: 'https://api.example.com',
 }));
 vi.mock('@/lib/localFirst/studioRuntime', () => ({ getStudioRuntime: async () => world.runtime }));
@@ -41,7 +44,7 @@ async function guestBoard(title = 'Guest') {
   return { store, boardId };
 }
 
-beforeEach(() => { world.destination = UNBOUND_DESTINATION; world.token = 'token'; world.claim.mockReset(); });
+beforeEach(() => { world.destination = UNBOUND_DESTINATION; world.token = 'token'; world.tenantId = 'tenant-1'; world.user = null; world.claim.mockReset(); sessionStorage.clear(); });
 afterEach(() => { for (const handle of open.splice(0)) handle.close(); });
 
 describe('bindLocalBoard', () => {
@@ -66,6 +69,35 @@ describe('bindLocalBoard', () => {
 
     await expect(bindLocalBoard(boardId)).resolves.toBeNull();
     expect((await store.read((tx) => tx.pending())).length).toBe(owed);
+  });
+
+  const RENAME = JSON.stringify({ previous: 'Guest', title: 'Renamed' });
+  const renameKey = (owner: string, boardId: string) => `builderforce:create:rename:${owner}:${boardId}`;
+
+  it('regression: a guest\'s interrupted rename is the person\'s once their board is bound, with nothing listening for binds', async () => {
+    const { boardId } = await guestBoard();
+    sessionStorage.setItem(renameKey('guest', boardId), RENAME);
+    sessionStorage.setItem(renameKey('guest', 'another-board'), RENAME);
+    world.destination = ACCOUNT;
+    world.user = { id: 'me' };
+    await bindLocalBoard(boardId);
+    expect(sessionStorage.getItem(renameKey('tenant-1:me', boardId))).toBe(RENAME);
+    expect(sessionStorage.getItem(renameKey('guest', boardId))).toBeNull();
+    expect(sessionStorage.getItem(renameKey('guest', 'another-board'))).toBe(RENAME);
+  });
+
+  it('regression: the rename goes to the workspace and person that were bound, not to those current when the bind ends', async () => {
+    const { store, boardId } = await guestBoard();
+    sessionStorage.setItem(renameKey('guest', boardId), RENAME);
+    world.destination = ACCOUNT;
+    world.user = { id: 'me' };
+    const binding = bindLocalBoard(boardId);
+    world.tenantId = 'tenant-2';
+    world.user = { id: 'them' };
+    await binding;
+    expect((await readBoard(store, boardId))!.destination).toMatchObject({ kind: 'bound', tenantId: 'tenant-1' });
+    expect(sessionStorage.getItem(renameKey('tenant-1:me', boardId))).toBe(RENAME);
+    expect(Object.keys(sessionStorage).filter((key) => key.includes(':rename:'))).toEqual([renameKey('tenant-1:me', boardId)]);
   });
 
   it('does nothing without a workspace: the board stays unbound on the device', async () => {

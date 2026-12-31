@@ -104,6 +104,11 @@ export const writeSession = (key: string, value: string): boolean => writeTo('se
 /** `writeSession` for a caller with nothing to do on `false`: a refused write is reported (once per key) instead. */
 export const writeSessionReported = (key: string, value: string): boolean => writeTo('sessionStorage', key, value, true);
 export const removeSession = (key: string): void => removeFrom('sessionStorage', key);
+/** This tab's keys that start with `prefix`. */
+export const sessionKeys = (prefix: string): string[] => {
+  const store = webStore('sessionStorage');
+  return store ? Array.from({ length: store.length }, (_, index) => store.key(index)).filter((key): key is string => !!key?.startsWith(prefix)) : [];
+};
 
 function parseStoredJson<T>(raw: string | null): T | null {
   if (raw == null) return null;

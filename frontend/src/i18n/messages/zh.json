@@ -21644,6 +21644,7 @@
     "newVersion": "Builderforce 有新版本可用——请重新加载以继续。",
     "title": "无法加载应用的部分内容",
     "body": "缓存或网络问题导致页面的部分内容无法加载。重新加载通常可以解决此问题。",
+    "offlineBody": "目前无法连接到 Builderforce，而应用的这一部分尚未保存到此设备。请检查网络连接，然后重新加载。",
     "reload": "重新加载",
     "genericTitle": "出了点问题",
     "genericBody": "发生意外错误，导致此页面无法显示。重试通常可以解决此问题。",
@@ -32678,7 +32679,7 @@
       "blueprintUnavailable": "无法读取应用蓝图。",
       "runtimeUnavailable": "运行时无法启动。",
       "superseded": "一次更新的运行取代了这次运行。",
-      "staleClient": "Builderforce 已部署了新版本。页面正在重新加载以使用新版本——如果没有自动重新加载，请手动刷新页面。"
+      "staleClient": "Builderforce 的部分内容无法加载：已部署新版本，或者您处于离线状态。需要时页面会自动重新加载——如果没有，请在联网后手动刷新页面。"
     }
   },
   "connectors": {

@@ -295,3 +295,12 @@ vi.mock('@/lib/AuthContext', async (importOriginal) => {
     useOptionalAuth: () => value,
   };
 });
+
+/**
+ * This origin answers, for every test. Chunk recovery asks before it purges or reloads (`lib/originReachability`), and
+ * under test there is no server behind the page to answer the real probe. A test of the offline half overrides it.
+ */
+vi.mock('@/lib/originReachability', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/originReachability')>()),
+  isOriginReachable: async () => true,
+}));

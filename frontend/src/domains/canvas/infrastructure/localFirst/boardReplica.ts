@@ -142,10 +142,8 @@ export interface BoardListEntry {
   destination: EntityDestination;
 }
 
-/** Every live board on this device, newest first — the library's offline list. */
-export async function listBoards(store: LocalFirstStore): Promise<BoardListEntry[]> {
-  const headers = await store.read((tx) => tx.list<BoardPayload>(CANVAS_BOARD));
-  return headers
+const boardEntriesOf = (headers: readonly LocalRecord<BoardPayload>[]): BoardListEntry[] =>
+  headers
     .filter((row) => !row.deletedAt)
     .map((row) => ({
       boardId: row.id,
@@ -155,22 +153,30 @@ export async function listBoards(store: LocalFirstStore): Promise<BoardListEntry
       destination: row.destination,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+/** Every live board on this device, newest first — the library's offline list. */
+export async function listBoards(store: LocalFirstStore): Promise<BoardListEntry[]> {
+  return boardEntriesOf(await store.read((tx) => tx.list<BoardPayload>(CANVAS_BOARD)));
 }
 
 /**
- * The projects each board on this device is tied to, from its project cards: ONE scan over the object
- * records (not a query per board). Boards with no project card are absent.
+ * The same list with the projects each board is tied to, from its project cards: ONE scan over the object
+ * records (not a query per board), in the one store read, which loads the whole snapshot each time.
+ * Boards with no project card are absent from `ties`.
  */
-export async function projectTiesByBoard(store: LocalFirstStore): Promise<Map<string, number[]>> {
-  const cards = await store.read((tx) => selectRecords<ObjectPayload>(tx, CANVAS_OBJECT, (row) =>
-    !row.deletedAt && row.payload.kind === 'project' && row.payload.resourceType === 'project'));
+export async function listBoardsWithTies(store: LocalFirstStore): Promise<{ boards: BoardListEntry[]; ties: Map<string, number[]> }> {
+  const { headers, cards } = await store.read(async (tx) => ({
+    headers: await tx.list<BoardPayload>(CANVAS_BOARD),
+    cards: await selectRecords<ObjectPayload>(tx, CANVAS_OBJECT, (row) =>
+      !row.deletedAt && row.payload.kind === 'project' && row.payload.resourceType === 'project'),
+  }));
   const ties = new Map<string, number[]>();
   for (const card of cards) {
     const projectId = Number(card.payload.resourceId);
     if (!Number.isInteger(projectId) || projectId <= 0) continue;
     ties.set(card.payload.boardId, [...(ties.get(card.payload.boardId) ?? []), projectId]);
   }
-  return ties;
+  return { boards: boardEntriesOf(headers), ties };
 }
 
 /** The ids of this board's records (its own and its children's) that have an unsent journal event. */

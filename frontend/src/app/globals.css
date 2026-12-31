@@ -1681,12 +1681,14 @@ html[data-theme='light'] .nebula {
   color: var(--muted);
   margin: 0;
 }
+/* In running text a link is underlined: its colour alone does not set it apart (WCAG 1.4.1). */
 .global-footer-credit a {
   color: var(--coral-bright);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .global-footer-credit a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
 /* When the version + legal strip sits under the copyright credit inside the

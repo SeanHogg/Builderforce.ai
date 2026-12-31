@@ -32,6 +32,7 @@ import {
 import { profileApi } from './auth/session';
 import { signInWithPasskey } from './passkeys';
 import { recordedFailure } from './reportError';
+import { notifyWebSessionChanged } from './localFirst/webInferenceMode';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -148,17 +149,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // once at mount (lazily, so the voice stack stays out of the root closure) so a sign-out
   // anywhere in this tab clears the persisted biometric cache even if no voice screen opened.
   useEffect(() => {
-    void import('./voiceEmbeddingStore');
+    void import('./voiceEmbeddingStore').catch(recordedFailure('Loading the voice cache for its sign-out wipe', undefined));
   }, []);
 
   // The platform policy's inference mode defaults on whether a session is present
   // (signed in = Hybrid, signed out = Local only) — THE web definition, `webSignedIn`,
   // read from storage. A session change in this tab re-applies it (other tabs follow
-  // the storage event); imported lazily so the policy stays out of the root closure.
+  // the storage event). The policy itself stays out of the root closure: it binds to this when it boots.
   const sessionPresent = !!(webToken || tenantToken);
   useEffect(() => {
     if (!initialized) return;
-    void import('./localFirst/platformPolicy').then((m) => m.refreshWebPlatformPolicy());
+    notifyWebSessionChanged();
   }, [initialized, sessionPresent]);
 
   /**

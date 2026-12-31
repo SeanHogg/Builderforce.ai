@@ -15,7 +15,9 @@ export async function prepareCanvasPage(page: Page) {
   const introduction = page.getByTestId('agent-world-coach');
   await page.addLocatorHandler(introduction, async () => {
     if (await page.getByTestId('canvas-more-menu').isVisible()) await page.keyboard.press('Escape');
-    else await introduction.getByRole('button', { name: 'Skip', exact: true }).click();
+    // The account invitation can open over the introduction at any moment. A click would then retry under it until the test's own wait
+    // ran out, since no other handler runs inside this one.
+    else await introduction.getByRole('button', { name: 'Skip', exact: true }).dispatchEvent('click');
   });
 }
 

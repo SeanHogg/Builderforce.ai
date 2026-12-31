@@ -58,6 +58,8 @@ function activeTenantId(): string | undefined {
 
 let booting: Promise<StudioRuntime | undefined> | undefined;
 let storage: WebLocalFirstStorageStatus | undefined;
+let announceBoot: () => void = () => undefined;
+const bootStarted = new Promise<void>((resolve) => { announceBoot = resolve; });
 
 async function boot(): Promise<StudioRuntime | undefined> {
   if (typeof window === 'undefined') return undefined;
@@ -92,6 +94,7 @@ async function boot(): Promise<StudioRuntime | undefined> {
 /** The page's Studio runtime, booted once; `undefined` where the browser cannot hold it durably. */
 export function getStudioRuntime(): Promise<StudioRuntime | undefined> {
   booting ??= boot();
+  announceBoot();
   return booting;
 }
 
@@ -100,6 +103,12 @@ export function getStudioRuntime(): Promise<StudioRuntime | undefined> {
  * changes to boards something else read (the library's held-board stages).
  */
 export function bootedStudioRuntime(): Promise<StudioRuntime | undefined> | undefined {
+  return booting;
+}
+
+/** The runtime as soon as something boots one, however late that is; it never boots one itself. */
+export async function whenStudioRuntimeBooted(): Promise<StudioRuntime | undefined> {
+  await bootStarted;
   return booting;
 }
 

@@ -8,7 +8,9 @@ import {
   recoverFromChunkError,
   chunkRecoveryAlreadyAttempted,
   reportAndRecoverFromChunkCrash,
+  type ChunkRecoveryOutcome,
 } from '@/lib/chunkErrorRecovery';
+import { retryWhenReachable } from '@/lib/retryWhenReachable';
 
 /**
  * Boundary that self-heals webpack ChunkLoadError / stale-asset crashes.
@@ -20,8 +22,9 @@ import {
  * white-screening. Any non-chunk error is re-thrown so the nearest generic
  * ErrorBoundary handles it. A time-window guard (see chunkErrorRecovery) stops
  * an infinite reload loop when the reload doesn't fix it — then we show a manual
- * "Reload" instead. Replaces the per-editor boundaries that were duplicated in
- * CodeEditor.tsx and FileChangeViewer.tsx.
+ * "Reload" instead. With no network nothing is purged or reloaded: it says so, and
+ * tries the children again once the app can be reached (`retryWhenReachable`).
+ * Replaces the per-editor boundaries that were duplicated in CodeEditor.tsx and FileChangeViewer.tsx.
  */
 interface Props {
   children: React.ReactNode;
@@ -30,32 +33,59 @@ interface Props {
 }
 interface State {
   error: Error | null;
+  /** Decided once, when the error is caught: the recovery then writes the guard this reads. */
+  recovering: boolean;
+  /** What the recovery did instead of reloading; null while it is still running (or is reloading). */
+  stopped: 'offline' | 'notice' | null;
 }
 
 export class ChunkErrorBoundary extends Component<Props, State> {
-  state: State = { error: null };
+  state: State = { error: null, recovering: false, stopped: null };
 
   static getDerivedStateFromError(error: Error): State {
-    return { error };
+    return { error, recovering: !chunkRecoveryAlreadyAttempted(error), stopped: null };
   }
+
+  private mounted = false;
+  private stopRetry: () => void = () => {};
+
+  componentDidMount() {
+    this.mounted = true;
+  }
+
+  componentWillUnmount() {
+    this.mounted = false;
+    this.stopRetry();
+  }
+
+  /** The origin answers again: render the children. A chunk that still fails is caught again, and now recovers. */
+  private retry = () => this.setState({ error: null, stopped: null });
+
+  private onOutcome = (outcome: ChunkRecoveryOutcome) => {
+    if (!this.mounted || (outcome !== 'offline' && outcome !== 'notice')) return;
+    this.setState({ stopped: outcome });
+    this.stopRetry();
+    if (outcome === 'offline') this.stopRetry = retryWhenReachable(this.retry);
+  };
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     // Fire recovery from a lifecycle method (side effects are allowed here, not
     // in render). Loop-guarded inside recoverFromChunkError.
     // Reported BEFORE the reload (a self-healing crash is otherwise unmeasured). A non-chunk
     // error is re-thrown by render() and reported once by the generic boundary above.
-    reportAndRecoverFromChunkCrash(error, 'ChunkErrorBoundary', info.componentStack);
+    reportAndRecoverFromChunkCrash(error, 'ChunkErrorBoundary', info.componentStack, this.onOutcome);
   }
 
   render() {
-    const { error } = this.state;
+    const { error, recovering, stopped } = this.state;
     if (!error) return this.props.children;
     // Not ours — let the closest generic ErrorBoundary own it.
     if (!isChunkLoadError(error)) throw error;
     // Already reloaded once inside the guard window and still broken → manual.
     return (
       <ChunkErrorFallback
-        recovering={!chunkRecoveryAlreadyAttempted(error)}
+        recovering={recovering && !stopped}
+        offline={stopped === 'offline'}
         compact={this.props.compact}
       />
     );
@@ -64,14 +94,17 @@ export class ChunkErrorBoundary extends Component<Props, State> {
 
 /**
  * The UI for a chunk-load failure: "updating…" while an auto-reload is in flight,
- * a manual Reload once the loop guard has stopped auto-reloading. Lives with
+ * a manual Reload once the loop guard has stopped auto-reloading, and the plain
+ * reason when the app's host cannot be reached (`offline`). Lives with
  * `ChunkErrorBoundary` (a surface, its only caller in the root layout's closure) and is shared with `app/global-error.tsx` (the root).
  */
 export function ChunkErrorFallback({
   recovering,
+  offline = false,
   compact,
 }: {
   recovering: boolean;
+  offline?: boolean;
   compact?: boolean;
 }) {
   const t = useTranslations('chunkError');
@@ -82,6 +115,8 @@ export function ChunkErrorFallback({
         style={{
           height: '100%',
           display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
           alignItems: 'center',
           justifyContent: 'center',
           color: 'var(--text-muted)',
@@ -90,6 +125,7 @@ export function ChunkErrorFallback({
           textAlign: 'center',
         }}
       >
+        {offline && <span role="status">{t('offlineBody')}</span>}
         {recovering ? (
           <span>{t('recovering')}</span>
         ) : (
@@ -136,7 +172,7 @@ export function ChunkErrorFallback({
       ) : (
         <>
           <h2 style={{ fontSize: 'var(--font-size-section)', fontWeight: 700, margin: 0 }}>{t('title')}</h2>
-          <p style={{ color: 'var(--text-secondary)', margin: 0, maxWidth: 420 }}>{t('body')}</p>
+          <p style={{ color: 'var(--text-secondary)', margin: 0, maxWidth: 420 }}>{t(offline ? 'offlineBody' : 'body')}</p>
           <button
             type="button"
             onClick={() => void recoverFromChunkError(true)}

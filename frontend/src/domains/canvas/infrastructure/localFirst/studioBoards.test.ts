@@ -73,6 +73,35 @@ describe('the device\'s board lists', () => {
     expect((await studio.listWorkspaceBoards()).map((entry) => entry.sessionId)).toEqual([mine]);
   });
 
+  it('regression: one refresh loads the store once for both lists, ties included', async () => {
+    const store = boot();
+    world.destination = ACCOUNT;
+    const mine = studio.createLocalCreationSession('mine', undefined, { id: 7, name: 'Apollo' });
+    await studio.awaitBoardCreated();
+    const read = vi.spyOn(store, 'read');
+    const [drafts, workspace] = await Promise.all([studio.listPendingDrafts(), studio.listWorkspaceBoards()]);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(drafts).toEqual([]);
+    expect(workspace).toMatchObject([{ sessionId: mine, projectIds: [7] }]);
+  });
+
+  it('regression: a list asked for after a write does not join a load from before it', async () => {
+    const store = boot();
+    const id = studio.createLocalCreationSession('Before');
+    await studio.awaitBoardCreated();
+    const readStore = store.read.bind(store) as (work: unknown) => Promise<unknown>;
+    let finish: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => { finish = resolve; });
+    const read = vi.spyOn(store, 'read').mockImplementationOnce((async (work: unknown) => { const rows = await readStore(work); await held; return rows; }) as never);
+    const early = studio.listPendingDrafts();
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+
+    await studio.updateLocalCreationSession(id, { title: 'After' });
+    expect(await studio.listPendingDrafts()).toMatchObject([{ title: 'After' }]);
+    finish();
+    await early;
+  });
+
   it('keeps an offline rename and folder when a role refresh commits concurrently', async () => {
     const store = boot();
     const id = studio.createLocalCreationSession('draft');

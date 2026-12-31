@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
+import { act, render, fireEvent, waitFor } from '@testing-library/react';
 import GlobalError from './global-error';
 import * as recovery from '@/lib/chunkErrorRecovery';
 import * as reportError from '@/lib/reportError';
@@ -25,6 +25,16 @@ describe('global-error', () => {
     expect(recovery.recoverFromChunkError).toHaveBeenCalledTimes(1);
     expect(getByText('chunkError.recovering')).toBeTruthy();
     expect(reportError.reportRenderCrash).toHaveBeenCalledWith(error, expect.objectContaining({ boundary: 'global-error' }));
+  });
+
+  it('regression: with the app unreachable it says so instead of "updating", and recovers again once back online', async () => {
+    vi.mocked(recovery.recoverFromChunkError).mockResolvedValueOnce('offline');
+    const error = Object.assign(new Error('Loading chunk 91479 failed.'), { name: 'ChunkLoadError' });
+    const { findByText, queryByText } = render(<GlobalError error={error} reset={vi.fn()} />);
+    expect(await findByText('chunkError.offlineBody')).toBeTruthy();
+    expect(queryByText('chunkError.recovering')).toBeNull();
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(recovery.recoverFromChunkError).toHaveBeenCalledTimes(2));
   });
 
   it('any other error is reported and "Try again" calls reset', () => {

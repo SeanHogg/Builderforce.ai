@@ -21644,6 +21644,7 @@
     "newVersion": "Eine neue Version von Builderforce ist verfügbar – lade neu, um fortzufahren.",
     "title": "Ein Teil der App konnte nicht geladen werden",
     "body": "Ein Cache- oder Netzwerkproblem hat das Laden eines Teils der Seite verhindert. Ein Neuladen behebt dies meist.",
+    "offlineBody": "Builderforce ist gerade nicht erreichbar, und dieser Teil der App ist noch nicht auf diesem Gerät gespeichert. Prüfe deine Verbindung und lade dann neu.",
     "reload": "Neu laden",
     "genericTitle": "Etwas ist schiefgelaufen",
     "genericBody": "Ein unerwarteter Fehler hat die Anzeige dieser Seite verhindert. Ein erneuter Versuch behebt dies meist.",
@@ -32678,7 +32679,7 @@
       "blueprintUnavailable": "Der App-Blueprint konnte nicht gelesen werden.",
       "runtimeUnavailable": "Die Laufzeitumgebung konnte nicht starten.",
       "superseded": "Ein neuerer Lauf hat diesen ersetzt.",
-      "staleClient": "Eine neuere Version von Builderforce wurde bereitgestellt. Die Seite wird neu geladen, um sie zu laden – falls nicht, lade die Seite neu."
+      "staleClient": "Ein Teil von Builderforce konnte nicht geladen werden: Eine neuere Version wurde bereitgestellt, oder du bist offline. Die Seite lädt von selbst neu, wenn das hilft – falls nicht, lade sie neu, sobald du online bist."
     }
   },
   "connectors": {

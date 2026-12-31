@@ -2,10 +2,10 @@
 /**
  * THE web gate's DECISIONS — what a URL means (the shared route table) and whether the
  * person's inference mode lets it leave — kept light (no store, no boot) so every
- * transport can consult it synchronously: `apiClient` through `platformPolicy`'s
+ * transport can consult it synchronously: `apiClient` through `./webRequestAccount`'s
  * `assertWebApiRequest`, and every WebSocket opener through `openSocket`
- * (`lib/polling/reconnectPolicy`). `./platformPolicy` enforces, records and boots; the
- * rules are here, once.
+ * (`lib/polling/reconnectPolicy`). `./webRequestAccount` enforces and records,
+ * `./platformPolicy` boots; the rules are here, once.
  */
 import {
   classifyPlatformRequest,

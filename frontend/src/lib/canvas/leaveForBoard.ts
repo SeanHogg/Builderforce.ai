@@ -10,8 +10,8 @@
  *
  * The wait is bounded: a browser store that never answers must not hold the person on the old page.
  * Past the bound they go on, which does not mean the board is there. The canvas waits for the same write
- * with no bound of its own (`useBoardOpen`), and a full page load drops a write that was still open; the
- * failure reported here is the record of it.
+ * with no bound of its own (`useBoardOpen`). A full page load drops a write that was still open: the next
+ * page writes the board from the note its creator left (`unwrittenBoards`).
  *
  * Someone who went to another page meanwhile stays there. The board is kept either way.
  */

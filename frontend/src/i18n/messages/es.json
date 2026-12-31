@@ -21644,6 +21644,7 @@
     "newVersion": "Hay una nueva versión de Builderforce disponible: recarga para continuar.",
     "title": "No se pudo cargar parte de la aplicación",
     "body": "Un problema de caché o de red impidió que se cargara parte de la página. Recargar suele solucionarlo.",
+    "offlineBody": "No se puede acceder a Builderforce en este momento y esta parte de la aplicación aún no está guardada en este dispositivo. Comprueba tu conexión y recarga.",
     "reload": "Recargar",
     "genericTitle": "Algo salió mal",
     "genericBody": "Un error inesperado impidió que se mostrara esta página. Volver a intentarlo suele solucionarlo.",
@@ -32678,7 +32679,7 @@
       "blueprintUnavailable": "No se pudo leer el blueprint de la app.",
       "runtimeUnavailable": "El entorno de ejecución no pudo iniciarse.",
       "superseded": "Una ejecución más reciente reemplazó a esta.",
-      "staleClient": "Se desplegó una versión más reciente de Builderforce. La página se está recargando para cargarla; si no lo hace, recárgala."
+      "staleClient": "No se pudo cargar una parte de Builderforce: se desplegó una versión más reciente o no tienes conexión. La página se recarga sola cuando eso ayuda; si no lo hace, recárgala cuando vuelvas a tener conexión."
     }
   },
   "connectors": {

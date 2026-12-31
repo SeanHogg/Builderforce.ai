@@ -2,8 +2,6 @@
 ["guard","check:raw-storage","frontend/src/components/PwaInstallPrompt.tsx",118]
 ["guard","check:raw-storage","frontend/src/components/PwaInstallPrompt.tsx",55]
 ["guard","check:raw-storage","frontend/src/components/PwaInstallPrompt.tsx",91]
-["guard","check:raw-storage","frontend/src/components/Sidebar.tsx",164]
-["guard","check:raw-storage","frontend/src/components/Sidebar.tsx",75]
 ["guard","check:raw-storage","frontend/src/components/UsageMeter.tsx",268]
 ["guard","check:raw-storage","frontend/src/components/UsageMeter.tsx",278]
 ["guard","check:raw-storage","frontend/src/components/creation-canvas/CanvasOutlinePanel.tsx",27]
