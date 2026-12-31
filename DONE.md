@@ -1,3 +1,11 @@
+## 2026-12-31  ✅ RESOLVED A picture copied to another board gets its own file (REL-G048)
+
+- Saving a card, connection or message that names another board's picture gives the board its own copy, or the uploaded file when both boards are in one workspace. Saving again makes no second copy.
+- Merging drafts copies every picture before the merged board is deleted. If one cannot be copied, or a message already sent still needs it, both boards stay as they were.
+- If a copy fails in an ordinary save, the rest of the edit is saved and the copy is tried again later.
+- In a document, text typed while the picture is copied or uploaded stays.
+- The accessibility audit in the live QA suite measures pages after their entry animations.
+
 ## 2026-12-31  ✅ RESOLVED A card waiting for its picture is kept, and saves once the picture is uploaded
 
 - A card, connection or message that names a picture still to be uploaded counts as unsent everywhere: reading the board from the server leaves it alone, the header says that it waits, and its files stay on the device. If someone else changed the card meanwhile, the person is asked, as for any other conflict.

@@ -829,7 +829,6 @@
 ["guard","literal-promise-catch","frontend/src/domains/canvas/application/ImportCanvasFile.ts",623]
 ["guard","literal-promise-catch","frontend/src/domains/canvas/application/ImportCanvasFile.ts",647]
 ["guard","literal-promise-catch","frontend/src/domains/canvas/application/LoadSubflowBoard.ts",96]
-["guard","literal-promise-catch","frontend/src/domains/canvas/infrastructure/localFirst/boardSession.ts",108]
 ["guard","literal-promise-catch","frontend/src/domains/finance/application/founderOpsActs.ts",216]
 ["guard","literal-promise-catch","frontend/src/infrastructure/http/readThrough.ts",76]
 ["guard","literal-promise-catch","frontend/src/lib/agentPool.ts",32]

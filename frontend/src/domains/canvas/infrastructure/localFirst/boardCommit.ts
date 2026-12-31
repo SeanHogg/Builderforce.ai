@@ -23,9 +23,11 @@ import {
 import { persistedGraphFromBoard, type CanvasBoard } from '../../domain/canvasBoard';
 import { privateUploadUrl } from '@/lib/canvasMediaStore';
 import { writeRecord, type JournalContext } from './boardJournal';
+import type { BlobStore } from './blobStore';
 import { recordTabConflict } from './boardConflicts';
 import { withWriter, writtenByTab } from './boardWriter';
 import { childRecordsOf } from './boardChildren';
+import { isSent } from './heldBackRows';
 import { mergeFields } from './boardFieldMerge';
 import {
   CANVAS_BOARD,
@@ -45,12 +47,17 @@ import {
   type BoardPayload,
   type EdgePayload,
   type MediaPayload,
+  type MediaRewrite,
   type ObjectPayload,
   type TimelinePayload,
 } from './boardRecords';
 
 export interface BoardWriteContext extends JournalContext {
   store: LocalFirstStore;
+  /** The device's bytes: what a copy of another board's media is made from (`boardMediaAdopt.ts`). */
+  blobs?: BlobStore;
+  /** Told when such a copy was stored: it waits for its upload, and no journal event says so. */
+  onMediaCopied?: () => void;
 }
 
 export type BoardCommitErrorCode = 'board_not_found' | 'board_exists' | 'destination_forged' | 'destination_required' | 'cross_destination';
@@ -129,6 +136,8 @@ export interface CommitOptions {
    * not show yet: the stored value is NOT this tab's own echo, so it is merged again, never overwritten.
    */
   mergeIds?: ReadonlySet<string>;
+  /** The rewrite `next` already had (`boardMediaAdopt.ts`): the values it is compared with get it too, so it is no difference between writers. */
+  ownMedia?: MediaRewrite;
 }
 
 /** A stale tab may still carry the local URL for an upload that already completed. */
@@ -158,6 +167,7 @@ async function writeGraphDiff(
   const priorObjects = new Map(prior.objects.map((object) => [object.id, object]));
   const priorEdges = new Map(prior.connections.map((connection) => [connection.id, connection]));
   const result: BoardCommitResult = { written: 0, deleted: 0, conflicts: [], versions: {}, merged: {} };
+  const ownMedia: MediaRewrite = options.ownMedia ?? ((value) => value);
   /** One upsert: written, or kept as a conflict when another tab got there first. */
   const upsert = async <T>(entityType: typeof CANVAS_OBJECT | typeof CANVAS_EDGE, id: string, draft: T): Promise<void> => {
     let proposed: T = await rewriteUploadedMedia(tx, boardId, draft);
@@ -177,15 +187,16 @@ async function writeGraphDiff(
       const basePayload = entityType === CANVAS_OBJECT
         ? (priorObjects.has(id) ? objectPayloadOf(boardId, priorObjects.get(id)!) : undefined)
         : (priorEdges.has(id) ? edgePayloadOf(boardId, priorEdges.get(id)!) : undefined);
-      const rewrittenBase = basePayload && await rewriteUploadedMedia(tx, boardId, basePayload);
+      const rewrittenBase = basePayload && await rewriteUploadedMedia(tx, boardId, ownMedia(basePayload));
       if (!rewrittenBase) {
         await recordTabConflict(tx, ctx, existing, proposed);
         result.conflicts.push(id);
         return;
       }
-      if (!samePayload(existing.payload, rewrittenBase)) {
+      const theirs = await rewriteUploadedMedia(tx, boardId, ownMedia(existing.payload));
+      if (!samePayload(theirs, rewrittenBase)) {
         // The stored value moved on from what this tab held: a conflict only where both changed the SAME field.
-        const merge = mergeFields<unknown>(rewrittenBase, proposed, existing.payload);
+        const merge = mergeFields<unknown>(rewrittenBase, proposed, theirs);
         if (merge.conflict) {
           await recordTabConflict(tx, ctx, existing, proposed);
           result.conflicts.push(id);
@@ -222,14 +233,20 @@ async function writeTimelineMessage(
   ctx: JournalContext,
   header: LocalRecord<BoardPayload>,
   message: Omit<TimelinePayload, 'boardId'>,
+  ownMedia?: MediaRewrite,
 ): Promise<boolean> {
   const id = timelineRecordId(header.id, message.clientMessageId);
-  // Append-only and immutable: a message already written is never rewritten.
-  if (await tx.get(CANVAS_TIMELINE, id)) return false;
-  await writeRecord(tx, ctx, undefined, {
+  const existing = await tx.get<TimelinePayload>(CANVAS_TIMELINE, id);
+  // Append-only: of a message already written, only where its media is may change, and only until it is sent.
+  if (existing && (!ownMedia || existing.deletedAt || await isSent(tx, existing))) return false;
+  const said = existing && ownMedia ? ownMedia(existing.payload) : { ...message, boardId: header.id };
+  // An upload can finish before the message that names it is stored, and a sent message is never changed.
+  const payload = await rewriteUploadedMedia<TimelinePayload>(tx, header.id, said);
+  if (existing && samePayload(existing.payload, payload)) return false;
+  await writeRecord(tx, ctx, existing, {
     entityType: CANVAS_TIMELINE,
     id,
-    payload: { ...message, boardId: header.id } satisfies TimelinePayload,
+    payload,
     destination: header.destination,
     boardId: header.id,
   });
@@ -276,9 +293,12 @@ export function updateBoardHeader(ctx: BoardWriteContext, boardId: string, patch
   });
 }
 
-/** Append one transcript message (immutable, keyed by `clientMessageId`). Returns whether it was new. */
-export function appendTimelineMessage(ctx: BoardWriteContext, boardId: string, message: Omit<TimelinePayload, 'boardId'>): Promise<boolean> {
-  return ctx.store.transact(async (tx) => writeTimelineMessage(tx, withWriter(ctx), await liveHeader(tx, boardId), message));
+/**
+ * Append one transcript message (immutable, keyed by `clientMessageId`). Returns whether anything was written.
+ * With `ownMedia`, one that is stored and not sent yet has that rewrite applied to its stored value.
+ */
+export function appendTimelineMessage(ctx: BoardWriteContext, boardId: string, message: Omit<TimelinePayload, 'boardId'>, ownMedia?: MediaRewrite): Promise<boolean> {
+  return ctx.store.transact(async (tx) => writeTimelineMessage(tx, withWriter(ctx), await liveHeader(tx, boardId), message, ownMedia));
 }
 
 /** Delete a board: its header is tombstoned with an event; its children go with it locally. */

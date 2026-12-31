@@ -26,12 +26,13 @@ import {
   type ProjectTie,
 } from '../../domain/boardSnapshot';
 import type { BlobStore } from './blobStore';
+import type { AdoptOptions } from './boardMediaAdopt';
 import { createBoard, deleteBoard, updateBoardHeader, type BoardWriteContext } from './boardCommit';
 import { dehydrateBoardMedia } from './boardMediaUrls';
 import { openBoardSession, activeBoardSession } from './boardSession';
 import { listBoardsWithTies, readBoard, type BoardReplica } from './boardReplica';
 import { readBoardObjects, type BoardObjectsRead } from './boardObjectsRead';
-import type { BoardPayload } from './boardRecords';
+import { mediaIdsIn, type BoardPayload } from './boardRecords';
 
 /** One row of the device's board list: enough to list and open a board without reading it. */
 export interface LocalCreationEntry {
@@ -190,25 +191,29 @@ export async function listWorkspaceBoards(): Promise<LocalCreationEntry[]> {
 /**
  * Write the CONTENT of a board — objects, connections, transcript, this device's camera — through the
  * open session if there is one. A board the device does not hold yet is created from the snapshot, so
- * a room joiner's first board is kept (the old store wrote it whole).
+ * a room joiner's first board is kept (the old store wrote it whole). One that names media then goes through
+ * the session too, which gives the board its own copy of any that is another board's.
  */
-export async function writeLocalCreationSession(boardId: string, snapshot: Pick<LocalCreationSnapshot, 'nodes' | 'edges' | 'timeline' | 'viewport'> & Partial<Pick<LocalCreationSnapshot, 'title'>>): Promise<void> {
+export async function writeLocalCreationSession(boardId: string, snapshot: Pick<LocalCreationSnapshot, 'nodes' | 'edges' | 'timeline' | 'viewport'> & Partial<Pick<LocalCreationSnapshot, 'title'>>, options?: AdoptOptions): Promise<void> {
   const runtime = await runtimeOrThrow();
   const state = { board: { nodes: snapshot.nodes, edges: snapshot.edges }, timeline: snapshot.timeline ?? [], ...(snapshot.viewport ? { viewport: snapshot.viewport } : {}) };
   const open = activeBoardSession(boardId);
   if (open) {
-    await open.commit(state);
+    await open.commit(state, options);
     return;
   }
-  const replica = await readBoard(runtime.store, boardId);
+  let replica = await readBoard(runtime.store, boardId);
   if (!replica) {
     const board = dehydrateBoardMedia({ nodes: snapshot.nodes, edges: snapshot.edges });
-    await writeNewStudioBoard(boardId, { version: 1, title: snapshot.title ?? 'Untitled session', nodes: board.nodes, edges: board.edges, ...(snapshot.timeline ? { timeline: snapshot.timeline } : {}), ...(snapshot.viewport ? { viewport: snapshot.viewport } : {}), updatedAt: new Date().toISOString() });
-    return;
+    const namesMedia = mediaIdsIn([board, state.timeline]).length > 0;
+    await writeNewStudioBoard(boardId, { version: 1, title: snapshot.title ?? 'Untitled session', nodes: board.nodes, edges: board.edges, ...(snapshot.timeline && !namesMedia ? { timeline: snapshot.timeline } : {}), ...(snapshot.viewport ? { viewport: snapshot.viewport } : {}), updatedAt: new Date().toISOString() });
+    if (!namesMedia) return;
+    replica = await readBoard(runtime.store, boardId);
+    if (!replica) throw new Error('board_not_created');
   }
   const session = openBoardSession(runtime.ctx, replica);
   try {
-    await session.commit(state);
+    await session.commit(state, options);
   } finally {
     session.dispose();
   }
@@ -248,7 +253,10 @@ export async function removeLocalCreationSession(boardId: string): Promise<void>
   bound().afterRemove?.(boardId);
 }
 
-/** Fold source boards into the target and remove the now-redundant sources. */
+/**
+ * Fold source boards into the target and remove the now-redundant sources. A source's bytes go with it, so a
+ * picture of a source that cannot be copied to the target rejects the merge: nothing is written or removed.
+ */
 export async function mergeLocalCreationSessions(targetBoardId: string, sourceBoardIds: string[]): Promise<LocalCreationSnapshot | null> {
   const target = await readLocalCreationSession(targetBoardId);
   if (!target) return null;
@@ -260,7 +268,7 @@ export async function mergeLocalCreationSessions(targetBoardId: string, sourceBo
   }
   if (!sources.length) return target;
   const next = mergedLocalCreationSnapshot(target, sources);
-  await writeLocalCreationSession(targetBoardId, next);
+  await writeLocalCreationSession(targetBoardId, next, { mustCopyFrom: new Set(merged) });
   for (const id of merged) await removeLocalCreationSession(id);
-  return next;
+  return readLocalCreationSession(targetBoardId);
 }

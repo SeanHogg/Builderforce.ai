@@ -39,7 +39,7 @@ export async function mediaAwaitingUpload(tx: LocalFirstTransaction): Promise<Re
 export type HeldBackRow = LocalRecord<ObjectPayload> | LocalRecord<EdgePayload> | LocalRecord<TimelinePayload>;
 
 /** Whether the server has the row, or is about to be sent it. */
-const isSent = async (tx: LocalFirstTransaction, row: LocalRecord): Promise<boolean> =>
+export const isSent = async (tx: LocalFirstTransaction, row: LocalRecord): Promise<boolean> =>
   (await tx.mapping(row.entityType, row.id, row.destination)) !== undefined
   || (await selectPendingOf(tx, row.entityType, row.id, undefined, row.destination)).length > 0;
 

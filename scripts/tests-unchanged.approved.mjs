@@ -280,11 +280,15 @@ export const APPROVED_PERMANENT = [
   // User-approved locator and navigation corrections. Keep all existing acceptance scenarios.
   ...[
     ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '55402262f4a1d8ab13aa829cb276b40869d0b6e4', 'Use the library card instead of Recents and open Board for document and figure checks before and after reload. 2026-12-30: boards are opened by title and checked against the board ids the server lists. The outage case expects the alert of the project route. The seeding case counts real workspace boards. The dropped-media case moved, with every check, to canvas-offline-media.spec.ts. 2026-12-31: the sign-in case starts its board in Hybrid, because Local only turns sync off by design.'],
-    ['qa-e2e/tests/accessibility-wcag22.spec.ts', 'e49207d357318209847321ea167b2b43eb0b3f7e', 'Use the named complementary region and exercise the necessary-only action by keyboard.'],
   ].map(([file, blob, changed]) => ({
     file, blob, changed, approvedBy: 'user',
     reason: 'The deployed UI moved editing to the rail and consolidated the room in the World. Use the current accessible controls and routes.',
   })),
+  {
+    file: 'qa-e2e/tests/accessibility-wcag22.spec.ts', blob: 'b6a8a26c3da3603cb52be3ddaaf8c23f9fe03939', approvedBy: 'planning model',
+    changed: 'The named complementary region and the necessary-only action by keyboard (approved by the user). 2026-12-31: the page audits run with reduced motion.',
+    reason: 'The audit could measure contrast during a 0.35 s entry fade. The audited pages, rules and assertion are the same.',
+  },
   // Studio consolidates into the canvas (pipeline-bench WP-E, 2026-12-15, Opus-reviewed): /studio is a permanent redirect to the canvas
   // route, the studio origin and namespace are gone, and these tests follow the route, origin, label or surface name they assert.
   ...[

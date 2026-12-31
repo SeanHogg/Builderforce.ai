@@ -350,11 +350,12 @@ export function diffGraphs(
  * the bytes are on the server.
  *
  *   - A field that IS `media:<id>` becomes the uploaded URL, and the storage key is set beside it under
- *     the field's companion (`MEDIA_KEY_COMPANION`; `storageKey` for any other field).
+ *     the field's companion (`MEDIA_KEY_COMPANION`; `storageKey` for any other field). Media that is still
+ *     only on this device (`boardMediaAdopt.ts`) has no storage key, and none is set.
  *   - A string that EMBEDS `media:<id>` (a document's markdown figure) has each reference replaced; an
  *     imported Word figure keeps its `docx-rel` on the uploaded URL. No companion key is set for it.
  */
-export function rewriteMediaRefs<T>(value: T, mediaId: string, uploaded: { url: string; storageKey: string }): T {
+export function rewriteMediaRefs<T>(value: T, mediaId: string, uploaded: { url: string; storageKey?: string }): T {
   const ref = mediaUrl(mediaId);
   const embedded = (text: string): string => replaceMediaRefs(text, (id, docxRel) => {
     if (id !== mediaId) return undefined;
@@ -367,13 +368,16 @@ export function rewriteMediaRefs<T>(value: T, mediaId: string, uploaded: { url: 
     const companions: Record<string, string> = {};
     const rewritten = Object.fromEntries(Object.entries(node as Record<string, unknown>).map(([key, child]) => {
       if (child !== ref) return [key, walk(child)];
-      companions[MEDIA_KEY_COMPANION[key] ?? DEFAULT_MEDIA_COMPANION] = uploaded.storageKey;
+      if (uploaded.storageKey) companions[MEDIA_KEY_COMPANION[key] ?? DEFAULT_MEDIA_COMPANION] = uploaded.storageKey;
       return [key, uploaded.url];
     }));
     return { ...rewritten, ...companions };
   };
   return walk(value) as T;
 }
+
+/** Content with its references moved to media its board may name (`boardMediaAdopt.ts`). */
+export type MediaRewrite = <T>(value: T) => T;
 
 export { legacyBoardId } from '../../domain/boardId';
 

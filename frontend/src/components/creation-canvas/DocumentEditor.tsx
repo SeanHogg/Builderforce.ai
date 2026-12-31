@@ -196,10 +196,10 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
   useEffect(() => () => { if (measuring.current) window.cancelAnimationFrame(measuring.current); }, []);
 
   useEffect(() => {
-    const node = surface.current;
-    if (!node || loaded.current === markdown) return;
+    const [node, shown] = [surface.current, loaded.current];
+    if (!node || shown === markdown) return;
     loaded.current = markdown;
-    figures.write(node, markdownToHtml(markdown) || '<p><br></p>');
+    if (shown === null || !figures.retarget(node, shown, markdown)) figures.write(node, markdownToHtml(markdown) || '<p><br></p>');
     measure();
   }, [figures, markdown, measure]);
 

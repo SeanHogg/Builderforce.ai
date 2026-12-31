@@ -9,6 +9,9 @@
  * once). Every write of this board from this tab — autosave, a held Brain write, a room snapshot —
  * goes through the same session and is serialised, so the tab can never conflict with itself.
  *
+ * A board names only media it holds: content that names another board's is given its own copy first
+ * (`boardMediaAdopt.ts`), inside the same serialised turn, so a later save never overtakes it.
+ *
  * It is plain TypeScript: no React, no network. The hooks (`useCanvasSession`, `useCanvasSessionSync`)
  * call `commit` and `rebase`; they do not decide what a diff is.
  */
@@ -16,13 +19,12 @@
 import { boardSignature } from '../../application/PersistCanvas';
 import { settledBrainMirror } from '@/lib/canvasBrainMirror';
 import type { CanvasBoard } from '../../domain/canvasBoard';
-import type { LocalCreationSnapshot } from '../../domain/boardSnapshot';
-import { appendTimelineMessage, commitBoardDiff, updateBoardHeader, type BoardCommitResult, type BoardWriteContext } from './boardCommit';
+import { commitBoardDiff, updateBoardHeader, type BoardCommitResult, type BoardWriteContext } from './boardCommit';
+import { boardMediaAdopter, type AdoptOptions } from './boardMediaAdopt';
 import { dehydrateBoardMedia } from './boardMediaUrls';
 import type { BoardReplica } from './boardReplica';
-import type { BoardViewport } from './boardRecords';
-
-type StoredTimeline = NonNullable<LocalCreationSnapshot['timeline']>;
+import { MEDIA_URL_PREFIX, type BoardViewport } from './boardRecords';
+import { openBoardTranscript, type StoredTimeline } from './boardTranscript';
 
 /** The part of the canvas that is kept: the board, its transcript, and this device's own camera. */
 export interface BoardState {
@@ -34,7 +36,7 @@ export interface BoardState {
 export interface BoardSession {
   readonly boardId: string;
   /** Write what changed since the last commit, in order after any earlier commit. */
-  commit(state: BoardState): Promise<BoardCommitResult>;
+  commit(state: BoardState, options?: AdoptOptions): Promise<BoardCommitResult>;
   /** Append transcript rows now (commenters and viewers keep their chat turns; nothing waits on the autosave debounce). */
   appendMessages(messages: StoredTimeline): Promise<void>;
   /** The store's board replaced what this session holds (a server reconcile): diff from it from now on. */
@@ -81,54 +83,55 @@ export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica):
   let prev = keptBoard(replica.board);
   let prevSignature = boardSignature(prev);
   let versions: Record<string, number> = { ...replica.versions };
-  const written = new Set(replica.timeline.map((message) => message.clientMessageId));
   let viewport = replica.header.payload.viewport;
   let tail: Promise<unknown> = Promise.resolve();
   let queued = 0;
   /** Rows the store holds merged values of that the screen has not been rebased onto yet. */
   const unshown = new Set<string>();
-
-  const writeMessages = async (messages: StoredTimeline): Promise<void> => {
-    for (const message of messages) {
-      if (written.has(message.clientMessageId)) continue;
-      await appendTimelineMessage(ctx, boardId, {
-        clientMessageId: message.clientMessageId,
-        role: message.role,
-        body: message.body,
-        ...(message.metadata ? { metadata: message.metadata } : {}),
-        createdAt: message.createdAt,
-      });
-      written.add(message.clientMessageId);
-    }
-  };
+  const adoptMedia = boardMediaAdopter(ctx, boardId);
+  const transcript = openBoardTranscript(ctx, boardId, adoptMedia);
+  transcript.follow(replica.timeline);
+  /** Whether the media the board was OPENED with has been looked at: the first save does it, changed or not. */
+  let mediaChecked = false;
+  /** The store names this board's copy of media the screen still names on another board. */
+  let mediaMoved = false;
 
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
     queued += 1;
-    const run = tail.then(work).finally(() => { queued -= 1; });
-    tail = run.catch(() => undefined);
+    // A write that failed was told to its own caller; the next one runs all the same.
+    const run = tail.then(work, work).finally(() => { queued -= 1; });
+    tail = run;
     return run;
   };
 
   const session: BoardSession = {
     boardId,
-    commit: (state) => serial(async () => {
+    commit: (state, options) => serial(async () => {
       const result: BoardCommitResult = { written: 0, deleted: 0, conflicts: [], versions: {}, merged: {} };
       // The store holds `media:<id>`, never the object URL the page renders the bytes with.
       const board = keptBoard(dehydrateBoardMedia(state.board), prev);
       const signature = boardSignature(board);
-      if (signature !== prevSignature) {
-        const committed = await commitBoardDiff(ctx, boardId, prev, board, { baseVersions: versions, mergeIds: unshown });
+      const changed = signature !== prevSignature;
+      // Both before the first write: a copy that must succeed and does not leaves the board as it was.
+      const writeMessages = await transcript.prepare(state.timeline, options);
+      const ownMedia = (changed || !mediaChecked) && signature.includes(MEDIA_URL_PREFIX) ? await adoptMedia(board, options) : undefined;
+      if (changed || ownMedia) {
+        const next = ownMedia ? ownMedia(board) : board;
+        const committed = await commitBoardDiff(ctx, boardId, prev, next, { baseVersions: versions, mergeIds: unshown, ...(ownMedia ? { ownMedia } : {}) });
         // A row this commit merged another writer's fields into: the screen does not have them yet, so the
         // session says the store moved on (`changedExternally`) until the screen has followed it, and the
         // next commit of that row merges again instead of writing the screen's older value over them.
         for (const id of Object.keys(committed.merged)) unshown.add(id);
         const kept = new Set([...board.nodes.map((node) => node.id), ...board.edges.map((edge) => edge.id)]);
         versions = Object.fromEntries(Object.entries({ ...versions, ...committed.versions }).filter(([id]) => kept.has(id)));
-        prev = board;
+        prev = next;
+        // Of the board as the SCREEN has it: the same screen again is nothing to save.
         prevSignature = signature;
+        if (ownMedia) mediaMoved = true;
         Object.assign(result, committed);
       }
-      await writeMessages(state.timeline);
+      mediaChecked = true;
+      await writeMessages();
       if (state.viewport && !sameViewport(viewport, state.viewport)) {
         // This device's own camera: written locally, never journaled (its synced payload is unchanged).
         await updateBoardHeader(ctx, boardId, { viewport: state.viewport });
@@ -136,18 +139,19 @@ export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica):
       }
       return result;
     }),
-    appendMessages: (messages) => serial(() => writeMessages(messages)),
+    appendMessages: (messages) => serial(async () => (await transcript.prepare(messages))()),
     exclusive: (work) => serial(work),
     rebase(next) {
       prev = keptBoard(next.board);
       prevSignature = boardSignature(prev);
       versions = { ...next.versions };
-      for (const message of next.timeline) written.add(message.clientMessageId);
+      transcript.follow(next.timeline);
       viewport = next.header.payload.viewport;
       unshown.clear();
+      mediaMoved = false;
     },
     changedExternally(next) {
-      if (unshown.size > 0) return true;
+      if (unshown.size > 0 || mediaMoved) return true;
       const ours = Object.keys(versions);
       const theirs = Object.keys(next.versions);
       return ours.length !== theirs.length || theirs.some((id) => versions[id] !== next.versions[id]);

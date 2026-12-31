@@ -5,6 +5,8 @@ const publicPages = ['/', '/login', '/register', '/legal/compliance', '/legal/pr
 
 for (const path of publicPages) {
   test(`WCAG 2.2 automated audit: ${path}`, async ({ page }) => {
+    // Contrast is measured on the settled page: under reduced motion the entry animations do not run.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(path, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toBeVisible();
     const results = await new AxeBuilder({ page })
