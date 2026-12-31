@@ -2,6 +2,7 @@
 
 Status: P0–P5 and the fidelity pass shipped (DONE.md, 2026-12-17). P6 shipped (DONE.md, 2026-12-17). P7 in progress (P7.1) and P8 open under `AE-G082`. Updated 2026-12-17.
 Mockup: [`.builderforce/design/agent-world.html`](../../.builderforce/design/agent-world.html), built from `agent-world.src.html` by `node build-code-visualizer.mjs agent-world`.
+Companion: [agent-world-systems.md](./agent-world-systems.md) owns the menu, sessions, object drill-in, agent runs and 3D models (`AE-G123`).
 Gaps: `AE-G082` (this program) and `AE-G083` (broken ViewSpec seams). Supersedes the scattered parts of `AE-G059`, `AE-G057` §10 and `UX-07` that describe separate 3D scenes.
 
 ## 1. Decisions (user, 12 Dec 2026)

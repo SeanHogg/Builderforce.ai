@@ -30,7 +30,7 @@ The 154 engineering entries have stable IDs and acceptance gates. The stage PRDs
 
 | Owner | Detail |
 |---|---|
-| Make | [Next move](./next-move.md), [Code dossier](./code-dossier.md), [visualizer](./visualizer-three-questions.md), [knowledge host memory](./knowledge-host-memory-plan.md) |
+| Make | [Agent World](./agent-world.md), [Agent World systems](./agent-world-systems.md) (menu, sessions, objects, agents, 3D models), [Next move](./next-move.md), [Code dossier](./code-dossier.md), [visualizer](./visualizer-three-questions.md), [knowledge host memory](./knowledge-host-memory-plan.md) |
 | Reach | [Daily AI Brief](./daily-ai-brief.md) |
 | Platform | [Documents service](./documents-service.md), [zero-cost platform](./zero-cost-platform.md) |
 
