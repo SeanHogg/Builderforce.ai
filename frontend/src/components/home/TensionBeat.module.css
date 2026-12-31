@@ -81,7 +81,8 @@
   text-align: center;
 }
 
-.faded { color: var(--text-muted); opacity: .5; }
+/* Set back by its colour and a broken outline. Never by opacity, which takes the word below readable contrast. */
+.faded { border-style: dashed; color: var(--text-muted); }
 
 .builderforceRoute {
   border-color: var(--border-accent, var(--coral-bright));

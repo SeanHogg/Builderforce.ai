@@ -1,3 +1,11 @@
+## 2026-12-31  ✅ RESOLVED The home page passes its accessibility audit every time
+
+In QA run [52960923577](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52960923577) the audit of the home page failed once and passed on its second try. The failure was real: opened as a guest, the page failed the audit every time. The audit ran signed in, where the result changed from one try to the next. Why it could pass there is not known.
+
+- "REAL" in the old-way diagram was half transparent, with a contrast of 2.64 where 4.5 is required. It is now set back by its colour and a broken outline. The replaced value in the Evermind picture had the same fault.
+- The privacy and terms links in the data note are underlined, no longer told apart by colour alone.
+- The audit opens the public pages as a guest and checks that it is still on the page it opened. The light theme is not audited yet: `REL-G052`.
+
 ## 2026-12-31  ✅ RESOLVED Boards open offline again
 
 QA run [52953117503](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52953117503) failed its three offline board tests. The board rename change earlier today caused it: the rule for what a role may save had become a download of its own, and the canvas library did not fetch it while online. Without it, no board could be listed or opened offline.

@@ -21,6 +21,9 @@ import {
 
 type AboutPoint = { title: string; body: string };
 
+/** In running text a link is underlined: its colour alone does not set it apart (WCAG 1.4.1). */
+const LEGAL_LINK = { color: 'var(--accent)', textDecoration: 'underline', textUnderlineOffset: 2 } as const;
+
 /**
  * The plain-language "what this application is" band.
  *
@@ -53,9 +56,9 @@ export function AboutAppSection() {
       </HomeGrid>
       <p style={{ marginTop: 'var(--space-5)', color: 'var(--text-secondary)', fontSize: 'var(--font-size-small)' }}>
         {t('dataNote')}{' '}
-        <Link href="/legal/privacy" style={{ color: 'var(--accent)' }}>{t('privacyLink')}</Link>
+        <Link href="/legal/privacy" style={LEGAL_LINK}>{t('privacyLink')}</Link>
         {' · '}
-        <Link href="/legal/terms" style={{ color: 'var(--accent)' }}>{t('termsLink')}</Link>
+        <Link href="/legal/terms" style={LEGAL_LINK}>{t('termsLink')}</Link>
       </p>
     </HomeSection>
   );

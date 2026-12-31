@@ -285,9 +285,9 @@ export const APPROVED_PERMANENT = [
     reason: 'The deployed UI moved editing to the rail and consolidated the room in the World. Use the current accessible controls and routes.',
   })),
   {
-    file: 'qa-e2e/tests/accessibility-wcag22.spec.ts', blob: 'b6a8a26c3da3603cb52be3ddaaf8c23f9fe03939', approvedBy: 'planning model',
-    changed: 'The named complementary region and the necessary-only action by keyboard (approved by the user). 2026-12-31: the page audits run with reduced motion.',
-    reason: 'The audit could measure contrast during a 0.35 s entry fade. The audited pages, rules and assertion are the same.',
+    file: 'qa-e2e/tests/accessibility-wcag22.spec.ts', blob: '5708470ffd50faa7a44b79db9a38b2b0309f706a', approvedBy: 'planning model',
+    changed: 'The named complementary region and the necessary-only action by keyboard (approved by the user). 2026-12-31: the page audits run with reduced motion, as a guest, and check that the page they audit is the one they opened.',
+    reason: 'The audit could measure contrast during a 0.35 s entry fade, and signed in its result for `/` changed between tries. The audited pages, rules and assertion are the same.',
   },
   // Studio consolidates into the canvas (pipeline-bench WP-E, 2026-12-15, Opus-reviewed): /studio is a permanent redirect to the canvas
   // route, the studio origin and namespace are gone, and these tests follow the route, origin, label or surface name they assert.
