@@ -797,8 +797,8 @@ export const APPROVED_PERMANENT = [
   // test-side mistakes. The planning model approved fixing the TEST where the code is right.
   {
     file: 'packages/agent-tools/src/knowledge/index/cooperativeUpsert.test.ts',
-    blob: '8b9693239982fc5096ddef6f4b5d9f22374c908f',
-    changed: "After the injected upsert failure, size() is expected to be 0 (the previous revision) instead of UPSERT_SLICE; the comment says why.",
+    blob: '2a2e0b156fee82793950c3122c6a76314527fcf5',
+    changed: "After the injected upsert failure, size() is expected to be 0 (the previous revision) instead of UPSERT_SLICE; the comment says why. 2026-12-31: one regression case added (commits share one time slice); nothing else changed.",
     reason: "MEM-09 acceptance: a failed incremental refresh leaves the last complete revision queryable, so the partial first slice is rolled back rather than left visible",
     approvedBy: APPROVED_BY,
   },
@@ -1005,8 +1005,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/agent-tools/src/knowledge/index/hostIndexCommit.test.ts',
-    blob: '3df94e40f930a2bf01051127401b53357dcf2da7',
-    changed: "Type the discard spy to its port, cover an edge-only commit, and preserve empty-batch journal and engine checks.",
+    blob: '1bfafee8288a1c6ed72f29fbae2e343c98a24d75',
+    changed: "Type the discard spy to its port, cover an edge-only commit, and preserve empty-batch journal and engine checks. 2026-12-31: one regression case added (signing counts against the slice); nothing else changed.",
     reason: "Check the records update independently of engine writes and retain rollback coverage.",
     approvedBy: APPROVED_BY,
   },
