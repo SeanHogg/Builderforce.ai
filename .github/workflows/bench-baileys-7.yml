@@ -1,0 +1,133 @@
+# CI only. Remove this commit before landing the WhatsApp changes.
+name: Bench baileys 7
+
+on:
+  push:
+    branches: ['bench/baileys-test-*']
+
+concurrency:
+  group: bench-baileys-7-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    name: Repo guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test .github/scripts/bench-whatsapp-test.test.mjs .github/scripts/release-workflow.test.mjs .github/scripts/affected-builds.test.mjs scripts/lib/copyleftDependencies.test.mjs scripts/lib/installableTarball.test.mjs scripts/lib/pnpmLockfile.test.mjs scripts/lib/licenseFiles.test.mjs
+      - run: node scripts/check-single-workspace.mjs
+      - run: node scripts/check-license-files.mjs
+
+  runtime:
+    name: Agent runtime
+    uses: ./.github/workflows/agent-release.yml
+    # The reusable workflow declares this permission for publish-agents alone. That job stays disabled.
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      publish: false
+
+  test-build:
+    name: WhatsApp test build
+    needs: [guards, runtime]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verified-artifact
+        id: tarball
+        with:
+          name: builderforce-agents
+          file: builderforce-agents.tgz
+          sha256: ${{ needs.runtime.outputs.sha256 }}
+      - name: Put the tested CLI into the kit
+        env:
+          TARBALL: ${{ steps.tarball.outputs.path }}
+        run: |
+          mkdir "$RUNNER_TEMP/kit"
+          cp .github/bench-whatsapp-test/{bf-test.cmd,bf-test.mjs,README.txt} "$RUNNER_TEMP/kit/"
+          cp "$TARBALL" "$RUNNER_TEMP/kit/builderforce-agents.tgz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bf-whatsapp-test
+          path: ${{ runner.temp }}/kit/
+          include-hidden-files: false
+          retention-days: 14
+          if-no-files-found: error
+
+  test-build-windows:
+    name: Test build starts on Windows
+    needs: test-build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: bf-whatsapp-test
+          path: C:\bf wa test
+      - uses: actions/download-artifact@v4
+        with:
+          name: bf-whatsapp-test
+          path: C:\bf-second
+      - name: It refuses to start before a number is entered, and makes its own token
+        run: |
+          foreach ($dir in 'C:\bf wa test', 'C:\bf-second') {
+            if (Test-Path "$dir\data") { throw "$dir ships a data folder" }
+            $said = & "$dir\bf-test.cmd" gateway 2>&1 | Out-String
+            if ($LASTEXITCODE -eq 0 -or $said -notmatch 'Nobody may write') { throw "not refused: $said" }
+          }
+          $tokens = 'C:\bf wa test', 'C:\bf-second' | ForEach-Object { (Get-Content "$_\data\builderforce.json" | ConvertFrom-Json).gateway.auth.token }
+          if ($tokens[0].Length -ne 48 -or $tokens[1].Length -ne 48 -or $tokens[0] -eq $tokens[1]) { throw 'the token is not made per folder' }
+          exit 0
+      - name: 'Regression: the kit runs in its own folder when called from elsewhere'
+        run: |
+          $kit = 'C:\bf-second'
+          $cli = Join-Path $kit 'node_modules\@seanhogg\builderforce-agents'
+          New-Item -ItemType Directory -Force $cli | Out-Null
+          Set-Content -LiteralPath "$cli\builderforce.mjs" -Value 'console.log(process.cwd())'
+          $seen = & "$kit\bf-test.cmd" --version | Select-Object -Last 1
+          if ($LASTEXITCODE -ne 0 -or $seen -ne $kit) { throw 'the kit used the caller directory' }
+      - name: Install and start
+        run: |
+          Set-Location 'C:\bf wa test'
+          .\bf-test.cmd --version
+          if ($LASTEXITCODE -ne 0) { throw 'the CLI does not start' }
+          npm ls '@whiskeysockets/baileys@7.3.1' --all
+          if ($LASTEXITCODE -ne 0) { throw 'the installed kit does not contain Baileys 7.3.1' }
+          .\bf-test.cmd number +15550001111
+          if ($LASTEXITCODE -ne 0) { throw 'could not set the allowed number' }
+          $gateway = Start-Process -WindowStyle Hidden -PassThru -FilePath "$env:ComSpec" -ArgumentList '/c', 'bf-test.cmd gateway > gateway.log 2>&1'
+          try {
+            $up = $false
+            foreach ($i in 1..90) {
+              Start-Sleep 2
+              if ($gateway.HasExited) { break }
+              if (Get-NetTCPConnection -LocalPort 19789 -State Listen -ErrorAction SilentlyContinue) { $up = $true; break }
+            }
+            if (-not $up) { throw 'the gateway does not listen on 19789' }
+            Start-Sleep 5
+            $status = .\bf-test.cmd channels status 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0 -or $gateway.HasExited -or $status -notmatch 'Gateway reachable\.' -or $status -notmatch 'WhatsApp') { throw 'the WhatsApp channel is not loaded' }
+          } finally {
+            if (-not $gateway.HasExited) { $gateway.Kill($true) }
+          }
+          $outside = Get-ChildItem $HOME -Force -Filter '.builderforce*'
+          if ($outside) { throw "it wrote outside its folder: $outside" }

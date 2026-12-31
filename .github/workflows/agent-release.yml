@@ -2,6 +2,10 @@ name: Agent runtime
 
 on:
   workflow_call:
+    outputs:
+      sha256:
+        description: SHA-256 of the packed CLI tested on Linux and Windows
+        value: ${{ jobs.package-agents.outputs.sha256 }}
     inputs:
       publish:
         type: boolean
