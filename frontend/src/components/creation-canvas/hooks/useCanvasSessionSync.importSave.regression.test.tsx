@@ -13,7 +13,7 @@ vi.mock('../canvasRuntimeState', async (importOriginal) => ({
     receivePresence: inert, sendPresence: inert, setCurrentUserId: inert, setJoinedCollaborator: inert, setMembers: inert, setRealtimeState: inert,
   }),
 }));
-vi.mock('@/hooks/usePolledResource', () => ({ usePolledResource: inert }));
+vi.mock('@/hooks/usePolledResource', async (importOriginal) => ({ ...(await importOriginal<object>()), usePolledResource: inert }));
 
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { setImportPhase } from '../importActivity';

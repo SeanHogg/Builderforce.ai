@@ -36,8 +36,8 @@ export interface AttachedMedia {
   url: string;
 }
 
-/** The last attach of each NAMED media still running: one picture used twice in a document is stored by two calls at once. */
-const attaching = new Map<string, Promise<AttachedMedia>>();
+/** The last attach of NAMED media: one picture used twice in a document is asked for by two calls at once, and each runs after the one before. */
+let lastNamed: Promise<unknown> = Promise.resolve();
 
 /** Add media to a board. Refuses (`BlobQuotaError`) over a storage cap. */
 export function attachBoardMedia(
@@ -50,10 +50,8 @@ export function attachBoardMedia(
   if (!mediaId) return attachOnce(ctx, blobs, input, crypto.randomUUID(), report);
   // One after the other, so the cleanup of a failed call never removes the bytes a second one is about to name.
   const attach = (): Promise<AttachedMedia> => attachOnce(ctx, blobs, input, mediaId, report);
-  const attached = attaching.get(mediaId)?.then(attach, attach) ?? attach();
-  attaching.set(mediaId, attached);
-  const forget = (): void => { if (attaching.get(mediaId) === attached) attaching.delete(mediaId); };
-  void attached.then(forget, forget);
+  const attached = lastNamed.then(attach, attach);
+  lastNamed = attached;
   return attached;
 }
 
