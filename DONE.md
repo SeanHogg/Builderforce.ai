@@ -1,3 +1,11 @@
+## 2026-12-31  ✅ RESOLVED A document keeps its colours in full screen
+
+In dark mode, opening a document on the Canvas and pressing Full screen turned the page white with near-white text, a contrast of 1.1 where 4.5 is required. Full screen is drawn outside the canvas, where the canvas palette is not defined, so the paper fell back to white.
+
+- The World's object panel now carries its host's palette into full screen (`ObjectViewModel.themeClass`, set in one place by `useCanvasThemedView`). This covers every panel: documents, cards, docks, Ideas and Insights.
+- A 3D model keeps the World's stage colours there, as in the panel.
+- The live QA suite opens a document in light and dark, goes full screen, and fails if the colours change or the text cannot be read (`qa-e2e/tests/canvas-fullscreen-theme.spec.ts`).
+
 ## 2026-12-31  ✅ RESOLVED The home page passes its accessibility audit every time
 
 In QA run [52960923577](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52960923577) the audit of the home page failed once and passed on its second try. The failure was real: opened as a guest, the page failed the audit every time. The audit ran signed in, where the result changed from one try to the next. Why it could pass there is not known.

@@ -53,6 +53,11 @@ export interface ObjectViewModel {
      * Absent ⇒ a page.
      */
     chromeless?: boolean;
+    /**
+     * The class that carries the host's own CSS variables. Full screen is drawn on <body>, outside the host's tree, so without it
+     * the host's body and controls lose their colours there. Absent ⇒ none.
+     */
+    themeClass?: string;
     /** The host's run status (its runner phase, a failure, a block), drawn at the end of the address row. Absent ⇒ none. */
     status?: ReactNode;
     /** The host's foot items (Problems (n), Terminal, Files…), before the note. Drawn beside the panel's own foot tabs. */

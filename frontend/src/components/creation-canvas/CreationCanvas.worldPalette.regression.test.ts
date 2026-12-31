@@ -65,4 +65,10 @@ describe('regression: the canvas world no longer takes the board colours', () =>
   it('nothing on the board overrides the world source itself', () => {
     expect(CANVAS_CSS).not.toMatch(/--stage-world-[\w-]+\s*:/);
   });
+
+  it('regression: the same rule covers the object panel\'s full screen, which is itself the portal', () => {
+    const start = CANVAS_CSS.indexOf('.canvasShell :global(.aw-shell)');
+    const selectors = CANVAS_CSS.slice(start, CANVAS_CSS.indexOf('{', start)).split(',').map((selector) => selector.trim());
+    expect(selectors).toContain('.canvasPortal:global(.aw-objfull)');
+  });
 });
