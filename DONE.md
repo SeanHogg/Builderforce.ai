@@ -14,7 +14,7 @@ Defects fixed with it:
 - The Chrome side panel has the grouped list in place of the old flat model list.
 - In Manual, a model picked for BuilderForce while it stands in for an agent that is not ready is kept.
 
-Shipped in VS Code extension 2026.11.359 and Chrome extension 2026.10.42. Installed agents cannot be run from the web until AVR-18 is built.
+Shipped in VS Code extension 2026.11.360 and Chrome extension 2026.10.42. Installed agents cannot be run from the web until AVR-18 is built.
 
 ## 2026-12-31  Going offline no longer blanks the app or loses a new board
 

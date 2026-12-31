@@ -25,7 +25,7 @@
  */
 
 import { CANVAS_ROUTE, DEVICE_BOARD_ROUTE, canvasSegmentOf, canvasSessionPath } from '@/lib/canvas/canvasHost';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -110,7 +110,9 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const settledTitle = useRef('');
   /** The board whose name is being typed: a list read again meanwhile must not replace what is in the input. */
   const typingFor = useRef<string | null>(null);
-  useEffect(() => {
+  // Before paint: the input mounts in the same commit the board becomes active, and would
+  // otherwise be seen empty until a passive effect filled in its name.
+  useLayoutEffect(() => {
     if (!currentId || activeTitle == null) return;
     settledTitle.current = heldHere ? shownTitle(currentId, activeTitle) : activeTitle;
     if (typingFor.current !== currentId) setTitleDraft(settledTitle.current);
