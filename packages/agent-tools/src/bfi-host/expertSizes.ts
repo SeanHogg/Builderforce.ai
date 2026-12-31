@@ -5,10 +5,14 @@
  *
  * Node only (fs, through the stamp).
  */
-import { EXPERT_KV_DTYPE, type ExpertSizes, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
+import type { EXPERT_KV_DTYPE, ExpertSizes, LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import type { FileModelStore, TenantCatalogSnapshot } from './modelFiles.js';
 import { messageOf, reportStoreProblem } from './partFile.js';
 import { suppliedFileStamp } from './pinnedFile.js';
+
+/** {@link EXPERT_KV_DTYPE}, which the type holds this to. Its value is not imported: the published package of these tools gets
+ *  local-inference from npm, where an older version has no such export and the whole module would fail to load. */
+const KV_DTYPE: typeof EXPERT_KV_DTYPE = 'q8_0';
 
 export interface ExpertSizeReaderDeps {
     store: Pick<FileModelStore, 'fileOf'>;
@@ -33,7 +37,7 @@ export function createExpertSizeReader({ store, engine, report = reportStoreProb
         if (stamp === undefined) return null;
         const held = known.get(file);
         if (held?.stamp === stamp) return held.sizes;
-        const sizes = engine()?.expertSizes?.(file, { kvDtype: EXPERT_KV_DTYPE });
+        const sizes = engine()?.expertSizes?.(file, { kvDtype: KV_DTYPE });
         if (!sizes) return null;
         const asked = { stamp, sizes };
         known.set(file, asked);
