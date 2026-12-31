@@ -71,7 +71,7 @@ async function boot(): Promise<StudioRuntime | undefined> {
   }
   const blobs = createBlobStore({ indexedDB: globalThis.indexedDB });
   // The page's writer id, not the store handle's: a runtime re-created in this tab is the same tab.
-  const ctx: BoardWriteContext = { store, deviceId: handle.deviceId, tabId: pageTabId() };
+  const ctx: BoardWriteContext = { store, deviceId: handle.deviceId, tabId: pageTabId(), blobs, onMediaCopied: () => driver.trigger() };
   try {
     // Reports each failed board itself and leaves its legacy key in place; only a total failure lands here.
     await importLegacyBoards({ store, blobs, deviceId: handle.deviceId, destination: studioDestination() });

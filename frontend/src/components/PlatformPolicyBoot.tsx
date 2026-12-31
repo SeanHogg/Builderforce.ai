@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * THE COMPOSITION ROOT for the platform policy (G01/G02, web).
  *

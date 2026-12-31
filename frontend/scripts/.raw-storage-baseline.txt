@@ -1,4 +1,4 @@
-["guard","check:raw-storage","frontend/src/app/layout.tsx",197]
+["guard","check:raw-storage","frontend/src/app/layout.tsx",183]
 ["guard","check:raw-storage","frontend/src/components/PwaInstallPrompt.tsx",118]
 ["guard","check:raw-storage","frontend/src/components/PwaInstallPrompt.tsx",55]
 ["guard","check:raw-storage","frontend/src/components/PwaInstallPrompt.tsx",91]

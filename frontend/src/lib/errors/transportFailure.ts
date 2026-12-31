@@ -28,6 +28,11 @@ import { dispatchApiError } from './apiErrorEvent';
 /** No response means no status. Zero is the browser's own convention for it. */
 export const TRANSPORT_FAILURE_STATUS = 0;
 
+/** Whether the same request can succeed later: no answer (0), a timeout, too many requests, or a server error. */
+export function canSucceedLater(status: number): boolean {
+  return status === TRANSPORT_FAILURE_STATUS || status === 408 || status === 429 || status >= 500;
+}
+
 /**
  * `expectedErrors` for an AMBIENT request — one whose failure is the caller's
  * business and never a person's: a version probe, attribution, telemetry, a

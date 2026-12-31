@@ -39,6 +39,7 @@
 
 import { getOrSetClientCached, invalidateClientCache } from '@/infrastructure/http/readThrough';
 import { apiRequest } from './apiClient';
+import { canEditSession, type CreationSessionRole } from './creationSessionTypes';
 import { fetchSite, type SiteInfo } from './siteApi';
 import {
   siteDataApi,
@@ -80,7 +81,7 @@ export interface ConvertedApp {
 }
 
 /** A reader's standing on a board. Mirrors the server's `SessionRole`. */
-export type SessionRole = 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
+export type SessionRole = CreationSessionRole;
 
 /**
  * What the convert surface needs to decide its own state, in one read.
@@ -101,11 +102,10 @@ export interface SessionAppState {
  *
  * One derivation of the server's `requireSession(c, 'editor')` rank check, so
  * the button and the endpoint cannot disagree about who gets to press it.
+ * The canvas and a rename ask the same rule (`canEditSession`).
  */
-const CONVERT_ROLES: ReadonlySet<SessionRole> = new Set<SessionRole>(['editor', 'runner', 'owner']);
-
 export function canConvertSession(role: SessionRole): boolean {
-  return CONVERT_ROLES.has(role);
+  return canEditSession(role);
 }
 
 /** Why an address is or is not usable. Mirrors `SubdomainAvailabilityReason`. */

@@ -1,5 +1,4 @@
-import { useCallback } from 'react';
-import { useLatestRef } from '@/components/creation-canvas/hooks/useLatestRef';
+import { useLatestCallback } from './useLatestCallback';
 
 /**
  * A callback an effect can call that always runs the LATEST committed closure
@@ -14,6 +13,5 @@ import { useLatestRef } from '@/components/creation-canvas/hooks/useLatestRef';
  * `eslint.config.js` forbids the 'react' import so the crash cannot come back.
  */
 export function useEffectEvent<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
-  const latest = useLatestRef(fn);
-  return useCallback((...args: A) => latest.current(...args), [latest]);
+  return useLatestCallback(fn);
 }

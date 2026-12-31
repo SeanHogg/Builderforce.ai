@@ -3,7 +3,8 @@ import { isAuthedMediaUrl } from '@/lib/loadAuthedImage';
 import { reportBackgroundFailure } from '@/lib/reportError';
 import { openAuthedMediaUrl, uploadReferenceOf } from '@/lib/useAuthedMediaUrl';
 import { mediaReferenceOf, resolveMarkdownMediaUrl } from '@/domains/canvas/infrastructure/localFirst/boardMediaUrls';
-import { MEDIA_URL_PREFIX } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
+import { MEDIA_URL_PREFIX, mediaUrl, replaceMediaRefs } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
+import { withDocxRelationship } from '@/lib/office/docx';
 
 /**
  * The figures inside the document editor's `contenteditable`, which React does not own, so `AuthedImg`
@@ -31,9 +32,45 @@ function setAttribute(image: Element, name: string, value: string): void {
   if (image.getAttribute(name) !== value) image.setAttribute(name, value);
 }
 
+/** An upload's URL in markdown, from and up to whatever ends a link or an attribute. It is only tried where one can start: a long inline picture is passed over once. */
+const UPLOAD_REF = /(?<![^\s()<>"'[\]|])[^\s()<>"'[\]|]*\/api\/brain\/uploads\/[^\s()<>"'[\]|]+/g;
+/** Set around each reference to split a document at; no document holds it. */
+const MARK = '\u0000';
+
+/** The document cut at its stored references: text at the even places, references at the odd ones. */
+const cutAtReferences = (markdown: string): string[] =>
+  replaceMediaRefs(markdown, (id, docxRel) => `${MARK}${docxRel === undefined ? mediaUrl(id) : withDocxRelationship(mediaUrl(id), docxRel)}${MARK}`)
+    .replace(UPLOAD_REF, (url) => `${MARK}${url}${MARK}`)
+    .split(MARK);
+
+/** Old reference to new, when they are ALL that differs between two documents; otherwise `undefined`. */
+function movedReferences(from: string, to: string): Map<string, string> | undefined {
+  const before = cutAtReferences(from);
+  const after = cutAtReferences(to);
+  if (before.length !== after.length) return undefined;
+  const moves = new Map<string, string>();
+  for (const [index, part] of before.entries()) {
+    const next = after[index]!;
+    if (index % 2 === 0) {
+      if (part !== next) return undefined;
+      continue;
+    }
+    // One reference that went two ways cannot be followed by name.
+    if ((moves.get(part) ?? next) !== next) return undefined;
+    moves.set(part, next);
+  }
+  return moves;
+}
+
 export interface DocumentFigures {
   /** Replace the surface's content with `html`, its figures loading through the app's own access. */
   write: (surface: HTMLElement, html: string) => void;
+  /**
+   * Follow a document that changed from `from` to `to` in nothing but where its media is stored: each figure takes its
+   * new reference in place, found by its old one, so text typed since, the caret and the undo history all stay.
+   * `false`, with nothing touched, for any other change.
+   */
+  retarget: (surface: HTMLElement, from: string, to: string) => boolean;
   /** Give every figure on the surface its reference and this editor's own URL. */
   load: (surface: HTMLElement) => void;
   /** {@link load}, after an edit that can have brought figures in. */
@@ -112,6 +149,20 @@ export function createDocumentFigures(): DocumentFigures {
       template.innerHTML = html;
       bind(surface, template.content);
       surface.replaceChildren(template.content);
+    },
+    retarget(surface, from, to) {
+      const moves = movedReferences(from, to);
+      if (!moves) return false;
+      for (const image of surface.querySelectorAll('img')) {
+        const next = moves.get(referenceOf(image) ?? '');
+        if (next) setAttribute(image, REFERENCE, next);
+      }
+      for (const link of surface.querySelectorAll('a[href]')) {
+        const next = moves.get(link.getAttribute('href')!);
+        if (next) setAttribute(link, 'href', next);
+      }
+      load(surface);
+      return true;
     },
     load,
     afterInput(surface, event) {

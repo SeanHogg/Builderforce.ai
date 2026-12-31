@@ -46,18 +46,17 @@ import { LiveSessionProvider } from '@/lib/live/LiveSessionContext';
 import { ActiveCanvasProvider, shellHostsCanvasStage, useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { NavigationFeaturesProvider } from '@/lib/NavigationFeaturesContext';
 import dynamic from 'next/dynamic';
+import { optionalSurface, requiredSurface } from './recoverableSurface';
 
-// Everything below is a shell-level surface that is NOT on the critical path of a
-// first paint: each decides its own visibility, most render nothing for most
-// visitors, and together they dragged the Brain, the marketing content module,
-// the release-notes panel and the live room into the root layout's static
-// closure — parsed before any route could draw. Loaded lazily, so the shell
-// stays what a page needs to render. `check:root-closure` ratchets this.
-const AppFooter = dynamic(() => import('./AppFooter'));
-const RouteMarketing = dynamic(() => import('./RouteMarketing'));
-const FloatingBrain = dynamic(() => import('./brain/FloatingBrain').then((m) => m.FloatingBrain), { ssr: false });
-const GuestBrainPanel = dynamic(() => import('./brain/GuestBrainPanel').then((m) => m.GuestBrainPanel), { ssr: false });
-const FeedbackTab = dynamic(() => import('./feedback/FeedbackTab').then((m) => m.FeedbackTab), { ssr: false });
+// Shell-level surfaces that are NOT on the critical path of a first paint. Loaded
+// lazily, so they stay out of the root layout's static closure (`check:root-closure`
+// ratchets this). Each keeps a chunk that cannot be loaded to itself: an extra shows
+// nothing; the two that ARE the page for a signed-out visitor say so in their place.
+const AppFooter = optionalSurface(() => dynamic(() => import('./AppFooter')));
+const RouteMarketing = requiredSurface(() => dynamic(() => import('./RouteMarketing')));
+const FloatingBrain = optionalSurface(() => dynamic(() => import('./brain/FloatingBrain').then((m) => m.FloatingBrain), { ssr: false }));
+const GuestBrainPanel = requiredSurface(() => dynamic(() => import('./brain/GuestBrainPanel').then((m) => m.GuestBrainPanel), { ssr: false }));
+const FeedbackTab = optionalSurface(() => dynamic(() => import('./feedback/FeedbackTab').then((m) => m.FeedbackTab), { ssr: false }));
 /**
  * The widget Brain bridge is ASYNC on purpose, unlike its sibling panel bridges.
  *
@@ -74,7 +73,7 @@ const FeedbackTab = dynamic(() => import('./feedback/FeedbackTab').then((m) => m
  * has no markup to server-render, and Brain actions only matter once the Brain
  * is on screen.
  */
-const WidgetBrainBridge = dynamic(() => import('./widgets/WidgetBrainBridge').then((m) => m.WidgetBrainBridge), { ssr: false });
+const WidgetBrainBridge = optionalSurface(() => dynamic(() => import('./widgets/WidgetBrainBridge').then((m) => m.WidgetBrainBridge), { ssr: false }));
 /**
  * The MCP catalog bridge renders null, so `ssr: false` changes no markup. It is async
  * because of what the EDGE build does with it: Next compiles edge entries with
@@ -83,14 +82,14 @@ const WidgetBrainBridge = dynamic(() => import('./widgets/WidgetBrainBridge').th
  * app-detect contract rode in every route function of the Worker (~0.9 MB raw), for
  * a bridge that only ever runs in the browser. See scripts/check-worker-size.mjs.
  */
-const McpExtensionsBridge = dynamic(() => import('./brain/McpExtensionsBridge').then((m) => m.McpExtensionsBridge), { ssr: false });
-const ResumeWorkBridge = dynamic(() => import('./workspace/ResumeWorkBridge').then((m) => m.ResumeWorkBridge), { ssr: false });
-const LastBoardBridge = dynamic(() => import('./workspace/LastBoardBridge').then((m) => m.LastBoardBridge), { ssr: false });
-const PlatformAnnouncements = dynamic(() => import('./announcements/PlatformAnnouncements').then((m) => m.PlatformAnnouncements), { ssr: false });
-const ProductUpdatesHost = dynamic(() => import('./releaseNotes/ProductUpdatesHost').then((m) => m.ProductUpdatesHost), { ssr: false });
-const LiveBar = dynamic(() => import('./live/LiveBar').then((m) => m.LiveBar), { ssr: false });
-const RemoteAudioSink = dynamic(() => import('./live/RemoteAudioSink').then((m) => m.RemoteAudioSink), { ssr: false });
-const ExitIntentPrompt = dynamic(() => import('./marketing/ExitIntentPrompt').then((m) => m.ExitIntentPrompt), { ssr: false });
+const McpExtensionsBridge = optionalSurface(() => dynamic(() => import('./brain/McpExtensionsBridge').then((m) => m.McpExtensionsBridge), { ssr: false }));
+const ResumeWorkBridge = optionalSurface(() => dynamic(() => import('./workspace/ResumeWorkBridge').then((m) => m.ResumeWorkBridge), { ssr: false }));
+const LastBoardBridge = optionalSurface(() => dynamic(() => import('./workspace/LastBoardBridge').then((m) => m.LastBoardBridge), { ssr: false }));
+const PlatformAnnouncements = optionalSurface(() => dynamic(() => import('./announcements/PlatformAnnouncements').then((m) => m.PlatformAnnouncements), { ssr: false }));
+const ProductUpdatesHost = optionalSurface(() => dynamic(() => import('./releaseNotes/ProductUpdatesHost').then((m) => m.ProductUpdatesHost), { ssr: false }));
+const LiveBar = optionalSurface(() => dynamic(() => import('./live/LiveBar').then((m) => m.LiveBar), { ssr: false }));
+const RemoteAudioSink = optionalSurface(() => dynamic(() => import('./live/RemoteAudioSink').then((m) => m.RemoteAudioSink), { ssr: false }));
+const ExitIntentPrompt = optionalSurface(() => dynamic(() => import('./marketing/ExitIntentPrompt').then((m) => m.ExitIntentPrompt), { ssr: false }));
 
 /** Preserve old campaign links while moving prompt-led creation onto Canvas. */
 function LegacyPromptCanvasRedirect() {

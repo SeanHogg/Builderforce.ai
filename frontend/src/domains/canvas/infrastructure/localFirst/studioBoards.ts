@@ -26,12 +26,17 @@ import {
   type ProjectTie,
 } from '../../domain/boardSnapshot';
 import type { BlobStore } from './blobStore';
-import { createBoard, deleteBoard, updateBoardHeader, type BoardWriteContext } from './boardCommit';
+import type { AdoptOptions } from './boardMediaAdopt';
+import { bindBoardToAccount } from './boardBind';
+import { BoardCommitError, createBoard, deleteBoard, updateBoardHeader, type BoardWriteContext } from './boardCommit';
 import { dehydrateBoardMedia } from './boardMediaUrls';
 import { openBoardSession, activeBoardSession } from './boardSession';
-import { listBoardsWithTies, readBoard, type BoardReplica } from './boardReplica';
+import { ingestServerTitle, listBoardsWithTies, readBoard, type BoardReplica } from './boardReplica';
+import { isBoardAccepted } from './boardSyncOutcome';
+import { canEditSession } from '@/lib/creationSessionTypes';
+import { readBoardHeader, type BoardHeader } from './boardHeader';
 import { readBoardObjects, type BoardObjectsRead } from './boardObjectsRead';
-import type { BoardPayload } from './boardRecords';
+import { mediaIdsIn, type BoardPayload } from './boardRecords';
 
 /** One row of the device's board list: enough to list and open a board without reading it. */
 export interface LocalCreationEntry {
@@ -55,6 +60,8 @@ export interface StudioBoardsRuntime {
 export interface StudioBoardPorts {
   runtime(): Promise<StudioBoardsRuntime | undefined>;
   destination(): EntityDestination;
+  /** Whether the person's workspace role sends boards at all; absent, it does. */
+  mayPushBoards?(): boolean;
   /** Called once a board is gone (the checkpoint sidecar is the caller's to sweep). */
   afterRemove?(boardId: string): void;
 }
@@ -190,39 +197,65 @@ export async function listWorkspaceBoards(): Promise<LocalCreationEntry[]> {
 /**
  * Write the CONTENT of a board — objects, connections, transcript, this device's camera — through the
  * open session if there is one. A board the device does not hold yet is created from the snapshot, so
- * a room joiner's first board is kept (the old store wrote it whole).
+ * a room joiner's first board is kept (the old store wrote it whole). One that names media then goes through
+ * the session too, which gives the board its own copy of any that is another board's.
  */
-export async function writeLocalCreationSession(boardId: string, snapshot: Pick<LocalCreationSnapshot, 'nodes' | 'edges' | 'timeline' | 'viewport'> & Partial<Pick<LocalCreationSnapshot, 'title'>>): Promise<void> {
+export async function writeLocalCreationSession(boardId: string, snapshot: Pick<LocalCreationSnapshot, 'nodes' | 'edges' | 'timeline' | 'viewport'> & Partial<Pick<LocalCreationSnapshot, 'title'>>, options?: AdoptOptions): Promise<void> {
   const runtime = await runtimeOrThrow();
   const state = { board: { nodes: snapshot.nodes, edges: snapshot.edges }, timeline: snapshot.timeline ?? [], ...(snapshot.viewport ? { viewport: snapshot.viewport } : {}) };
   const open = activeBoardSession(boardId);
   if (open) {
-    await open.commit(state);
+    await open.commit(state, options);
     return;
   }
-  const replica = await readBoard(runtime.store, boardId);
+  let replica = await readBoard(runtime.store, boardId);
   if (!replica) {
     const board = dehydrateBoardMedia({ nodes: snapshot.nodes, edges: snapshot.edges });
-    await writeNewStudioBoard(boardId, { version: 1, title: snapshot.title ?? 'Untitled session', nodes: board.nodes, edges: board.edges, ...(snapshot.timeline ? { timeline: snapshot.timeline } : {}), ...(snapshot.viewport ? { viewport: snapshot.viewport } : {}), updatedAt: new Date().toISOString() });
-    return;
+    const namesMedia = mediaIdsIn([board, state.timeline]).length > 0;
+    await writeNewStudioBoard(boardId, { version: 1, title: snapshot.title ?? 'Untitled session', nodes: board.nodes, edges: board.edges, ...(snapshot.timeline && !namesMedia ? { timeline: snapshot.timeline } : {}), ...(snapshot.viewport ? { viewport: snapshot.viewport } : {}), updatedAt: new Date().toISOString() });
+    if (!namesMedia) return;
+    replica = await readBoard(runtime.store, boardId);
+    if (!replica) throw new Error('board_not_created');
   }
   const session = openBoardSession(runtime.ctx, replica);
   try {
-    await session.commit(state);
+    await session.commit(state, options);
   } finally {
     session.dispose();
   }
 }
 
-/** Rename, file or change the mode of a board — the header, which syncs. */
+/**
+ * Whether a new name for this board is the server's to take or refuse: the journal would not carry it there.
+ * Another workspace's copy is never sent to this one; a role that may not edit the board is refused only at the
+ * push, long after the name was shown as saved; and a workspace role that sends nothing leaves it here, unless the
+ * server never heard of the board: that one is this device's to name.
+ */
+async function serverTakesName(store: LocalFirstStore, header: BoardHeader): Promise<boolean> {
+  if (header.destination.kind !== 'bound') return false;
+  const { destination, mayPushBoards } = bound();
+  const mine = destination();
+  if (destinationKey(header.destination) !== destinationKey(mine)) return true;
+  if (header.payload.role && !canEditSession(header.payload.role)) return true;
+  return mayPushBoards?.() === false && isBoardAccepted(store, header.id, mine);
+}
+
+/** The change is the server's to make. `title`: the name this device's copy has now, when it has one. */
+export interface AskServer { title?: string }
+
+/**
+ * Rename, file or change the mode of a board — the header, which syncs. Answers `AskServer`, with nothing
+ * written, when the change is the server's to make: this device holds no such board (or has no storage), or
+ * the patch is a name its journal would not carry (`serverTakesName`).
+ */
 export async function updateLocalCreationSession(
   boardId: string,
   patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: BoardPayload['role'] },
-): Promise<void> {
+): Promise<AskServer | undefined> {
   const runtime = await bound().runtime();
-  const replica = runtime ? await readBoard(runtime.store, boardId) : undefined;
-  if (!runtime || !replica) return;
-  const current = replica.header.payload;
+  const header = runtime ? await readBoardHeader(runtime.store, boardId) : undefined;
+  if (!runtime || !header) return {};
+  if (patch.title !== undefined && await serverTakesName(runtime.store, header)) return { title: header.payload.title };
   // Merge only the edited fields inside the transaction. A concurrent role refresh
   // or mode change must never replay a title read before the person's rename.
   const changes: Partial<BoardPayload> = {};
@@ -230,8 +263,18 @@ export async function updateLocalCreationSession(
   if (title) changes.title = title;
   if (patch.folder !== undefined) changes.folder = patch.folder?.trim().slice(0, 120) || undefined;
   if (patch.mode) changes.mode = patch.mode;
-  if (patch.role && patch.role !== current.role) changes.role = patch.role;
+  if (patch.role && patch.role !== header.payload.role) changes.role = patch.role;
   if (Object.keys(changes).length) await updateBoardHeader(runtime.ctx, boardId, changes);
+  return undefined;
+}
+
+/**
+ * The server took this name by request: the device's copy, if there is one, has it too (one can arrive while the
+ * request is out). `held` is the name `AskServer` gave when the request was made.
+ */
+export async function recordServerTitle(boardId: string, title: string, held?: string): Promise<void> {
+  const runtime = await bound().runtime();
+  if (runtime) await ingestServerTitle(runtime.store, boardId, title, bound().destination(), held);
 }
 
 /**
@@ -248,7 +291,25 @@ export async function removeLocalCreationSession(boardId: string): Promise<void>
   bound().afterRemove?.(boardId);
 }
 
-/** Fold source boards into the target and remove the now-redundant sources. */
+/** Bind an account-less board to the workspace `destination` names. Undefined when there is nothing to bind. */
+export async function bindStudioBoard(boardId: string, destination: EntityDestination): Promise<{ title: string } | undefined> {
+  const runtime = await bound().runtime();
+  const replica = runtime ? await readBoard(runtime.store, boardId) : undefined;
+  if (!runtime || !replica) return undefined;
+  try {
+    const outcome = await bindBoardToAccount(runtime.ctx, boardId, destination);
+    return outcome.status === 'bound' ? { title: replica.header.payload.title } : undefined;
+  } catch (error) {
+    // A board that belongs to ANOTHER account is not this person's to bind: quiet, never a failure notice.
+    if (error instanceof BoardCommitError && error.code === 'cross_destination') return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Fold source boards into the target and remove the now-redundant sources. A source's bytes go with it, so a
+ * picture of a source that cannot be copied to the target rejects the merge: nothing is written or removed.
+ */
 export async function mergeLocalCreationSessions(targetBoardId: string, sourceBoardIds: string[]): Promise<LocalCreationSnapshot | null> {
   const target = await readLocalCreationSession(targetBoardId);
   if (!target) return null;
@@ -260,7 +321,7 @@ export async function mergeLocalCreationSessions(targetBoardId: string, sourceBo
   }
   if (!sources.length) return target;
   const next = mergedLocalCreationSnapshot(target, sources);
-  await writeLocalCreationSession(targetBoardId, next);
+  await writeLocalCreationSession(targetBoardId, next, { mustCopyFrom: new Set(merged) });
   for (const id of merged) await removeLocalCreationSession(id);
-  return next;
+  return readLocalCreationSession(targetBoardId);
 }

@@ -31,8 +31,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
-import { creationSessionsApi } from '@/lib/builderforceApi';
-import { invalidateRecentCanvases } from '@/lib/pendingWork';
 import { useBoardRenames } from '@/components/navigation/useBoardRenames';
 import { useRecentBoards, type RecentEntry } from '@/components/navigation/useRecentBoards';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
@@ -67,8 +65,8 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const stage = useOptionalActiveCanvas();
   const currentId = pathname === DEVICE_BOARD_ROUTE ? stage?.active?.sessionId ?? null : canvasSegmentOf(pathname);
   const boards = useRecentBoards(currentProjectId, currentId ?? pathname);
-  const { entries, recent, setRecent } = boards;
-  const { held, rename, shownTitle } = useBoardRenames(boards);
+  const { entries } = boards;
+  const { refusals, rename, shownTitle } = useBoardRenames(boards);
   // The tallest the list grows before it scrolls. The stored preference is read after
   // mount, so the first render matches the server's.
   const [height, setHeight] = useState(SESSION_LIST_MIN_HEIGHT);
@@ -98,8 +96,6 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
     closeBoard({ sessionId: currentId, persistence: hasTenant ? 'server' : 'local' });
   } : null;
 
-  const activeSession = recent.find((session) => session.id === currentId);
-  const heldHere = currentId != null && held.has(currentId);
   const activeTitle = entries.find(entry => entry.id === currentId)?.title ?? null;
 
   // Where a canvas's name is renamed now that the canvas itself no longer carries an
@@ -114,9 +110,9 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   // otherwise be seen empty until a passive effect filled in its name.
   useLayoutEffect(() => {
     if (!currentId || activeTitle == null) return;
-    settledTitle.current = heldHere ? shownTitle(currentId, activeTitle) : activeTitle;
+    settledTitle.current = shownTitle(currentId, activeTitle);
     if (typingFor.current !== currentId) setTitleDraft(settledTitle.current);
-  }, [currentId, activeTitle, heldHere, shownTitle]);
+  }, [currentId, activeTitle, refusals, shownTitle]);
   const resetTitle = () => {
     typingFor.current = null;
     setTitleDraft(settledTitle.current);
@@ -126,21 +122,9 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
     if (!currentId) return;
     const value = titleDraft.trim();
     if (!value) { resetTitle(); return; }
-    // A board the device holds is renamed on the device: the header write is journaled, so the
-    // server hears it too — one path, offline or not.
-    if (heldHere && activeTitle != null) {
-      if (value === settledTitle.current) return;
-      rename(currentId, settledTitle.current, value);
-      settledTitle.current = value;
-      return;
-    }
-    if (value === activeTitle) return;
-    if (activeSession && value !== activeSession.title) {
-      setRecent((prev) => prev.map((session) => (session.id === currentId ? { ...session, title: value } : session)));
-      void creationSessionsApi.update(currentId, { title: value })
-        .then(() => invalidateRecentCanvases())
-        .catch(() => setTitleDraft(activeSession.title));
-    }
+    if (value === settledTitle.current) return;
+    rename(currentId, settledTitle.current, value);
+    settledTitle.current = value;
   };
 
   const allEntries: RecentEntry[] = entries.filter((entry) => entry.id !== currentId);

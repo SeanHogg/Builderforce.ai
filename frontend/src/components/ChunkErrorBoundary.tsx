@@ -30,6 +30,15 @@ interface Props {
   children: React.ReactNode;
   /** Inline/embedded surface (e.g. the editor pane) — compact fallback. */
   compact?: boolean;
+  /** A chunk failure shows nothing. */
+  quiet?: boolean;
+  /**
+   * Given for an extra the page works without, which must never reload it: with the app reachable the children are tried
+   * once more, and this is told when that failed too.
+   */
+  onGiveUp?: () => void;
+  /** Told of a caught chunk failure, so the owner can swap in a fresh import before the retry (see `recoverableSurface`). */
+  onChunkError?: () => void;
 }
 interface State {
   error: Error | null;
@@ -48,6 +57,8 @@ export class ChunkErrorBoundary extends Component<Props, State> {
 
   private mounted = false;
   private stopRetry: () => void = () => {};
+  /** The one retry with the app reachable is spent (`onGiveUp`). Never given back while mounted, so it cannot loop. */
+  private retried = false;
 
   componentDidMount() {
     this.mounted = true;
@@ -62,7 +73,16 @@ export class ChunkErrorBoundary extends Component<Props, State> {
   private retry = () => this.setState({ error: null, stopped: null });
 
   private onOutcome = (outcome: ChunkRecoveryOutcome) => {
-    if (!this.mounted || (outcome !== 'offline' && outcome !== 'notice')) return;
+    if (!this.mounted) return;
+    if (outcome === 'reachable') {
+      if (this.retried) this.props.onGiveUp?.();
+      else {
+        this.retried = true;
+        this.retry();
+      }
+      return;
+    }
+    if (outcome !== 'offline' && outcome !== 'notice') return;
     this.setState({ stopped: outcome });
     this.stopRetry();
     if (outcome === 'offline') this.stopRetry = retryWhenReachable(this.retry);
@@ -73,7 +93,8 @@ export class ChunkErrorBoundary extends Component<Props, State> {
     // in render). Loop-guarded inside recoverFromChunkError.
     // Reported BEFORE the reload (a self-healing crash is otherwise unmeasured). A non-chunk
     // error is re-thrown by render() and reported once by the generic boundary above.
-    reportAndRecoverFromChunkCrash(error, 'ChunkErrorBoundary', info.componentStack, this.onOutcome);
+    const { onChunkError, onGiveUp } = this.props;
+    if (reportAndRecoverFromChunkCrash(error, 'ChunkErrorBoundary', info.componentStack, this.onOutcome, !onGiveUp)) onChunkError?.();
   }
 
   render() {
@@ -81,6 +102,7 @@ export class ChunkErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
     // Not ours — let the closest generic ErrorBoundary own it.
     if (!isChunkLoadError(error)) throw error;
+    if (this.props.quiet) return null;
     // Already reloaded once inside the guard window and still broken → manual.
     return (
       <ChunkErrorFallback
@@ -113,6 +135,7 @@ export function ChunkErrorFallback({
     return (
       <div
         style={{
+          width: '100%',
           height: '100%',
           display: 'flex',
           flexDirection: 'column',

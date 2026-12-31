@@ -1,5 +1,5 @@
 /**
- * A rename of a board this device holds, kept until the replica has it.
+ * A rename of a board, kept until the replica has it (or, for a board this device does not hold, the server has answered).
  *
  * A page can be left between the blur that commits a title and the IndexedDB write behind it. So the
  * intent is noted in this tab first, under the person AND the board, and dropped once the replica
@@ -93,8 +93,8 @@ export function titleWithRename(owner: string | null, boardId: string, storedTit
   return intent && (saving.has(key) || replaces(intent, storedTitle)) ? intent.title : storedTitle;
 }
 
-/** Rename a board held here, through `write` (`updateLocalCreationSession`). `owner` is null until the session is known: the intent is then nobody's, and not noted. */
-export async function saveRename(owner: string | null, boardId: string, intent: RenameIntent, write: (boardId: string, patch: { title: string }) => Promise<void>): Promise<void> {
+/** Rename a board through `write` (`renameBoard`), whose answer it returns. `owner` is null until the session is known: the intent is then nobody's, and not noted. */
+export async function saveRename<T>(owner: string | null, boardId: string, intent: RenameIntent, write: (boardId: string, patch: { title: string }) => Promise<T>): Promise<T> {
   if (owner === null) return write(boardId, { title: intent.title });
   const key = keyOf(owner, boardId);
   const replaced = readIntent(key);
@@ -104,9 +104,10 @@ export async function saveRename(owner: string | null, boardId: string, intent: 
   saving.set(key, note);
   failedHere.delete(key);
   try {
-    await write(boardId, { title: intent.title });
+    const answer = await write(boardId, { title: intent.title });
     // A later rename of the same board has its own note by now, and its own save to acknowledge it.
     if (readSession(key) === note) removeSession(key);
+    return answer;
   } catch (error) {
     failedHere.add(key);
     throw error;

@@ -13,6 +13,7 @@
 
 import type { EntityDestination, JournalEvent, LocalFirstStore } from '@builderforce/local-first';
 import { CANVAS_BOARD, boardCreateKey } from './boardRecords';
+import { readBoardHeader } from './boardHeader';
 import { countHeldBack } from './heldBackRows';
 
 /** The code the canvas importer answers with when the workspace is over its saved-board limit. */
@@ -25,10 +26,7 @@ export async function isBoardAccepted(store: LocalFirstStore, boardId: string, d
 
 /** Whether this device holds the board at all. One it does not hold is the server's (or not read in yet). */
 export async function isBoardOnDevice(store: LocalFirstStore, boardId: string): Promise<boolean> {
-  return store.read(async (tx) => {
-    const header = await tx.get(CANVAS_BOARD, boardId);
-    return !!header && !header.deletedAt;
-  });
+  return (await readBoardHeader(store, boardId)) !== undefined;
 }
 
 /** What `destination` is still owed of one board. */

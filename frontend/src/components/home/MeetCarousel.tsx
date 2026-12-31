@@ -433,7 +433,7 @@ export function MeetCarousel() {
         .meet-evermind-write code { overflow:hidden; color:var(--text-muted); font-size:var(--font-size-eyebrow); text-overflow:ellipsis; white-space:nowrap; }
         .meet-evermind-write > b { color:var(--cyan-bright); font-weight:500; }
         .meet-evermind-old,.meet-evermind-new { display:grid; gap:3px; color:var(--text-secondary); font:600 .65rem/1 var(--font-display); }
-        .meet-evermind-old { text-decoration:line-through; opacity:.55; }
+        .meet-evermind-old { color:var(--text-muted); text-decoration:line-through; }
         .meet-evermind-new { color:var(--text-primary); }
         .meet-evermind-old small,.meet-evermind-new small { color:var(--text-muted); font-size:var(--font-size-field-label); letter-spacing:.1em; text-decoration:none; text-transform:uppercase; }
         @keyframes evermind-flow { to { stroke-dashoffset:-120; } }

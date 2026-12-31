@@ -20,6 +20,7 @@ import { TenantProjectSwitcher } from './TenantProjectSwitcher';
 import { isStageRoute } from '@/lib/workbenchPolicy';
 import { lensChromeForRoute } from '@/lib/canvasLens';
 import dynamic from 'next/dynamic';
+import { optionalSurface } from './recoverableSurface';
 import { TopBarArc } from './navigation/TopBarArc';
 import { OnboardingProgressPill } from './OnboardingProgressPill';
 import { useOnboardingPrompt } from '@/lib/onboarding';
@@ -29,10 +30,10 @@ import { useOnboardingPrompt } from '@/lib/onboarding';
  * sync indicator pulls the local-first board stack, which no other route needs.
  * `ssr: false` because it reads the board the browser holds.
  */
-const CanvasTopBarActions = dynamic(
+const CanvasTopBarActions = optionalSurface(() => dynamic(
   () => import('@/components/creation-canvas/chrome/CanvasTopBarActions').then((module) => module.CanvasTopBarActions),
   { ssr: false },
-);
+));
 
 // Highest authority first, from the ONE ladder — a new role appears here by itself.
 const PREVIEW_ROLES: PreviewRole[] = [...ROLE_ORDER].reverse();

@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * builderforce.ai records itself with the same public snippet every customer
  * pastes (PRD 33 S3, D17 — customer #1). Mounted once in the root layout beside

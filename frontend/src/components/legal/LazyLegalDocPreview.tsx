@@ -1,4 +1,5 @@
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '../recoverableSurface';
 
 /**
  * `LegalDocPreview`, loaded in the browser only — for the shell surfaces that show a
@@ -15,7 +16,7 @@ import dynamic from 'next/dynamic';
  * Pages that server-render a legal document (e.g. `/legal/*`) keep importing
  * `LegalDocPreview` directly.
  */
-export const LazyLegalDocPreview = dynamic(
+export const LazyLegalDocPreview = requiredSurface(() => dynamic(
   () => import('@/components/admin/LegalDocPreview').then((m) => m.LegalDocPreview),
   { ssr: false },
-);
+));

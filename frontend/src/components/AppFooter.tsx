@@ -10,10 +10,11 @@ import { BRAND } from '@/lib/content/brand';
 import { destTitleKey, footerColumns } from '@/lib/publicDestinations';
 import { seatHueVar } from '@/lib/seats';
 import dynamic from 'next/dynamic';
+import { optionalSurface } from './recoverableSurface';
 
 // Marketing-only (`variant="full"`); loaded on demand so the footer every route
 // mounts does not pull the marketing trust module into first paint.
-const HonestyPledge = dynamic(() => import('./marketing/TrustSignals').then((m) => m.HonestyPledge));
+const HonestyPledge = optionalSurface(() => dynamic(() => import('./marketing/TrustSignals').then((m) => m.HonestyPledge)));
 
 /**
  * The single canonical site footer.

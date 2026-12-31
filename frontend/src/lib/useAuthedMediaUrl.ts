@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { MediaDownloadDropped, fetchCanvasMediaBlob } from '@/lib/canvasMediaStore';
-import { ApiTransportError } from '@/lib/errors/transportFailure';
+import { ApiTransportError, canSucceedLater } from '@/lib/errors/transportFailure';
 import { isAuthedMediaUrl } from '@/lib/loadAuthedImage';
 import { recordedFailure } from '@/lib/reportError';
 
@@ -37,11 +37,6 @@ function failedStatus(error: unknown): number | undefined {
   if (error instanceof ApiTransportError) return error.status;
   const status = error instanceof Error ? /^media fetch failed: (\d+)$/.exec(error.message)?.[1] : undefined;
   return status === undefined ? undefined : Number(status);
-}
-
-/** Whether the same request can succeed later: no answer (0), a timeout, too many requests, or a server error. */
-function canSucceedLater(status: number): boolean {
-  return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
 /**

@@ -45,6 +45,11 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +3 files (2026-12-31, a shell extra whose chunk fails no longer takes the page down) — `components/recoverableSurface.tsx`
+ *     (~50 lines, imports only `react` and `ChunkErrorBoundary`, already here) wraps every `dynamic()` of the shell,
+ *     `components/RootOptionalSurfaces.tsx` holds three such `dynamic()` declarations moved out of `app/layout.tsx` (a
+ *     server component cannot retry a chunk), and `components/guest/LazyGuestAccountPrompt.tsx` holds the one that `AppShell`
+ *     and `ui/SectionState` each declared. They handle a chunk that failed, so they cannot be chunks themselves.
  *   +7 files (2026-12-30, interrupted renames and creations are finished by the next page) — what `SessionList`
  *     and `pendingWork` held inline, split out, plus the note of a board not yet written. `lib/canvas/boardRenames.ts`,
  *     `components/navigation/useBoardRenames.ts`, `components/navigation/PendingRenames.tsx` (the same, while the rail is
@@ -216,6 +221,10 @@
  *   the six surfaces had written out by hand. The closure's line count went DOWN.
  *   Studio shipping with no mark at all, and the bar's `Studio` in the accent blue,
  *   is what a sixth hand-rolled copy buys.
+ *   344 → 345 files (2026-12-31, boards offline) — `lib/localFirst/syncPushRole.ts` (70 lines), the
+ *   rule for which work a role sends. `lib/pendingWork.ts` (already here) hands it to the board
+ *   library. As an `import()` it was a file of its own that no online page load asked for, so a device
+ *   that went offline did not have it and every board verb failed. Both modules it reads are here already.
  *   329 → 331 files (2026-09-16, the board in the editor panel) — `lib/viewerSession.ts`
  *   (65 lines) and `lib/tokenClaims.ts` (41 lines). No new first-paint WORK: the shell's
  *   `SessionGate` / `RoleGate` already asked `useSampleWorkspace` "is someone signed in"
