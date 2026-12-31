@@ -27,7 +27,8 @@ import {
 } from '../../domain/boardSnapshot';
 import type { BlobStore } from './blobStore';
 import type { AdoptOptions } from './boardMediaAdopt';
-import { createBoard, deleteBoard, updateBoardHeader, type BoardWriteContext } from './boardCommit';
+import { bindBoardToAccount } from './boardBind';
+import { BoardCommitError, createBoard, deleteBoard, updateBoardHeader, type BoardWriteContext } from './boardCommit';
 import { dehydrateBoardMedia } from './boardMediaUrls';
 import { openBoardSession, activeBoardSession } from './boardSession';
 import { ingestServerTitle, listBoardsWithTies, readBoard, type BoardReplica } from './boardReplica';
@@ -288,6 +289,21 @@ export async function removeLocalCreationSession(boardId: string): Promise<void>
     for (const media of replica.media) await runtime.blobs.delete(media.id);
   }
   bound().afterRemove?.(boardId);
+}
+
+/** Bind an account-less board to the workspace `destination` names. Undefined when there is nothing to bind. */
+export async function bindStudioBoard(boardId: string, destination: EntityDestination): Promise<{ title: string } | undefined> {
+  const runtime = await bound().runtime();
+  const replica = runtime ? await readBoard(runtime.store, boardId) : undefined;
+  if (!runtime || !replica) return undefined;
+  try {
+    const outcome = await bindBoardToAccount(runtime.ctx, boardId, destination);
+    return outcome.status === 'bound' ? { title: replica.header.payload.title } : undefined;
+  } catch (error) {
+    // A board that belongs to ANOTHER account is not this person's to bind: quiet, never a failure notice.
+    if (error instanceof BoardCommitError && error.code === 'cross_destination') return undefined;
+    throw error;
+  }
 }
 
 /**

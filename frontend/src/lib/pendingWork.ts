@@ -11,6 +11,7 @@ import type { BoardObjectsRead } from '@/domains/canvas/infrastructure/localFirs
 export type { LocalCreationEntry };
 import { adoptRename } from './canvas/boardRenames';
 import { boardsToWrite, noteUnwritten, retryUnwritten, writeNoted, type NewBoard, type UnwrittenBoard } from './canvas/unwrittenBoards';
+import { mayPushBoards } from './localFirst/syncPushRole';
 import { readLocalJson, writeLocalJson } from './storage';
 
 /**
@@ -107,31 +108,16 @@ export function bindLocalBoard(boardId: string): Promise<ClaimedDraft | null> {
     // Read with the destination: a switch while the bind runs must not make this someone else's.
     const user = getStoredUser();
     await awaitBoardCreated(boardId);
-    // The board library loads here, on use: the shell reaches this module on every route.
-    const [{ getStudioRuntime }, { readBoard }, { bindBoardToAccount, BoardCommitError }] = await Promise.all([
-      import('@/lib/localFirst/studioRuntime'),
-      import('@/domains/canvas/infrastructure/localFirst/boardReplica'),
-      import('@/domains/canvas/infrastructure/localFirst/boardBind').then(async (bind) => ({ ...bind, ...(await import('@/domains/canvas/infrastructure/localFirst/boardCommit')) })),
-    ]);
-    const runtime = await getStudioRuntime();
-    if (!runtime) return null;
-    const replica = await readBoard(runtime.store, boardId);
-    if (!replica) return null;
-    let outcome;
-    try {
-      outcome = await bindBoardToAccount(runtime.ctx, boardId, destination);
-    } catch (error) {
-      // A board that belongs to ANOTHER account is not this person's to bind: quiet, never a failure notice.
-      if (error instanceof BoardCommitError && error.code === 'cross_destination') return null;
-      throw error;
-    }
-    if (outcome.status !== 'bound') return null;
+    // The board library, loaded on use and only through `loadBoards`: a board must open offline too.
+    const bound = await (await loadBoards()).bindStudioBoard(boardId, destination);
+    if (!bound) return null;
     // Here and nowhere else: this bind is the proof that the board was nobody's and is this person's now.
     if (user && destination.tenantId) adoptRename(user, { id: destination.tenantId }, boardId);
     for (const listener of boundListeners) listener(boardId);
     invalidateRecentCanvases();
-    runtime.driver.trigger();
-    return { localSessionId: boardId, sessionId: boardId, title: replica.header.payload.title };
+    const { getStudioRuntime } = await import('@/lib/localFirst/studioRuntime');
+    (await getStudioRuntime())?.driver.trigger();
+    return { localSessionId: boardId, sessionId: boardId, title: bound.title };
   })();
 
   binding.set(boardId, attempt);
@@ -148,10 +134,9 @@ export function bindLocalBoard(boardId: string): Promise<ClaimedDraft | null> {
 export async function whenBoardAccepted(boardId: string, timeoutMs = 20_000): Promise<boolean> {
   const destination = studioDestination();
   if (destination.kind !== 'bound') return false;
-  const [{ getStudioRuntime }, { isBoardAccepted }, { mayPushBoards }] = await Promise.all([
+  const [{ getStudioRuntime }, { isBoardAccepted }] = await Promise.all([
     import('@/lib/localFirst/studioRuntime'),
     import('@/domains/canvas/infrastructure/localFirst/boardSyncOutcome'),
-    import('@/lib/localFirst/syncPushRole'),
   ]);
   const runtime = await getStudioRuntime();
   if (!runtime) return false;
@@ -278,12 +263,13 @@ function loadBoards() {
   });
 }
 
+// Each `import()` here is a file of its own, and all of them must be on the device for a board to open
+// offline: what an online visit to the canvas library downloads. Do not add one (`pendingWork.offline.regression.test.ts`).
 async function bindBoards() {
-  const [boards, runtime, checkpoints, { mayPushBoards }] = await Promise.all([
+  const [boards, runtime, checkpoints] = await Promise.all([
     import('@/domains/canvas/infrastructure/localFirst/studioBoards'),
     import('@/lib/localFirst/studioRuntime'),
     import('@/lib/creationCheckpoints'),
-    import('@/lib/localFirst/syncPushRole'),
   ]);
   boards.bindStudioBoardPorts({
     runtime: runtime.getStudioRuntime,

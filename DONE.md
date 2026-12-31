@@ -1,3 +1,11 @@
+## 2026-12-31  ✅ RESOLVED Boards open offline again
+
+QA run [52953117503](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52953117503) failed its three offline board tests. The board rename change earlier today caused it: the rule for what a role may save had become a download of its own, and the canvas library did not fetch it while online. Without it, no board could be listed or opened offline.
+
+- The rule is now part of the app's first download, so the board list needs nothing the library has not already fetched.
+- Opening a board made before signing in, while offline, needed three more downloads and showed "Loading chunk failed". That step is now part of the board library.
+- A test lists the downloads the board library may use, so a new one cannot be added unnoticed.
+
 ## 2026-12-31  ✅ RESOLVED A part of the app that cannot be loaded no longer replaces the page
 
 Found in QA run [52948242445](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52948242445): the network went away just after the canvas library loaded, and "Couldn't load part of the app" replaced the whole page. The report does not name the part that failed.
