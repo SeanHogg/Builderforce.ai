@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { onIntent, post, type InitData } from '../bridge/vscodeBridge';
 import { onHostMessage } from '../bridge/bridgeTransport';
 import { Project360Screen } from '../screens/Project360Screen';
 import { ProjectPageScreen } from '../screens/ProjectPageScreen';
 import type { AgentWorldTab, ObjectViewModel } from '@builderforce/knowledge-graph-view';
-import { isProjectPlace, type WorldPlaceFrame, type WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
+import { hostPlace, isProjectPlace, type WorldPlace, type WorldPlaceFrame, type WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
 import { ProjectBoardPlace } from './ProjectBoardPlace';
+import { WorldSections } from './WorldSections';
 import { reviewSiteLandmark, worldPlaceRows, type ObjectPlace } from './worldPlaceRows';
 
 export type { ObjectPlace } from './worldPlaceRows';
+/** A page of the host's own that needs no project (Knowledge, Marketplace). */
+export interface HostPageProps { init: InitData; place: WorldPlace }
 export interface WorldPlacePorts {
   loadObjects(init: InitData, session: { id: string; durable?: boolean }): Promise<ObjectPlace[]>;
+  /** The pages by place kind, each on the place of the same name. */
+  hostPages?: Partial<Record<WorldPlace['kind'], ComponentType<HostPageProps>>>;
 }
+
+/** The places that are a drawer tab, not a page. */
+const PLACE_TABS: Partial<Record<WorldPlace['kind'], AgentWorldTab>> = { audit: 'reviews', changes: 'changes', needsYou: 'needsYou', chats: 'chats' };
 
 function useCanvasPlaces(init: InitData, loadObjects: WorldPlacePorts['loadObjects'], sessionId?: string) {
   const [objects, setObjects] = useState<ObjectPlace[]>([]);
@@ -52,13 +60,14 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
     if (!place) return;
     if (place.kind === 'work') {
       if (place.record.kind !== 'session') focus(place.record.kind === 'chat' ? 'chats' : 'selected');
-    } else if (place.kind === 'audit' || place.kind === 'changes') {
-      focus(place.kind === 'audit' ? 'reviews' : 'changes');
+      return;
     }
+    const tab = PLACE_TABS[place.kind];
+    if (tab) focus(tab);
   }), [focus]);
   const onPlace = useCallback((id: string) => {
     const suffix = id.startsWith('canvas:') ? id.slice(7) : null;
-    const kind = isProjectPlace(suffix) ? suffix : null;
+    const kind = isProjectPlace(suffix) ? suffix : hostPlace(suffix)?.kind ?? null;
     setSelected(kind ?? id);
     if (kind) post('agentWorld.place', { kind });
   }, []);
@@ -79,11 +88,17 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
       : labels[place.kind + '.title'] ?? place.project.name;
     const context = { ...init, project: place.project, labels };
     if (place.kind === 'board') body = board ?? null;
-    else if (place.kind === 'health') body = <Project360Screen init={context} />;
+    // Insights: today's spend and the audits, then the project itself.
+    else if (place.kind === 'health') body = <div className="bf-world-page"><WorldSections group="health" labels={labels} /><Project360Screen init={context} /></div>;
     else body = <ProjectPageScreen init={context} view={place.kind} />;
   }
-  const record = work && recordDetails(work);
-  const details = record && <article><h3>{record.title}</h3><p>{record.detail}</p>
+  const HostPage = place && selected === place.kind ? ports.hostPages?.[place.kind] : undefined;
+  if (place && HostPage) {
+    title = places.find(row => row.id === 'canvas:' + place.kind)?.title;
+    body = <HostPage init={{ ...init, labels }} place={place} />;
+  }
+  const record = work && recordDetails(work, labels['world.untitledChat'] ?? 'Untitled chat');
+  const details = record && <article><h3>{record.title}</h3>{record.detail && <p>{record.detail}</p>}
     {record.action && <button type="button" className="ds-btn" onClick={() => post('agentWorld.openRecord')}>{labels[record.action]}</button>}
   </article>;
   const audit = place?.kind === 'audit' ? place.codeAnalysis : null;
@@ -95,11 +110,12 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
     onPlace, audit, board, objectView };
 }
 
-function recordDetails(record: WorldWorkRecord) {
+/** A record as the drawer shows it. A chat or a session is known by its name, never by its id. */
+function recordDetails(record: WorldWorkRecord, untitledChat: string): { title: string; detail?: string; action: string | null } {
   switch (record.kind) {
     case 'task': return { title: record.task.title, detail: [record.task.key, record.task.status, record.task.description].filter(Boolean).join(' · '), action: 'world.startSession' };
-    case 'session': return { title: record.title, detail: record.id, action: 'world.openSession' };
-    case 'chat': return { title: record.chat.title, detail: String(record.id), action: 'world.openChat' };
+    case 'session': return { title: record.title, action: 'world.openSession' };
+    case 'chat': return { title: record.chat.title.trim() || untitledChat, action: 'world.openChat' };
     case 'local': return { title: record.node.label, detail: [record.node.id, record.node.workStatus, record.node.sync].filter(Boolean).join(' · '), action: record.node.kind === 'ticket' ? 'world.openChat' : null };
   }
 }

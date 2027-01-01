@@ -1,5 +1,5 @@
 /**
- * EvermindScreen — the VS Code sidebar host of the shared <EvermindConsole> (the
+ * EvermindScreen — the World's Knowledge place hosting the shared <EvermindConsole> (the
  * SAME component the web app embeds in the IDE: one inspect-and-train surface, two
  * hosts). The gateway calls are the shared `createEvermindRestAdapter` over the webview's
  * bearer fetch (CORS allows the `vscode-webview://` origin) — the same adapter any other host
@@ -11,7 +11,7 @@
  * model lives on the build's BACKING storage project (`storageProjectId`), which is
  * exactly the id `/api/projects/:id/evermind` operates on. So this screen lists the
  * tenant's LLM builds and lets you PICK which one to inspect (defaulting to one under
- * the sidebar's active Project), rather than being pinned to the container project —
+ * the editor's active Project), rather than being pinned to the container project —
  * which has no Evermind of its own. See [[evermind-learning-architecture]],
  * [[ide-projects-child-entity]].
  */
@@ -37,9 +37,8 @@ export function EvermindScreen({ init }: { init: InitData }) {
   const [builds, setBuilds] = useState<EvermindBuild[] | null>(null);
   // The selected build's BACKING storage project id — the Evermind scope.
   const [storageId, setStorageId] = useState<number | null>(null);
-  // Bumped by the view's title-bar refresh action (host → 'refresh' message). Re-runs
-  // the build-list fetch below AND is forwarded to the console so it reloads in place —
-  // this is where the header's old inline `↻` moved to (the VS Code view title bar).
+  // Bumped by the place's Refresh and its command (host → 'refresh' message). Re-runs
+  // the build-list fetch below AND is forwarded to the console so it reloads in place.
   const [refreshSignal, setRefreshSignal] = useState(0);
   useEffect(() => onRefresh(() => setRefreshSignal((n) => n + 1)), []);
 
@@ -139,12 +138,12 @@ export function EvermindScreen({ init }: { init: InitData }) {
           // Stamped into the diagnostics export — the two surfaces fail differently, and
           // "which one was this from?" is the first question asked of a pasted report.
           host="vscode"
-          // The inline `↻` moved to the VS Code view title bar; drive reloads from there.
+          // The Knowledge place has its own Refresh; reloads are driven from there.
           showHeaderRefresh={false}
           refreshSignal={refreshSignal}
-          // A sidebar view sits open all day. Once a minute keeps pending/recent current
-          // while learning happens (the title-bar refresh is immediate); the console also
-          // pauses entirely while the view is hidden.
+          // The place can stay open all day. Once a minute keeps pending/recent current
+          // while learning happens (Refresh is immediate); the console also pauses
+          // entirely while the page is hidden.
           refreshMs={60_000}
         />
       )}

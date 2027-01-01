@@ -1,9 +1,9 @@
-import { fileToolKind, fileToolPath } from '@builderforce/agent-tools';
-import { agentStateFromSnapshot } from '../canvas/agentRunState';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createAskPort, foldProtocol, initialWorld, type AskDecision, type WorldState } from '@builderforce/agent-world';
+import { createAskPort, initialWorld, type AskDecision, type WorldState } from '@builderforce/agent-world';
 import { canHoldRun, getRunSnapshot, resolveRunConfirm, setRunPaused, useRunSnapshot, type RunKey } from '@seanhogg/builderforce-brain-embedded';
-import { runChildBodies, useRunChildTick } from './worldRunChildren';
+import { useRunChildTick } from './worldRunChildren';
+import { foldRunFacts, worldRunFacts, type WorldToolPlaceOf } from './worldRunFacts';
+import { createWorldRunLog } from './worldRunLog';
 import { runKeyOfWorldAgent, runPauseStatuses, usePauseSpans } from './worldRunPause';
 
 const empty = initialWorld();
@@ -19,8 +19,7 @@ function ticketOf(pending: object) {
   return ticket;
 }
 
-/** Where on the World a tool call works (`worldToolPlace` over the board's places); undefined ⇒ its file, if any. */
-export type WorldToolPlaceOf = (tool: string, args: unknown) => string | undefined;
+export type { WorldToolPlaceOf } from './worldRunFacts';
 
 /**
  * The board's live chat and workforce use the same World state and their original pending requests. `placeOf`: the board's
@@ -45,38 +44,19 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
   const [ranKey, setRanKey] = useState<RunKey | null | undefined>(undefined);
   useEffect(() => { if (inRun) setRanKey(runKey); }, [inRun, runKey]);
   const present = inRun || snapshot.trace.length > 0 || (ranKey !== undefined && ranKey === runKey);
+  // What the run says of the World: the live view folds it whole, the log keeps each fact once.
+  const facts = useMemo(
+    () => (runKey === null || !present ? [] : worldRunFacts({ agentId, snapshot, inRun, held, ask: ticket && askId ? { id: askId, ts: ticket.ts } : undefined, placeOf })),
+    [runKey, present, agentId, snapshot, inRun, held, ticket, askId, childTick, placeOf],
+  );
   const worldState = useMemo(() => {
-    if (runKey === null || !present) return workforce;
-    const stamp = { seq: 0, ts: ticket?.ts ?? 0 };
-    let state = foldProtocol(workforce, { type: 'agent.joined', source: 'chat', role: 'chat', agentId }, stamp);
-    state = foldProtocol(state, { type: 'agent.status', agentId, state: agentStateFromSnapshot(snapshot) }, stamp);
-    // The run's delegated children join under it (a review's crew at the gate); a finished one has left, and once the run
-    // has settled they all have.
-    if (inRun) for (const body of runChildBodies(agentId, snapshot.children ?? [])) state = foldProtocol(state, body, stamp);
-    for (const status of held) state = foldProtocol(state, status.body, { seq: 0, ts: status.ts });
-    if (pauses.length) state = { ...state, pauses: [...pauses] };
-    for (const step of snapshot.trace) {
-      if (step.category !== 'tool' || step.isError) continue;
-      const kind = fileToolKind(step.label);
-      const path = kind && fileToolPath(step.args);
-      const place = placeOf?.(step.label, step.args);
-      // On a board World (`placeOf`) every call counts, as the mockup's does: one naming no place clears the agent's place (its focus is cleared).
-      if (!path && !place && !placeOf) continue;
-      const finished = { seq: 0, ts: Date.parse(step.ts) };
-      state = foldProtocol(state, { type: 'agent.tool', agentId, tool: step.label, phase: 'end', ...(path ? { path } : {}), ...(place ? { place } : {}) }, finished);
-      if (path && kind !== 'read') state = foldProtocol(state, { type: 'file.changed', agentId, tool: step.label, path, change: kind === 'delete' ? 'delete' : 'edit' }, finished);
-    }
-    // The live step carries only the board object its arguments name (`activity.objectId`, as soon as it has streamed in):
-    // its place is that build's kiosk, else the one its tool alone names (a shell call, a board's only build).
-    const tool = snapshot.activity?.label;
-    const liveObject = snapshot.activity?.objectId;
-    const livePlace = tool ? placeOf?.(tool, liveObject ? { objectId: liveObject } : undefined) : undefined;
-    if (tool) state = foldProtocol(state, { type: 'agent.tool', agentId, tool, phase: 'start', ...(livePlace ? { place: livePlace } : {}) }, stamp);
-    if (!pending || !askId) return state;
-    // An approval waits where the paused call would work (M:1356): a shell command's at the Terminal.
-    const askPlace = placeOf?.(pending.name, pending.args);
-    return foldProtocol(state, { type: 'agent.waiting', kind: 'approval', agentId, askId, question: pending.name, tool: pending.name, options: [], ...(askPlace ? { place: askPlace } : {}) }, stamp);
-  }, [workforce, runKey, present, inRun, snapshot, ticket, agentId, pending, askId, childTick, held, pauses, placeOf]);
+    if (!facts.length) return workforce;
+    const state = foldRunFacts(workforce, facts);
+    return pauses.length ? { ...state, pauses: [...pauses] } : state;
+  }, [workforce, facts, pauses]);
+  // The run's log, for scrubbing back (`useWorldRewind`): recorded after commit, so a render that was thrown away leaves no event.
+  const log = useMemo(() => createWorldRunLog(`run:${runKey}`), [runKey]);
+  useLayoutEffect(() => { log.observe(facts); }, [log, facts]);
   const context = { worldState, runKey, askId, pending, workforce, onWorkforceAnswer };
   const live = useRef(context);
   useLayoutEffect(() => { live.current = context; });
@@ -105,5 +85,5 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
   const canPause = useCallback((worldAgentId: string) => {
     return canHoldRun(runKeyOfWorldAgent(worldAgentId, agentId, runKey, children ?? []));
   }, [agentId, runKey, children]);
-  return { worldState, onAnswer, onPause, canPause };
+  return { worldState, onAnswer, onPause, canPause, log };
 }

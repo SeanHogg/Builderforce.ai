@@ -48,5 +48,6 @@ function ProjectModels({ init }: Pick<HostPageProps, 'init'>) {
     return () => { live = false; };
   }, [tenantId]);
   const scoped = useMemo(() => ({ ...init, canManage }), [init, canManage]);
-  return <EvermindScreen init={scoped} />;
+  // Another workspace has other models: start over rather than keep the old selection.
+  return <EvermindScreen key={tenantId} init={scoped} />;
 }

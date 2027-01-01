@@ -1,0 +1,42 @@
+/**
+ * The field's world layer (`worldLayers.ts`, id `object-field`): the ground a person arranges. It draws what stands on it beside
+ * the cards, kiosks and lots their own layers draw (fenced areas, ink, connections, the selection) and, when the host lets objects
+ * be edited (`WorldEditing`), mounts the gestures and grips (`FieldEditing`). Everything is in design units, scaled by `U`.
+ */
+
+import { useContext, useMemo } from 'react';
+import { U } from '../../../compute/tasks/placement/levelGeometry';
+import { StageBusContext, type StageBus } from '../../anchor/stageBus';
+import type { WorldLayerProps } from '../worldLayers';
+import { WorkspaceSiteContext, type WorkspaceSiteValue } from '../hq/siteContext';
+import { rowsIn } from '../placeRegistry';
+import { FieldFrame, FieldInk, FieldSheet, fieldSheet } from './FieldAreas';
+import { FieldEditing } from './FieldEditing';
+import { FieldEdges, FieldOutlines } from './FieldLines';
+import { fieldObjects } from './fieldObjects';
+import { fieldPreviewOf } from './fieldPreview';
+import { boundsOf } from './placedSlots';
+
+export function ObjectField(props: WorldLayerProps) {
+    const bus = useContext(StageBusContext);
+    const site = useContext(WorkspaceSiteContext);
+    return bus && site ? <Field bus={bus} site={site} {...props} /> : null;
+}
+
+function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; site: WorkspaceSiteValue }) {
+    const { places, editing } = site;
+    const objects = useMemo(() => fieldObjects(places), [places]);
+    const sheet = useMemo(() => fieldSheet(boundsOf([...objects.values()].map(({ at }) => at))), [objects]);
+    const on = (group: 'frame' | 'ink') => rowsIn(places, group).flatMap((row) => objects.get(row.id) ?? []);
+    const preview = fieldPreviewOf(bus);
+    return <>
+        <group scale={U}>
+            {sheet && <FieldSheet bounds={sheet} colour={world?.ground ?? colors.plaza} />}
+            {on('frame').map((object) => <FieldFrame key={object.row.id} object={object} colors={colors} world={world} />)}
+            {on('ink').map((object) => <FieldInk key={object.row.id} object={object} />)}
+            {editing && <FieldEdges edges={editing.edges} objects={objects} preview={preview} colour={colors.edge} strong={colors.worldAccent} />}
+            {editing && <FieldOutlines editing={editing} objects={objects} preview={preview} focus={world?.worldFocus ?? colors.worldAccent} blocked={colors.errorText} />}
+        </group>
+        {editing && <FieldEditing bus={bus} editing={editing} objects={objects} preview={preview} />}
+    </>;
+}

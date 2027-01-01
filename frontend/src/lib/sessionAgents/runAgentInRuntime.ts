@@ -11,6 +11,7 @@ import { canvasToolExtension, grantedCanvasToolSchemas, type CanvasToolHttpClien
 import { canvasAgentToolOf } from '@builderforce/creation-canvas-contract';
 import { recordedFailure } from '@/lib/reportError';
 import type { sessionAgentRunsApi, SessionAgentBrief } from '@/lib/sessionAgentsApi';
+import { RUNTIME_STOPPED, STEP_LIMIT } from './runEnds';
 import { createRunReporter } from './runReporter';
 import { RUN_STEP_TOOLS } from './runSteps';
 import type { SessionRuntime } from './sessionRuntime';
@@ -32,10 +33,6 @@ export interface HostedRun {
   /** Settles once the run is over, finished and reviewed (or could not be). Never rejects. */
   over: Promise<void>;
 }
-
-/** The run ended because its runtime did: the panel words it. */
-export const RUNTIME_STOPPED = 'runtime_stopped';
-export const STEP_LIMIT = 'step_limit';
 
 /** The declaration's key. The agent's real identity is the brief's; this names it inside the host only. */
 const AGENT_KEY = 'session-agent';

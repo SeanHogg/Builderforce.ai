@@ -63,7 +63,7 @@ export function createWorldRunLog(stream: string, limit = WORLD_RUN_LOG_LIMIT): 
     observe(facts, now = Date.now()) {
       if (!facts.length) return;
       const before = log;
-      const place = facts.findLast((fact) => fact.stands)?.key;
+      const place = facts.filter((fact) => fact.stands).at(-1)?.key;
       if (known.size) advance(facts, now, place);
       else begin(facts, now);
       known = new Map(facts.map((fact) => [fact.key, { said: JSON.stringify(fact.body), ...(fact.end ? { end: fact.end } : {}) }]));

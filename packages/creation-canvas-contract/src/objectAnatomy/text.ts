@@ -43,7 +43,8 @@ const ISO_MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 export function valueText(value: unknown): AnatomyText {
   if (typeof value === 'string' && (ISO_DAY.test(value) || ISO_MOMENT.test(value)) && !Number.isNaN(Date.parse(value))) return { date: value };
   if (typeof value === 'string' && value.trim()) return quote(value.trim());
-  if (typeof value === 'number' && Number.isFinite(value)) return literal(String(value));
+  // Twelve digits drop the noise of binary fractions (0.1 + 0.2) and nothing a person wrote.
+  if (typeof value === 'number' && Number.isFinite(value)) return literal(String(Number(value.toPrecision(12))));
   if (typeof value === 'boolean') return message(value ? 'value.yes' : 'value.no');
   if (Array.isArray(value) && value.length) return message('value.items', { count: value.length });
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length) return message('value.set');

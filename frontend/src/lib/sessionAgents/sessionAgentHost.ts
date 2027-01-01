@@ -34,6 +34,7 @@ export interface RunStart {
 const IDLE: RunStart = { phase: null, failure: null };
 const starts = new Map<string, RunStart>();
 const hosted = new Map<number, HostedRun>();
+const hostedByAgent = new Map<string, number>();
 const listeners = new Set<() => void>();
 
 const keyOf = (sessionId: string, agentRef: string) => `${sessionId}|${agentRef}`;
@@ -55,9 +56,9 @@ export function useRunStart(sessionId: string, agentRef: string): RunStart {
   return useSyncExternalStore(subscribe, () => starts.get(keyOf(sessionId, agentRef)) ?? IDLE, () => IDLE);
 }
 
-/** Whether this tab is still at the run: working, or finishing and checking it. */
-export function useIsHosted(runId: number | null): boolean {
-  return useSyncExternalStore(subscribe, () => runId !== null && hosted.has(runId), () => false);
+/** The agent's run this tab is at: working, or finishing and checking it. It may be newer than the last read of the runs. */
+export function useHostedRunId(sessionId: string, agentRef: string): number | null {
+  return useSyncExternalStore(subscribe, () => hostedByAgent.get(keyOf(sessionId, agentRef)) ?? null, () => null);
 }
 
 async function completeChat(body: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
@@ -97,9 +98,11 @@ async function begin(sessionId: string, agentRef: string, app: SessionAppRuntime
     onStored: () => refreshSessionRun(sessionId, run.id),
   });
   hosted.set(run.id, work);
+  hostedByAgent.set(key, run.id);
   refreshSessionRuns(sessionId);
   const over = work.over.finally(() => {
     hosted.delete(run.id);
+    if (hostedByAgent.get(key) === run.id) hostedByAgent.delete(key);
     release();
     notify();
     refreshSessionRuns(sessionId);

@@ -36,7 +36,7 @@ function pickLocale(value: string | undefined): CanvasLocale {
 }
 
 /** The canvas's message catalog for this editor's language. */
-export function canvasMessages(init: InitData) {
+function canvasMessages(init: InitData) {
   const locale = pickLocale(init.labels['canvas.locale']);
   return { locale, messages: catalogs[locale] ?? catalogs.en };
 }

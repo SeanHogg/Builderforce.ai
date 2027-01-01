@@ -2,7 +2,10 @@ import { readLocalCreationSession } from '@/lib/pendingWork';
 import type { CreationSessionDetail } from '@/lib/builderforceApi';
 import { getToken, refreshToken } from '../bridge/vscodeBridge';
 import { authedFetch } from '../bridge/authedFetch';
-import type { ObjectPlace, WorldPlacePorts } from '../visualization/useWorldPlaces';
+import { VoiceMarketplaceScreen } from '../screens/VoiceMarketplaceScreen';
+import { AccountPage } from '../visualization/AccountPage';
+import { KnowledgePlace } from '../visualization/KnowledgePlace';
+import type { HostPageProps, ObjectPlace, WorldPlacePorts } from '../visualization/useWorldPlaces';
 import { landmarkOfSurface } from '@builderforce/knowledge-graph-view';
 import { creationObjectSurface } from '@/components/creation-canvas/creationObjectSurfaces';
 import type { CreationObjectKind } from '@/components/creation-canvas/types';
@@ -15,7 +18,13 @@ function toPlace(id: string, kind: string, data: Record<string, unknown>): Objec
   return { id: `canvas:${id}`, title, kind, landmark, ...(typeof text === 'string' && text ? { detail: text } : {}) };
 }
 
+/** The voice marketplace, as a place in the World. */
+function MarketplacePlace({ init }: HostPageProps) {
+  return <div className="bf-world-page"><AccountPage init={init}><VoiceMarketplaceScreen key={init.tenantId} /></AccountPage></div>;
+}
+
 export const worldPlacePorts: WorldPlacePorts = {
+  hostPages: { knowledge: KnowledgePlace, marketplace: MarketplacePlace },
   async loadObjects(init, session) {
     if (session.durable === false) {
       const board = await readLocalCreationSession(session.id);
