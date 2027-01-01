@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.363]
+
+- Open Training Coach from the Command Palette or the graduation cap in BuilderForce. Choose a local GGUF with BFI or opt in to a chat provider for advice. Model Studio trains a separate small model locally, compares it with two controls and lets you undo the latest coaching observation.
+
 ## [2026.11.362]
 
 - BFI 2026.12.35 can load supported Mamba-1 GGUF files on the CPU. The model picker excludes unsupported adapters. A Mamba-1 model needs room for its fixed working state even for a short conversation.
