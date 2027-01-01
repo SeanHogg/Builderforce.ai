@@ -1,3 +1,14 @@
+## 2027-01-01  ✅ RESOLVED bfi model management and structured output do what they say
+
+A review of the P0 work in the [BFI capability assessment](https://github.com/SeanHogg/builderforce-inference/blob/main/docs/bfi-capability-assessment-2026-12-31.md) found faults in pull, show and delete, and the three defects of OWN-G062. All are fixed in builderforce-inference, each with a regression test. No release carries them yet.
+
+- **Names.** A model pulled as `org/name:quant` now works under that name, or its alias, in chat, show, delete and `bfi run`. A quant matches whole words only, so `F16` never picks `BF16`.
+- **Delete.** It was refused once any model had been loaded. An idle model is now unloaded and deleted; a busy engine still answers 409. When a name could mean two models, neither is deleted and the answer lists their paths.
+- **Long downloads.** A one-hour limit cut any longer transfer, in `bfi pull` too. The limit is now 60 seconds without data.
+- **Errors and disk space.** Free space is checked first. A full disk answers 507 instead of blaming Hugging Face, and a mistyped repo is named as a possible cause.
+- **Structured output (OWN-G062).** An empty Ollama `format` means no format. `/v1/messages` refuses `output_config.format` and `output_format` instead of ignoring them. The crate notices check passes again.
+- **Still open.** The extension does not use the server's download route yet (OWN-G063).
+
 ## 2027-01-01  ✅ RESOLVED The Pipeline bench no longer fails because a CI machine is slow
 
 The gate compared replay times with fixed millisecond limits and failed 7 of 21 finished runs. CI machines differ in speed by about a factor of two, so it was measuring the machine (REL-G035).
