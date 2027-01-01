@@ -265,6 +265,39 @@ describe("World command and message destinations", () => {
     await flush();
     expect(posted()).toMatchObject({ place: { kind: "health", project: next } });
   });
+
+  it("regression: a former sidebar section opens as a place with its own labels, with no project selected", async () => {
+    host.state.disposed = false;
+    await VisualizationPanel.openPlace(ctx, { kind: "needsYou" });
+    expect(host.state.posted.at(-1)).toMatchObject({ type: "agentWorld.place", place: { kind: "needsYou" } });
+    // Clicked in the World: the host opens it with the strings its page needs.
+    host.state.onMessage?.({ type: "agentWorld.place", kind: "knowledge" });
+    await flush();
+    expect(host.state.posted.at(-1)).toMatchObject({ place: { kind: "knowledge", section: "evermind" }, labels: { "ev.enableCta": expect.any(String) } });
+    const before = host.state.posted.length;
+    host.state.onMessage?.({ type: "agentWorld.place", kind: "constructor" });
+    await flush();
+    expect(host.state.posted).toHaveLength(before);
+  });
+
+  it("gives its parts the messages they own, tells them when it is hidden, and disposes them", async () => {
+    host.state.disposed = false;
+    const part = { handle: vi.fn(async (msg: { type: string }) => msg.type === "mine"), setVisible: vi.fn(), dispose: vi.fn() };
+    VisualizationPanel.useParts((link) => { link.post({ type: "made" }); return [part]; });
+    try {
+      await VisualizationPanel.open(ctx);
+      expect(host.state.posted.at(-1)).toEqual({ type: "made" });
+      host.state.onMessage?.({ type: "mine" });
+      await flush();
+      expect(part.handle).toHaveBeenCalledWith({ type: "mine" });
+      host.state.onViewState?.({ webviewPanel: { visible: false } });
+      expect(part.setVisible).toHaveBeenCalledWith(false);
+      host.panel.dispose();
+      expect(part.dispose).toHaveBeenCalledOnce();
+    } finally {
+      VisualizationPanel.useParts(() => []);
+    }
+  });
 });
 
 describe("VisualizationPanel editor feed (knowledge.editor)", () => {

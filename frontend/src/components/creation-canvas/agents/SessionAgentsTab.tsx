@@ -29,7 +29,7 @@ export function SessionAgentsTab({ focus, canRun, workforce }: SessionAgentsTabP
       {board.persistence === 'server'
         ? <SessionAgents board={board} focus={focus} canRun={canRun} />
         : <p className={styles.hint}>{t('draftSession')}</p>}
-      {workforce && (
+      {workforce && board.agentNodes.length > 0 && (
         <details className={styles.more}>
           <summary>{t('appTeam')}</summary>
           {workforce}

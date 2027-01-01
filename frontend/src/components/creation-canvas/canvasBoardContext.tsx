@@ -21,6 +21,7 @@ import type { CreationTemplate as ServerCreationTemplate } from '@/lib/builderfo
 import type { CreationFlowNode } from './CreationNode';
 import type { CanvasSurfaceNodes } from './CanvasSurfaceRouter';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
+import type { BoardCamera } from './boardCamera';
 import { CanvasBoardValueProvider } from './canvasBoardSlices';
 import type { FramePreset, MergeReview } from './canvasBoardTypes';
 import { initialEdges, initialNodes } from './canvasSeed';
@@ -211,6 +212,8 @@ function useBoardGraph(sessionId: string, persistence: 'local' | 'server') {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const { notice, setNotice, noteSaveState } = useCanvasNotice();
   const flowRef = useRef<ReactFlowInstance<CreationFlowNode, Edge> | null>(null);
+  /** The World's camera over the ground, in board terms, while the World is on show (`useWorldCamera`). */
+  const worldCameraRef = useRef<BoardCamera | null>(null);
   const flowWrapRef = useRef<HTMLDivElement | null>(null);
   /**
    * How much board a layout has to spend, measured now — ONE reader for every placement decision (authoring, arranging,
@@ -226,7 +229,7 @@ function useBoardGraph(sessionId: string, persistence: 'local' | 'server') {
   return {
     graph: { nodes, setNodes, onNodesChange, setNodesOnScreen, edges, setEdges, onEdgesChange, setEdgesOnScreen },
     selection: { selectedId, setSelectedId, selectedIds, setSelectedIds, selectedNode },
-    noticeText: { notice }, noticeWriters: { setNotice, noteSaveState }, flow: { flowRef, flowWrapRef, layoutViewportRef, placeAppendedRef },
+    noticeText: { notice }, noticeWriters: { setNotice, noteSaveState }, flow: { flowRef, worldCameraRef, flowWrapRef, layoutViewportRef, placeAppendedRef },
   };
 }
 

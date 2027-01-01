@@ -9,7 +9,7 @@ export const BOARD_GROUPS = {
   selection: ['selectedId', 'setSelectedId', 'selectedIds', 'setSelectedIds', 'selectedNode'],
   noticeText: ['notice'],
   noticeWriters: ['setNotice', 'noteSaveState'],
-  flow: ['flowRef', 'flowWrapRef', 'layoutViewportRef', 'placeAppendedRef'],
+  flow: ['flowRef', 'worldCameraRef', 'flowWrapRef', 'layoutViewportRef', 'placeAppendedRef'],
 } as const;
 
 export const BOARD_STATE_GROUPS = {

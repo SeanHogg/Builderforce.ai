@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { beginStrokePath, canvasStrokes, STROKE_MIN_POINT_DISTANCE, drawingPatch, endStrokePath, eraseStrokes, eraserRadius, extendStrokePath, strokeFromPath } from '@/lib/canvasDrawing';
 import { newNode, topmostNodeAt } from '../canvasNodeHelpers';
 import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection } from '../canvasBoardSlices';
-import { useBoardCamera } from '../boardCamera';
+import { useBoardCamera, type BoardPoint } from '../boardCamera';
 import { useCanvasRoom } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
@@ -22,20 +22,22 @@ export function useCanvasDrawingPointer() {
   const drawingMode = drawing !== null;
 
   const onCanvasPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (!flowRef.current) return;
-    const point = flowRef.current.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const point = camera()?.pointToBoard({ x: event.clientX, y: event.clientY });
+    if (!point) return;
     if (presenceLive) { cursorRef.current = point; sendPresence({ cursor: point }); }
     if (drawingMode) extendStrokePath(drawingPointsRef, point, STROKE_MIN_POINT_DISTANCE);
-  }, [cursorRef, drawingMode, drawingPointsRef, flowRef, presenceLive, sendPresence]);
+  }, [camera, cursorRef, drawingMode, drawingPointsRef, presenceLive, sendPresence]);
   const onCanvasPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     // A stroke may START ANYWHERE, including on top of a card — that is what
     // makes annotation possible. While a tool is held the canvas is a drawing
     // surface, and the cards under it are things to mark up rather than things
     // to drag. (Dragging and connecting are disabled for the same reason.)
-    if (!drawingMode || !canEdit || !flowRef.current) return;
-    beginStrokePath(drawingPointsRef, flowRef.current.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+    if (!drawingMode || !canEdit) return;
+    const point = camera()?.pointToBoard({ x: event.clientX, y: event.clientY });
+    if (!point) return;
+    beginStrokePath(drawingPointsRef, point);
     event.currentTarget.setPointerCapture(event.pointerId);
-  }, [canEdit, drawingMode, drawingPointsRef, flowRef]);
+  }, [camera, canEdit, drawingMode, drawingPointsRef]);
   /** Leaving the board hides this cursor from peers and abandons a stroke in progress. */
   const onCanvasPointerLeave = useCallback(() => {
     cursorRef.current = null;
@@ -48,7 +50,7 @@ export function useCanvasDrawingPointer() {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }, [drawingPointsRef]);
   /**
-   * Commit the stroke.
+   * Commit a finished stroke, whoever drew it: the board's pointer below, or the World's pen over the ground.
    *
    * Where it LANDS is the whole difference between a drawing tool and a sketch
    * pad: a stroke over an existing drawing joins that drawing, a stroke over any
@@ -56,11 +58,9 @@ export function useCanvasDrawingPointer() {
    * board starts a new sketch. All three go through `drawingPatch`, so the marks,
    * the card's size and its position stay in step however the drawing grew.
    */
-  const onCanvasPointerUp = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+  const commitStroke = useCallback((path: readonly BoardPoint[]) => {
     // Narrowed on `drawing` itself: the pen is what the stroke is drawn with.
-    if (!drawing) return;
-    const path = endStrokePath(drawingPointsRef);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (!drawing || !canEdit) return;
     const start = path[0];
     if (!start) return;
     const tool = drawing.tool;
@@ -117,7 +117,13 @@ export function useCanvasDrawingPointer() {
     setNodes((current) => [...current, ...placeAppendedRef.current(current, [node])]);
     setSelectedId(node.id);
     setNotice(target ? t('noticeAnnotationAdded', { title: target.data.title }) : t('noticeSketchAdded'));
-  }, [drawing, drawingPointsRef, nodes, placeAppendedRef, setNodes, setNotice, setSelectedId, t]);
+  }, [canEdit, drawing, nodes, placeAppendedRef, setNodes, setNotice, setSelectedId, t]);
+  const onCanvasPointerUp = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (!drawingMode) return;
+    const path = endStrokePath(drawingPointsRef);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    commitStroke(path);
+  }, [commitStroke, drawingMode, drawingPointsRef]);
 
-  return { onCanvasPointerDown, onCanvasPointerMove, onCanvasPointerUp, onCanvasPointerCancel, onCanvasPointerLeave };
+  return { commitStroke, onCanvasPointerDown, onCanvasPointerMove, onCanvasPointerUp, onCanvasPointerCancel, onCanvasPointerLeave };
 }

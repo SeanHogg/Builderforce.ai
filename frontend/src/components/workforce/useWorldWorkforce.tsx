@@ -45,13 +45,21 @@ export function useWorldWorkforce(projectKey?: string, sessionId?: string, focus
     }
   }, [store, launched, canRun]);
   const controls = !canRun ? undefined : store && launched ? <>
-    <WorkforceControls launched={launched} store={store} agentId={focusedAgent} />
+    <WorkforceControls launched={launched} store={store} agentId={focusedAgent} oneOffTasks={!sessionId} />
     <WorkforceEvents launched={launched} agentId={focusedAgent} />
   </> : run ? <WorkforceLaunch projectId={run.projectId} /> : focusedAgent ? <p>{t('workforceNoRun')}</p> : undefined;
   return { world: snapshot?.world, onAnswer, controls };
 }
 
-function WorkforceControls({ launched, store, agentId }: { launched: LaunchedWorkforce; store: WorldStore; agentId?: string }) {
+interface WorkforceControlsProps {
+  launched: LaunchedWorkforce;
+  store: WorldStore;
+  agentId?: string;
+  /** Offer a box to give an agent one task. Not in a session, where what an agent does is saved (`SessionAgentPanel`). */
+  oneOffTasks: boolean;
+}
+
+function WorkforceControls({ launched, store, agentId, oneOffTasks }: WorkforceControlsProps) {
   const host = useRef<HTMLDivElement>(null);
   const t = useTranslations();
   const locale = useLocale();
@@ -63,13 +71,15 @@ function WorkforceControls({ launched, store, agentId }: { launched: LaunchedWor
     const controls = mountWorkforceControls(parent, {
       store, locale, labels: t.raw('agentWorld') as WorldLabels,
       grantReview: grants,
+      // What each agent does is saved in the session, never merged into one unsaved task for the manager.
+      growthBrief: false,
       actions: {
-        assign: (id, task) => workforce.assign(id, task, 'person'),
+        ...(oneOffTasks ? { assign: (id: string, task: string) => workforce.assign(id, task, 'person') } : {}),
         kickoff: () => void workforce.kickoff(),
       },
     });
     if (agentId) controls.select(agentId);
     return () => controls.destroy();
-  }, [launched, locale, store, agentId, t]);
+  }, [launched, locale, store, agentId, oneOffTasks, t]);
   return <div ref={host} />;
 }

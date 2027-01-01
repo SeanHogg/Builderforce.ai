@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
-import { foldProtocol, type AskDecision, type WorldState } from '@builderforce/agent-world';
+import { foldProtocol, type AskDecision } from '@builderforce/agent-world';
+import { useSessionApprovalInbox, type WorldAskDesk } from './agents/useSessionApprovalInbox';
 import { useApprovalInbox } from './useApprovalInbox';
 
-/** Show exactly the pending provenance entries that the board's approval desk can review. */
-export function useWorldApprovalInbox(activity: { worldState: WorldState; onAnswer(decision: AskDecision): Promise<void> }) {
+/** Show exactly the pending provenance entries that the board's approval desk can review, with what the session's agents ask. */
+export function useWorldApprovalInbox(source: WorldAskDesk): WorldAskDesk {
+  const activity = useSessionApprovalInbox(source);
   const { board, reviewer, items, decide } = useApprovalInbox();
   const t = useTranslations('roomStations.approvals');
   const pending = useMemo(() => new Map(board?.edits && reviewer ? items.map(item => [

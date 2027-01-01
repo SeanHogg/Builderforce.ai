@@ -28,6 +28,11 @@ export interface WorkforceControlOptions {
    * Decline; the start button and the task box wait for Accept, and a decline says nothing was started. Absent: no review.
    */
   grantReview?: GrantReviewPort;
+  /**
+   * `false`: the host keeps what each agent does itself (a session's saved assignments), so no one-off growth brief is offered
+   * in front of the start button.
+   */
+  growthBrief?: false;
   /** For numbers and money. Default: the document's language. */
   locale?: string;
   /** When a render runs after a change. Default: the next animation frame. */
@@ -90,7 +95,7 @@ export function mountWorkforceControls(parent: HTMLElement, options: WorkforceCo
   /** Work starts only once the person accepted the grants AND the host finished activating, when there is a review at all. */
   const activated = () => !options.grantReview || (options.grantReview.state() === "accepted" && (options.grantReview.active?.() ?? true));
   let reviewing = false;
-  const brief = options.actions?.assign && createGrowthBrief(dom, labels, options.store.get().agents, options.actions.assign,
+  const brief = options.growthBrief === false || !options.actions?.assign ? undefined : createGrowthBrief(dom, labels, options.store.get().agents, options.actions.assign,
     () => activated() && options.store.get().running,
     () => {
       reviewing = true;
