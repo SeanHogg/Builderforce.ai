@@ -32,6 +32,7 @@
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 import { useTranslations } from 'next-intl';
 import { WidgetMuted as Muted } from '@/components/widgets/widgetBody';
 import type { ComponentDef } from '@/lib/components/types';
@@ -60,7 +61,7 @@ import { useErrorMessage } from '@/i18n/useErrorMessage';
  * keeps a widget retired between deploys from breaking an answer. A local filter
  * here would be a second copy of that rule.
  */
-const WidgetGrid = dynamic(() => import('@/components/widgets/WidgetGrid').then((m) => m.WidgetGrid), { ssr: false });
+const WidgetGrid = requiredSurface(() => dynamic(() => import('@/components/widgets/WidgetGrid').then((m) => m.WidgetGrid), { ssr: false }));
 
 const inputStyle: React.CSSProperties = {
   flex: '1 1 220px', minWidth: 0, padding: '8px 10px', borderRadius: 'var(--radius-md)',

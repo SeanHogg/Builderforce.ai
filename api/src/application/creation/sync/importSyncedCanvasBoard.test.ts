@@ -11,6 +11,11 @@ vi.mock('../sessionAccess', async (original) => ({
   resolveSessionAccess: access.resolve,
 }));
 vi.mock('../boardEditWriter', () => ({ applyBoardEdit: access.edit }));
+const folders = vi.hoisted(() => ({ ensure: vi.fn(async () => ({ folder: { id: 'folder-1' }, created: false })) }));
+vi.mock('../sessionFolders', async (original) => ({
+  ...(await original<typeof import('../sessionFolders')>()),
+  ensureCreationSessionFolder: folders.ensure,
+}));
 
 const BOARD = '11111111-1111-4111-8111-111111111111';
 const auth = { tenantId: 7, userId: 'user-1', role: 'member', segmentId: 'seg-1' };
@@ -131,5 +136,15 @@ describe('importSyncedCanvasBoard — update and delete', () => {
     access.resolve.mockResolvedValue(session('owner'));
     access.edit.mockRejectedValue(Object.assign(new Error('duplicate key value violates unique constraint "uq_creation_events_revision"'), { code: '23505' }));
     expect(await run(update(), { mapping: mapped })).toEqual({ status: 'rejected', detail: 'canvas_write_failed' });
+  });
+});
+
+describe('importSyncedCanvasBoard — folder', () => {
+  it('regression: a board moved on the device is filed on the server by folder name', async () => {
+    access.resolve.mockResolvedValue(session('editor'));
+    const update = event({ entityType: 'canvas-board', operation: 'update', payload: { title: 'Old', mode: 'chat', folder: 'Plans' }, baseVersion: 2 });
+    await run(update, { mapping: mapping({ serverId: BOARD, serverVersion: 2, payloadHash: hashSyncPayload({ title: 'Old', mode: 'chat' }) }) });
+    expect(folders.ensure).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ tenantId: 7, segmentId: 'seg-1', name: 'Plans' }));
+    expect(access.edit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ sessionSet: { title: 'Old', mode: 'chat', folderId: 'folder-1' } }));
   });
 });

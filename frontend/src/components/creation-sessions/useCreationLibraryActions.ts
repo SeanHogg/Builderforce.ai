@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { creationSessionFoldersApi, creationSessionsApi } from '@/lib/builderforceApi';
 import { openedBoardHref } from '@/lib/openedBoardHref';
 import { renameBoard } from '@/components/navigation/useBoardRenames';
+import { updateLocalCreationSession } from '@/lib/pendingWork';
 import { trackActivity } from '@/lib/activity/tracker';
 import type { CreationLibraryItem, CreationLibraryResource } from '@/domains/canvas/domain/creationLibrary';
 
@@ -124,8 +125,11 @@ export function useCreationLibraryActions({ status, reload, reloadFolders, clear
       reload();
     }, [reload]),
     move: useCallback(async (sessionId: string, folderName: string | null) => {
-      const folderId = folderName ? (await creationSessionFoldersApi.ensure(folderName)).folder.id : null;
-      await creationSessionsApi.update(sessionId, { folderId });
+      // On the device first, like a rename; the server is asked only for a board whose folder is its to change.
+      if (await updateLocalCreationSession(sessionId, { folder: folderName })) {
+        const folderId = folderName ? (await creationSessionFoldersApi.ensure(folderName)).folder.id : null;
+        await creationSessionsApi.update(sessionId, { folderId });
+      }
       reloadFolders();
       reload();
     }, [reload, reloadFolders]),

@@ -17,6 +17,7 @@
  * neighbour no longer re-renders the inside of every card.
  */
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 import { memo, type ComponentType } from 'react';
 import { WEB_PAGE_KINDS } from '@/lib/canvasWebPage';
 import type { CreationObjectKind } from '../types';
@@ -92,7 +93,7 @@ type CreationBody = ComponentType<CreationBodyProps>;
  * dashboard, the document — would save almost nothing by being deferred and would pop
  * in a frame late, so they stay static.
  */
-const DiagramBody = dynamic(() => import('./DiagramBody').then((module) => module.DiagramBody), { ssr: false });
+const DiagramBody = requiredSurface(() => dynamic(() => import('./DiagramBody').then((module) => module.DiagramBody), { ssr: false }));
 
 /** Object kinds whose body IS a document. Registry kinds, so a new document-like
  * object is a one-line addition rather than three separate lists. */

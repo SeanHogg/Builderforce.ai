@@ -11,6 +11,7 @@ vi.mock('@/lib/localFirst/studioRuntime', () => ({ getStudioRuntime: async () =>
 vi.mock('@/lib/auth', () => ({
   getStoredTenant: () => (world.destination.kind === 'bound' ? { id: 'tenant-1' } : null),
   getStoredTenantToken: () => (world.destination.kind === 'bound' ? 'token' : null),
+  getStoredUser: () => null,
   AUTH_API_URL: 'https://api.example.com',
 }));
 

@@ -24517,6 +24517,7 @@
       "object": "Element",
       "reasonTab": "In einem anderen Tab geändert.",
       "reasonDevice": "Auf einem anderen Gerät oder von einem Mitwirkenden geändert.",
+      "reasonRefused": "Der Server hat Ihre Änderung nicht angenommen. Wählen Sie, welche Version bleiben soll.",
       "reasonDeleted": "Woanders gelöscht, während du es bearbeitet hast.",
       "showDetails": "Unterschiede anzeigen",
       "hideDetails": "Unterschiede ausblenden",
@@ -33500,7 +33501,7 @@
       "retry": "Erneut versuchen",
       "retrying": "Wird in Kürze erneut versucht",
       "quotaFull": "Auf diesem Gerät ist kein Platz mehr für die Medien dieses Arbeitsbereichs. Entferne Medien oder schaffe Speicherplatz und versuche es erneut.",
-      "tooLarge": "Diese Datei ist größer als der Arbeitsbereich erlaubt (10 MB; 100 MB für Video)."
+      "tooLarge": "Diese Datei ist größer als der Arbeitsbereich erlaubt (10 MB; 100 MB für MP4-, WebM- oder QuickTime-Video)."
     },
     "deviceBoard": {
       "notFound": "Dieser Board-Link ist ungültig."

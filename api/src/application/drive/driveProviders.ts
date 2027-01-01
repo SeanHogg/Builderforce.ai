@@ -15,6 +15,7 @@
  * with no special case anywhere downstream.
  */
 
+import { stripMimeParameters } from '@builderforce/asset-limits';
 import { GOOGLE_OAUTH_ENDPOINTS, MICROSOFT_OAUTH_ENDPOINTS, isProviderOAuthConfigured } from '../shared/providerOAuthConnect';
 
 /** Everything the tree and the importer need about one item. */
@@ -106,7 +107,7 @@ async function readBytes(res: Response, fileName: string, mimeType: string, labe
   if (bytes.byteLength > MAX_DRIVE_DOWNLOAD_BYTES) {
     throw new DriveProviderError('That file is too large to open on the canvas.', 413);
   }
-  return { bytes, fileName, mimeType: res.headers.get('content-type')?.split(';')[0]?.trim() || mimeType };
+  return { bytes, fileName, mimeType: stripMimeParameters(res.headers.get('content-type') ?? '') || mimeType };
 }
 
 // ---------------------------------------------------------------------------

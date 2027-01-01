@@ -1,9 +1,9 @@
 /**
  * What the signed-in role may push of this device's work.
  *
- * Mirrors the server's one first-bind policy (`mayBindSyncDestination`): a developer and above pushes
- * everything, a contributor pushes boards only (`isCanvasOnlyPush` says what those are), a viewer pushes
- * nothing. A push outside that is refused with `destination_bind_forbidden` every time, so the driver
+ * The rule is `createDevicePushGate` (`@builderforce/tenant-role`), which VS Code and Chrome share: a
+ * developer and above pushes everything, a contributor pushes boards only (`isCanvasOnlyPush` says what
+ * those are), a viewer pushes nothing. A push outside that is refused with `destination_bind_forbidden` every time, so the driver
  * does not ask. The role is read from the workspace token, which is the most the server will grant (it
  * runs a request with the LOWER of the token's role and the membership's). A token that names no role
  * is left to the server.
@@ -12,34 +12,17 @@
  * token says: the scope steps down (everything, then boards, then nothing) for as long as that token is
  * the session's. A new token, which any change of workspace or role brings, starts from its own role.
  */
-import { hasMinRole } from '@builderforce/tenant-role';
+import { createDevicePushGate, type DevicePushPermit, type DevicePushScope } from '@builderforce/tenant-role';
 import { getStoredTenantToken } from '../auth';
 import { decodeTokenClaims } from '../tokenClaims';
 
-export type DevicePushScope = 'all' | 'boards' | 'none';
+export type { DevicePushPermit, DevicePushScope };
 
-/** What may be pushed now, and how the driver says the server refused it. */
-export interface DevicePushPermit {
-  scope: DevicePushScope;
-  /** The server refused a push at this scope: the next permit for the same token is one step lower. */
-  refused(): void;
-}
-
-const LOWER: Record<DevicePushScope, DevicePushScope> = { all: 'boards', boards: 'none', none: 'none' };
-
-/** The step down the server's answer made, and the token it was given to. */
-let stepped: { token: string; scope: DevicePushScope } | undefined;
-
-function scopeOfRole(token: string | null): DevicePushScope {
-  const { role } = decodeTokenClaims(token);
-  if (role === undefined || hasMinRole(role, 'developer')) return 'all';
-  return hasMinRole(role, 'contributor') ? 'boards' : 'none';
-}
+const gate = createDevicePushGate();
 
 export function devicePushPermit(): DevicePushPermit {
   const token = getStoredTenantToken();
-  const scope = token && stepped?.token === token ? stepped.scope : scopeOfRole(token);
-  return { scope, refused: () => { if (token) stepped = { token, scope: LOWER[scope] }; } };
+  return gate({ token, role: decodeTokenClaims(token).role });
 }
 
 export function devicePushScope(): DevicePushScope {

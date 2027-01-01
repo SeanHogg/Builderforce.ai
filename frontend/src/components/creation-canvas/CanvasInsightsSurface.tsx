@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 import { useTranslations } from 'next-intl';
 import { DaysWindowSelect } from '@/components/insights/LensShell';
 import { WidgetGrid } from '@/components/widgets/WidgetGrid';
@@ -21,7 +22,7 @@ import styles from './styles/surfaces.module.css';
  *  one guaranteed tile so this surface is never empty before anyone has pinned
  *  anything of their own. */
 const ASK_IDS = ['overview.ask'];
-const ProjectAnalyticsPanel = dynamic(() => import('../project360/ProjectAnalyticsPanel').then(m => m.ProjectAnalyticsPanel));
+const ProjectAnalyticsPanel = requiredSurface(() => dynamic(() => import('../project360/ProjectAnalyticsPanel').then(m => m.ProjectAnalyticsPanel)));
 
 /**
  * What this session is worth, read back — the "Measure" reading of the canvas.

@@ -19,6 +19,11 @@ import { ACCOUNT, boardOf, openTestBlobs, openTestStore, sticky, testContext, uu
 import { UPLOAD_BACKOFF_BASE_MS, createMediaUploadQueue } from './mediaUploadQueue';
 
 const reported = vi.hoisted(() => vi.fn());
+const person = vi.hoisted(() => ({ user: null as { id: string } | null, workspaces: [] as string[] }));
+vi.mock('@/lib/auth', async (original) => ({ ...(await original<typeof import('@/lib/auth')>()), getStoredUser: () => person.user }));
+vi.mock('@/lib/localFirst/workspaceAccounts', () => ({
+  accountHasWorkspaces: (_user: string, ids: string[]) => ids.every((id) => person.workspaces.includes(id)),
+}));
 vi.mock('@/lib/localFirst/reportLocalFirstFailure', () => ({ reportLocalFirstFailure: reported }));
 
 const OTHER_WORKSPACE = { ...ACCOUNT, tenantId: 'tenant-2' } as const satisfies EntityDestination;
@@ -233,6 +238,19 @@ describe('boards of different destinations', () => {
       expect(reported).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+describe('the same person in two workspaces', () => {
+  afterEach(() => { person.user = null; person.workspaces = []; });
+
+  it('regression: a picture pasted from their own board in another workspace is copied', async () => {
+    person.user = { id: 'ada' };
+    person.workspaces = [ACCOUNT.tenantId, OTHER_WORKSPACE.tenantId];
+    const { cardId, source, ownId, markdown, session } = await twoBoards({ a: OTHER_WORKSPACE });
+    await (await session()).commit(save([documentCard(cardId, figure(source.url))]));
+    expect(await markdown()).toBe(figure(mediaUrl(ownId)));
+    expect(reported).not.toHaveBeenCalled();
+  });
 });
 
 describe('a picture that cannot be copied', () => {

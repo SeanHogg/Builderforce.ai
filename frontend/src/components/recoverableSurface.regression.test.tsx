@@ -286,3 +286,36 @@ describe('every code-split surface in the root closure declares how it fails', (
     expect(named.boot).toEqual(BOOT);
   });
 });
+
+describe('every code-split part of the chat and the canvas declares how it fails', () => {
+  /** The files whose parts have no nearer boundary, and how many each splits off. */
+  const PARTS: Record<string, number> = {
+    'creation-canvas/canvasLazyPanels.ts': 12,
+    'creation-canvas/CanvasInsightsSurface.tsx': 1,
+    'creation-canvas/bodies/registry.ts': 1,
+    'creation-canvas/bodies/adapters.tsx': 1,
+    'creation-canvas/world3d/LazyWorldViewport.tsx': 1,
+    'brain/panel/BrainConversation.tsx': 1,
+    'DiagramFences.tsx': 2,
+    'MermaidDiagram.tsx': 1,
+    'drawing/LazyMarkdownDrawing.tsx': 1,
+    'insights/widgets/askWidget.tsx': 1,
+    'surfaces/appSurfaces.tsx': 1,
+    'pm/DependencyGraph.tsx': 1,
+    'insights/ValueStreamGraph.tsx': 1,
+    'insights/FinanceLens.tsx': 1,
+    'tools/ToolResultView.tsx': 1,
+    'AgentHostSlideOutPanel.tsx': 1,
+  };
+  const code = (file: string) => readFileSync(resolve(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  it('regression: no part of the chat or the canvas can take the whole of it down', () => {
+    for (const [file, parts] of Object.entries(PARTS)) {
+      const source = code(file);
+      const splits = source.match(/\b(?:dynamic|lazy)(?:<[^(]*>)?\(/g) ?? [];
+      const declared = source.match(/const \w+ = (?:optional|required)Surface\(\s*\(\) =>\s*dynamic\(/g) ?? [];
+      expect([file, splits.length, declared.length]).toEqual([file, parts, parts]);
+    }
+    expect(code('DocumentMarkdown.tsx')).not.toMatch(/\b(?:dynamic|lazy)\(/);
+  });
+});

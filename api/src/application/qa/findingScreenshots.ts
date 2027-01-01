@@ -22,6 +22,8 @@
  * environment, and one more prefix is cheaper than one more binding to configure.
  */
 
+import { bareMimeType } from '@builderforce/asset-limits';
+
 /** The R2 prefix every QA screenshot lives under. */
 const SCREENSHOT_ROOT = 'qa/screenshots/';
 
@@ -64,7 +66,7 @@ export async function putFindingScreenshot(
   args: { tenantId: number; explorationId: string; contentType: string; bytes: ArrayBuffer },
 ): Promise<ScreenshotUpload> {
   if (!bucket) return { ok: false, status: 503, reason: 'Object storage is not configured' };
-  const contentType = args.contentType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+  const contentType = bareMimeType(args.contentType);
   const ext = ALLOWED_TYPES[contentType];
   if (!ext) return { ok: false, status: 415, reason: `Unsupported screenshot type '${contentType}'` };
   if (args.bytes.byteLength === 0) return { ok: false, status: 400, reason: 'Screenshot body is empty' };

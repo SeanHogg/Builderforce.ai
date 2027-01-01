@@ -16,6 +16,7 @@
  * (`../mediaVendorRegistry.ts`).
  */
 
+import { bareMimeType } from '@builderforce/asset-limits';
 import {
   CASCADE_STATUSES,
   VendorFatalError,
@@ -108,7 +109,7 @@ export async function fetchVideoBytes(args: {
   const { vendorId, model, url, init } = args;
   const resp = await fetchWithVendorTimeout(vendorId, model, url, init, args.timeoutMs ?? DEFAULT_VIDEO_VENDOR_CALL_TIMEOUT_MS);
   if (!resp.ok) throw classifyVideoFailure(vendorId, model, resp.status, (await resp.text()).slice(0, 300));
-  const mimeType = (resp.headers.get('Content-Type') ?? '').split(';')[0]!.trim().toLowerCase();
+  const mimeType = bareMimeType(resp.headers.get('Content-Type') ?? '');
   if (!mimeType.startsWith('video/')) {
     throw new VendorRetryableError(vendorId, model, 502, `embedded:empty: ${vendorId} returned ${mimeType || 'no content type'} instead of a video`);
   }

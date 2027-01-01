@@ -24517,6 +24517,7 @@
       "object": "项目",
       "reasonTab": "已在另一个标签页中更改。",
       "reasonDevice": "已在另一台设备上或由协作者更改。",
+      "reasonRefused": "服务器未接受你的更改。请选择要保留的版本。",
       "reasonDeleted": "你编辑时，它已在别处被删除。",
       "showDetails": "显示差异",
       "hideDetails": "隐藏差异",
@@ -33500,7 +33501,7 @@
       "retry": "重试",
       "retrying": "稍后将重试",
       "quotaFull": "此设备没有足够空间存放该工作区的媒体。请删除部分媒体或释放空间后重试。",
-      "tooLarge": "该文件超过工作区允许的大小（10 MB；视频 100 MB）。"
+      "tooLarge": "该文件超过工作区允许的大小（10 MB；MP4、WebM 或 QuickTime 视频 100 MB）。"
     },
     "deviceBoard": {
       "notFound": "此画布链接无效。"

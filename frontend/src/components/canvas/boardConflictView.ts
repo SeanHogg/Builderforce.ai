@@ -10,15 +10,16 @@ import { flattenFields, mirrorPathsOf } from '@/domains/canvas/infrastructure/lo
 import { creationObjectDefinition } from '@/components/creation-canvas/creationObjectRegistry';
 import type { CreationObjectKind } from '@/components/creation-canvas/types';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
-import { TAB_REASON } from '@/domains/canvas/infrastructure/localFirst/boardConflicts';
+import { REFUSED_REASON, TAB_REASON } from '@/domains/canvas/infrastructure/localFirst/boardConflicts';
 
 /** The message key (under `creationCanvas.conflicts`) of the sentence a conflict's real cause gets. */
-export type ConflictReasonKey = 'reasonTab' | 'reasonDevice' | 'reasonDeleted';
+export type ConflictReasonKey = 'reasonTab' | 'reasonDevice' | 'reasonDeleted' | 'reasonRefused';
 
 /** A tab conflict whose other value came from a server read-in is a collaborator's edit, not another tab's. */
 export function reasonKeyOf(conflict: Pick<SyncConflict, 'reason' | 'remote'>): ConflictReasonKey {
   if (conflict.reason === 'edit_vs_remote_delete') return 'reasonDeleted';
   if (conflict.reason === TAB_REASON && conflict.remote.provenance?.source === 'local') return 'reasonTab';
+  if (conflict.reason === REFUSED_REASON) return 'reasonRefused';
   return 'reasonDevice';
 }
 

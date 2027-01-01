@@ -9,6 +9,7 @@
  * the ONE place the allowed hosts, methods and paths are declared, the one place the
  * enforcement flag is read, and the decision function + handler.
  */
+import { bareMimeType } from '@builderforce/asset-limits';
 import { fnv1a32 } from '@builderforce/code/hash';
 import type { OutboundHandler } from '@cloudflare/containers';
 import type { Env } from '../../../env';
@@ -184,7 +185,7 @@ export function checkEgress(host: string, method = 'GET', path = '/', ctx: Egres
   if (!rule) return { allowed: false, reason: 'not on the sandbox egress allowlist' };
   if (rule.methods.includes(m)) return { allowed: true };
   if (m === 'POST' && rule.post && rule.post.path.test(path)
-      && (ctx.contentType ?? '').split(';')[0]!.trim().toLowerCase() === rule.post.contentType) return { allowed: true };
+      && bareMimeType(ctx.contentType ?? '') === rule.post.contentType) return { allowed: true };
   return { allowed: false, reason: `${m} is not permitted on this host`, detail: `${m} ${path}` };
 }
 

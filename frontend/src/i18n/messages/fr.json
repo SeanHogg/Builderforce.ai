@@ -24517,6 +24517,7 @@
       "object": "Élément",
       "reasonTab": "Modifié dans un autre onglet.",
       "reasonDevice": "Modifié sur un autre appareil ou par un collaborateur.",
+      "reasonRefused": "Le serveur n’a pas accepté votre modification. Choisissez la version à conserver.",
       "reasonDeleted": "Supprimé ailleurs pendant que vous le modifiiez.",
       "showDetails": "Afficher les différences",
       "hideDetails": "Masquer les différences",
@@ -33500,7 +33501,7 @@
       "retry": "Réessayer",
       "retrying": "Nouvelle tentative sous peu",
       "quotaFull": "Cet appareil n'a plus de place pour les médias de cet espace de travail. Supprimez des médias ou libérez de l'espace, puis réessayez.",
-      "tooLarge": "Ce fichier dépasse la taille autorisée par l'espace de travail (10 Mo ; 100 Mo pour la vidéo)."
+      "tooLarge": "Ce fichier dépasse la taille autorisée par l'espace de travail (10 Mo ; 100 Mo pour la vidéo MP4, WebM ou QuickTime)."
     },
     "deviceBoard": {
       "notFound": "Ce lien de tableau n’est pas valide."

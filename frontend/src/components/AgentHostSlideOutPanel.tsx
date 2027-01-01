@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { agentHosts, type AgentHost } from '@/lib/builderforceApi';
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 import { useToast } from '@/components/ToastProvider';
 
 // Only the Observability tab needs it — and it is a thousand lines.
-const ObservabilityContent = dynamic(() => import('./ObservabilityContent').then((m) => m.ObservabilityContent), { ssr: false });
+const ObservabilityContent = requiredSurface(() => dynamic(() => import('./ObservabilityContent').then((m) => m.ObservabilityContent), { ssr: false }));
 import { AgentHostDebugContent } from './AgentHostDebugContent';
 import { CronJobsContent } from './CronJobsContent';
 import { CapabilitiesContent } from './CapabilitiesContent';

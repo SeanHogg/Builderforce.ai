@@ -11,14 +11,17 @@
  *     and the source media, so a save that is repeated finds the first copy, with or without the source.
  *
  * Bytes are copied from a board of the same workspace, or from one that belongs to no account yet (the same
- * ones a person may bind). Media of any other workspace is not copied. A reference with no copy is left as it is
+ * ones a person may bind), or of another workspace the signed-in person has worked in on this device. Media of any
+ * other workspace is not copied. A reference with no copy is left as it is
  * and reported, once for each open session; the rest of the content is written. The next save tries the copy
  * again, and one that keeps failing waits longer each time (`uploadBackoffMs`). Cards and connections are looked at
  * whole at each changed save; which stored messages are, and that a sent one is not, is `boardTranscript.ts`'s to say.
  */
 
-import { destinationKey, stableEntityId, type LocalFirstTransaction, type LocalRecord } from '@builderforce/local-first';
+import { destinationKey, stableEntityId, type EntityDestination, type LocalFirstTransaction, type LocalRecord } from '@builderforce/local-first';
+import { getStoredUser } from '@/lib/auth';
 import { privateUploadUrl } from '@/lib/canvasMediaStore';
+import { accountHasWorkspaces } from '@/lib/localFirst/workspaceAccounts';
 import { reportLocalFirstFailure, type LocalFirstFailureSink } from '@/lib/localFirst/reportLocalFirstFailure';
 import type { BoardWriteContext } from './boardCommit';
 import { attachBoardMedia } from './boardMedia';
@@ -32,6 +35,13 @@ export interface AdoptOptions {
 
 /** The id of board `boardId`'s own copy of media `sourceId`. */
 export const adoptedMediaId = (boardId: string, sourceId: string): string => stableEntityId(`canvas-media-copy:${boardId}:${sourceId}`);
+
+/** Whether the signed-in person has worked in both boards' workspaces on this device. */
+const samePersonHolds = (from: EntityDestination, to: EntityDestination): boolean => {
+  const user = getStoredUser();
+  return !!user && from.kind === 'bound' && to.kind === 'bound' && !!from.tenantId && !!to.tenantId
+    && accountHasWorkspaces(String(user.id), [from.tenantId, to.tenantId]);
+};
 
 interface MediaPlace { url: string; storageKey?: string }
 
@@ -83,7 +93,7 @@ export function boardMediaAdopter(ctx: BoardWriteContext, boardId: string, repor
     if (copy) return placeOf(copy);
     if (!source) throw new Error(`media_manifest_missing: ${id}`);
     const sameWorkspace = destinationKey(source.destination) === destinationKey(home.destination);
-    if (!sameWorkspace && source.destination.kind === 'bound') throw new Error(`media_of_another_workspace: ${id}`);
+    if (!sameWorkspace && source.destination.kind === 'bound' && !samePersonHolds(source.destination, home.destination)) throw new Error(`media_of_another_workspace: ${id}`);
     if (sameWorkspace && source.payload.status === 'uploaded' && source.payload.storageKey) return placeOf(source);
     const before = failed.get(id);
     if (before && !mustCopy && now() < before.retryAt) return undefined;

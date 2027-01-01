@@ -24517,6 +24517,7 @@
       "object": "Elemento",
       "reasonTab": "Cambiado en otra pestaña.",
       "reasonDevice": "Cambiado en otro dispositivo o por un colaborador.",
+      "reasonRefused": "El servidor no aceptó tu cambio. Elige qué versión conservar.",
       "reasonDeleted": "Eliminado en otro lugar mientras lo editabas.",
       "showDetails": "Mostrar las diferencias",
       "hideDetails": "Ocultar las diferencias",
@@ -33500,7 +33501,7 @@
       "retry": "Reintentar",
       "retrying": "Se reintentará en breve",
       "quotaFull": "Este dispositivo no tiene espacio para los archivos multimedia de este espacio de trabajo. Elimina archivos o libera espacio e inténtalo de nuevo.",
-      "tooLarge": "Ese archivo supera el tamaño que permite el espacio de trabajo (10 MB; 100 MB para vídeo)."
+      "tooLarge": "Ese archivo supera el tamaño que permite el espacio de trabajo (10 MB; 100 MB para vídeo MP4, WebM o QuickTime)."
     },
     "deviceBoard": {
       "notFound": "Este enlace de tablero no es válido."

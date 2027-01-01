@@ -7,6 +7,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { CANVAS_FIT_MIN_ZOOM, CanvasCommands, useCanvasCleanLayout } from '@/components/canvas/CanvasCommands';
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 import type { Canvas3DMove, Canvas3DViewProps } from '@/components/canvas/Canvas3DView';
 import { Canvas3DControlsProvider, useCanvasThreeD } from '@/components/canvas/canvas3dControls';
 import { applyCanvas3DMoves, canvas3dDepthOffset, type Canvas3DDescriptor } from '@/lib/canvas/canvas3d';
@@ -30,11 +31,11 @@ import { statusColor, toneColor, type StatusToneMap } from '@/lib/statusTone';
  * the traffic; `CreationCanvas` already defers the same component for the same
  * reason. `ssr: false` because there is no server render of a WebGL scene.
  */
-const Canvas3DView = dynamic(
+const Canvas3DView = requiredSurface(() => dynamic(
   () => import('@/components/canvas/Canvas3DView')
     .then((module) => module.Canvas3DView as unknown as React.ComponentType<Canvas3DViewProps<Node>>),
   { ssr: false },
-);
+));
 
 type InitiativeStatus = 'proposed' | 'active' | 'completed' | 'archived';
 

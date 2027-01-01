@@ -6,6 +6,7 @@
  *   R2: replay-exports/t<tenantId>/<exportId>.<mp4|webm>
  */
 
+import { bareMimeType } from '@builderforce/asset-limits';
 import { and, desc, eq, gte, inArray, lt } from 'drizzle-orm';
 import {
   REPLAY_PATHS,
@@ -35,7 +36,7 @@ export const EXPORT_CONTENT_TYPES: Record<ExportFormat, string> = {
 
 /** The format a runner upload's Content-Type names, or null when it is not a video we keep. */
 export function formatOfContentType(contentType: string | null | undefined): ExportFormat | null {
-  const type = (contentType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+  const type = bareMimeType(contentType ?? '');
   const found = (Object.entries(EXPORT_CONTENT_TYPES) as Array<[ExportFormat, string]>).find(([, t]) => t === type);
   return found ? found[0] : null;
 }

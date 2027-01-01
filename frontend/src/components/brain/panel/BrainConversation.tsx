@@ -1,5 +1,6 @@
 import { useCallback, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 import { useTranslations } from 'next-intl';
 import { BrainConversationView, StarterGroup, StarterTile, SurfaceEmptyState, TranslationPickerScope, requestComposerMenu } from '@seanhogg/builderforce-brain-ui';
 import { WebAiSurface } from '@/components/ai-surface/WebAiSurface';
@@ -22,10 +23,10 @@ import { BrainProviderCapBanner } from './BrainProviderCapBanner';
 import { webAttachmentDownload } from '@/lib/brain/webAttachmentDownload';
 
 // Opened only from the composer's "Add context" — kept out of the panel's initial chunk.
-const RepoContextPicker = dynamic(
+const RepoContextPicker = requiredSurface(() => dynamic(
   () => import('@/components/brain/RepoContextPicker').then((m) => m.RepoContextPicker),
   { ssr: false },
-);
+));
 
 /**
  * The conversation column — the panel's binding of THE web surface (`WebAiSurface`):

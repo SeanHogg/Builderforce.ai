@@ -19,6 +19,7 @@
  */
 
 import { sha256Hex } from '@builderforce/agent-tools/code-shield/sha256';
+import { isUploadVideo } from '@builderforce/asset-limits';
 import { ASSET_MAX_BYTES, ASSET_MAX_VIDEO_BYTES } from '@seanhogg/builderforce-brain-embedded';
 
 export const BLOB_DB_NAME = 'builderforce-canvas-blobs';
@@ -60,7 +61,7 @@ export function admitBlob(
   estimate?: StorageEstimate,
   caps: typeof BLOB_CAPS = BLOB_CAPS,
 ): BlobRefusal | undefined {
-  const video = input.mimeType.startsWith('video/');
+  const video = isUploadVideo(input.mimeType);
   if (video && input.bytes > caps.videoBytes) return 'video-too-large';
   if (!video && input.bytes > caps.fileBytes) return 'file-too-large';
   if (usageBytes + input.bytes > caps.partitionBytes) return 'partition-full';

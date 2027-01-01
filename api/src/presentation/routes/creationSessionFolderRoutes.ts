@@ -13,6 +13,7 @@ import { creationSessionFolders, projects } from '../../infrastructure/database/
 import { scopedToSegment } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
 import type { HonoEnv } from '../../env';
+import { cleanFolderName, ensureCreationSessionFolder } from '../../application/creation/sessionFolders';
 
 /** ONE declaration, validating AND typing — the assertion it replaces was not a
  *  check at all; see requestBody.ts. */
@@ -20,11 +21,6 @@ const FolderBody = z.object({
   name: z.string().optional(),
   projectId: z.number().nullable().optional(),
 });
-
-function cleanFolderName(input: unknown): string | null {
-  const name = typeof input === 'string' ? input.trim().slice(0, 120) : '';
-  return name || null;
-}
 
 export function createCreationSessionFolderRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
@@ -76,15 +72,8 @@ export function createCreationSessionFolderRoutes(db: Db): Hono<HonoEnv> {
         return c.json({ error: 'Invalid project id' }, 400);
       }
     }
-    const [existing] = await db.select().from(creationSessionFolders).where(and(
-      eq(creationSessionFolders.tenantId, tenantId), eq(creationSessionFolders.segmentId, segmentId),
-      sql`lower(${creationSessionFolders.name}) = lower(${name})`,
-    )).limit(1);
-    if (existing) return c.json({ folder: existing });
-    const [created] = await db.insert(creationSessionFolders).values({
-      tenantId, segmentId, name, projectId, createdBy: userId,
-    }).returning();
-    return c.json({ folder: created }, 201);
+    const { folder, created } = await ensureCreationSessionFolder(db, { tenantId, segmentId, userId, name, projectId });
+    return c.json({ folder }, created ? 201 : 200);
   });
 
   router.patch('/:id', async (c) => {

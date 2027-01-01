@@ -1,3 +1,4 @@
+import { stripMimeParameters } from '@builderforce/asset-limits';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * Cloud (Worker/DO) `web` capability — the Worker-safe backing for the shared
@@ -105,7 +106,7 @@ async function fetchUncached(url: string): Promise<WebFetchResult> {
     const landedBlocked = classifyWebEgress(finalUrl);
     if (landedBlocked) return { ok: false, url: finalUrl, error: `redirected to a blocked address: ${landedBlocked}` };
 
-    const contentType = ((res.headers.get('content-type') ?? '').split(';')[0] ?? '').trim();
+    const contentType = stripMimeParameters(res.headers.get('content-type') ?? '');
     if (!isTextualContentType(contentType)) {
       return { ok: false, url: finalUrl, status: res.status, contentType, error: `content type '${contentType}' is not readable as text` };
     }

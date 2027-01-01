@@ -13,6 +13,7 @@
  * an {@link IMAGE_ANNOTATION_SPAN}-wide space relative to the CROPPED output, so they
  * survive a resolution change (preview at 1200px, export at full size).
  */
+import { bareMimeType } from '@builderforce/asset-limits';
 import { slugify } from '@builderforce/creation-canvas-contract';
 import { canvasStrokes, type CanvasStroke } from '@/lib/canvasDrawing';
 
@@ -34,7 +35,7 @@ export type ImageExportFormat = keyof typeof IMAGE_EXPORT_FORMATS;
  * not from the button that was pressed. Null for a type that is not an export format.
  */
 export function imageFormatOfMime(mimeType: string): ImageExportFormat | null {
-  const bare = mimeType.split(';')[0]!.trim().toLowerCase();
+  const bare = bareMimeType(mimeType);
   return (Object.keys(IMAGE_EXPORT_FORMATS) as ImageExportFormat[]).find((format) => IMAGE_EXPORT_FORMATS[format].mimeType === bare) ?? null;
 }
 

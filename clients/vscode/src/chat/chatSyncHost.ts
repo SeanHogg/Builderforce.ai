@@ -32,6 +32,8 @@ import {
   createDeviceStoreCoordinatorLease,
   createHttpSyncTransport,
   destinationKey,
+  isBindRefusal,
+  pushRoundFor,
   PROJECT_MEMORY_FACT_KIND,
   type EntityDestination,
   type LocalFirstTransaction,
@@ -40,6 +42,7 @@ import {
 } from "@builderforce/local-first";
 import { bindChatHistoryForSync } from "@seanhogg/builderforce-brain-embedded";
 import { getTenantJwt } from "../bfApi";
+import { createEditorPushGate } from "../sync/editorPushPermit";
 import { chatAccountDestination, invalidateServerChatSpend } from "../auth/chatAccount";
 import { getBaseUrl } from "../gateway/gateway";
 import { hostLog } from "../host/hostLog";
@@ -93,6 +96,7 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
   /** When the drain last pulled: a continuing drain still pulls every `DRAIN_PULL_EVERY_MS`. */
   let lastPullAt: number | undefined;
   let disposed = false;
+  const pushPermit = createEditorPushGate(() => getTenantJwt(ctx.secrets));
 
   const coordinatorForScope = () => installSyncCoordinator({
     synchronizeGranted: policy.allows("synchronize"), deviceId: local.deviceId, store: local.store, transport, policy, lease,
@@ -108,16 +112,31 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
     // A usage row names its model once: read which models are this workspace's first (cached; a failed read is reported there,
     // and a row it leaves undecided is held).
     await installedTenantModelRows()?.refresh().catch((error: unknown) => hostLog(`[chat sync] tenant models unreadable: ${messageOf(error)}`));
+    // What the signed-in role may push; the pull runs whatever it is.
+    const permit = await pushPermit();
+    const allowed = pushRoundFor(permit.scope, destination);
     // Chats first: a ticket's import waits on the import of the chat it was created in.
-    await bindChatHistoryForSync(local.store, local.deviceId, destination);
-    await bindWorkForSync(local.store, local.deviceId, destination);
+    // A role that may not push them leaves them unbound, on this device.
+    if (permit.scope === "all") {
+      await bindChatHistoryForSync(local.store, local.deviceId, destination);
+      await bindWorkForSync(local.store, local.deviceId, destination);
+    }
     // One synchronize pushes one batch; drain while there is work and budget (`syncDrain.ts`).
-    const drained = await drainSync({
-      round: ({ pull }) => installed.coordinator.synchronize(destination, { pull }),
-      pending: () => local.store.read((tx) => countLivePending(tx, destination)),
-      rateLimit: () => rateLimit,
-      cancelled: () => disposed,
-    }, { pullFirst: !continuing, ...(continuing && lastPullAt !== undefined ? { lastPullAt } : {}) });
+    let drained: Awaited<ReturnType<typeof drainSync>>;
+    try {
+      drained = await drainSync({
+        round: ({ pull }) => installed.coordinator.synchronize(destination, { pull, ...allowed }),
+        pending: () => local.store.read((tx) => countLivePending(tx, destination)),
+        rateLimit: () => rateLimit,
+        cancelled: () => disposed,
+      }, { pullFirst: !continuing, ...(continuing && lastPullAt !== undefined ? { lastPullAt } : {}) });
+    } catch (error) {
+      if (!isBindRefusal(error)) throw error;
+      // The membership grants less than the token says: step down and run again at once, which still pulls.
+      permit.refused();
+      hostLog(`[chat sync] push refused for this role: ${messageOf(error)}`);
+      return { resumeAt: Date.now() };
+    }
     lastPullAt = drained.lastPullAt;
     // Work left (the pass's time ran out, or the shared request bucket is at its reserve):
     // the next pass follows as soon as allowed, not at the 5-minute heartbeat — and continues
@@ -137,7 +156,7 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
       const active = chatAccountDestination();
       if (disposed || !active || destinationKey(active) !== destinationKey(destination)) break;
       try {
-        await installed.coordinator.synchronize(scope);
+        await installed.coordinator.synchronize(scope, pushRoundFor(permit.scope, scope));
       } catch (error) {
         hostLog(`[project memory sync] pass failed: ${messageOf(error)}`);
       }
@@ -170,16 +189,21 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
     const destination = chatAccountDestination();
     if (!destination) return;
     const duringPass = scheduler.running();
-    void local.store.read(async (tx) => {
+    void pushPermit().then(({ scope }) => {
+      // A write this role may not push starts no pass; the heartbeat still pulls.
+      const { push, only } = pushRoundFor(scope, destination);
+      if (push === false) return false;
+      return local.store.read(async (tx) => {
       let pending = false;
       if (!duringPass) {
-        await tx.scanPending((event) => { if (!event.deadLetter) { pending = true; return SCAN_STOP; } }, destination);
+        await tx.scanPending((event) => { if (!event.deadLetter && only?.(event) !== false) { pending = true; return SCAN_STOP; } }, destination);
       }
-      if (!pending) {
+      if (!pending && scope === "all") {
         await tx.scanPending((event) => { if (!event.deadLetter && SYNC_PASS_BIND_TYPES.has(event.entityType)) { pending = true; return SCAN_STOP; } }, { kind: "unbound" });
       }
-      if (!pending) pending = (await pendingProjectMemory(tx, destination)).length > 0;
+      if (!pending && scope === "all") pending = (await pendingProjectMemory(tx, destination)).length > 0;
       return pending;
+      });
     })
       .then((pending) => {
         if (!pending) return;
@@ -187,7 +211,7 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
         if (scheduler.running()) void scheduler.run();
         else schedule();
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => hostLog(`[chat sync] pending check failed: ${messageOf(error)}`));
   };
 
   const offStore = local.store.subscribe(onStoreChange);

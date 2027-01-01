@@ -21,6 +21,7 @@
  * OpenAI-shaped `{ data: [{ url | b64_json }] }` regardless of who served it.
  */
 
+import { stripMimeParameters } from '@builderforce/asset-limits';
 import { bytesToBase64 } from '../../../domain/shared/bytes';
 import type { ModelTier } from '@builderforce/model-catalog';
 import type { MediaModelEntry, MediaVendorModuleBase } from '../mediaVendorRegistry';
@@ -211,7 +212,7 @@ export type ImageBody =
 export async function readImageBody(resp: Response): Promise<ImageBody> {
   const contentType = (resp.headers.get('Content-Type') ?? '').toLowerCase();
   if (contentType.startsWith('image/')) {
-    return { kind: 'bytes', base64: bytesToBase64(await resp.arrayBuffer()), mimeType: contentType.split(';')[0]!.trim() };
+    return { kind: 'bytes', base64: bytesToBase64(await resp.arrayBuffer()), mimeType: stripMimeParameters(contentType) };
   }
   return { kind: 'json', raw: await resp.json() };
 }

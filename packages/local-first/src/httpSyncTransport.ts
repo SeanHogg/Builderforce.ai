@@ -99,6 +99,11 @@ export class HttpSyncTransportError extends Error {
   }
 }
 
+/** The server's answer to a push the caller's role may not make (`mayBindSyncDestination`). */
+export function isBindRefusal(error: unknown): boolean {
+  return error instanceof HttpSyncTransportError && error.status === 403 && error.detail === 'destination_bind_forbidden';
+}
+
 /** The `{ error }` code of a refused request, when the body carries one. */
 async function refusalCode(response: HttpSyncResponse): Promise<string | undefined> {
   let body: unknown;

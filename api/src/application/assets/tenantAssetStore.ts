@@ -1,4 +1,4 @@
-import { assetMaxBytes, bareMimeType, modelMimeType } from '@builderforce/asset-limits';
+import { UPLOAD_VIDEO_TYPES, assetMaxBytes, bareMimeType, modelMimeType } from '@builderforce/asset-limits';
 import { isKeyOwnedByTenant } from '../../domain/shared/r2Keys';
 import { signPublishUpload, signUpload } from '../../infrastructure/auth/uploadSign';
 
@@ -53,7 +53,7 @@ export const ALLOWED_ASSET_TYPES: readonly string[] = [
   'application/pdf',
   'text/plain', 'text/markdown', 'text/csv',
   'application/json',
-  'video/webm', 'video/mp4',
+  ...UPLOAD_VIDEO_TYPES,
   // .m4a podcast audio: browsers send audio/mp4 or audio/x-m4a.
   'audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/x-m4a',
   // A podcast's Podcast 2.0 chapters file (served to podcast apps via a publish signature).

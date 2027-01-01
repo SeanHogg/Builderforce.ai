@@ -4,6 +4,7 @@ import {
   createLocalWorkRepository,
   createSyncCoordinator,
   destinationKey,
+  isBindRefusal,
   journalWrite,
   newLocalRecord,
   parseSyncId,
@@ -13,6 +14,8 @@ import {
   type SyncLease,
   type TicketValue,
 } from '@builderforce/local-first';
+import { tryDecodeJwtPayload } from '@builderforce/hs256-jwt';
+import { createDevicePushGate } from '@builderforce/tenant-role';
 import { createAuthenticatedFetch, type ApiFetch } from '../api/apiClient';
 import type { Session } from '../auth/session';
 import type { LocalChat, LocalTask, RovrRecords } from '../store/records';
@@ -60,6 +63,9 @@ async function stageChat(store: LocalFirstStore, chat: LocalChat, destination: E
 
 /** Replay new work through the shared protocol inside the existing per-chat outbox lane. */
 export function createWorkSync(deps: WorkSyncDependencies) {
+  const pushGate = createDevicePushGate();
+  /** Rovr's work is chats and tickets, which only a role that may push everything sends. Read from the session token: no request of its own. */
+  const permitFor = (token: string | null) => pushGate({ token, role: token ? tryDecodeJwtPayload<{ role?: string }>(token)?.role : undefined });
   return async (task: LocalTask, projectId: number, expectedScope: string | undefined): Promise<void> => {
     const { records, store, session, baseUrl } = deps;
     const chat = await records.getChat(task.chatId);
@@ -82,6 +88,11 @@ export function createWorkSync(deps: WorkSyncDependencies) {
       throw new Error('parked: task belongs to another account');
     }
     await checkIdentity();
+    // A role that may not push keeps the task queued on this device (not failed): the next worker boot asks again.
+    // A denied `synchronize` asks the platform nothing, the token included.
+    const token = deps.policy.allows('synchronize') ? await session.jwt() : null;
+    const permit = permitFor(token);
+    if (permit.scope !== 'all') return;
     const destination: EntityDestination = { kind: 'bound', platformInstance: baseUrl, tenantId: String(tenantId), accountId };
     const deviceId = await deps.deviceId();
     await stageChat(store, chat, destination, deviceId);
@@ -111,8 +122,16 @@ export function createWorkSync(deps: WorkSyncDependencies) {
       baseUrl,
       fetch: (url, init) => send(url.slice(baseUrl.length), { ...init, asScope: scope }),
     });
-    await createSyncCoordinator({ store, transport, policy: deps.policy, deviceId, lease: deps.lease })
-      .synchronize(destination, { pull: false });
+    try {
+      await createSyncCoordinator({ store, transport, policy: deps.policy, deviceId, lease: deps.lease })
+        .synchronize(destination, { pull: false });
+    } catch (error) {
+      if (!isBindRefusal(error)) throw error;
+      // The membership grants less than the token says: stop asking for as long as this token is the session's.
+      permit.refused();
+      deps.onError?.(error, 'sync.pushRefused');
+      return;
+    }
 
     const ids = await store.read(async (tx) => {
       const chatMapping = await tx.mapping('chat', chat.syncKey, destination);

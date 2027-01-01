@@ -73,8 +73,8 @@ function remoteRecordOf(snapshot: ServerBoardSnapshot, local: LocalRecord, at: s
       ? { ...base, payload: edgePayloadOf(snapshot.id, { ...connection, metadata: connection.metadata ?? {} }) }
       : { ...base, occurredAt: at, updatedAt: at, payload: local.payload, deletedAt: at };
   }
-  // A board's server value is what a header edit can change: its title AND mode (a mode another writer changed is theirs).
-  return { ...base, payload: { title: snapshot.title, ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}) } };
+  // A board's server value is what a header edit can change: its title, mode and folder (one another writer changed is theirs).
+  return { ...base, payload: { title: snapshot.title, ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}), ...(snapshot.folder !== undefined ? { folder: snapshot.folder } : {}) } };
 }
 
 /** What this device wants the server to hold for a record (a board: its synced fields only). */
@@ -219,6 +219,35 @@ export async function recordTabConflict(
   });
 }
 
+export const REFUSED_REASON = 'write_refused';
+
+/**
+ * A write the server REFUSED is about to be replaced by the server's value: offer it to the person first. Returns true
+ * when the row must keep its own value until they choose; false when the server already holds that value.
+ */
+export async function offerRefusedWrite(tx: LocalFirstTransaction, remote: ServerBoardSnapshot, local: LocalRecord, at: string): Promise<boolean> {
+  const theirs = remoteRecordOf(remote, local, at);
+  if (!theirs.deletedAt && sameServerValue(local.entityType, localValueOf(local), theirs.payload)) return false;
+  const id = conflictIdOf({ entityType: local.entityType, clientEntityId: local.id });
+  const open = (await tx.conflicts()).find((conflict) => conflict.id === id && !conflict.resolvedAt);
+  await tx.putConflict({
+    id,
+    clientEntityId: local.id,
+    entityType: local.entityType,
+    local,
+    remote: theirs,
+    reason: theirs.deletedAt ? 'edit_vs_remote_delete' : REFUSED_REASON,
+    createdAt: open?.createdAt ?? at,
+  });
+  return true;
+}
+
+/** Close the offers whose refused write has since left the journal (a later write of the row was accepted). */
+export async function closeSupersededRefusals(tx: LocalFirstTransaction, stillRefused: (local: LocalRecord) => boolean, at: string): Promise<void> {
+  const stale = (await tx.conflicts()).filter((conflict) => !conflict.resolvedAt && conflict.reason === REFUSED_REASON && !stillRefused(conflict.local));
+  for (const conflict of stale) await tx.putConflict({ ...conflict, resolvedAt: at });
+}
+
 /** The unresolved conflicts of a board, oldest first — what the notice and its side panel list. */
 export async function listBoardConflicts(store: LocalFirstStore, boardId: string): Promise<SyncConflict[]> {
   const all = await store.read((tx) => tx.conflicts());
@@ -263,10 +292,11 @@ export async function resolveBoardConflict(plain: ConflictResolveContext, confli
       return;
     }
     await tx.acknowledge((await heldEventsOf(tx, local)).map((event) => event.eventId));
+    // Every choice answers for a write the server refused too: it says nothing about the row any more.
+    await settleRefusedWrites(tx, current);
     const remoteDeleted = Boolean(remote.deletedAt);
 
     if (choice === 'theirs') {
-      await settleRefusedWrites(tx, current);
       // A board takes the server's fields only: its device-only header fields (viewport, role, …) are this device's own.
       const payload = current.entityType === CANVAS_BOARD && !remoteDeleted
         ? withServerBoardFields(current.payload as BoardPayload, remote.payload)
@@ -277,7 +307,6 @@ export async function resolveBoardConflict(plain: ConflictResolveContext, confli
       await rebaseOntoServer(tx, current, remote.version, stamp);
     } else {
       // restore-copy (and `mine` against a delete, which can only mean this): the edit lives on under a new id.
-      await settleRefusedWrites(tx, current);
       const copyId = (ctx.newId ?? (() => crypto.randomUUID()))();
       const boardId = (current.payload as { boardId: string }).boardId;
       await tx.put({ ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp, deletedAt: stamp, provenance: serverProvenance() }, current.version);

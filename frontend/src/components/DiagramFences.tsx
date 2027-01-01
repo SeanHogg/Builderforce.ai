@@ -1,4 +1,5 @@
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 import type { FenceRenderers } from '@seanhogg/builderforce-brain-ui/diagrams';
 import { MermaidDiagram } from './MermaidDiagram';
 import { useDiagramLabels } from './useDiagramLabels';
@@ -14,14 +15,14 @@ function DiagramLoading() {
   return <div style={{ margin: '12px 0', color: 'var(--text-muted)', fontSize: 'var(--font-size-small)' }}>{labels.rendering}</div>;
 }
 
-const ChartBlockLazy = dynamic(
+const ChartBlockLazy = requiredSurface(() => dynamic(
   () => import('@seanhogg/builderforce-brain-ui/diagrams').then((module) => module.ChartBlock),
   { ssr: false, loading: DiagramLoading },
-);
-const Chart3DBlockLazy = dynamic(
+));
+const Chart3DBlockLazy = requiredSurface(() => dynamic(
   () => import('@seanhogg/builderforce-brain-ui/diagrams').then((module) => module.Chart3DBlock),
   { ssr: false, loading: DiagramLoading },
-);
+));
 
 export function ChartDiagram({ code }: { code: string }) {
   const labels = useDiagramLabels();

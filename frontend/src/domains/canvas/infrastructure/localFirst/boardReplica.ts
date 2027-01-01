@@ -49,6 +49,7 @@ import {
 } from './boardRecords';
 import type { RecordAuthor } from './boardAuthors';
 import { childRecordsOf } from './boardChildren';
+import { closeSupersededRefusals, offerRefusedWrite } from './boardConflicts';
 import { liveHeaderOf } from './boardHeader';
 import { heldBackRowsOf } from './heldBackRows';
 import { serverProvenance } from './boardWriter';
@@ -115,7 +116,7 @@ const boardEntriesOf = (headers: readonly LocalRecord<BoardPayload>[]): BoardLis
     .map((row) => ({
       boardId: row.id,
       title: row.payload.title,
-      folder: row.payload.serverFolder ?? row.payload.folder,
+      folder: row.payload.serverFolder ?? row.payload.folder ?? undefined,
       updatedAt: row.updatedAt,
       destination: row.destination,
     }))
@@ -204,9 +205,14 @@ export async function ingestFromServer(
     const result: IngestResult = { written: 0, skippedPending: 0, removed: 0 };
     /** The rows with an unsynced local edit: held back for their media, or with an event waiting to be sent. */
     const unsynced = new Set<string>((await heldBackRowsOf(tx, boardId)).map((row) => key(row.entityType, row.id)));
+    /** The rows with a write the server refused: the person is offered it before the server's value takes its place. */
+    const refused = new Set<string>();
+    const here = destinationKey(destination);
     await tx.scanPending((event) => {
       if (!event.deadLetter) unsynced.add(key(event.entityType, event.clientEntityId));
+      else if (destinationKey(event.destination) === here) refused.add(key(event.entityType, event.clientEntityId));
     });
+    await closeSupersededRefusals(tx, (row) => destinationKey(row.destination) !== here || refused.has(key(row.entityType, row.id)), stamp);
     const versionOf = (id: string): number => snapshot.versions?.[id] ?? snapshot.revision;
 
     /** One server row → one record, unless the device has an unsynced edit of it or deleted it. */
@@ -227,6 +233,11 @@ export async function ingestFromServer(
       // receipt, and an EQUAL version with a different payload and no pending event is a diverged row that
       // must be ingested (an equal payload returns just below).
       if (existing && snapshot.versions?.[id] !== undefined && known > version) return;
+      // A refused message of the timeline has no card to choose on: only the board and what is on it are offered.
+      if (existing && entityType !== CANVAS_TIMELINE && refused.has(key(entityType, id)) && (await offerRefusedWrite(tx, snapshot, existing, stamp))) {
+        result.skippedPending += 1;
+        return;
+      }
       await tx.putMapping({ destination, entityType, clientEntityId: id, serverId: id, serverVersion: Math.max(version, known) });
       // The row is about to hold the server's value (or already does): a change of it the server refused is over.
       await settleRefusedWrites(tx, { entityType, id, destination });
@@ -257,6 +268,9 @@ export async function ingestFromServer(
       ...(local ?? {}),
       title: snapshot.title,
       ...(snapshot.folder !== undefined ? { serverFolder: snapshot.folder } : {}),
+      // Mirrored, so a later save sends the server's folder back and not an older one. An unfiled answer does not
+      // clear a folder the server never held.
+      ...(snapshot.folder || (snapshot.folder === null && local?.serverFolder) ? { folder: snapshot.folder } : {}),
       ...(snapshot.branchParentId !== undefined ? { branchParentId: snapshot.branchParentId } : {}),
       ...(snapshot.role !== undefined ? { role: snapshot.role } : {}),
       ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}),
@@ -291,6 +305,7 @@ export async function ingestFromServer(
         // A row the server only accepted AFTER this snapshot was read is missing from it because the
         // snapshot is older, not because the server deleted it.
         if (options.mappedBefore && !options.mappedBefore.has(key(row.entityType, row.id))) continue;
+        if (refused.has(key(row.entityType, row.id)) && (await offerRefusedWrite(tx, snapshot, row, stamp))) continue;
         await tx.put<ObjectPayload | EdgePayload>({ ...row, version: row.version + 1, baseVersion: row.version, updatedAt: stamp, deletedAt: stamp, provenance: serverProvenance() }, row.version);
         await settleRefusedWrites(tx, row);
         result.removed += 1;

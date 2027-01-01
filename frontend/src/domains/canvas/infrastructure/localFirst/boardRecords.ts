@@ -45,7 +45,8 @@ export interface BoardViewport { x: number; y: number; zoom: number }
  */
 export interface BoardPayload {
   title: string;
-  folder?: string;
+  /** The folder's NAME, the one form both sides hold; null once taken out of its folder. */
+  folder?: string | null;
   serverFolder?: string | null;
   mode?: ChatMode;
   initialPrompt?: string;

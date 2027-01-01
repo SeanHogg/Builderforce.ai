@@ -13,6 +13,7 @@
  * platform `GOOGLE_API_KEY`, which is billed, so Omni sits only in the PREMIUM tier of the paid-plan pool.
  */
 
+import { stripMimeParameters } from '@builderforce/asset-limits';
 import {
   DEFAULT_VIDEO_VENDOR_CALL_TIMEOUT_MS,
   VendorFatalError,
@@ -53,7 +54,7 @@ async function inlineImage(params: VideoStartParams): Promise<OmniImage | null> 
   if (!params.imageUrl) return null;
   const resp = await fetchWithVendorTimeout('googleai', params.model, params.imageUrl, { method: 'GET' }, 30_000);
   if (!resp.ok) throw new VendorRetryableError('googleai', params.model, 502, `first-frame image fetch failed (${resp.status})`);
-  const mimeType = (resp.headers.get('Content-Type') ?? 'image/png').split(';')[0]!.trim();
+  const mimeType = stripMimeParameters(resp.headers.get('Content-Type') ?? 'image/png');
   return { data: bytesToBase64(await resp.arrayBuffer()), mimeType };
 }
 

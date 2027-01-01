@@ -38,6 +38,7 @@
  * carries a reason the caller relays verbatim, because the whole point of this module
  * is that the user hears the TRUE reason instead of an invented one.
  */
+import { stripMimeParameters } from '@builderforce/asset-limits';
 import {
   CANVAS_VIEWPORTS,
   CANVAS_VIEWPORT_CAPTURE_HEIGHTS,
@@ -311,7 +312,7 @@ export async function captureWebScreenshot(
 
   if (!response.ok) throw screenshotProviderError(response.status, await readProviderError(response));
 
-  const mimeType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim() || 'image/jpeg';
+  const mimeType = stripMimeParameters(response.headers.get('content-type') ?? '') || 'image/jpeg';
   // A 200 that is not an image is the renderer reporting a failure in a JSON envelope —
   // including, on some Cloudflare paths, an authorization refusal. Same classifier, so a
   // scope problem reads identically whichever status it arrives under.

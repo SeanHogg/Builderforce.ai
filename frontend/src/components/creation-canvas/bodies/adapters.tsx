@@ -1,4 +1,5 @@
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 import { canvasViewport } from '@builderforce/creation-canvas-contract';
 import { WebsiteFrame } from '../WebsiteCanvas';
 import { CanvasWebPage } from '../CanvasWebPage';
@@ -127,7 +128,7 @@ export function JobPostingBody({ data }: CreationBodyProps) {
 
 /** The tool runner is a whole product surface of its own; a board only pays for it
  *  once a diagnostic that carries a `toolId` is actually drawn. */
-const CanvasToolBody = dynamic(() => import('./CanvasToolBody').then((module) => module.CanvasToolBody), { ssr: false });
+const CanvasToolBody = requiredSurface(() => dynamic(() => import('./CanvasToolBody').then((module) => module.CanvasToolBody), { ssr: false }));
 
 /** A diagnostic is either a runnable tool or a recorded set of findings. */
 export function DiagnosticsObjectBody(props: CreationBodyProps) {

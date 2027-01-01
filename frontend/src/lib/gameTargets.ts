@@ -10,6 +10,7 @@
  * device gets, and how a game is read back off a canvas object.
  */
 
+import { stripMimeParameters } from '@builderforce/asset-limits';
 import { robloxScriptsFrom, robloxWorldReading, type RobloxScriptSource, type RobloxWorldReading } from '@builderforce/creation-canvas-contract';
 import { apiRequest } from './apiClient';
 import type { CanvasObjectData as CreationNodeData } from '@/domains/canvas/domain/canvasObject';
@@ -131,7 +132,7 @@ function decodeArtifact(value: unknown, accepts: (mime: string) => boolean): str
   const match = /^data:([^,]*),/.exec(url);
   if (!match) return '';
   const parameters = match[1]!.split(';');
-  if (!accepts(parameters[0] ?? '')) return '';
+  if (!accepts(stripMimeParameters(match[1]!))) return '';
   const payload = url.slice(match[0].length);
   try {
     return parameters.includes('base64')

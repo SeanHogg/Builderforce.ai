@@ -11,11 +11,11 @@
  *   limit with its plan code, a HOLD — an upgrade lets the same event through. An id that
  *   is already a board the caller may edit is adopted, not duplicated; one they only view is
  *   refused, and one that is not theirs is refused without saying whose it is.
- * - update (`title`, `mode`): editor or above. delete: owner only, a soft delete exactly
+ * - update (`title`, `mode`, `folder` by name, found or created): editor or above. delete: owner only, a soft delete exactly
  *   like `DELETE /:id` (status `deleted`, recoverable).
  *
- * Accepted in the payload and NOT persisted here: `folder`, `initialPrompt`,
- * `branchParentId` (folders, the opening prompt and branch lineage have their own routes
+ * Accepted in the payload and NOT persisted here: `initialPrompt`,
+ * `branchParentId` (the opening prompt and branch lineage have their own routes
  * and are not part of the journal contract) and `viewport` beyond the new board's initial
  * camera — a viewport is the device's own and is never merged.
  */
@@ -28,6 +28,7 @@ import { appliedExisting, appliedNew, rejected, sameCanonical } from '../../sync
 import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
 import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedImportOutcome } from '../../sync/syncPorts';
 import { newCreationSessionStatements } from '../creationGraphWriter';
+import { cleanFolderName, ensureCreationSessionFolder } from '../sessionFolders';
 import { grantReadFor, resolveSessionAccess, type SessionRole } from '../sessionAccess';
 import { assertTenantStorageAvailable } from '../../storage/tenantStorageCap';
 import { removeAllSessionAgents } from '../../canvas/agents/sessionAgentAssignments';
@@ -44,6 +45,8 @@ interface BoardFields {
   title: string;
   mode: ChatMode;
   viewport: { x: number; y: number; zoom: number };
+  /** The folder's NAME; null takes the board out of its folder, absent leaves it where it is. */
+  folder?: string | null;
 }
 
 const DEFAULT_VIEWPORT = { x: 0, y: 0, zoom: 1 };
@@ -64,12 +67,22 @@ function readBoard(payload: unknown): Parsed<BoardFields> {
   if (!title) return { ok: false, detail: 'canvas_board_title_invalid' };
   const mode = raw.mode === undefined ? 'chat' : normalizeChatMode(raw.mode);
   if (!mode) return { ok: false, detail: 'payload_invalid' };
-  return { ok: true, value: { title, mode, viewport: readViewport(raw.viewport) } };
+  const folder = raw.folder === undefined ? {} : { folder: cleanFolderName(raw.folder) };
+  return { ok: true, value: { title, mode, viewport: readViewport(raw.viewport), ...folder } };
 }
 
 /** What the mapping's hash is taken over: the fields this importer persists, nothing device-local. */
-function canonical(fields: Pick<BoardFields, 'title' | 'mode'>): { title: string; mode: string } {
-  return { title: fields.title, mode: fields.mode };
+function canonical(fields: Pick<BoardFields, 'title' | 'mode' | 'folder'>): { title: string; mode: string; folder?: string | null } {
+  return { title: fields.title, mode: fields.mode, ...(fields.folder === undefined ? {} : { folder: fields.folder }) };
+}
+
+/** The `folderId` column a folder name stands for; nothing when the payload names none, or the caller has no segment. */
+async function folderColumn(db: Db, ctx: SyncImportContext, tenantId: number, segmentId: string | null | undefined, name: string | null | undefined): Promise<{ folderId?: string | null }> {
+  if (name === undefined) return {};
+  if (name === null) return { folderId: null };
+  if (!segmentId) return {};
+  const { folder } = await ensureCreationSessionFolder(db, { tenantId, segmentId, userId: ctx.auth.userId, name });
+  return { folderId: folder.id };
 }
 
 /** A board record is its own board: the mapped id IS the board, and the payload names none. */
@@ -100,6 +113,7 @@ async function createBoard(
   if (!quota.allowed) return rejected(creationSessionQuotaError(quota).code);
   try {
     await inSavepoint(tx, async (savepoint) => {
+      const filed = await folderColumn(savepoint as unknown as Db, ctx, tenantId, segmentId, fields.folder);
       const writes = newCreationSessionStatements(savepoint as unknown as Db, {
         sessionId: id,
         tenantId,
@@ -112,7 +126,7 @@ async function createBoard(
         idempotencyKey: `sync:${event.eventId}`,
         viewport: fields.viewport,
         memberViewport: fields.viewport,
-        columns: { mode: fields.mode },
+        columns: { mode: fields.mode, ...filed },
       });
       for (const write of writes) await (write.statement as PromiseLike<unknown>);
       // The storage cap `POST /creation-sessions` meets. Last, inside the savepoint, as in `applyBoardEdit`: a refusal rolls the board back.
@@ -156,6 +170,7 @@ async function updateBoard(
   const stored = canonical(parsed.value);
   if (sameCanonical(current, stored)) return appliedExisting(current, stored);
   if (session.status === 'deleted') return rejected('canvas_board_deleted');
+  const filed = await folderColumn(tx as unknown as Db, ctx, session.tenantId, session.segmentId, parsed.value.folder);
   return commitBoardEntityEdit(
     tx,
     ctx,
@@ -163,8 +178,8 @@ async function updateBoard(
     { id, tenantId: session.tenantId },
     {
       eventType: 'session.updated',
-      eventPayload: { fields: ['title', 'mode'] },
-      sessionSet: { title: parsed.value.title, mode: parsed.value.mode },
+      eventPayload: { fields: ['title', 'mode', ...('folderId' in filed ? ['folder'] : [])] },
+      sessionSet: { title: parsed.value.title, mode: parsed.value.mode, ...filed },
       content: () => [],
     },
     { serverId: id, stored, mapping: current },

@@ -447,9 +447,9 @@
      --bg-elevated      #ffffff → #FFFFFF   (cards)
      --text-primary     #1c1917 → #0F172A   (headings)
      --text-secondary   #4f463d → #475569   (body)
-     --text-muted       #736961 → #64748B   (secondary/muted)
-     --coral-bright     #1d4ed8 → #2D60FF   (primary CTA)
-     --coral-mid/dark           → #1E4ED8 / #1E3A8A (pressed)
+     --text-muted       #736961 → #56657A   (secondary/muted; 4.5:1 on soft accent fills)
+     --coral-bright     #1d4ed8 → #1D4ED8   (primary CTA and accent text; 4.5:1 on soft accent fills)
+     --coral-mid/dark           → #1E40AF / #1E3A8A (pressed)
      --cyan-* (secondary) sky   → #6366F1 / #4F46E5 (indigo CTA)
      --indigo-bright    #4338ca → #6366F1
      borders/shadows    warm brown-grey → cool slate (15,23,42)
@@ -465,8 +465,8 @@ html[data-theme='light'] {
   --bg-elevated: #FFFFFF;
 
   /* Primary accent slot: vivid BurnRate blue */
-  --coral-bright: #2D60FF;
-  --coral-mid: #1E4ED8;
+  --coral-bright: #1D4ED8;
+  --coral-mid: #1E40AF;
   --coral-dark: #1E3A8A;
 
   /* Secondary signal slot: indigo CTA */
@@ -477,7 +477,7 @@ html[data-theme='light'] {
   /* Navy headings; slate body — never pure black */
   --text-primary: #0F172A;
   --text-secondary: #475569;
-  --text-muted: #64748B;
+  --text-muted: #56657A;
 
   /* Soft cool slate rules */
   --border-subtle: rgba(15, 23, 42, 0.10);

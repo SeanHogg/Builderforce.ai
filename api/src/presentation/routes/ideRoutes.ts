@@ -3,6 +3,7 @@
  * `ideAgentRoutes.ts`, mounted here at the same `/agents*` paths.
  * Projects are the unified API projects (projects table). Project files in R2 under ide/projects/{projectId}/.
  */
+import { bareMimeType } from '@builderforce/asset-limits';
 import { statusResponse } from '../middleware/errorResponse';
 import { Hono } from 'hono';
 import { and, desc, eq } from 'drizzle-orm';
@@ -331,7 +332,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     // The store enforces the path + structural-content contracts, so no caller
     // (editor, agent, script) can persist a traversal path or another file's
     // content (JSON into .js, source into .html) — 400/422 with the reason.
-    const contentType = c.req.header('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? 'text/plain';
+    const contentType = bareMimeType(c.req.header('content-type') ?? 'text/plain');
     const binary = /^(?:video|audio|image|font)\//.test(contentType) || contentType === 'application/octet-stream';
     const result = binary
       ? await writeWorkspaceBinary(bucket, projectId, path, new Uint8Array(await c.req.arrayBuffer()), contentType)

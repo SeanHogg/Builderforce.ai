@@ -29,7 +29,8 @@ import {
   countPending,
   createHttpSyncTransport,
   createSyncCoordinator,
-  isCanvasOnlyPush,
+  isBindRefusal,
+  pushRoundFor,
   parseRetryAfter,
   type EntityDestination,
   type HttpSyncFetch,
@@ -139,10 +140,6 @@ function classify(error: unknown): FailureKind {
   return 'unexpected';
 }
 
-/** The server's answer to a push the caller's role may not make (`mayBindSyncDestination`). */
-const isBindRefusal = (error: unknown): boolean =>
-  error instanceof HttpSyncTransportError && error.status === 403 && error.detail === 'destination_bind_forbidden';
-
 function guardedFetch(): HttpSyncFetch {
   return (url, init) =>
     webPlatformFetch(
@@ -249,7 +246,7 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
     if (destination.kind !== 'bound') return publish({ state: 'unbound' });
     const { scope, refused } = devicePushPermit();
     if (scope === 'none') return publishKeptBack(destination);
-    const only = scope === 'boards' ? (event: Readonly<JournalEvent>) => isCanvasOnlyPush(destination, [event]) : undefined;
+    const { only } = pushRoundFor(scope, destination);
     const owed = only ? { pending: await countOwed(destination, only) } : undefined;
     if (owed?.pending === 0) return publishKeptBack(destination);
     if (!isOnline()) return publish({ state: 'offline', ...(owed ?? { pending: await countOwed(destination) }) });

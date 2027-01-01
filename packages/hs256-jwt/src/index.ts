@@ -63,7 +63,7 @@ export async function verifyHs256<T extends { exp: number; nbf?: number }>(
   const parts = token.split('.');
   if (parts.length !== 3) return { ok: false, reason: 'malformed' };
   const [header, body, sig] = parts as [string, string, string];
-  let sigBytes: Uint8Array;
+  let sigBytes: Uint8Array<ArrayBuffer>;
   try {
     sigBytes = base64UrlToBytes(sig);
   } catch {

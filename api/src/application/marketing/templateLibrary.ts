@@ -23,6 +23,7 @@
  *     people the literal text `{{company}}`.
  */
 
+import { bareMimeType } from '@builderforce/asset-limits';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -476,7 +477,7 @@ export const isAssetKind = (value: unknown): value is AssetKind =>
 /** The media class a MIME type belongs to, or null when this store will not
  *  hold it at all. The one place a content type is judged. */
 export function assetMediaClass(mimeType: string): 'image' | 'video' | null {
-  const type = mimeType.split(';')[0]!.trim().toLowerCase();
+  const type = bareMimeType(mimeType);
   for (const [name, media] of Object.entries(ASSET_MEDIA)) {
     if ((media.types as readonly string[]).includes(type)) return name as 'image' | 'video';
   }
@@ -533,7 +534,7 @@ export async function createAsset(
   if (!env.UPLOADS) {
     return { ok: false, status: 503, error: 'Asset storage is not configured on this deployment.' };
   }
-  const mimeType = input.mimeType.split(';')[0]!.trim().toLowerCase();
+  const mimeType = bareMimeType(input.mimeType);
   const media = assetMediaClass(mimeType);
   if (!media) return { ok: false, status: 400, error: `Upload ${ACCEPTED_MEDIA}.` };
   // A logo is a role an IMAGE plays: it is rendered inline by `{{logo}}` in an
@@ -749,7 +750,7 @@ export async function readMediaSource(source: string): Promise<MediaSourceResult
   }
   if (!res.ok) return { ok: false, status: 502, error: `That file could not be downloaded (${res.status}).` };
 
-  const mimeType = (res.headers.get('content-type') ?? 'image/png').split(';')[0]!.trim().toLowerCase();
+  const mimeType = bareMimeType(res.headers.get('content-type') ?? 'image/png');
   const media = assetMediaClass(mimeType);
   if (!media) return rejectType(mimeType);
   // Read from the header first, where the server was honest about it, so an

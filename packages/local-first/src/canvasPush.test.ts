@@ -5,6 +5,7 @@ import {
   countPending,
   createMemoryLocalFirstStore,
   isCanvasOnlyPush,
+  pushRoundFor,
   type EntityDestination,
   type JournalEvent,
   type LocalEntityType,
@@ -94,5 +95,16 @@ describe('a round that sends only some events', () => {
       await tx.deadLetter(ticket.eventId, 'payload_invalid', AT);
     });
     expect(await store.read((tx) => countPending(tx, BOUND, only))).toBe(3);
+  });
+});
+
+describe('pushRoundFor', () => {
+  it('sends everything, boards only, or nothing', () => {
+    const destination = { kind: 'bound', tenantId: '7' } as const;
+    expect(pushRoundFor('all', destination)).toEqual({});
+    expect(pushRoundFor('none', destination)).toEqual({ push: false });
+    const { only } = pushRoundFor('boards', destination);
+    expect(only?.({ entityType: CANVAS_ENTITY_TYPES[0] } as never)).toBe(true);
+    expect(only?.({ entityType: 'chat' } as never)).toBe(false);
   });
 });

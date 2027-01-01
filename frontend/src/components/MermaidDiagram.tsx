@@ -1,4 +1,5 @@
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 import { useDiagramLabels } from './useDiagramLabels';
 
 /**
@@ -41,10 +42,10 @@ function MermaidLoading() {
   );
 }
 
-const MermaidBlockLazy = dynamic(
+const MermaidBlockLazy = requiredSurface(() => dynamic(
   () => import('@seanhogg/builderforce-brain-ui/diagrams').then((module) => module.MermaidBlock),
   { ssr: false, loading: MermaidLoading },
-);
+));
 
 export function MermaidDiagram({ code }: { code: string }) {
   const labels = useDiagramLabels();

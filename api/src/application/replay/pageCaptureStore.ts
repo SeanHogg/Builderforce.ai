@@ -9,6 +9,7 @@
  *       replay/pages/t<tenant>/<site>/after/<prescriptionId>-<device>.jpg
  */
 
+import { bareMimeType } from '@builderforce/asset-limits';
 import { bytesToBase64 } from '../../domain/shared/bytes';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
@@ -75,7 +76,7 @@ export async function putObject(
   key: string,
   input: { contentType: string | undefined; body: ArrayBuffer; expected: string; maxBytes: number },
 ): Promise<void> {
-  const type = (input.contentType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+  const type = bareMimeType(input.contentType ?? '');
   if (type !== input.expected) throw new ValidationError(`The upload must be ${input.expected}`);
   if (input.body.byteLength === 0) throw new ValidationError('The upload is empty');
   if (input.body.byteLength > input.maxBytes) throw new ValidationError(`The upload exceeds ${input.maxBytes} bytes`);

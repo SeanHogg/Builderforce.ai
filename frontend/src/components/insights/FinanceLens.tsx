@@ -11,13 +11,14 @@ import { TrendChart } from '@/components/charts/TrendChart';
 import { BarChart } from '@/components/charts/BarChart';
 import { KpiGrid } from './LensShell';
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 
 // Lazy: FinanceDashboardView -> WidgetCard -> useComponentDrill -> FinancePanelProvider
 // -> financePanels -> FinanceLens is an import cycle, so it must not load eagerly.
-const FinanceDashboardView = dynamic(
+const FinanceDashboardView = requiredSurface(() => dynamic(
   () => import('@/components/finance/FinanceDashboardView').then((m) => m.FinanceDashboardView),
   { ssr: false },
-);
+));
 import { useInsightFormat } from './format';
 import { useFormat } from "@/i18n/useFormat";
 import { statusColor, type StatusToneMap } from '@/lib/statusTone';

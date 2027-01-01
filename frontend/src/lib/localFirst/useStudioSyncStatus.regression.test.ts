@@ -5,6 +5,7 @@ import { UNBOUND_DESTINATION, createPlatformPolicy, createSyncCoordinator, type 
 import { indexedDB } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBoard } from '@/domains/canvas/infrastructure/localFirst/boardCommit';
+import { listBoardConflicts, resolveBoardConflict } from '@/domains/canvas/infrastructure/localFirst/boardConflicts';
 import { CANVAS_OBJECT, boardCreateKey, eventKey, persistedObjectOf, type ObjectPayload } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
 import { ingestFromServer } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
 import { countBoardOwed, isBoardChangeRefused } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
@@ -202,13 +203,17 @@ describe('a change of the board the server refused for good', () => {
     expect(await isBoardChangeRefused(store, boardId, ACCOUNT)).toBe(true);
   });
 
-  it('says nothing once the server\'s own value of the card is read in', async () => {
+  it('says nothing once the person takes the server value of the card', async () => {
     const { boardId, cardId } = await boardWithRefusedEdit();
     const card = (await store.read((tx) => tx.get<ObjectPayload>(CANVAS_OBJECT, cardId)))!.payload;
     await ingestFromServer(store, {
       id: boardId, title: 'Board', revision: 5, versions: { [boardId]: 1, [cardId]: 2 }, timeline: [],
       graph: { objects: [persistedObjectOf(cardId, { ...card, content: { ...card.content, title: 'Theirs' } })], connections: [] },
     }, ACCOUNT);
+    // The refused edit is offered first; it is kept (and still reads as unsaved) until the person chooses.
+    expect(await isBoardChangeRefused(store, boardId, ACCOUNT)).toBe(true);
+    const [offer] = await listBoardConflicts(store, boardId);
+    await resolveBoardConflict(testContext(store), offer!.id, 'theirs');
     expect(await isBoardChangeRefused(store, boardId, ACCOUNT)).toBe(false);
   });
 

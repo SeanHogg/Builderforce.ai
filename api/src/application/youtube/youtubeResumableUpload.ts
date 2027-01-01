@@ -24,6 +24,7 @@
  * A small object finishes in a single chunk — one code path for the five-second clip
  * and the forty-minute launch video.
  */
+import { bareMimeType } from '@builderforce/asset-limits';
 import { readJsonResponse } from '../shared/readJsonResponse';
 
 /** Google's chunk-size multiple: every non-final chunk is a whole number of these. */
@@ -157,7 +158,7 @@ export async function runYouTubeUploadTick(cursor: YouTubeUploadCursor, deps: Yo
     try {
       const described = await deps.source.describe();
       if (!(described.size > 0)) return { kind: 'failed', error: 'The video is empty.' };
-      const type = (described.contentType ?? '').split(';')[0]!.trim().toLowerCase();
+      const type = bareMimeType(described.contentType ?? '');
       if (type && type !== 'application/octet-stream' && !type.startsWith('video/')) {
         return { kind: 'failed', error: `That media is not a video (${type}). YouTube only accepts video.` };
       }

@@ -7,6 +7,7 @@
  * driver picks its batches with it, so what is sent is always what the server takes.
  */
 
+import type { SyncRoundOptions } from './syncRound.js';
 import { CANVAS_ENTITY_TYPES, destinationKey, type EntityDestination } from './records.js';
 
 const CANVAS_TYPES: ReadonlySet<string> = new Set(CANVAS_ENTITY_TYPES);
@@ -23,4 +24,14 @@ function isWorkspaceDestination(destination: EntityDestination): boolean {
 /** Whether a push of `events` to `destination` carries only canvas work, to the workspace's own destination. */
 export function isCanvasOnlyPush(destination: EntityDestination, events: readonly { readonly entityType: string }[]): boolean {
   return isWorkspaceDestination(destination) && events.length > 0 && events.every((event) => isCanvasEntityType(event.entityType));
+}
+
+/**
+ * What a sync round may send for a role's push scope (`createDevicePushGate`, `@builderforce/tenant-role`):
+ * everything, the boards only, or nothing. A round that sends nothing still pulls.
+ */
+export function pushRoundFor(scope: 'all' | 'boards' | 'none', destination: EntityDestination): Pick<SyncRoundOptions, 'push' | 'only'> {
+  if (scope === 'all') return {};
+  if (scope === 'none') return { push: false };
+  return { only: (event) => isCanvasOnlyPush(destination, [event]) };
 }

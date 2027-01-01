@@ -6,9 +6,21 @@ export const ASSET_MAX_MODEL_BYTES = 50 * 1024 * 1024;
 /** Closed set of avatar derivatives that the API can cache for each upload. */
 export const AVATAR_WIDTHS = [32, 64, 128, 256, 512] as const;
 
+/** A MIME type without its parameters, in the letter case it was given. */
+export function stripMimeParameters(mime: string): string {
+  return mime.split(';', 1)[0]!.trim();
+}
+
 /** A MIME type as assets are judged and stored by: lower case, without parameters (a recorder's `;codecs=vp9`). */
 export function bareMimeType(mime: string): string {
-  return mime.split(';', 1)[0]!.trim().toLowerCase();
+  return stripMimeParameters(mime).toLowerCase();
+}
+
+/** The video types the upload list keeps as video, and so the only ones with the video ceiling. */
+export const UPLOAD_VIDEO_TYPES: readonly string[] = ['video/mp4', 'video/webm', 'video/quicktime'];
+
+export function isUploadVideo(mime: string): boolean {
+  return UPLOAD_VIDEO_TYPES.includes(bareMimeType(mime));
 }
 
 /** The type each 3D model extension is stored under, and the one list of what counts as a model file. */
@@ -41,7 +53,7 @@ export function modelMimeType(mime: string, fileName = ''): string | null {
 
 /** The ceiling for one file. `fileName` lets a model whose type the browser does not know keep its own. */
 export function assetMaxBytes(mime: string, fileName?: string): number {
-  if (mime.startsWith('video/')) return ASSET_MAX_VIDEO_BYTES;
+  if (isUploadVideo(mime)) return ASSET_MAX_VIDEO_BYTES;
   return modelMimeType(mime, fileName) ? ASSET_MAX_MODEL_BYTES : ASSET_MAX_BYTES;
 }
 

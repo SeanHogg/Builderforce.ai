@@ -125,7 +125,7 @@ export function snapshotOfReplica(replica: BoardReplica): LocalCreationSnapshot 
   return {
     version: 1,
     title: payload.title,
-    folder: payload.serverFolder ?? payload.folder,
+    folder: payload.serverFolder ?? payload.folder ?? undefined,
     ...(payload.initialPrompt ? { initialPrompt: payload.initialPrompt } : {}),
     ...(payload.mode ? { mode: payload.mode } : {}),
     timeline: storedTimelineOf(replica),
@@ -255,13 +255,14 @@ export async function updateLocalCreationSession(
   const runtime = await bound().runtime();
   const header = runtime ? await readBoardHeader(runtime.store, boardId) : undefined;
   if (!runtime || !header) return {};
-  if (patch.title !== undefined && await serverTakesName(runtime.store, header)) return { title: header.payload.title };
+  if ((patch.title !== undefined || patch.folder !== undefined) && await serverTakesName(runtime.store, header)) return { title: header.payload.title };
   // Merge only the edited fields inside the transaction. A concurrent role refresh
   // or mode change must never replay a title read before the person's rename.
   const changes: Partial<BoardPayload> = {};
   const title = patch.title?.trim().slice(0, 80);
   if (title) changes.title = title;
-  if (patch.folder !== undefined) changes.folder = patch.folder?.trim().slice(0, 120) || undefined;
+  // A move replaces the server's last word on the folder too, or that would go on being shown. null: in no folder.
+  if (patch.folder !== undefined) Object.assign(changes, { folder: patch.folder?.trim().slice(0, 120) || null, serverFolder: undefined });
   if (patch.mode) changes.mode = patch.mode;
   if (patch.role && patch.role !== header.payload.role) changes.role = patch.role;
   if (Object.keys(changes).length) await updateBoardHeader(runtime.ctx, boardId, changes);

@@ -1,4 +1,5 @@
-import { Children, isValidElement, lazy, Suspense, type ComponentProps, type ReactNode } from 'react';
+import { Children, isValidElement, type ComponentProps, type ReactNode } from 'react';
+import { LazyMarkdownDrawing } from '@/components/drawing/LazyMarkdownDrawing';
 import { renderMarkdown, type MarkdownComponents as Components } from '@/lib/markdownRender';
 
 const DRAWING_LANGUAGE = 'language-bf-drawing';
@@ -10,14 +11,11 @@ function drawingFenceJson(children: ReactNode): string | null {
   return Children.toArray(code.props.children).map((child) => (typeof child === 'string' ? child : '')).join('').trim();
 }
 
-/** Loaded only when a page holds a drawing, so the drawing model stays out of every first paint. */
-const ReadOnlyDrawing = lazy(() => import('@/components/drawing/MarkdownDrawing').then((m) => ({ default: m.ReadOnlyDrawing })));
-
 /** Code fences render as `<pre>`, except a `bf-drawing` fence, which renders as the picture. */
 const DRAWING_AWARE_COMPONENTS: Components = {
   pre({ children, node: _node, ...rest }: ComponentProps<'pre'> & { node?: unknown }) {
     const json = drawingFenceJson(children);
-    return json === null ? <pre {...rest}>{children}</pre> : <Suspense fallback={null}><ReadOnlyDrawing json={json} /></Suspense>;
+    return json === null ? <pre {...rest}>{children}</pre> : <LazyMarkdownDrawing json={json} />;
   },
 };
 

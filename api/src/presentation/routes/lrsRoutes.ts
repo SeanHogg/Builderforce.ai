@@ -32,6 +32,7 @@
  * Profile.
  */
 
+import { stripMimeParameters } from '@builderforce/asset-limits';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { Env, HonoEnv } from '../../env';
@@ -407,7 +408,7 @@ function mountDocumentResource(
  * decide the claim was wrong.
  */
 async function readDocumentBody(c: Context<HonoEnv>): Promise<{ contentType: string; content: unknown }> {
-  const contentType = (c.req.header('Content-Type') ?? 'application/json').split(';')[0]!.trim();
+  const contentType = stripMimeParameters(c.req.header('Content-Type') ?? 'application/json');
   const text = await c.req.text();
   if (!/^application\/(?:[\w.+-]+\+)?json$/i.test(contentType)) {
     return { contentType, content: text };

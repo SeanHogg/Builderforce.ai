@@ -1,4 +1,5 @@
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 
 /**
  * WebGL has no server-side render, and a board full of web games (or a room full of
@@ -9,4 +10,4 @@ import dynamic from 'next/dynamic';
 export const loadWorldViewport = () => import('./WorldViewport').then((module) => module.WorldViewport);
 
 /** The play surface's handle: no loading UI of its own. A surface that wants one wraps `loadWorldViewport`. */
-export const LazyWorldViewport = dynamic(loadWorldViewport, { ssr: false });
+export const LazyWorldViewport = requiredSurface(() => dynamic(loadWorldViewport, { ssr: false }));

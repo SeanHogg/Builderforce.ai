@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
+import { requiredSurface } from '@/components/recoverableSurface';
 import { useTranslations } from 'next-intl';
 import type { ToolResult, ToolMetric } from '@/lib/tools';
 import { ticketHref } from '@/lib/ticketHref';
@@ -11,10 +12,10 @@ import { RadarChart } from '@/components/charts/RadarChart';
 // panels: an edge function carries every module it can reach while rendering, and this
 // view drew no server-side markup worth the ~1.7 MB of three.js it put in every route
 // that shows a tool result (dashboard, insights, workforce, tools, embeds).
-const CodeAuditVisualizer = dynamic(
+const CodeAuditVisualizer = requiredSurface(() => dynamic(
   () => import('./CodeAuditVisualizer').then((module) => module.CodeAuditVisualizer),
   { ssr: false },
-);
+));
 
 /**
  * Generic VISUALIZER for any diagnostic tool (calculator / questionnaire / quiz).

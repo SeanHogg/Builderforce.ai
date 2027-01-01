@@ -81,6 +81,11 @@ describe('storeTenantAsset', () => {
     expect(video).not.toMatchObject({ error: 'too-large' });
   });
 
+  it('regression: a QuickTime video over the file ceiling is stored as video', async () => {
+    const stored = await storeTenantAsset(fakeBucket(), fakeFile('take.mov', 'video/quicktime', 20 * 1024 * 1024), actor);
+    expect(stored).toMatchObject({ name: 'take.mov', type: 'video/quicktime' });
+  });
+
   it('rejects a disallowed type', async () => {
     expect(await storeTenantAsset(fakeBucket(), fakeFile('a.exe', 'application/x-msdownload', 10), actor))
       .toEqual({ error: 'type-not-allowed', type: 'application/x-msdownload' });

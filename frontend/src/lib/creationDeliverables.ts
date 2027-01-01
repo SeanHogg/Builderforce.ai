@@ -1,3 +1,4 @@
+import { stripMimeParameters } from '@builderforce/asset-limits';
 import { brandDirective, escapeHtml as escapeHtmlText, slugify, type BrandBinding } from '@builderforce/creation-canvas-contract';
 import { apiRequest } from './apiClient';
 import { dxfPreviewSvg, meshFormatFromHint, stlPreviewSvg, svgDataUrl, type MeshFormat } from './creativeGeometry';
@@ -68,7 +69,7 @@ export function navigableArtifactUrl(url: string): string {
   const match = /^data:([^,]*),/.exec(url);
   if (!match || typeof Blob === 'undefined' || typeof URL?.createObjectURL !== 'function') return url;
   const parameters = match[1]!.split(';');
-  const mimeType = parameters[0] || 'application/octet-stream';
+  const mimeType = stripMimeParameters(match[1]!) || 'application/octet-stream';
   const payload = url.slice(match[0].length);
   try {
     const body = parameters.includes('base64')

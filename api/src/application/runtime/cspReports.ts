@@ -13,6 +13,7 @@
  * and logged. Query strings (which carry the signed policy id), full blocked URLs,
  * samples and source positions are never logged.
  */
+import { bareMimeType } from '@builderforce/asset-limits';
 import { readBounded } from '../../infrastructure/http/gzipBody';
 
 /** Largest body read; anything larger is refused unread past this point. */
@@ -45,7 +46,7 @@ type CspReportOutcome =
 const BLOCKED_KEYWORDS = new Set(['inline', 'eval', 'wasm-eval', 'trusted-types-policy', 'trusted-types-sink', 'self', 'data', 'blob']);
 
 function mediaType(contentType: string | null): string {
-  return (contentType ?? '').split(';')[0]!.trim().toLowerCase();
+  return bareMimeType(contentType ?? '');
 }
 
 function redactBlocked(raw: unknown): string {
