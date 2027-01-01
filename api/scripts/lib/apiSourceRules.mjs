@@ -11,6 +11,7 @@ import { triggerRule } from './triggerRule.mjs';
 import { domainRules } from './domainRules.mjs';
 import { ownershipRules } from './ownershipRules.mjs';
 import { sourceRule } from '../../../packages/agent-tools/src/scan/sourceRule.mjs';
+import { isTestSourceName } from '../../../scripts/lib/moduleNames.mjs';
 import { stripComments } from '../../../scripts/lib/stripComments.mjs';
 import { scanExecutionStatusWrites } from './executionLandingScan.mjs';
 
@@ -73,7 +74,7 @@ const forbidden = [
 ];
 
 const src = ['api/src'];
-const production = path => path.startsWith('api/src/') && path.endsWith('.ts') && !path.endsWith('.test.ts');
+const production = path => path.startsWith('api/src/') && path.endsWith('.ts') && !isTestSourceName(path);
 const at = (text, offset) => text.slice(0, offset).split('\n').length;
 
 const BANNED = '@neondatabase/serverless';
