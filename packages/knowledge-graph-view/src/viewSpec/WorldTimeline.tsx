@@ -1,5 +1,5 @@
 /** The world's timeline (mockup 634-647, drawLanes, syncSource, frame): play, speed, the replay source (live, a recorded time, commits), per-agent lanes, the clock and the workforce budget. */
-import { Icon } from '@builderforce/design-system/react';
+import { IconBar } from '@builderforce/design-system/react';
 import { useState } from 'react';
 import type { AgentWorldCopy, WorldBudget } from './agentWorldTypes';
 import { fillTemplate } from '../template';
@@ -41,13 +41,14 @@ export function WorldTimeline(props: WorldTimelineProps) {
     // From a replay a diamond only selects; from live it starts the replay.
     const replayCommit = (sha: string) => onChange(value.mode === 'range' ? { mode: 'range', from: value.from || sha, to: sha } : { mode: 'commit', commit: sha });
     const periodText = period && copy[REPLAY_PERIODS.find(({ id }) => id === period.id)!.label] as string | undefined;
+    const playLabel = playing ? copy.stop : copy.run;
     return (
         <footer className="aw-timeline" data-testid="agent-world-timeline" aria-label={periodText ?? copy.live}>
             {period && recorded && reading ? <RecordedReplayBar copy={copy} source={recorded} period={period} reading={reading} at={scrubAt ?? period.range.from} onHold={playback.holdAt} /> : null}
-            <button className="aw-btn" type="button" disabled={!canPlay} aria-label={playing ? copy.stop : copy.run} data-testid="agent-world-play" onClick={playback.togglePlay}>
-                <Icon name={playing ? 'pause' : 'play'} size={14} /></button>
-            <button className="aw-btn aw-speed" type="button" disabled={!canPlay} title={fillTemplate(copy.replaySpeed, { speed: speed + '×' })}
-                onClick={playback.nextSpeed}>{speed}×</button>
+            <IconBar mode="actions" label={copy.replayActions} value={null} items={[
+                { id: 'play', label: playLabel, name: playLabel, icon: playing ? 'pause' : 'play', disabled: !canPlay, run: playback.togglePlay, data: { 'data-testid': 'agent-world-play' } },
+                { id: 'speed', label: speed + '×', shown: true, title: fillTemplate(copy.replaySpeed, { speed: speed + '×' }), disabled: !canPlay, run: playback.nextSpeed, data: { 'data-speed': String(speed) } },
+            ]} />
             <TimelineSource copy={copy} playback={playback} value={value} onChange={onChange} commits={commits} historyMessage={historyMessage} branch={branch}
                 recorded={recorded} periodText={periodText} anchor={anchor} onAnchor={setAnchor} selected={selected} />
             <TimelinePlot copy={copy} playback={playback} commits={commits} selected={selected} selection={[value.commit, value.from, value.to, anchor].join()}

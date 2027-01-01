@@ -21,6 +21,15 @@ export function IconToggle({ item, on, onToggle }: { item: Omit<IconBarItem, 'id
     return <IconBar className="aw-rd-icons" mode="toggle" label={item.label} items={[{ ...item, id: 'on' }]} value={on ? 'on' : null} onPick={onToggle} />;
 }
 
+/** An icon that does one thing. */
+export type RailAction = IconBarItem & { run(): void };
+
+/** What can be done here, as icons; nothing at all when there is nothing. */
+export function RailActions({ label, actions }: { label: string; actions: readonly RailAction[] }) {
+    if (!actions.length) return null;
+    return <IconBar className="aw-rd-icons" mode="actions" label={label} items={actions} value={null} />;
+}
+
 /** What cannot be taken back with the same button sits folded away. */
 export function DangerZone({ title, children }: { title: string; children: ReactNode }) {
     return <details className="aw-rd-danger">

@@ -6,30 +6,18 @@
    is its flex column; the sheet supplies the border and background. There is no modality row
    under it any more: there is ONLY the World, and every surface is an object in it. */
 .phaseSheet { display:flex; flex-direction:column; }
-.phaseStepper { display:flex; align-items:center; gap:2px; padding:2px 4px 6px; }
-.phaseStep {
-  display:inline-flex; align-items:center; gap:5px; padding:4px 8px;
-  border:1px solid transparent; border-radius:var(--radius-full); background:transparent;
-  color:var(--canvas-muted); font-family:inherit; font-size:11px; font-weight:650; white-space:nowrap; cursor:pointer;
-}
-.phaseStep:hover,.phaseStep:focus-visible { background:var(--canvas-hover); color:var(--canvas-ink); outline:none; }
-.phaseStepDot { width:6px; height:6px; border-radius:50%; background:var(--canvas-muted); flex:none; }
+/* The row, its keys and "only the step you are in shows its name" are `IconBar`'s; this is its size here and the stage hues. */
+.phaseStepper { padding:2px 4px 6px; --bf-font-ui-md:11px; }
+@media (pointer:fine) { .phaseStepper { --bf-ctl-size:26px; --bf-ctl-pad-x:7px; } }
 /* The active step wears its OWN stage colour, same token every other stage indicator in
    the product reads (`nav-stage__dot`, `StageHeaderSwitcher`) — one vocabulary, drawn a
    third place, never a fourth palette invented for this card. */
-.phaseStep[data-stage='idea'][aria-selected='true'] { color:var(--stage-idea); border-color:var(--stage-idea); background:color-mix(in srgb, var(--stage-idea) 14%, transparent); }
-.phaseStep[data-stage='idea'][aria-selected='true'] .phaseStepDot { background:var(--stage-idea); }
-.phaseStep[data-stage='make'][aria-selected='true'] { color:var(--stage-make); border-color:var(--stage-make); background:color-mix(in srgb, var(--stage-make) 14%, transparent); }
-.phaseStep[data-stage='make'][aria-selected='true'] .phaseStepDot { background:var(--stage-make); }
-.phaseStep[data-stage='run'][aria-selected='true'] { color:var(--stage-run); border-color:var(--stage-run); background:color-mix(in srgb, var(--stage-run) 14%, transparent); }
-.phaseStep[data-stage='run'][aria-selected='true'] .phaseStepDot { background:var(--stage-run); }
-.phaseStep[data-stage='measure'][aria-selected='true'] { color:var(--stage-measure); border-color:var(--stage-measure); background:color-mix(in srgb, var(--stage-measure) 14%, transparent); }
-.phaseStep[data-stage='measure'][aria-selected='true'] .phaseStepDot { background:var(--stage-measure); }
-.phaseStep[data-stage='reach'][aria-selected='true'] { color:var(--stage-reach); border-color:var(--stage-reach); background:color-mix(in srgb, var(--stage-reach) 14%, transparent); }
-.phaseStep[data-stage='reach'][aria-selected='true'] .phaseStepDot { background:var(--stage-reach); }
-/* Narrow desktop: the stepper gives up its words first — the dot alone still carries the
-   colour, and `aria-selected`/`title` keep the name for anyone not reading it by eye. */
-@media (max-width:1180px) { .phaseStep span:not(.phaseStepDot) { display:none; } .phaseStep { padding:4px 6px; } }
+.phaseStepper [data-stage='idea'] { --step-hue:var(--stage-idea); }
+.phaseStepper [data-stage='make'] { --step-hue:var(--stage-make); }
+.phaseStepper [data-stage='run'] { --step-hue:var(--stage-run); }
+.phaseStepper [data-stage='measure'] { --step-hue:var(--stage-measure); }
+.phaseStepper [data-stage='reach'] { --step-hue:var(--stage-reach); }
+.phaseStepper [data-stage][aria-selected='true'] { color:var(--step-hue); border-color:var(--step-hue); background:color-mix(in srgb, var(--step-hue) 14%, transparent); }
 
 /* THE GHOST CARD — dashed, tinted, card-width; drawn in flow space, never a node. */
 .phaseGhost {
@@ -57,13 +45,11 @@
 }
 
 /* THE STEPPER'S READINESS — the lock and ✓ inherit the step's own colour. */
-.phaseStep[data-ready='false'] { color:var(--canvas-muted); }
+.phaseStepper [data-ready='false'] { color:var(--canvas-muted); }
 .phaseStepGlyph { display:inline-grid; place-items:center; font-style:normal; }
-.phaseStep[data-state='done'] .phaseStepGlyph { color:var(--canvas-ink); }
+.phaseStepper [data-state='done'] .phaseStepGlyph { color:var(--canvas-ink); }
 .phaseStepStatus { display:block; color:var(--canvas-muted); font-size:11px; font-weight:500; white-space:normal; }
 /* The phone sheet: each phase is a ROW with its status line and the surfaces it adds. */
-.phaseSheet[data-variant='sheet'] .phaseStepper { flex-direction:column; align-items:stretch; gap:4px; }
-.phaseSheet[data-variant='sheet'] .phaseStep { display:grid; grid-template-columns:auto 1fr auto; align-items:center; min-height:44px; padding:6px 12px; border-radius:var(--radius-md); white-space:normal; text-align:left; }
+.phaseSheet[data-variant='sheet'] .phaseStepper { align-items:stretch; --bf-ctl-size:44px; }
+.phaseSheet[data-variant='sheet'] .phaseStepper [data-stage] { display:grid; grid-template-columns:auto 1fr auto; align-items:center; padding:6px 12px; white-space:normal; text-align:left; }
 .phaseSheet[data-variant='sheet'] .phaseStepStatus { grid-column:2 / -1; }
-/* The sheet has the width for words the compact desktop card gives up at 1180px. */
-.phaseSheet[data-variant='sheet'] .phaseStep span.phaseStepName { display:inline; }

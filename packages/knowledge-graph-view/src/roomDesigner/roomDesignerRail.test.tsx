@@ -35,15 +35,20 @@ function ports(over: Partial<RoomDesignerPorts> = {}): RoomDesignerPorts {
     return { upload: vi.fn(async () => 'https://files.example/model.glb'), download: vi.fn(), ...over };
 }
 
-function Harness({ initial, initialPicked = null, hostPorts, onChange, onSelect }: {
+function Harness({ initial, initialPicked = null, hostPorts, onChange, onSelect, outside }: {
     initial: CanvasRoomDesign; initialPicked?: string | null; hostPorts: RoomDesignerPorts;
     onChange?: (next: CanvasRoomDesign) => void; onSelect?: (id: string | null) => void;
+    /** An edit that does not come from the rail: a drag on the floor, another person. */
+    outside?: (design: CanvasRoomDesign) => CanvasRoomDesign;
 }) {
     const [design, setDesign] = useState(initial);
     const [picked, setPicked] = useState<string | null>(initialPicked);
-    return <RoomDesignerRail design={design} title="HQ" palette={palette} labels={labels} ports={hostPorts}
-        change={(next) => { onChange?.(next); setDesign(next); }} applyPreset={(layout) => setDesign(roomLayoutDesign(layout))}
-        selection={{ id: picked, select: (id) => { onSelect?.(id); setPicked(id); } }} />;
+    return <>
+        {outside && <button type="button" data-testid="outside-edit" onClick={() => setDesign(outside)} />}
+        <RoomDesignerRail design={design} title="HQ" palette={palette} labels={labels} ports={hostPorts}
+            change={(next) => { onChange?.(next); setDesign(next); }} applyPreset={(layout) => setDesign(roomLayoutDesign(layout))}
+            selection={{ id: picked, select: (id) => { onSelect?.(id); setPicked(id); } }} />
+    </>;
 }
 
 describe('RoomDesignerRail', () => {
@@ -103,12 +108,14 @@ describe('RoomDesignerRail', () => {
         expect(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.remove })).toBeTruthy();
     });
 
-    it('regression: an unsupported model shows the translated refusal before any upload', () => {
+    it('regression: an unsupported model shows the translated refusal before any upload', async () => {
         const hostPorts = ports();
         render(<Harness initial={roomLayoutDesign('standup')} hostPorts={hostPorts} onChange={vi.fn()} />);
+        fireEvent.click(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.uploadModel }));
         const input = screen.getByLabelText(ROOM_DESIGNER_LABELS_EN.uploadModel, { selector: 'input' });
         fireEvent.change(input, { target: { files: [new File(['text'], 'chair.txt')] } });
-        expect(screen.getByRole('alert').textContent).toBe(ROOM_DESIGNER_LABELS_EN.refusal['unsupported-format']);
+        // The import page names the refused file, then says why.
+        expect((await screen.findByRole('alert')).textContent).toBe(`chair.txt${ROOM_DESIGNER_LABELS_EN.refusal['unsupported-format']}`);
         expect(hostPorts.upload).not.toHaveBeenCalled();
     });
 
@@ -126,6 +133,19 @@ describe('RoomDesignerRail', () => {
     it('regression: a piece added while a model uploads survives the upload landing', async () => {
         const upload = deferred<string | null>();
         const onChange = vi.fn();
+        render(<Harness initial={roomLayoutDesign('standup')} hostPorts={ports({ upload: () => upload.promise })} onChange={onChange}
+            outside={(design) => ({ ...design, furniture: [...design.furniture, { id: 'sofa-outside', kind: 'sofa', position: [0, 0, 0], yaw: 0, scale: [1, 1, 1] }] })} />);
+        await placeFile(stlFile());
+        fireEvent.click(screen.getByTestId('outside-edit'));
+        await act(async () => { upload.resolve('https://files.example/late.glb'); await upload.promise; });
+        const last = onChange.mock.calls.at(-1)![0] as CanvasRoomDesign;
+        expect(last.furniture.some((item) => item.kind === 'sofa')).toBe(true);
+        expect(last.furniture.some((item) => item.model?.url === 'https://files.example/late.glb')).toBe(true);
+    });
+
+    it('regression: going back while a model uploads drops the model and keeps what was added since', async () => {
+        const upload = deferred<string | null>();
+        const onChange = vi.fn();
         render(<Harness initial={roomLayoutDesign('standup')} hostPorts={ports({ upload: () => upload.promise })} onChange={onChange} />);
         await placeFile(stlFile());
         fireEvent.click(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.back }));
@@ -133,7 +153,7 @@ describe('RoomDesignerRail', () => {
         await act(async () => { upload.resolve('https://files.example/late.glb'); await upload.promise; });
         const last = onChange.mock.calls.at(-1)![0] as CanvasRoomDesign;
         expect(last.furniture.some((item) => item.kind === 'sofa')).toBe(true);
-        expect(last.furniture.some((item) => item.model?.url === 'https://files.example/late.glb')).toBe(true);
+        expect(last.furniture.some((item) => item.model?.url === 'https://files.example/late.glb')).toBe(false);
     });
 
     it('regression: a colour changed while a picture uploads survives the picture landing', async () => {

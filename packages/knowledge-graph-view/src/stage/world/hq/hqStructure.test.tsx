@@ -5,6 +5,7 @@ import { render, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultCanvasRoomDesign, type CanvasRoomDesign, type RoomFurniture } from '@builderforce/creation-canvas-contract';
 import type { RoomFurnitureLayerProps, RoomPalette } from '@builderforce/stage3d';
+import { building as anyBuilding, piece } from '../../../roomDesigner/buildingFixture';
 import { AGENT_WORLD_COPY_EN as copy } from '../../../viewSpec/agentWorldCopy';
 import type { WorldRoom } from '../../../viewSpec/agentWorldTypes';
 import { HqRoom } from './HqRoom';
@@ -21,8 +22,8 @@ vi.mock('@builderforce/stage3d', async (importOriginal) => ({
 vi.mock('../landmarks/parts', () => ({ Part: () => null }));
 
 const sameFrame = { toRoom: (x: number, z: number) => [x, z] as const, floorY: () => 0 };
-const piece = (id: string, extra: Partial<RoomFurniture> = {}): RoomFurniture => ({ id, kind: 'desk', position: [0, 0, 0], yaw: 0, scale: [1, 1, 1], ...extra });
-const building = (furniture: RoomFurniture[], schemaVersion = 3): CanvasRoomDesign => ({
+/** The standup room with a level above it, a locked layer and these pieces. */
+const building = (furniture: RoomFurniture[], schemaVersion = 3): CanvasRoomDesign => anyBuilding({
     ...defaultCanvasRoomDesign(), schemaVersion, furniture,
     levels: [{ id: 'up', name: 'Upstairs', elevation: 4, height: 3 }], layers: [{ id: 'fixed', name: 'Fixed', visible: true, locked: true }],
 });

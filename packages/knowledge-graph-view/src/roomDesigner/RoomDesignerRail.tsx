@@ -21,13 +21,12 @@ import { fillTemplate } from '../template';
 import { NumberField } from './NumberField';
 import { RoomExportPage } from './RoomExportPage';
 import { RoomImportPage } from './RoomImportPage';
-import { RoomLayersSection } from './RoomLayersSection';
-import { RoomLevelsSection } from './RoomLevelsSection';
 import { RoomPieceInspector } from './RoomPieceInspector';
+import { RoomStructureSections } from './RoomStructureSections';
 import { useFurnitureDesigner } from './useFurnitureDesigner';
 import { useOpenedOffice } from './useOpenedOffice';
 import { useRoomStay } from './useRoomStay';
-import type { RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRooms, RoomPieceSelection, RoomPrevious, RoomSurroundings } from './roomDesignerTypes';
+import type { RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRooms, RoomPieceSelection, RoomPrevious, RoomSurroundings, RoomUnavailable } from './roomDesignerTypes';
 import '../dsButton.css';
 import './roomDesigner.css';
 
@@ -61,6 +60,8 @@ function useRailPage() {
 
 export interface RoomDesignerRailProps {
     design: CanvasRoomDesign;
+    /** The stored room is not here, so `design` is not it: the rail says so and offers nothing to change. */
+    unavailable?: RoomUnavailable | null | undefined;
     /** The host's ONE room writer. */
     change(next: CanvasRoomDesign): void;
     applyPreset(layout: RoomLayoutId): void;
@@ -84,7 +85,7 @@ export function RoomDesignerRail(props: RoomDesignerRailProps) {
     return <RoomRail key={stay} {...props} />;
 }
 
-function RoomRail({ design, change, applyPreset, title, rooms, previous, selection, surroundings, palette, labels, ports }: RoomDesignerRailProps) {
+function RoomRail({ design, unavailable, change, applyPreset, title, rooms, previous, selection, surroundings, palette, labels, ports }: RoomDesignerRailProps) {
     const designInput = useRef<HTMLInputElement>(null);
     const [error, setError] = useState<string | null>(null);
     const { page, setPage, rail, close } = useRailPage();
@@ -136,6 +137,11 @@ function RoomRail({ design, change, applyPreset, title, rooms, previous, selecti
             </div>;
         })}
     </section>;
+    if (unavailable) return <aside className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
+        <section className="aw-rd-sect" data-testid="room-designer-unavailable">
+            {unavailable.message ? <p className="aw-rd-error" role="alert">{unavailable.message}</p> : <p className="aw-rd-status" role="status">{labels.importReading}</p>}
+        </section>
+    </aside>;
     // Another room can still be chosen; this one can only be looked at.
     if (isRoomDesignReadOnly(design)) return <aside className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
         <div className="aw-rd-scroll">
@@ -190,8 +196,7 @@ function RoomRail({ design, change, applyPreset, title, rooms, previous, selecti
                 <RoomPieceInspector designer={designer} design={design} view={selection.view} palette={palette} labels={labels} ports={ports} />
             </section>
 
-            <RoomLevelsSection design={design} designer={designer} view={selection.view} labels={labels} />
-            <RoomLayersSection design={design} designer={designer} labels={labels} />
+            <RoomStructureSections design={design} designer={designer} view={selection.view} labels={labels} />
 
             <section className="aw-rd-sect">
                 <h4>{labels.room}</h4>

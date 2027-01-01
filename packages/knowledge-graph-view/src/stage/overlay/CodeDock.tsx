@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useMemo, useState, type CSSProperties } from 'react';
+import { IconBar } from '@builderforce/design-system/react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { findingTitle } from '../../findingText';
 import { pathOf } from '../../graphModel';
@@ -63,10 +64,6 @@ export function codePaneWidth(width: number, preferred?: number): number {
 const bar: CSSProperties = {
     display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', padding: '4px 8px', borderRadius: 8,
     background: cssVar('bg'), color: cssVar('text'), border: `1px solid ${cssVar('border')}`, ...TYPE.meta,
-};
-const tab: CSSProperties = {
-    ...TYPE.meta, padding: '4px 10px', border: 0, borderBottom: '2px solid', borderRadius: '6px 6px 0 0', background: cssVar('bg'),
-    font: 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
 };
 
 export interface CodeDockProps {
@@ -175,19 +172,15 @@ export function CodeDock({
     return (
         <aside data-code-dock data-code-pane={pane ? '' : undefined} role="complementary" aria-label={fillTemplate(t.buttonAria, { name: target.name })} style={dock}>
             {tabs.length > 0 && (
-                <div role="tablist" aria-label={t.tabsAria} data-code-tabs style={{ display: 'flex', gap: 2, minWidth: 0, overflow: 'hidden' }}>
-                    {tabs.map((p) => {
-                        const on = p === target.path;
-                        const go = !on && p === files?.home ? onHomeTab : undefined;
-                        return (
-                            <button
-                                key={p} type="button" role="tab" aria-selected={on} data-code-tab={p} title={p} onClick={go}
-                                style={{ ...tab, borderBottomColor: cssVar(on ? 'accent' : 'border'), color: cssVar(on ? 'text' : 'muted'), cursor: go ? 'pointer' : 'default' }}
-                            >
-                                {baseName(p)}
-                            </button>
-                        );
-                    })}
+                // `manual`: the home tab closes the file opened across, so an arrow key only moves focus.
+                <div data-code-tabs style={{ flex: 'none', minWidth: 0 }}>
+                    <IconBar
+                        mode="tabs" manual label={t.tabsAria} value={target.path}
+                        items={tabs.map((p) => ({
+                            id: p, label: baseName(p), title: p, data: { 'data-code-tab': p },
+                            run: p !== target.path && p === files?.home ? onHomeTab : undefined,
+                        }))}
+                    />
                 </div>
             )}
             <div style={bar}>

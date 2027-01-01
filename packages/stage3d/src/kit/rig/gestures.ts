@@ -8,8 +8,9 @@
  * - On a `fill` frame Shift + wheel or a trackpad scroll pans instead ({@link wheelIntent}); in 3D it moves through the stack.
  * - Tilt is never a gesture: the depth control owns it, so it never collides with pinch or page scroll.
  *
- * A drag starts only past a few px, so a click still reaches the mark (proxy) under it, and the click that ends a drag
- * is swallowed. `onSettle` fires once the view stops moving (pointer up, or wheel quiet), when screen labels re-place.
+ * A drag starts only past a few px (`pressSlop`: more for a finger than for a mouse), so a click still reaches the mark (proxy)
+ * under it, and the click that ends a drag is swallowed. `onSettle` fires once the view stops moving (pointer up, or wheel
+ * quiet), when screen labels re-place.
  * The wheel zooms at the rig's rate (a camera model's, the mockup's 0.0012 in the world).
  *
  * A touch held still for {@link LONG_PRESS_MS} dispatches {@link STAGE_LONG_PRESS} on the stage's box (the mockup's
@@ -17,13 +18,13 @@
  */
 
 import type { CameraRig } from '../types';
-import { ORBIT_DEG_PER_PX, ORBIT_KEY_DEG, type RigController } from './rig';
+import { movedPastSlop, pressOf, pressSlop, type PressPoint } from './pressSlop';
+import { ORBIT_DEG_PER_PX, ORBIT_KEY_DEG, type RigController, type RigPointers } from './rig';
 
-const DRAG_SLOP = 4;
 const WHEEL_SETTLE_MS = 150;
 /** The touch long press: how long the finger rests, and how far (CSS px from where it went down) it may wander. */
 export const LONG_PRESS_MS = 500;
-export const LONG_PRESS_SLOP = 8;
+export const LONG_PRESS_SLOP = pressSlop('touch');
 /** The DOM event a long press dispatches on the stage's box; `detail` is the point in the box's CSS px. */
 export const STAGE_LONG_PRESS = 'stage-longpress';
 export interface StageLongPressDetail { x: number; y: number }
@@ -71,13 +72,13 @@ export const touchActionFor =(frame: CameraRig['frame']): string => (frame === '
 export type WheelStep = () => ((dir: 1 | -1) => void) | undefined;
 
 export function bindGestures(el: HTMLElement, rig: RigController, frame: () => CameraRig['frame'], onSettle: () => void, step?: WheelStep): () => void {
-    const pointers = new Map<number, { x: number; y: number; type: string; pan: boolean }>();
+    const pointers = new Map<number, PressPoint & { pan: boolean }>();
     /** Where the two fingers' midpoint was: two fingers also CARRY the view (pan) while they pinch. */
     let lastMid: [number, number] | null = null;
     let dragging = false, swallowClick = false, pinchDist = 0, wheelTimer: ReturnType<typeof setTimeout> | null = null;
     let travel = 0, lockUntil = 0;
-    /** A touch that may become a long press: its timer and where it went down (client px). */
-    let press: { timer: ReturnType<typeof setTimeout>; x: number; y: number } | null = null;
+    /** A touch that may become a long press: its timer and where it went down. */
+    let press: { timer: ReturnType<typeof setTimeout>; from: PressPoint } | null = null;
     const local = (e: { clientX: number; clientY: number }): [number, number] => {
         const r = el.getBoundingClientRect();
         return [e.clientX - r.left, e.clientY - r.top];
@@ -87,7 +88,7 @@ export function bindGestures(el: HTMLElement, rig: RigController, frame: () => C
         cancelPress();
         const [x, y] = local(e);
         press = {
-            x: e.clientX, y: e.clientY,
+            from: pressOf(e),
             timer: setTimeout(() => {
                 press = null;
                 swallowClick = true;
@@ -100,18 +101,30 @@ export function bindGestures(el: HTMLElement, rig: RigController, frame: () => C
         return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
     };
 
-    const down = (e: PointerEvent) => {
-        // A right or middle drag, or Shift + drag, PANS the ground; a plain drag pans a ground view and ORBITS an orbit one.
-        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, pan: e.button === 2 || e.button === 1 || e.shiftKey });
+    const hold = (e: Parameters<RigPointers['adopt']>[0], pan: boolean): void => {
+        pointers.set(e.pointerId, { ...pressOf(e), pan });
         if (pointers.size === 2) { pinchDist = spread(); lastMid = null; }
-        if (pointers.size === 1 && e.pointerType === 'touch') startPress(e); else cancelPress();
         dragging = false;
+    };
+    const held: RigPointers = {
+        get size() { return pointers.size; },
+        holdsOther: (id) => pointers.size > (pointers.has(id) ? 1 : 0),
+        adopt: (e) => { cancelPress(); hold(e, false); },
+    };
+    rig.pointers = held;
+
+    const down = (e: PointerEvent) => {
+        // A finger's drag or pinch sends no click of its own: what it left to swallow is not this press's click.
+        swallowClick = false;
+        // A right or middle drag, or Shift + drag, PANS the ground; a plain drag pans a ground view and ORBITS an orbit one.
+        hold(e, e.button === 2 || e.button === 1 || e.shiftKey);
+        if (pointers.size === 1 && e.pointerType === 'touch') startPress(e); else cancelPress();
     };
     const move = (e: PointerEvent) => {
         const p = pointers.get(e.pointerId);
         if (!p) return;
         const dx = e.clientX - p.x, dy = e.clientY - p.y;
-        if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= LONG_PRESS_SLOP) cancelPress();
+        if (press && movedPastSlop(press.from, e)) cancelPress();
         if (pointers.size >= 2) {
             p.x = e.clientX; p.y = e.clientY;
             const d = spread();
@@ -129,7 +142,7 @@ export function bindGestures(el: HTMLElement, rig: RigController, frame: () => C
         }
         // One finger on a document frame scrolls the page; the browser owns it.
         if (p.type === 'touch' && frame() === 'document') return;
-        if (!dragging && Math.hypot(dx, dy) < DRAG_SLOP) return;
+        if (!dragging && !movedPastSlop(p, e)) return;
         if (!dragging) { dragging = true; el.setPointerCapture?.(e.pointerId); }
         p.x = e.clientX; p.y = e.clientY;
         if (p.pan) rig.groundPanBy(dx, dy); else rig.panBy(dx, dy);
@@ -184,6 +197,7 @@ export function bindGestures(el: HTMLElement, rig: RigController, frame: () => C
     return () => {
         if (wheelTimer) clearTimeout(wheelTimer);
         cancelPress();
+        if (rig.pointers === held) rig.pointers = null;
         el.removeEventListener('contextmenu', menu);
         el.removeEventListener('pointerdown', down);
         el.removeEventListener('pointermove', move);

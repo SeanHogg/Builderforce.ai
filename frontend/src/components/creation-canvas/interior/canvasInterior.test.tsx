@@ -13,11 +13,13 @@ const nodes = [
 ] as unknown as CreationFlowNode[];
 
 const patch = vi.fn();
-const wrapper = (edits: object | null) => ({ children }: { children: ReactNode }) => (
-  <CanvasTestValues board={{ nodes, edges: [] } as never}>
-    <CanvasBoardBridgeProvider value={{ objects: nodes, edits } as never}>{children}</CanvasBoardBridgeProvider>
-  </CanvasTestValues>
-);
+const wrapper = (edits: object | null) => function Board({ children }: { children: ReactNode }) {
+  return (
+    <CanvasTestValues board={{ nodes, edges: [] } as never}>
+      <CanvasBoardBridgeProvider value={{ objects: nodes, edits } as never}>{children}</CanvasBoardBridgeProvider>
+    </CanvasTestValues>
+  );
+};
 
 describe('the open board in the World', () => {
   it('regression: a part edited from inside writes through the board\'s own path', () => {

@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, roomPieceChildren, type CanvasRoomDesign, type RoomFurniture } from '@builderforce/creation-canvas-contract';
-import { IconBar, type IconBarItem } from '@builderforce/design-system/react';
 import { hexColor } from '@builderforce/design-system/tokens';
 import { FURNITURE_ROLE } from '@builderforce/stage3d/kit';
 import type { RoomPalette } from '@builderforce/stage3d';
+import { PictureAddressField } from './PictureAddressField';
 import { PieceBindingField } from './PieceBindingField';
 import { PiecePlacementFields } from './PiecePlacementFields';
-import { DangerZone } from './railParts';
+import { DangerZone, RailActions, type RailAction } from './railParts';
 import { roomPieceNames } from './roomWords';
 import type { RoomView } from './roomView';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
@@ -31,7 +31,10 @@ function PieceLooks({ item, designer, labels, palette, upload }: PieceProps & { 
         const pieceId = item.id;
         setBusy(true);
         setError(null);
-        const url = await upload(file);
+        const url = await upload(file).catch((reason: unknown) => {
+            console.error('[room] the picture could not be stored', reason);
+            return null;
+        });
         setBusy(false);
         if (url) designer.patchPiece(pieceId, { imageUrl: url });
         else setError(labels.uploadFailed);
@@ -45,11 +48,7 @@ function PieceLooks({ item, designer, labels, palette, upload }: PieceProps & { 
             </span>
         </label>
         {spec.takesImage && <>
-            <label className="aw-rd-field">
-                <span>{labels.image}</span>
-                <input type="url" inputMode="url" disabled={locked} value={item.imageUrl ?? ''} placeholder={labels.imagePlaceholder}
-                    onChange={(event) => patchSelected({ imageUrl: event.target.value.trim() || undefined })} />
-            </label>
+            <PictureAddressField value={item.imageUrl} disabled={locked} labels={labels} onCommit={(imageUrl) => designer.patchPiece(item.id, { imageUrl })} />
             <div className="aw-rd-row">
                 <button type="button" className="ds-btn sm" disabled={busy || locked} onClick={() => imageInput.current?.click()}>{busy ? labels.uploading : labels.uploadImage}</button>
                 {item.imageUrl && <button type="button" className="ds-btn sm" disabled={locked} onClick={() => patchSelected({ imageUrl: undefined })}>{labels.clearImage}</button>}
@@ -66,7 +65,7 @@ function PieceActions({ item, design, designer, labels, view, onPutInside }: Pie
     const { locked } = designer;
     const turn = (delta: number) => () => designer.rotateSelected(delta);
     const nested = item.parentId !== undefined;
-    const actions: (IconBarItem & { run(): void })[] = [
+    const actions: RailAction[] = [
         ...(view && view.inside !== item.id && roomPieceChildren(design, item.id).length ? [{ id: 'enter', label: labels.enter, icon: 'enter', run: () => view.enter(item.id) }] : []),
         ...(design.furniture.length > 1 ? [{ id: 'putInside', label: labels.putInside, icon: 'folder', disabled: locked, run: onPutInside }] : []),
         ...(nested ? [{ id: 'takeOut', label: labels.takeOut, icon: 'sign-out', disabled: locked, run: () => { designer.nestSelected(null); } }] : []),
@@ -75,8 +74,7 @@ function PieceActions({ item, design, designer, labels, view, onPutInside }: Pie
             { id: 'turnRight', label: labels.rotateRight, icon: 'chevron-right', disabled: locked, run: turn(ROOM_ROTATE_STEP) },
         ]),
     ];
-    if (!actions.length) return null;
-    return <IconBar className="aw-rd-icons" mode="actions" label={labels.pieceActions} items={actions} value={null} onPick={(id) => actions.find((action) => action.id === id)?.run()} />;
+    return <RailActions label={labels.pieceActions} actions={actions} />;
 }
 
 /**

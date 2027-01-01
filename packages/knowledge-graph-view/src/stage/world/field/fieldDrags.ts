@@ -4,6 +4,7 @@
  */
 
 import type { PointerEvent as ReactPointerEvent } from 'react';
+import { movedPastSlop, pressOf } from '@builderforce/stage3d/kit';
 import type { Object3D } from 'three';
 import type { WorldEditing } from '../../../viewSpec/worldEditing';
 import type { StageBus } from '../../anchor/stageBus';
@@ -15,9 +16,6 @@ import type { FieldPreview } from './fieldPreview';
 import { liftObjects } from './liftObjects';
 import type { GroundPoint } from './ribbons';
 import { worldCameraOf } from './worldCamera';
-
-/** A press that ends this near (px) to where it began was not a drag. */
-const SLOP_PX = 5;
 
 export interface FieldDragInput { editing: WorldEditing; objects: FieldObjects }
 
@@ -33,8 +31,7 @@ export function fieldDrags(bus: StageBus, scene: Object3D, preview: FieldPreview
         editing.move(ids.map((id) => { const { x, z } = objects.get(id)!.at; return { id, x: x + dx, z: z + dz }; }));
     };
     const smallest = (id: string) => input().objects.get(id)?.at.resizable ?? { width: 1, depth: 1 };
-    const started = (e: ReactPointerEvent<HTMLElement>) => { e.preventDefault(); e.currentTarget.focus({ preventScroll: true }); return { x: e.clientX, y: e.clientY }; };
-    const dragged = (from: { x: number; y: number }, e: MouseEvent) => Math.hypot(e.clientX - from.x, e.clientY - from.y) > SLOP_PX;
+    const started = (e: ReactPointerEvent<HTMLElement>) => { e.preventDefault(); e.currentTarget.focus({ preventScroll: true }); return pressOf(e); };
 
     return {
         onMove(e, id) {
@@ -55,7 +52,7 @@ export function fieldDrags(bus: StageBus, scene: Object3D, preview: FieldPreview
                     lift.offset(by.x, by.z);
                     preview.set({ offsets: new Map([...all].map((one) => [one, by])) });
                 },
-                up: (u) => { done(); if (dragged(from, u)) put(ids, by.x, by.z); },
+                up: (u) => { done(); if (movedPastSlop(from, u)) put(ids, by.x, by.z); },
                 cancel: done,
             });
         },
@@ -71,7 +68,7 @@ export function fieldDrags(bus: StageBus, scene: Object3D, preview: FieldPreview
                     size = { width: Math.max(least.width, at.width + to.x - ground.x), depth: Math.max(least.depth, at.depth + to.z - ground.z) };
                     preview.set({ size: { id, ...size } });
                 },
-                up: (u) => { preview.clear(); if (dragged(from, u)) input().editing.resize(id, size); },
+                up: (u) => { preview.clear(); if (movedPastSlop(from, u)) input().editing.resize(id, size); },
                 cancel: () => preview.clear(),
             });
         },
@@ -87,7 +84,7 @@ export function fieldDrags(bus: StageBus, scene: Object3D, preview: FieldPreview
                 up: (u) => {
                     preview.clear();
                     // A press without a drag waits for the other end to be picked: the way in for a keyboard, and for a finger on a small screen.
-                    if (!dragged(from, u)) { arm(id, outlet); return; }
+                    if (!movedPastSlop(from, u)) { arm(id, outlet); return; }
                     const to = target(u);
                     if (to) input().editing.connect(id, to, outlet);
                 },

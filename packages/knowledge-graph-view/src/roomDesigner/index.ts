@@ -11,5 +11,5 @@ export { ROOM_STRUCTURE_LABELS_EN } from './roomStructureLabels';
 export { roomPieceNames } from './roomWords';
 export { useRoomView, type RoomLevelChoice, type RoomView } from './roomView';
 export type {
-    RoomBindingChoice, RoomBindingLists, RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRoom, RoomDesignerRooms, RoomPieceSelection, RoomPrevious, RoomSurroundings,
+    RoomBindingChoice, RoomBindingLists, RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRoom, RoomDesignerRooms, RoomPieceSelection, RoomPrevious, RoomSurroundings, RoomUnavailable,
 } from './roomDesignerTypes';

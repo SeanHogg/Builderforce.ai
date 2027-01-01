@@ -28,7 +28,7 @@ const meter = () => screen.getByTestId('agent-world-budget').querySelector('[rol
 describe('live-session play', () => {
     it('regression: with only live activity the play button works and the session starts following live', () => {
         render(<WorldTimeline copy={copy} value={LIVE} onChange={vi.fn()} activity={files(100_000)} onScrub={vi.fn()} />);
-        expect(play().hasAttribute('disabled')).toBe(false);
+        expect(play().getAttribute('aria-disabled')).toBeNull();
         expect(play().getAttribute('aria-label')).toBe(copy.stop);
         expect(source().textContent).toBe(copy.live);
         expect(source().querySelector('.aw-rdot')?.classList.contains('hollow')).toBe(false);
@@ -93,8 +93,8 @@ describe('live-session play', () => {
 
     it('regression: with nothing to play the play and speed buttons are disabled', () => {
         render(<WorldTimeline copy={copy} value={LIVE} onChange={vi.fn()} />);
-        expect(play().hasAttribute('disabled')).toBe(true);
-        expect(screen.getByRole('button', { name: '1×', description: /^Replay speed/ }).hasAttribute('disabled')).toBe(true);
+        expect(play().getAttribute('aria-disabled')).toBe('true');
+        expect(screen.getByRole('button', { name: '1×', description: /^Replay speed/ }).getAttribute('aria-disabled')).toBe('true');
     });
 });
 

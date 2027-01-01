@@ -85,6 +85,25 @@ describe('the grips', () => {
         fireEvent.click(handle, { detail: 0 });
         expect(arm).toHaveBeenCalledWith('a', 'yes');
     });
+
+    it('regression: a finger that wanders 6 px on a grip has not dragged it, a mouse that does has', () => {
+        const editing = port({ selected: ['a'] });
+        const { arm } = grips(editing, [row('a', 10, { outlets: [{ id: 'yes', name: 'Yes' }] }), row('b', 30)], () => target('card', { key: 'b' }));
+        const move = screen.getByRole('button', { name: 'Drag to move: The a' }), handle = screen.getByRole('button', { name: 'Connect from The a: Yes' });
+        const wander = (el: Element, pointerType: string) => {
+            for (const [type, x] of [['pointerdown', 100], ['pointermove', 106], ['pointerup', 106]] as const) {
+                fireEvent(el, new PointerEvent(type, { pointerId: 1, pointerType, clientX: x, clientY: 100, bubbles: true, cancelable: true }));
+            }
+        };
+        wander(move, 'touch'); wander(handle, 'touch');
+        expect(editing.move).not.toHaveBeenCalled();
+        expect(editing.connect).not.toHaveBeenCalled();
+        expect(arm).toHaveBeenCalledWith('a', 'yes');
+        wander(move, 'mouse'); wander(handle, 'mouse');
+        expect(editing.move).toHaveBeenCalledTimes(1);
+        expect(editing.connect).toHaveBeenCalledWith('a', 'b', 'yes');
+        expect(arm).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe('one selection', () => {

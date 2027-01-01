@@ -2,6 +2,7 @@
  * Whom a piece of the room can belong to, from the workspace's own lists: its people and agents (the team roster, and the agents the
  * session has work for), its upcoming meetings and its sessions. One list that cannot be read leaves the others usable.
  */
+import { getStoredTenant } from '@/lib/auth';
 import { getTeamRoster } from '@/lib/kernel/kernelApi';
 import { meetingsApi } from '@/lib/meetingsApi';
 import { creationSessionsApi } from '@/lib/builderforceApi';
@@ -22,8 +23,10 @@ export interface RoomBindingSource {
 }
 
 export async function loadRoomBindingLists({ sessionId, manifestAgents }: RoomBindingSource): Promise<RoomBindingLists> {
+  // One workspace's people and meetings are never offered in another: a switch does not always reload the page.
+  const tenant = getStoredTenant()?.id ?? 'none';
   const read = <T>(what: string, load: () => Promise<T>): Promise<T | null> =>
-    getOrSetClientCached(`room-bindings:${what}`, load, { ttlMs: REUSED_MS }).catch(recordedFailure(`Reading the ${what} a piece can belong to`, null));
+    getOrSetClientCached(`room-bindings:${tenant}:${what}`, load, { ttlMs: REUSED_MS }).catch(recordedFailure(`Reading the ${what} a piece can belong to`, null));
   const [team, assigned, meetings, sessions] = await Promise.all([
     read('team', getTeamRoster),
     sessionId === null ? [] : read(`agents of ${sessionId}`, () => readSessionAgents(sessionId)),

@@ -5,6 +5,7 @@ import { FURNITURE_ROLE } from '@builderforce/stage3d/kit';
 import type { ImportedModel, TwinDocument } from '@builderforce/stage3d/models';
 import { fillTemplate } from '../template';
 import { officeOfTwin } from './officeOfTwin';
+import { RailActions } from './railParts';
 import { RoomRailPage } from './RoomRailPage';
 import { metres, refusalText } from './roomWords';
 import type { RoomDesignerLabels, RoomDesignerPorts } from './roomDesignerTypes';
@@ -82,16 +83,15 @@ function ImportChoices({ file, model, office, designer, palette, labels, ports, 
         {asked && office
             ? <>
                 <p className="aw-rd-warn" role="alert">{labels.importReplace}</p>
-                <div className="aw-rd-row">
-                    <button type="button" className="ds-btn primary" disabled={busy} onClick={() => void open(office)}>{busy ? labels.uploading : labels.importReplaceConfirm}</button>
-                    <button type="button" className="ds-btn" disabled={busy} onClick={() => setAsked(false)}>{labels.cancel}</button>
-                </div>
+                <RailActions label={labels.importReplaceConfirm} actions={[
+                    { id: 'replace', label: busy ? labels.uploading : labels.importReplaceConfirm, icon: 'check', shown: true, disabled: busy, run: () => void open(office) },
+                    { id: 'cancel', label: labels.cancel, icon: 'close', shown: true, disabled: busy, run: () => setAsked(false) },
+                ]} />
             </>
-            : <div className="aw-rd-row">
-                {/* A file of one level or one piece has no ground of its own: it is more likely meant as a piece. */}
-                {office && <button type="button" className={office.room ? 'ds-btn primary' : 'ds-btn'} disabled={busy} onClick={() => setAsked(true)}>{labels.importOffice}</button>}
-                <button type="button" className={office?.room ? 'ds-btn' : 'ds-btn primary'} disabled={busy} onClick={() => void place()}>{busy ? labels.uploading : labels.importPlace}</button>
-            </div>}
+            : <RailActions label={labels.uploadModel} actions={[
+                ...(office ? [{ id: 'office', label: labels.importOffice, icon: 'home', shown: true, disabled: busy, run: () => setAsked(true) }] : []),
+                { id: 'place', label: busy ? labels.uploading : labels.importPlace, icon: 'three-d', shown: true, disabled: busy, run: () => void place() },
+            ]} />}
         {error && <p className="aw-rd-error" role="alert">{error}</p>}
     </div>;
 }

@@ -1,6 +1,7 @@
 /** What every model needs once it is a three tree: where it stands, how big it is, and giving its memory back. */
 
-import { Box3, Group, Texture, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
+import { Box3, Group, InstancedMesh, Mesh, Texture, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
+import { STEP_ITEMS, type Steps } from './mesh/steps';
 import { ModelRefused } from './modelLimits';
 
 /** What to do to a model so it stands on y = 0, centred on its origin, at the wanted size. */
@@ -11,9 +12,35 @@ export interface ModelRest {
   scale: number;
 }
 
-/** Measure every vertex where it really is (a turned part's own box would be too big). `fit`: metres its largest side must be. */
-export function modelRest(object: Object3D, fit: number | null = null): ModelRest {
-  const box = new Box3().setFromObject(object, true);
+/** The box around every vertex where it really is: a turned part's own box would be too big. Copies drawn as instances count by theirs. */
+function* boxAround(object: Object3D): Steps<Box3> {
+  const box = new Box3();
+  const point = new Vector3();
+  const meshes: Mesh[] = [];
+  // As before a frame is drawn: a skinned mesh is measured by its bones, wherever they come in the tree.
+  object.updateMatrixWorld(true);
+  object.traverse((child) => { if (child instanceof Mesh) meshes.push(child); });
+  let measured = 0;
+  for (const mesh of meshes) {
+    if (mesh instanceof InstancedMesh) {
+      mesh.computeBoundingBox();
+      box.union(mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld));
+      yield;
+      continue;
+    }
+    const count = (mesh.geometry as BufferGeometry).getAttribute('position')?.count ?? 0;
+    for (let index = 0; index < count; index += 1) {
+      box.expandByPoint(mesh.getVertexPosition(index, point).applyMatrix4(mesh.matrixWorld));
+      measured += 1;
+      if (measured % STEP_ITEMS === 0) yield;
+    }
+  }
+  return box;
+}
+
+/** Measure a model. `fit`: metres its largest side must be. */
+export function* modelRest(object: Object3D, fit: number | null = null): Steps<ModelRest> {
+  const box = yield* boxAround(object);
   const size = box.getSize(new Vector3());
   const largest = Math.max(size.x, size.y, size.z);
   if (box.isEmpty() || !Number.isFinite(largest) || largest <= 0) throw new ModelRefused('no-geometry');

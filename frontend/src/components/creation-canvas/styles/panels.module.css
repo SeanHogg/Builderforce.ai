@@ -132,14 +132,10 @@
   background:transparent; color:var(--canvas-muted);
   font-size:10px; text-overflow:ellipsis; white-space:nowrap; cursor:pointer;
 }
-/* BOTH attributes, deliberately. `aria-pressed` is what a toggle in a `role="group"`
-   sets (the drive and Miro account switchers) and `aria-selected` is what a `role="tab"`
-   sets (the ads and social panels' tab strips, now via `PanelTabs`). Only the first was
-   here, so every tab strip in the app rendered with no visible selection — three
-   identical pills and no way to tell which one you were on. */
-.driveAccounts button[aria-pressed='true'],
-.driveAccounts button[aria-selected='true'] { border-color:var(--canvas-accent-ink); background:var(--canvas-hover); color:var(--canvas-ink); }
+.driveAccounts button[aria-pressed='true'] { border-color:var(--canvas-accent-ink); background:var(--canvas-hover); color:var(--canvas-ink); }
 .driveAccounts button:focus-visible { outline:2px solid var(--canvas-accent-ink); outline-offset:1px; }
+/* Where the ads and social panels' tabs sit. Their look is `IconBar`'s. */
+.panelTabs { flex:none; padding:8px 10px 0; }
 
 /* The walk, not a tree:a drive is arbitrarily deep, so a breadcrumb says where
    you are and every step back is one tap. Scrolls sideways rather than wrapping

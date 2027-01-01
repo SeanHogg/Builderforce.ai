@@ -398,6 +398,7 @@ export function EvermindConsole({ adapter, canManage, labels, refreshMs = 20_000
     tabs.push({
       id: 'teach',
       label: t.tabTeach,
+      icon: 'knowledge',
       // The queue depth belongs here: "3 waiting" is a prompt to press Learn now, and
       // it is the one number that changes while you are on another tab.
       ...(head.pending > 0 ? { badge: String(head.pending), badgeTone: 'info' as const } : {}),
@@ -486,6 +487,7 @@ export function EvermindConsole({ adapter, canManage, labels, refreshMs = 20_000
       tabs.push({
         id: 'test',
         label: t.tabTest,
+        icon: 'play',
         // A failed readiness check follows you to the other tabs. A refusal you can only
         // see while standing on the tab that found it is a refusal you forget.
         ...(refused ? { badge: '!', badgeTone: 'bad' as const } : {}),
@@ -506,6 +508,7 @@ export function EvermindConsole({ adapter, canManage, labels, refreshMs = 20_000
       tabs.push({
         id: 'check',
         label: t.tabCheck,
+        icon: 'diagnostics',
         ...(issues > 0 ? { badge: String(issues), badgeTone: 'bad' as const } : {}),
         content: (
           <EvermindAnalyzer
@@ -526,6 +529,7 @@ export function EvermindConsole({ adapter, canManage, labels, refreshMs = 20_000
     tabs.push({
       id: 'maintain',
       label: t.tabMaintain,
+      icon: 'tools',
       content: (
         <>
           {canManage && (

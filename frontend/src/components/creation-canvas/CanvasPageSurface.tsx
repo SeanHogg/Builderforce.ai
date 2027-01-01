@@ -7,7 +7,8 @@
 import { useTranslations } from 'next-intl';
 import styles from './styles/surfaces.module.css';
 import { CanvasObjectSurface } from './CanvasObjectSurface';
-import { CanvasResumeEditor, type ResumeShareActions } from './CanvasResumeEditor';
+import { CanvasResumeEditor } from './CanvasResumeEditor';
+import type { ResumeShareActions } from './ResumeSharePanel';
 import { DocumentEditor } from './DocumentEditor';
 import { authoredMarkdown } from '@/lib/canvasDocuments';
 import type { CreationNodeData } from './types';

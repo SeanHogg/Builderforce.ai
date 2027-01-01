@@ -89,7 +89,7 @@ describe('CanvasPhoneAppBar', () => {
     const sheet = screen.getByTestId('canvas-stage-sheet');
 
     const idea = within(sheet).getByRole('tab', { name: 'Idea, Now' });
-    expect(idea).toHaveTextContent('Now · adds Chat, Board, Ideas, Knowledge, Room');
+    expect(idea).toHaveTextContent('Now · adds Chat, Ideas, Knowledge, Room');
     const make = within(sheet).getByRole('tab', { name: 'Make, Ready' });
     expect(make).toHaveAttribute('data-ready', 'true');
     expect(make).toHaveTextContent('Ready · adds App');

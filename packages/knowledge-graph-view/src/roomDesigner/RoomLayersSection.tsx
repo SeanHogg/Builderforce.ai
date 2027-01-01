@@ -1,18 +1,18 @@
-import { memo, useState } from 'react';
+import { memo } from 'react';
 import { IconBar } from '@builderforce/design-system/react';
 import { addRoomLayer, removeRoomLayer, updateRoomLayer, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { fillTemplate } from '../template';
 import { DangerZone, IconToggle, NameField } from './railParts';
 import type { RoomDesignerLabels } from './roomDesignerTypes';
+import type { RoomFullness } from './RoomStructureSections';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
 
 /** The room's layers: pieces to hide or lock together (the network gear, the seating). A locked one cannot be deleted. */
-export function RoomLayersSection({ design, designer, labels }: { design: CanvasRoomDesign; designer: FurnitureDesigner; labels: RoomDesignerLabels }) {
-    const [full, setFull] = useState(false);
+export function RoomLayersSection({ design, designer, labels, full, onAdded }: { design: CanvasRoomDesign; designer: FurnitureDesigner; labels: RoomDesignerLabels } & RoomFullness) {
     const layers = design.layers ?? [];
     const add = () => {
         const name = fillTemplate(labels.layerName, { n: layers.length + 1 });
-        setFull(!addRoomLayer(design, name));
+        onAdded(addRoomLayer(design, name) !== null);
         designer.editRoom((room) => addRoomLayer(room, name)?.design ?? room);
     };
     return <section className="aw-rd-sect" data-testid="room-layers">

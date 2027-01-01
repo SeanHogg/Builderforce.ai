@@ -6,6 +6,7 @@
 
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useThree } from '@react-three/fiber';
+import { rigOf } from '@builderforce/stage3d/kit';
 import { fillTemplate } from '../../../template';
 import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';
 import type { AgentWorldCopy } from '../../../viewSpec/agentWorldTypes';
@@ -73,6 +74,7 @@ export function FieldEditing({ bus, editing, objects, preview }: { bus: StageBus
                 if (now.editing.pen) return 'draw';
                 return shift || now.editing.gesture === 'select' ? 'box' : null;
             },
+            cameraPointers: () => rigOf(bus)?.pointers ?? null,
             groundAt: camera.groundAt,
             onMark: (points) => preview.set({ mark: points }),
             onMarkEnd: (points) => { preview.clear(); live.current.editing.pen?.stroke(points); },

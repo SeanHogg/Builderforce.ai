@@ -20,6 +20,12 @@ it("stands agents and people at the active room's pieces that are bound to them"
   expect(result.current.people).toEqual([{ id: 'person:ann', title: 'Ann', at: 'piece:desk-1' }, { id: 'person:vic', title: 'Vic' }]);
 });
 
+it('regression: a run stands at the piece given to the workspace agent it works as', () => {
+  const run = foldProtocol(initialWorld(), { type: 'agent.joined', agentId: 'chat:3', role: 'chat', source: 'chat', agentRef: 'agent-7' }, { seq: 1, ts: 1 });
+  const { result } = renderHook(() => useWorldBindings(design, run, people));
+  expect(result.current.crew.agents.map((agent) => agent.focus)).toEqual(['piece:desk-2']);
+});
+
 it("the people of a session stand at the room bound to it", () => {
   const { result } = renderHook(() => useWorldBindings(design, world, people, 's1'));
   expect(result.current.people?.map((person) => person.at)).toEqual(['piece:room-1', 'piece:room-1']);

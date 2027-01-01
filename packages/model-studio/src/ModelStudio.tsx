@@ -1,10 +1,11 @@
 /**
  * The ONE Model Studio (docs/specs/own-model.md §5, UP-G006): every Own Model surface behind one
  * tab strip, mounted the same way by the web workspace and the VS Code webview (and so Synapse).
- * The tabs are registry data (`TABS`), each a label key and a render; the container holds only
+ * The tabs are registry data (`TABS`), each an icon, a label key and a render; the container holds only
  * which tab is open and which journey the timeline shows.
  */
 import { useState, type ReactNode } from 'react';
+import { IconBar } from '@builderforce/design-system/react';
 import type { PublishedEvermindResult } from './client';
 import { useStudioT } from './host/ModelStudioHost';
 import type { StudioProjectFile, TrainingJob } from './types';
@@ -55,10 +56,10 @@ interface TabContext {
   datasetBuilt(): void;
 }
 
-const TABS: ReadonlyArray<{ id: ModelStudioTab; render(ctx: TabContext): ReactNode }> = [
-  { id: 'overview', render: (c) => <FinetuneStudioPanel projectId={c.props.projectId} files={c.props.files} onOpenFile={c.props.onOpenFile} onGoToTab={c.goTo} /> },
+const TABS: ReadonlyArray<{ id: ModelStudioTab; icon: string; render(ctx: TabContext): ReactNode }> = [
+  { id: 'overview', icon: 'home', render: (c) => <FinetuneStudioPanel projectId={c.props.projectId} files={c.props.files} onOpenFile={c.props.onOpenFile} onGoToTab={c.goTo} /> },
   {
-    id: 'train',
+    id: 'train', icon: 'activity',
     render: (c) => (
       <AITrainingPanel
         projectId={c.props.projectId} onLog={c.props.onLog} onJobCompleted={c.props.onJobCompleted}
@@ -66,17 +67,17 @@ const TABS: ReadonlyArray<{ id: ModelStudioTab; render(ctx: TabContext): ReactNo
       />
     ),
   },
-  { id: 'datasets', render: (c) => <BuildDatasetPanel projectId={c.props.projectId} onBuilt={c.datasetBuilt} onOpenJourney={c.openJourney} /> },
+  { id: 'datasets', icon: 'database', render: (c) => <BuildDatasetPanel projectId={c.props.projectId} onBuilt={c.datasetBuilt} onOpenJourney={c.openJourney} /> },
   {
-    id: 'optimize', render: (c) => (
+    id: 'optimize', icon: 'zap', render: (c) => (
       <OptimizationPanel key={c.props.projectId} projectId={c.props.projectId} datasetsVersion={c.datasetsVersion}
         openDatasets={() => c.switchTo('datasets')} openModels={() => c.switchTo('models')} openExport={() => c.switchTo('export')} openJourney={c.openJourney} />
     ),
   },
-  { id: 'models', render: (c) => <MyModelsList onOpenJourney={c.openJourney} /> },
-  { id: 'evaluate', render: () => <BenchmarkPanel /> },
-  { id: 'export', render: () => <ModelExportPanel /> },
-  { id: 'timeline', render: (c) => <PipelineTimeline traceId={c.traceId} projectId={c.props.projectId} /> },
+  { id: 'models', icon: 'brain', render: (c) => <MyModelsList onOpenJourney={c.openJourney} /> },
+  { id: 'evaluate', icon: 'target', render: () => <BenchmarkPanel /> },
+  { id: 'export', icon: 'download', render: () => <ModelExportPanel /> },
+  { id: 'timeline', icon: 'clock', render: (c) => <PipelineTimeline traceId={c.traceId} projectId={c.props.projectId} /> },
 ];
 
 export function ModelStudio(props: ModelStudioProps) {
@@ -107,26 +108,12 @@ export function ModelStudio(props: ModelStudioProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, height: '100%', background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <div
-        role="tablist" aria-label={t('tabsAria')}
-        style={{ display: 'flex', gap: 2, overflowX: 'auto', borderBottom: '1px solid var(--border-subtle)', padding: '0 clamp(8px, 2vw, 16px)', flexShrink: 0 }}
-      >
-        {TABS.map((entry) => {
-          const selected = entry.id === tab;
-          return (
-            <button
-              key={entry.id} type="button" role="tab" id={`ms-tab-${entry.id}`} aria-selected={selected} aria-controls="ms-tabpanel"
-              tabIndex={selected ? 0 : -1} onClick={() => switchTo(entry.id)}
-              style={{
-                background: 'transparent', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap', padding: '10px 12px', fontSize: '0.8rem',
-                color: selected ? 'var(--text-primary)' : 'var(--text-secondary)', fontWeight: selected ? 600 : 500,
-                borderBottom: `2px solid ${selected ? 'var(--coral-bright)' : 'transparent'}`, marginBottom: -1,
-              }}
-            >
-              {t(`tab.${entry.id}`)}
-            </button>
-          );
-        })}
+      <div style={{ borderBottom: '1px solid var(--border-subtle)', padding: '6px clamp(8px, 2vw, 16px)', flexShrink: 0 }}>
+        {/* `manual`: a tab loads its panel's data, so an arrow key only moves focus. */}
+        <IconBar
+          label={t('tabsAria')} value={tab} manual onPick={(id) => switchTo(id as ModelStudioTab)}
+          items={TABS.map(({ id, icon }) => ({ id, icon, label: t(`tab.${id}`), domId: `ms-tab-${id}`, controls: 'ms-tabpanel' }))}
+        />
       </div>
       <div role="tabpanel" id="ms-tabpanel" aria-labelledby={`ms-tab-${active.id}`} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {visitedOptimizer && <div hidden={tab !== 'optimize'}>{TABS.find(entry => entry.id === 'optimize')!.render(ctx)}</div>}

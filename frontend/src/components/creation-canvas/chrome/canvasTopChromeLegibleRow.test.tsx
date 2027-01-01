@@ -13,8 +13,9 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 
 /**
  * The World's ONE header row stays legible: the session title never paints over the phase stepper (the project picker's
- * `flex:none` trigger spilled out of its shrunk box, under the amber "Idea" step), and the stepper keeps its NAMES (the
- * mockup's stage strip) instead of folding them to bare dots and locks between 1100px and 1600px.
+ * `flex:none` trigger spilled out of its shrunk box, under the amber "Idea" step), and the stepper is icons, with the
+ * name beside the icon on the step you are in (user, 2026-12-31). A step without its text keeps its name for a screen
+ * reader and in its tooltip.
  */
 const TITLE = 'Untitled session';
 const STAGE_NAMES = ['Idea', 'Make', 'Run', 'Measure', 'Reach'];
@@ -97,17 +98,19 @@ describe('CanvasTopChrome — the World\'s one header row is legible', () => {
     expect(project?.declarations).toMatch(/min-width:\d/);
   });
 
-  it('regression: every phase step shows its name in the World header', () => {
+  it('regression: the phase you are in shows its name; every other step is its icon, still named and with a tooltip', () => {
     renderWithPhase(worldChrome(), { phase: 'idea', signals: {} });
     const tabs = within(screen.getByTestId('studio-header-row')).getAllByRole('tab');
     expect(tabs).toHaveLength(STAGE_NAMES.length);
     tabs.forEach((tab, index) => {
-      // The name is the step's second child: the selector the one-row header keeps visible.
-      expect(tab.children[1]).toHaveTextContent(STAGE_NAMES[index]!);
+      expect(tab.getAttribute('data-shown'), STAGE_NAMES[index]).toBe(index === 0 ? 'true' : null);
+      expect(tab.querySelector('svg'), STAGE_NAMES[index]).not.toBeNull();
+      expect(tab).toHaveAccessibleName(expect.stringContaining(STAGE_NAMES[index]!));
+      expect(tab.getAttribute('title'), STAGE_NAMES[index]).toBeTruthy();
     });
   });
 
-  it('regression: the phase names are not visually hidden on the World header between 1100px and 1600px', () => {
+  it('regression: the header\'s own stylesheet never hides the name of the phase you are in', () => {
     for (const prelude of [WIDE, BAND]) {
       for (const rule of rules(block(prelude))) {
         if (rule.selector.includes('.phase') && rule.selector.includes('span')) {
@@ -115,8 +118,5 @@ describe('CanvasTopChrome — the World\'s one header row is legible', () => {
         }
       }
     }
-    // And they override the stepper's own narrow-window fold (`phase.module.css`) in this row.
-    const keep = rules(block(WIDE)).find((rule) => rule.selector === ".header[data-rows='one'] .phase [role='tab'] span:nth-child(2)");
-    expect(keep?.declarations).toMatch(/display:inline/);
   });
 });

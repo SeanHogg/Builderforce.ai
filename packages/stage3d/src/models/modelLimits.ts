@@ -8,6 +8,8 @@ import { ASSET_MAX_MODEL_BYTES } from '@builderforce/asset-limits';
 export const MODEL_LIMITS = {
   bytes: ASSET_MAX_MODEL_BYTES,
   triangles: 1_000_000,
+  /** Entries in one list, or points a STEP file lists: three for every triangle a model may have. */
+  points: 3_000_000,
   nodes: 5_000,
   /** Pixels along a texture's longer side. */
   texture: 4_096,
@@ -48,7 +50,7 @@ export class ModelRefused extends Error {
 /** The refusal for each limit. `triangle`: how many of the unit make a triangle, for a limit the person is told in triangles. */
 const OVER: Readonly<Record<Exclude<keyof ModelLimits, 'pixels'>, { code: ModelRefusal; triangle?: number }>> = {
   bytes: { code: 'too-large' }, triangles: { code: 'too-many-triangles' }, nodes: { code: 'too-many-nodes' }, texture: { code: 'texture-too-large' },
-  vertices: { code: 'too-many-triangles', triangle: 3 }, numbers: { code: 'too-many-triangles', triangle: 9 },
+  points: { code: 'too-many-triangles', triangle: 3 }, vertices: { code: 'too-many-triangles', triangle: 3 }, numbers: { code: 'too-many-triangles', triangle: 9 },
 };
 
 /** Refuse the file when it has more of `what` than it may. */
@@ -56,7 +58,7 @@ export function withinModelLimit(what: keyof typeof OVER, actual: number): void 
   const limit = MODEL_LIMITS[what];
   if (actual <= limit) return;
   const { code, triangle } = OVER[what];
-  throw new ModelRefused(code, triangle ? { actual: Math.floor(actual / triangle), limit: MODEL_LIMITS.triangles } : { actual, limit });
+  throw new ModelRefused(code, triangle ? { actual: Math.ceil(actual / triangle), limit: MODEL_LIMITS.triangles } : { actual, limit });
 }
 
 /** Refuse pictures that are too much together. Told as the longer side each could have if they shared the limit evenly. */

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react';
 import {
-    ROOM_FURNITURE_SPECS, addRoomFurniture, isRoomPieceLocked, moveRoomFurniture, nestRoomFurniture, removeRoomFurniture, resizeRoomFloorInWorld,
+    ROOM_FURNITURE_SPECS, addRoomFurniture, isRoomPieceLocked, lockedRoomPieces, moveRoomFurniture, nestRoomFurniture, removeRoomFurniture, resizeRoomFloorInWorld,
     settleRoomDesignVersion, turnRoomFurniture, updateRoomFurniture,
     type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind, type RoomFurnitureModel, type RoomNestingProblem,
 } from '@builderforce/creation-canvas-contract';
@@ -20,7 +20,7 @@ export interface FurnitureDesigner {
     patchPiece(id: string, patch: RoomPiecePatch): void;
     rotateSelected(delta: number): void;
     /** Put the picked piece inside another, or take it out (null). Answers why it cannot be. */
-    nestSelected(parentId: string | null): RoomNestingProblem | null;
+    nestSelected(parentId: string | null): RoomNestingRefusal | null;
     removeSelected(): void;
     /** Resize the floor through the contract's rule (`resizeRoomFloorInWorld`): a piece outside HQ is never walled in. */
     resizeFloor(patch: Partial<CanvasRoomDesign['floor']>): void;
@@ -28,10 +28,18 @@ export interface FurnitureDesigner {
     editRoom(edit: (design: CanvasRoomDesign) => CanvasRoomDesign): void;
 }
 
-/** A new piece goes where the person is: inside the piece they entered, or on the level they look at. */
+/** Why a piece cannot go inside another. `locked`: the other one is on a locked layer, and what is put in it could not be taken out. */
+export type RoomNestingRefusal = RoomNestingProblem | 'locked';
+
+/** The ONE way this tab nests a piece: the contract's rule, and nothing goes into a piece on a locked layer. */
+function nestPiece(design: CanvasRoomDesign, id: string, parentId: string | null): { design: CanvasRoomDesign; problem: RoomNestingRefusal | null } {
+    return parentId !== null && lockedRoomPieces(design).has(parentId) ? { design, problem: 'locked' } : nestRoomFurniture(design, id, parentId);
+}
+
+/** A new piece goes where the person is: inside the piece they entered, when it may go in there, or on the level they look at. */
 function putWhereLooked(design: CanvasRoomDesign, id: string, view: RoomPieceSelection['view']): CanvasRoomDesign {
     if (view?.inside) {
-        const { design: nested, problem } = nestRoomFurniture(design, id, view.inside);
+        const { design: nested, problem } = nestPiece(design, id, view.inside);
         if (!problem) return updateRoomFurniture(nested, id, { position: [0, 0, 0] });
     }
     return typeof view?.level === 'string' ? updateRoomFurniture(design, id, { levelId: view.level }) : design;
@@ -75,7 +83,10 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
         const { design: withPiece, furniture } = addRoomFurniture(current, { kind, ...extra });
         // Put it down through the placement rule: a wall piece goes onto the back wall, a floor piece in front of the table.
         const z = ROOM_FURNITURE_SPECS[kind].wallMounted ? -current.floor.depth / 2 : Math.min(2, current.floor.depth / 2 - 1);
-        write(putWhereLooked(moveRoomFurniture(withPiece, furniture.id, 0, z), furniture.id, looked.current));
+        const put = putWhereLooked(moveRoomFurniture(withPiece, furniture.id, 0, z), furniture.id, looked.current);
+        write(put);
+        // It could not go into the piece the person is in: step out, to where it stands.
+        if (looked.current?.inside && put.furniture.at(-1)?.parentId === undefined) looked.current.enter(null);
         select(furniture.id);
     }, [write, select, here]);
 
@@ -91,9 +102,9 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
     const patchSelected = useCallback((patch: RoomPiecePatch) => { if (activeId) patchPiece(activeId, patch); }, [activeId, patchPiece]);
     const rotateSelected = useCallback((delta: number) => { editPiece(activeId, (current, id) => turnRoomFurniture(current, id, delta)); }, [activeId, editPiece]);
     const nestSelected = useCallback((parentId: string | null) => {
-        let problem: RoomNestingProblem | null = null;
+        let problem: RoomNestingRefusal | null = null;
         editPiece(activeId, (current, id) => {
-            const nested = nestRoomFurniture(current, id, parentId);
+            const nested = nestPiece(current, id, parentId);
             problem = nested.problem;
             return nested.design;
         });

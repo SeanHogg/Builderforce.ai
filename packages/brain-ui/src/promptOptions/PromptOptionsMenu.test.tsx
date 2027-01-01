@@ -30,6 +30,21 @@ const mode = {
 };
 
 describe('<PromptOptionsMenu> tabs', () => {
+  it('regression: each tab is an icon, and only the open one draws its text', () => {
+    const { el, unmount } = mount(
+      <PromptOptionsMenu mode={mode} effort="balanced" onEffortChange={() => {}} status={<div>plan details</div>} />,
+    );
+    act(() => { (el.querySelector('.bf-pmenu__trigger') as HTMLButtonElement).click(); });
+    const shown = () => [...el.querySelectorAll<HTMLElement>('[role="tab"][data-shown]')].map((tab) => tab.textContent);
+    const tabs = [...el.querySelectorAll<HTMLElement>('[role="tab"]')];
+    expect(tabs.map((tab) => tab.title)).toEqual(['Agents', 'Effort', 'Status']);
+    expect(tabs.every((tab) => tab.querySelector('svg'))).toBe(true);
+    expect(shown()).toEqual(['Agents']);
+    act(() => { tabs[1]!.click(); });
+    expect(shown()).toEqual(['Effort']);
+    unmount();
+  });
+
   it('opens onto Agents / Effort / Status tabs instead of a single scrolling list', () => {
     const { el, unmount } = mount(
       <PromptOptionsMenu

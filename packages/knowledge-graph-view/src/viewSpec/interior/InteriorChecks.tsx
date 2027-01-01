@@ -1,5 +1,5 @@
 /** The rules an object is held to: what each says now, the part it is about, and the way to fix it. */
-import { Icon, type IconName } from '@builderforce/design-system/react';
+import { Icon, IconBar, type IconName } from '@builderforce/design-system/react';
 import type { AnatomyCheck } from '@builderforce/creation-canvas-contract';
 import { fillTemplate } from '../../template';
 import type { AgentWorldCopy } from '../agentWorldCopyTypes';
@@ -20,13 +20,13 @@ const verdict = ({ state, advisory }: AnatomyCheck): Verdict => (state === 'fail
 export function InteriorChecks({ copy, source, level, actions, busy, onFix }: InteriorViewProps & { busy: boolean; onFix(partId: string): void }) {
     const words = wordsOf(source);
     return <>
-        <div className="aw-inside__acts">
-            <button type="button" className="aw-btn" disabled={busy} onClick={actions.recheck}><Icon name="refresh" size={14} /><span>{copy.insideCheckAgain}</span></button>
-        </div>
+        <IconBar mode="actions" label={copy.insideChecks} value={null}
+            items={[{ id: 'again', label: copy.insideCheckAgain, icon: 'refresh', disabled: busy, run: actions.recheck }]} />
         {level.checks.length ? <ul className="aw-inside__list">{level.checks.map((check) => {
             const says = verdict(check);
             const part = partOf(level.allParts, check.partId ?? null);
             const name = part ? words(part.name) : '';
+            const fixName = fillTemplate(copy.insideFixPart, { name }), aboutName = fillTemplate(copy.insideAbout, { name });
             const edit = check.state === 'fail' ? part?.edit : undefined;
             const fix = () => {
                 if (!part || !edit) return;
@@ -38,12 +38,10 @@ export function InteriorChecks({ copy, source, level, actions, busy, onFix }: In
                 <span className="aw-inside__verdict"><Icon name={VERDICT_UI[says].icon} size={16} /><span>{copy[VERDICT_UI[says].label]}</span></span>
                 <span className="aw-inside__name">{words(check.label)}</span>
                 {check.detail ? <small>{words(check.detail)}</small> : null}
-                {part ? <div className="aw-inside__acts">
-                    {edit ? <button type="button" className="aw-btn" aria-label={fillTemplate(copy.insideFixPart, { name })} onClick={fix}>
-                        <Icon name="edit" size={14} /><span>{copy.insideFix}</span></button> : null}
-                    <button type="button" className="aw-btn" aria-label={fillTemplate(copy.insideAbout, { name })} onClick={() => actions.reveal(part.id)}>
-                        <Icon name="chevron-right" size={14} /><span>{name}</span></button>
-                </div> : null}
+                {part ? <IconBar mode="actions" label={words(check.label)} value={null} items={[
+                    ...(edit ? [{ id: 'fix', label: copy.insideFix, name: fixName, title: fixName, icon: 'edit', run: fix }] : []),
+                    { id: 'about', label: name, name: aboutName, title: aboutName, icon: 'chevron-right', run: () => actions.reveal(part.id) },
+                ]} /> : null}
             </li>;
         })}</ul> : <p className="aw-empty">{copy.insideNoChecks}</p>}
     </>;

@@ -14,7 +14,7 @@ function OpenDock() {
 }
 
 it('regression: Environments renders inside world-dock-body without a second header or portal', () => {
-  render(<CanvasTestValues actions={{ files: {} as never, intake: {} as never }} boardState={{ openNodePanel: vi.fn() }} sessionState={{ dockPanel: 'environments' } as never}><OpenDock /></CanvasTestValues>);
+  render(<CanvasTestValues runtime={{}} actions={{ files: {} as never, intake: {} as never }} boardState={{ openNodePanel: vi.fn() }} sessionState={{ dockPanel: 'environments' } as never}><OpenDock /></CanvasTestValues>);
   const body = screen.getByTestId('world-dock-body');
   expect(within(body).getByText('environments.empty')).toBeTruthy();
   expect(document.querySelector('.slide-panel-header, .slide-panel-drawer')).toBeNull();

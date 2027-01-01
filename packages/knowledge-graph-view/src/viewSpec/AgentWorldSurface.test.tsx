@@ -71,8 +71,8 @@ describe('AgentWorldSurface', () => {
     it('disables play and speed without commits', () => {
         render(<AgentWorldSurface />);
         const timeline = within(screen.getByTestId('agent-world-timeline'));
-        expect((timeline.getByRole('button', { name: 'Run' }) as HTMLButtonElement).disabled).toBe(true);
-        expect((timeline.getByRole('button', { name: '1×' }) as HTMLButtonElement).disabled).toBe(true);
+        expect(timeline.getByRole('button', { name: 'Run' }).getAttribute('aria-disabled')).toBe('true');
+        expect(timeline.getByRole('button', { name: '1×' }).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('switches to Selected when an object is chosen, and to a place tab when that place opens', () => {
@@ -121,7 +121,9 @@ describe('focusFromViewSpec', () => {
         const stage = container.querySelector('[data-stage]');
         expect(stage).toBeTruthy();
         fireEvent.click(toggle);
-        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        // The button names the view it goes to: in the flat map it offers 3D, so the way back is what a screen reader hears.
+        expect(screen.getByRole('button', { name: '3D' })).toBe(toggle);
+        expect(screen.queryByRole('button', { name: 'Flat' })).toBeNull();
         expect(container.querySelector('[data-stage]')).toBe(stage);
     });
 
@@ -188,7 +190,7 @@ describe('AgentWorldSurface shell parity', () => {
     it('renders the methodology strip only when stages are passed', () => {
         const onStage = vi.fn();
         render(<AgentWorldSurface stages={[{ id: 's1', title: 'Plan', current: true }]} onStage={onStage} />);
-        const button = screen.getByText('Plan');
+        const button = screen.getByRole('button', { name: 'Plan' });
         expect(button.getAttribute('aria-current')).toBe('step');
         fireEvent.click(button);
         expect(onStage).toHaveBeenCalledWith('s1');

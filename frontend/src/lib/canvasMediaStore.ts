@@ -3,6 +3,7 @@ import { apiRequestStream } from '@/lib/apiClient';
 import { AUTH_API_URL, getStoredTenant } from '@/lib/auth';
 import { fetchWithTransportReport } from '@/lib/errors/transportFailure';
 import { BRAIN_UPLOAD_PATH } from '@seanhogg/builderforce-brain-embedded';
+import { modelFileBytes } from '@builderforce/stage3d/models/mesh';
 
 /** The tenant-authenticated read URL of a private upload; never the public `/api/assets/<key>`. */
 export function privateUploadUrl(key: string): string {
@@ -78,25 +79,42 @@ export class MediaDownloadDropped extends Error {
 }
 
 /**
- * Fetch an uploaded file's bytes as a blob, the way the app is allowed to read it. A download that stops
- * part-way rejects with {@link MediaDownloadDropped}.
+ * Ask for an uploaded file the way the app is allowed to read it. Rejects when the answer is not the file.
  *
  * `uploadCanvasFile` URLs (`/api/brain/uploads/<key>`) are tenant-authenticated: they need
  * the bearer token, which an `<img>` or a bare `fetch` cannot send, so they go through the
  * app's authenticated request helper. Any other URL (a public `/api/assets/<key>`, a signed
  * `/api/brain-files/...`, someone else's https) is a plain credential-less CORS fetch.
- * A blob is same-origin, so a canvas it is drawn on stays readable for export.
+ * `signal` ends the request, with its own reason.
+ */
+async function fetchCanvasMedia(url: string, signal?: AbortSignal): Promise<Response> {
+  const uploadPath = authenticatedUploadPath(url);
+  const stoppable: Pick<RequestInit, 'signal'> = signal ? { signal } : {};
+  const asked = uploadPath
+    ? apiRequestStream(uploadPath, stoppable)
+    : fetchWithTransportReport(url, { mode: 'cors', credentials: 'omit', ...stoppable }, { silent: true });
+  const response = await asked.catch((error: unknown) => {
+    // The transport words an ended request as a failure to connect.
+    signal?.throwIfAborted();
+    throw error;
+  });
+  if (!response.ok) throw new Error(`media fetch failed: ${response.status}`);
+  return response;
+}
+
+/**
+ * Fetch an uploaded file's bytes as a blob ({@link fetchCanvasMedia}). A download that stops part-way rejects
+ * with {@link MediaDownloadDropped}. A blob is same-origin, so a canvas it is drawn on stays readable for export.
  */
 export async function fetchCanvasMediaBlob(url: string): Promise<Blob> {
-  const uploadPath = authenticatedUploadPath(url);
-  const response = uploadPath
-    ? await apiRequestStream(uploadPath)
-    : await fetchWithTransportReport(url, { mode: 'cors', credentials: 'omit' }, { silent: true });
-  if (!response.ok) throw new Error(`media fetch failed: ${response.status}`);
+  const response = await fetchCanvasMedia(url);
   return response.blob().catch((error: unknown) => { throw new MediaDownloadDropped(error); });
 }
 
-/** The same read as raw bytes, for a file that is parsed rather than shown: a 3D model in the World or on a card. */
-export async function readCanvasMediaBytes(url: string): Promise<ArrayBuffer> {
-  return (await fetchCanvasMediaBlob(url)).arrayBuffer();
+/**
+ * The bytes of a 3D model file, in the World or on a card. The download ends when the file is over a model's
+ * limit (`ModelRefused`) or `signal` aborts.
+ */
+export async function readCanvasMediaBytes(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  return modelFileBytes(await fetchCanvasMedia(url, signal), signal);
 }

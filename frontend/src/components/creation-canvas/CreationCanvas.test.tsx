@@ -1388,7 +1388,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   it('keeps anonymous object comments unblocked as a save-later collaboration step', async () => {
     render(<CreationCanvas initialSurface="room" sessionId="local-comment-test" persistence="local" />);
     await addWorldObject('note');
-    fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
 
     expect(screen.getByText('Collaboration starts when you save')).toBeInTheDocument();
     expect(screen.getByText(/Sign in to add comments, mentions, shared activity/i)).toBeInTheDocument();

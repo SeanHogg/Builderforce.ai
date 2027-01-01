@@ -41,6 +41,20 @@ describe('a click on the stage', () => {
         expect(s.on.onLetGo).not.toHaveBeenCalled();
     });
 
+    it('regression: a finger that wanders 6 px still picks, a mouse that does has dragged', () => {
+        s.on.under = kiosk;
+        const press = (pointerType: string) => {
+            for (const [type, x] of [['pointerdown', 10], ['pointermove', 16], ['pointerup', 16]] as const) {
+                s.canvas.dispatchEvent(new PointerEvent(type, { pointerType, clientX: x, clientY: 10, bubbles: true }));
+            }
+            s.send('click', 16, 10);
+        };
+        press('mouse');
+        expect(s.on.onPick).not.toHaveBeenCalled();
+        press('touch');
+        expect(s.on.onPick).toHaveBeenCalledWith(kiosk);
+    });
+
     it('regression: a click on a mark, a link or a badge, or while walking, lets nothing go', () => {
         s.on.stage = 'mark'; s.click();
         s.on.stage = 'link'; s.click();

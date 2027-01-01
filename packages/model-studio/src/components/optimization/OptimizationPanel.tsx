@@ -104,7 +104,7 @@ export function OptimizationPanel(props: Props) {
   if (!run) return <NotebookPanel {...props} />;
   return <>
     <SegmentedControl ariaLabel={t('mode')} value={mode} onChange={setMode}
-      options={[{ value: 'notebook', label: t('notebook') }, { value: 'container', label: t('browser') }]} />
+      options={[{ value: 'notebook', label: t('notebook'), icon: 'knowledge' }, { value: 'container', label: t('browser'), icon: 'monitor' }]} />
     {mode === 'container' ? <ContainerPanel key={props.projectId} projectId={props.projectId} run={run} /> : <NotebookPanel {...props} />}
   </>;
 }

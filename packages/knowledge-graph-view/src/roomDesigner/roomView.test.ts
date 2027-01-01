@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { roomPieceWorldTransform, type CanvasRoomDesign, type RoomFurniture } from '@builderforce/creation-canvas-contract';
+import { roomPieceWorldTransform, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
+import { building, piece } from './buildingFixture';
 import { WHOLE_BUILDING, designInView, frameOfView, groundInView, levelsInView, roomTrail, useRoomView } from './roomView';
 
-const piece = (id: string, extra: Partial<RoomFurniture> = {}): RoomFurniture => ({ id, kind: 'desk', position: [0, 0, 0], yaw: 0, scale: [1, 1, 1], ...extra });
-const design: CanvasRoomDesign = {
-    schemaVersion: 3, layout: 'custom', floor: { width: 12, depth: 10 }, wall: { height: 3 },
+const design = building({
     levels: [
         { id: 'cellar', name: 'Cellar', elevation: -3, height: 3 }, { id: 'first', name: 'First', elevation: 3, height: 3 }, { id: 'attic', name: 'Attic', elevation: 6, height: 3 },
     ],
@@ -14,7 +13,7 @@ const design: CanvasRoomDesign = {
         piece('rack', { kind: 'shelf', levelId: 'cellar' }), piece('sofa', { kind: 'sofa' }), piece('desk', { levelId: 'first', position: [4, 0, 2] }),
         piece('lamp', { kind: 'lamp', parentId: 'desk', position: [0.2, 0.74, 0] }), piece('bulb', { kind: 'lamp', parentId: 'lamp', position: [0, 1, 0] }), piece('bed', { levelId: 'attic' }),
     ],
-};
+});
 const ids = (shown: CanvasRoomDesign) => shown.furniture.map(({ id }) => id);
 
 describe('what is on show', () => {

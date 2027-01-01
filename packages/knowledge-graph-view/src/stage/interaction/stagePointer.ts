@@ -7,11 +7,8 @@
  * empty canvas cursor falls back to it.
  */
 
-import { STAGE_LONG_PRESS, type StageLongPressDetail } from '@builderforce/stage3d/kit';
+import { movedPastSlop, pressOf, STAGE_LONG_PRESS, type PressPoint, type StageLongPressDetail } from '@builderforce/stage3d/kit';
 import type { Target } from './affordances';
-
-/** A press that moves further than this (px) before it lifts was a drag, not a click. */
-const CLICK_SLOP_PX = 5;
 
 export interface StagePointerPorts {
     /** The place object or agent under a client point on the canvas. */
@@ -30,13 +27,13 @@ export interface StagePointerPorts {
 
 /** Binds the pointer to the stage's `box`; returns the unbind. `ports` is read at each event, so it always sees the latest. */
 export function bindStagePointer(box: HTMLElement, canvas: HTMLElement, ports: () => StagePointerPorts): () => void {
-    let press: { x: number; y: number; dragged: boolean } | null = null;
+    let press: (PressPoint & { dragged: boolean }) | null = null;
     const hover = (t: Target | null) => {
         canvas.style.cursor = t && !ports().walking() ? 'pointer' : '';
         ports().onHover(t?.key ?? null);
     };
     const boxPoint = (e: MouseEvent) => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    const track = (e: MouseEvent) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_SLOP_PX) press.dragged = true; };
+    const track = (e: MouseEvent) => { if (press && movedPastSlop(press, e)) press.dragged = true; };
     const move = (e: PointerEvent) => {
         track(e);
         ports().onPoint(boxPoint(e));
@@ -44,7 +41,7 @@ export function bindStagePointer(box: HTMLElement, canvas: HTMLElement, ports: (
         hover(e.target === canvas ? ports().objectAt(e.clientX, e.clientY) : null);
     };
     const leave = () => { ports().onPoint(null); hover(null); };
-    const down = (e: PointerEvent) => { press = { x: e.clientX, y: e.clientY, dragged: false }; };
+    const down = (e: PointerEvent) => { press = { ...pressOf(e), dragged: false }; };
     const click = (e: MouseEvent) => {
         track(e);
         const from = press;

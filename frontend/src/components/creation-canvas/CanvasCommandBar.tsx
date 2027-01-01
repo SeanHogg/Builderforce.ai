@@ -3,7 +3,7 @@
 // would only add another file to the architecture ratchet's client-component tally — the
 // same reason `CanvasSessionActions` omits it.
 import { useTranslations } from 'next-intl';
-import { Icon } from '@/components/ui/Icon';
+import { IconBar } from '@builderforce/design-system/react';
 import { canvasChromeShows } from '@/lib/canvasChrome';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import type { CanvasSessionActionId } from '@/lib/canvasSessionActions';
@@ -36,6 +36,7 @@ export function CanvasCommandBar({
 }: CanvasCommandBarProps) {
   const t = useTranslations('creationCanvas');
   const showsActions = canvasChromeShows('actions', collapsed);
+  const foldLabel = collapsed ? t('expandBar') : t('collapseBar');
   /**
    * What this bar puts into each named group. Every entry is gated by the ONE collapse
    * table — `canvasChromeShows` — rather than by a rule this component remembers, which
@@ -50,15 +51,14 @@ export function CanvasCommandBar({
          leftwards rather than jumping under the cursor that just pressed it. */
       trail: <>
         {showsActions && boardMenu}
-        <button
-          type="button"
+        <IconBar
+          mode="toggle"
+          label={foldLabel}
           className={styles.commandBarCollapse}
-          data-testid="canvas-bar-collapse"
-          aria-pressed={collapsed}
-          aria-label={collapsed ? t('expandBar') : t('collapseBar')}
-          title={collapsed ? t('expandBar') : t('collapseBar')}
-          onClick={onToggleCollapse}
-        ><Icon name={collapsed ? 'expand-bar' : 'collapse-bar'} size={null} /></button>
+          value={collapsed ? 'fold' : null}
+          onPick={onToggleCollapse}
+          items={[{ id: 'fold', label: foldLabel, icon: collapsed ? 'expand-bar' : 'collapse-bar', data: { 'data-testid': 'canvas-bar-collapse' } }]}
+        />
       </>,
     },
   };

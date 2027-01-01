@@ -73,7 +73,10 @@ describe('CanvasResumeEditor', () => {
   it('keeps the protected original edit tab disabled', () => {
     const family = createResumeFamily({ title: 'Uploaded', markdown: '# Original', idFactory: () => 'original' });
     renderSection('Details', <CanvasResumeEditor data={{ kind: 'resume', title: 'Uploaded', ...resumeNodePatch(family) }} onEdit={vi.fn()} />);
-    expect(screen.getByRole('tab', { name: 'Edit' })).toBeDisabled();
+    // An `IconBar` item that is off stays reachable, so its name and tooltip can be read; it does nothing.
+    expect(screen.getByRole('tab', { name: 'Edit' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Edit' }));
+    expect(screen.getByRole('tab', { name: 'Edit' })).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByText('Protected original')).toBeTruthy();
   });
 

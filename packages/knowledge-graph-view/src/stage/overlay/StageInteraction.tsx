@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { movedPastSlop, pressOf, rigOf, type PressPoint } from '@builderforce/stage3d/kit';
 import type { StageRenderer } from '../renderer';
 import { StageProxies } from '../StageProxies';
 import type { Placement } from '../types';
@@ -34,9 +35,6 @@ export interface StageInteractionProps {
     /** A click on empty space: clear the selection. */
     onClear?: (() => void) | undefined;
 }
-
-/** A press that moved more than this is a drag (the rig's), not a click. */
-const CLICK_SLOP_PX = 4;
 
 /** Re-renders when the camera owner changes the bus's options (incident index, path, line picks). */
 function useBusOptions(bus: StageBus): StageBus['options'] {
@@ -99,18 +97,19 @@ export function StageInteraction({ bus, renderer, keys, placement, tweening, sel
     useEffect(() => {
         const box = own.current?.parentElement;
         if (!box) return undefined;
-        let down: { x: number; y: number } | null = null;
+        let down: PressPoint | null = null;
         const at = (e: PointerEvent) => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
         const move = (e: PointerEvent) => {
             const p = at(e), hit = bus.pick(p.x, p.y);
             bus.setHover(hit?.kind === 'mark' ? hit.slot : -1);
             box.style.cursor = hit ? 'pointer' : '';
         };
-        const press = (e: PointerEvent) => { down = at(e); };
+        // A finger beside one the camera holds is a pinch: neither finger's lift is a click.
+        const press = (e: PointerEvent) => { down = rigOf(bus)?.pointers?.holdsOther(e.pointerId) ? null : pressOf(e); };
         const release = (e: PointerEvent) => {
             const p = at(e), from = down;
             down = null;
-            if (!from || Math.hypot(p.x - from.x, p.y - from.y) > CLICK_SLOP_PX) return;
+            if (!from || movedPastSlop(from, e)) return;
             const hit = bus.pick(p.x, p.y);
             if (hit?.kind === 'mark') { const key = bus.keys[hit.slot]; if (key) select.current(key); }
             else if (hit?.kind === 'link') bus.options.onLink?.(hit, p);

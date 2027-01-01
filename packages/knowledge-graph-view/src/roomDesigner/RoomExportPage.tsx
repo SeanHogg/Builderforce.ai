@@ -3,6 +3,7 @@ import type { CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import type { RoomPalette } from '@builderforce/stage3d';
 import type { TwinPiecePrivate, TwinScope } from '@builderforce/stage3d/models';
 import { fillTemplate } from '../template';
+import { RailActions } from './railParts';
 import type { RoomExportFile, RoomExportProgress } from './roomExport';
 import { RoomRailPage } from './RoomRailPage';
 import { megabytes, refusalText, roomPieceNames } from './roomWords';
@@ -109,15 +110,15 @@ export function RoomExportPage({ design, title, picked, surroundings, palette, l
             {working
                 ? <div className="aw-rd-row">
                     <p className="aw-rd-status" role="status">{state.step === 'reading' ? fillTemplate(labels.exportReading, { n: state.n, total: state.total }) : labels.exportWriting}</p>
-                    <button type="button" className="ds-btn" onClick={reset}>{labels.exportStop}</button>
+                    <RailActions label={labels.exportModel} actions={[{ id: 'stop', label: labels.exportStop, icon: 'stop', shown: true, tone: 'danger', run: reset }]} />
                 </div>
-                : state.step !== 'ready' && <button type="button" className="ds-btn primary" onClick={() => void prepare()}>{labels.exportPrepare}</button>}
+                : state.step !== 'ready' && <RailActions label={labels.exportModel} actions={[{ id: 'prepare', label: labels.exportPrepare, icon: 'three-d', shown: true, run: () => void prepare() }]} />}
             {state.step === 'failed' && <p className="aw-rd-error" role="alert">{state.message}</p>}
         </div>
         {state.step === 'ready' && <div className="aw-rd-sect">
             <p className="aw-rd-status" role="status">{fillTemplate(labels.exportReady, { size: megabytes(state.file.data.byteLength), triangles: state.file.triangles.toLocaleString() })}</p>
             <LeftOut file={state.file} names={names} labels={labels} />
-            <button type="button" className="ds-btn primary" onClick={() => ports.saveFile?.(state.file.data, state.fileName)}>{labels.exportSave}</button>
+            <RailActions label={labels.exportModel} actions={[{ id: 'save', label: labels.exportSave, icon: 'download', shown: true, run: () => ports.saveFile?.(state.file.data, state.fileName) }]} />
         </div>}
     </RoomRailPage>;
 }

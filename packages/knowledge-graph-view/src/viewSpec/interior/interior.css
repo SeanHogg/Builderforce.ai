@@ -1,7 +1,5 @@
 /* Inside an object: the three lists in the panel, and the World dimmed behind what stands there. Theme tokens only. */
 .aw-inside { display: grid; gap: 8px; min-width: 0; padding-block: 8px; font-size: 13px; }
-.aw-inside .aw-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
-.aw-inside .aw-btn > span { min-width: 0; overflow-wrap: anywhere; text-align: start; }
 .aw-inside__live { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--bf-text-muted); }
 .aw-inside__live[data-failed] { color: var(--bf-text); padding: 6px 8px; border: 1px solid var(--bf-danger); border-radius: 8px; }
 .aw-inside__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

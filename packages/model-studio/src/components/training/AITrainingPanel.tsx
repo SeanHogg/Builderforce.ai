@@ -5,6 +5,7 @@
  * browser-runtime Python training import is the host's `slots.PythonTrainingImport`.
  */
 import { useState, useCallback, useEffect, useMemo } from 'react';
+import { IconBar } from '@builderforce/design-system/react';
 import { DEFAULT_CONFIG, trainingPermission } from './trainingDefaults';
 import { hasWebGpu } from '@seanhogg/builderforce-memory-engine/device';
 import type { HuggingFaceTokenizerSpec } from '@seanhogg/builderforce-memory-engine';
@@ -50,7 +51,11 @@ export interface AITrainingPanelProps {
 
 type PanelTab = 'configure' | 'datasets' | 'jobs';
 
-const TABS: ReadonlyArray<[PanelTab, string]> = [['configure', 'tabConfigure'], ['datasets', 'tabDatasets'], ['jobs', 'tabJobs']];
+const TABS: ReadonlyArray<{ id: PanelTab; label: string; icon: string }> = [
+  { id: 'configure', label: 'tabConfigure', icon: 'settings' },
+  { id: 'datasets', label: 'tabDatasets', icon: 'database' },
+  { id: 'jobs', label: 'tabJobs', icon: 'list-todo' },
+];
 
 export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataMode = 'workspace', workspaceEnabled = true, onLocalArtifactCompleted, onModelPublished, datasetsVersion = 0 }: AITrainingPanelProps) {
   const t = useStudioT('aiTraining');
@@ -181,29 +186,8 @@ export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataM
         </div>
       </div>
 
-      {/* Tabs — theme-aware so readable in light mode */}
-      <div className="flex" role="tablist" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-        {TABS.map(([tabId, label]) => (
-          <button
-            key={tabId}
-            type="button"
-            role="tab"
-            aria-selected={tab === tabId}
-            onClick={() => setTab(tabId)}
-            style={{
-              padding: '6px 12px',
-              fontSize: '0.75rem',
-              background: tab === tabId ? 'var(--bg-elevated)' : 'transparent',
-              color: tab === tabId ? 'var(--text-primary)' : 'var(--text-secondary)',
-              border: 'none',
-              borderTop: tab === tabId ? '2px solid var(--coral-bright)' : '2px solid transparent',
-              cursor: 'pointer',
-              fontFamily: 'var(--font-display)',
-            }}
-          >
-            {t(label)}
-          </button>
-        ))}
+      <div className="px-3 py-1" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+        <IconBar label={t('title')} value={tab} onPick={(id) => setTab(id as PanelTab)} items={TABS.map((entry) => ({ ...entry, label: t(entry.label) }))} />
       </div>
 
       <div className="flex-1 overflow-y-auto">

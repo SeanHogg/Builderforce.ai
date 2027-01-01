@@ -42,6 +42,8 @@ export interface RoomDesignerLabels extends RoomStructureLabels {
     imagePlaceholder: string;
     uploadImage: string;
     clearImage: string;
+    /** The typed address of a picture is not one a room may show (`roomSafeUrl`). */
+    imageRefused: string;
     remove: string;
     room: string;
     floorWidth: string;
@@ -121,6 +123,9 @@ export interface RoomPrevious {
     /** Keep this one (null: none). The host stores it before it stores the design that replaces it. */
     keep(design: CanvasRoomDesign | null): void;
 }
+
+/** The host does not have the stored room: it is still being read, or, with a message in words, could not be. */
+export interface RoomUnavailable { message?: string }
 
 /** The ONE picked piece, shared with the World's Design mode (`WorldRoom.picked` / `onPick`). */
 export interface RoomPieceSelection {

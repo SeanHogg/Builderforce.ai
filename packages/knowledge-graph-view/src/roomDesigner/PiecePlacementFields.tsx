@@ -1,13 +1,13 @@
 import { useCallback, useMemo, useState, type RefObject } from 'react';
 import {
     ROOM_FURNITURE_SPECS, ROOM_PIECE_LIMITS, ROOM_STRUCTURE_LIMITS, roomPieceElevation, roomPieceFamily, roomPieceFootprint, setRoomPieceElevation, turnRoomFurniture,
-    type CanvasRoomDesign, type RoomFurniture, type RoomNestingProblem,
+    type CanvasRoomDesign, type RoomFurniture,
 } from '@builderforce/creation-canvas-contract';
 import { fillTemplate } from '../template';
 import { NumberField } from './NumberField';
 import { metres } from './roomWords';
 import type { RoomDesignerLabels } from './roomDesignerTypes';
-import type { FurnitureDesigner } from './useFurnitureDesigner';
+import type { FurnitureDesigner, RoomNestingRefusal } from './useFurnitureDesigner';
 
 type Axis = 0 | 1 | 2;
 const AXIS_LABEL = { 0: 'pieceWidth', 1: 'pieceHeight', 2: 'pieceDepth' } as const satisfies Record<Axis, keyof RoomDesignerLabels>;
@@ -34,7 +34,7 @@ export function PiecePlacementFields({ item, design, designer, names, labels, in
     /** "Put inside" puts the keyboard here. */
     insideRef: RefObject<HTMLSelectElement | null>;
 }) {
-    const [problem, setProblem] = useState<RoomNestingProblem | null>(null);
+    const [problem, setProblem] = useState<RoomNestingRefusal | null>(null);
     const { locked, editRoom, patchSelected, nestSelected } = designer;
     const { scale } = item;
     const footprint = useMemo(() => roomPieceFootprint(item), [item]);
@@ -83,6 +83,6 @@ export function PiecePlacementFields({ item, design, designer, names, labels, in
                 {/* Never in itself or in what is already inside it; a choice that is still refused says why. */}
                 {design.furniture.filter(({ id }) => !family.has(id)).map(({ id }) => <option key={id} value={id}>{names.get(id)}</option>)}
             </select></label>
-        {problem && <p className="aw-rd-error" role="alert">{labels.nesting[problem]}</p>}
+        {problem && <p className="aw-rd-error" role="alert">{problem === 'locked' ? labels.pieceLocked : labels.nesting[problem]}</p>}
     </>;
 }

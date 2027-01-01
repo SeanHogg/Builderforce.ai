@@ -125,7 +125,7 @@ describe('ResolvePanel (the staged fix flow)', () => {
     it('a finding with no codemod shows the read-only prompt and sends ONE request', () => {
         const { onCompose } = mountPanel(ResolvePanel, graph.findings[0]!, { source: { ...base, applyFix: vi.fn() } });
         expect(screen.getByRole('button', { name: t.mode.apply }).hasAttribute('aria-disabled')).toBe(true);
-        expect((screen.getByLabelText(t.promptTitle) as HTMLTextAreaElement).readOnly).toBe(true);
+        expect((screen.getByLabelText(t.promptTitle, { selector: 'textarea' }) as HTMLTextAreaElement).readOnly).toBe(true);
         expect(screen.getByText(t.promptNote)).toBeTruthy();
         expect(act('primary').textContent).toBe(t.primary.prompt);
         click('primary');

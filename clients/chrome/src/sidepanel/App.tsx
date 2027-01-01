@@ -29,13 +29,13 @@ import type { ComposeFn } from '@builderforce/knowledge-graph-view';
 const KnowledgeDestination = lazy(() => import('./knowledge/KnowledgeDestination'));
 
 type View = 'chat' | 'tasks' | 'actions' | 'playbooks' | 'knowledge' | 'settings';
-const VIEWS: ReadonlyArray<{ id: View; label: MessageKey }> = [
-  { id: 'chat', label: 'tabChat' },
-  { id: 'tasks', label: 'tabTasks' },
-  { id: 'actions', label: 'tabActions' },
-  { id: 'playbooks', label: 'tabPlaybooks' },
-  { id: 'knowledge', label: 'tabKnowledge' },
-  { id: 'settings', label: 'tabSettings' },
+const VIEWS: ReadonlyArray<{ id: View; label: MessageKey; icon: string }> = [
+  { id: 'chat', label: 'tabChat', icon: 'message' },
+  { id: 'tasks', label: 'tabTasks', icon: 'list-todo' },
+  { id: 'actions', label: 'tabActions', icon: 'zap' },
+  { id: 'playbooks', label: 'tabPlaybooks', icon: 'workflow' },
+  { id: 'knowledge', label: 'tabKnowledge', icon: 'knowledge' },
+  { id: 'settings', label: 'tabSettings', icon: 'settings' },
 ];
 
 const HISTORY_ID = 'rovr-history';
@@ -247,6 +247,7 @@ function Shell() {
         tabs={VIEWS.map((v) => ({
           id: v.id,
           label: t(v.label),
+          icon: v.icon,
           content: content[v.id](),
         }))}
       />

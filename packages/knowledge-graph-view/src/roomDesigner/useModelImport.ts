@@ -8,20 +8,27 @@ export type ModelImport =
     | { step: 'refused'; name: string; error: unknown }
     | { step: 'read'; file: File; model: ImportedModel };
 
-/** A chosen file, opened by the 3D engine. The engine is loaded for the first file; a file over its limit is not read into memory. */
-async function openModelFile(file: File): Promise<ImportedModel> {
+/** A chosen file, opened by the 3D engine until `signal` aborts. The engine is loaded for the first file; a file over its limit is not read into memory. */
+async function openModelFile(file: File, signal: AbortSignal): Promise<ImportedModel> {
     const { MODEL_LIMITS, ModelRefused, importModel } = await import('@builderforce/stage3d/models');
+    signal.throwIfAborted();
     if (file.size > MODEL_LIMITS.bytes) throw new ModelRefused('too-large', { actual: file.size, limit: MODEL_LIMITS.bytes });
-    return importModel({ data: await file.arrayBuffer(), fileName: file.name });
+    const data = await file.arrayBuffer();
+    signal.throwIfAborted();
+    return importModel({ data, fileName: file.name }, { signal });
 }
 
-/** One model file at a time, from choosing it to seeing it. The model is freed when another is chosen and when the page closes. */
+/**
+ * One model file at a time, from choosing it to seeing it. Choosing another, or closing the page, stops the one being read and
+ * frees the one that was shown.
+ */
 export function useModelImport(): { state: ModelImport; open(file: File): void } {
     const [state, setState] = useState<ModelImport>({ step: 'choose' });
-    const turn = useRef(0);
+    const reading = useRef<AbortController | null>(null);
     const held = useRef<ImportedModel | null>(null);
     const letGo = useCallback(() => {
-        turn.current += 1;
+        reading.current?.abort();
+        reading.current = null;
         held.current?.dispose();
         held.current = null;
     }, []);
@@ -29,15 +36,17 @@ export function useModelImport(): { state: ModelImport; open(file: File): void }
 
     const open = useCallback((file: File) => {
         letGo();
-        const mine = turn.current;
+        const job = new AbortController();
+        reading.current = job;
         setState({ step: 'reading', name: file.name });
-        openModelFile(file).then((model) => {
-            // Another file was chosen, or the page was closed, while this one was read.
-            if (mine !== turn.current) { model.dispose(); return; }
+        openModelFile(file, job.signal).then((model) => {
+            // Stopped just as it finished: nobody will show it.
+            if (job.signal.aborted) { model.dispose(); return; }
             held.current = model;
             setState({ step: 'read', file, model });
         }, (error: unknown) => {
-            if (mine === turn.current) setState({ step: 'refused', name: file.name, error });
+            // A stopped read ends by throwing; that is not a refusal of the file.
+            if (!job.signal.aborted) setState({ step: 'refused', name: file.name, error });
         });
     }, [letGo]);
     return { state, open };

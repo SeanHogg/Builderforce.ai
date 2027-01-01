@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { IconBar } from '@builderforce/design-system/react';
 import {
     ROOM_LEVEL_LIMITS, addRoomLevel, canMoveRoomLevel, moveRoomLevel, removeRoomLevel, renameRoomLevel, resizeRoomLevel, roomLevelPieces,
@@ -8,6 +7,7 @@ import { fillTemplate } from '../template';
 import { NumberField } from './NumberField';
 import { DangerZone, IconToggle, NameField } from './railParts';
 import type { RoomDesignerLabels } from './roomDesignerTypes';
+import type { RoomFullness } from './RoomStructureSections';
 import type { RoomLevelChoice, RoomView } from './roomView';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
 
@@ -50,9 +50,8 @@ function LevelRow({ level, design, designer, view, labels }: SectionProps & { le
 }
 
 /** The building's storeys, the highest first, as they stand. The ground has no height of its own: its walls do. */
-export function RoomLevelsSection(props: SectionProps) {
+export function RoomLevelsSection({ full, onAdded, ...props }: SectionProps & RoomFullness) {
     const { design, designer, view, labels } = props;
-    const [full, setFull] = useState(false);
     const levels = [...(design.levels ?? [])].sort((a, b) => b.elevation - a.elevation);
     const above = levels.filter((level) => level.elevation >= 0);
     const below = levels.filter((level) => level.elevation < 0);
@@ -60,7 +59,7 @@ export function RoomLevelsSection(props: SectionProps) {
         // The ground is the first storey, so the level on top of it is the second.
         const name = where === 'above' ? fillTemplate(labels.levelName, { n: above.length + 2 }) : fillTemplate(labels.basementName, { n: below.length + 1 });
         const made = addRoomLevel(design, { name, below: where === 'below' });
-        setFull(!made);
+        onAdded(made !== null);
         if (!made) return;
         designer.editRoom((room) => addRoomLevel(room, { name, below: where === 'below' })?.design ?? room);
         view?.showLevel(made.level.id);

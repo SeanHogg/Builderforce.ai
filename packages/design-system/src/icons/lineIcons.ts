@@ -13,7 +13,7 @@ export const LINE_ICONS = {
   'eye': '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
   'refresh': '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   'tablet': '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M11 18h2"/>',
-  'apps': '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+  'apps': '<path d="M5 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM15 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM5 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1ZM15 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Z"/>',
   /* Send. Straight up — the composer's own direction of travel, not the diagonal
   `arrow-up-right` that means "leave this page". */
   'arrow-up': '<path d="M12 19V5M5 12l7-7 7 7"/>',
@@ -173,4 +173,31 @@ export const LINE_ICONS = {
   'walk': '<circle cx="13" cy="4" r="2"/><path d="M9 20l3-7 3 3v4M8 11l4-3 3 2 3 1"/>',
   /** Design a room: a desk and the screen on it. */
   'design-desk': '<path d="M4 20h16M6 16V9h12v7M9 9V6h6v3"/>',
+  // Writing: what a document's toolbar does to the text.
+  'bold': '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7V5ZM7 12h7a3.5 3.5 0 0 1 0 7H7v-7Z"/>',
+  'italic': '<path d="M10 5h8M6 19h8M14 5l-4 14"/>',
+  'underline': '<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/>',
+  'strikethrough': '<path d="M4 12h16M16.5 7.5C16 5.8 14.3 5 12 5c-2.6 0-4.3 1.2-4.3 3 0 1 .5 1.8 1.6 2.4M7.5 16.2c.5 1.8 2.2 2.8 4.5 2.8 2.7 0 4.5-1.2 4.5-3.2 0-.6-.2-1.1-.5-1.6"/>',
+  'align-left': '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
+  'align-center': '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
+  'align-right': '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
+  'align-justify': '<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>',
+  'list-bullet': '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  'list-number': '<path d="M10 6h10M10 12h10M10 18h10M4 4.5l1.3-.7V9M3.8 15.2c.3-.8 2.6-.9 2.6.5 0 1-1.6 1.8-2.6 3.3h2.7"/>',
+  'outdent': '<path d="M4 5h16M11 10h9M11 14h9M4 19h16M7 9.5 4 12l3 2.5"/>',
+  'indent': '<path d="M4 5h16M11 10h9M11 14h9M4 19h16M4 9.5 7 12l-3 2.5"/>',
+  'table': '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 10h17M9.2 5v14M14.8 5v14"/>',
+  /** A line across the page, between two blocks of text. */
+  'horizontal-rule': '<path d="M3 12h18M8 6h8M8 18h8"/>',
+  /** The letter, struck out: its formatting goes, its text stays. */
+  'clear-format': '<path d="M7 5h12M13 5l-1.2 4M10.4 14 9 19M4 4l16 16"/>',
+  /** One more row under, and one more column beside, what is there. */
+  'add-row': '<rect x="3.5" y="4" width="17" height="8" rx="1.5"/><path d="M12 15.5v5M9.5 18h5"/>',
+  'add-column': '<rect x="4" y="3.5" width="8" height="17" rx="1.5"/><path d="M18 9.5v5M15.5 12h5"/>',
+  'arrow-down': '<path d="M12 5v14M5 12l7 7 7-7"/>',
+  /** A quarter turn, and a mirror across the dashed axis. */
+  'rotate-left': '<path d="M4 4v5h5M4.6 9A8.5 8.5 0 1 1 3.5 13"/>',
+  'rotate-right': '<path d="M20 4v5h-5M19.4 9A8.5 8.5 0 1 0 20.5 13"/>',
+  'flip-horizontal': '<path d="M12 3v3M12 10.5v3M12 18v3M9 6.5 3 17.5h6ZM15 6.5l6 11h-6Z"/>',
+  'flip-vertical': '<path d="M3 12h3M10.5 12h3M18 12h3M6.5 9 17.5 3v6ZM6.5 15l11 6v-6Z"/>',
 } as const satisfies Readonly<Record<string, string>>;

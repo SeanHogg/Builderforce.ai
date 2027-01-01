@@ -31,7 +31,7 @@ const testUi: StudioUiKit = {
   SegmentedControl: ({ options, value, onChange, ariaLabel }) => (
     <div role="group" aria-label={ariaLabel}>
       {options.map((option) => (
-        <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>
+        <button key={option.value} type="button" data-icon={option.icon} aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>
       ))}
     </div>
   ),

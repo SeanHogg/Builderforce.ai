@@ -116,6 +116,15 @@ describe('the account menu', () => {
     expect(screen.queryByRole('menuitem', { name: /Appearance/ })).toBeNull();
   });
 
+  it('regression: Appearance draws icons, and only the chosen one shows its text', () => {
+    render(<AccountMenu />);
+    fireEvent.click(screen.getByRole('button', { name: /account menu/i }));
+    const choices = within(screen.getByRole('group', { name: 'Appearance' })).getAllByRole('button');
+    expect(choices.every((choice) => choice.querySelector('svg') !== null)).toBe(true);
+    expect(choices.map((choice) => choice.getAttribute('data-shown'))).toEqual(['true', null, null]);
+    expect(choices.map((choice) => choice.title)).toEqual(['Dark', 'Light', 'System']);
+  });
+
   it('chooses System from the Appearance control', () => {
     state.preference = 'light';
     render(<AccountMenu />);

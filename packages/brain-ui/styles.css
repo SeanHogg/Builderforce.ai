@@ -1724,35 +1724,11 @@
   overflow: hidden;
 }
 
+/* The menu's tab row is the design system's IconBar; this is only its place in the popover. */
 .bf-pmenu__tabs {
-  display: flex;
-  gap: 0;
-  padding: 4px 6px 0;
+  padding: 6px;
   border-bottom: 1px solid var(--bf-border, rgba(128, 128, 128, 0.35));
   flex: 0 0 auto;
-}
-
-.bf-pmenu__tab {
-  flex: 1 1 0;
-  padding: 7px 4px 8px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  background: transparent;
-  color: var(--bf-text-muted, #8a8a8a);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.bf-pmenu__tab:hover { color: var(--bf-text, inherit); }
-
-.bf-pmenu__tab.is-active {
-  color: var(--bf-text, inherit);
-  border-bottom-color: var(--bf-accent, #4f80ff);
 }
 
 .bf-pmenu__pane {
@@ -2870,6 +2846,7 @@
 
 /* <SurfaceTabs> — one accessible tab strip (Evermind console, Rovr's panel views). */
 .bf-tabs { display: flex; flex-direction: column; gap: 10px; }
+.bf-tabs > .bf-iconbar { flex: none; }
 .bf-tabs__panel { display: flex; flex-direction: column; gap: 10px; outline: none; }
 
 /* ---------------------------------------------------------------------------

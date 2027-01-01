@@ -41,8 +41,10 @@ export interface IconBarItem {
   name?: string | undefined;
   /** Always draws the text: the item IS its text (a chat's name, a speed). */
   shown?: boolean | undefined;
-  /** `actions` only: an on/off action and its state (`aria-pressed`). */
+  /** `actions` and `toggle`: on or off on its own (`aria-pressed`), so several can be on at once (bold and italic). */
   pressed?: boolean | undefined;
+  /** What picking this item does, for a row whose items do different things. Runs before the row's `onPick`. */
+  run?: (() => void) | undefined;
   /** `danger` stops something; `unset` is offered but not set up yet (dashed). */
   tone?: 'danger' | 'unset' | undefined;
   /** The tab's own id and the id of the panel it controls. */
@@ -62,6 +64,10 @@ export interface IconBarProps {
   mode?: IconBarMode | undefined;
   /** A column: Up / Down move, and an action's text opens beside the column instead of widening it. */
   orientation?: 'horizontal' | 'vertical' | undefined;
+  /** `tabs`: an arrow key only moves focus, and Enter or Space picks. For a tab that writes, closes its row or moves the page. */
+  manual?: boolean | undefined;
+  /** `toggle`: the items are the steps of a process, and the selected one is where it stands (`aria-current="step"`, not a pressed choice). */
+  steps?: boolean | undefined;
   /** The host's link component (`next/link`); this package imports no router. */
   linkAs?: ElementType | undefined;
   className?: string | undefined;
@@ -85,14 +91,15 @@ function sharedGlyphs(items: readonly IconBarItem[]): ReadonlySet<string> {
 }
 
 /** The ARIA state an item carries, by mode. */
-function stateProps(mode: IconBarMode, asLinks: boolean, open: boolean, pressed: boolean | undefined): Record<string, string | boolean | undefined> {
+function stateProps(mode: IconBarMode, asLinks: boolean, steps: boolean, open: boolean, pressed: boolean | undefined): Record<string, string | boolean | undefined> {
   if (asLinks) return { 'aria-current': open ? 'page' : undefined };
   if (mode === 'tabs') return { role: 'tab', 'aria-selected': open };
-  if (mode === 'toggle') return { 'aria-pressed': open };
+  if (mode === 'toggle' && steps) return { 'aria-current': open ? 'step' : undefined };
+  if (mode === 'toggle') return { 'aria-pressed': open || pressed === true };
   return { 'aria-expanded': open ? true : undefined, 'aria-pressed': pressed };
 }
 
-export function IconBar({ label, items, value, onPick, mode = 'tabs', orientation = 'horizontal', linkAs: LinkTag = 'a', className, data }: IconBarProps) {
+export function IconBar({ label, items, value, onPick, mode = 'tabs', orientation = 'horizontal', manual = false, steps = false, linkAs: LinkTag = 'a', className, data }: IconBarProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const asLinks = mode === 'tabs' && items.length > 0 && items.every((item) => item.href != null);
@@ -112,6 +119,12 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
     else if (end > row.scrollLeft + row.clientWidth) row.scrollLeft = end - row.clientWidth;
   }, [value, items.length]);
 
+  const pick = (item: IconBarItem) => {
+    if (item.disabled) return;
+    item.run?.();
+    onPick?.(item.id);
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (!roving || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const nodes = Array.from(rowRef.current?.querySelectorAll<HTMLElement>(ITEM) ?? []);
@@ -122,8 +135,8 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
     event.preventDefault();
     nodes[next]?.focus();
     const item = items[next];
-    // Button tabs activate with focus; a link or an action waits for Enter.
-    if (mode === 'tabs' && !asLinks && item && !item.disabled) onPick?.(item.id);
+    // Button tabs activate with focus; a link, an action or a `manual` tab waits for Enter.
+    if (mode === 'tabs' && !asLinks && !manual && item) pick(item);
   };
 
   return (
@@ -158,7 +171,7 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
           title: item.title ?? item.label,
           tabIndex: !roving || item.id === tabStop ? 0 : -1,
           onFocus: () => setFocusedId(item.id),
-          ...stateProps(mode, asLinks, open, item.pressed),
+          ...stateProps(mode, asLinks, steps, open, item.pressed),
         };
         const body = (
           <>
@@ -177,7 +190,7 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
                 {...shared}
                 ref={item.buttonRef}
                 aria-disabled={item.disabled || undefined}
-                onClick={() => { if (!item.disabled) onPick?.(item.id); }}
+                onClick={() => pick(item)}
               >
                 {body}
               </button>
@@ -185,7 +198,7 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
               // Not an anchor: one that looks disabled can still be followed by keyboard or middle-click.
               <span {...shared} role="link" aria-disabled="true">{body}</span>
             ) : (
-              <LinkTag {...shared} href={item.href} onClick={() => onPick?.(item.id)}>{body}</LinkTag>
+              <LinkTag {...shared} href={item.href} onClick={() => pick(item)}>{body}</LinkTag>
             )}
           </Fragment>
         );

@@ -17,6 +17,7 @@ import { setBuildingHeight, useBuildingHeight } from './useBuildingHeight';
 import { IconBar, type IconName } from '@builderforce/design-system/react';
 import { segItem } from './ui/segItem';
 
+/** An unselected height shows only its icon, so all four are drawn (nine nodes of the gate's `view:map:dom` and `view:3d:dom`). */
 const HEIGHT_ICONS: Readonly<Record<BuildingHeight, IconName>> = { layers: 'depth', loc: 'menu', parts: 'apps', changes: 'diff' };
 
 /** The cameras drawn as the level scene (Map and its 3D orbit). */

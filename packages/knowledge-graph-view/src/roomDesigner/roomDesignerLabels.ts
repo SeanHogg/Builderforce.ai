@@ -43,6 +43,7 @@ export const ROOM_DESIGNER_LABELS_EN: RoomDesignerLabels = {
     imagePlaceholder: 'https://… an image to show on it',
     uploadImage: 'Upload a picture',
     clearImage: 'Remove picture',
+    imageRefused: 'This address cannot be used. Enter one that starts with https://.',
     remove: 'Remove piece',
     room: 'Walls and floor',
     floorWidth: 'Floor width (m)',

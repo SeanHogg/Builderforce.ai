@@ -11,7 +11,7 @@ import {
 } from './mesh/gltfDocument';
 import { nodeChildren, sceneRoots } from './mesh/gltfTriangles';
 import { binaryStlCount, countAsciiStl, countObj, isBinaryStl } from './mesh/triangles';
-import { MODEL_LIMITS, ModelRefused, withinModelLimit, withinPictureLimit, type ModelWarning } from './modelLimits';
+import { ModelRefused, withinModelLimit, withinPictureLimit, type ModelWarning } from './modelLimits';
 
 export interface GltfFacts {
   triangles: number;
@@ -73,11 +73,15 @@ function usedNodes(nodes: readonly GltfObject[], roots: readonly number[]): Gltf
   return used;
 }
 
+/** The lists that say where each copy of a node's mesh stands, or null for a node without GPU instancing. */
+export function instancingOf(node: GltfObject): GltfObject | null {
+  const instancing = isObject(node.extensions) ? node.extensions.EXT_mesh_gpu_instancing : undefined;
+  return isObject(instancing) && isObject(instancing.attributes) ? instancing.attributes : null;
+}
+
 /** How often a node draws its mesh: once, or as often as GPU instancing says. */
 function instancesOf(source: GltfSource, node: GltfObject): number {
-  const instancing = isObject(node.extensions) ? node.extensions.EXT_mesh_gpu_instancing : undefined;
-  const attributes = isObject(instancing) && isObject(instancing.attributes) ? Object.values(instancing.attributes) : [];
-  return attributes.reduce<number>((most, accessor) => Math.max(most, Number(gltfEntry(source.accessors, accessor)?.count) || 0), 1);
+  return Object.values(instancingOf(node) ?? {}).reduce<number>((most, accessor) => Math.max(most, Number(gltfEntry(source.accessors, accessor)?.count) || 0), 1);
 }
 
 const primitivesOf = (mesh: GltfObject | undefined): GltfObject[] => (Array.isArray(mesh?.primitives) ? (mesh.primitives as unknown[]).filter(isObject) : []);
@@ -128,14 +132,12 @@ function morphAccessors(document: GltfObject): ReadonlySet<unknown> {
 
 /** Every accessor has a whole count and data behind it, and neither one nor all of them ask for more memory than a model may. */
 function checkAccessors(source: GltfSource): void {
-  const limit = MODEL_LIMITS.triangles;
   const mayBeEmpty = morphAccessors(source.document);
   let total = 0;
   source.accessors.forEach((accessor, index) => {
     const asked = accessorNumbers(accessor);
     if (asked === null || (accessor.bufferView === undefined && !isObject(accessor.sparse) && !mayBeEmpty.has(index))) throw new ModelRefused('malformed');
-    const count = Number(accessor.count);
-    if (count > limit * 3) throw new ModelRefused('too-many-triangles', { actual: Math.floor(count / 3), limit });
+    withinModelLimit('points', Number(accessor.count));
     total += asked;
   });
   withinModelLimit('numbers', total);

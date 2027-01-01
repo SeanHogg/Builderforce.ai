@@ -111,6 +111,13 @@ describe('<IconBar> toggle and actions', () => {
     expect(buttons.every((b) => b.tabIndex === 0)).toBe(true);
   });
 
+  it('regression: a row of steps says which step is current, not that one is pressed', () => {
+    render(<IconBar mode="toggle" steps label="Stages" items={ITEMS} value="b" />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('aria-current'))).toEqual([null, 'step', null]);
+    expect(buttons.some((b) => b.hasAttribute('aria-pressed'))).toBe(false);
+  });
+
   it('actions are a toolbar, and only the one whose panel is open is expanded', () => {
     const onPick = vi.fn();
     render(<IconBar mode="actions" label="Tools" items={ITEMS} value="a" onPick={onPick} />);
@@ -150,6 +157,57 @@ describe('<IconBar> toggle and actions', () => {
     expect(document.activeElement).toBe(alpha);
     fireEvent.keyDown(alpha!, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(beta);
+  });
+});
+
+describe('<IconBar> items that do their own work', () => {
+  it('regression: several toggles can be on at once, each showing its text', () => {
+    render(<IconBar mode="toggle" label="Marks" value={null} items={[
+      { id: 'b', label: 'Bold', icon: 'bold', pressed: true }, { id: 'i', label: 'Italic', icon: 'italic', pressed: true }, { id: 'u', label: 'Underline', icon: 'underline', pressed: false },
+    ]} />);
+    const marks = screen.getAllByRole('button');
+    expect(marks.map((mark) => mark.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false']);
+    expect(marks.map((mark) => mark.getAttribute('data-shown'))).toEqual(['true', 'true', null]);
+  });
+
+  it('regression: an item runs its own action once, and a disabled one does not', () => {
+    const run = vi.fn();
+    const off = vi.fn();
+    render(<IconBar mode="actions" label="Tools" value={null} items={[{ id: 'a', label: 'Add', icon: 'plus', run }, { id: 'x', label: 'Off', icon: 'trash', disabled: true, run: off }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Off' }));
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(off).not.toHaveBeenCalled();
+  });
+
+  it.each(['tabs', 'toggle', 'actions'] as const)('regression: one press in a %s row runs the item once, then tells the row once', (mode) => {
+    const calls: string[] = [];
+    render(<IconBar mode={mode} label="Row" value={null} onPick={(id) => calls.push(`pick ${id}`)} items={[
+      { id: 'a', label: 'Alpha', icon: 'home', run: () => calls.push('run a') }, { id: 'b', label: 'Beta', icon: 'search', run: () => calls.push('run b') },
+    ]} />);
+    fireEvent.click(screen.getByRole(mode === 'tabs' ? 'tab' : 'button', { name: 'Beta' }));
+    expect(calls).toEqual(['run b', 'pick b']);
+  });
+
+  it('regression: an arrow key on tabs runs the tab it lands on once', () => {
+    const run = vi.fn();
+    render(<IconBar label="Views" value="a" items={[{ id: 'a', label: 'Alpha', icon: 'home' }, { id: 'b', label: 'Beta', icon: 'search', run }]} />);
+    const [alpha] = screen.getAllByRole('tab');
+    alpha!.focus();
+    fireEvent.keyDown(alpha!, { key: 'ArrowRight' });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: a manual tab row moves focus with the arrows and picks only when pressed', () => {
+    const onPick = vi.fn();
+    render(<IconBar label="Views" manual items={ITEMS} value="a" onPick={onPick} />);
+    const [alpha, beta] = screen.getAllByRole('tab');
+    alpha!.focus();
+    fireEvent.keyDown(alpha!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(beta);
+    expect(onPick).not.toHaveBeenCalled();
+    fireEvent.click(beta!);
+    expect(onPick).toHaveBeenCalledWith('b');
   });
 });
 

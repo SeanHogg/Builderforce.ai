@@ -49,9 +49,9 @@ const TAB_UI: Readonly<Record<InteriorTab, { icon: string; label: keyof AgentWor
 /** Whether the server half is in, and the way to ask for it again. */
 function LiveBar({ copy, live, onAgain }: { copy: AgentWorldCopy; live: InteriorLive['state']; onAgain(): void }) {
     if (live === 'loading') return <p className="aw-inside__live" role="status"><Icon name="refresh" size={14} /><span>{copy.insideReading}</span></p>;
-    if (live === 'failed') return <p className="aw-inside__live" role="alert" data-failed="">
+    if (live === 'failed') return <div className="aw-inside__live" role="alert" data-failed="">
         <Icon name="warning" size={14} /><span>{copy.insideReadFailed}</span>
-        <button type="button" className="aw-btn" onClick={onAgain}>{copy.retry}</button></p>;
+        <IconBar mode="actions" label={copy.insideReadFailed} value={null} items={[{ id: 'retry', label: copy.retry, icon: 'refresh', run: onAgain }]} /></div>;
     return null;
 }
 

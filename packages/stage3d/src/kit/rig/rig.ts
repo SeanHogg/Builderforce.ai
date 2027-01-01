@@ -18,7 +18,7 @@ import { RigState, type FollowTarget, type GroundExtent } from './rigState';
 
 export { CAMERA_DISTANCE, DEFAULT_FOV, FLAT_PITCH, MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR, ORBIT_DEG_PER_PX, ORBIT_KEY_DEG } from './rigMath';
 export { approach, coupledPitch, flyEase, followSettled, followStep, WALK_PITCH, WHEEL_ZOOM, type CameraModel, type FollowOptions, type FollowPose } from './rigMath';
-export type { FollowTarget, WalkerPose } from './rigState';
+export type { FollowTarget, RigPointers, WalkerPose } from './rigState';
 export type { OrbitState, RigPose, RigView } from './rigPose';
 
 export class RigController extends RigState {

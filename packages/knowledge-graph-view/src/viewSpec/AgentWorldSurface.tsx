@@ -1,7 +1,7 @@
 /** The shared World shell owns the header (or, under a host's page header, just its tools), the HUD, the left drawer and the timeline. An embedded knowledge view publishes its root, review and history through WorldGraphContext. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from '@builderforce/design-system/react';
+import { Icon, IconBar } from '@builderforce/design-system/react';
 import { ACTIONS, AFFORD } from '../stage/interaction/affordances';
 import { kindOfPlace } from '../stage/world/placeRegistry';
 import '../stage/interaction/interaction.css';
@@ -81,10 +81,10 @@ function DrawerSelection({ copy, events, drawerSelection, siteSelection, custom,
     return (
         <SelectedPane key={drawerSelection?.id ?? 'none'} copy={copy} events={events} initial={custom || person ? 'agent' : 'object'}
             agent={custom ?? (person ? <p className="aw-rows"><span>{person.title}</span>{person.detail ? <small> {person.detail}</small> : null}</p> : undefined)}
-            object={siteSelection ? <span className="aw-actbar__name">
+            object={siteSelection ? <div className="aw-actbar__name">
                 <Icon name={AFFORD[kindOfPlace(siteSelection)].icon} size={13} /><span>{siteSelection.title}</span>
-                <button className="aw-btn aw-actbar__chip" type="button" data-act="open" onClick={() => openPlace(siteSelection.id)}>
-                    <Icon name={ACTIONS.open.icon} size={13} /><span>{copy[ACTIONS.open.label]}</span></button></span>
+                <IconBar mode="actions" label={copy.actionBar} value={null}
+                    items={[{ id: 'open', label: copy[ACTIONS.open.label], icon: ACTIONS.open.icon, data: { 'data-act': 'open' }, run: () => openPlace(siteSelection.id) }]} /></div>
                 : stageCard ? <div ref={setPanel} data-world-graph-panel="" /> : undefined} />
     );
 }

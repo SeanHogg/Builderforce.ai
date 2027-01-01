@@ -28,6 +28,20 @@ function roomWith(): { design: CanvasRoomDesign; desk: string; screen: string } 
     return { design: withScreen.design, desk: withDesk.furniture.id, screen: withScreen.furniture.id };
 }
 
+it('regression: what the tags read of a design is worked out once, not again for every piece', () => {
+    const { design: room } = roomWith();
+    const reads = { layers: 0 };
+    const layers = [{ id: 'net', name: 'Network', visible: true, locked: true }];
+    const [first, ...others] = room.furniture;
+    const design = { ...room, schemaVersion: 3, furniture: [{ ...first!, layerId: 'net' }, ...others], get layers() { reads.layers += 1; return layers; } } as CanvasRoomDesign;
+    const { result } = renderHook(() => useRoomFurnitureTags(design, { design, onChange: vi.fn() }, copy.furniture, true));
+    expect(result.current.tagOf!(first!.id, sameFrame)).toBeNull();
+    const once = reads.layers;
+    for (const { id } of others) expect(result.current.tagOf!(id, sameFrame)?.kind).toBe('furniture');
+    expect(once).toBeGreaterThan(0);
+    expect(reads.layers).toBe(once);
+});
+
 describe('regression: furniture moves through the room writer', () => {
     it('regression: dragging a furniture grip in Design mode previews the move and writes the design once, on put-down', () => {
         const { design, desk } = roomWith();

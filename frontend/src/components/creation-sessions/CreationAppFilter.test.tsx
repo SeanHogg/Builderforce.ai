@@ -40,6 +40,14 @@ describe('CreationAppFilter — the library\'s app-only + stage filter', () => {
     expect(nav.replace).toHaveBeenLastCalledWith('/create?filter=build', { scroll: false });
   });
 
+  it('regression: the stage filter draws icons, and only the chosen stage shows its text', () => {
+    nav.search = 'filter=build&stage=making';
+    render(<CreationAppFilter />);
+    const stages = within(screen.getByRole('group', { name: 'canvasLibrary.home.filterLabel' })).getAllByRole('button');
+    expect(stages.every((stage) => stage.querySelector('svg') !== null)).toBe(true);
+    expect(stages.map((stage) => stage.getAttribute('data-shown'))).toEqual([null, 'true', null]);
+  });
+
   it('turning apps off drops the stage too', () => {
     nav.search = 'filter=build&stage=live';
     render(<CreationAppFilter />);

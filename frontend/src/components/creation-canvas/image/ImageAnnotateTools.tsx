@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { IconBar } from '@builderforce/design-system/react';
 import type { DrawingPen } from '@/lib/canvasDrawing';
 import { DrawingPenTray } from '@/components/drawing/DrawingPenTray';
 import styles from './ImageEditor.module.css';
@@ -21,11 +22,16 @@ export function ImageAnnotateTools({ pen, onChoose, canUndo, onUndo, textPending
   const [text, setText] = useState('');
   const commit = () => { if (text.trim()) onCommitText(text.trim()); setText(''); };
   return <DrawingPenTray pen={pen} onChoose={onChoose}>
-    <button type="button" className={styles.toolButton} disabled={!canUndo} onClick={onUndo}>{t('undoMark')}</button>
+    <IconBar mode="actions" label={t('undoMark')} value={null} items={[
+      { id: 'undo', label: t('undoMark'), icon: 'undo', disabled: !canUndo, run: onUndo },
+    ]} />
+    {/* A form for the Enter key alone: the icons beside the field are plain buttons. */}
     {textPending && <form className={styles.textEntry} onSubmit={(event) => { event.preventDefault(); commit(); }}>
       <input autoFocus value={text} maxLength={200} aria-label={t('textLabel')} placeholder={t('textPlaceholder')} onChange={(event) => setText(event.target.value)} />
-      <button type="submit" className={styles.toolButton} disabled={!text.trim()}>{t('addText')}</button>
-      <button type="button" className={styles.toolButton} onClick={() => { setText(''); onCancelText(); }}>{t('cancel')}</button>
+      <IconBar mode="actions" label={t('textLabel')} value={null} items={[
+        { id: 'add', label: t('addText'), icon: 'check', disabled: !text.trim(), run: commit },
+        { id: 'cancel', label: t('cancel'), icon: 'close', run: () => { setText(''); onCancelText(); } },
+      ]} />
     </form>}
   </DrawingPenTray>;
 }

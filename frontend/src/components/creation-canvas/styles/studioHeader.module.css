@@ -42,12 +42,11 @@
 .workspaceSwitcher :global(.tenant-chip__workspace) { overflow:hidden; text-overflow:ellipsis; }
 @container (max-width:980px) {
   .header .breadcrumb .pill:last-child { max-width:150px; }
-  .header .phase [role='tab']:not([aria-selected='true']) span:nth-child(2),
   .header .saveChip > .pillText { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }
 /* ONE ROW (`data-rows='one'`: the World's header, no toolbar row under it), as the mockup's top bar. On a desktop-wide stage
-   nothing wraps: the commands keep their size, the stage strip keeps its NAMES (the mockup's Idea / Make / Run / Measure /
-   Reach), and the title and the last notice give way (cut, whole in their tooltip). Under 1100px it wraps rather than overflows.
+   nothing wraps: the commands keep their size, the stage strip is icons plus the name of the stage you are in,
+   and the title and the last notice give way (cut, whole in their tooltip). Under 1100px it wraps rather than overflows.
    Nothing may paint over a sibling: the project picker's trigger shrinks AND clips its own name (a `flex:none` trigger used to
    spill out of its shrunk box, under the stepper's first step), and the status box clips its chips. */
 @container (min-width:1100px) {
@@ -58,8 +57,6 @@
   .header[data-rows='one'] .breadcrumb > .pill > svg { flex:none; }
   .header[data-rows='one'] .workspaceSwitcher :global(.tenant-chip) { overflow:hidden; }
   .header[data-rows='one'] > .phase { flex:none; }
-  /* The names stay on the World: `phase.module.css` folds them on a narrow window, never in this row. */
-  .header[data-rows='one'] .phase [role='tab'] span:nth-child(2) { display:inline; }
   .header[data-rows='one'] > .status { flex:0 1 auto; min-width:0; overflow:hidden; padding:3px; max-width:240px; }
 }
 @container (min-width:1100px) and (max-width:1600px) {
@@ -114,9 +111,6 @@
 .account:empty { display:none; }
 @container (max-width:1899px) {
   .account :global(.manager-status) > span:last-of-type { display:none; }
-}
-@container (min-width:1100px) and (max-width:1599px) {
-  .header[data-rows='one']:has(.account) .phase [role='tab']:not([aria-selected='true']) span:nth-child(2) { display:none; }
 }
 @container (min-width:1100px) {
   .header[data-rows='one'] > .actions:has(.account) { flex:0 1 auto; flex-wrap:wrap; }

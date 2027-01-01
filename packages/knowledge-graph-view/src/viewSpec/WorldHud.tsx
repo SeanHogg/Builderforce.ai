@@ -15,8 +15,8 @@ interface NoteAction { id: string; label: string; icon: IconName; run(): void; t
 
 /** What a note on the stage can do (back to live, close the diagram…), as one icon row after its words. */
 function NoteActions({ label, items }: { label: string; items: readonly NoteAction[] }) {
-    return <IconBar mode="actions" label={label} value={null} onPick={id => items.find(item => item.id === id)?.run()}
-        items={items.map(({ id, label: text, icon, testId }) => ({ id, label: text, icon, data: { 'data-testid': testId } }))} />;
+    return <IconBar mode="actions" label={label} value={null}
+        items={items.map(({ testId, ...item }) => ({ ...item, data: { 'data-testid': testId } }))} />;
 }
 
 export interface WorldHudProps {

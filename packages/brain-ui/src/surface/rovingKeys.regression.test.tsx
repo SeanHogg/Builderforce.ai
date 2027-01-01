@@ -53,6 +53,21 @@ describe('<SurfaceTabs> keys', () => {
     press(tabs[0]!, 'ArrowRight');
     expect(onSelect).toHaveBeenLastCalledWith('b');
   });
+
+  it('regression: each tab is an icon, and only the one on show draws its text', () => {
+    const icons = ['message', 'zap', 'settings'];
+    mount(
+      <SurfaceTabs tabs={TABS.map((tab, i) => ({ ...tab, icon: icons[i]!, ...(i === 1 ? { badge: '2' } : {}) }))}
+        activeId="a" onSelect={vi.fn()} label="Views" idPrefix="x" />,
+    );
+    const tabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')];
+    expect(tabs.every((tab) => tab.querySelector('svg'))).toBe(true);
+    expect(tabs.map((tab) => tab.hasAttribute('data-shown'))).toEqual([true, false, false]);
+    // The text stays in the page and in the tooltip, and a badge adds nothing to the name.
+    expect(tabs.map((tab) => [tab.title, tab.querySelector('.bf-iconbar__label')?.textContent])).toEqual([['A', 'A'], ['B', 'B'], ['C', 'C']]);
+    expect(tabs[1]!.querySelector('[aria-hidden="true"]:not(svg)')?.textContent).toBe('2');
+    expect(host.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(tabs[0]!.id);
+  });
 });
 
 describe('useRovingRadioGroup keys', () => {

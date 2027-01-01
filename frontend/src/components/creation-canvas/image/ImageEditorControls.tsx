@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { IconBar } from '@builderforce/design-system/react';
 import {
   IMAGE_ADJUST_RANGE,
   IMAGE_CROP_MAX_INSET,
@@ -26,12 +27,12 @@ export function ImageEditorControls({ edit, onChange }: ImageEditorControlsProps
   const cropLabel: Record<keyof ImageCrop, string> = { left: t('cropSide.left'), top: t('cropSide.top'), right: t('cropSide.right'), bottom: t('cropSide.bottom') };
   const adjustLabel: Record<keyof ImageAdjustments, string> = { brightness: t('adjustment.brightness'), contrast: t('adjustment.contrast'), saturation: t('adjustment.saturation') };
   return <div className={styles.controls}>
-    <div className={styles.row} role="group" aria-label={t('orientation')}>
-      <button type="button" className={styles.toolButton} onClick={() => onChange(rotateImage(edit, -1))}>{t('rotateLeft')}</button>
-      <button type="button" className={styles.toolButton} onClick={() => onChange(rotateImage(edit, 1))}>{t('rotateRight')}</button>
-      <button type="button" className={styles.toolButton} aria-pressed={edit.flipX} onClick={() => onChange(flipImage(edit, 'x'))}>{t('flipHorizontal')}</button>
-      <button type="button" className={styles.toolButton} aria-pressed={edit.flipY} onClick={() => onChange(flipImage(edit, 'y'))}>{t('flipVertical')}</button>
-    </div>
+    <IconBar mode="actions" label={t('orientation')} value={null} items={[
+      { id: 'rotateLeft', label: t('rotateLeft'), icon: 'rotate-left', run: () => onChange(rotateImage(edit, -1)) },
+      { id: 'rotateRight', label: t('rotateRight'), icon: 'rotate-right', run: () => onChange(rotateImage(edit, 1)) },
+      { id: 'flipHorizontal', label: t('flipHorizontal'), icon: 'flip-horizontal', pressed: edit.flipX, run: () => onChange(flipImage(edit, 'x')) },
+      { id: 'flipVertical', label: t('flipVertical'), icon: 'flip-vertical', pressed: edit.flipY, run: () => onChange(flipImage(edit, 'y')) },
+    ]} />
     <fieldset className={styles.group}>
       <legend>{t('crop')}</legend>
       {CROP_SIDES.map((side) => <label key={side} className={styles.slider}>

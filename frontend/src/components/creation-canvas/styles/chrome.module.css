@@ -7,13 +7,9 @@
 /* No `.commandBarDivider` here any more: the bar separated its sets with hairlines
    before they were captioned groups, and a captioned trough already says where one set
    ends. It had no consumer left, so it went with the layout it drew. */
-.commandBarCollapse {
-  flex:none; display:grid; place-items:center;
-  width:var(--canvas-bar-control,28px); height:var(--canvas-bar-control,28px); padding:0;
-  border:0; border-radius:var(--radius-sm); background:transparent; color:var(--canvas-muted); cursor:pointer;
-}
-.commandBarCollapse:hover, .commandBarCollapse:focus-visible { background:var(--canvas-hover); color:var(--canvas-ink); outline:none; }
-.commandBarCollapse > svg { display:block; width:15px; height:15px; }
+/* The fold is an `IconBar` at this bar's own control height. */
+.commandBarCollapse { flex:none; }
+@media (pointer:fine) { .commandBarCollapse { --bf-ctl-size:var(--canvas-bar-control,28px); --bf-ctl-pad-x:6px; } }
 
 /* Run is the only control on this bar that STARTS something, so it is the only one with
    a fill. Positive rather than brand: the accent is already spent on "which surface am I

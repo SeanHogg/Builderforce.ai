@@ -36,6 +36,5 @@ frontend/src/components/replay/pageReview/DeviceSwitch.tsx#1
 frontend/src/components/replay/prompt/AudienceSwitch.tsx#1
 packages/brain-ui/src/promptOptions/PromptOptionsMenu.tsx#1
 packages/brain-ui/src/surface/SurfaceTabs.tsx#1
-packages/knowledge-graph-view/src/stage/overlay/CodeDock.tsx#1
 packages/model-studio/src/ModelStudio.tsx#1
 packages/model-studio/src/components/training/AITrainingPanel.tsx#1

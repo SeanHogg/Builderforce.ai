@@ -37,7 +37,6 @@
 
 .aw-chevron,
 .aw-btn,
-.aw-tab,
 .aw-close {
   min-width: 32px;
   min-height: 32px;
@@ -61,7 +60,6 @@
 
 .aw-chevron:focus-visible,
 .aw-btn:focus-visible,
-.aw-tab:focus-visible,
 .aw-field input:focus-visible {
   outline: 1px solid var(--stage-focus);
   outline-offset: 1px;
@@ -87,11 +85,6 @@
   flex: 1 1 auto;
   gap: 0;
   min-width: 0;
-}
-
-.aw-tab[aria-selected='true'] {
-  background: var(--bf-surface);
-  box-shadow: inset 0 -2px 0 var(--stage-focus);
 }
 
 .aw-drawer__panel {
@@ -225,9 +218,7 @@
 .aw-activity-list, .aw-ask-list { display: grid; gap: 6px; }
 
 .aw-stage__content { position: absolute; inset: 0 0 0 28px; min-width: 0; }
-.aw-stage-strip { display:flex; align-items:center; gap:4px; overflow-x:auto; }
 .aw-stage-strip { min-width: 2rem; max-width: 56%; }
-.aw-stage-strip button { flex: none; white-space: nowrap; }
 [data-world-graph-panel] { display: flex; flex-direction: column; min-height: 0; }
 
 [data-world-graph-panel] [data-note-card] { position: static !important; width: 100% !important; max-width: 100%; transform: none !important; }
@@ -254,17 +245,12 @@
 .aw-drawer[data-open=true] { flex-direction:column; }
 
 .aw-drawer__head { align-items:center; padding:6px; border-bottom:1px solid var(--bf-border); }
-.aw-drawer__head .aw-tabs { border:1px solid var(--bf-border); border-radius:7px; overflow:hidden; background:var(--bf-surface-2); }
-.aw-drawer__head .aw-tab { display:flex; align-items:center; justify-content:center; gap:4px; flex:1; min-width:0; padding:4px; border:0; border-inline-end:1px solid var(--bf-border); border-radius:0; color:var(--bf-text-muted); }
-.aw-drawer__head .aw-tab:last-child { border-inline-end:0; }
-.aw-drawer__head .aw-tab[aria-selected=true] { color:var(--bf-text); background:var(--bf-accent-soft,var(--bf-surface)); box-shadow:none; }
-.aw-drawer__head .aw-tab:not([aria-selected=true]) span:not(.count) { display:none; }
+.aw-drawer__head .aw-tabs { border:1px solid var(--bf-border); border-radius:7px; background:var(--bf-surface-2); }
 .aw-drawer__head .aw-close { flex:0 0 24px; min-width:22px; padding:0; background:transparent; border:0; }
 .aw-drawer__panel { box-sizing:border-box; }
 /* The header tools under a host's own page header (Views, Search with Pinpoint, More), at its end as in the mockup. */
 .aw-drawer[data-wide=true] { width:min(41rem,70%); }
 .aw-drawer[data-open=true] { overflow:hidden; min-width:min(18rem,90%); }
-.aw-drawer__head .aw-tab[aria-selected=true] { flex:2; white-space:nowrap; }
 /* The world never moves or resizes for the panel (mockup M:31, M:37-43): nothing under .aw-stage reacts to the drawer's
    open state. An open drawer overlays the stage and casts its shadow over it (M:43). It has its full width at once (the framing and the resizer read
    it) and slides in from the collapsed strip by transform alone (M:42). No fill mode: once in, it holds no transform. */
@@ -284,7 +270,7 @@
 .aw-resizer:hover::after, .aw-resizer:focus-visible::after, .aw-drawer[data-resizing] .aw-resizer::after { opacity:.85; }
 .aw-resizer:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:-2px; }
 
-.aw-timeline { position:relative; overflow:visible; display:grid; grid-template-columns:auto auto auto minmax(0,1fr) auto; gap:10px; padding:6px 12px; }
+.aw-timeline { position:relative; overflow:visible; display:grid; grid-template-columns:auto auto minmax(0,1fr) auto auto; gap:10px; padding:6px 12px; }
 .aw-drawer:not([data-open=true]) .aw-chevron { flex:none; align-self:flex-start; margin-top:9px; width:28px; height:28px; min-width:0; padding:0; color:var(--bf-text-muted); background:transparent; }
 .aw-source { display:flex; align-items:center; gap:2px; }
 .aw-srcpop { position:absolute; bottom:calc(100% + 4px); left:12px; z-index:30; width:min(22rem,calc(100% - 24px)); max-height:60vh; overflow:auto; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
@@ -294,7 +280,6 @@
 .aw-srcpop__row:hover, .aw-srcpop__row[aria-selected=true] { background:var(--bf-surface-2); }
 
 .aw-brand { font-weight:700; white-space:nowrap; }
-.aw-stage-strip button[aria-current=step] { color:var(--bf-text); background:var(--bf-accent-soft,var(--bf-surface-2)); }
 .aw-clock { font-variant-numeric:tabular-nums; color:var(--bf-text-muted); font-size:11px; }
 
 /* Close the gaps to the mockup: menus, object mode, full views, timeline lanes and budget. The HUD, control column and coach are in worldHud.css. */
@@ -311,21 +296,12 @@
 .aw-views .aw-pop__menu, .aw-more .aw-pop__menu { max-width:calc(100vw - 16px); max-height:70vh; overflow:auto; }
 .aw-views__family { display:grid; gap:4px; padding:4px 10px; }
 .aw-views__famname { font-size:11px; color:var(--bf-text-muted); }
-.aw-views__chips { display:flex; flex-wrap:wrap; gap:4px; }
-.aw-views__chips .ds-chip[aria-current=true] { border-color:var(--bf-accent); color:var(--bf-accent); }
 .aw-views__diagrams:empty { display:none; }
 .aw-more__diagrams { border-top:1px solid var(--bf-border); padding-block:4px; }
 .aw-pop__note { display:block; margin:0; padding:6px 10px; font-size:12px; color:var(--bf-text-muted); }
 .aw-brand { display:inline-flex; align-items:center; gap:6px; color:var(--bf-text); }
 .aw-brand svg { color:var(--stage-focus,var(--bf-accent)); }
 .aw-muted, .aw-lognote { color:var(--bf-text-muted); font-size:12px; }
-.aw-subseg { display:flex; gap:2px; margin-bottom:8px; }
-/* The Selected sub-tabs read as a tab strip, never as a bare line of words (mockup .ds-tabs / .subseg). */
-.aw-subseg.ds-tabs { display:inline-flex; gap:0; align-self:flex-start; border:1px solid var(--bf-border); border-radius:8px; background:var(--bf-surface-2); }
-.aw-subseg .ds-tab { display:inline-flex; align-items:center; min-height:var(--bf-ctl-size,28px); padding:0 9px; border:0; background:transparent; font:inherit; font-size:12px; color:var(--bf-text-muted); white-space:nowrap; cursor:pointer; }
-.aw-subseg .ds-tab + .ds-tab { border-inline-start:1px solid var(--bf-border); }
-.aw-subseg .ds-tab:hover { color:var(--bf-text); }
-.aw-subseg .ds-tab[aria-selected=true] { color:var(--bf-text); background:color-mix(in srgb, var(--bf-accent) 18%, transparent); }
 .aw-log { margin:0; padding:8px; max-height:50vh; overflow:auto; font:12px var(--bf-font-mono,monospace); white-space:pre-wrap; background:var(--bf-surface-2); border-radius:6px; }
 .aw-edwrap { display:grid; grid-template-columns:minmax(8rem,30%) minmax(0,1fr); gap:8px; min-height:0; }
 .aw-edwrap:has([data-world-editor]), [data-world-editor] { height:100%; }
@@ -334,7 +310,8 @@
 .aw-edwrap:not(:has(.aw-edtree)) { grid-template-columns:minmax(0,1fr); }
 .ds-chip.count { margin-inline-start:4px; padding:0 5px; font-size:10px; }
 .aw-object, .aw-fullview { display:flex; flex-direction:column; gap:8px; min-height:0; height:100%; }
-.aw-ohead, .aw-obar, .aw-ofbar, .aw-fullview__head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.aw-ohead { align-items:center; gap:6px; }
+.aw-obar, .aw-ofbar, .aw-fullview__head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .aw-fullview__head h2 { flex:1; margin:0; font-size:15px; }
 .aw-fullview__body { overflow:auto; min-height:0; }
 .aw-address { display:flex; align-items:center; gap:6px; flex:1; min-width:8rem; overflow:hidden; font-size:12px; }
@@ -363,7 +340,6 @@
 .aw-srcpop__head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:8px 12px 0; font-size:12px; }
 .aw-srcpop__head .aw-srcpop__compare { padding:0; border:0; }
 .aw-srcpop__hint { margin:0; padding:6px 12px 8px; font-size:11px; color:var(--bf-text-muted); }
-.aw-timeline { grid-template-columns:auto auto auto minmax(0,1fr) auto auto; }
 
 /* Agent colours: the world palette tokens (dark and light), one source; a theme may override any slot. */
 .aw-shell { --aw-agent-0:var(--stage-agent-1); --aw-agent-1:var(--stage-agent-2); --aw-agent-2:var(--stage-agent-3); --aw-agent-3:var(--stage-agent-4); --aw-agent-4:var(--stage-agent-5); --aw-agent-5:var(--stage-agent-6); --aw-agent-6:var(--stage-agent-7); }
@@ -376,9 +352,9 @@
 }
 @media (max-width:1220px) { .aw-sign__status { max-width:190px; overflow:hidden; text-overflow:ellipsis; display:inline-block; white-space:nowrap; line-height:24px; } }
 @media (max-width:760px) {
-  .aw-elevator, .aw-budget, .aw-speed, .aw-fitbtn, .aw-connect, .hx-760, .aw-header .meth { display:none !important; }
+  .aw-elevator, .aw-budget, .aw-timeline [data-speed], .aw-connect, .hx-760, .aw-header .meth { display:none !important; }
   .aw-sign { width:min(250px, calc(100vw - 24px)); }
-  .aw-shell .ds-btn .lbl, .aw-drawer__head .aw-tab span:not(.count), .aw-brand span { display:none; }
+  .aw-shell .ds-btn .lbl, .aw-brand span { display:none; }
   .aw-header { gap:5px; padding:0 6px; }
   .aw-timeline { grid-template-columns:auto auto minmax(0,1fr); }
   .aw-srcpop { position:fixed; left:0; right:0; bottom:64px; width:auto; max-height:60vh; border-radius:12px 12px 0 0; }
@@ -386,12 +362,9 @@
   .aw-drawer[data-open=true]:is([data-wide=true], :has(.aw-edwrap)) { width:100% !important; max-width:100%; }
   .aw-drawer[data-open=true] { box-shadow:none; }
   .aw-resizer { display:none; }
-  .aw-ohead { flex-wrap:wrap; }
   .aw-edwrap:has(.aw-edtree) { grid-template-columns:118px minmax(0,1fr); }
   .aw-ofbar .muted { display:none; }
 }
 @media (max-width:420px) {
-  .aw-ohead { flex-wrap:nowrap; gap:6px; }
-  .aw-ohead .ds-btn.sm span, .aw-ohead .ds-chip { display:none; }
-  .aw-ohead .ds-btn.sm { width:var(--bf-ctl-size); padding:0; justify-content:center; flex:none; }
+  .aw-ohead .ds-chip.tag { display:none; }
 }

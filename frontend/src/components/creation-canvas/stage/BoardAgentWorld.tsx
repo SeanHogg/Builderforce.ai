@@ -53,7 +53,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const { nodes, standOnGround } = useWorldGround();
   // What is open in the side panel over the surface has ONE owner, the session (`useCanvasDockPanel`): a card or a dock, never both.
   const { dockPanel, setDockPanel, openCardId, setOpenCardId, outlineHighlightIds } = useSessionDockSlice();
-  const people = useMemo(createPeopleStore, []);
+  const people = useMemo(() => createPeopleStore(), []);
   const ghost = usePhaseGhost(nodes);
   const editing = useWorldEditing(nodes, { people, sign: ghost.sign, highlighted: dockPanel === 'outline' ? outlineHighlightIds : null });
   const interior = useCanvasInterior(nodes, props.projectId);

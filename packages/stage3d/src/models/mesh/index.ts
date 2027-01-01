@@ -1,6 +1,6 @@
 /**
  * `@builderforce/stage3d/models/mesh` — reading a mesh as plain triangles, whatever container it arrived in. Pure: no three, no
- * renderer and no network, so a card's preview, the server and a test read it alike. A model that is to STAND in the World goes
+ * renderer and no request of its own, so a card's preview, the server and a test read it alike. A model that is to STAND in the World goes
  * through the import engine instead (`@builderforce/stage3d/models`), which keeps its materials, names and structure.
  */
 
@@ -8,8 +8,12 @@ import type { MeshFormat } from '@builderforce/creation-canvas-contract';
 import { GLB_MAGIC } from './glbContainer';
 import { parseGlb, parseGltf } from './gltfTriangles';
 import { zUpTriangles } from './meshFrame';
-import { isBinaryStl, parseAsciiStl, parseBinaryStl, parseObj, parseStepTriangles, type GeometryTriangle } from './triangles';
+import type { Steps } from './steps';
+import {
+  isBinaryStl, listed, readAsciiStl, readBinaryStl, readObj, readStep, type GeometryTriangle, type TriangleSink,
+} from './triangles';
 
+export { modelFileBytes } from './modelFileBytes';
 export { parseGlb, parseGltf } from './gltfTriangles';
 export { parseAsciiStl, parseBinaryStl, parseObj, parseStepTriangles, type GeometryTriangle } from './triangles';
 
@@ -26,13 +30,20 @@ export function sniffMeshFormat(data: ArrayBuffer): MeshFormat | null {
   return data.byteLength >= 84 ? 'stl' : null;
 }
 
+/** The formats that are only triangles, each read in steps into what the caller keeps them in. */
+export const TRIANGLE_READERS: Readonly<Record<Exclude<MeshFormat, 'glb' | 'gltf'>, (data: ArrayBuffer, sink: TriangleSink) => Steps<void>>> = {
+  obj: (data, sink) => readObj(decodeText(data), sink),
+  step: (data, sink) => readStep(decodeText(data), sink),
+  stl: (data, sink) => (isBinaryStl(data) ? readBinaryStl(data, sink) : readAsciiStl(decodeText(data), sink)),
+};
+
 /** One reader per format. */
 const READERS: Readonly<Record<MeshFormat, (data: ArrayBuffer) => GeometryTriangle[]>> = {
   glb: parseGlb,
   gltf: (data) => parseGltf(decodeText(data)),
-  obj: (data) => parseObj(decodeText(data)),
-  step: (data) => parseStepTriangles(decodeText(data)),
-  stl: (data) => (isBinaryStl(data) ? parseBinaryStl(data) : parseAsciiStl(decodeText(data))),
+  obj: (data) => listed((sink) => TRIANGLE_READERS.obj(data, sink)),
+  step: (data) => listed((sink) => TRIANGLE_READERS.step(data, sink)),
+  stl: (data) => listed((sink) => TRIANGLE_READERS.stl(data, sink)),
 };
 
 /**

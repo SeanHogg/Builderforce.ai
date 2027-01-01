@@ -12,6 +12,7 @@
     "noEmit": true,
     "paths": {
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
+      "@builderforce/code/schedule": ["../code/src/schedule/index.ts"],
       "react": ["../../frontend/node_modules/@types/react"],
       "react/*": ["../../frontend/node_modules/@types/react/*"],
       "three": ["../../frontend/node_modules/@types/three"],

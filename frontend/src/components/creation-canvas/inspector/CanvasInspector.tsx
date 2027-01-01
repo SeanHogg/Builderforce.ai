@@ -31,6 +31,7 @@ import { resourceIdOfType } from '@builderforce/creation-canvas-contract';
 import { WorkflowRunHistoryPanel } from '@/components/WorkflowRunHistoryPanel';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { Button } from '@/components/ui';
+import { IconBar } from '@builderforce/design-system/react';
 
 const NO_TASK_ASSIGNEES: { id: string; name: string }[] = [];
 
@@ -265,7 +266,10 @@ export function Inspector({ node }: { node: CreationFlowNode }) {
    * with two different closes, is how the old rail read next to the compact panel.
    */
   return <aside ref={inspectorRef} className={styles.inspector} aria-label="Details panel">
-    <div className={styles.inspectorTabs}><button className={tab === 'details' ? styles.activeTab : ''} onClick={() => setTab('details')}>{t('details')}</button><button className={tab === 'activity' ? styles.activeTab : ''} onClick={() => setTab('activity')}>{t('activity')}</button></div>
+    <IconBar className={styles.inspectorTabs} label={t('inspectorTabs')} value={tab} items={[
+      { id: 'details', label: t('details'), icon: 'info', run: () => setTab('details') },
+      { id: 'activity', label: t('activity'), icon: 'activity', run: () => setTab('activity') },
+    ]} />
     <div className={styles.inspectorBody}>
       {tab === 'details' ? <fieldset className={styles.inspectorFields} disabled={!editable}>
       {node.data.redacted === true && <><p className={styles.inspectorHint}>{t('redactedObject')}</p><button type="button" className={styles.fullButton} disabled={persistence !== 'server' || !!accessStatus} onClick={() => { setAccessStatus(t('requesting')); void creationSessionsApi.requestObjectAccess(sessionId, node.id).then(() => setAccessStatus(t('accessRequested'))).catch((error) => setAccessStatus(faultText(error, t('requestFailed')))); }}>{accessStatus || t('requestAccess')}</button></>}

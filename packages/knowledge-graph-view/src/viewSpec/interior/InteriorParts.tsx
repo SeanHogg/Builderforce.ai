@@ -1,6 +1,6 @@
 /** What an object is made of: one row a part, its details and editor under the chosen one. */
 import { useEffect, useRef } from 'react';
-import { Icon, type IconName } from '@builderforce/design-system/react';
+import { Icon, IconBar, type IconBarItem, type IconName } from '@builderforce/design-system/react';
 import type { AnatomyIcon, ObjectPart } from '@builderforce/creation-canvas-contract';
 import { fillTemplate } from '../../template';
 import type { InteriorViewProps } from './InteriorPanel';
@@ -13,6 +13,9 @@ const PART_ICON: Readonly<Record<AnatomyIcon, IconName>> = {
 
 type PartProps = Pick<InteriorViewProps, 'copy' | 'source' | 'level' | 'actions'> & { part: ObjectPart; focus?: boolean };
 
+const enterItem = (copy: InteriorViewProps['copy'], name: string, run: () => void): IconBarItem =>
+    ({ id: 'enter', label: fillTemplate(copy.insideEnterPart, { name }), icon: 'enter', run });
+
 /** What a part holds, and the way to change it: its own field here, or the object it is. */
 export function PartDetail({ copy, source, level, actions, part, focus = false }: PartProps) {
     const box = useRef<HTMLDivElement>(null);
@@ -24,15 +27,14 @@ export function PartDetail({ copy, source, level, actions, part, focus = false }
     const name = words(part.name);
     const edit = part.edit;
     const editor = edit && 'field' in edit ? source.editor?.(level.frame.placeId, edit.field, name) ?? null : null;
+    const items: IconBarItem[] = [];
+    if (edit && !editor) items.push({ id: 'open', label: fillTemplate(copy.insideOpenObject, { name: 'objectId' in edit ? name : level.name }), icon: 'external-link',
+        run: () => actions.openObject('objectId' in edit ? edit.objectId : undefined) });
+    if (frameOfPart(level, part.id, source)) items.push(enterItem(copy, name, () => actions.enterPart(part.id)));
     return <div ref={box} className="aw-inside__detail" role="group" aria-label={name} data-testid="agent-world-inside-detail">
         <p className="aw-inside__value">{part.detail ? words(part.detail) : copy.insideEmptyPart}</p>
         {editor}
-        <div className="aw-inside__acts">
-            {edit && !editor ? <button type="button" className="aw-btn" onClick={() => actions.openObject('objectId' in edit ? edit.objectId : undefined)}>
-                <Icon name="external-link" size={14} /><span>{fillTemplate(copy.insideOpenObject, { name: 'objectId' in edit ? name : level.name })}</span></button> : null}
-            {frameOfPart(level, part.id, source) ? <button type="button" className="aw-btn" onClick={() => actions.enterPart(part.id)}>
-                <Icon name="enter" size={14} /><span>{fillTemplate(copy.insideEnterPart, { name })}</span></button> : null}
-        </div>
+        {items.length ? <IconBar mode="actions" label={name} value={null} items={items} /> : null}
     </div>;
 }
 
@@ -48,8 +50,8 @@ export function InteriorParts({ copy, source, level, chosen, actions, fixing }: 
                     <span className="aw-inside__name">{name}</span>
                     {!open && part.detail ? <small>{words(part.detail)}</small> : null}
                 </button>
-                {!open && frameOfPart(level, part.id, source) ? <button type="button" className="aw-btn" aria-label={fillTemplate(copy.insideEnterPart, { name })}
-                    title={fillTemplate(copy.insideEnterPart, { name })} onClick={() => actions.enterPart(part.id)}><Icon name="enter" size={14} /></button> : null}
+                {!open && frameOfPart(level, part.id, source)
+                    ? <IconBar mode="actions" label={name} value={null} items={[enterItem(copy, name, () => actions.enterPart(part.id))]} /> : null}
             </div>
             {open ? <PartDetail copy={copy} source={source} level={level} actions={actions} part={part} focus={fixing === part.id} /> : null}
         </li>;

@@ -262,7 +262,7 @@ describe('object mode', () => {
         expect(safeHttpUrl('javascript:alert(1)')).toBeNull();
         expect(safeHttpUrl('https://shop.example/')).toBe('https://shop.example/');
         render(<ObjectPanel copy={copy} view={view({ url: 'javascript:alert(1)' })} />);
-        expect((screen.getByTestId('agent-world-object-newtab') as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByTestId('agent-world-object-newtab').getAttribute('aria-disabled')).toBe('true');
     });
 
     it('full screen opens over everything and Esc returns to the panel', () => {

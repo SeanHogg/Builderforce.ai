@@ -22,7 +22,7 @@ export interface PickDeps {
 
 const all = (selector: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(selector)];
 
-/** Switches the camera (the View group is a `Seg`: one icon button per camera, named by its aria-label). */
+/** Switches the camera (the View group is an `IconBar`: one icon button per camera, named by its aria-label). */
 export function pickCamera({ fireEvent }: PickDeps, name: string): void {
     const button = all('[role="group"][aria-label="View"] button[data-seg]').find((b) => b.getAttribute('aria-label') === name);
     if (!button) throw new Error(`no camera named ${name}`);
@@ -34,7 +34,7 @@ const cameraButtons = (): HTMLElement[] => all('[role="group"][aria-label="View"
 /** The camera buttons' names, in the order the switcher shows them. */
 export const cameraNames = (): string[] => cameraButtons().map((b) => b.getAttribute('aria-label') ?? '');
 
-/** Whether the named camera is the one picked (its Seg button is pressed). Throws when the switcher has no such camera. */
+/** Whether the named camera is the one picked (its `IconBar` item is pressed). Throws when the switcher has no such camera. */
 export function cameraIsPicked(name: string): boolean {
     const button = cameraButtons().find((b) => b.getAttribute('aria-label') === name);
     if (!button) throw new Error(`no camera named ${name}`);
@@ -89,7 +89,7 @@ function openMore({ fireEvent }: PickDeps, labels: KnowledgeGraphLabels): void {
 }
 
 const item = (id: string) => document.querySelector<HTMLElement>(`[role="menuitem"][data-item="${id}"]`);
-/** A primary question's button: a `Seg` item in the questions group (not the cameras' group: ids could collide). */
+/** A primary question's button: an `IconBar` item in the questions group (not the cameras' group: ids could collide). */
 const pill = (labels: KnowledgeGraphLabels, q: string) => document.querySelector<HTMLElement>(`[role="group"][aria-label="${labels.surface.questionsLabel}"] button[data-seg="${q}"]`);
 const isPrimary = (q: ReturnType<typeof questionForLens>): q is NonNullable<typeof q> => q !== undefined && PRIMARY_QUESTIONS.some((p) => p.id === q);
 

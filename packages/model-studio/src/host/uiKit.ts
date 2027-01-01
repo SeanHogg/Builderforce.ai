@@ -33,6 +33,8 @@ export type StudioButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 export interface StudioSegmentedOption<T extends string> {
   value: T;
   label: string;
+  /** A design-system icon name: the option is its icon until it is chosen. Left out where the text IS the value. */
+  icon?: string;
 }
 
 export interface StudioSegmentedProps<T extends string> {

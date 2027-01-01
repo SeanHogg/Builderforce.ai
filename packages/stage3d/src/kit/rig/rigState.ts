@@ -17,6 +17,15 @@ export type FollowTarget = () => FollowPose | null;
 /** Where the third-person walker stands (the orbit target) and which way it faces (the camera's heading, degrees). */
 export interface WalkerPose { x: number; z: number; heading: number; moving: boolean }
 
+/** The pointers pressed on the stage that the camera is following. */
+export interface RigPointers {
+    readonly size: number;
+    /** Whether a pointer besides this one is held: this one's press is then part of a pinch, never a click. */
+    holdsOther(pointerId: number): boolean;
+    /** Takes over a pointer whose press was kept from the camera, where its last event `e` left it: the first finger of a pinch. */
+    adopt(e: Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'pointerType'>): void;
+}
+
 /** A rectangle of ground, world units. */
 export interface GroundExtent { minX: number; maxX: number; minZ: number; maxZ: number }
 
@@ -33,6 +42,8 @@ export abstract class RigState {
     protected followOpts: FollowOptions = {};
     protected lastFollowAt = 0;
     protected walking = false;
+    /** Set by `bindGestures` for as long as the rig's gestures are bound. */
+    pointers: RigPointers | null = null;
     /** Set by the walk loop while a movement key is held (the walker's figure animates its stride). */
     walkerMoving = false;
     /** The running tween's length (ms): the model's flight ease is a function of it. */

@@ -19,8 +19,8 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { IconBar } from '@builderforce/design-system/react';
 import styles from './styles/panels.module.css';
-import { PanelTabs } from './PanelTabs';
 import { AdAccountsTab } from './ads/AdAccountsTab';
 import { AdCampaignsTab } from './ads/AdCampaignsTab';
 import { AdInsightsTab } from './ads/AdInsightsTab';
@@ -49,14 +49,15 @@ export function CanvasAdsPanel({ onClose }: CanvasAdsPanelProps) {
         <button type="button" aria-label={t('close')} title={t('close')} onClick={onClose} data-surface-chrome="">×</button>
       </header>
 
-      <PanelTabs<Mode>
+      <IconBar
+        className={styles.panelTabs}
         label={t('title')}
         value={mode}
-        onChange={setChosen}
-        tabs={[
-          { id: 'accounts', label: t('tabAccounts') },
-          { id: 'campaigns', label: t('tabCampaigns') },
-          { id: 'insights', label: t('tabInsights') },
+        onPick={(id) => setChosen(id as Mode)}
+        items={[
+          { id: 'accounts', label: t('tabAccounts'), icon: 'users' },
+          { id: 'campaigns', label: t('tabCampaigns'), icon: 'megaphone' },
+          { id: 'insights', label: t('tabInsights'), icon: 'insights' },
         ]}
       />
 

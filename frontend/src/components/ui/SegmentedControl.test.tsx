@@ -30,4 +30,14 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('button', { name: 'Beta' }).querySelector('svg')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Alpha' }).querySelector('svg')).toBeNull();
   });
+
+  it('regression: an option with an icon shows its text only while chosen; one without an icon always does', () => {
+    const { rerender } = render(<SegmentedControl options={OPTIONS} value="a" onChange={vi.fn()} ariaLabel="Pick one" />);
+    const beta = screen.getByRole('button', { name: 'Beta' });
+    expect(beta).not.toHaveAttribute('data-shown');
+    expect(beta).toHaveAttribute('title', 'Beta');
+    expect(screen.getByRole('button', { name: 'Gamma' })).toHaveAttribute('data-shown', 'true');
+    rerender(<SegmentedControl options={OPTIONS} value="b" onChange={vi.fn()} ariaLabel="Pick one" />);
+    expect(beta).toHaveAttribute('data-shown', 'true');
+  });
 });

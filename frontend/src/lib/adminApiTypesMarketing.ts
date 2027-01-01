@@ -1,6 +1,6 @@
 /** Marketing / growth / compliance types for the admin API (visitors, leads, newsletter, release notes, legal, privacy). */
 
-import type { ReleaseNoteStage } from './releaseNotesApi';
+import type { ReleaseNote, ReleaseNoteStage } from './releaseNotesApi';
 
 export interface AdminGuestSession {
   id: string;
@@ -221,22 +221,10 @@ export interface AdminNewsletterTemplate {
 
 export type AdminReleaseNoteCategory = 'new' | 'improvement' | 'fix';
 
-export interface AdminReleaseNote {
-  id: string;
-  version: string;
-  title: string;
-  body: string | null;
-  category: string;
-  stage: string;
-  betaOptIn: boolean;
-  betaTerms: string | null;
-  stageEndsAt: string | null;
-  publishedAt: string | null;
+export interface AdminReleaseNote extends ReleaseNote {
   emailedAt: string | null;
   /** People currently IN this beta — 0 for anything not opened for enrolment. */
   participants: number;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface AdminReleaseNoteInput {

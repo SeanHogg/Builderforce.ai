@@ -7,7 +7,7 @@
  */
 import { useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon, type IconName } from '@builderforce/design-system/react';
+import { Icon, IconBar, type IconBarItem, type IconName } from '@builderforce/design-system/react';
 import { fillTemplate } from '../template';
 import type { AgentWorldCopy } from './agentWorldTypes';
 import { DEVICES, type Device, type ObjectReadings, type ObjectViewModel } from './objectViewModel';
@@ -46,13 +46,15 @@ const STATE_LABEL: Record<ObjectRunState, keyof AgentWorldCopy> = { live: 'live'
 
 type Foot = 'problems' | 'terminal' | null;
 
-function RunButton({ copy, view, state }: { copy: AgentWorldCopy; view: ObjectViewModel; state: ObjectRunState }) {
-    if (state === 'saved') return null;
-    if (state === 'live') return <button type="button" className="ds-btn sm aw-runb" data-live="" data-testid="agent-world-object-run" disabled={!view.onStop} onClick={view.onStop}>
-        <Icon name="stop" size={14} /><span>{copy.stop}</span></button>;
-    const starting = state === 'starting';
-    return <button type="button" className="ds-btn sm primary aw-runb" data-testid="agent-world-object-run" disabled={starting || !view.onRun} onClick={view.onRun}>
-        <Icon name="play" size={14} /><span>{starting ? copy.startingVeil : copy.play}</span></button>;
+/** The ONE Play/Stop and Publish. Only what this object can do is drawn (mockup 3404-3424): nothing the host cannot run. */
+function objectActions(copy: AgentWorldCopy, view: ObjectViewModel, state: ObjectRunState): IconBarItem[] {
+    const starting = state === 'starting', runHook = { 'data-testid': 'agent-world-object-run' };
+    return [
+        ...(state === 'saved' ? [] : [state === 'live'
+            ? { id: 'run', label: copy.stop, icon: 'stop', tone: 'danger' as const, disabled: !view.onStop, run: view.onStop, data: runHook }
+            : { id: 'run', label: starting ? copy.startingVeil : copy.play, icon: 'play', disabled: starting || !view.onRun, run: view.onRun, data: runHook }]),
+        ...(view.onPublish ? [{ id: 'publish', label: copy.publish, icon: 'publish-canvas', pressed: view.publishActive, run: view.onPublish, data: { 'data-testid': 'agent-world-object-publish' } }] : []),
+    ];
 }
 
 function Address({ copy, view, state }: { copy: AgentWorldCopy; view: ObjectViewModel; state: ObjectRunState }) {
@@ -66,8 +68,8 @@ function Address({ copy, view, state }: { copy: AgentWorldCopy; view: ObjectView
 
 /** The readings (Preview · Code): one small switch in the header. */
 function Readings({ copy, readings }: { copy: AgentWorldCopy; readings: ObjectReadings }) {
-    return <div className="ds-tabs aw-readings" role="group" aria-label={copy.readings} data-testid="agent-world-object-readings">{readings.tabs.map(tab =>
-        <button key={tab.id} type="button" className="ds-tab" aria-pressed={tab.id === readings.active} onClick={() => readings.onChange(tab.id)}>{tab.label}</button>)}</div>;
+    return <IconBar className="aw-readings" mode="toggle" label={copy.readings} data={{ 'data-testid': 'agent-world-object-readings' }}
+        items={readings.tabs} value={readings.active ?? null} onPick={readings.onChange} />;
 }
 
 /**
@@ -87,7 +89,7 @@ function Body({ copy, view, state, device, editing }: { copy: AgentWorldCopy; vi
         </div>
         {editing ? <div className="aw-selchip" data-testid="agent-world-object-selchip">
             <span>{view.selection ? `${view.selection} · ${copy.selectChip}` : copy.selectChip}</span>
-            <button type="button" className="ds-btn sm" disabled={!view.onOpenInEditor} onClick={view.onOpenInEditor}>{copy.openInEditor}</button>
+            <IconBar mode="actions" label={copy.selectToEdit} value={null} items={[{ id: 'editor', label: copy.openInEditor, icon: 'code', disabled: !view.onOpenInEditor, run: view.onOpenInEditor }]} />
         </div> : null}
     </>;
 }
@@ -99,16 +101,12 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
     const [foot, setFoot] = useState<Foot>(null);
     const href = safeHttpUrl(view.url);
     const state = objectRunState(view);
-    const run = <RunButton copy={copy} view={view} state={state} />;
-    // Only what this object can do is drawn (mockup 3404-3424): no Publish, Select to edit or foot tab the host cannot run.
-    const publish = view.onPublish && <button type="button" className="ds-btn sm" data-testid="agent-world-object-publish" aria-pressed={view.publishActive}
-        onClick={view.onPublish}><Icon name="publish-canvas" size={14} /><span>{copy.publish}</span></button>;
-    const newTab = <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-newtab" disabled={!href} aria-label={copy.openNewTab}
-        title={href ? copy.openNewTab : copy.openNewTabUnavailable}
-        onClick={() => { if (href) window.open(href, '_blank', 'noopener,noreferrer'); }}><Icon name="external-link" size={14} /></button>;
-    const devices = <div className="ds-tabs aw-devices" role="group" aria-label={copy.device}>{DEVICES.map(d =>
-        <button key={d} type="button" className="ds-tab" aria-pressed={device === d} aria-label={copy[DEVICE_UI[d].labelKey]} title={copy[DEVICE_UI[d].labelKey]} onClick={() => setDevice(d)}>
-            <Icon name={DEVICE_UI[d].icon} size={14} /></button>)}</div>;
+    const actions = objectActions(copy, view, state);
+    const newTab = <IconBar mode="actions" label={copy.address} value={null} items={[{ id: 'newtab', label: copy.openNewTab, icon: 'external-link', disabled: !href,
+        title: href ? copy.openNewTab : copy.openNewTabUnavailable, data: { 'data-testid': 'agent-world-object-newtab' },
+        run: () => { if (href) window.open(href, '_blank', 'noopener,noreferrer'); } }]} />;
+    const devices = <IconBar mode="toggle" label={copy.device} value={device} onPick={id => setDevice(id as Device)}
+        items={DEVICES.map(id => ({ id, label: copy[DEVICE_UI[id].labelKey], icon: DEVICE_UI[id].icon }))} />;
     // The address row: the host's own when it has one (it carries its address, size and Open), else the panel's. A host-slot
     // page is sized by its host, so the panel's device switch is not drawn over it (a Code reading must not shrink to a phone).
     const status = view.status != null ? <span className="aw-ostatus" data-testid="agent-world-object-status">{view.status}</span> : null;
@@ -122,8 +120,8 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
     // variables do not reach it, so `themeClass` carries them.
     if (full && typeof document !== 'undefined') return createPortal(
         <div className={view.themeClass ? `aw-objfull ${view.themeClass}` : 'aw-objfull'} role="dialog" aria-modal="true" aria-label={view.title} tabIndex={-1} ref={dialog} data-testid="agent-world-object-full">
-            <div className="aw-obar"><span className="aw-otitle"><ObjectTitle copy={copy} title={view.title} onRename={view.onRename} /></span>{bar}{run}{publish}
-                <button type="button" className="ds-btn sm icon" aria-label={copy.exitFullScreen} title={copy.exitFullScreen} onClick={closeFull}><Icon name="close" size={14} /></button></div>
+            <div className="aw-obar"><span className="aw-otitle"><ObjectTitle copy={copy} title={view.title} onRename={view.onRename} /></span>{bar}
+                <IconBar mode="actions" label={copy.actionBar} value={null} items={[...actions, { id: 'exit', label: copy.exitFullScreen, icon: 'close', run: closeFull }]} /></div>
             {body}
         </div>,
         document.body,
@@ -133,15 +131,16 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
             <div className="aw-ohead">
                 <span className="aw-otitle"><ObjectTitle copy={copy} title={view.title} onRename={view.onRename} />{view.kind ? <span className="ds-chip tag" data-testid="agent-world-object-kind">{view.kind}</span> : null}</span>
                 {view.readings ? <Readings copy={copy} readings={view.readings} /> : null}
-                {run}{publish}
-                {view.onEnter && <button type="button" className="ds-btn sm" data-testid="agent-world-object-enter" onClick={view.onEnter}><Icon name="enter" size={14} /><span>{copy.actEnter}</span></button>}
-                <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-fullscreen" ref={trigger} aria-label={copy.fullScreen} title={copy.fullScreen} onClick={openFull}><Icon name="fullscreen" size={14} /></button>
-                <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-close" aria-label={copy.close} title={copy.close} onClick={view.onClose}><Icon name="close" size={14} /></button>
+                <IconBar className="aw-oacts" mode="actions" label={copy.actionBar} value={null} items={[...actions,
+                    ...(view.onEnter ? [{ id: 'enter', label: copy.actEnter, icon: 'enter', run: view.onEnter, data: { 'data-testid': 'agent-world-object-enter' } }] : []),
+                    { id: 'fullscreen', label: copy.fullScreen, icon: 'fullscreen', run: openFull, buttonRef: trigger, data: { 'data-testid': 'agent-world-object-fullscreen' } },
+                    { id: 'close', label: copy.close, icon: 'close', run: view.onClose, data: { 'data-testid': 'agent-world-object-close' } },
+                ]} />
             </div>
             {showBar && <div className="aw-obar" data-testid="agent-world-object-bar" data-slim={view.chromeless || undefined}>
                 {bar}
-                {view.onSelectToEdit && <button type="button" className="ds-btn sm" aria-pressed={editing} onClick={() => { setEditing(!editing); view.onSelectToEdit?.(!editing); }}>
-                    <Icon name="cursor" size={14} /><span>{copy.selectToEdit}</span></button>}
+                {view.onSelectToEdit && <IconBar mode="actions" label={copy.selectToEdit} value={null} items={[{ id: 'select', label: copy.selectToEdit, icon: 'cursor', pressed: editing,
+                    run: () => { setEditing(!editing); view.onSelectToEdit?.(!editing); } }]} />}
             </div>}
             {body}
             {view.chromeless ? null : <ObjectFoot copy={copy} view={view} foot={foot} setFoot={setFoot} />}
@@ -185,15 +184,18 @@ function ObjectTitle({ copy, title, onRename }: { copy: AgentWorldCopy; title: s
 
 function ObjectFoot({ copy, view, foot, setFoot }: { copy: AgentWorldCopy; view: ObjectViewModel; foot: Foot; setFoot: (next: Foot) => void }) {
     const drawer: ReactNode = foot === 'problems' ? view.problems : foot === 'terminal' ? view.terminal : null;
+    const count = view.problemCount ?? 0, problems = fillTemplate(copy.problems, { n: count });
+    const tabs: IconBarItem[] = [
+        // The count stays in sight while the words ("Problems (2)") are not.
+        ...(view.problems != null ? [{ id: 'problems', label: problems, name: problems, icon: 'alert', badge: count && foot !== 'problems' ? <span className="ds-chip count">{count}</span> : undefined }] : []),
+        ...(view.terminal != null ? [{ id: 'terminal', label: copy.terminal, icon: 'console-reading' }] : []),
+    ];
     return (
         <div className="aw-ofoot" data-testid="agent-world-object-foot">
             {drawer ? <div className="aw-ofdrawer">{drawer}</div> : null}
             <div className="aw-ofbar">
                 {view.foot}
-                {view.problems != null && <button type="button" className="ds-btn sm" aria-pressed={foot === 'problems'} aria-expanded={foot === 'problems'} onClick={() => setFoot(foot === 'problems' ? null : 'problems')}>
-                    <Icon name="alert" size={14} /><span>{fillTemplate(copy.problems, { n: view.problemCount ?? 0 })}</span></button>}
-                {view.terminal != null && <button type="button" className="ds-btn sm" aria-pressed={foot === 'terminal'} aria-expanded={foot === 'terminal'} onClick={() => setFoot(foot === 'terminal' ? null : 'terminal')}>
-                    <Icon name="console-reading" size={14} /><span>{copy.terminal}</span></button>}
+                {tabs.length ? <IconBar mode="actions" label={copy.object} items={tabs} value={foot} onPick={id => setFoot(foot === id ? null : id as Foot)} /> : null}
                 <span className="aw-spacer" />
                 <span className="muted" data-testid="agent-world-object-note">{copy.objectNote}</span>
             </div>

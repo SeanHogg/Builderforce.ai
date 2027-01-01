@@ -13,7 +13,7 @@
 import { createContext, useContext, useMemo, useRef } from 'react';
 import { Vector3, type Group } from 'three';
 import {
-    ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, isRoomDesignReadOnly, isRoomPieceLocked, placeRoomFurnitureInWorld, removeRoomFurniture, roomPieceChildren, roomPieceWorldTransform, turnRoomFurniture,
+    ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, immovableRoomPieces, isRoomDesignReadOnly, placeRoomFurnitureInWorld, removeRoomFurniture, roomPieceWorldTransform, turnRoomFurniture,
     type CanvasRoomDesign, type RoomFurniture,
 } from '@builderforce/creation-canvas-contract';
 import { useRoomDragPreview, type RoomFurnitureDesigning, type RoomPieceGripProps } from '@builderforce/stage3d';
@@ -33,6 +33,24 @@ type PieceTag = (id: string, frame: PieceFrame) => HandleTag | null;
 const PieceTagContext = createContext<PieceTag | null>(null);
 const ground = new Vector3();
 const floor = new Vector3();
+
+/** What the tags read of a design: its pieces, the ones others are nested in, and the ones that stay where they are. */
+interface PieceFacts { pieces: ReadonlyMap<string, RoomFurniture>; parents: ReadonlySet<string | undefined>; fixed: ReadonlySet<string> }
+const factsByDesign = new WeakMap<CanvasRoomDesign, PieceFacts>();
+
+/** Worked out once per design: every piece asks for its tag on every render, and a drag makes a design per step. */
+function factsOf(design: CanvasRoomDesign): PieceFacts {
+    let facts = factsByDesign.get(design);
+    if (!facts) {
+        facts = {
+            pieces: new Map(design.furniture.map((item) => [item.id, item])),
+            parents: new Set(design.furniture.map((item) => item.parentId)),
+            fixed: immovableRoomPieces(design),
+        };
+        factsByDesign.set(design, facts);
+    }
+    return facts;
+}
 
 /** One piece in its tagged group. A stable component, as `RoomFurnitureLayer` asks of a grip; the tag comes from context. */
 function FurniturePiece({ itemId, children }: RoomPieceGripProps) {
@@ -89,14 +107,15 @@ export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom |
         /** Into a piece that holds others; none for the one a person is already inside. */
         const enterOf = (id: string): (() => void) | undefined => {
             const view = live.current.room?.view;
-            return nests && view && view.inside !== id && roomPieceChildren(live.current.drag.current(), id).length ? () => live.current.room?.view?.enter(id) : undefined;
+            return nests && view && view.inside !== id && factsOf(live.current.drag.current()).parents.has(id) ? () => live.current.room?.view?.enter(id) : undefined;
         };
         return (id, frame) => {
             const { drag: d } = live.current;
-            const piece = d.current().furniture.find((item) => item.id === id);
+            const { pieces, fixed } = factsOf(d.current());
+            const piece = pieces.get(id);
             const enter = piece && enterOf(id);
             // A locked layer's pieces stay where they are: no grip, as in a room without a writer. Going inside moves nothing.
-            if (!piece || !writable || isRoomPieceLocked(d.current(), id)) {
+            if (!piece || !writable || fixed.has(id)) {
                 return piece && enter ? { key: furnitureKey(id), kind: 'nested', name: nameOf(piece), actions: { enter } } : null;
             }
             const turns = !ROOM_FURNITURE_SPECS[piece.kind].wallMounted;

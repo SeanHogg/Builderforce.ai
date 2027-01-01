@@ -170,6 +170,38 @@ describe('an empty click', () => {
         fireEvent.pointerUp(box, { clientX: 760, clientY: 499 });
         expect(onClear).toHaveBeenCalledTimes(1);
     });
+
+    it('regression: a finger that wanders 6 px is still a click, a mouse that does is a drag', async () => {
+        const onClear = vi.fn();
+        render(<Stage renderer={createNoopStage()} marks={model.marks} paint={null} placement={map} colors={null} width={800} height={500} reducedMotion selected={null} onSelect={() => {}} onClear={onClear} />);
+        await screen.findAllByRole('button', { name: map.a11y[0]!.label });
+        const box = document.querySelector<HTMLElement>('[data-stage]')!;
+        const press = (pointerType: string) => {
+            for (const [type, x] of [['pointerdown', 793], ['pointerup', 799]] as const) {
+                fireEvent(box, new PointerEvent(type, { pointerId: 1, pointerType, clientX: x, clientY: 499, bubbles: true, cancelable: true }));
+            }
+        };
+        press('mouse');
+        expect(onClear).not.toHaveBeenCalled();
+        press('touch');
+        expect(onClear).toHaveBeenCalledTimes(1);
+    });
+
+    it('regression: a pinch’s second finger that stays still and lifts is not a click', async () => {
+        const onClear = vi.fn(), onSelect = vi.fn();
+        render(<Stage renderer={createNoopStage()} marks={model.marks} paint={null} placement={map} colors={null} width={800} height={500} reducedMotion selected={null} onSelect={onSelect} onClear={onClear} />);
+        await screen.findAllByRole('button', { name: map.a11y[0]!.label });
+        const box = document.querySelector<HTMLElement>('[data-stage]')!;
+        const touch = (type: string, pointerId: number, x: number) =>
+            fireEvent(box, new PointerEvent(type, { pointerId, pointerType: 'touch', clientX: x, clientY: 499, bubbles: true, cancelable: true }));
+        touch('pointerdown', 1, 700); touch('pointerdown', 2, 799);
+        touch('pointerup', 2, 799); touch('pointerup', 1, 700);
+        expect(onClear).not.toHaveBeenCalled();
+        expect(onSelect).not.toHaveBeenCalled();
+        // One finger alone is a click again.
+        touch('pointerdown', 1, 799); touch('pointerup', 1, 799);
+        expect(onClear).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe('the overlay (B7 Selection: overlay + incident slice on the main thread)', () => {

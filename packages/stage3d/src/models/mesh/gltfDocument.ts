@@ -4,7 +4,9 @@
  * range that does not fit reads as null.
  */
 
+import { MODEL_LIMITS } from '../modelLimits';
 import { dataUriBytes } from './glbContainer';
+import { finish, STEP_ITEMS, type Steps } from './steps';
 
 export type GltfObject = Record<string, unknown>;
 
@@ -88,7 +90,7 @@ type Put = (element: number, part: number, value: number) => void;
 /** A reader of `count` elements of a buffer view, or null when they do not lie inside it. Checked before anything is allocated. */
 function elementsOf(
   source: GltfSource, at: { bufferView: unknown; byteOffset: unknown; component: Component; width: number; count: number },
-): ((put: Put) => void) | null {
+): ((put: Put) => Steps<void>) | null {
   const bytes = bufferViewBytes(source, at.bufferView);
   const start = whole(at.byteOffset);
   const stride = whole(gltfEntry(source.bufferViews, at.bufferView)?.byteStride);
@@ -97,9 +99,10 @@ function elementsOf(
   const step = stride || size;
   if (at.count > 0 && start + (at.count - 1) * step + size > bytes.byteLength) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return (put) => {
+  return function* (put) {
     for (let element = 0; element < at.count; element += 1) {
       for (let part = 0; part < at.width; part += 1) put(element, part, at.component.read(view, start + element * step + part * at.component.bytes));
+      if (element % STEP_ITEMS === STEP_ITEMS - 1) yield;
     }
   };
 }
@@ -112,34 +115,34 @@ export interface GltfNumbers<T> {
 }
 
 /** An accessor's numbers as floats, normalized and sparse ones resolved, or null when it cannot be read. */
-export function readFloats(source: GltfSource, index: unknown): GltfNumbers<Float32Array> | null {
-  return readAccessor(source, index, (length) => new Float32Array(length));
-}
+export const floatsSteps = (source: GltfSource, index: unknown): Steps<GltfNumbers<Float32Array> | null> =>
+  readAccessor(source, index, (length) => new Float32Array(length));
 
 /** An accessor's numbers as whole numbers (indices), or null when it cannot be read. */
-export function readWholes(source: GltfSource, index: unknown): GltfNumbers<Uint32Array> | null {
-  return readAccessor(source, index, (length) => new Uint32Array(length));
-}
+export const wholesSteps = (source: GltfSource, index: unknown): Steps<GltfNumbers<Uint32Array> | null> =>
+  readAccessor(source, index, (length) => new Uint32Array(length));
 
-function readAccessor<T extends Float32Array | Uint32Array>(source: GltfSource, index: unknown, allocate: (length: number) => T): GltfNumbers<T> | null {
+/** Both, read at once. */
+export const readFloats = (source: GltfSource, index: unknown): GltfNumbers<Float32Array> | null => finish(floatsSteps(source, index));
+export const readWholes = (source: GltfSource, index: unknown): GltfNumbers<Uint32Array> | null => finish(wholesSteps(source, index));
+
+function* readAccessor<T extends Float32Array | Uint32Array>(source: GltfSource, index: unknown, allocate: (length: number) => T): Steps<GltfNumbers<T> | null> {
   const accessor = gltfEntry(source.accessors, index);
   const component = COMPONENTS.get(accessor?.componentType);
   const width = WIDTHS.get(accessor?.type);
   const count = whole(accessor?.count, -1);
   if (!accessor || !component || !width || count === null || count < 0) return null;
   const sparse = isObject(accessor.sparse) ? accessor.sparse : null;
-  // A count the file cannot back is not a mesh, it is a demand for memory: refused before allocating.
+  // A count the file cannot back is not a mesh, it is a demand for memory: refused before allocating. A sparse accessor may have no
+  // base bytes at all, so only the limit for one list bounds it.
   const elements = elementsOf(source, { bufferView: accessor.bufferView, byteOffset: accessor.byteOffset, component, width, count });
-  if (!elements && (accessor.bufferView !== undefined || !sparse || count > MAX_SPARSE_ELEMENTS)) return null;
+  if (!elements && (accessor.bufferView !== undefined || !sparse || count > MODEL_LIMITS.points)) return null;
 
   const values = allocate(count * width);
   const scaled = accessor.normalized === true ? (value: number): number => Math.max(-1, value / component.max) : (value: number): number => value;
-  elements?.((element, part, value) => { values[element * width + part] = scaled(value); });
-  return sparse && !applySparse(source, sparse, { component, width, count, values, scaled }) ? null : { values, width, count };
+  if (elements) yield* elements((element, part, value) => { values[element * width + part] = scaled(value); });
+  return sparse && !(yield* applySparse(source, sparse, { component, width, count, values, scaled })) ? null : { values, width, count };
 }
-
-/** A sparse accessor may have no base bytes at all, so nothing in the file bounds it but this. */
-const MAX_SPARSE_ELEMENTS = 3_000_000;
 
 /** What a sparse accessor's changes are written over. */
 interface SparseTarget {
@@ -150,7 +153,7 @@ interface SparseTarget {
   scaled(value: number): number;
 }
 
-function applySparse(source: GltfSource, sparse: GltfObject, { values, scaled, ...shape }: SparseTarget): boolean {
+function* applySparse(source: GltfSource, sparse: GltfObject, { values, scaled, ...shape }: SparseTarget): Steps<boolean> {
   const count = whole(sparse.count);
   const indices = isObject(sparse.indices) ? sparse.indices : null;
   const replaced = isObject(sparse.values) ? sparse.values : null;
@@ -160,9 +163,9 @@ function applySparse(source: GltfSource, sparse: GltfObject, { values, scaled, .
   const changes = elementsOf(source, { bufferView: replaced.bufferView, byteOffset: replaced.byteOffset, component: shape.component, width: shape.width, count });
   if (!places || !changes) return false;
   const at = new Uint32Array(count);
-  places((element, _part, value) => { at[element] = value; });
+  yield* places((element, _part, value) => { at[element] = value; });
   if (at.some((element) => element >= shape.count)) return false;
-  changes((element, part, value) => { values[at[element]! * shape.width + part] = scaled(value); });
+  yield* changes((element, part, value) => { values[at[element]! * shape.width + part] = scaled(value); });
   return true;
 }
 

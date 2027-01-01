@@ -47,7 +47,7 @@ export function WorldHeader({ siteName, workspacePicker, projects, onProject, on
                     <p className="aw-pop__note">{copy.saved}</p>
                 </>}
             </PopMenu>
-            <IconBar className="aw-stage-strip meth" mode="toggle" label={copy.stagesHeading} data={{ 'data-testid': 'agent-world-stages' }}
+            <IconBar className="aw-stage-strip meth" mode="toggle" steps label={copy.stagesHeading} data={{ 'data-testid': 'agent-world-stages' }}
                 value={strip.find(row => row.current)?.id ?? null} onPick={onStage}
                 items={strip.map(row => ({ id: row.id, label: row.title, icon: DEFAULT_STAGES.find(stage => stage.id === row.id)?.icon, title: row.desc ?? row.title, data: { 'data-ready': row.ready ? 'true' : undefined } }))} />
             <span className="aw-spacer" />

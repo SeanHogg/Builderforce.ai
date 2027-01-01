@@ -102,7 +102,7 @@ export function BenchmarkPanel({ initialCorpus }: BenchmarkPanelProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <ui.SegmentedControl<Mode>
-        options={[{ value: 'train', label: t('mode.train') }, { value: 'score', label: t('mode.score') }]}
+        options={[{ value: 'train', label: t('mode.train'), icon: 'brain' }, { value: 'score', label: t('mode.score'), icon: 'target' }]}
         value={mode}
         onChange={switchMode}
         ariaLabel={t('mode.train')}

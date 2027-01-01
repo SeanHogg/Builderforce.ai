@@ -57,7 +57,7 @@ describe('regression: the object panel matches the mockup', () => {
         expect(veil.textContent).toContain(copy.notRunningHint);
         rerender(<ObjectPanel copy={copy} view={view({ running: false, starting: true })} />);
         expect(screen.getByTestId('agent-world-object-veil').textContent).toBe(copy.startingVeil);
-        expect((screen.getByTestId('agent-world-object-run') as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByTestId('agent-world-object-run').getAttribute('aria-disabled')).toBe('true');
         rerender(<ObjectPanel copy={copy} view={view({ running: true })} />);
         expect(screen.queryByTestId('agent-world-object-veil')).toBeNull();
         rerender(<ObjectPanel copy={copy} view={{ title: 'Notes', running: false, body: <p>doc</p>, onClose: vi.fn() }} />);

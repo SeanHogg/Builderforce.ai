@@ -31,7 +31,7 @@ import {
 import { authFieldsFor, connectorsApi, type ConnectorAuthField } from '@/lib/connectorsApi';
 import { resolvePublicMediaUrls, type PublicMediaProblem } from '@/lib/canvasPublicMedia';
 import { NETWORK_GLYPHS } from '@/lib/networkGlyph';
-import { PanelTabs } from './PanelTabs';
+import { IconBar } from '@builderforce/design-system/react';
 import { faultMessage } from '@/lib/apiClient';
 import { usePanelTask } from '@/hooks/usePanelTask';
 import { ManualScheduleNote } from '@/components/ui/ManualScheduleNote';
@@ -249,13 +249,14 @@ export function CanvasSocialPanel({ onAddFeed, onAddCampaign, boardMedia, onClos
         <button type="button" aria-label={t('close')} title={t('close')} onClick={onClose} data-surface-chrome="">×</button>
       </header>
 
-      <PanelTabs<Mode>
+      <IconBar
+        className={styles.panelTabs}
         label={t('title')}
         value={mode}
-        onChange={setMode}
-        tabs={[
-          { id: 'accounts', label: t('tabAccounts') },
-          { id: 'compose', label: t('tabCompose') },
+        onPick={(id) => setMode(id as Mode)}
+        items={[
+          { id: 'accounts', label: t('tabAccounts'), icon: 'users' },
+          { id: 'compose', label: t('tabCompose'), icon: 'edit' },
         ]}
       />
 

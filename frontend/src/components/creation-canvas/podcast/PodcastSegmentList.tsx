@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { IconBar } from '@builderforce/design-system/react';
 import { clockTime, type PodcastSegment } from '@/lib/creation/podcast/podcastEpisode';
 import styles from './PodcastEditor.module.css';
 
@@ -37,7 +38,9 @@ export function PodcastSegmentList({ segments, editable, playingClipId, onPlay, 
   return <ol className={styles.segments}>
     {segments.map(({ clip, source }, index) => <li key={clip.id} className={styles.segment} data-playing={playingClipId === clip.id || undefined}>
       <div className={styles.segmentHead}>
-        <button type="button" className={styles.button} disabled={!source} onClick={() => onPlay(clip.id)} aria-label={t('playSegment', { name: clip.label })}>▶</button>
+        <IconBar mode="actions" label={t('playSegment', { name: clip.label })} value={null} items={[
+          { id: 'play', label: t('play'), name: t('playSegment', { name: clip.label }), title: t('playSegment', { name: clip.label }), icon: 'play', disabled: !source, run: () => onPlay(clip.id) },
+        ]} />
         <CommitInput value={clip.label} label={t('segmentName')} disabled={!editable} onCommit={(value) => onRename(clip.id, value)} />
         <time className={styles.time}>{clockTime(clip.startSeconds)}</time>
       </div>
@@ -47,11 +50,11 @@ export function PodcastSegmentList({ segments, editable, playingClipId, onPlay, 
         <label className={styles.labelled}>{t('length')}<CommitInput type="number" value={Math.round(clip.durationSeconds * 10) / 10} label={t('length')} disabled={!editable} onCommit={(value) => onTrim(clip.id, { durationSeconds: Number(value) })} /></label>
         <label className={styles.labelled}>{t('chapter')}<CommitInput value={clip.chapterTitle ?? ''} label={t('chapter')} disabled={!editable} onCommit={(value) => onChapter(clip.id, value)} /></label>
       </div>
-      {editable && <div className={styles.segmentActions}>
-        <button type="button" className={styles.button} disabled={index === 0} onClick={() => onMove(clip.id, -1)} aria-label={t('moveUp')}>↑</button>
-        <button type="button" className={styles.button} disabled={index === segments.length - 1} onClick={() => onMove(clip.id, 1)} aria-label={t('moveDown')}>↓</button>
-        <button type="button" className={styles.button} onClick={() => onRemove(clip.id)}>{t('remove')}</button>
-      </div>}
+      {editable && <IconBar mode="actions" label={t('segmentActions', { name: clip.label })} value={null} items={[
+        { id: 'moveUp', label: t('moveUp'), icon: 'arrow-up', disabled: index === 0, run: () => onMove(clip.id, -1) },
+        { id: 'moveDown', label: t('moveDown'), icon: 'arrow-down', disabled: index === segments.length - 1, run: () => onMove(clip.id, 1) },
+        { id: 'remove', label: t('remove'), icon: 'trash', tone: 'danger', run: () => onRemove(clip.id) },
+      ]} />}
     </li>)}
   </ol>;
 }

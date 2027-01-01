@@ -7,10 +7,12 @@ import { meshFormatFromFileName, type MeshFormat } from '@builderforce/creation-
 import { readGlb } from './mesh/glbContainer';
 import type { GltfSource } from './mesh/gltfDocument';
 import { gltfJson } from './mesh/gltfTriangles';
-import { parseMeshTriangles, sniffMeshFormat, type GeometryTriangle } from './mesh/index';
-import { MESH_FRAMES, stepUnitMetres, zUpToYUp } from './mesh/meshFrame';
+import { sniffMeshFormat, TRIANGLE_READERS } from './mesh/index';
+import { MESH_FRAMES, stepUnitMetres } from './mesh/meshFrame';
+import { finish, type Steps } from './mesh/steps';
 import { ModelRefused, withinModelLimit, type ModelWarning } from './modelLimits';
 import { checkGltf, checkObj, checkStl, type GltfFacts } from './modelPreflight';
+import { shapeWriter, type ShapeWriter } from './shapeWriter';
 import { defaultTwinMaterial, type TwinModelParts } from './twin/twinModel';
 
 export interface ModelFile {
@@ -43,25 +45,11 @@ const textOf = (data: ArrayBuffer): string => new TextDecoder().decode(data);
 /** The checks a format allows before it is read. */
 const COUNTED: Partial<Record<MeshFormat, (data: ArrayBuffer) => void>> = { stl: checkStl, obj: checkObj };
 
-/** The triangles as one shape in the room's frame. Each face is lit on its own, as these formats carry no smoothing. */
-function meshParts(triangles: readonly GeometryTriangle[], upright: boolean, metres: number): TwinModelParts {
-  const positions = new Float32Array(triangles.length * 9);
-  const normals = new Float32Array(triangles.length * 9);
-  triangles.forEach(({ vertices }, index) => {
-    const [a, b, c] = vertices.map((vertex) => (upright ? vertex : zUpToYUp(vertex))) as [number, number, number][];
-    const [ux, uy, uz] = [b![0] - a![0], b![1] - a![1], b![2] - a![2]];
-    const [vx, vy, vz] = [c![0] - a![0], c![1] - a![1], c![2] - a![2]];
-    const normal = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-    const length = Math.hypot(...normal);
-    const unit = length > 0 ? normal.map((part) => part / length) : [1, 0, 0];
-    [a!, b!, c!].forEach((corner, at) => {
-      positions.set(corner.map((value) => value * metres), index * 9 + at * 3);
-      normals.set(unit, index * 9 + at * 3);
-    });
-  });
+/** A whole file that is one shape. */
+function meshParts(shape: ShapeWriter): TwinModelParts {
   return {
     nodes: [{ name: '', parent: null, position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], mesh: 0 }],
-    meshes: [{ positions, normals, material: 0 }],
+    meshes: [{ ...shape.lists(), material: 0 }],
     materials: [{ ...defaultTwinMaterial(), color: [0.8, 0.8, 0.8, 1], metalness: 0, doubleSided: true }],
     images: [],
   };
@@ -75,28 +63,32 @@ function openGltf(data: ArrayBuffer, format: 'glb' | 'gltf'): OpenedModel {
   return { format, unit: 'declared', fit: null, facts, content: { kind: 'gltf', source, roots } };
 }
 
-function openMesh(data: ArrayBuffer, format: Exclude<MeshFormat, 'glb' | 'gltf'>): OpenedModel {
+function* openMesh(data: ArrayBuffer, format: Exclude<MeshFormat, 'glb' | 'gltf'>): Steps<OpenedModel> {
   COUNTED[format]?.(data);
-  const triangles = parseMeshTriangles(data, format);
-  withinModelLimit('triangles', triangles.length);
-  if (triangles.length === 0) throw new ModelRefused('no-geometry');
+  yield;
   const frame = MESH_FRAMES[format];
   const said = frame.metres === 'declared' ? stepUnitMetres(textOf(data)) : frame.metres;
   const unit: ModelUnit = said !== null ? 'declared' : frame.metres === 'declared' ? 'assumed' : 'none';
+  const shape = shapeWriter(frame.up === 'y', said ?? (unit === 'assumed' ? STEP_USUAL_UNIT : 1));
+  yield* TRIANGLE_READERS[format](data, shape);
+  if (shape.count() === 0) throw new ModelRefused('no-geometry');
   const warnings: ModelWarning[] = [...(frame.axisIsSpecified ? [] : ['axis-assumed' as const]), ...(unit === 'declared' ? [] : ['no-units' as const])];
   return {
     format, unit, fit: unit === 'none' ? UNKNOWN_SIZE : null,
-    facts: { triangles: triangles.length, nodes: 1, textures: 0, warnings },
-    content: { kind: 'mesh', parts: meshParts(triangles, frame.up === 'y', said ?? (unit === 'assumed' ? STEP_USUAL_UNIT : 1)) },
+    facts: { triangles: shape.count(), nodes: 1, textures: 0, warnings },
+    content: { kind: 'mesh', parts: meshParts(shape) },
   };
 }
 
-/** Open a model file. Throws `ModelRefused` with the reason it may not be used. */
-export function openModel({ data, format, fileName }: ModelFile): OpenedModel {
+/** Open a model file at once. Throws `ModelRefused` with the reason it may not be used. */
+export const openModel = (file: ModelFile): OpenedModel => finish(openModelSteps(file));
+
+/** The same in steps, for a page that stays alive meanwhile. A glTF is judged in one: its triangles are read by three. */
+export function* openModelSteps({ data, format, fileName }: ModelFile): Steps<OpenedModel> {
   withinModelLimit('bytes', data.byteLength);
   const sniffed = sniffMeshFormat(data);
   // A GLB says so in its first bytes, whatever its name claims.
   const known = sniffed === 'glb' ? sniffed : format ?? (fileName ? meshFormatFromFileName(fileName) : null) ?? sniffed;
   if (!known) throw new ModelRefused('unsupported-format');
-  return known === 'glb' || known === 'gltf' ? openGltf(data, known) : openMesh(data, known);
+  return known === 'glb' || known === 'gltf' ? openGltf(data, known) : yield* openMesh(data, known);
 }

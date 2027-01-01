@@ -13,10 +13,12 @@ const object = (id: string, kind: string, position = { x: 0, y: 0 }, measured?: 
   ({ id, type: 'creation', position, ...(measured && { measured }), data: { kind, title: id } }) as CreationFlowNode;
 
 /** Stands in for the World: it gives the sign the element the card is drawn into. */
-let sign: WorldSign | null = null;
+const drawn = vi.fn<(sign: WorldSign | null) => void>();
+/** The sign the last render put up. */
+const sign = () => drawn.mock.lastCall?.[0];
 function Ground({ nodes = [] }: { nodes?: CreationFlowNode[] }) {
   const ghost = usePhaseGhost(nodes);
-  sign = ghost.sign;
+  drawn(ghost.sign);
   return <>{ghost.sign && <div ref={ghost.sign.slot} />}{ghost.card}</>;
 }
 
@@ -33,7 +35,7 @@ describe('PhaseGhostCard — where the phase\'s first object would go', () => {
   beforeEach(() => {
     window.localStorage.clear();
     viewport.phone = false;
-    sign = null;
+    drawn.mockClear();
   });
 
   describe('visibility', () => {
@@ -50,7 +52,7 @@ describe('PhaseGhostCard — where the phase\'s first object would go', () => {
 
     it('draws nothing once a card the phase brings forward exists', () => {
       renderWithPhase(<Ground nodes={[object('n', 'note'), object('k', 'kpi', { x: 300, y: 0 })]} />, { phase: 'measure', signals: ALL_SIGNALS });
-      expect(sign).toBeNull();
+      expect(sign()).toBeNull();
       expect(ghost()).toBeNull();
     });
 
@@ -78,15 +80,16 @@ describe('PhaseGhostCard — where the phase\'s first object would go', () => {
     it('stands on the ground just right of the board, top-aligned with it', () => {
       renderWithPhase(<Ground nodes={board()} />, { phase: 'idea' });
       const at = boardRectToGround({ x: 500 + GHOST_CARD_WIDTH + GHOST_CARD_GAP, y: 20, width: GHOST_CARD_WIDTH, height: GHOST_CARD_HEIGHT });
-      expect(sign).toMatchObject({ x: at.x, z: at.z, width: at.width });
+      expect(sign()).toMatchObject({ x: at.x, z: at.z, width: at.width });
     });
 
     it('keeps its sign through an edit that moves nothing', () => {
       const { rerenderWithPhase } = renderWithPhase(<Ground nodes={board()} />, { phase: 'idea' });
-      const first = sign;
-      expect(first).not.toBeNull();
+      const first = sign();
+      expect(first).toBeTruthy();
+      drawn.mockClear();
       rerenderWithPhase(<Ground nodes={board()} />);
-      expect(sign).toBe(first);
+      expect(sign()).toBe(first);
     });
   });
 

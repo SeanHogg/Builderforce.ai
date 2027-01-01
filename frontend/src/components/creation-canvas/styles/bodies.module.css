@@ -328,12 +328,6 @@
   background:var(--canvas-widget-surface,#fff); color:var(--canvas-ink,var(--text-primary));
   font:inherit;
 }
-.dataGridActions { display:flex; flex-wrap:wrap; gap:5px; }
-.dataGridActions button {
-  padding:3px 8px; border:1px solid var(--canvas-line,#e3ddd3); border-radius:var(--radius-full);
-  background:var(--canvas-panel,#fff); color:var(--canvas-ink,var(--text-primary)); font-size:9px; cursor:pointer;
-}
-.dataGridActions button:hover,.dataGridActions button:focus-visible { background:var(--canvas-hover,#efeae1); outline:none; }
 
 /* ── Document, deck, and diagram cards ───────────────────────────────────────
    A document object renders the DOCUMENT, a deck renders SLIDES, and a diagram
@@ -427,22 +421,10 @@
 .documentPager button:disabled { opacity:.4; cursor:default; }
 
 /* Workbook tabs. An imported .xlsx carries every sheet on one object, so moving
-   between them is a tab, not a second import of the same file. */
-.sheetTabs { display:flex; flex-wrap:wrap; gap:3px; }
-.sheetTabs button {
-  max-width:120px; padding:2px 8px;
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-  border:1px solid var(--canvas-line,#e3ddd3); border-radius:var(--radius-full);
-  background:var(--canvas-panel-muted,#faf8f4); color:var(--canvas-muted,var(--text-muted));
-  font-size:8px; cursor:pointer;
-}
-.sheetTabs button[aria-selected='true'] {
-  border-color:var(--canvas-accent-ink,#0b5f58);
-  background:var(--canvas-widget-surface,#fff); color:var(--canvas-ink,var(--text-primary)); font-weight:700;
-}
-.sheetTabs button:hover:not(:disabled),
-.sheetTabs button:focus-visible { background:var(--canvas-hover,#efeae1); outline:none; }
-.sheetTabs button:disabled { cursor:default; opacity:.6; }
+   between them is a tab, not a second import of the same file. The `IconBar`
+   inside scrolls sideways; one very long sheet name must not fill it. */
+.sheetTabs { min-width:0; }
+.sheetTabs button > span { max-width:120px; overflow:hidden; text-overflow:ellipsis; line-height:1.3; }
 
 .slideDeck {
   display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(126px,1fr));

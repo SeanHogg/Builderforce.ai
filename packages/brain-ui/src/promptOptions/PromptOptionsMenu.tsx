@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { IconBar } from '@builderforce/design-system/react';
 import {
   DEFAULT_MODEL_IDENTITY,
   modelInUse,
@@ -89,6 +90,8 @@ const EFFORT_LABEL: Record<Effort, 'effortQuick' | 'effortBalanced' | 'effortTho
 };
 
 export type PromptOptionsTab = 'agents' | 'effort' | 'actions' | 'status' | 'spend';
+
+const TAB_ICON: Record<PromptOptionsTab, string> = { agents: 'bot', effort: 'zap', actions: 'play', status: 'info', spend: 'billing' };
 
 /** A part of the Agents tab a request opens and focuses: BuilderForce's Model line, or the failover control in it (the `failover_off` remedy). */
 export type ComposerMenuSection = 'coordinator' | 'failover';
@@ -231,22 +234,18 @@ export function PromptOptionsMenu({
 
       {open && (
         <div className="bf-pmenu__pop bf-pmenu__pop--tabs" role="dialog" aria-label={labels.options}>
-          <div className="bf-pmenu__tabs" role="tablist" aria-label={labels.options}>
-            {tabs.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                role="tab"
-                id={`bf-pmenu-tab-${entry.id}`}
-                aria-selected={entry.id === activeTab}
-                aria-controls={`bf-pmenu-pane-${entry.id}`}
-                className={`bf-pmenu__tab${entry.id === activeTab ? ' is-active' : ''}`}
-                onClick={() => setTab(entry.id)}
-              >
-                {entry.label}
-              </button>
-            ))}
-          </div>
+          <IconBar
+            className="bf-pmenu__tabs"
+            label={labels.options}
+            value={activeTab}
+            onPick={(id) => setTab(id as PromptOptionsTab)}
+            items={tabs.map((entry) => ({
+              ...entry,
+              icon: TAB_ICON[entry.id],
+              domId: `bf-pmenu-tab-${entry.id}`,
+              controls: `bf-pmenu-pane-${entry.id}`,
+            }))}
+          />
 
           <div
             className="bf-pmenu__pane"

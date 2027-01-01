@@ -61,10 +61,10 @@ describe('regression: the shared object panel carries a host\'s kept-alive page'
         const open = vi.spyOn(window, 'open').mockImplementation(() => null);
         const { rerender } = render(<ObjectPanel copy={copy} view={view()} />);
         const button = () => screen.getByTestId('agent-world-object-newtab') as HTMLButtonElement;
-        expect(button().disabled).toBe(true);
+        expect(button().getAttribute('aria-disabled')).toBe('true');
         expect(button().title).toBe(copy.openNewTabUnavailable);
         rerender(<ObjectPanel copy={copy} view={view({ url: 'https://shop.example', running: true })} />);
-        expect(button().disabled).toBe(false);
+        expect(button().getAttribute('aria-disabled')).toBeNull();
         fireEvent.click(button());
         expect(open).toHaveBeenCalledWith('https://shop.example/', '_blank', 'noopener,noreferrer');
     });

@@ -39,9 +39,9 @@ export const CANVAS_PHASES: readonly CanvasPhase[] = ARC_STAGES;
 /**
  * Which board surfaces a phase offers.
  *
- * Additive, not exclusive: `chat`, `graph` and `room` are in EVERY phase — they predate
+ * Additive, not exclusive: `chat` and `room` are in EVERY phase — they predate
  * this registry (the room absorbed the "3D space" entry that did), a visitor has always
- * been able to reach all three regardless of what the session is "for", and taking one
+ * been able to reach both regardless of what the session is "for", and taking one
  * away the moment a phase changes would be a real capability lost, not a tidier tab row.
  *
  * `app` starts at MAKE, not Idea. The additive rule is an argument for KEEPING App once

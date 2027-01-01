@@ -35,109 +35,23 @@
  * `.docx`/`.pdf` writers and the card's own renderer all parse the same way.
  */
 
-import { Icon } from '@/components/ui/Icon';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import styles from './styles/documents.module.css';
 import { markdownToHtml } from '@/lib/richText';
 import { createDocumentFigures } from './documentFigures';
-import {
-  RICH_FONTS, RICH_SIZES, escapeHtml, richMarksCss, type RichAlign, type RichMarks,
-} from '@builderforce/creation-canvas-contract';
+import { DocumentToolbar, holdSelection } from './DocumentToolbar';
+import { NO_MARKS, enclosingTag, marksAtCaret, type DocumentMarks } from './documentCommands';
+import { escapeHtml, richMarksCss, type RichMarks } from '@builderforce/creation-canvas-contract';
 
 /** Write the body back this long after the last keystroke, so a session that
  * ends without a blur — a closed tab, a dragged card — still keeps the edit. */
 const AUTOSAVE_MS = 1200;
 
-/** `<input type="color">` accepts only a literal `#rrggbb`, never `var()` — the
- * swatch states this until the author picks a colour of their own, which is then
- * persisted as their value (see `DRAWING_FALLBACK_HEX` in `components/drawing/drawingConstants.ts`,
- * the same consumer-can't-read-a-token exemption). */
-const TEXT_COLOR_FALLBACK_HEX = '#111827';
-
-/** Inline marks the browser's own editing commands produce, and which
- * `richText` reads back — emphasis as markdown, underline as an attribute span. */
-const INLINE_COMMANDS = [
-  { id: 'bold', command: 'bold', glyph: 'B' },
-  { id: 'italic', command: 'italic', glyph: 'I' },
-  { id: 'strikethrough', command: 'strikeThrough', glyph: 'S' },
-  { id: 'underline', command: 'underline', glyph: 'U' },
-] as const;
-
-/** Paragraph alignment. A native command per value, so the browser's own
- * alignment state (`document.queryCommandState`) is what drives the toolbar. */
-const ALIGN_COMMANDS = [
-  { id: 'left' as const, command: 'justifyLeft', glyph: 'L', label: 'alignLeft' as const },
-  { id: 'center' as const, command: 'justifyCenter', glyph: 'C', label: 'alignCenter' as const },
-  { id: 'right' as const, command: 'justifyRight', glyph: 'R', label: 'alignRight' as const },
-  { id: 'justify' as const, command: 'justifyFull', glyph: 'J', label: 'alignJustify' as const },
-] as const;
-
-const LIST_COMMANDS = [
-  { id: 'bulletList', command: 'insertUnorderedList', glyph: '☰' },
-  { id: 'numberList', command: 'insertOrderedList', glyph: '№' },
-] as const;
-
-/** Nesting, which markdown stores as indented list items. Live only inside a
- * list: `indent` outside one produces a `<blockquote>` in most engines, which is
- * a quote appearing where the reader pressed "indent". */
-const NEST_COMMANDS = [
-  { id: 'outdent', command: 'outdent', glyph: '⇤' },
-  { id: 'indent', command: 'indent', glyph: '⇥' },
-] as const;
-
-/** Block styles, and the tag name `formatBlock` wants for each. Not composed at
- * the call site: `formatBlock` takes an angle-bracketed tag in most engines and
- * a bare name in others, so the exact string belongs in one place. */
-const BLOCK_FORMATS = ['p', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'pre'];
-const BLOCK_TAGS: Readonly<Record<string, string>> = Object.fromEntries(BLOCK_FORMATS.map((name) => [name, ['<', name, '>'].join('')]));
-type BlockFormat = 'p' | 'h1' | 'h2' | 'h3' | 'h4' | 'blockquote' | 'pre';
-
 /** The shape a fresh table arrives in. Three columns is what fits the card's
  * measure without a horizontal scrollbar on the first keystroke. */
 const TABLE_COLUMNS = 3;
 const TABLE_ROWS = 3;
-
-/** Ask the browser which marks apply at the caret. Wrapped because
- * `queryCommandState` throws rather than returning false in some engines when
- * the selection sits outside an editable region. */
-function commandActive(command: string): boolean {
-  try {
-    return document.queryCommandState(command);
-  } catch {
-    return false;
-  }
-}
-
-function currentBlockFormat(): BlockFormat {
-  try {
-    const value = document.queryCommandValue('formatBlock').toLowerCase();
-    return (BLOCK_FORMATS as readonly string[]).includes(value) ? value as BlockFormat : 'p';
-  } catch {
-    return 'p';
-  }
-}
-
-/** The caret's current alignment, read the same way its emphasis is. */
-function currentAlign(): RichAlign {
-  const active = ALIGN_COMMANDS.find((entry) => commandActive(entry.command));
-  return active?.id ?? 'left';
-}
-
-/** The nearest ancestor of the caret carrying this tag, stopping at the editing
- * surface. Inline code has no editing command of its own and is toggled by hand;
- * list nesting has commands but only means something inside an `<li>`. Both are
- * the same walk, so it is written once. */
-function enclosingTag(root: HTMLElement, tag: string): HTMLElement | null {
-  const selection = window.getSelection();
-  const anchor = selection?.anchorNode ?? null;
-  let node: Node | null = anchor?.nodeType === 1 ? anchor : anchor?.parentNode ?? null;
-  while (node && node !== root) {
-    if ((node as Element).tagName === tag) return node as HTMLElement;
-    node = node.parentNode;
-  }
-  return null;
-}
 
 export interface DocumentEditorProps {
   /** The stored body. An external rewrite — Brain revising the document while it
@@ -163,7 +77,7 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
   const [figures] = useState(createDocumentFigures);
   const savedRange = useRef<Range | null>(null);
   const autosave = useRef<number>(0);
-  const [marks, setMarks] = useState<{ inline: readonly string[]; block: BlockFormat; code: boolean; list: boolean; align: RichAlign }>({ inline: [], block: 'p', code: false, list: false, align: 'left' });
+  const [marks, setMarks] = useState<DocumentMarks>(NO_MARKS);
   /** Which insertion the URL row is collecting for, or `null` when it is shut.
    * A link and an image ask the same question and differ only in what they
    * write, so they share one row rather than growing a second identical one. */
@@ -209,13 +123,7 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
   const readMarks = useCallback(() => {
     const node = surface.current;
     if (!node || !node.contains(document.getSelection()?.anchorNode ?? null)) return;
-    setMarks({
-      inline: [...INLINE_COMMANDS, ...LIST_COMMANDS].filter((entry) => commandActive(entry.command)).map((entry) => entry.id),
-      block: currentBlockFormat(),
-      code: !!enclosingTag(node, 'CODE'),
-      list: !!enclosingTag(node, 'LI'),
-      align: currentAlign(),
-    });
+    setMarks(marksAtCaret(node));
   }, []);
 
   const commit = useCallback(() => {
@@ -312,22 +220,6 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
     scheduleCommit();
   }, [figures, insertUrl, inserting, scheduleCommit]);
 
-  const blockOptions = useMemo(() => [
-    { value: 'p' as const, label: t('blockParagraph') },
-    { value: 'h1' as const, label: t('blockHeading1') },
-    { value: 'h2' as const, label: t('blockHeading2') },
-    { value: 'h3' as const, label: t('blockHeading3') },
-    { value: 'h4' as const, label: t('blockHeading4') },
-    { value: 'blockquote' as const, label: t('blockQuote') },
-    { value: 'pre' as const, label: t('blockCode') },
-  ], [t]);
-
-  /** A toolbar press must not take focus: the selection it is about to act on
-   * lives in the surface, and blurring collapses it. */
-  const hold = (event: React.MouseEvent) => { event.preventDefault(); event.stopPropagation(); };
-
-  const applyBlockFormat = useCallback((format: string) => run('formatBlock', BLOCK_TAGS[format] ?? BLOCK_TAGS.p!), [run]);
-
   /** The selection's own HTML, so a mark wraps what was actually selected —
    *  including whatever emphasis it already carries — rather than its plain
    *  text. `null` when there is nothing selected to wrap. */
@@ -363,101 +255,15 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
   }, [readMarks, scheduleCommit, selectedHtml]);
 
   return <div className={`${styles.docEditor} nodrag nowheel`} data-scale={scale} onPointerDownCapture={(event) => event.stopPropagation()}>
-    <div className={styles.docToolbar} role="toolbar" aria-label={t('toolbar')}>
-      <div className={styles.docToolGroup}>
-        <button type="button" onMouseDown={hold} onClick={() => run('undo')} aria-label={t('undo')} title={t('undo')}>↶</button>
-        <button type="button" onMouseDown={hold} onClick={() => run('redo')} aria-label={t('redo')} title={t('redo')}>↷</button>
-      </div>
-      <select
-        className={styles.docBlockSelect}
-        value={marks.block}
-        aria-label={t('blockStyle')}
-        onMouseDown={(event) => event.stopPropagation()}
-        onChange={(event) => applyBlockFormat(event.target.value)}
-      >{blockOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
-      <div className={styles.docToolGroup}>
-        <select
-          className={styles.docBlockSelect}
-          defaultValue=""
-          aria-label={t('fontFamily')}
-          onMouseDown={(event) => event.stopPropagation()}
-          onChange={(event) => { const { value } = event.target; event.target.value = ''; if (value) applyMarks({ font: value }, value); }}
-        >
-          <option value="">{t('fontFamilyPlaceholder')}</option>
-          {RICH_FONTS.map((font) => <option key={font.id} value={font.id} style={{ fontFamily: font.stack }}>{font.id}</option>)}
-        </select>
-        <select
-          className={styles.docBlockSelect}
-          defaultValue=""
-          aria-label={t('fontSize')}
-          onMouseDown={(event) => event.stopPropagation()}
-          onChange={(event) => { const { value } = event.target; event.target.value = ''; const size = Number(value); if (size) applyMarks({ size }, `${size}pt`); }}
-        >
-          <option value="">{t('fontSizePlaceholder')}</option>
-          {RICH_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
-        </select>
-        <input
-          type="color"
-          className={styles.docColorInput}
-          aria-label={t('textColor')}
-          title={t('textColor')}
-          defaultValue={TEXT_COLOR_FALLBACK_HEX}
-          onMouseDown={(event) => event.stopPropagation()}
-          onChange={(event) => applyMarks({ color: event.target.value }, event.target.value)}
-        />
-      </div>
-      <div className={styles.docToolGroup}>
-        {INLINE_COMMANDS.map((entry) => <button
-          key={entry.id}
-          type="button"
-          data-mark={entry.id}
-          aria-pressed={marks.inline.includes(entry.id)}
-          onMouseDown={hold}
-          onClick={() => run(entry.command)}
-          aria-label={t(entry.id)}
-          title={t(entry.id)}
-        >{entry.glyph}</button>)}
-        <button type="button" aria-pressed={marks.code} onMouseDown={hold} onClick={toggleCode} aria-label={t('inlineCode')} title={t('inlineCode')}>{'</>'}</button>
-      </div>
-      <div className={styles.docToolGroup}>
-        {ALIGN_COMMANDS.map((entry) => <button
-          key={entry.id}
-          type="button"
-          aria-pressed={marks.align === entry.id}
-          onMouseDown={hold}
-          onClick={() => run(entry.command)}
-          aria-label={t(entry.label)}
-          title={t(entry.label)}
-        >{entry.glyph}</button>)}
-      </div>
-      <div className={styles.docToolGroup}>
-        {LIST_COMMANDS.map((entry) => <button
-          key={entry.id}
-          type="button"
-          aria-pressed={marks.inline.includes(entry.id)}
-          onMouseDown={hold}
-          onClick={() => run(entry.command)}
-          aria-label={t(entry.id)}
-          title={t(entry.id)}
-        >{entry.glyph}</button>)}
-        {NEST_COMMANDS.map((entry) => <button
-          key={entry.id}
-          type="button"
-          disabled={!marks.list}
-          onMouseDown={hold}
-          onClick={() => run(entry.command)}
-          aria-label={t(entry.id)}
-          title={t(entry.id)}
-        >{entry.glyph}</button>)}
-      </div>
-      <div className={styles.docToolGroup}>
-        <button type="button" aria-expanded={inserting === 'link'} onMouseDown={hold} onClick={() => openInsert('link')} aria-label={t('link')} title={t('link')}><Icon source="🔗" size="1em" /></button>
-        <button type="button" aria-expanded={inserting === 'image'} onMouseDown={hold} onClick={() => openInsert('image')} aria-label={t('image')} title={t('image')}><Icon source="🖼" size="1em" /></button>
-        <button type="button" onMouseDown={hold} onClick={insertTable} aria-label={t('table')} title={t('table')}>▦</button>
-        <button type="button" onMouseDown={hold} onClick={() => run('insertHorizontalRule')} aria-label={t('rule')} title={t('rule')}>―</button>
-        <button type="button" onMouseDown={hold} onClick={() => run('removeFormat')} aria-label={t('clearFormatting')} title={t('clearFormatting')}>⌫</button>
-      </div>
-    </div>
+    <DocumentToolbar
+      marks={marks}
+      inserting={inserting}
+      onCommand={run}
+      onToggleCode={toggleCode}
+      onMarks={applyMarks}
+      onInsert={openInsert}
+      onInsertTable={insertTable}
+    />
 
     {inserting && <div className={styles.docLinkRow}>
       <input
@@ -473,8 +279,8 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
           if (event.key === 'Escape') { event.preventDefault(); setInserting(null); }
         }}
       />
-      <button type="button" onMouseDown={hold} onClick={applyInsert}>{t('insertApply')}</button>
-      <button type="button" onMouseDown={hold} onClick={() => setInserting(null)}>{tCommon('cancel')}</button>
+      <button type="button" onMouseDown={holdSelection} onClick={applyInsert}>{t('insertApply')}</button>
+      <button type="button" onMouseDown={holdSelection} onClick={() => setInserting(null)}>{tCommon('cancel')}</button>
     </div>}
 
     <div

@@ -182,7 +182,7 @@ const CAMERA_WAIT = { timeout: 20_000 };
  * alternative) switch to it with this. It waits for the camera bar to exist, so it does not depend on load timing.
  */
 export async function openList({ screen, fireEvent }: ListOpener, name = 'List'): Promise<HTMLElement> {
-    // The View group is a `Seg`: icon buttons (`data-seg`, aria-pressed, aria-label = the camera's name) in a group named "View". Without a stage factory the
+    // The View group is an `IconBar`: icon buttons (`data-seg`, aria-pressed, aria-label = the camera's name) in a group named "View". Without a stage factory the
     // scene falls back to the List and the camera bar never mounts, so the List may already be on screen: take whichever appears first.
     const deadline = Date.now() + CAMERA_WAIT.timeout;
     const list = () => document.querySelector<HTMLElement>('[data-testid="kg-list"]');

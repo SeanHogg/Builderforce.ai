@@ -7,7 +7,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { imageHeader } from '../imageSize';
 import { accessorNumbers, gltfEntry, gltfList, isObject, numbers, readFloats, readWholes, triangleCorners, triangleCountOf, TRIANGLES, type GltfObject, type GltfSource } from '../mesh/gltfDocument';
 import { nodeChildren } from '../mesh/gltfTriangles';
-import { cornersOf, embeddedImage } from '../modelPreflight';
+import { cornersOf, embeddedImage, instancingOf } from '../modelPreflight';
 import { ModelRefused, withinModelLimit, type ModelWarning } from '../modelLimits';
 import { defaultTwinMaterial, type TwinMaterial, type TwinMesh, type TwinModelParts, type TwinNode, type TwinTexture, type TwinTextureSlot } from './twinModel';
 
@@ -142,6 +142,7 @@ export function readModelParts(
   const meshes = numbering((primitive: GltfObject) => readMesh(source, primitive, materials.of, spend));
 
   const nodes: TwinNode[] = [];
+  let copied = 0;
   const pending = [...roots].reverse().map((index) => ({ index, parent: null as number | null }));
   for (let next = pending.pop(); next; next = pending.pop()) {
     const node = documentNodes[next.index] ?? {};
@@ -153,12 +154,37 @@ export function readModelParts(
     const mesh = gltfEntry(documentMeshes, node.mesh);
     const drawn = (Array.isArray(mesh?.primitives) ? mesh.primitives as unknown[] : []).filter(isObject)
       .filter((primitive) => triangleCountOf(primitive.mode, cornersOf(source, primitive)) > 0);
-    if (drawn.length === 1) made.mesh = meshes.of(drawn[0]!);
+    const copies = drawn.length ? instancePlaces(source, node, spend) : null;
+    if (copies) {
+      // Every copy is a part of its own here, so there may be as many as parts; its vertices were counted with the document.
+      copied += copies.length * drawn.length;
+      withinModelLimit('nodes', copied);
+      for (const place of copies) for (const primitive of drawn) nodes.push({ name: '', parent: at, ...place, mesh: meshes.of(primitive) });
+    } else if (drawn.length === 1) made.mesh = meshes.of(drawn[0]!);
     // One part per material: each further primitive is a part of its own inside this one.
     else for (const primitive of drawn) nodes.push({ name: '', parent: at, position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], mesh: meshes.of(primitive) });
     for (const child of nodeChildren(node).reverse()) pending.push({ index: child, parent: at });
   }
   return { nodes, meshes: meshes.list, materials: materials.list, images: images.list };
+}
+
+/** Where each GPU instance of a node's mesh stands inside the node, or null when the node draws its mesh once. */
+function instancePlaces(source: GltfSource, node: GltfObject, spend: (numbers: number) => void): Pick<TwinNode, 'position' | 'rotation' | 'scale'>[] | null {
+  const attributes = instancingOf(node);
+  const count = attributes && gltfEntry(source.accessors, Object.values(attributes)[0])?.count;
+  if (!attributes || typeof count !== 'number') return null;
+  withinModelLimit('nodes', count);
+  const part = <T extends number[]>(name: string, otherwise: T): ((copy: number) => T) => {
+    if (attributes[name] === undefined) return () => [...otherwise] as T;
+    spend(accessorNumbers(gltfEntry(source.accessors, attributes[name])) ?? 0);
+    const read = readFloats(source, attributes[name]);
+    if (!read || read.count !== count || read.width !== otherwise.length) throw new ModelRefused('malformed');
+    return (copy) => [...read.values.subarray(copy * read.width, (copy + 1) * read.width)] as T;
+  };
+  const position = part<TwinNode['position']>('TRANSLATION', [0, 0, 0]);
+  const rotation = part<TwinNode['rotation']>('ROTATION', [0, 0, 0, 1]);
+  const scale = part<TwinNode['scale']>('SCALE', [1, 1, 1]);
+  return Array.from({ length: count }, (_, copy) => ({ position: position(copy), rotation: rotation(copy), scale: scale(copy) }));
 }
 
 function readMesh(source: GltfSource, primitive: GltfObject, materialOf: (index: number) => number, spend: (numbers: number) => void): TwinMesh {

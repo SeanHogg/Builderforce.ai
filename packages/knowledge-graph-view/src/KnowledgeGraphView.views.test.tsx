@@ -26,7 +26,7 @@ async function mount(graph: KnowledgeGraph = codeFixture()) {
     // The scene's "a graph is loaded and drawn" gate: the stage host mounts only once a real graph paints.
     await waitFor(() => expect(document.querySelector('[data-stage-host]')).toBeTruthy());
 }
-// The View group is a Seg of icon buttons; Insights and the Lens panel sit in the Act drawer's collapsed Details section (open it with openDetails).
+// The View group is an `IconBar` of icon buttons; Insights and the Lens panel sit in the Act drawer's collapsed Details section (open it with openDetails).
 const insights = () => within(screen.getByTestId('kg-insights'));
 const openDetails = () => openDetailsOf({ fireEvent });
 // The Graph camera draws the graph on the stage: every shown node is an a11y proxy button (data-id "node:<ref>").

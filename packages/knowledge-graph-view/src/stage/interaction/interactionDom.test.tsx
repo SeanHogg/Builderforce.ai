@@ -97,8 +97,8 @@ describe('the action bar', () => {
         const t = target('building', { source: 'mark', ref: 'node:api', name: 'api' });
         const { getByTestId } = render(<ActionBar bus={fakeBus()} copy={copy} ports={{ choose, enterMark: vi.fn() }} target={t} live={() => t} focusFirst onClose={onClose} />);
         const bar = getByTestId('aw-actbar');
-        expect(bar.getAttribute('role')).toBe('toolbar');
-        expect(bar.getAttribute('aria-label')).toBe(copy.actionBar);
+        expect([bar.getAttribute('role'), bar.getAttribute('aria-label')]).toEqual(['group', 'api']);
+        expect(bar.querySelector('[role="toolbar"]')?.getAttribute('aria-label')).toBe(copy.actionBar);
         expect([...bar.querySelectorAll('[data-act]')].map((b) => b.getAttribute('data-act'))).toEqual(['enter', 'code', 'who', 'review']);
         expect(document.activeElement?.getAttribute('data-act')).toBe('enter');
         fireEvent.click(bar.querySelector('[data-act="who"]')!);

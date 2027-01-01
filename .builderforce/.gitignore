@@ -15,4 +15,5 @@ sessions/
 symbols.json
 traces/
 worktrees/
+*.tmp
 # END builderforce-managed

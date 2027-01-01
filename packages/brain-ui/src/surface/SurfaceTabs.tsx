@@ -1,6 +1,7 @@
 /**
- * <SurfaceTabs> — the ONE accessible tab strip (roving focus, automatic activation),
- * moved out of the Evermind console so Rovr's side panel views use it too.
+ * <SurfaceTabs> — a strip of view tabs over the panel each one shows. The Evermind console
+ * and Rovr's side panel use it. The strip is the design system's `IconBar`: every tab is an
+ * icon, and the one on show is icon + text.
  *
  * Its first job — the Evermind console:
  * The console's four working surfaces (teach / test / check / maintain) were stacked
@@ -16,18 +17,17 @@
  * A tab can carry a badge, which is how a failing readiness check stays visible from
  * the other three tabs — a refusal you can only see while standing on the tab that
  * found it is a refusal you will forget.
- *
- * Full ARIA tab semantics with roving arrow-key focus, because a tab strip that is
- * only clickable is a regression against the stacked layout it replaces.
  */
-import { useCallback, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { nextIconBarIndex } from '@builderforce/design-system/react';
+import type { ReactNode } from 'react';
+import { IconBar } from '@builderforce/design-system/react';
 import { C } from '../evermind/consoleStyles';
 
 export interface SurfaceTab {
   /** Stable id — also the state key the console persists selection under. */
   id: string;
   label: string;
+  /** Registry icon name. Without one the tab always shows its label. */
+  icon?: string;
   /** Optional count/marker shown on the tab (e.g. "2" findings, "!" refused). */
   badge?: string;
   /** How the badge reads: a problem, or neutral information. */
@@ -48,84 +48,42 @@ export interface SurfaceTabsProps {
   panelClassName?: string;
 }
 
+function TabBadge({ text, tone }: { text: string; tone: SurfaceTab['badgeTone'] }) {
+  const bad = tone === 'bad';
+  return (
+    <span
+      aria-hidden
+      style={{
+        fontSize: '0.62rem', fontWeight: 700, lineHeight: 1.6,
+        minWidth: 16, textAlign: 'center', padding: '0 5px', borderRadius: 999,
+        color: bad ? C.danger : C.text2,
+        border: `1px solid ${bad ? C.danger : C.border}`,
+      }}
+    >
+      {text}
+    </span>
+  );
+}
+
 export function SurfaceTabs({ tabs, activeId, onSelect, label, idPrefix, className, panelClassName }: SurfaceTabsProps) {
-  const stripRef = useRef<HTMLDivElement | null>(null);
-
-  // Roving focus: the shared row keys (Left/Right wrap, Home/End jump to the ends). Selection
-  // follows focus (the standard automatic-activation pattern) — each panel is already
-  // rendered client-side, so there is no cost to activating as you arrow through.
-  const onKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>) => {
-    // An unknown `activeId` shows the first tab (below), so the keys start from it too.
-    const at = Math.max(0, tabs.findIndex((t) => t.id === activeId));
-    const next = nextIconBarIndex(e.key, at, tabs.length);
-    if (next === null) return;
-    e.preventDefault();
-    const target = tabs[next];
-    if (!target) return;
-    onSelect(target.id);
-    // Attribute selector, not `#id` — an id fragment only has to be unique, it does not
-    // have to be a valid CSS identifier.
-    stripRef.current?.querySelector<HTMLButtonElement>(`[id="${idPrefix}-tab-${target.id}"]`)?.focus();
-  }, [activeId, idPrefix, onSelect, tabs]);
-
+  // An unknown `activeId` shows the first tab.
   const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
 
   return (
     <div className={['bf-tabs', className].filter(Boolean).join(' ')}>
-      <div
-        ref={stripRef}
-        role="tablist"
-        aria-label={label}
-        onKeyDown={onKeyDown}
-        // Wraps rather than scrolls: the VS Code sidebar is routinely under 320px, and
-        // a tab you have to scroll sideways to discover is a tab nobody finds.
-        style={{
-          display: 'flex', flexWrap: 'wrap', gap: 4,
-          borderBottom: `1px solid ${C.border}`, paddingBottom: 0, marginTop: 2,
-        }}
-      >
-        {tabs.map((tab) => {
-          const selected = tab.id === active?.id;
-          return (
-            <button
-              key={tab.id}
-              id={`${idPrefix}-tab-${tab.id}`}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              aria-controls={`${idPrefix}-panel-${tab.id}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onSelect(tab.id)}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '7px 12px', fontSize: '0.79rem', fontWeight: selected ? 700 : 600,
-                border: 'none', background: 'transparent', cursor: 'pointer',
-                color: selected ? C.accent : C.text2,
-                // The active marker is a bottom rule flush with the strip's own border,
-                // so the selected tab reads as attached to its panel in both themes
-                // without depending on a filled background colour.
-                boxShadow: selected ? `inset 0 -2px 0 0 ${C.accent}` : 'none',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {tab.label}
-              {tab.badge && (
-                <span
-                  aria-hidden
-                  style={{
-                    fontSize: '0.62rem', fontWeight: 700, lineHeight: 1.6,
-                    minWidth: 16, textAlign: 'center', padding: '0 5px', borderRadius: 999,
-                    color: tab.badgeTone === 'bad' ? C.danger : C.text2,
-                    border: `1px solid ${tab.badgeTone === 'bad' ? C.danger : C.border}`,
-                  }}
-                >
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <IconBar
+        label={label}
+        value={active?.id ?? null}
+        onPick={onSelect}
+        items={tabs.map((tab) => ({
+          id: tab.id,
+          label: tab.label,
+          icon: tab.icon,
+          badge: tab.badge && <TabBadge text={tab.badge} tone={tab.badgeTone} />,
+          domId: `${idPrefix}-tab-${tab.id}`,
+          controls: `${idPrefix}-panel-${tab.id}`,
+        }))}
+      />
 
       {active && (
         <div

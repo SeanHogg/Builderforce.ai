@@ -18,7 +18,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { filterToQuery, type ReplayFilter } from '@builderforce/interaction-contract';
-import { adminApi } from '@/lib/adminApi';
+import { adminApi, type AdminVisitorFlow } from '@/lib/adminApi';
 import { replayApi } from '@/lib/replayApi';
 import type { FlowEdgeInput, FlowNodeInput } from '@/lib/visitorFlowLayout';
 import { AdminError, AdminLoading, useAdminData, useAdminFormat } from '@/components/admin/adminShared';
@@ -40,14 +40,7 @@ export type FlowSource =
 export interface FlowData {
   nodes: FlowNodeInput[];
   edges: FlowEdgeInput[];
-  totals: {
-    visitors: number;
-    visits: number;
-    returningVisitors: number;
-    visitsWithPrompt: number;
-    visitsWithError: number;
-    convertedVisitors: number;
-  };
+  totals: AdminVisitorFlow['totals'];
   /** The scan hit its ceiling (Admin's source says so; the Insights flow trims inside the fold). */
   truncated?: boolean;
 }

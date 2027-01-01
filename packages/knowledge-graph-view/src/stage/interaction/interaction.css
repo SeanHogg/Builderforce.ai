@@ -27,20 +27,25 @@
 
 .aw-actbar {
   position: absolute; transform: translate(-50%, -100%); pointer-events: auto;
-  display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; padding: 4px; max-width: calc(100% - 16px);
-  background: var(--stage-glass); border: 1px solid var(--stage-focus); border-radius: 10px; box-shadow: var(--stage-shadow);
+  /* One line: an action's words opening under the pointer never wrap it away. Too long for the stage, the icons scroll. */
+  display: flex; align-items: center; gap: 4px; justify-content: center; padding: 4px; width: max-content; max-width: calc(100% - 16px);
+  box-sizing: border-box; background: var(--stage-glass); border: 1px solid var(--stage-focus); border-radius: 10px; box-shadow: var(--stage-shadow);
 }
+/* A phone: the name takes its own line, so the icons have the whole width. */
+@media (max-width: 760px) { .aw-actbar { flex-wrap: wrap; } }
 .aw-actbar[hidden] { display: none; }
 .aw-actbar[data-below] { transform: translate(-50%, 0); }
 .aw-actbar__name { display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; font-weight: 600; font-size: 12px; white-space: nowrap; color: var(--bf-text); }
+/* A long name gives way before the icons do. */
+.aw-actbar > .aw-actbar__name { flex: 0 100 auto; min-width: 60px; max-width: 100%; box-sizing: border-box; }
+.aw-actbar > .aw-actbar__name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .aw-actbar__chip { display: inline-flex; align-items: center; gap: 5px; }
-.aw-actbar__chip[aria-pressed='true'] { border-color: var(--stage-focus); color: var(--stage-focus); }
-.aw-actbar__danger { position: relative; display: inline-flex; }
+.aw-actbar__danger { position: relative; display: inline-flex; flex: none; }
 .aw-actbar__danger > summary { list-style: none; cursor: pointer; }
 .aw-actbar__danger > summary::-webkit-details-marker { display: none; }
 .aw-actbar__danger[open] { gap: 4px; flex-wrap: wrap; }
 .aw-actbar__delete { border-color: var(--bf-danger); color: var(--bf-danger); }
-.aw-actbar :is(button, summary):focus-visible { outline: 2px solid var(--stage-focus); outline-offset: 2px; }
+.aw-actbar__danger :is(button, summary):focus-visible { outline: 2px solid var(--stage-focus); outline-offset: 2px; }
 
 .aw-tip {
   position: absolute; pointer-events: none; max-width: 300px; padding: 7px 10px; font-size: 12px; color: var(--bf-text);

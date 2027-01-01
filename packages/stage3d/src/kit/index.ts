@@ -23,6 +23,7 @@ export * from './labels/lod';
 export * from './labels/runs';
 export * from './rig/rig';
 export * from './rig/gestures';
+export * from './rig/pressSlop';
 export * from './rig/zoomBand';
 export { aimCamera, type AimSize } from './rig/aim';
 export * from './labels/LabelLayer';

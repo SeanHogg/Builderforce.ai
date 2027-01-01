@@ -1,5 +1,6 @@
-import { useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { useTranslations } from 'next-intl';
+import { IconBar } from '@builderforce/design-system/react';
 import type { CreationNodeData } from '../types';
 import { clockTime, podcastDuration } from '@/lib/creation/podcast/podcastEpisode';
 import type { PodcastFeedProblem } from '@/lib/creation/podcast/podcastRss';
@@ -13,7 +14,6 @@ import { usePodcastPlayback } from './usePodcastPlayback';
 import styles from './PodcastEditor.module.css';
 
 type Tab = 'segments' | 'details';
-const TABS: readonly Tab[] = ['segments', 'details'];
 
 /** The one `<audio>` element. Its callback ref arrives as a plain prop, so the playback state stays separate from the DOM handle. */
 function PlaybackAudio({ bind, src, onLoadedMetadata, onTimeUpdate, onEnded }: {
@@ -41,7 +41,7 @@ export function PodcastEditorBody({ id, data }: CreationBodyProps) {
   });
   const playback = usePodcastPlayback(editor.segments);
   const [tab, setTab] = useState<Tab>('segments');
-  const tabLabel: Record<Tab, string> = { segments: t('tab.segments'), details: t('tab.details') };
+  const fileInput = useRef<HTMLInputElement>(null);
   const problemLabel = { notAudio: t('problem.notAudio'), import: t('problem.import'), export: t('problem.export') };
   const feedProblemLabel: Record<PodcastFeedProblem, string> = {
     noSegments: t('feedProblem.noSegments'),
@@ -61,14 +61,17 @@ export function PodcastEditorBody({ id, data }: CreationBodyProps) {
   return <div className={`${styles.editor} nodrag`}>
     <PlaybackAudio bind={playback.bindAudio} src={playback.src} onLoadedMetadata={playback.onLoadedMetadata} onTimeUpdate={playback.onTimeUpdate} onEnded={playback.stop} />
     <div className={styles.transport}>
-      <button type="button" className={styles.button} disabled={!editor.segments.length} onClick={playback.toggle} aria-label={playback.playing ? t('pause') : t('play')}>{playback.playing ? '⏸' : '▶'}</button>
+      <IconBar mode="actions" label={t('transport')} value={null} items={[
+        { id: 'toggle', label: playback.playing ? t('pause') : t('play'), icon: playback.playing ? 'pause' : 'play', disabled: !editor.segments.length, run: playback.toggle },
+      ]} />
       <time className={styles.time}>{clockTime(playback.elapsed)} / {clockTime(podcastDuration(editor.timeline))}</time>
       <span className={styles.count}>{t('segmentCount', { count: editor.segments.length })}</span>
     </div>
 
-    <div className={styles.row} role="tablist" aria-label={t('sections')}>
-      {TABS.map((section) => <button key={section} type="button" role="tab" className={styles.button} aria-selected={tab === section} onClick={() => setTab(section)}>{tabLabel[section]}</button>)}
-    </div>
+    <IconBar label={t('sections')} value={tab} items={[
+      { id: 'segments', label: t('tab.segments'), icon: 'steps', run: () => setTab('segments') },
+      { id: 'details', label: t('tab.details'), icon: 'info', run: () => setTab('details') },
+    ]} />
 
     {tab === 'segments' && <>
       <PodcastSegmentList
@@ -102,13 +105,13 @@ export function PodcastEditorBody({ id, data }: CreationBodyProps) {
       {editor.feedProblems.map((problem) => <li key={problem}>{feedProblemLabel[problem]}</li>)}
     </ul>}
 
-    {editor.editable && <div className={styles.row}>
-      <label className={styles.button}>
-        {t('addAudio')}
-        <input type="file" accept="audio/*" multiple className={styles.fileInput} disabled={editor.busy} onChange={pick} />
-      </label>
-      <button type="button" className={styles.button} onClick={editor.exportRss}>{t('exportRss')}</button>
-      <button type="button" className={styles.button} onClick={editor.exportShowNotes}>{t('exportNotes')}</button>
-    </div>}
+    {editor.editable && <>
+      <input ref={fileInput} type="file" accept="audio/*" multiple hidden onChange={pick} />
+      <IconBar mode="actions" label={t('actions')} value={null} items={[
+        { id: 'add', label: t('addAudio'), icon: 'mic', shown: !editor.segments.length, disabled: editor.busy, run: () => fileInput.current?.click() },
+        { id: 'rss', label: t('exportRss'), icon: 'download', run: editor.exportRss },
+        { id: 'notes', label: t('exportNotes'), icon: 'document', run: editor.exportShowNotes },
+      ]} />
+    </>}
   </div>;
 }

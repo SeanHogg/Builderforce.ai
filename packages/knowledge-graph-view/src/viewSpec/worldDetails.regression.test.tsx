@@ -28,7 +28,7 @@ it('regression: a named site retains the real guidance behind a reversible discl
 it('regression: the Live selector pairs its dot with the source symbol even without playback', () => {
     render(<WorldTimeline copy={copy} value={{ mode: 'live' }} onChange={vi.fn()} />);
     expect(screen.getByTestId('agent-world-replay-source').querySelector('.aw-rdot + svg circle')).toBeTruthy();
-    expect(screen.getByTestId('agent-world-play').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByTestId('agent-world-play').getAttribute('aria-disabled')).toBe('true');
 });
 
 it('regression: empty history draws full-width guides without adding events', () => {

@@ -113,7 +113,7 @@ describe('the web object panel — object mode, drawn by the shared panel', () =
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     render(<Harness open contribution={{ liveUrl: 'https://marketing.example.com' }} />);
     const button = await screen.findByTestId('agent-world-object-newtab');
-    expect(button).not.toBeDisabled();
+    expect(button).not.toHaveAttribute('aria-disabled');
     fireEvent.click(button);
     expect(open).toHaveBeenCalledWith('https://marketing.example.com/', '_blank', 'noopener,noreferrer');
     open.mockRestore();
@@ -122,7 +122,7 @@ describe('the web object panel — object mode, drawn by the shared panel', () =
   it('regression: Open in new tab is disabled, and says why, while nothing is live', async () => {
     render(<Harness open contribution={{ liveUrl: null }} />);
     const button = await screen.findByTestId('agent-world-object-newtab');
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAttribute('title', expect.stringContaining('no live address'));
   });
 

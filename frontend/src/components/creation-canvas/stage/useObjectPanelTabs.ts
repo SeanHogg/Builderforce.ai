@@ -25,7 +25,7 @@ export function useObjectPanelTabs(setSurface: (surface: CanvasSurfaceId) => voi
     if (!readings) return undefined;
     const tabs = WORKSPACE_VIEWS
       .filter((def) => def.surface === 'app' && def.reading && readings.available.includes(def.reading))
-      .map((def) => ({ id: def.id, label: t(`tabs.${def.id}` as 'tabs.board') }));
+      .map((def) => ({ id: def.id, label: t(`tabs.${def.id}` as 'tabs.board'), icon: def.icon }));
     return {
       tabs,
       ...(active ? { active } : {}),

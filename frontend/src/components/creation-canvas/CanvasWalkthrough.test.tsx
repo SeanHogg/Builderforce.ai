@@ -38,15 +38,17 @@ describe('CanvasWalkthrough', () => {
     expect(onReveal).toHaveBeenCalledWith('a');
   });
 
-  it.each(['left', 'unmounted'])('regression: says when the walk is over, once, so the board stops keeping its last stop in view (%s)', (how) => {
+  // A reveal flies the World's camera once and holds nothing, so an ended walk has nothing to let go of: it only must not move the camera again.
+  it.each(['left', 'unmounted'])('regression: a stop is revealed once, and the walk being over moves the camera no more (%s)', (how) => {
     const ref = createRef<CanvasWalkthroughHandle>();
-    const onEnd = vi.fn();
-    const { unmount } = render(<CanvasWalkthrough ref={ref} boardId={`b3-${how}`} audienceId="u1" stops={STOPS} onReveal={vi.fn()} onEnd={onEnd} />);
+    const onReveal = vi.fn();
+    const { unmount } = render(<CanvasWalkthrough ref={ref} boardId={`b3-${how}`} audienceId="u1" stops={STOPS} onReveal={onReveal} />);
     act(() => ref.current?.open());
+    expect(onReveal).not.toHaveBeenCalled();
     act(() => screen.getByRole('button', { name: 'Show me round' }).click());
-    expect(onEnd).not.toHaveBeenCalled();
+    expect(onReveal.mock.calls).toEqual([['a']]);
     if (how === 'left') act(() => screen.getByRole('button', { name: 'Close tour' }).click());
     else unmount();
-    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(onReveal.mock.calls).toEqual([['a']]);
   });
 });

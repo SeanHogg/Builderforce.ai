@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { IconBar } from '@builderforce/design-system/react';
 import styles from '../styles/bodies.module.css';
 import { highlightToneFor, profileTabular, tabularFromObject, workbookSheets, type TabularCell, type TabularHighlightRule } from '@/lib/canvasTabularData';
 import { recalculateSheet } from '@/lib/canvasSheet';
@@ -129,16 +130,12 @@ export function DataGridBody({ data }: CreationBodyProps) {
     }, {})
     : {};
   return <div className={styles.dataGridBody}>
-    {sheets.length > 1 && <div className={`${styles.sheetTabs} nodrag nowheel`} role="tablist" aria-label={t('workbookSheets')}>
-      {sheets.map((sheet) => <button
-        key={sheet.name}
-        type="button"
-        role="tab"
-        aria-selected={sheet.name === activeSheet}
-        disabled={!onEdit}
-        title={t('sheetShape', { name: sheet.name, rows: sheet.rows.length, columns: sheet.columns.length })}
-        onClick={(event) => { event.stopPropagation(); selectSheet(sheet.name); }}
-      >{sheet.name}</button>)}
+    {/* Every sheet has the same icon, so every name stays readable. `manual`: picking a sheet writes the object. */}
+    {sheets.length > 1 && <div className={`${styles.sheetTabs} nodrag nowheel`} onClick={(event) => event.stopPropagation()}>
+      <IconBar manual label={t('workbookSheets')} value={activeSheet} onPick={selectSheet} items={sheets.map((sheet) => ({
+        id: sheet.name, label: sheet.name, icon: 'flat-sheet', disabled: !onEdit,
+        title: t('sheetShape', { name: sheet.name, rows: sheet.rows.length, columns: sheet.columns.length }),
+      }))} />
     </div>}
     <p className={styles.fileMeta}>
       {t('rowsColumns', { rows: totalRows, columns: source.columns.length })}
@@ -185,14 +182,14 @@ export function DataGridBody({ data }: CreationBodyProps) {
         })}
       </div>
     </div>
-    {editable && <div className={`${styles.dataGridActions} nodrag nowheel`}>
-      <button type="button" onClick={() => writeRows([...source.rows, Object.fromEntries(source.columns.map((column) => [column, ''])) as Record<string, TabularCell>])}>{t('addRow')}</button>
-      <button type="button" onClick={() => {
+    {editable && <IconBar className="nodrag nowheel" mode="actions" label={t('gridActions')} value={null} items={[
+      { id: 'row', label: t('addRow'), icon: 'add-row', run: () => writeRows([...source.rows, Object.fromEntries(source.columns.map((column) => [column, ''])) as Record<string, TabularCell>]) },
+      { id: 'column', label: t('addColumn'), icon: 'add-column', run: () => {
         const name = t('columnName', { index: source.columns.length + 1 });
         const column = source.columns.includes(name) ? `${name}-${source.columns.length + 1}` : name;
         writeRows(source.rows.map((row) => ({ ...row, [column]: '' })), [...source.columns, column]);
-      }}>{t('addColumn')}</button>
-    </div>}
+      } },
+    ]} />}
     {totalRows > rows.length && <small className={styles.dataGridFooter}>{t('rowsShown', { shown: rows.length, total: totalRows })}</small>}
   </div>;
 }
