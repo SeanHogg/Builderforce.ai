@@ -65,6 +65,21 @@ describe('bfi backend advisor', () => {
     expect(placement.fit).toEqual({ fits: true, backend: 'cpu' });
   });
 
+  it('regression: native short turns prefer CPU only with enough context and no resident GPU', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    let cold = true;
+    const advisor = createBfiBackendAdvisor({ preferCpuStartup: () => cold });
+    const short = { ...body(), max_tokens: 24 };
+    expect((await advisor.place(row, both, short, roomy)).fit).toEqual({ fits: true, backend: 'cpu' });
+    expect((await advisor.place(row, both, short, async () => 1)).fit).toEqual({ fits: true, backend: 'webgpu' });
+    for (const request of [body('x'.repeat(513)), { ...short, tools: [{}] }, { ...body(), max_completion_tokens: 256 }]) {
+      const normal = await createBfiBackendAdvisor().place(row, both, request, roomy);
+      expect((await advisor.place(row, both, request, roomy)).fit).toEqual(normal.fit);
+    }
+    cold = false;
+    expect((await advisor.place(row, both, short, roomy)).fit).toEqual({ fits: true, backend: 'webgpu' });
+  });
+
   it('regression: a turn is never moved to a backend whose window cannot hold it', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const advisor = createBfiBackendAdvisor({ controller: { cpuOnly: true } });

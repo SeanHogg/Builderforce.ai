@@ -44,6 +44,7 @@ import {
 import { createBfiBackendAdvisor, type BfiBackendAdvisor } from './bfiBackendAdvisor';
 import { bfiChunks, type BfiCrashes } from './bfiChunks';
 import { jsonWarmupMessages } from '../onDevice/taskPrompts';
+import { BFI_PREWARM_REF } from './prewarm';
 import { kvCompatibilityOf, planBfiLoad, type BfiLoadOptions } from './bfiKvPlan';
 import { bfiLoadSource, chosenExpertMemory } from './bfiLoadSource';
 import { predictedContext } from './bfiContext';
@@ -98,6 +99,8 @@ export interface BfiEngineOptions {
    *  has no wasm to compile — so it answers the picker and the probe even before any
    *  model is downloaded, and the record is the real device's (its GPU, its RAM). */
   supportFromEngine?: boolean;
+  /** Prefer native CPU for cached Bonsai startup on hosts where GPU initialization dominates. */
+  preferCpuStartup?: boolean;
   /** Which backend a model that fits BOTH runs on (default: the adaptive controller's plan,
    *  tuned by the online learner — `bfiBackendAdvisor.ts`). */
   advisor?: BfiBackendAdvisor;
@@ -131,7 +134,6 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
   const servableExtraRows = (): LocalCatalogModel[] => (options.rows?.() ?? []).filter((row) => row.runtime === 'bfi');
   const offeredRows = (): LocalCatalogModel[] => [...localCatalogFor('bfi'), ...servableExtraRows()];
   const backends = options.backends ?? (['webgpu', 'cpu'] as const);
-  const advisor = options.advisor ?? createBfiBackendAdvisor();
   let module: Promise<BfiModule> | undefined;
   /** Set when a trap poisoned the current module; cleared when a fresh one loads. */
   let poisoned = false;
@@ -152,6 +154,9 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
   /** The engine per backend, and the ONE model resident across them. */
   const engines = new Map<LocalBackend, BfiEngineInstance>();
   let resident: { ref: string; backend: LocalBackend; compat: string } | undefined;
+  const advisor = options.advisor ?? createBfiBackendAdvisor({
+    preferCpuStartup: () => !!options.preferCpuStartup && resident?.backend !== 'webgpu',
+  });
   const queue = createEngineQueue();
   // What each load actually allocated — the probe's answer once a model has been loaded.
   const served = new Map<string, number>();
@@ -328,7 +333,9 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
       release = await queue.acquire(signal);
       const device = await servable();
       if (controller.signal.aborted) return;
-      const fit = localModelFit(row, device);
+      const cpu = options.preferCpuStartup && row.ref === BFI_PREWARM_REF
+        ? localModelFit(row, restrictBackends(device, ['cpu'])) : undefined;
+      const fit = cpu?.fits ? cpu : localModelFit(row, device);
       if (!fit.fits) throw unfitError(fit.reason);
       const live = await residentEngine(row, fit.backend, device).catch((e: unknown) => { throw toEngineError(e); });
       if (!primeGpu || controller.signal.aborted || engines.get('webgpu') !== live) return;

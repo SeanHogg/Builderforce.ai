@@ -213,6 +213,20 @@ describe('bfi without WebGPU (the CPU backend)', () => {
 
   const gpuOom = 'load_failed: GPU allocation failed: weight upload: Out of Memory';
 
+  it('regression: native startup reuses CPU weights across focus and a compact turn', async () => {
+    const { module } = fakeBfi(streaming);
+    module.BfiEngine.support = vi.fn(async () => ({ ...gpu, backends: cpuOnly(16 * GIB).backends }));
+    const engine = createBfiEngine({
+      loadBfi: async () => module, store: fakeStore([`local/bfi/${BONSAI}`]), preferCpuStartup: true,
+    });
+    const fetchFn = pageEnginesFetch([engine]);
+    await (await fetchFn(CHAT_URL, post({ model: BONSAI, bfi_prewarm: true, primeGpu: true }))).text();
+    expect(module.BfiEngine.create).toHaveBeenCalledWith(expect.objectContaining({ backend: 'cpu' }));
+    const reply = await fetchFn(CHAT_URL, post({ model: BONSAI, messages: [{ role: 'user', content: 'Hi' }], stream: true }));
+    expect(await reply.text()).toContain('"content":"Hel"');
+    expect(module.BfiEngine.create).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     { failure: gpuOom, cpuFits: true, firstStatus: 200, secondStatus: 200 },
     { failure: gpuOom, cpuFits: false, firstStatus: 503, secondStatus: 503 },

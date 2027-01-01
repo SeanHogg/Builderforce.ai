@@ -86,6 +86,7 @@ const engine = spans.wrap(
     // one that serves WebGPU then.
     backends: native ? ["webgpu", "cpu"] : ["cpu"],
     ...(native ? { supportFromEngine: true } : {}),
+    preferCpuStartup: !!native && process.platform === "win32" && process.arch === "x64",
     ...createWorkerActivity(!!native, (frame) => port.postMessage(frame)),
     ...(data.expertMemory !== undefined ? { expertMemory: data.expertMemory } : {}),
     onTrap: (error) => served.fatal(error),

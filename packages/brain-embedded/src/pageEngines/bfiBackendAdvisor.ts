@@ -27,7 +27,8 @@ import { now } from '../execution/clock';
 import type { LearnerConfig } from '../execution/learning/types';
 import { restrictBackends } from './bfiSupport';
 import { reportPageEngineDecision, reportPageEngineFailure } from './engineFailure';
-import type { ChatCompletionChunk, ChatCompletionsRequest } from './types';
+import { hasTools, type ChatCompletionChunk, type ChatCompletionsRequest } from './types';
+import { BFI_PREWARM_REF } from './prewarm';
 
 /** Where one turn runs, and how to watch it run. */
 export interface BfiPlacement {
@@ -48,6 +49,8 @@ export interface BfiBackendAdvisor {
 }
 
 export interface BfiBackendAdvisorOptions {
+  /** Native hosts with high GPU startup cost. Never displace a loaded GPU for this shortcut. */
+  preferCpuStartup?: () => boolean;
   controller?: ControllerConfig;
   learner?: LearnerConfig;
 }
@@ -80,14 +83,23 @@ export function createBfiBackendAdvisor(options: BfiBackendAdvisorOptions = {}):
 
       const ramBytes = servable.backends?.cpu?.deviceMemoryBytes;
       const maxTokens = maxTokensOf(body);
+      const prompt = JSON.stringify(body.messages ?? '');
       const decided = controller.decide(modelOf(row), {
-        prompt: JSON.stringify(body.messages ?? ''),
+        prompt,
         ...(maxTokens !== undefined ? { maxTokens } : {}),
         hardware: { webgpu: true, ...(ramBytes ? { ramBytes } : {}) },
       });
       const { plan: planned, workload } = decided.decision;
       const reasoning = [...planned.reasoning];
       let backend = planned.backend;
+      // Native GPU startup can cost more than a compact Bonsai turn. Keep the
+      // controller's context guard and leave the generation budget untouched.
+      const shortStartup = row.ref === BFI_PREWARM_REF && options.preferCpuStartup?.()
+        && prompt.length <= 512 && !hasTools(body) && (maxTokens === undefined || maxTokens <= 64);
+      if (shortStartup) {
+        backend = 'cpu';
+        reasoning.push('short native turn avoids GPU startup');
+      }
       if (backend !== fit.backend) {
         // The probe reported the window of the fit's backend; never move a turn to one that cannot hold it.
         const needed = workload.promptTokens + workload.decodeTokens;
@@ -100,6 +112,8 @@ export function createBfiBackendAdvisor(options: BfiBackendAdvisorOptions = {}):
       // What RAN is what the learner must see: the decision carries the backend actually opened.
       const ran = { ...decided, decision: { ...decided.decision, plan: { ...planned, backend, strategy: backend === 'cpu' ? 'cpu-only' as const : 'gpu-only' as const, reasoning } } };
       reportPageEngineDecision('bfi', 'backend', [`${row.model} on ${backend}`, ...reasoning]);
+      // Do not train the steady-state controller on a startup override.
+      if (shortStartup && backend === 'cpu') return unobserved(onCpu);
 
       async function* observe(chunks: AsyncGenerator<ChatCompletionChunk>): AsyncGenerator<ChatCompletionChunk> {
         const start = now();

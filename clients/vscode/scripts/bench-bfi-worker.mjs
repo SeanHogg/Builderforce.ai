@@ -9,6 +9,8 @@ const out = resolve(process.argv[2] || 'out');
 const modelDir = resolve(process.env.BFI_MODELS_DIR || join(homedir(), '.builderforce', 'models'));
 const model = BFI_PREWARM_REF.split('/').at(-1);
 const nativePath = join(out, addonFileName());
+const cold = process.argv.includes('--cold');
+const startup = performance.now();
 // Match hostBfi/runtime.ts. Windows needs the addon held by the parent while the worker exits.
 loadBfiNode(nativePath);
 const start = performance.now();
@@ -16,8 +18,7 @@ const worker = new Worker(join(out, 'bfiHostWorker.js'), {
   workerData: { nativePath, modelDir, deviceMemoryBytes: totalmem(), wasmPath: join(out, 'bfi_web_bg.wasm') },
 });
 
-async function measure(id, body, expected) {
-  const t = performance.now();
+async function measure(id, body, expected, t = performance.now()) {
   let text = '', chunks = 0, backend, native, finish, ttftMs, timer;
   try {
     await new Promise((done, fail) => {
@@ -57,15 +58,15 @@ async function measure(id, body, expected) {
 }
 
 try {
-  if (!process.argv.includes('--cold')) await measure('hostBfi.prewarm', bfiPrewarmRequest(model, true));
-  for (const city of ['Paris', 'London']) {
+  if (!cold) await measure('hostBfi.prewarm', bfiPrewarmRequest(model, true), undefined, startup);
+  for (const [index, city] of ['Paris', 'London'].entries()) {
     await measure(city, {
       model, messages: [
         { role: 'system', content: 'Return one minified JSON object. No prose or markdown. Use this shape: {"city":"..."}\nExtract the city name.' },
         { role: 'user', content: 'I live in ' + city + '.' },
       ],
       temperature: 0, max_tokens: 24, stream: true, response_format: { type: 'json_object' },
-    }, city);
+    }, city, cold && index === 0 ? startup : undefined);
   }
 } finally {
   await worker.terminate();
