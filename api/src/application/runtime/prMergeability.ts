@@ -7,6 +7,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { executions } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { parseJsonObject } from '../../domain/shared/json';
 
 interface PrMergeabilityRecord {
   mergeable: boolean | null;
@@ -42,17 +43,12 @@ export function withPrMergeability(payload: string | null | undefined, record: P
 }
 
 export function parsePrMergeability(payload: string | null | undefined): PrMergeabilityRecord | null {
-  if (!payload) return null;
-  try {
-    const raw = (JSON.parse(payload) as { prMergeability?: PrMergeabilityRecord }).prMergeability;
-    if (!raw || typeof raw !== 'object') return null;
-    return mergeabilityRecord({
-      mergeable: typeof raw.mergeable === 'boolean' ? raw.mergeable : null,
-      mergeableState: typeof raw.mergeableState === 'string' ? raw.mergeableState : null,
-    });
-  } catch {
-    return null;
-  }
+  const raw = parseJsonObject(payload).prMergeability as PrMergeabilityRecord | null | undefined;
+  if (!raw || typeof raw !== 'object') return null;
+  return mergeabilityRecord({
+    mergeable: typeof raw.mergeable === 'boolean' ? raw.mergeable : null,
+    mergeableState: typeof raw.mergeableState === 'string' ? raw.mergeableState : null,
+  });
 }
 
 /** Persist the advisory stamp without overwriting a simultaneous payload update. */

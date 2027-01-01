@@ -38,7 +38,7 @@ export function followUpDirectiveBody(followUp: FollowUp): string {
 
 /** "label (N files)" for the bound repository, shared by the workspace block and the timeline event. */
 export function fileCountLabel(workspace: Workspace): string {
-  return `${workspace.fileCount}${workspace.truncated ? '+' : ''}`;
+  return workspace.listingUnavailable ? 'unknown' : `${workspace.fileCount}${workspace.truncated ? '+' : ''}`;
 }
 
 /** Where the bound files come from: the trust notice's and the block's label. */
@@ -47,25 +47,40 @@ export function workspaceSourceRef(workspace: Workspace): string {
   return workspace.ide ? `workspace:${workspace.ide.projectName}` : 'unbound workspace';
 }
 
+/** THE delivery-surface test: the run writes an IDE workspace directly, with no git repository behind it. */
+export function deliversToIdeWorkspace(workspace: Workspace): workspace is Workspace & { ide: NonNullable<Workspace['ide']> } {
+  return !workspace.repo && workspace.ide != null;
+}
+
+/** How an IDE-workspace run's changes reach the user; the workspace block and the tooling prompt both state it. */
+export const IDE_DELIVERY_NOTICE = 'appear in the Designer immediately — there is no branch and no pull request';
+
+/** Said in place of a listing that could not be READ, so a failed read never passes for an empty project. */
+const LISTING_UNAVAILABLE = '⚠ The file listing was unavailable: reading it failed, which does NOT mean there are no files. Call list_files before assuming anything about what exists.';
+
 /**
  * The bound repository, shown BEFORE the first LLM call so a wrong/empty binding is caught up-front
  * instead of after a conceptual non-answer (the exec #54 failure: only `agent-runtime` was bound).
  * An IDE workspace is a real working tree: a run with one is never told there are no files to edit.
  */
 export function workspaceBlockBody(workspace: Workspace, repoLabel: string | null): string {
-  if (!workspace.repo && workspace.ide) {
+  const unavailable = workspace.listingUnavailable;
+  const contents = unavailable ? '' : `, which currently contains ${fileCountLabel(workspace)} file(s)`;
+  const listing = (empty: string) => unavailable ? LISTING_UNAVAILABLE : workspace.topLevel.map((p) => `- \`${p}\``).join('\n') || empty;
+  if (deliversToIdeWorkspace(workspace)) {
     return `## Repository / workspace\n\n`
-      + `No git repository is bound. Your working tree is the **IDE workspace** for **${workspace.ide.projectName}**, which currently contains ${fileCountLabel(workspace)} file(s). `
-      + `write_file / edit_file / delete_file land here and appear in the Designer immediately — there is no branch and no pull request. Do NOT dump file contents in your final summary.\n\n`
-      + (workspace.topLevel.length ? workspace.topLevel.map((p) => `- \`${p}\``).join('\n') : '_(empty)_');
+      + `No git repository is bound. Your working tree is the **IDE workspace** for **${workspace.ide.projectName}**${contents}. `
+      + `write_file / edit_file / delete_file land here and ${IDE_DELIVERY_NOTICE}. Do NOT dump file contents in your final summary.\n\n`
+      + listing('_(empty)_');
   }
   if (!workspace.repo) {
+    if (unavailable) return `## Repository / workspace\n\n${LISTING_UNAVAILABLE}`;
     return `## Repository / workspace\n\n`
       + `⚠ No repository is bound to this task${workspace.reason ? ` (${workspace.reason})` : ''}, so there are no files to edit. Return the complete deliverable in your final summary and state that a repository must be bound before code can ship.`;
   }
   return `## Repository / workspace\n\n`
-    + `Your changes run against **${repoLabel}** (base \`${workspace.repo.base}\`), which currently contains ${fileCountLabel(workspace)} file(s). Top-level entries:\n\n`
-    + (workspace.topLevel.length ? workspace.topLevel.map((p) => `- \`${p}\``).join('\n') : '_(empty repository)_')
+    + `Your changes run against **${repoLabel}** (base \`${workspace.repo.base}\`)${contents}.${unavailable ? '' : ' Top-level entries:'}\n\n`
+    + listing('_(empty repository)_')
     + `\n\nIf these files are clearly UNRELATED to what the task asks for (e.g. the task is about a website but this repo holds none of its code), do NOT invent a conceptual answer or edit unrelated files — say so plainly in your summary, name the bound repository (${repoLabel}), and state that the correct repo must be bound. Explore with list_files / search_code before concluding.`;
 }
 

@@ -395,6 +395,8 @@ function closeStep(p: ShipPolicy, trackingTicket: string, host: ShipHost): strin
   }
 }
 
+const CLOUD_HONESTY = "If a check fails or a call is refused, report the exact error — never claim a change is verified or shipped when it is not.";
+
 /**
  * THE ship directive for every host. Verify → self-review → ship (by mode) → close → state
  * the policy, or — for `leave_uncommitted` — verify and leave the change for the person.
@@ -404,10 +406,17 @@ function closeStep(p: ShipPolicy, trackingTicket: string, host: ShipHost): strin
  * `reviewer` (default `self`, the claim that is true when nothing is known) says who reviews an
  * editor run's diff: `independent` when the host bound a reviewer, so step 2 names the ship gate's
  * reviewer. A cloud host ignores it.
+ * `ide_workspace` is a cloud run with no repository: its writes ARE the delivery, so it has nothing to publish.
  */
 export function shipDirective(
-  p: ShipPolicy, context: { chatId?: number | null; host?: ShipHost; reviewer?: ShipReviewer } = {},
+  p: ShipPolicy, context: { chatId?: number | null; host?: ShipHost | "ide_workspace"; reviewer?: ShipReviewer } = {},
 ): string {
+  if (context.host === "ide_workspace") {
+    return "SHIP POLICY — your file changes are delivered to the IDE workspace as you write them: there is nothing to publish, and nothing to ask the person to approve. When your turn changes files, finish it in this order:\n" +
+      `1. SELF-REVIEW — re-read every file you changed ${REVIEW_CHECKLIST} ${NO_SELF_RECORD}.\n` +
+      "2. CLOSE — finish the run with a summary of what you changed and how you verified it. Do not move the ticket to done yourself.\n" +
+      CLOUD_HONESTY;
+  }
   const host = context.host ?? "editor";
   const reviewer = context.reviewer ?? "self";
   const head = `SHIP POLICY — ${modeSentence(p, host)} (\`${p.mode}\`, set by ${shipSourceLabel(p)}). ${NEVER_ASK}`;
@@ -435,7 +444,7 @@ export function shipDirective(
     `4. ${closeStep(p, trackingTicket, host)}\n` +
     `5. ${finalReportLine(p)}\n` +
     (host === "cloud"
-      ? "If a check fails or a call is refused, report the exact error — never claim a change is verified or shipped when it is not."
+      ? CLOUD_HONESTY
       : "If a commit, push or pull request is refused or fails, report the exact error — never claim a change shipped when it did not.")
   );
 }

@@ -8,7 +8,7 @@ import { reportCaughtError, reportedFallback } from '../../observability/caughtE
 import { resolveTicketRepoContext } from '../../repos/commitFileAsPendingChange';
 import { listBranchDiff, listRepoFiles, readRepoFile } from '../../repos/readRepoContents';
 import { resolveIdeWorkspaceForRun, snapshotIdeWorkspace } from './ideWorkspaceCoding';
-import { getOrSetCached } from '../../../infrastructure/cache/readThroughCache';
+import { getOrSetCachedWhen } from '../../../infrastructure/cache/readThroughCache';
 import type { Env } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
 
@@ -25,7 +25,8 @@ import type { Db } from '../../../infrastructure/database/connection';
  * Resolves the ticket repo ONCE (was a separate call per concern). The base-branch
  * tree is slow-changing and re-read on every re-run of the same task, so it is
  * served through the read-through cache keyed by repo+base. Best-effort: any miss
- * yields an empty workspace (never throws — context prep must not fail on this).
+ * yields an empty workspace (never throws — context prep must not fail on this), marked
+ * `listingUnavailable` when the read FAILED so it is never mistaken for an empty project.
  */
 export interface WorkspaceContext {
   /** Bound repo identity, or null when no usable repo is bound. */
@@ -43,6 +44,8 @@ export interface WorkspaceContext {
   /** Total blob count on the base branch (capped by the tree lister). */
   fileCount: number;
   truncated: boolean;
+  /** The workspace could not be READ: `topLevel` / `fileCount` are unknown, not empty. */
+  listingUnavailable?: true;
   /** Files a prior pass already committed to this task's branch. */
   priorChanges: Array<{ path: string; status: string }>;
   standardsOverride?: string;
@@ -85,6 +88,8 @@ export async function loadWorkspaceContext(
   taskId: number,
 ): Promise<WorkspaceContext> {
   const empty: WorkspaceContext = { repo: null, topLevel: [], fileCount: 0, truncated: false, priorChanges: [] };
+  // Kept outside the `try` so a failed snapshot still names the workspace the run writes to.
+  let ide: WorkspaceContext['ide'];
   try {
     const resolved = await resolveTicketRepoContext(db, secret, tenantId, taskId);
     if (!resolved.ok) {
@@ -92,6 +97,7 @@ export async function loadWorkspaceContext(
       // the working tree — do not tell the model there are no files to edit.
       const ideRun = await resolveIdeWorkspaceForRun(env, db, tenantId, taskId);
       if (ideRun) {
+        ide = { projectId: ideRun.projectId, projectName: ideRun.projectName };
         const snap = await snapshotIdeWorkspace(ideRun);
         return { repo: null, ...snap, priorChanges: [] };
       }
@@ -101,10 +107,11 @@ export async function loadWorkspaceContext(
     const readCtx = { provider: ctx.provider, host: ctx.host, owner: ctx.owner, repo: ctx.repo, token: ctx.token, ref: ctx.base };
 
     const [listing, diff, standards] = await Promise.all([
-      getOrSetCached(
+      getOrSetCachedWhen(
         env,
         `repo-tree:${ctx.repoId}:${ctx.base}`,
         () => listRepoFiles(readCtx),
+        (tree) => tree.ok,
         { kvTtlSeconds: 120, l1TtlMs: 30_000 },
       ),
       listBranchDiff({ ...readCtx, ref: ctx.branch }, ctx.base, ctx.branch),
@@ -124,6 +131,8 @@ export async function loadWorkspaceContext(
         const i = p.indexOf('/');
         return i === -1 ? p : `${p.slice(0, i)}/`;
       }))].sort().slice(0, 40);
+    } else {
+      reportCaughtError(new Error(listing.reason), { source: 'application/runtime/cloudAgent/workspaceContext.ts', operation: 'listRepoFiles', context: { tenantId, taskId, repoId: ctx.repoId } });
     }
 
     return {
@@ -132,10 +141,11 @@ export async function loadWorkspaceContext(
       topLevel,
       fileCount,
       truncated,
+      ...(listing.ok ? {} : { listingUnavailable: true as const }),
       priorChanges: diff.ok ? diff.files : [],
     };
   } catch (error) {
-    reportCaughtError(error, { source: "application/runtime/cloudAgent/workspaceContext.ts", operation: "loadWorkspaceContext", context: { logMessage: '[cloud-context] repository snapshot load failed', details: { error } } });
-    return empty;
+    reportCaughtError(error, { source: "application/runtime/cloudAgent/workspaceContext.ts", operation: "loadWorkspaceContext", context: { logMessage: '[cloud-context] workspace snapshot load failed', details: { tenantId, taskId, ideProjectId: ide?.projectId, error } } });
+    return { ...empty, ...(ide ? { ide } : {}), listingUnavailable: true };
   }
 }

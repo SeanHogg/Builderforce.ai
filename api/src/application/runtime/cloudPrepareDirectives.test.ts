@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  IDE_DELIVERY_NOTICE,
   PLATFORM_TOOLS_DIRECTIVE,
+  deliversToIdeWorkspace,
   fileCountLabel,
   followUpDirectiveBody,
   incidentDirectiveBody,
@@ -53,6 +55,30 @@ describe('cloudPrepareDirectives', () => {
     expect(workspaceSourceRef(view)).toBe('unbound workspace');
     expect(workspaceSourceRef(bound)).toBe('acme/web');
     expect(workModeToolingPrompt({ diffEdits: false, parallelReads: false })).toMatch(/no repository and no IDE workspace/i);
+  });
+
+  it('regression: an IDE-workspace run is not told its changes ship as a pull request', () => {
+    const view = { repo: null, ide: { projectId: 34, projectName: 'Brain App' }, topLevel: [], fileCount: 0, truncated: false, priorChanges: [] } as never;
+    const promptFor = (workspace: never) =>
+      workModeToolingPrompt({ diffEdits: false, parallelReads: false, ideWorkspace: deliversToIdeWorkspace(workspace) });
+
+    expect(promptFor(view)).toContain(IDE_DELIVERY_NOTICE);
+    expect(workspaceBlockBody(view, null)).toContain(IDE_DELIVERY_NOTICE);
+    expect(promptFor(view)).not.toMatch(/ONE pull request|Reconcile the branch/);
+
+    expect(promptFor(bound)).toBe(workModeToolingPrompt({ diffEdits: false, parallelReads: false }));
+    expect(promptFor(bound)).toContain('Your committed changes ship as ONE pull request, so it must contain the COMPLETE, working change, not a partial scaffold. Call finish with a summary');
+    expect(promptFor(bound)).not.toContain(IDE_DELIVERY_NOTICE);
+  });
+
+  it('regression: the verification line of an IDE-workspace run names no git sync, CI or PR', () => {
+    for (const shell of [true, false]) {
+      const levers = { shell, diffEdits: false, parallelReads: false };
+      const ide = workModeToolingPrompt({ ...levers, ideWorkspace: true });
+      expect(ide).toContain('No automated build or tests run on the IDE workspace');
+      expect(ide.replace(IDE_DELIVERY_NOTICE, '')).not.toMatch(/git_|branch|pull request|\bPR\b|\bCI\b/);
+      expect(workModeToolingPrompt(levers)).toContain(shell ? 'CI on the PR re-verifies.' : "the PR's CI is then the source of truth.");
+    }
   });
 
   it('marks a truncated listing with a plus', () => {

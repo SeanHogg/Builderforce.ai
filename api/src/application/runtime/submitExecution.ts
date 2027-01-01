@@ -9,7 +9,7 @@ import {
   AuditEventType, asTaskId, asAgentId, asAgentHostId, asTenantId,
 } from '../../domain/shared/types';
 import { NotFoundError, ForbiddenError, ServiceUnavailableError } from '../../domain/shared/errors';
-import { parseCloudAgentRef, stripAdmissionStamps } from './cloudDispatch';
+import { parseCloudAgentRef, payloadObject, stripAdmissionStamps } from './cloudDispatch';
 import { mergeTenantPolicyGates } from './runDispatchPayload';
 import { notifyExecutionSubscribers } from './executionEvents';
 import type { RuntimeDeps } from './runtimeDeps';
@@ -43,10 +43,7 @@ async function withPolicyGates(
 ): Promise<string | undefined> {
   if (!deps.ports.resolvePolicyGates) return payload;
   try {
-    let obj: Record<string, unknown> = {};
-    if (payload) {
-      try { obj = JSON.parse(payload) as Record<string, unknown>; } catch { obj = {}; }
-    }
+    const obj = payloadObject(payload);
     // The tenant's gates are ALWAYS resolved. Gates already on the payload (a sub-agent child inheriting its parent's, a
     // `deploy()` run compiling its own onto the spec) can only ADD restrictions: they are merged after the tenant's and
     // never replace or drop one (an id the tenant already holds keeps the tenant's gate).

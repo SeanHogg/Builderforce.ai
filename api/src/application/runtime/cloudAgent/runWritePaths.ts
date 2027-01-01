@@ -32,6 +32,7 @@ import type { Db } from '../../../infrastructure/database/connection';
 import { tasks } from '../../../infrastructure/database/schema';
 import type { RunAdmission } from './runAdmission';
 import { RUN_WRITE_PATHS_KEY as PAYLOAD_KEY } from '../runDispatchPayload';
+import { readPayload } from '../runPayloadReaders';
 
 /** EVERY capability a write-scoped run may hold: read the tree, and write it through the scoped `repoWrite`. */
 export const SCOPED_RUN_CAPABILITIES: ReadonlySet<Capability> = new Set<Capability>([
@@ -103,14 +104,9 @@ function combinedAllowlist(task: string[] | null, payload: string[] | null): str
 
 /** The allowlist on a payload, or null for an ordinary (unscoped) run. */
 function readRunWritePaths(payload: string | null | undefined): string[] | null {
-  if (!payload) return null;
-  try {
-    return allowlistOf((JSON.parse(payload) as Record<string, unknown>)[PAYLOAD_KEY]);
-  } catch {
-    // A non-JSON payload is an ordinary run's free-text instructions — never a scoped
-    // run, which `stampRunWritePaths` only ever writes as JSON.
-    return null;
-  }
+  // A non-JSON payload is an ordinary run's free-text instructions — never a scoped
+  // run, which `stampRunWritePaths` only ever writes as JSON.
+  return readPayload(payload, (p) => allowlistOf(p[PAYLOAD_KEY]), null);
 }
 
 /** True when `path` is inside one of the prefixes (and does not climb out of it). An empty prefix allows nothing. */

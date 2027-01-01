@@ -39,6 +39,7 @@ import { boards, tasks } from '../../infrastructure/database/schema';
 import { ensureTaskPrd, loadWorkspaceContext } from './cloudAgent/prd';
 import {
   PLATFORM_TOOLS_DIRECTIVE,
+  deliversToIdeWorkspace,
   fileCountLabel,
   followUpDirectiveBody,
   incidentDirectiveBody,
@@ -298,7 +299,7 @@ export async function prepareCloudRun(
       // The executor's tooling prompt (shell vs CI verification) with the D5 diff-edit
       // and D8 parallel-read wording when their levers are on.
       body: workModeToolingPrompt({
-        shell: opts?.shell, diffEdits: isCostLeverOn(env, 'd5_output_caps', tenantId), parallelReads: isCostLeverOn(env, 'd8_parallel_tool_calls', tenantId),
+        shell: opts?.shell, ideWorkspace: deliversToIdeWorkspace(workspace), diffEdits: isCostLeverOn(env, 'd5_output_caps', tenantId), parallelReads: isCostLeverOn(env, 'd8_parallel_tool_calls', tenantId),
       }),
     },
     {
@@ -307,7 +308,7 @@ export async function prepareCloudRun(
       // pushes the base branch. The tool gate (`cloudShipGate`) refuses that push too.
       kind: 'tooling', subject: 'ship-policy', channel: 'system',
       order: RUN_CONTEXT_ORDER.coreTooling, trustTier: 'operator', pinned: true,
-      body: shipDirective(shipPolicy, { host: 'cloud' }),
+      body: shipDirective(shipPolicy, { host: deliversToIdeWorkspace(workspace) ? 'ide_workspace' : 'cloud' }),
     },
     {
       // Platform (project-management) tools — advertised alongside the repo tools on

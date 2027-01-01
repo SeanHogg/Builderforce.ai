@@ -405,6 +405,15 @@ describe("host: 'cloud' — the platform opens the pull request, so no git tools
     expect(shipDirective(cloud)).toContain("open_pull_request");
   });
 
+  it("regression: an IDE-workspace run's directive has no branch, commit or pull-request wording, in any mode", () => {
+    for (const mode of SHIP_MODES) {
+      const d = shipDirective(shipPolicyOf(mode, "project_settings"), { host: "ide_workspace" });
+      expect(d, mode).toContain("delivered to the IDE workspace as you write them");
+      expect(d, mode).toContain("SELF-REVIEW");
+      expect(d, mode).not.toMatch(/branch|pull.request|\bPR\b|\bCI\b|commit|push|merge|git_/i);
+    }
+  });
+
   it("the nudge and the refusal name no git tools on the cloud host", () => {
     const n = shipNudge(cloud, "cloud")!;
     expect(n).toContain("the platform opens the pull request");

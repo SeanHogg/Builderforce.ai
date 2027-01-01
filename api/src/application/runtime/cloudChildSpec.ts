@@ -44,13 +44,8 @@ export function childIdOf(handle: string): number | null {
 }
 
 export function parseCloudChild(payload: string | null | undefined): CloudChildSpec | null {
-  if (!payload) return null;
-  try {
-    const spec = (JSON.parse(payload) as Record<string, unknown>)[SPEC_KEY] as CloudChildSpec | undefined;
-    return spec && typeof spec.parentExecutionId === 'number' && typeof spec.task === 'string' ? spec : null;
-  } catch {
-    return null;
-  }
+  const spec = parseJsonObject(payload)[SPEC_KEY] as CloudChildSpec | undefined;
+  return spec && typeof spec.parentExecutionId === 'number' && typeof spec.task === 'string' ? spec : null;
 }
 
 /** Whether a run is someone's sub-agent — a slice of its parent's run, never a run of its own. */

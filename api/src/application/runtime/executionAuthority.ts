@@ -1,4 +1,4 @@
-import { parseJsonOr } from '../../domain/shared/json';
+import { readPayload, stampPayload } from './runPayloadReaders';
 /**
  * WHO SAID THIS RUN MAY HAPPEN — the authority a dispatch carries when it is not a
  * stage role doing stage work.
@@ -65,35 +65,20 @@ export function systemInitiated(service: string, reason: string): ExecutionAutho
 
 /** Merge an authority onto a dispatch payload, preserving everything already on it. */
 export function stampExecutionAuthority(payload: string | undefined, authority: ExecutionAuthority): string {
-  let base: Record<string, unknown> = {};
-  if (payload) {
-    try {
-      const parsed: unknown = JSON.parse(payload);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) base = parsed as Record<string, unknown>;
-    } catch {
-      // A non-JSON payload is not a shape this contract can extend. Starting fresh
-      // would DISCARD the caller's instructions, so the authority is dropped instead
-      // and the guard simply refuses as it did before — a lost override, never a lost
-      // payload.
-      return payload;
-    }
-  }
-  return JSON.stringify({ ...base, runAuthority: authority });
+  // A non-JSON payload drops the authority and the guard simply refuses as it did
+  // before — a lost override, never a lost payload.
+  return stampPayload(payload, { runAuthority: authority });
 }
 
 /** The authority a run was dispatched under, or null for an ordinary role/lane run. */
 export function parseExecutionAuthority(payload: string | null | undefined): ExecutionAuthority | null {
-  if (!payload) return null;
-  try {
-    const raw = (JSON.parse(payload) as { runAuthority?: unknown }).runAuthority;
+  return readPayload<ExecutionAuthority | null>(payload, ({ runAuthority: raw }) => {
     if (!raw || typeof raw !== 'object') return null;
     const { kind, by, reason } = raw as Record<string, unknown>;
     if (kind !== 'human' && kind !== 'system') return null;
     if (typeof by !== 'string' || !by.trim()) return null;
     return { kind, by, reason: typeof reason === 'string' ? reason : '' };
-  } catch {
-    return null;
-  }
+  }, null);
 }
 
 /**
@@ -106,16 +91,7 @@ export function parseExecutionAuthority(payload: string | null | undefined): Exe
  * never marked, so nothing that worked before changes.
  */
 export function markLifecycleNeutral(payload: string | undefined): string {
-  let base: Record<string, unknown> = {};
-  if (payload) {
-    try {
-      const parsed: unknown = JSON.parse(payload);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) base = parsed as Record<string, unknown>;
-    } catch {
-      return payload;
-    }
-  }
-  return JSON.stringify({ ...base, lifecycleNeutral: true });
+  return stampPayload(payload, { lifecycleNeutral: true });
 }
 
 /**
@@ -126,8 +102,7 @@ export function markLifecycleNeutral(payload: string | undefined): string {
  * belongs to something other than the run finishing.
  */
 export function isLifecycleNeutralRun(payload: string | null | undefined): boolean {
-  if (!payload) return false;
-  return parseJsonOr<{ lifecycleNeutral?: unknown } | null>(payload, null)?.lifecycleNeutral === true;
+  return readPayload(payload, (p) => p.lifecycleNeutral === true, false);
 }
 
 /**

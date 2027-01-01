@@ -12,6 +12,7 @@
  * DATA ({@link SHELL_SIGNALS}); a new one is an entry, never a new branch. A run whose need only
  * appears mid-run keeps the git-API tools: the same answer a run with no container bound gets.
  */
+import { parseJsonObject } from '../../../domain/shared/json';
 
 /** Why a shell was judged necessary. */
 export type ShellNeed = 'tool' | 'test' | 'build' | 'lint' | 'shell';
@@ -54,14 +55,9 @@ export const SHELL_SIGNALS: ReadonlyArray<{ need: Exclude<ShellNeed, 'tool'>; pa
 
 /** The shell tool names a payload's `tools` list carries (empty when it names none or is unreadable). */
 function payloadShellTools(payload: string | null | undefined): string[] {
-  if (!payload) return [];
-  try {
-    const tools = (JSON.parse(payload) as { tools?: unknown }).tools;
-    if (!Array.isArray(tools)) return [];
-    return tools.filter((tool): tool is string => typeof tool === 'string' && SHELL_TOOL_NAMES.has(tool.trim().toLowerCase()));
-  } catch {
-    return [];
-  }
+  const { tools } = parseJsonObject(payload);
+  if (!Array.isArray(tools)) return [];
+  return tools.filter((tool): tool is string => typeof tool === 'string' && SHELL_TOOL_NAMES.has(tool.trim().toLowerCase()));
 }
 
 /** Every reason this run needs a shell; empty when it does not. */
