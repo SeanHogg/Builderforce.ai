@@ -343,7 +343,6 @@ test('a part nobody decided on is named while its package is bundled, and at no 
 });
 
 test('regression: a bundle that ships no notices file stops the build when third-party code gets in', () => {
-  // regression: build-training-extension.mjs bundled torch-extension.js with no word about what went into it.
   const check = (...inputs) => () => {
     const collector = bundleNotices({ product: 'a.js', workingDir: root, repoRoot: root });
     collector.addMetafile({ outputs: { 'a.js': { inputs: Object.fromEntries(inputs.map((input) => [input, { bytesInOutput: 1 }])) } } });
@@ -352,7 +351,29 @@ test('regression: a bundle that ships no notices file stops the build when third
   assert.doesNotThrow(check('packages/loop/src/other.ts'));
   assert.throws(check('packages/loop/src/other.ts', 'node_modules/dep/index.js'), /a\.js ships no notices file, and it now contains dep: /);
   assert.throws(check('packages/loop/src/reasoning.ts'), /it now contains Code ported from OpenClaw/);
-  assert.match(repo('frontend/scripts/build-training-extension.mjs'), /plugins: \[notices\.plugin\][^]*^notices\.expectNone\(\);$/m);
+});
+
+test('regression: the standalone torch module carries its licence and memory-engine notices as inert lines', () => {
+  const file = join(root, 'extension.js');
+  const code = 'export const torch = true;';
+  const engine = '@seanhogg/builderforce-memory-engine';
+  const input = `node_modules/${engine}`;
+  library(input, engine, '2026.10.70', { 'NOTICE.md': 'Memory attribution */\rnext\u2028line\u2029last' });
+  put('LICENSE', 'MIT\r\nCopyright holder');
+  put('extension.js', code);
+  const collector = bundleNotices({ product: 'extension.js', workingDir: root, repoRoot: root });
+  collector.addMetafile({ outputs: { 'extension.js': { inputs: { [`${input}/index.js`]: { bytesInOutput: 1 } } } } });
+  collector.write(file, { inlineJavaScript: true });
+  const [original, ...lines] = readFileSync(file, 'utf8').slice(0, -1).split(/[\r\n\u2028\u2029]/u);
+  assert.equal(original, code);
+  assert.ok(lines.every((line) => line.startsWith('// | ')));
+  const notice = lines.map((line) => line.slice(5)).join('\n');
+  assert.match(notice, /LICENSE\nMIT\nCopyright holder/);
+  assert.ok(notice.includes(engine));
+  assert.match(notice, /Memory attribution \*\/\nnext\nline\nlast/);
+  collector.add({ notices: [], problems: ['missing licence'] });
+  assert.throws(() => collector.write(file, { inlineJavaScript: true }), /missing licence/);
+  assert.match(repo('frontend/scripts/build-training-extension.mjs'), /plugins: \[notices\.plugin\][^]*^notices\.write\(.*inlineJavaScript: true/m);
 });
 
 test('regression: a nested package cannot override a refused version with its MIT declaration', () => {

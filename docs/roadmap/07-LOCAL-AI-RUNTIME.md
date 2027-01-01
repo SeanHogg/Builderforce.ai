@@ -5,6 +5,46 @@
 Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [00-STRATEGY.md](./00-STRATEGY.md#entry-format).
 
 
+## Prompt latency and working memory
+
+[INF-G031](../../DONE.md) records the packaged release. The editor, browser and shared agent limit recalled material to 1,200 estimated tokens including formatting. They keep whole cited memories and can skip an oversized result to fit a later one.
+
+- On a Xeon 6975P-C with two threads, [Qwen3 0.6B Q4_K_M](https://github.com/SeanHogg/builderforce-inference/actions/runs/52829191182) time to first text for 2,050 tokens fell from 22.12 to 10.10 seconds. Prompt throughput rose from 92.68 to 202.96 tokens/s. Decode moved from 23.33 to 23.01 tokens/s. Peak memory ranges overlapped.
+- On a Xeon Platinum 8573C with two threads, [Qwen3.5 0.8B Q8](https://github.com/SeanHogg/builderforce-inference/actions/runs/52823012397) reused 1,984 of 2,042 follow-up tokens with a 1 GiB prefix budget. First text took 1.28 seconds versus 41.42 seconds, at a cost of 67 MiB additional median peak memory.
+- [Before](https://github.com/SeanHogg/builderforce-inference/actions/runs/52818115045) and [after](https://github.com/SeanHogg/builderforce-inference/actions/runs/52822343856) native Mamba-1 support, Qwen3.5 met two of three strict checks and SmolLM2 met none. The Mamba-130M F16 control matched all 96 greedy tokens from llama.cpp on x64. [Protocol and ranges](https://github.com/SeanHogg/builderforce-inference/blob/830913d/docs/design/prompt-state.md).
+
+[Incremental CPU generation](https://github.com/SeanHogg/builderforce-memory/blob/1aa7f62/packages/memory/README.md#incremental-cpu-completions) requires a verified checkpoint, tokenizer and project scope. The session discards state after each completion. This leaves project evidence and the default model selection unchanged.
+
+### Prompt and decode comparisons
+
+[Seven rounds at exactly 512 tokens](https://github.com/SeanHogg/builderforce-inference/actions/runs/52893997800) measured prompt processing separately from [five rounds of decode](https://github.com/SeanHogg/builderforce-inference/actions/runs/52901277278). For Qwen3 1.7B Q4_K_M on a two-thread Intel Xeon 6975P-C, medians in tokens/s were as follows. The jobs ran on separate machines of that CPU type. Each row compares engines within one job.
+
+| Workload | BFI .33 | llama.cpp binary | llama.cpp source | ik_llama.cpp |
+| --- | ---: | ---: | ---: | ---: |
+| Read 512 prompt tokens | 259.88 | 185.19 | 201.67 | 209.13 |
+| Decode 128 fixed tokens | 25.44 | 16.20 | 16.61 | 10.47 |
+
+The [decode method](https://github.com/SeanHogg/builderforce-inference/blob/830913d/docs/bench/tg-llama-bench-method.md) starts with an empty cache and omits sampling. BFI .33 measured 25.19–25.85 tokens/s. The next candidate at 4e4afb2 measured 24.68–25.59, so these data establish no decode gain between revisions. Qwen3 4B was absent from the decode run.
+
+## Full-size mixture-of-experts models
+
+The [BFI 2026.12.33 design notes](https://github.com/SeanHogg/builderforce-inference/blob/830913d/docs/design/moe.md) record full-size runs of Qwen3 30B-A3B and GLM 4.5 Air. The native editor passes the local path and expert memory setting to BFI for supported models. Browser engines cannot page from a native path. The CLI also handles DeepSeek V2 Lite, which remains outside the editor's supported families.
+
+On Windows with a Ryzen 7 7735HS, the [Windows CI build](https://github.com/SeanHogg/builderforce-inference/actions/runs/52893451704) at 830913d ran the complete [DeepSeek V2 Lite Chat Q4_K_M file](https://huggingface.co/mradermacher/DeepSeek-V2-Lite-Chat-GGUF/tree/9ee9f1f8f39f673e1022e176d586aef4228f630d) (SHA-256 `5d33e5f045c7a03351c319aafc8afdad94b69d07bb68f36dc9bb5af340b343a4`). With CPU defaults, greedy raw completion and prefix caching off, both settings returned “Paris” and the same list from 1 through 10.
+
+| Expert memory | Load (s) | First token after load (s) | Decode (tokens/s) | Engine resident bytes |
+| --- | ---: | ---: | ---: | ---: |
+| All | 11.865 | 1.782 | 6.477 | 11,426,625,536 |
+| 2 GiB | 1.106 | 3.794 | 2.728 | 3,074,390,016 |
+
+These are single observations on a 26-token prompt and 30-token completion, in table order. File system cache state was uncontrolled. Resident bytes count held weights and the prefix cache, which was disabled. They exclude live KV, scratch space and the rest of the process. Matching answers do not establish bitwise parity. To reproduce, set `BFI_EXPERT_MEMORY` to `all` or `2GiB` and use `bfi run <file> <prompt> --raw --metrics-json --prefix-cache-mb 0`. Use this prompt with a blank line before the assistant marker.
+
+```text
+User: List the numbers from 1 to 10 separated by commas. Give only the numbers.
+
+Assistant:
+```
+
 ## Routing tiers
 
 Tier 0 deterministic tools (search, AST, rules, cached results) → Tier 1 local models (extraction, routine edits, summaries) → Tier 2 frontier models (complex reasoning, review, escalation). Verification and outcome scoring decide future routing.
@@ -359,7 +399,7 @@ The [CLI release](https://github.com/SeanHogg/builderforce-inference/releases/ta
 
 The [Marketplace job](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52049412109/job/160943434264) published editor extension 2026.11.337. Open VSX accepted the submission. Its public download was still pending at the time of the run. The API and editor now recognize all five CPU families. Before downloading a named tenant model, the editor checks the installed engine’s supported families, including the base family for adapters. Older engines without family lists retain the Qwen3-only fallback. OWN-G031 tracks the remaining checks in packaged apps, including Synapse, the desktop app.
 
-The Node addon and browser share a CPU loader for Qwen3, Qwen3.5 and Bonsai 2 (`qwen35`), Llama and Mistral (`llama`), Gemma 3 and Phi-3. WebGPU remains limited to `qwen3`. The CPU engine accepts compatible LoRA adapters for Qwen3, Qwen3.5, Llama, Gemma 3 and Phi-3. The server returns HTTP 422 when it rejects an adapter. The candidate passed the [family checks](https://github.com/SeanHogg/builderforce-inference/actions/runs/51994156488) and [LoRA checks](https://github.com/SeanHogg/builderforce-inference/actions/runs/51994160132). COM-G042 tracks remaining adapter cases.
+The Node addon and browser share a CPU loader for Mamba-1, Qwen3, Qwen3.5 and Bonsai 2 (`qwen35`), Llama and Mistral (`llama`), Gemma 3 and Phi-3. Since 2026.12.33 the Node addon also loads the mixture-of-experts families `qwen3moe` and `glm4moe` on the CPU, with experts read from disk when they do not fit in memory. WebGPU remains limited to `qwen3`. The CPU engine accepts compatible LoRA adapters for Qwen3, Qwen3.5, Llama, Gemma 3 and Phi-3. The server returns HTTP 422 when it rejects an adapter. The candidate passed the [family checks](https://github.com/SeanHogg/builderforce-inference/actions/runs/51994156488) and [LoRA checks](https://github.com/SeanHogg/builderforce-inference/actions/runs/51994160132). COM-G042 tracks remaining adapter cases.
 
 The engine's `scripts/family-check.mjs` compares greedy answers from the Node addon and Chrome with `bfi serve`. Native parity against llama.cpp is a separate check. [Run 51971038960](https://github.com/SeanHogg/builderforce-inference/actions/runs/51971038960) also probed whether the template put the offered tool's name and description in the prompt. These results apply to the files and prompts tested.
 

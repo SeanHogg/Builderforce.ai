@@ -269,7 +269,7 @@
 ["guard","empty-promise-catch","packages/brain-embedded/src/evermindMemory.ts",193]
 ["guard","empty-promise-catch","packages/brain-embedded/src/onDeviceMemory.ts",156]
 ["guard","empty-promise-catch","packages/brain-embedded/src/runStore/callRunner.ts",114]
-["guard","empty-promise-catch","packages/brain-embedded/src/runStore/runMemory.ts",225]
+["guard","empty-promise-catch","packages/brain-embedded/src/runStore/runMemory.ts",244]
 ["guard","empty-promise-catch","packages/brain-embedded/src/runStore/turnPersistence.ts",115]
 ["guard","literal-promise-catch","agent-runtime/src/agents/builderforcellm-local-worker.ts",24]
 ["guard","literal-promise-catch","agent-runtime/src/agents/cli-runner/helpers.ts",24]

@@ -127,12 +127,14 @@ export interface BfiEmbeddingsResult {
 }
 export interface BfiContextShape {
     layers: number; kvHeads: number; headDim: number; trainedContext: number;
-    /** Of `layers`, those without a K/V cache: a `qwen35` file's delta layers, 3 of every 4.
-     *  Default 0. */
+    /** Of `layers`, those without a K/V cache: a `qwen35` file's delta layers, 3 of every 4. Default 0.
+     *  For `mamba` specify `backend: "cpu"`, all layers, zero kvHeads and zero headDim,
+     *  and a positive recurrentLayerBytes. Missing CPU or state information yields 0. */
     recurrentLayers?: number;
     /** Bytes one of them keeps per conversation, out of the same budget:
      *  `4 · (V · d² + (conv_kernel - 1) · (2 · K + V) · d)`, from the header's `qwen35.ssm.*`
-     *  (V = time_step_rank, K = group_count, d = state_size). Default 0. */
+     *  (V = time_step_rank, K = group_count, d = state_size). For `mamba` use
+     *  `4 · inner_size · (conv_kernel - 1 + state_size)` from `mamba.ssm.*`. Default 0. */
     recurrentLayerBytes?: number;
     /** Which backend's rule to apply (default `webgpu`). `cpu`: f32 KV unless `kvDtype`,
      *  no buffer cap, 512 MiB default budget — what a CPU `load` serves. */
@@ -312,10 +314,10 @@ export interface InitOutput {
     readonly wbg_rayon_poolbuilder_numThreads: (a: number) => number;
     readonly wbg_rayon_poolbuilder_receiver: (a: number) => number;
     readonly wbg_rayon_start_worker: (a: number) => void;
-    readonly __wasm_bindgen_func_elem_5200: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_5216: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_5211: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_5227: (a: number, b: number, c: number, d: number) => void;
     readonly __wasm_bindgen_func_elem_157: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_5202: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_5213: (a: number, b: number, c: number) => void;
     readonly memory: WebAssembly.Memory;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;

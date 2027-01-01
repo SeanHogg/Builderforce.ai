@@ -14,11 +14,12 @@ import { artifactFormat, isArtifactFormat } from './formats.js';
 /**
  * CPU families of the shipped engine: five verified with real GGUFs on bfi 2026.12.26 (release
  * probe 52047687293), and from 2026.12.32 the mixture-of-experts `qwen3moe` and `glm4moe`.
+ * Mamba-1 GGUFs use the streamed CPU loader and keep fixed recurrent state.
  * The API and preflight listings use this set because CPU is always available in the
  * shipped engine. An installed engine supplies its own list for each supported backend.
  * A supported family can still have individual files the loader refuses, or that a device has no memory for.
  */
-export const LOADABLE_GGUF_ARCHITECTURES: readonly string[] = ['qwen3', 'qwen35', 'llama', 'phi3', 'gemma3', 'qwen3moe', 'glm4moe'];
+export const LOADABLE_GGUF_ARCHITECTURES: readonly string[] = ['qwen3', 'qwen35', 'llama', 'phi3', 'gemma3', 'mamba', 'qwen3moe', 'glm4moe'];
 
 /** Engines predating per-backend lists were only verified with Qwen3. */
 export const LEGACY_GGUF_ARCHITECTURES: readonly string[] = ['qwen3'];
@@ -53,7 +54,7 @@ export interface EngineArtifact {
 /**
  * {@link MODEL_ARCHITECTURE_UNSUPPORTED} when the artifact runs on `bfi` (the format registry's
  * `runsOn`: gguf and LoRA adapters) and its family is not loadable, or it is an adapter over a family
- * with experts (the engine merges adapters into dense models only), else undefined. Formats of
+ * with experts or Mamba-1 (the engine has no adapter support for either), else undefined. Formats of
  * other engines (onnx, evermind) are never refused here.
  */
 export function localEngineRefusal(
@@ -61,6 +62,9 @@ export function localEngineRefusal(
   loadable?: readonly string[],
 ): typeof MODEL_ARCHITECTURE_UNSUPPORTED | undefined {
   if (!isArtifactFormat(artifact.format) || !artifactFormat(artifact.format).runsOn.includes('bfi')) return undefined;
-  const adaptsExperts = artifact.format === 'lora-adapter' && EXPERT_GGUF_ARCHITECTURES.includes(artifact.architecture ?? '');
-  return !adaptsExperts && isLoadableArchitecture(artifact.architecture, loadable) ? undefined : MODEL_ARCHITECTURE_UNSUPPORTED;
+  const { architecture } = artifact;
+  if (artifact.format === 'lora-adapter' && (architecture === 'mamba' || EXPERT_GGUF_ARCHITECTURES.includes(architecture ?? ''))) {
+    return MODEL_ARCHITECTURE_UNSUPPORTED;
+  }
+  return isLoadableArchitecture(architecture, loadable) ? undefined : MODEL_ARCHITECTURE_UNSUPPORTED;
 }

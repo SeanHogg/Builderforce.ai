@@ -69,7 +69,7 @@ function provisioner(architectures: string[] = ["qwen3"], error?: Error) {
 
 describe("a tenant model the local engine cannot load", () => {
   it("regression: unlisted families and a case mismatch, and an adapter over one, are listed with the reason even when downloaded", async () => {
-    const rows = await install([gguf("bad", "mamba"), gguf("oldq", "qwen2"), gguf("cap", "Qwen3"), adapter("lora", "bad")], true);
+    const rows = await install([gguf("bad", "mamba2"), gguf("oldq", "qwen2"), gguf("cap", "Qwen3"), adapter("lora", "bad")], true);
     expect(rows.localModels().map((m) => [m.ref, m.state, m.reason])).toEqual(
       ["bad", "oldq", "cap", "lora"].map((id) => [ref(id), "unsupported", "architecture_unsupported"]),
     );
@@ -95,14 +95,21 @@ describe("a tenant model the local engine cannot load", () => {
     }
   });
 
-  it("regression: the installed list can refuse a named model and its adapter before any download", async () => {
-    await install([gguf("base", "llama"), adapter("lora", "base")]);
+  it("regression: Mamba-1 can route on CPU but its adapter cannot", async () => {
+    const rows = await install([gguf("base", "mamba"), adapter("lora", "base")], true);
+    expect(rows.localModels().map((m) => m.state)).toEqual(["ready", "unsupported"]);
+    expect(rows.routing().map((entry) => entry.ref)).toEqual([ref("base")]);
+    expect(isUnsupportedTenantModel(ref("lora"))).toBe(true);
+  });
+
+  it.each(["llama", "mamba"])("regression: the installed list can refuse %s and its adapter before any download", async (family) => {
+    await install([gguf("base", family), adapter("lora", "base")]);
     const supported = ["qwen3"];
     const store = provisioner(supported);
     for (const id of ["base", "lora"]) expect(await hostModelProvisioner.ensureModel(ref(id))).toBe("no-fit");
     expect(store.status).not.toHaveBeenCalled();
     expect(store.download).not.toHaveBeenCalled();
-    supported.push("llama");
+    supported.push(family);
     expect(await hostModelProvisioner.ensureModel(ref("base"))).toBe("downloaded");
     expect(store.download).toHaveBeenCalledTimes(1);
   });
@@ -115,7 +122,7 @@ describe("a tenant model the local engine cannot load", () => {
   });
 
   it("regression: a stage neither routes to it nor offers its download, even when its files are here", async () => {
-    const rows = await install([gguf("bad", "mamba"), adapter("lora", "bad")], true);
+    const rows = await install([gguf("bad", "mamba2"), adapter("lora", "bad")], true);
     expect(rows.routing()).toEqual([]);
     const offer = vi.fn();
     expect(decideTenantStageModel("code", undefined, { entries: rows.routing, isReady: () => true, offer, postSpan: vi.fn() })).toBeUndefined();
@@ -123,7 +130,7 @@ describe("a tenant model the local engine cannot load", () => {
   });
 
   it("regression: a picked one downloads nothing: Hybrid answers with Auto and says why", async () => {
-    await install([gguf("bad", "mamba")]);
+    await install([gguf("bad", "mamba2")]);
     const store = provisioner();
     const pick = { model: ref("bad"), inferenceMode: "hybrid" as const };
     expect(await routeTenantPick(pick, { turn: true })).toEqual({ ...pick, pickUnavailable: { model: ref("bad"), detail: REASON } });
@@ -132,7 +139,7 @@ describe("a tenant model the local engine cannot load", () => {
   });
 
   it("regression: the Download action refuses it with the reason, and the provisioner knows no such row", async () => {
-    await install([gguf("bad", "mamba"), gguf("q3", "qwen3")]);
+    await install([gguf("bad", "mamba2"), gguf("q3", "qwen3")]);
     const store = provisioner();
     const warn = vi.fn();
     const ports = { isUnsupported: isUnsupportedTenantModel, ensureModel: (r: string) => hostModelProvisioner.ensureModel(r), warn };

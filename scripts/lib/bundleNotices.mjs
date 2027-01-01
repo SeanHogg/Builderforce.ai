@@ -5,7 +5,7 @@
  * Not seen: code a package copied into its own sources, and what a package pre-bundled without a source map. A package
  * without one stops the build until someone read what is in it (`unmappedPackages.mjs`).
  */
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleContents, packagePath } from './bundledPackages.mjs';
@@ -162,10 +162,18 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
       console.log(`[notices] ${product}: nothing third-party in it`);
     },
     /** After the last build. Throws, naming every package, when a licence is missing or undecided. */
-    write(file) {
+    write(file, { inlineJavaScript = false } = {}) {
       const start = performance.now();
       const result = text();
-      writeFileSync(file, result.text);
+      if (inlineJavaScript) {
+        // The preview serves a single module. Include our licence alongside the collected notices.
+        // Prefix every JS line, even after a Unicode separator. A notice can contain a block-comment terminator.
+        const licence = readFileSync(join(repoRoot, 'LICENSE'), 'utf8');
+        const lines = `LICENSE\n${licence}\n${result.text}`.split(/\r\n|[\r\n\u2028\u2029]/u);
+        appendFileSync(file, `\n${lines.map((line) => `// | ${line}`).join('\n')}\n`);
+      } else {
+        writeFileSync(file, result.text);
+      }
       console.log(`[notices] ${product}: ${result.count} notices, ${(Buffer.byteLength(result.text) / 1024).toFixed(0)} KiB, ${(performance.now() - start).toFixed(0)} ms → ${file}`);
       if (result.unmapped.length > 0) console.log(`[notices] ${product}: nothing but a person can look into these, they have files without a usable source map:\n  ${result.unmapped.join(', ')}`);
       if (result.undecided.length > 0) console.log(`[notices] ${product}: nobody decided on the licence of these parts yet:\n  ${result.undecided.join('\n  ')}`);

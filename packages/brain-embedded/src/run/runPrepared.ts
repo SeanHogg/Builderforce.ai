@@ -89,6 +89,7 @@ export async function runPrepared(run: BrainRunContext): Promise<void> {
       ...ports,
       context: {
         ...ports.context,
+        ...(run.recallBudgetTokens != null ? { recallBudgetTokens: run.recallBudgetTokens } : {}),
         ...(run.memoryReplay && run.recalled?.seeded ? { recalledTexts: run.recalled.items.map(item => item.text) } : {}),
       },
       model: withoutUncallableTurns(ports.model, req),

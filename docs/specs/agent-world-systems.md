@@ -280,7 +280,7 @@ Commands that focused a section open its place. Chats show their names, not ids.
 |---|---|
 | M1 | The rail shows New, Search, World, five areas and Account; every former route is reachable and unchanged |
 | M2 | Each non-admin view is in exactly one place (test) |
-| M3 | All 14 feature switches save through the API |
+| M3 | All 16 feature switches save through the API |
 | B1 | Every row in §5 works in the World with mouse and touch |
 | B2 | A moved object is where it was left after a reload and for a second person |
 | B3 | Nothing imports React Flow for the board; old `graph` links open the World |

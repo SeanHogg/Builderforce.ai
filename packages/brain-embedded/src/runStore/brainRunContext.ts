@@ -110,6 +110,9 @@ export interface BrainRunContext {
   /** The pre-turn Evermind recall, and the prompt tokens its block adds to every call. */
   recalled: EvermindRecallResult | null;
   recallBlockTokens: number;
+  /** Complete evidence stays available for conflict detection. Only injected items can be reconciled. */
+  injectedMemories?: EvermindRecallResult['items'];
+  recallBudgetTokens?: number;
   /** May memory answer this turn, and may its answer be stored (`memoryReplayable`). */
   memoryReplay: boolean;
   /** The user's OWN request for this run, captured before the loop writes any nudge. */

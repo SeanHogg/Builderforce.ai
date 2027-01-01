@@ -6,15 +6,15 @@ const rowOf = (format: string, architecture?: string | null) =>
 
 describe('tenantRoutingRow: the GGUF family', () => {
   it('regression: a gguf of a family the local engine cannot load is no routing candidate', () => {
-    for (const architecture of ['gemma2', 'qwen2', 'Qwen3']) expect(rowOf('gguf', architecture)).toBeNull();
+    for (const architecture of ['gemma2', 'qwen2', 'Qwen3', 'mamba2']) expect(rowOf('gguf', architecture)).toBeNull();
   });
 
   it('regression: the released CPU families and an unrecorded family still route locally', () => {
     for (const architecture of ['qwen3', 'qwen35', 'llama', 'gemma3', 'phi3', null, undefined]) expect(rowOf('gguf', architecture)?.residency).toBe('local');
   });
 
-  it('regression: the two loadable families with experts route to a device, never to the cloud; deepseek2 and an adapter over them nowhere', () => {
-    for (const architecture of ['qwen3moe', 'glm4moe']) {
+  it('regression: Mamba-1 and the expert families route locally, while their adapters and deepseek2 have no route', () => {
+    for (const architecture of ['mamba', 'qwen3moe', 'glm4moe']) {
       expect(rowOf('gguf', architecture)?.residency).toBe('local');
       expect(rowOf('lora-adapter', architecture)).toBeNull();
     }

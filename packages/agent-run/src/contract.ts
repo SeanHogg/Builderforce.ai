@@ -270,6 +270,8 @@ export interface ContextSource {
   }) => Promise<{ tail: readonly string[] } | null>);
   /** Recall already rendered by the host. Never add these lines to the prompt twice. */
   recalledTexts?: readonly string[];
+  /** Tokens left for pack recall after the host's own prompt memory, bounded by RECALL_TOKEN_BUDGET. */
+  recallBudgetTokens?: number;
   /**
    * The tenant's BFKP knowledge, the ONE way knowledge reaches `ContextPack.recall` (OWN-G010,
    * `policy/context/recallSource.ts`). Absent ⇒ the pack carries the memory capability's recall alone.

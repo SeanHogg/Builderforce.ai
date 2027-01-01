@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOADABLE_GGUF_ARCHITECTURES } from '@builderforce/model-artifact';
-import { deviceArchitectures, localModelFit } from '@seanhogg/builderforce-local-inference';
+import { BFI_CPU_LIMITS, deviceArchitectures, localModelFit } from '@seanhogg/builderforce-local-inference';
 import { gpu } from '../test/fakeBfi';
 import { bfiSupportWithoutWasm, withGpuRefused, withPeerBackends } from './bfiSupport';
 
@@ -41,10 +41,21 @@ describe('bfiSupportWithoutWasm — device probes come from memory-engine/device
     const support = await bfiSupportWithoutWasm(8 * GIB);
     expect(support.backends?.cpu?.architectures).toEqual(LOADABLE_GGUF_ARCHITECTURES);
     expect(deviceArchitectures(withPeerBackends(support, ['webgpu'], undefined))).toEqual(['qwen3']);
-    for (const architecture of ['qwen35', 'llama', 'phi3', 'gemma3']) {
+    for (const architecture of ['qwen35', 'llama', 'phi3', 'gemma3', 'mamba']) {
       const requires = { architecture, minBufferBytes: 1, cpu: { minDeviceMemoryBytes: GIB } };
       expect(localModelFit({ requires, bytes: 2048 }, support)).toEqual({ fits: true, backend: 'cpu' });
     }
+  });
+
+  it('regression: before a Mamba header is read, reserve the full CPU state budget', async () => {
+    vi.stubGlobal('WebAssembly', { validate: () => true });
+    vi.stubGlobal('navigator', {});
+    const support = await bfiSupportWithoutWasm(8 * GIB);
+    const cpu = support.backends!.cpu!;
+    const requires = { architecture: 'mamba', minBufferBytes: 1, cpu: { minDeviceMemoryBytes: GIB } };
+    const bytes = cpu.maxMemoryBytes! - cpu.kvBudgetBytes! - BFI_CPU_LIMITS.cpuWorkingSetBytes;
+    expect(localModelFit({ requires, bytes }, support)).toEqual({ fits: true, backend: 'cpu' });
+    expect(localModelFit({ requires, bytes: bytes + 1 }, support)).toEqual({ fits: false, reason: 'memory_insufficient' });
   });
 
   it('regression: reads the reported device memory through the shared probe', async () => {

@@ -1,3 +1,122 @@
+## 2026-12-31  ✅ RESOLVED A signed-in board opens where it was left
+
+QA run [52998005281](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52998005281) failed the offline media test on all four tries. The document card was on the board but outside the part on screen, so it was not drawn. The board had restored its saved position, and React Flow's own "fit all cards", still waiting from the empty board, then ran over it. That fit was sized for the full stage, before the board shrinks into its panel.
+
+- A board with a saved position no longer runs that fit. The server's default position, sent when nobody has set one, counts as none, so a board new to a device is still fitted.
+- A signed-in board saves its position when a move ends. It used to wait for the next change to a card, so a pan followed by a reload was lost.
+- Moving around a workspace board no longer changes its "edited" time, which decides whether this device's name for the board or the server's is the newer one.
+- Known limit: a position the old fit already saved on a device stays until the person moves the board or presses Fit.
+
+## 2026-12-31  ✅ RESOLVED A document keeps its colours in full screen
+
+In dark mode, opening a document on the Canvas and pressing Full screen turned the page white with near-white text, a contrast of 1.1 where 4.5 is required. Full screen is drawn outside the canvas, where the canvas palette is not defined, so the paper fell back to white.
+
+- The World's object panel now carries its host's palette into full screen (`ObjectViewModel.themeClass`, set in one place by `useCanvasThemedView`). This covers every panel: documents, cards, docks, Ideas and Insights.
+- A 3D model keeps the World's stage colours there, as in the panel.
+- The live QA suite opens a document in light and dark, goes full screen, and fails if the colours change or the text cannot be read (`qa-e2e/tests/canvas-fullscreen-theme.spec.ts`).
+
+## 2026-12-31  ✅ RESOLVED The home page passes its accessibility audit every time
+
+In QA run [52960923577](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52960923577) the audit of the home page failed once and passed on its second try. The failure was real: opened as a guest, the page failed the audit every time. The audit ran signed in, where the result changed from one try to the next. Why it could pass there is not known.
+
+- "REAL" in the old-way diagram was half transparent, with a contrast of 2.64 where 4.5 is required. It is now set back by its colour and a broken outline. The replaced value in the Evermind picture had the same fault.
+- The privacy and terms links in the data note are underlined, no longer told apart by colour alone.
+- The audit opens the public pages as a guest and checks that it is still on the page it opened. The light theme is not audited yet: `REL-G052`.
+
+## 2026-12-31  ✅ RESOLVED Boards open offline again
+
+QA run [52953117503](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52953117503) failed its three offline board tests. The board rename change earlier today caused it: the rule for what a role may save had become a download of its own, and the canvas library did not fetch it while online. Without it, no board could be listed or opened offline.
+
+- The rule is now part of the app's first download, so the board list needs nothing the library has not already fetched.
+- Opening a board made before signing in, while offline, needed three more downloads and showed "Loading chunk failed". That step is now part of the board library.
+- A test lists the downloads the board library may use, so a new one cannot be added unnoticed.
+
+## 2026-12-31  ✅ RESOLVED A part of the app that cannot be loaded no longer replaces the page
+
+Found in QA run [52948242445](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52948242445): the network went away just after the canvas library loaded, and "Couldn't load part of the app" replaced the whole page. The report does not name the part that failed.
+
+- The app frame loads its extras on demand: the footer, the chat button, the announcements and others. One that cannot be loaded now shows nothing, the page stays as it is, and the extra appears once the app can be reached.
+- The board, the public page content and the guest chat say in their own place that they could not be loaded.
+- An extra never reloads the page. It is tried once more, and only then is the "new version" notice shown. The privacy check that runs before any request still reloads the page once, because nothing works without it.
+- The insight side panels say when a view could not be loaded, and it appears once the app can be reached.
+- A test checks every on-demand part of the frame, so a new one cannot be added without this. The parts inside the chat and the canvas are `REL-G051`.
+
+## 2026-12-31  ✅ RESOLVED The live QA suite is green (REL-G034, REL-03)
+
+Run [52942898351](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52942898351) passed 73 tests with none failed. One test, on-device generation, is skipped by design. The first run on 2026-12-30 had 18 failures.
+
+One test passed on its retry because a rename had not reached the device's copy of the board:
+
+- Renaming a board, from the rail or the library, now changes the copy on the device first and syncs from there. The server is asked directly only when the device cannot send the name, for example for a board it does not hold. A refused name is put back and reported; one the server gave no answer about is tried again later.
+- The open board's header follows a rename at once, also while there are unsaved edits.
+
+## 2026-12-31  ✅ RESOLVED A picture copied to another board gets its own file (REL-G048)
+
+- Saving a card, connection or message that names another board's picture gives the board its own copy, or the uploaded file when both boards are in one workspace. Saving again makes no second copy.
+- Merging drafts copies every picture before the merged board is deleted. If one cannot be copied, or a message already sent still needs it, both boards stay as they were.
+- If a copy fails in an ordinary save, the rest of the edit is saved and the copy is tried again later.
+- In a document, text typed while the picture is copied or uploaded stays.
+- The accessibility audit in the live QA suite measures pages after their entry animations.
+
+## 2026-12-31  ✅ RESOLVED A card waiting for its picture is kept, and saves once the picture is uploaded
+
+- A card, connection or message that names a picture still to be uploaded counts as unsent everywhere: reading the board from the server leaves it alone, the header says that it waits, and its files stay on the device. If someone else changed the card meanwhile, the person is asked, as for any other conflict.
+- After a read from the server the screen shows the board as the device holds it, so a write accepted during the read stays.
+- The server takes every record id the shared package makes. Records it refused for their id are sent once more, with their latest content.
+- When an upload finishes, connections and messages that name the picture are sent too, not only cards.
+
+## 2026-12-31  ✅ RESOLVED Verify packaged local inference and retire two broken agent CLI versions (INF-G031, REL-G031)
+
+[BuilderForce Desktop 2026.12.32](https://github.com/SeanHogg/builderforce-inference/releases/tag/v2026.12.32) includes [extension 2026.11.362](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52915234687) and [BFI 2026.12.35](https://github.com/SeanHogg/builderforce-inference/releases/tag/bfi-v2026.12.35). The two extension registries served the same archive as CI. A Windows installation opened the branded welcome screen and activated the extension. Its native addon answered a Qwen3 0.6B question offline. Mamba-130M F16 reproduced the 24-token Node and WebAssembly completion. That answer was off topic. See [the CPU comparisons](docs/roadmap/07-LOCAL-AI-RUNTIME.md#prompt-latency-and-working-memory) for prompt latency, memory costs and model controls.
+
+[Agent CLI verification](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52931174441) installed 2026.10.34 on Windows and Linux and confirmed the npm deprecation notices for 2026.10.27 and 2026.10.28.
+
+## 2026-12-31  ✅ RESOLVED A file dropped on a board survives a reload while it is being read
+
+Reloading the page while a dropped file was being read, or just after, left its card at "Reading the file…" for good.
+
+- The device keeps the file until the finished card is saved. When the board is shown again, the card continues by itself, also offline. Leaving the board and coming back does the same.
+- Only one tab reads a given file, and a card is retried at most three times.
+- A finished card is saved at once.
+- A card that cannot continue on this device says that the file was not finished reading and asks for it again. That covers another person's file, a full device, a file too large to read, and a browser without Web Locks.
+- Reading a file again reuses the pictures already stored for it.
+
+The sign-in test of the QA suite starts its board in Hybrid, because "Local only" turns sync off by design. It passed in run [52916999378](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52916999378).
+
+## 2026-12-31  ✅ RESOLVED Stream Mamba-1 on CPU and package training notices (INF-G031 implementation milestone)
+
+The [full-size DeepSeek V2 Lite Chat run](docs/roadmap/07-LOCAL-AI-RUNTIME.md#full-size-mixture-of-experts-models) returned matching answers with resident and paged experts in the CLI. Extension 2026.11.362 bundles BFI 2026.12.35. The release candidate at 4e4afb2 produced matching Mamba-1 completions in [Node, Chrome and native inference](https://github.com/SeanHogg/builderforce-inference/actions/runs/52898105575). The picker excludes Mamba adapters and older engines without support. The standalone training module now carries the memory engine attribution and licence. [WebContainer training](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52896596199) passed in Chromium and Synapse.
+
+## 2026-12-31  ✅ RESOLVED Long prompts with a mixture-of-experts model that fits in memory (OWN-G059)
+
+`BfiEngine` computed such a prompt 4 tokens at a time; BFI 2026.12.34 uses passes of up to 512 tokens, and extension 2026.11.361 carries it. Qwen3 30B-A3B, about 1,285 tokens, Ryzen 7 7735HS: 44.5 s until the first token instead of 203 s, with the same answer. A prompt of 148 tokens: 6.1 s instead of 17.3 s. The new long-prompt time was the same in two runs; the others are one run each. Longer passes take only memory that the load left free, and Stop ends one inside a layer. Draft models, loads with a LoRA adapter and the browser keep passes of 4.
+
+## 2026-12-31  ✅ RESOLVED Mixture-of-experts models, also larger than memory, in bfi and the editor (OWN-G055, OWN-G056, OWN-G058)
+
+BFI 2026.12.33, extension 2026.11.360 and BuilderForce Desktop 2026.12.31 run Qwen3 MoE and GLM 4.5 Air. The command line also runs the DeepSeek V2 family, which GLM 4.7 Flash uses; the extension’s engine does not (OWN-G060, although the message of commit bd6a9e873 says it does). Experts that do not fit in memory stay in the file and are read when a token needs them. Design: `docs/design/moe.md` in `builderforce-inference`.
+
+- **Correctness.** CI compares a small Qwen3 MoE and the first three blocks of GLM 4.5 Air, DeepSeek V2 Lite and GLM 4.7 Flash with llama.cpp; all pass. GLM 4.5 Air and Qwen3 30B-A3B answered and called a tool correctly at full size.
+- **Speed on a PC with a Ryzen 7 7735HS, 62.8 GiB and an NVMe drive.** GLM 4.5 Air (73 GB): 0.9 to 1.2 tokens per second. In the extension’s engine a prompt of 1,101 tokens takes 187 s until the first token, where it took 1,280 s before passes of up to 2,048 tokens. Qwen3 30B-A3B: 5.6 to 5.9 with everything in memory, 3.1 to 3.7 with 8 GiB for its experts (hit rate 0.71 to 0.75).
+- **Memory.** `auto` takes what is free less 2 GiB and gives it back when other programs need it. The extra memory of a long prompt is counted and lent by the experts.
+- **Editor.** The load gets the model’s path and `builderforce.localModels.expertMemory`. The picker’s fit check counts paging. These models keep their conversation as q8_0, so GLM 4.5 Air has about 21,000 tokens of context instead of 5,600. Stop took effect within 0.1 s in the middle of GLM’s long prompt.
+- **Command line.** `bfi run` uses the model’s chat template.
+
+The limits that remain are in OWN-G060. Differences in tool use are OWN-G057.
+
+## 2026-12-30  ✅ RESOLVED Contributors can save the boards they edit (REL-G036)
+
+A workspace Contributor's boards, and their edits to boards shared with them, now save to the workspace and reach other people. The board's own role still decides who may change it. Projects, tickets and chats still need Developer or higher, and stay on the device for a Contributor.
+
+- When the workspace grants less than the browser expected, boards still go up and no longer wait behind other work.
+- A board with a change the workspace did not accept says so, instead of "Saved".
+- Inviting someone to a board that is not saved yet names the reason, and the button shows that it is working.
+- Files on boards count toward the workspace's storage limit, and a deleted board does not come back when an old device syncs.
+- Images, audio and video added to a board save to the workspace. The server refused them because the app did not name a card, or because a recording named its codecs. Files refused before are sent once more, and the cards that waited for them follow.
+
+## 2026-12-30  ✅ RESOLVED Prompt reuse and scoped CPU memory packages (INF-G031, P0 and native P1)
+
+The app pins [Memory and MCP 2026.10.118 with Engine 2026.10.70](https://github.com/SeanHogg/builderforce-memory/actions/runs/52893729454). The CPU session accepts a caller-provided Mamba-1 checkpoint and matching tokenizer. Each completion discards its working state. No trained weights ship with this update. The [runtime measurements](docs/roadmap/07-LOCAL-AI-RUNTIME.md#prompt-latency-and-working-memory) cover initial prompts, follow-ups and both model control passes.
+
 ## 2026-12-30  ✅ RESOLVED One agent list in the composer menu, on every surface (AE-G122)
 
 The `/` menu's Agents tab named the same installed agents under Coordinator, Roles and Installed agents. It now has one row per agent: who leads, who helps in Auto Flow, or who executes and reviews in Manual. The model list opens under BuilderForce, and agents that are not installed fold into one line. VS Code, the desktop app, the web Brain panel, Canvas and Studio, guests and the Chrome side panel all use the same brain-ui component. Design: `.builderforce/design/agents-auto-flow.html`.
@@ -9,8 +128,53 @@ Defects fixed with it:
 - The web Brain panel no longer shows an Auto Flow | Manual switch, because only canvas turns run the flow.
 - The Chrome side panel has the grouped list in place of the old flat model list.
 - In Manual, a model picked for BuilderForce while it stands in for an agent that is not ready is kept.
+- On the Create page the menu opens downward. It opened upward into the space above the message box, which cut off the agent rows and, on a tablet, put the tabs under the page header where they could not be clicked.
 
-Shipped in VS Code extension 2026.11.359 and Chrome extension 2026.10.42. Installed agents cannot be run from the web until AVR-18 is built.
+Shipped in VS Code extension 2026.11.360 and Chrome extension 2026.10.42. Installed agents cannot be run from the web until AVR-18 is built.
+
+## 2026-12-31  Going offline no longer blanks the app or loses a new board
+
+The first post-deploy QA run on the fixed site, [52865838100](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52865838100), had 10 failures, down from 18. The next one, [52887245863](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52887245863), has 67 passes and 7 failures. All seven need a QA workspace where the account is a Developer or higher (`REL-G034`).
+
+- When part of the app cannot load, the page first checks that Builderforce can be reached. Offline, it keeps the saved copy of the app, says what is wrong and recovers when the connection returns. Before this, it cleared that copy and reloaded to a blank page.
+- A new board that was still being saved when the page changed is saved by the next page.
+- A board renamed just before leaving gets its new name on the next page, without opening the board again.
+- Lists of boards on the device follow changes with fewer reads of the local store, and the sidebar lists the new boards after a workspace switch.
+- The credit link in the footer is underlined, so it does not rely on colour alone.
+
+The suite's own setup also closes the Canvas introduction when the account prompt opens over it.
+
+## 2026-12-31  The editor's `/scan` gives typing a turn between index saves
+
+`/scan` saves the knowledge index twice in a row. Each step started a new time slice, so the chain could hold the editor for about 100 ms. All saves of one index now share one slice, and hashing the cards counts towards it. On a 1,500-node graph the longest hold fell from 118–215 ms to 47–58 ms on one PC. A 6,000-node graph still reaches 73–126 ms (`REL-G043`).
+
+## 2026-12-30  Fixes for the failing QA end-to-end run
+
+The post-deploy browser suite had 18 failures in run [52800676120](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52800676120). Some were product defects and some were tests that no longer matched the product. A green run on the live site is still needed to close `REL-G034`.
+
+Product fixes:
+
+- A board started offline is saved on the device before the page moves on. Before this, the board and its prompt could be lost.
+- The World introduction and coach stay out from under the Create panel, and the prompt keeps its width in a narrow Board.
+- Dropped images, video and document figures can be used offline, and a failed download is tried again.
+- A Contributor sees that syncing needs the Developer role, and the device stops sending work the server refuses. The status is for the open board, not the whole workspace.
+- People lists no longer show the previous workspace after a switch.
+- Converting text with very long runs of spaces or symbols no longer freezes the document editor.
+- Every object in the Canvas picker has a description, in all five languages.
+
+Test fixes: the job builds the VS Code extension it tests, signed-in cases check what the server holds, and a case that needs a higher role says which one.
+
+## 2026-12-30  One stuck cache load no longer holds up every request behind it
+
+Requests that need the same uncached value share one load. If the request that started the load was cancelled, the load could stay pending for good, and later requests in that Worker instance waited on it. Requests now stop waiting after 10 seconds and share one replacement load. Work that is slow or costs money, such as AI calls, screenshots, embeddings and large repository reads, has a longer limit so it is not started twice too early.
+
+The live site has returned intermittent errors on message threads, usage and attention lists. A stuck load could explain them, but that is not proven.
+
+## 2026-12-30  Limit memory and knowledge in the opening prompt
+
+Browser and editor runs share a ceiling of 1,200 estimated tokens for recall. A small model window can lower it. When both sources are available, Evermind gets up to half and cited knowledge can use the remaining room. Whole records keep their labels and citations. The agent still checks all candidates for conflicting decisions before it trims the prompt.
+
+In [the opening-prompt fixture](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52816948025), the Evermind block fell from 1,002 to 580 estimated tokens in both hosts. These estimates cover one block. Total prompt length and time to first text depend on the model and the rest of the request.
 
 ## 2026-12-30  The API no longer has a 175-file import cycle
 
@@ -2207,6 +2371,32 @@ evidence:
   - The first full Node 24 run passed 852/854 files and 7,540/7,542 tests with zero teardown errors. Its two remaining fixtures, token renewal and visitor journey, subsequently passed all 24 focused assertions on Node 24.
   - Final local `npm test` on Node 24.22.3 exited 0 with 30/30 guards, 854/854 files and 7,542/7,542 tests passing. Vitest logged a worker shutdown warning for `evermindEngineGraph.test.ts` and reported no test or process errors.
   - Four release workflow matrix legs now run the full Vitest suite in shards. The four frontend specs implicated in release 46563049943 subsequently passed 37 tests locally in UTC after the calendar and fixture fixes. At 40e78ae2d all four frontend Vitest shards exited successfully, covering 854 files with 7,550 tests passed and 2 skipped. All 30 frontend guards passed. The combined job failed in its separate package tests. See [release run 46569867671](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46569867671).
+blocker: null
+```
+
+### REL-03 — Run `qa-e2e` in CI
+
+```yaml roadmap
+id: REL-03
+program: reliability-release
+priority: P0
+status: done
+arc: other
+source: PRD-45
+dependencies:
+  - REL-01
+objective: Run `qa-e2e` in CI.
+acceptance:
+  - Run the advisory qa-e2e workflow after a successful frontend deployment on main. Require a successful Playwright job and record pass and skip counts.
+  - When Playwright fails, retain its red job, summary warning and report artifact while allowing the completed release to stand. When no frontend deploy succeeds, skip Playwright.
+evidence:
+  - [QA run 45835093207](https://github.com/SeanHogg/Builderforce.ai/actions/runs/45835093207) exercised Playwright after deployment. The job recorded 3 passed, 27 failed and 1 skipped. GitHub reports workflow success because the job is advisory.
+  - [QA run 46422979993](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46422979993) skipped Playwright after the release skipped frontend deployment.
+  - The Studio spec type-checks and Playwright discovers 10 cases locally.
+  - [December 8 QA job](https://github.com/SeanHogg/Builderforce.ai/actions/runs/48014622548/job/147300634713) passed credential preflight and installation. Tenant selection returned HTTP 428 (required terms v2.2.0, accepted v2.1.0). The job failed before Playwright started, so no tests ran and no report was produced.
+  - [Retry job](https://github.com/SeanHogg/Builderforce.ai/actions/runs/48016107959/job/147305502769) again returned HTTP 428 during tenant selection, with accepted v2.1.0 and required v2.2.0. No Playwright tests ran. The job uses the identity configured by the repository secret BF_QA_EMAIL.
+  - [Manual workflow validation at afc3007c3](https://github.com/SeanHogg/Builderforce.ai/actions/runs/48018816076/job/147314520512) logged the authenticated account ID, failed the setup step on HTTP 428 and marked Playwright skipped. The overall manual run failed. Separately, all three deployed smoke routes passed locally with the authorized workspace account.
+  - Live runs [52939847112](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52939847112) (72 passed, 2 flaky, 1 skipped) and [52942898351](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52942898351) (73 passed, 1 flaky, 1 skipped) succeeded on 2026-12-31. The second tested one deployed version (4cdf64921) from start to end. The skipped test needs a prepared on-device model.
 blocker: null
 ```
 

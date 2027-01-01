@@ -9,17 +9,17 @@ BuilderForce helps people and agents take an [idea through creation, operation a
 
 ## Programs
 
-**Engineering acceptance on 2026-12-30 is 23.1% (36 of 156 program entries).** Each entry counts once when its acceptance criteria are met. Of the 120 open entries, 52 are in progress, 20 are blocked and 48 are planned. Twenty open entries still cite a generic program-level acceptance criterion.
+**Engineering acceptance on 2026-12-31 is 23.7% (37 of 156 program entries).** Each entry counts once when its acceptance criteria are met. Of the 119 open entries, 51 are in progress, 20 are blocked and 48 are planned. Twenty-seven open entries still cite a generic program-level acceptance criterion.
 
 The [strategy](./docs/roadmap/00-STRATEGY.md) proposes 90-day capacity shares across programs. Shared percentages count once. See [dependencies](./docs/roadmap/DEPENDENCIES.md) and [acceptance gates](./docs/roadmap/ACCEPTANCE-GATES.md).
 
 | Program | Priority | Capacity group | Open P0 | Done / total | Complete | File | Parallel work and dependencies |
 |---|---|---|---|---|---|---|---|
 | WC — BuilderForce Runtime | P0 | BuilderForce Runtime and execution infrastructure: 35% | 3 | 17 / 20 | 85.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) | **Acceptance gated.** All three open entries (WC-02, WC-05, WC-06) need deployed enforcement evidence from SEC-03. Run their browser and IDE verification alongside Security. |
-| AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 15 | 2 / 22 | 9.1% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) | **Parallel by task.** Multi-repository execution can proceed. The golden-path run (AE-06) needs WC-02, SEC-03 and REL-03. Agent handoffs (AE-14) need the AVR-04 manifest. |
+| AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 15 | 2 / 22 | 9.1% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) | **Parallel by task.** Multi-repository execution can proceed. The golden-path run (AE-06) needs WC-02 and SEC-03. Agent handoffs (AE-14) need the AVR-04 manifest. |
 | AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 19 | 0.0% | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) | **Parallel by task.** Start with the portable host (AVR-01). Agent memory (AVR-08) needs MEM-02. The factory (AVR-10) needs AVR-04 and scoped permissions from SEC-08. |
-| SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) | **Parallel by task.** Finish W10 enforcement (SEC-01) and verify workspace isolation (SEC-09). Deployed ingress and egress (SEC-03) still need a live fixture preview. External API declarations (SEC-04) need WC-02. Agent permissions (SEC-08) need AVR-06. |
-| REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 8 | 6 / 16 | 37.5% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) | **Parallel by task.** Post-deploy QA (REL-03) authenticated and reached Playwright. Investigate the 20 failures in REL-G034. A green QA job is required for AE-06. Branch protection (REL-10) can proceed independently with an operator. |
+| SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) | **Parallel by task.** Start W10 enforcement (SEC-01). Project 11 access is verified. Deployed ingress and egress (SEC-03) still need a live fixture preview. External API declarations (SEC-04) need WC-02. Agent permissions (SEC-08) need AVR-06. |
+| REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 7 | 7 / 16 | 43.8% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) | **Parallel by task.** Post-deploy QA (REL-03) is accepted, which AE-06 needed. Branch protection (REL-10) can proceed independently with an operator. |
 | HOST — Application Hosting | P1 | Hosting, billing and commercialization: 7% (with COM) | 2 | 0 / 13 | 0.0% | [06](./docs/roadmap/06-APPLICATION-HOSTING.md) | **Parallel by task.** Gateway and domain work can proceed. Live preview (HOST-02) needs WC-06, SEC-03 and staged ingress. Persistent execution (HOST-06) needs HOST-03 and operator provisioning. Its WC-13 prerequisite is accepted. |
 | AI — Local AI Runtime | P1 | Local AI, memory and knowledge: 10% (with MEM) | 2 | 3 / 16 | 18.8% | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) | **Parallel by task.** Provider and cache work can proceed. Task routing (AI-06) consumes AE-22 outcomes. Model evaluation (AI-12) needs AVR-14. For concurrent inference (AI-10), WC-18 is accepted but runtime limit enforcement still needs confirmation. |
 | MEM — BuilderForce Memory and Knowledge | P1 | Local AI, memory and knowledge: 10% (with AI) | 1 | 5 / 14 | 35.7% | [08](./docs/roadmap/08-EVERMIND-KNOWLEDGE.md) | **Parallel now.** Recall evaluation (MEM-01), offline persistence (MEM-03), incremental extraction (MEM-09), RepoMap (MEM-10) and transcript summarization (MEM-12) are accepted. The recall index integration (MEM-02) is next and supplies AVR-08. |
@@ -28,30 +28,34 @@ The [strategy](./docs/roadmap/00-STRATEGY.md) proposes 90-day capacity shares ac
 
 ## Immediate execution order
 
-**Start now** with the failing QA suite, runtime isolation checks and the production baseline request. These can run in parallel. Within each workstream, verify prerequisites before accepting dependent entries. [Operator actions](./docs/roadmap/OPERATOR-DECISIONS.md) include production data access and a Stripe test tenant.
+Clear release checks and verify preview isolation on ticket 7056. [Operator actions](./docs/roadmap/OPERATOR-DECISIONS.md) can proceed in parallel.
 
-| Rank | Next action and evidence needed | Entries |
+| Rank | Work item | Entries |
 |---|---|---|
-| 1 | Reproduce the Canvas timeouts and missing extension build separately. Record passes and skips from a green post-deploy Playwright job. Investigate the intermittent Pipeline timing failure independently. | `REL-03`, `REL-G034`, `REL-G035` |
-| 2 | Finish W10 enforcement and test tenant and workspace separation across running environments. Prepare a live sandbox for project 11 in parallel. | `SEC-01`, `SEC-09` |
-| 3 | Have an operator capture 30 days of production autonomy and trigger metrics. Record the date, revision and most frequent error classes. | `AE-01` |
-| 4 | Verify app identity, signed ingress, denied cross-project access, egress and revocation on a deployed sandbox. The recorded execution for ticket 7056 (32752) had no sandbox. Confirm a live preview before testing. | `SEC-02`, `SEC-03`, `AE-G035` |
-| 5 | Use the deployed enforcement results to verify the same v1 manifest and network routes in the browser and IDE. | `WC-02`, `WC-05` |
-| 6 | Verify live preview on both hosts, then check replacement of the older service worker in a browser. | `WC-06`, `HOST-G034` |
-| 7 | Verify hosted preview access and isolation through staged ingress after runtime preview passes. | `HOST-02` |
-| 8 | Once the baseline is available, fix the top three trigger error classes and route single-agent cloud dispatch through the coordinator’s run manifest. | `AE-04`, `AE-02` |
-| 9 | Enforce lifecycle transitions on that path and exercise dispatch admission and retry recovery. | `AE-03`, `AE-05` |
-| 10 | Run a reference ticket through to an independently verified pull request once QA, deployed enforcement and the manifest pass. Retain CI evidence. | `AE-06` |
-
-**Follow-on work.** Progress detection (`AE-07`) precedes typed blockers and completion gates (`AE-08`, `AE-10`). Checkpoint recovery (`AE-12`) follows dispatch recovery. Portable hosts (`AVR-01`) and recall integration (`MEM-02`) can proceed independently. Persistent hosting needs gateway routing (`HOST-01` → `HOST-03` → `HOST-06`). Metering follows budget enforcement (`AE-11` → `COM-02`). A deployed test upgrade (`COM-01`) can proceed as soon as a test tenant is available.
+| 1 | Fix critical tenant and runtime isolation gaps | `SEC-02`, `SEC-09` |
+| 2 | Finalize Application Manifest v1 | `WC-02` |
+| 3 | Enable secure live application preview | `WC-06`, `HOST-02` |
+| 4 | Complete Security Shield enforcement | `SEC-01`, `SEC-03` |
+| 5 | Verify deployed networking for the reference application | `WC-05` |
+| 6 | Consolidate autonomous execution engines | `AE-02` |
+| 7 | Fix autonomous trigger and dispatch failures | `AE-04`, `AE-05` |
+| 8 | Implement deterministic progress and blocker reporting | `AE-07`, `AE-08` |
+| 9 | Verify deterministic completion gates | `AE-10` |
+| 10 | Establish golden-path autonomous execution E2E | `AE-06` |
+| 11 | Verify durable execution checkpoints and redispatch | `AE-12` |
+| 12 | Implement portable Brain execution host | `AVR-01`, `AVR-02` |
+| 13 | Implement virtualized agent environments | `AVR-03`, `AVR-04` |
+| 14 | Integrate agent memory and knowledge retrieval | `MEM-02` |
+| 15 | Implement persistent hosting and resource metering | `HOST-06`, `COM-02` |
+| 16 | Enable paid execution and tenant upgrades | `COM-01` |
 
 ## Delivery phases
 
-Phase 0 remains open pending production metrics and green QA. Weeks are planning estimates. Use the exit gates to advance. Security, reliability and commercialization run throughout.
+Use the exit gates to advance. Weeks are estimates. Security, reliability and commercialization run throughout.
 
 | Phase | Weeks | Exit gate |
 |---|---|---|
-| 0 — Stabilize | 1–2 | Refresh benchmarks and autonomous completion rates, pass critical CI checks and record a green post-deploy Playwright run (`REL-03`). |
+| 0 — Stabilize | 1–2 | Refresh benchmarks and autonomous completion rates, and pass critical CI checks. The post-deploy Playwright run is green (`REL-03`). |
 | 1 — BuilderForce Runtime | 3–6 | Run one full-stack manifest across browser and IDE. Prove deployed ingress and isolation under `SEC-03` for `WC-02`, `WC-05` and `WC-06`. |
 | 2 — Autonomous execution | 5–10 | Take a reference ticket to a verified pull request across hosts without manual intervention. Test dispatch, budgets and recovery. |
 | 3 — Agent workforces | 9–14 | Recover collaborating agents after terminating their shared environment. Check installation recovery, human grant review, preview-only restarts and 3D and keyboard parity for [Growth Workforce](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md) (`AVR-16`, `AVR-17`). |
@@ -61,11 +65,11 @@ Phase 0 remains open pending production metrics and green QA. Weeks are planning
 
 ### Idea → Deploy milestones
 
-The dates below are original targets. R0 remains open. Reassess readiness against the [December 2 six-modality assessment](./DONE.md#idea--deploy-assessment-recorded-2026-12-02) after deployed verification. These targets measure customer journeys separately from program acceptance.
+Compare each release with the [six-modality assessment](./DONE.md#idea--deploy-assessment-recorded-2026-12-02). These targets measure customer journeys separately from program acceptance.
 
 | Milestone | Remaining work | Target |
 |---|---|---|
-| R0 · Dec 2026 | Verify signed preview and egress on a live sandbox for a published project (`SEC-03`, ticket 7056) and verify the browser CSP (`HOST-G034`). | WC 20/20 and cloud preview ≥70% |
+| R0 · Dec 2026 | Test signed preview and egress on a published project (`SEC-03`, ticket 7056) and verify the browser CSP (`HOST-G034`). | WC 20/20 and cloud preview ≥70% |
 | R1 · Jan 2027 | Verify a manifest app reaches production from both Web IDE and Canvas without manual workflow edits. | Deploy ≥70% |
 | R2 · Feb 2027 | Unify execution and parallel tool calls (`AE-G044`, `AE-G041`), extend Canvas tools and VSIX stages (`UP-G009`, `UP-G010`), finish chat and publish links (`UP-G004`, `UP-G020`) and verify Studio publishing, authenticated QA, WebGPU and isolated database outage recovery (`WC-G007`). | Each modality ≥60% and autonomous tickets ≥25% |
 | R3 · Mar 2027 | Persist gateway jobs beyond sessions, finish offline Read/Prove (`WC-G013`) and evaluate optional Vercel and Netlify targets. | Operate ≥60% and overall ≥75% |
@@ -100,7 +104,7 @@ Use [reviewed wording](./frontend/src/lib/content/product.ts). Beta claims must 
 
 | P | Promise | Status | Proof still missing | Entry |
 |---|---|---|---|---|
-| P0 | One canvas from idea to real | Beta | A green post-deploy Playwright run and a release check per marketed artifact | `REL-03` |
+| P0 | One canvas from idea to real | Beta | A release check per marketed artifact | `REL-03` (accepted) |
 | P0 | People control agent work | Beta | Deployed proof of the route and ledger controls | `AE-19` |
 | P0 | Complete agent auditability | Beta | Extend `mutationAudit` beyond governance and security to every mutation | `AE-20` |
 | P0 | Private, local AI work | Planned | A boundary manifest per action, shown before execution | `SEC-04` |
@@ -108,7 +112,7 @@ Use [reviewed wording](./frontend/src/lib/content/product.ts). Beta claims must 
 | P1 | Same work in VS Code | Beta | A web↔extension parity matrix; contract tests are partial | `UX-11` |
 | P1 | Connected delivery, no sprawl | Beta | Health and recovery in `connectorManifest.ts`; board sync has them | `AE-16` |
 | P1 | Costs connect to outcomes | Beta | Unattributed-spend coverage and reconciliation | `COM-03` |
-| P2 | Create "anything" | Beta | Verify limits, exports and ownership across creation types | `WC-17` covers six starter kits only |
+| P2 | Create "anything" | Beta | Limits, exports and owner in `creationObjectRegistry` | `WC-17` |
 | P2 | Model/provider freedom | Planned | Provider copy from the live catalog; "30+ providers" is hardcoded | `AI-02` |
 | P2 | Fair comparisons | Planned | Source review and renewal of dated vendor facts (release guard implemented) | `COM-10` |
 | P2 | Value for CEOs/revenue leaders | Beta | Measured production values and one customer proof | `COM-09` |
@@ -122,19 +126,17 @@ Everything else is in [work outside the programs](./docs/roadmap/DISPOSITIONS.md
 
 ## Consolidated Gap Register
 
-**455 outstanding gaps as of 2026-12-30.** Several gaps can contribute to one program entry. Estimates include tests and review for one engineer and exclude external waits. Shared work makes the estimates non-additive.
+**434 outstanding gaps as of 2026-12-29.** Several gaps can contribute to one program entry. Estimates include tests and review for one engineer and exclude external waits. Shared work makes the estimates non-additive.
 
 | Stage | Next milestone | Open | Blocked | Partial | Verify | Unconfirmed | Total |
 |---|---|---:|---:|---:|---:|---:|---:|
 | [💡 Idea](#-idea--read--prove) | Verify survey delivery and attribution | 0 | 0 | 0 | 1 | 0 | 1 |
-| [🔨 Make](#-make--build) | Unify execution and verify live preview | 23 | 24 | 21 | 23 | 4 | 95 |
+| [🔨 Make](#-make--build) | Unify execution and verify live preview | 20 | 25 | 21 | 22 | 4 | 92 |
 | [⚙️ Run](#️-run--operate-the-company) | SOC 2 Type I | 4 | 8 | 0 | 5 | 2 | 19 |
 | [📊 Measure](#-measure--grade-the-proof) | `experiment` cards measured | 4 | 2 | 1 | 0 | 1 | 8 |
-| [📣 Reach](#-reach--sell-be-found-grow) | First paying tenant and first customer proof | 4 | 19 | 2 | 7 | 1 | 33 |
-| [🧰 OTHER](#-other--enabling-work-outside-the-arc) | Restore green QA and confirm the Pipeline timing budget | 84 | 59 | 82 | 58 | 16 | 299 |
-| **Total** | | 119 | 112 | 106 | 94 | 24 | 455 |
-
-The table counts each gap ID once. **Open** includes TODO. **Partial** includes In progress and Rollout.
+| [📣 Reach](#-reach--sell-be-found-grow) | First paying tenant and first customer proof | 5 | 19 | 1 | 9 | 1 | 35 |
+| [🧰 OTHER](#-other--enabling-work-outside-the-arc) | $0 platform plan | 74 | 59 | 76 | 54 | 16 | 279 |
+| **Total** | | 107 | 113 | 99 | 91 | 24 | 434 |
 
 **Open** needs implementation. **Blocked** needs a dependency cleared first. **Partial** estimates the remaining work. **Verify** needs evidence. **Unconfirmed** needs investigation before scheduling. Split estimates of 16 days or more before assigning work.
 
@@ -280,7 +282,7 @@ The [December review](./DONE.md#roadmap-review-2026-12-24) covered 90 days of co
 - `AE-G041` **Blocked · 2–5d** **IDE agent calls tools one at a time** (chat #115: 63 turns, 82 calls). *Blocker: an A/B over real runs.* [make.md › PRD 45 §8](./docs/specs/make.md#8-success-measures-open-targets)
 - `AE-G042` **Open · 6–15d** Inspect the single checkout in `sandboxOpenSpec.ts` when extending the task repository set. *Earlier report* — **Multi-repo sandbox.** Per-task repo sets route and open PRs, but `sandboxOpenSpec.ts:28` clones one repo.
 - `AE-G043` **Open · 6–15d** The `AnalysisRunnerDO.ts` tick path still needs steering and tool-level reporting. *Earlier report* — **Architect runs:** `AnalysisRunnerDO` has no per-tool timeline or steering; no commit-webhook re-analysis.
-- `AE-G119` **Blocked · 2–5d** Upgrade WhatsApp to Baileys 7.3.1 after 2026-12-27 16:50 UTC. Verify the packaged CLI and its production licences. Before merging, test linking, message receipt and reconnect after restart with a real account. Check cleanup of old `identity-key-*`, `device-list-*` and `tctoken-*` files even when the earlier migration already moved `creds.json`.
+- `AE-G119` **Blocked · 2–5d** The isolated [Baileys 7.3.1 Windows kit](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52927010064) passed packaging, production licence and gateway startup checks. Before merging, test linking, message receipt and reconnect after restart with a real account. Check cleanup of old `identity-key-*`, `device-list-*` and `tctoken-*` files even when the earlier migration already moved `creds.json`.
 - `AE-G120` **Verify · 2–5d** In `web/auto-reply/deliver-reply.ts`, check that “timed out” triggers the intended retry. Prove that the second attempt reuses the message ID before enabling it, including when delivery succeeded but the acknowledgement was lost.
 - `AE-G118` **Open · 2–5d** **A run can batch several measured changes and prove none of them (found 2026-12-25).** Nothing in the agent pipeline makes a run measure one change before it starts the next. `evaluate_improvement` (`packages/agent-tools/src/evaluateImprovementTool.ts`) compares whatever numbers the model supplies and gates nothing. `performanceRepair` (`packages/agent-run/src/policy/finish/performance.ts`) is a static check at finish, holds once, and covers at most four files. Work evidence (`packages/agent-run/src/workPlan.ts`) accepts any non-empty text. Build it as data on the assigned work item, not as a new branch per host: an item may declare a measured objective; the host captures a baseline before the first edit, keeps the next item closed until this item has an after-measurement taken by the host on its own checkpoint, and settles the item only on that evidence. Missing evidence reads `unmeasured` and never counts as done. One shared rule in `agent-run` covers the VSIX, cloud, on-prem and web. Needs a regression test in which a two-item run that edits both before measuring is held. Start after the per-phase pipeline commits land, because it edits the same files.
 - `DEFER-G018` **Open · 2–5d** `benchDriver.ts` explicitly excludes spawning. Add a runner that advances child executions. *Earlier report* — **The pipeline bench cannot run `spawn-child` on the cloud surface (2026-12-16).** A cloud sub-agent is its own durable execution started on the `CLOUD_RUNNER` Durable Object; the bench ticks one execution in-process, so the cloud run never offers a spawn tool and `suite/spawn-child.json` lists only vscode and on-prem. Fixing it unblocks cloud child-lane timings in the baseline. *Blocker: a bench runner that ticks child executions through the real CLOUD_RUNNER tick path (not a copy of it).*
@@ -500,7 +502,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 
 ### CI and release `[platform]`
 
-- `REL-G031` **Open · ≤1d** The published agent CLI 2026.10.33 passed installation and startup checks on Windows and Linux. npm returned HTTP 404 for the [deprecation PUT request](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52057939558/job/160965621700). Versions 2026.10.27 and 2026.10.28 remain undeprecated. Have an authorized npm maintainer deprecate only those two exact versions of `@seanhogg/builderforce-agents` and verify both notices. Leave all other versions unchanged.
 - `REL-G032` **Partial · 6–15d** Check the notices in published packages against their packed contents. Include rrweb and postcss in the successor to `@seanhogg/builderforce-insights` 2026.11.31. Match the Teach helper notices to the downloaded binary's release. Keep the three functions derived from Christer Ericson's book in `three` 0.185.1 unresolved until their terms are established or replacements ship.
   - Review copied code without source maps or comments, bundler helpers, Next polyfills, Rust crates in native oxc bindings, docs framework assets and Swift and Android dependencies. Pin upstream notice texts and record which sources were inspected for each package version.
   - Check the installed contents of deployed container images. Include libvips notices before distributing either frontend Docker image with sharp.
@@ -513,7 +514,21 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 - `REL-G008` **Blocked · ≤1d** **A red commit still publishes to the CDN.** *Blocker: operator decision; release order is deliberate.*
 - `REL-G009` **Verify · ≤1d** **Flaky or heap-bound tests:** `CreationCanvas.test.tsx`, `agents/sandbox/registry.test.ts:207`, `useBrainConversation.test.tsx`, `harness/scenarios.test.ts`.
 - `REL-G010` **Open · 2–5d** **CI safety:** no ephemeral-DB migrate dry-run; `production` reviewer rule unset; no CodeQL workflow.
-- `REL-G034` **Open · 2–5d** **The December 30 QA workflow failed in Playwright after authentication succeeded.** Run [52760719009](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52760719009) had 20 failures and 48 passes. The failing files are `canvas-offline-acceptance`, `creation-canvas-release`, `creation-canvas`, `vsix-offline-acceptance` and `webcontainer-workforce` in `qa-e2e/tests`. Many canvas tests time out on elements that never become visible or editable, and two stop with "Build the VS Code extension first". The causes are not diagnosed. Fixing them makes a red run mean something again and gives `REL-03` its green run.
+- `REL-G037` **Verify · ≤1d** **Intermittent server errors on `/api/messages/threads`, `/api/consumption` and `/api/runtime/attention`.** A stuck shared cache load could explain them. That was fixed on 2026-12-30, but the link is not proven. Search the superadmin Logs for references `2b8d63570b40`, `fabebef5a1df` and `b117936d6559`. *Blocker: access to the production error log.*
+- `REL-G038` **Open · 2–5d** **Callers that share an LLM completion can wait without a limit.** `singleFlight.ts` and `proxySingleFlight.ts` in `api/src/application/llm` let followers wait on the first caller's request and share its response body. A retry is a paid call, so this needs its own design. Fixing it stops one stalled completion from holding up others.
+- `REL-G039` **Open · ≤1d** **Finish the long-input checks in text conversion.** The document editor's converter fails on thousands of nested `>` marks. The line patterns in `packages/documents/src/render/markdownBlocks.ts` have not been timed on long inputs.
+- `REL-G040` **Verify · ≤1d** **A selection toolbar can cover a tall card's header buttons in a short Board pane.** The QA suite uses the keyboard there. Check it on the live site now that the prompt width is fixed.
+- `REL-G041` **Open · 2–5d** **Three files are over the 400-line limit:** `WorkforceAgents.tsx` (785), `DocumentEditor.tsx` (516) and `lib/richText.ts` (414). Split them by responsibility.
+- `REL-G042` **Open · ≤1d** **A browser store that never answers leaves a new board loading for good.** `useBoardOpen.ts` and `ready()` in `lib/pendingWork.ts` wait on the board write with no limit, and later new boards queue behind it until a reload. Give the wait a limit and show that the device could not save.
+- `REL-G043` **Verify · 1–3d** **The editor's `/scan` is close to its 80 ms responsiveness budget.** `scanStepP99Ms` failed "Package VS Code extension" in releases 52860670810 (137.5 ms, then 38 ms on retry) and 52880549387 (81.4 ms, then 79.2 ms). Consecutive index saves now share one time slice (see DONE.md); check the next releases. If it still fails: receiving the worker's reply took about 74 ms in one profile (`clients/vscode/src/workers/boundedTransfer.ts`), seed extraction still runs in 40 ms slices, and `ExtractRefs.put` in `builderforce-memory` slows down with every file of identical content. The CI artifact keeps only the retry's profile; keep the failing one too.
+- `REL-G044` **Open · 2–5d** **VS Code and Chrome do not know the workspace role before they push.** For a role the server refuses, VS Code repeats the push on each local write and heartbeat, and Chrome keeps the task as a failed one. Carry the role with their session token, with no extra request, and send only what that role may push, as the web client does in `syncPushRole.ts`. VS Code must still pull.
+- `REL-G045` **Open · 1–3d** **A refused board edit disappears without a word when the server's version is read in.** The board says "Not fully saved" until then. On the next read the server's value replaces the edit (`ingestFromServer` in `boardReplica.ts`). Offer the person their refused version first, as board conflicts do.
+- `REL-G046` **Open · ≤1d** **Use `bareMimeType` everywhere.** About 14 API files and two frontend files strip MIME parameters inline (search for `split(';')[0]`). Move them to the helper in `packages/asset-limits`, keeping each caller's fallback and letter case.
+- `REL-G047` **Open · ≤1d** **A large video the server does not list by type is accepted on the device and refused at upload.** Examples are `.mov` files over 10 MB. Say so when the file is added, or add the type to the upload list in `tenantAssetStore.ts`.
+- `REL-G049` **Open · 1–3d** **A picture pasted from a board in another workspace is not copied.** The card keeps the first board's reference, so it shows no picture elsewhere, and the failure is only reported in the background. A board's destination holds the workspace and not the account, so the device cannot tell that both belong to the same person. Record the account on the destination (`studioDestination` in `pendingWork.ts`), then copy the file (`boardMediaAdopt.ts`), or say on the card that the picture stays in the other workspace.
+- `REL-G050` **Open · ≤1d** **Moving a board to a folder in the library is sent to the server only.** The device's copy keeps the old folder until the board is next read from the server (`useCreationLibraryActions.ts`), and the move fails offline. The board's header holds a folder name and the library sends a folder id. Give both one form, then save the move on the device first, like a rename.
+- `REL-G051` **Open · 1–3d** **A part inside the chat or the canvas that cannot be loaded takes the whole chat or canvas with it.** 28 `dynamic()` or `lazy()` parts have no nearer boundary: 12 in `creation-canvas/canvasLazyPanels.ts`, 4 elsewhere in `creation-canvas/`, 5 in the Brain and its markdown (`BrainConversation.tsx`, `DiagramFences.tsx`, `MermaidDiagram.tsx`, `DocumentMarkdown.tsx`), and 7 reached through canvas widgets and tools. Declare each with `optionalSurface` or `requiredSurface` (`components/recoverableSurface.tsx`), and extend its source check to them.
+- `REL-G052` **Open · ≤1d** **The light theme misses the required text contrast in places on the home, sign-in and register pages.** Audited live on 2026-12-31: accent text on a soft accent fill measures 3.84 to 4.46 where 4.5 is required (the demo cards, the "Builderforce" route label, the badges on sign-in and register), and one muted note on register measures 4.13. The cause is the light values of `--coral-bright` and `--text-muted` in `globals.css`, which are used across the app. Add a darker accent token for text, or darken the accent, then run the audit in `accessibility-wcag22.spec.ts` in both themes.
 - `REL-G035` **Open · ≤1d** **The Pipeline bench fails on 1 ms of timing noise.** `plan-only` on cloud has a 15 ms budget for `surface:host_model_setup` p50. It measured 16 ms in run [52714652136](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52714652136) and on the first attempt of [52757140747](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52757140747), which passed when rerun on the same commit. Give small millisecond budgets a tolerance above the runner's noise, or confirm an overrun with a second measurement before failing. Do not raise the budget itself.
 - `REL-G012` **Blocked · ≤1d** **builderforce-inference console builds only when nested.** *Blocker: operator decision on checkout layout.*
 - `REL-G013` **Blocked · ≤1d** **Open VSX keeps `builderforce.builderforce-ai` inactive, so VSCodium and Cursor users can't install it.** Since 629942b30 (2026-12-01) `ovsx publish` answers "already published, but currently isn't active and therefore not visible"; Release run 51725047462 (2026-12-25) got the same answer for 2026.11.326. The upload itself works and `OVSX_PAT` is valid. Releases no longer go red: the job now logs a warning, so a green Release does not mean the extension is listed. The Marketplace publish is unaffected, and BuilderForce Desktop bundles the extension. *Blocker: the operator must sign in at open-vsx.org with the account behind `OVSX_PAT` and (1) re-sign the Eclipse Publisher Agreement under Settings → Profile, (2) claim the `builderforce` namespace, then re-run the publish job. No code change can reactivate it.* (Absorbs COM-G041.)
@@ -1011,9 +1026,14 @@ The December 24 artifact work in `311c6774e` changed the training and serving pa
   - Keep `r3-web` separate. Run 51986781574 measured a minimum browser-to-native cosine of 0.999366 against a 0.9999 sharing threshold. Check parity and indexing throughput before sharing vectors across hosts.
   - Run 51986434660 ruled out keeping Bonsai `r2`. Verify side-by-side rebuilds for native `r4` and browser `r4-web`, including cold starts, interrupted updates and rollback. Keep the native addon’s indexes separate from the server’s where input limits differ. Check browser parity separately and verify a chat model without pooling metadata cannot masquerade as Bonsai.
 - `OWN-G053` **Blocked · ≤1d** Verify `cut_tokens` across the released server, native addon and browser for the same 1,024-token recipe including the end token. Earlier host tests truncated 4 of 6,624 chunks. Measure the extra memory per host before raising the limit. Older engines leave the count unknown.
-- `OWN-G055` **Verify · 2–5d** **[bfi] Mixture-of-experts models have not run at full size.** The expert layer, `qwen3moe`, `glm4moe` and `deepseek2` (which GLM 4.7 Flash also uses), files in several parts and the DeepSeek and GLM tokenizers are on main in `builderforce-inference`. CI compares a small Qwen3 MoE and the first three blocks of a GLM 4.5 Air with llama.cpp; the two `deepseek2` comparisons have no result yet. Done when those pass on pinned files and a full-size model answers correctly. Not released. DeepSeek V4 needs a separate attention design. Design: `docs/design/moe.md` in `builderforce-inference`.
-- `OWN-G056` **In progress · 2–5d** **[bfi] Running a model larger than memory is not measured.** The experts stay in the file and are read as they are used, into a cache with a byte budget (`BFI_EXPERT_MEMORY`); the code is on main and has only run on toy models. A prompt of 32,768 tokens takes up to about 5 GiB more than the plan counts on GLM 4.5 Air (calculated): count it for every family and run long prompts in passes. Done when a model larger than the machine’s memory answers correctly with its memory inside the budget, and the hit rate and tokens per second are measured. Depends on OWN-G055.
-- `OWN-G058` **Open · 2–5d** **[bfi] The VS Code extension cannot run mixture-of-experts models.** Its engine (`bfi-engine`, `bfi-node`) gets a model as a byte stream with no file path, so it cannot page experts, and `streamed.rs` lists no such family, so every one is refused. Pass the model’s path and an expert-memory setting to the load, open the file with the code `bfi` uses, and report the experts as `/api/ps` does. Then pass the path from `modelFiles.ts` and `pageEngines/bfiEngine.ts`, and make the picker’s fit check (`local-inference/src/fit.ts`) count paging. Depends on OWN-G055 and OWN-G056.
+- `OWN-G060` **Open · 2–5d** **[bfi] Models larger than memory have known limits.** Follows OWN-G055, OWN-G056 and OWN-G058.
+  - GLM 4.5 Air reads a prompt at about 6 tokens per second. Nearly all of that is computing, not the drive (6.7 s of 177 s spent waiting).
+  - [DeepSeek V2 Lite Chat ran at full size](docs/roadmap/07-LOCAL-AI-RUNTIME.md#full-size-mixture-of-experts-models) with resident and paged experts. CI compares the first three blocks of a DeepSeek V2 Lite and a GLM 4.7 Flash with llama.cpp. DeepSeek V4 needs its own attention design.
+  - `deepseek2` runs in the `bfi` command line only; `BfiEngine` (the editor) refuses it.
+  - Two editor windows that each load such a model do not share memory: the second gets the least amount or is refused.
+  - On macOS the free-memory figure is not exact, so `auto` keeps the older limit of half the memory. On Linux a systemd `MemoryMax` is not read.
+  - Files with Q2_K, Q5_1 or IQ weights are refused.
+- `OWN-G061` **Open · ≤1d** **The web model picker offers GGUF models that only a device can run.** Sending a message with one returns 422. List such a model as on-device only there, as the editor does.
 - `OWN-G057` **Open · 2–5d** **[bfi] Some models’ tool use still differs from llama.cpp.** Calls in DeepSeek V3.2’s DSML form and Qwen3-Coder’s `<function=…>` form are not read, so they arrive as text. `tojson` in a chat template writes compact, HTML-escaped JSON with sorted keys, so the tool list Qwen3 and DeepSeek V3.2 see differs from the one they were trained on; two tests pin that form. The effect on answers is not measured. `bfi serve` writes its own tool instructions instead of using the template’s (`handlers/mod.rs`). Only the first of several parallel calls reaches the client, and JSON inside a model’s thinking can be taken as a call. Fix: add the two forms to `tools/markup.rs`, write `tojson` as Python does with keys in the client’s order, render tools through the template on every route, read every call of a turn, and skip thinking text.
 - `OWN-G016` **Verify · 2–5d** Streaming checks exist in `modelStore/download.ts`, `tenantDownload.ts`, `artifactsApi.ts` and bfi’s `digest.rs`. Verify plain, multipart and corrupted downloads on each client.
 - `OWN-G038` **TODO · ≤1d** **[bfi] The engine keeps its GPU device open until the process ends.** Natively one device is shared by the process and CubeCL never unregisters it, so after an `auto` fallback, `unload` or `dispose` it stays open without a model. Its idle memory on a real GPU is unmeasured (CI has software GPUs only). Fix: measure it on a real GPU, then close the device after unload if the amount matters. Unblocks: a true figure for what an idle engine costs on the GPU.
