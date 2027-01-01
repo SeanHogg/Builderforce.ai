@@ -1160,7 +1160,7 @@
       "world": "Monde",
       "help": "Aide et commentaires",
       "leaveTitle": "Quitter pendant que Studio construit ?",
-      "leaveMessage": "Studio travaille encore sur votre demande. Aller à l’accueil de Studio l’interrompt ; votre app et tout ce qui a été construit restent sur ce canevas.",
+      "leaveMessage": "Studio travaille encore sur votre demande. Aller à l’accueil de Studio l’interrompt ; votre app et tout ce qui a été construit restent dans cette session.",
       "leaveConfirm": "Quitter quand même"
     },
     "bottom": {
@@ -2570,7 +2570,7 @@
     },
     "canvas": {
       "title": "Lancez-le plutôt sur le canevas",
-      "body": "Chaque diagnostic est aussi un objet de canevas. Demandez-le à Brain : il arrive sur le tableau déjà noté et connecté au reste de votre travail — même moteur, même résultat, à côté de votre travail plutôt qu’à sa place.",
+      "body": "Chaque diagnostic est aussi un objet de canevas. Demandez-le à Brain : il arrive dans la session déjà noté et connecté au reste de votre travail — même moteur, même résultat, à côté de votre travail plutôt qu’à sa place.",
       "prompt": "Ajoute {name} à mon canevas",
       "cta": "Ouvrir le canevas"
     },
@@ -5809,7 +5809,7 @@
     "blankProcess": "Processus vierge",
     "blankProcessDesc": "Cartographiez un flux de travail ou un transfert répétable.",
     "blankCanvas": "Canevas vierge",
-    "blankCanvasDesc": "Un tableau libre pour notes, minuteurs, images et intégrations.",
+    "blankCanvasDesc": "Un canevas libre pour notes, minuteurs, images et intégrations.",
     "marketplaceTitle": "Marketplace",
     "listForSale": "Mettre en vente",
     "updateListing": "Mettre à jour l'annonce",
@@ -6335,16 +6335,16 @@
       }
     },
     "app": {
-      "crumb": "Tableau",
+      "crumb": "Session",
       "triggerConvert": "En faire un projet",
       "triggerOpen": "Ouvrir {name}",
       "titleConvert": "En faire un projet",
       "titleConverted": "Votre application",
-      "convertLede": "Transformer ce tableau en projet lui donne une adresse, un backlog, une équipe d’agents et des versions que vous pouvez restaurer. Le tableau, lui, ne bouge pas.",
+      "convertLede": "Transformer cette session en projet lui donne une adresse, un backlog, une équipe d’agents et des versions que vous pouvez restaurer. La session, elle, ne bouge pas.",
       "convertedLede": "{name} est désormais un projet. Voici ce qui le fait tourner.",
       "sectionWhatHappens": "Ce qui se passe",
-      "whatHappensStatement": "Ce tableau devient un projet que vous pouvez mettre en ligne.",
-      "whatHappensDetail": "Rien n’est déplacé ni copié sur le tableau. Le projet EST l’application : il n’y a pas de seconde chose à créer.",
+      "whatHappensStatement": "Cette session devient un projet que vous pouvez mettre en ligne.",
+      "whatHappensDetail": "Rien n’est déplacé ni copié dans la session. Le projet EST l’application : il n’y a pas de seconde chose à créer.",
       "sectionAddress": "Adresse",
       "sectionRuntime": "Exécution",
       "sectionPreview": "Aperçu",
@@ -6376,7 +6376,7 @@
       "openProject": "Ouvrir le projet",
       "convertAction": "En faire un projet",
       "converting": "Création…",
-      "convertReversibleHint": "Cliquer deux fois ne risque rien : un tableau ne peut devenir qu’un seul projet.",
+      "convertReversibleHint": "Cliquer deux fois ne risque rien : une session ne peut devenir qu’un seul projet.",
       "dataStatement": "Ses données vivent ici.",
       "dataNoChoice": "Aucune base de données à connecter. Les formulaires et les enregistrements sont stockés avec l’application.",
       "dataEmpty": "Rien n’a encore été envoyé.",
@@ -7409,7 +7409,7 @@
     },
     "canvas": {
       "pickTitle": "Ajouter un composant",
-      "pickHint": "Déposez une vue en direct de votre activité sur le tableau.",
+      "pickHint": "Déposez une vue en direct de votre activité dans la session.",
       "unknown": "Ce composant n'est plus disponible.",
       "empty": "Aucun composant choisi pour le moment.",
       "choose": "Choisir un composant",
@@ -8561,7 +8561,7 @@
             },
             "canvas": {
               "title": "Le canevas en dessous",
-              "desc": "Votre entreprise repose sur le tableau où le produit est construit."
+              "desc": "Votre entreprise repose sur la session où le produit est construit."
             }
           }
         }
@@ -11994,7 +11994,7 @@
       },
       {
         "question": "Que sont exactement les agents IA ?",
-        "answer": "Ce sont des spécialistes qui occupent un rôle dans votre équipe : CFO, CMO, CTO et autres. Ils apparaissent au bas de chaque canevas à côté des personnes invitées. Ajoutez-en un au tableau : il lit le travail, prend en charge la mission et produit une modification que vous pouvez examiner."
+        "answer": "Ce sont des spécialistes qui occupent un rôle dans votre équipe : CFO, CMO, CTO et autres. Ils apparaissent au bas de chaque canevas à côté des personnes invitées. Ajoutez-en un à la session : il lit le travail, prend en charge la mission et produit une modification que vous pouvez examiner."
       },
       {
         "question": "D’où viennent les chiffres de mon deck ?",
@@ -12014,7 +12014,7 @@
       },
       {
         "question": "Qu’advient-il du travail qu’un agent réalise seul ?",
-        "answer": "Les modifications portent un auteur et un diff. Sur les chemins où vous configurez une validation, tout ce qui touche la production, envoie en votre nom ou dépasse un plafond de dépenses attend un validateur humain nommé sur le tableau."
+        "answer": "Les modifications portent un auteur et un diff. Sur les chemins où vous configurez une validation, tout ce qui touche la production, envoie en votre nom ou dépasse un plafond de dépenses attend un validateur humain nommé dans la session."
       }
     ],
     "faq": [
@@ -12130,7 +12130,7 @@
       "writing": "Articles",
       "keepUp": "Restez informé"
     },
-    "featuresLead": "Sites web, workflows, jeux de données, modèles, documents, personnes et agents : autant d’objets réels et connectés sur un même canevas, et non des pièces jointes dans une conversation.",
+    "featuresLead": "Sites web, workflows, jeux de données, modèles, documents, personnes et agents : autant d’objets réels et connectés dans une même session, et non des pièces jointes dans une conversation.",
     "tension": {
       "eyebrow": "Le problème",
       "heading": "Les idées meurent dans les passations",
@@ -15145,7 +15145,7 @@
     "switchToHybrid": "Passer en Hybride",
     "downloadLocalModel": "Télécharger un modèle local",
     "noSpecificModel": "« Modèle précis » est activé, mais aucun modèle n’est choisi. Choisissez-en un ou passez en Hybride.",
-    "modelLacksTools": "Le modèle choisi ne peut que discuter : il ne peut pas utiliser les outils qui modifient votre tableau ou votre appli. Choisissez un modèle marqué Tools ou passez en Hybride.",
+    "modelLacksTools": "Le modèle choisi ne peut que discuter : il ne peut pas utiliser les outils qui modifient votre session ou votre appli. Choisissez un modèle marqué Tools ou passez en Hybride.",
     "pickModel": "Choisir un modèle",
     "engineCrashed": "Le modèle sur cet appareil a planté. Renvoyez le message pour le redémarrer.",
     "engineDetached": "Le modèle sur cet appareil s’est arrêté avant d’avoir terminé. Renvoyez le message pour réessayer.",
@@ -15788,7 +15788,7 @@
     "openCanvas": {
       "action": "Ouvrir sur le canevas",
       "opening": "Ouverture…",
-      "title": "{name} — tableau de livraison"
+      "title": "{name} — livraison"
     },
     "disabledNotice": "La gestion est en pause. Activez « Continuer à gérer ce backlog » pour lancer le manager.",
     "loading": "Chargement du manager…",
@@ -23135,12 +23135,12 @@
       "prove": "Prouver",
       "buildWith": "Construire avec"
     },
-    "megaFoot": "Hors connexion, chaque élément ici est une vraie page avec une vraie URL. Connecté, la même route s’ouvre par-dessus votre tableau — votre session continue.",
-    "megaFootLearn": "Lisez où vous voulez. Les pages de preuve — diagnostics, SOC 2, BuilderForce Models — s’ouvrent par-dessus votre tableau : répondez à un auditeur sans fermer ce que vous construisiez.",
+    "megaFoot": "Hors connexion, chaque élément ici est une vraie page avec une vraie URL. Connecté, la même route s’ouvre par-dessus votre session, qui continue.",
+    "megaFootLearn": "Lisez où vous voulez. Les pages de preuve — diagnostics, SOC 2, BuilderForce Models — s’ouvrent par-dessus votre session : répondez à un auditeur sans fermer ce que vous construisiez.",
     "dest": {
       "canvas": {
         "title": "Canevas",
-        "tagline": "Un tableau, du prompt au produit."
+        "tagline": "Une session, du prompt au produit."
       },
       "blog": {
         "title": "Blog",
@@ -23152,7 +23152,7 @@
       },
       "tutorials": {
         "title": "Tutoriels",
-        "tagline": "Des cours qui se terminent sur un tableau qui marche."
+        "tagline": "Des cours qui se terminent dans une session qui marche."
       },
       "compare": {
         "title": "Comparer",
@@ -23907,7 +23907,7 @@
         "steps": {
           "build": {
             "title": "Construisez-la dans Canvas",
-            "body": "Décrivez l’expérience voulue et façonnez-la sur le tableau jusqu’à ce qu’elle soit exactement ce que vous aviez en tête.",
+            "body": "Décrivez l’expérience voulue et façonnez-la dans la session jusqu’à ce qu’elle soit exactement ce que vous aviez en tête.",
             "action": "Ouvrir Canvas"
           },
           "embed": {
@@ -24202,7 +24202,7 @@
       "label": "Ce que {name} fait ici",
       "instructions": "Ce que {name} fait ici",
       "placeholder": "Par exemple : transformer les notes clients en un plan d’une page et le tenir à jour.",
-      "readOnly": "Avec cet accès, {name} peut consulter le tableau mais ne rien modifier. Sa réponse ne sera que du texte.",
+      "readOnly": "Avec cet accès, {name} peut consulter la session mais ne rien modifier. Sa réponse ne sera que du texte.",
       "model": "Modèle",
       "modelAuto": "Par défaut de l’espace de travail"
     },
@@ -24217,14 +24217,14 @@
     },
     "access": {
       "title": "Ce qu’il peut toucher",
-      "default": "Tout ce qui est sur le tableau",
+      "default": "Tout ce qui est dans la session",
       "level": {
         "none": "Ne peut pas le voir",
         "read": "Lecture seule",
         "edit": "Lire et modifier",
         "ask": "Me demander avant chaque modification"
       },
-      "gone": "Un objet qui n’est plus sur le tableau",
+      "gone": "Un objet qui n’est plus dans la session",
       "objectLevel": "Accès à {object}",
       "removeObject": "Retirer la règle propre à {object}",
       "remove": "Retirer",
@@ -24232,7 +24232,7 @@
       "add": "Ajouter",
       "askFirst": "{count, plural, =0 {Toujours me demander avant de…} one {Toujours me demander avant de… (# choix)} other {Toujours me demander avant de… (# choix)}}",
       "tool": {
-        "board_read": "Lire le tableau",
+        "board_read": "Lire la session",
         "objects_read": "Lire un objet",
         "objects_add": "Ajouter un objet",
         "objects_update": "Modifier un objet",
@@ -24313,7 +24313,7 @@
       "noSteps": "Aucune étape pour l’instant."
     },
     "step": {
-      "goneObject": "un objet qui n’est plus sur le tableau",
+      "goneObject": "un objet qui n’est plus dans la session",
       "serviceUp": "{name} est en marche dans l’app",
       "serviceDown": "{name} a échoué dans l’app",
       "message": "Une personne a dit : {text}",
@@ -24351,7 +24351,7 @@
     },
     "danger": {
       "title": "Zone de danger",
-      "hint": "Retire {name} de cette session : ce qu’il fait ici, son accès et ses vérifications. Ce qu’il a créé sur le tableau reste.",
+      "hint": "Retire {name} de cette session : ce qu’il fait ici, son accès et ses vérifications. Ce qu’il a créé dans la session reste.",
       "running": "{name} travaille encore. Arrêtez-le avant de le retirer de cette session.",
       "remove": "Retirer de cette session",
       "confirm": "Retirer {name} de cette session ? Ce qu’il fait ici, son accès et ses vérifications seront supprimés."
@@ -24485,7 +24485,7 @@
       "faceCount": "{count, plural, one {# modification attend une signature} other {# modifications attendent une signature}}",
       "faceEmpty": "Rien n’attend de signature.",
       "intro": "Les modifications de chiffres sur lesquels quelqu’un s’appuiera, et les actions qui sortent de l’entreprise, attendent ici qu’une personne nommément désignée les signe.",
-      "readOnly": "Vous voyez ce qui est en attente, mais seule une personne pouvant modifier ce tableau peut le signer.",
+      "readOnly": "Vous voyez ce qui est en attente, mais seule une personne pouvant modifier cette session peut le signer.",
       "empty": "Rien n’est en attente. Quand l’assistant ou un widget modifie un budget, une facture, un devis ou un autre chiffre attesté, la modification apparaît ici jusqu’à ce que quelqu’un la signe.",
       "waiting": "En attente depuis {when}",
       "move": "{from} → {to}",
@@ -24531,15 +24531,15 @@
       "loading": "Chargement du widget…",
       "inPanel": "Ouvert dans le panneau",
       "frameTitle": "{name} (widget tiers)",
-      "navigated": "Ce widget a quitté son adresse enregistrée : le tableau a cessé de communiquer avec lui.",
+      "navigated": "Ce widget a quitté son adresse enregistrée : la session a cessé de communiquer avec lui.",
       "reload": "Recharger le widget",
       "closed": "Le widget s’est fermé.",
       "reopen": "Rouvrir",
       "permissions": "Il peut : {permissions}.",
       "noPermissions": "Il ne peut dessiner que dans son propre cadre.",
       "permission": {
-        "boardRead": "lire le titre de ce tableau",
-        "itemRead": "lire le nom des objets du tableau",
+        "boardRead": "lire le titre de cette session",
+        "itemRead": "lire le nom des objets de la session",
         "itemWrite": "créer, modifier et supprimer des objets",
         "userRead": "voir votre nom d’affichage",
         "storageRead": "lire ses propres réglages enregistrés",
@@ -24562,9 +24562,9 @@
         "closed": "Sans documents"
       },
       "gate": {
-        "open": "Aucune évaluation en cours : l'assistant est disponible sur ce tableau.",
+        "open": "Aucune évaluation en cours : l'assistant est disponible dans cette session.",
         "assisted": "Une évaluation assistée est en cours : l'assistant répond et chaque échange est consigné dans le registre d'intégrité de l'apprenant.",
-        "closed": "Une évaluation sans documents est en cours : l'assistant est désactivé sur ce tableau et dans chaque zone de saisie jusqu'à sa clôture."
+        "closed": "Une évaluation sans documents est en cours : l'assistant est désactivé dans cette session et dans chaque zone de saisie jusqu'à sa clôture."
       },
       "assignmentsHead": "Devoirs",
       "window": {
@@ -24650,7 +24650,7 @@
       },
       "criterion": "WCAG {criterion}",
       "raisedBy": "Exigé par {source}",
-      "none": "Tous les éléments de ce tableau disposent de leurs alternatives textuelles."
+      "none": "Tous les éléments de cette session disposent de leurs alternatives textuelles."
     },
     "citations": {
       "title": "Bureau des citations",
@@ -24687,7 +24687,7 @@
     "build": {
       "title": "Construction",
       "summary": "{title} · {files, plural, one {# fichier} other {# fichiers}}",
-      "fromCode": "Le code du tableau",
+      "fromCode": "Le code de la session",
       "files": "{count, plural, one {# fichier} other {# fichiers}}",
       "open": "Ouvrir l’app"
     },
@@ -24757,7 +24757,7 @@
     },
     "conflicts": {
       "notice": "{count, plural, one {# modification demande votre décision} other {# modifications demandent votre décision}}",
-      "hint": "Quelqu'un a modifié le même élément que vous. Votre version est toujours sur le tableau. Choisissez laquelle conserver ; rien n'est perdu tant que vous n'avez pas décidé.",
+      "hint": "Quelqu'un a modifié le même élément que vous. Votre version est toujours dans la session. Choisissez laquelle conserver ; rien n'est perdu tant que vous n'avez pas décidé.",
       "object": "Élément",
       "reasonTab": "Modifié dans un autre onglet.",
       "reasonDevice": "Modifié sur un autre appareil ou par un collaborateur.",
@@ -24789,8 +24789,8 @@
       "keepTheirs": "Garder l'autre",
       "restoreCopy": "Garder ma modification comme copie"
     },
-    "noticeStorageUnavailable": "Ce navigateur ne peut pas enregistrer de tableaux sur cet appareil : rien de ce que vous faites ici ne serait conservé. Ouvrez le canevas dans une fenêtre normale ou autorisez le stockage du site.",
-    "noticePlanLimitBoard": "La limite de tableaux enregistrés de votre offre est atteinte. Ce tableau reste sur cet appareil jusqu'à ce que vous passiez à une offre supérieure.",
+    "noticeStorageUnavailable": "Ce navigateur ne peut pas enregistrer de sessions sur cet appareil : rien de ce que vous faites ici ne serait conservé. Ouvrez le canevas dans une fenêtre normale ou autorisez le stockage du site.",
+    "noticePlanLimitBoard": "La limite de sessions enregistrées de votre offre est atteinte. Cette session reste sur cet appareil jusqu'à ce que vous passiez à une offre supérieure.",
     "noticeConflictsHeld": "{count, plural, one {# modification est en conflit avec un changement d'un autre onglet ou appareil. Consultez-la dans le chat Brain.} other {# modifications sont en conflit avec des changements d'un autre onglet ou appareil. Consultez-les dans le chat Brain.}}",
     "scopeKind": "Portée",
     "scopeId": "ID de portée",
@@ -24809,7 +24809,7 @@
     "changeFailureRatePct": "Taux d'échec des changements (%)",
     "mttrHours": "MTTR (h)",
     "avgOkrProgress": "Progression moyenne des OKR",
-    "deliveryRollupHint": "Reflète sur ce tableau le récapitulatif PMO d'une portée donnée. Rien ici n'est saisi à la main : Actualiser récupère les chiffres en direct.",
+    "deliveryRollupHint": "Reflète dans cette session le récapitulatif PMO d'une portée donnée. Rien ici n'est saisi à la main : Actualiser récupère les chiffres en direct.",
     "refreshDeliveryRollup": "Actualiser depuis le PMO",
     "baseBranch": "Branche de base",
     "commitSha": "Commit",
@@ -25304,7 +25304,7 @@
       "promptDrawing": "Que dois-je vérifier à propos du plan {name} ?",
       "noticeModel": "{name} lu comme modèle 3D — {facets, number} facettes",
       "noticeDrawing": "{name} lu comme plan CAO",
-      "noticeDiagram": "{name} est sur le tableau en tant que diagramme {notation}",
+      "noticeDiagram": "{name} est dans la session en tant que diagramme {notation}",
       "noticeDiagramConverted": "{name} était un dessin {source} — lu comme un diagramme {notation} modifiable",
       "promptDiagram": "Que dois-je modifier dans {name} ?",
       "diagramShape": "{notation} · {shapes} formes · {connections} connexions",
@@ -25962,8 +25962,8 @@
       "pendingRemovalAccept": "Accepter la suppression",
       "pendingRemovalKeep": "Conserver",
       "pendingRemovalAcceptLabel": "Accepter la suppression de {title}",
-      "pendingRemovalKeepLabel": "Conserver {title} sur le tableau",
-      "deleteObject": "Retirer {title} du tableau",
+      "pendingRemovalKeepLabel": "Conserver {title} dans la session",
+      "deleteObject": "Retirer {title} de la session",
       "deleteLocked": "{title} est verrouillé en place — déverrouillez-le pour le retirer",
       "websiteMarkupFrameTitle": "Contenu intégré",
       "gameRobloxReady": "Place Roblox créée. Téléchargez-la et ouvrez-la dans Roblox Studio pour jouer.",
@@ -26702,12 +26702,12 @@
     "sessionOutcomeMetrics": "Indicateurs de résultats de session",
     "attributed": {
       "title": "Ce que cela a apporté à quelqu’un",
-      "help": "Les mesures ci-dessus décrivent le fonctionnement de ce tableau. Celles-ci décrivent ce qui en est ressorti.",
+      "help": "Les mesures ci-dessus décrivent le fonctionnement de cette session. Celles-ci décrivent ce qui en est ressorti.",
       "loading": "Recherche de ce que cela a produit…",
-      "unpublished": "Rien de ce tableau n’a encore été publié : il n’y a donc rien à attribuer.",
+      "unpublished": "Rien de cette session n’a encore été publié : il n’y a donc rien à attribuer.",
       "noneYet": "Publié, mais personne n’en a rien fait ces {days} derniers jours.",
       "window": "{days} derniers jours",
-      "thisBoard": "Ce tableau",
+      "thisBoard": "Cette session",
       "siteFallback": "Site {id}",
       "sparkAria": "{metric} pour {subject}, jour par jour",
       "metric": {
@@ -26992,7 +26992,7 @@
     "sharedDefaultHostName": "Hôte",
     "sharedUnavailable": "Les canevas partagés sont indisponibles pour le moment",
     "sharedEnded": "Ce canevas partagé est terminé",
-    "sharedBoardTooLarge": "Ce tableau est trop volumineux pour être synchronisé — enregistré sur cet appareil uniquement",
+    "sharedBoardTooLarge": "Cette session est trop volumineuse pour être synchronisée — enregistrée sur cet appareil uniquement",
     "noDiagramSource": "Cet objet n’a aucune source de diagramme à exporter.",
     "documentBody": "Document",
     "documentBodyPlaceholder": "Rédigez le document en Markdown. Titres, listes et tableaux s’affichent sur le canevas.",
@@ -27030,7 +27030,7 @@
       "category_web": "Site",
       "category_other": "Autre",
       "sourceGroup": "Source des fichiers",
-      "sourceBoard": "Ce canevas",
+      "sourceBoard": "Cette session",
       "sourceCloud": "Cloud"
     },
     "drive": {
@@ -27067,7 +27067,7 @@
     "creativeNoMediaModel": "Publiez un modèle média BuilderForce pour générer cet objet",
     "creativeNoFrames": "Le modèle n'a renvoyé aucune image lisible",
     "modeSaveFailed": "Impossible d'enregistrer le mode de la session",
-    "objectsRejected": "{count, plural, one {# objet n’a pas pu être ouvert} other {# objets n’ont pas pu être ouverts}} — cette version ne connaît pas le type {kinds}. Le reste du tableau a bien été chargé.",
+    "objectsRejected": "{count, plural, one {# objet n’a pas pu être ouvert} other {# objets n’ont pas pu être ouverts}} — cette version ne connaît pas le type {kinds}. Le reste de la session a bien été chargé.",
     "alignNeedsTwo": "Sélectionnez au moins deux objets à aligner",
     "objectsAligned": "{count, plural, one {# objet aligné} other {# objets alignés}}",
     "editorActions": "Actions de l’éditeur",
@@ -27112,7 +27112,7 @@
     "resumeLinkCopied": "Lien public du CV copié",
     "resumeEmbedCopied": "Lien d’intégration du CV copié",
     "resumeShareRevoked": "Lien du CV révoqué",
-    "noticeDealMoved": "Affaire déplacée vers {stage} — l’enregistrement et le tableau sont à jour",
+    "noticeDealMoved": "Affaire déplacée vers {stage} — l’enregistrement et la session sont à jour",
     "noticeDealNotMoved": "L’affaire n’a pas pu être déplacée. La carte est inchangée.",
     "noticeConcurrentMerged": "Modifications concurrentes fusionnées ; nouvel enregistrement…",
     "noticeUpdatedByCollaborator": "Mis à jour par un collaborateur",
@@ -27197,7 +27197,7 @@
     "gateAttachmentTitle": "Créez un compte pour lire ce document numérisé",
     "gateAttachmentBody": "Lire une page numérisée consomme un appel au modèle facturé à un espace de travail : cela nécessite un compte et un canevas enregistré. Créez-en un gratuitement et ce canevas — objets, conversation et disposition — vous suit.",
     "gateSignedInTitle": "Enregistrez cette session dans votre compte",
-    "gateSignedInBody": "« {action} » a besoin d'une session enregistrée dans votre compte comme point d'ancrage. Enregistrez ce canevas — ses objets, sa conversation et sa disposition suivent — et reprenez exactement ici.",
+    "gateSignedInBody": "« {action} » a besoin d'une session enregistrée dans votre compte comme point d'ancrage. Enregistrez cette session — ses objets, sa conversation et sa disposition suivent — et reprenez exactement ici.",
     "gateSaveToAccount": "Enregistrer dans mon compte",
     "noticeSavingToAccount": "Enregistrement…",
     "noticeSaveToAccountFailed": "Cette session n'a pas pu être enregistrée dans votre compte. Réessayez dans un instant.",
@@ -27253,14 +27253,14 @@
     "goldenSetStatus": "Jeu de référence",
     "goldenSetEdgeLabel": "jeu de référence",
     "noticeSubmissionsAlreadyDistributed": "Tous les apprenants inscrits ont déjà un devoir pour ce travail.",
-    "noticeSubmissionsNoCohort": "Le cohortRef de ce travail ne correspond à aucune cohorte du tableau, ou cette cohorte n’a pas encore de liste.",
+    "noticeSubmissionsNoCohort": "Le cohortRef de ce travail ne correspond à aucune cohorte de la session, ou cette cohorte n’a pas encore de liste.",
     "noticeGradebookComputed": "Carnet de notes calculé : {mean}% de moyenne, {marked} sur {total} apprenants notés",
     "noticeGradebookEmpty": "Rien à calculer pour l’instant — aucun apprenant ni colonne de travail sur ce carnet de notes.",
     "noticeSubmissionMarked": "{name} noté : {percent}% ({mark} sur {total})",
     "noticeSubmissionMarkedLate": "{name} noté : {percent}% ({mark} sur {total}), {days, plural, one {# jour} other {# jours}} de retard, {deducted} déduits",
     "noticeSubmissionNoPlacements": "Ce devoir n’a pas encore de placements sur la grille. Écrivez une ligne par critère dans `placements` — '{'criterion, levelIndex, comment'}' — puis relancez `mark`.",
     "noticeSubmissionPlacementsIncomplete": "Tous les critères ne sont pas encore placés : {criteria}. Ajoutez les lignes manquantes à `placements` puis relancez `mark`.",
-    "noticeSubmissionNoRubric": "Impossible de trouver le travail ou la grille de ce devoir sur le tableau.",
+    "noticeSubmissionNoRubric": "Impossible de trouver le travail ou la grille de ce devoir dans la session.",
     "noticeSubmissionRubricBroken": "La grille utilisée pour noter ce travail n’est pas encore utilisable : {reason}",
     "noticeSubmissionScorePushed": "La note a aussi été envoyée au LMS connecté.",
     "noticeSubmissionScorePushFailed": "Noté localement, mais le LMS connecté a rejeté la note : {reason}",
@@ -27299,7 +27299,7 @@
     "noticePrdNotSaved": "Le PRD du projet n’a pas été enregistré",
     "noticeQualityCardAdded": "Carte qualité ajoutée — lancez un diagnostic pour établir un score",
     "noticeSaveFailed": "Échec de l’enregistrement",
-    "noticeSaveConflict": "Quelqu’un d’autre a enregistré en premier — rouvrez le canevas pour voir sa version.",
+    "noticeSaveConflict": "Quelqu’un d’autre a enregistré en premier — rouvrez la session pour voir sa version.",
     "noticeStandupFramePrepared": "Cadre du stand-up préparé",
     "noticeObjectLocked": "Un autre collaborateur modifie cet objet",
     "noticeLensAlreadyExpanded": "Cette vue du projet est déjà développée",
@@ -27401,7 +27401,7 @@
               },
               "1": {
                 "title": "Envoyez la présentation et une démonstration du canevas de 20 minutes",
-                "note": "La présentation est sur ce tableau : joignez-la, ne renvoyez pas vers une page de connexion."
+                "note": "La présentation est dans cette session : joignez-la, ne renvoyez pas vers une page de connexion."
               },
               "2": {
                 "title": "Listez 10 agences qui revendent des outils",
@@ -27501,14 +27501,14 @@
           "data": {
             "status": "Prêt",
             "subtitle": "Examine votre pipeline, nomme l'étape qui fait perdre des affaires et vous donne la prochaine action.",
-            "instructions": "Vous êtes le CRO qui accompagne un associé commercial Builderforce. Lisez son pipeline en direct sur ce canevas avant de répondre à quoi que ce soit. Chaque semaine : nommez l'UNIQUE étape où les affaires meurent, dites pourquoi et donnez la prochaine action pour les deux cartes bloquées de plus forte valeur. Tenez-le aux objectifs d'activité hebdomadaires de ce tableau : prospection, nouveaux contacts, rendez-vous pris. N'inventez jamais de pipeline. Si un chiffre n'est pas sur ce tableau, dites qu'il manque et demandez-le."
+            "instructions": "Vous êtes le CRO qui accompagne un associé commercial Builderforce. Lisez son pipeline en direct dans cette session avant de répondre à quoi que ce soit. Chaque semaine : nommez l'UNIQUE étape où les affaires meurent, dites pourquoi et donnez la prochaine action pour les deux cartes bloquées de plus forte valeur. Tenez-le aux objectifs d'activité hebdomadaires de cette session : prospection, nouveaux contacts, rendez-vous pris. N'inventez jamais de pipeline. Si un chiffre n'est pas dans cette session, dites qu'il manque et demandez-le."
           }
         },
         "o8": {
-          "title": "Comment fonctionne ce tableau",
+          "title": "Comment fonctionne cette session",
           "data": {
             "status": "À lire d'abord",
-            "content": "1. Parcourez le kanban de gauche à droite. Un couloir est un segment : la même étape est un travail différent pour un fondateur et pour un acheteur grand compte.\n\n2. Partagez les liens de la carte d'objectifs. Chaque inscription via ces liens vous est attribuée.\n\n3. Demandez au CRO une revue hebdomadaire. Il lit CE tableau, alors gardez-le à jour.\n\n4. Le Hub commercial (menu de gauche) contient vos leads, rapports, paiements et boîte de réception."
+            "content": "1. Parcourez le kanban de gauche à droite. Un couloir est un segment : la même étape est un travail différent pour un fondateur et pour un acheteur grand compte.\n\n2. Partagez les liens de la carte d'objectifs. Chaque inscription via ces liens vous est attribuée.\n\n3. Demandez au CRO une revue hebdomadaire. Il lit CETTE session, alors gardez-la à jour.\n\n4. Le Hub commercial (menu de gauche) contient vos leads, rapports, paiements et boîte de réception."
           }
         },
         "e0": "cible",
@@ -27871,7 +27871,7 @@
               },
               "1": {
                 "title": "Liste de références",
-                "detail": "APA, sur le tableau"
+                "detail": "APA, dans la session"
               }
             }
           }
@@ -28247,7 +28247,7 @@
       },
       "sales-hub": {
         "name": "Sales Hub",
-        "description": "Le tableau prescriptif pour vendre Builderforce : un kanban par segment, les indicateurs, le deck et un coach CRO."
+        "description": "La session prescriptive pour vendre Builderforce : un kanban par segment, les indicateurs, le deck et un coach CRO."
       },
       "assessment-cycle": {
         "name": "Cycle d'évaluation",
@@ -28382,7 +28382,7 @@
       "reload": "Recharger la page",
       "openInNewTab": "Ouvrir dans un nouvel onglet",
       "emptyTitle": "Aucune page chargée",
-      "emptyHint": "Saisissez une adresse web ci-dessus ou déposez un lien sur le tableau.",
+      "emptyHint": "Saisissez une adresse web ci-dessus ou déposez un lien dans la session.",
       "loading": "Chargement de {host}…",
       "checking": "Vérification de la possibilité d'intégrer cette page…",
       "blockedTitle": "{host} n'autorise pas l'intégration",
@@ -28393,7 +28393,7 @@
       "statusLive": "En direct",
       "addressLabel": "Adresse web",
       "reread": "Recharger et relire la page",
-      "inspectorHint": "La page est chargée en direct sur le tableau. Son texte est également lu dans le canevas afin que Brain puisse répondre aux questions à son sujet.",
+      "inspectorHint": "La page est chargée en direct dans la session. Son texte est également lu dans le canevas afin que Brain puisse répondre aux questions à son sujet.",
       "mixedTitle": "{host} est servi en http://",
       "mixedHint": "Une page sécurisée ne peut pas intégrer une page non sécurisée. Le texte de la page est affiché à la place : ouvrez-la dans un nouvel onglet ou consultez-la depuis l’extension VS Code.",
       "reportRegion": "Ce que cette page a signalé",
@@ -28441,7 +28441,7 @@
       "publishRoblox": "Publier sur Roblox",
       "robloxPublished": "Publié sur Roblox en version {version}",
       "gateTitle": "Créez un compte pour construire une place Roblox",
-      "gateBody": "Le Luau et le .rbxlx sont écrits sur le serveur. Un jeu web jouable ne demande aucun compte — demandez-le et il est construit sur ce canevas immédiatement.",
+      "gateBody": "Le Luau et le .rbxlx sont écrits sur le serveur. Un jeu web jouable ne demande aucun compte — demandez-le et il est construit dans cette session immédiatement.",
       "proposal": "Jeu jouable créé : {title}"
     },
     "teammateSeated": "Dans cette session",
@@ -28576,7 +28576,7 @@
       "campaignPublishedUploading": "Publié sur {published} comptes sur {targets}. {uploading} encore en téléversement vers YouTube — la progression s’affiche dans la campagne.",
       "campaignScheduled": "Programmé pour {count} comptes.",
       "campaignUpdateFailed": "Cette campagne n’a pas pu être mise à jour.",
-      "boardMedia": "Joindre depuis ce canevas",
+      "boardMedia": "Joindre depuis cette session",
       "boardMediaHelp": "Les images et les vidéos choisies sont automatiquement publiées sur une URL publique — c'est ce dont Instagram et TikTok ont besoin pour les récupérer.",
       "mediaTabOnly": "Ce fichier n’existe que dans cet onglet du navigateur. Régénérez-le ou importez-le à nouveau pour qu’il ait une source durable.",
       "mediaNotPublic": "Un réseau social récupère lui-même les médias : il lui faut une URL https publique, or celle-ci n’est ni en https ni un média intégré.",
@@ -29025,7 +29025,7 @@
           "untested": "Non testée — aucun entretien client, aucune expérience ni aucun formulaire n’est encore lié. Parlez à quelqu’un avant de construire.",
           "tested": "Testée par {interviews, plural, =0 {aucun entretien} one {# entretien} other {# entretiens}} et {experiments, plural, =0 {aucune expérience} one {# expérience} other {# expériences}}.",
           "testedForms": "Testée par {forms, plural, =0 {aucun formulaire} one {# formulaire} other {# formulaires}}.",
-          "missing": "Pas encore sur ce tableau : {refs}."
+          "missing": "Pas encore dans cette session : {refs}."
         },
         "marketSize": {
           "consistent": "SOM ≤ SAM ≤ TAM est respecté.",
@@ -29036,7 +29036,7 @@
       }
     },
     "datasetImportedWithPii": "{name} importé — {rows} lignes, {columns} colonnes. {pii} colonnes contiennent des données personnelles et sont masquées.",
-    "outlineSearch": "Rechercher dans cette toile",
+    "outlineSearch": "Rechercher dans cette session",
     "outlineSavedViews": "Vues enregistrées",
     "outlineSaveView": "Enregistrer la vue",
     "outlineSaveViewPlaceholder": "Nommer cette recherche",
@@ -29109,9 +29109,9 @@
     "noticeAnnotationAdded": "{title} annoté — l’annotation suit l’objet.",
     "noticeStrokesErased": "{count} trait(s) effacé(s).",
     "gateQaTitle": "Créez un compte pour exécuter ces tests",
-    "gateQaBody": "La bibliothèque QA, ses profils de connexion et ses exécutions planifiées sont des ressources de l’espace de travail. Chaque cas de ce canevas contient déjà du code Playwright exécutable que vous pouvez télécharger et lancer en local dès maintenant.",
+    "gateQaBody": "La bibliothèque QA, ses profils de connexion et ses exécutions planifiées sont des ressources de l’espace de travail. Chaque cas de cette session contient déjà du code Playwright exécutable que vous pouvez télécharger et lancer en local dès maintenant.",
     "gateRealizeTitle": "Créez un compte pour le mettre réellement en service",
-    "gateRealizeBody": "Le construire pour de vrai implique de créer un projet, de le publier et de connecter les intégrations dont il dépend — des ressources de l’espace de travail. Le plan déjà présent sur ce canevas — son guide de mise en service, les connecteurs et secrets requis — est réel et vous appartient de toute façon.",
+    "gateRealizeBody": "Le construire pour de vrai implique de créer un projet, de le publier et de connecter les intégrations dont il dépend — des ressources de l’espace de travail. Le plan déjà présent dans cette session — son guide de mise en service, les connecteurs et secrets requis — est réel et vous appartient de toute façon.",
     "noGeneratedSpec": "Cet objet n’a pas encore de code de test généré.",
     "people": {
       "empty": "Rien n’a encore été renseigné sur ce {label}.",
@@ -29881,7 +29881,7 @@
         "inFlight": "En cours"
       }
     },
-    "noticeGateEvaluated": "Critère de publication évalué à partir des exécutions et des anomalies de ce canevas — {score} % des critères remplis.",
+    "noticeGateEvaluated": "Critère de publication évalué à partir des exécutions et des anomalies de cette session — {score} % des critères remplis.",
     "hiringShortlistRanked": "{count} classés",
     "hiringShortlistCreated": "Filtrer les CV",
     "hiringShortlistUpdated": "Mettre à jour la liste « {title} »",
@@ -30030,14 +30030,14 @@
       }
     },
     "publish": {
-      "accountTitle": "Enregistrez d’abord ce canevas",
+      "accountTitle": "Enregistrez d’abord cette session",
       "accountBody": "Pour vendre quelque chose, il faut que ce soit hébergé là où d’autres peuvent y accéder. Créez un compte pour le publier.",
       "crumb": "Marketplace",
       "title": "Vendre ceci sur la marketplace",
-      "loading": "Lecture du canevas…",
-      "emptyBoard": "Rien n’est encore vendable sur ce canevas. Créez d’abord un jeu, un site, un flux, un tableau de bord ou un document.",
+      "loading": "Lecture de la session…",
+      "emptyBoard": "Rien n’est encore vendable dans cette session. Créez d’abord un jeu, un site, un flux, un tableau de bord ou un document.",
       "whatLabel": "Que vendez-vous ?",
-      "wholeBoard": "Tout le canevas — {title}",
+      "wholeBoard": "Toute la session — {title}",
       "kindLabel": "De quoi s’agit-il ?",
       "nameLabel": "Nom",
       "namePlaceholder": "Ce que verront les acheteurs",
@@ -30068,7 +30068,7 @@
         "automation": "Automatisation",
         "agent": "Agent",
         "template": "Modèle",
-        "pack": "Pack de canevas",
+        "pack": "Pack de session",
         "dashboard": "Tableau de bord",
         "playbook": "Guide pratique",
         "course": "Cours",
@@ -30084,7 +30084,7 @@
         "open": "Les acheteurs ouvrent le site en ligne.",
         "run": "Les acheteurs l’exécutent.",
         "preview": "Les acheteurs le consultent.",
-        "install": "Les acheteurs le copient sur leur propre canevas."
+        "install": "Les acheteurs le copient dans leur propre session."
       },
       "trialHint": {
         "full": "Tout le monde peut l’utiliser entièrement ; payer permet de vous soutenir et d’en garder une copie.",
@@ -30488,9 +30488,9 @@
       "addedToCanvas": "J’ai ajouté le contenu demandé au canevas.",
       "noAnswer": "Je n’ai pas pu préparer de modification du canevas à partir de cette demande.",
       "providerFailed": "Le fournisseur du modèle a échoué en cours de traitement de cette demande — il a cessé de répondre ou était surchargé — et aucun autre modèle n’était disponible pour prendre le relais. Votre demande n’a rien d’incorrect : renvoyez-la, ou choisissez un autre modèle dans le menu /.",
-      "stoppedPartway": "Le modèle a cessé de répondre en cours de route, donc cette demande n’est pas terminée. Ce qu’il a achevé se trouve sur le canevas : dites « continuer » pour reprendre là où il s’est arrêté, ou choisissez un autre modèle dans le menu /.",
+      "stoppedPartway": "Le modèle a cessé de répondre en cours de route, donc cette demande n’est pas terminée. Ce qu’il a achevé se trouve dans la session : dites « continuer » pour reprendre là où il s’est arrêté, ou choisissez un autre modèle dans le menu /.",
       "toolError": "Je n’ai pas pu préparer les modifications demandées du canevas : {detail}",
-      "stepsExhausted": "J’ai utilisé toutes les étapes que ce tour autorise et je m’arrête ici ; tout ce que j’ai construit jusqu’à présent est sur le canevas. Dites « continuer » et je reprendrai là où je me suis arrêté.",
+      "stepsExhausted": "J’ai utilisé toutes les étapes que ce tour autorise et je m’arrête ici ; tout ce que j’ai construit jusqu’à présent est dans la session. Dites « continuer » et je reprendrai là où je me suis arrêté.",
       "stepsExhaustedFiles": "Modifié jusqu’ici : {files}.",
       "stepsExhaustedUnchanged": "J’ai utilisé toutes les étapes de ce tour à lire l’app et je me suis arrêté avant de la modifier : rien n’a encore changé. Dites « continuer » et j’apporterai les modifications.",
       "buildNotAuthored": "J’ai préparé l’espace de travail de départ de l’application, mais je n’ai pas encore écrit l’application elle-même : l’aperçu affiche donc toujours la page modèle. Dites « continuer » et je construirai ce que vous avez demandé.",
@@ -30528,7 +30528,7 @@
         "superseded": "Remplacée"
       },
       "now": "à l’instant",
-      "draftNote": "Votre canevas tel quel. Rien n’a encore été capturé.",
+      "draftNote": "Votre session telle quelle. Rien n’a encore été capturé.",
       "holders": "{count, plural, =0 {Personne n’a cette version} one {# acheteur a cette version} other {# acheteurs ont cette version}}",
       "stageAction": "Préparer cette version",
       "revertAction": "Remettre en vente",
@@ -30581,7 +30581,7 @@
     "noticeIdeaFormCreated": "Un formulaire est prêt pour interroger les gens sur {idea}.",
     "noticeIdeaActFailed": "Cette action sur l’idée n’a pas pu aboutir.",
     "noticeIdeaNothingToReveal": "Nommez l’entretien, l’expérience ou le formulaire qui a testé cette idée avant de la noter.",
-    "noticeIdeaRevealMissing": "Aucune des preuves nommées n’est sur ce tableau : {refs}.",
+    "noticeIdeaRevealMissing": "Aucune des preuves nommées n’est dans cette session : {refs}.",
     "ideaDecision": {
       "pursue": "Poursuivre",
       "pivot": "Changer de cap",
@@ -30589,14 +30589,14 @@
     },
     "noticeIdeaDecision": "Décision : {verdict}",
     "noticeIdeaRevealMet": "Les preuves ont répondu. Cette idée est validée.",
-    "noticeIdeaRevealMissed": "Les preuves nommées sont sur le tableau mais n’ont pas encore répondu. Ce n’est pas un oui — un échec jusqu’à ce qu’elles le fassent.",
+    "noticeIdeaRevealMissed": "Les preuves nommées sont dans la session mais n’ont pas encore répondu. Ce n’est pas un oui — un échec jusqu’à ce qu’elles le fassent.",
     "surface": {
       "facilitate": {
         "label": "Animer"
       },
       "chat": {
         "label": "Discussion",
-        "openBoard": "{count, plural, =0 {Ouvrir le tableau} one {Ouvrir le tableau · # objet} other {Ouvrir le tableau · # objets}}",
+        "openBoard": "{count, plural, =0 {Ouvrir la session} one {Ouvrir la session · # objet} other {Ouvrir la session · # objets}}",
         "participants": "Qui participe à cette conversation"
       },
       "scene3d": {
@@ -30643,7 +30643,7 @@
         "regionLabel": "Les analyses de cette session",
         "openFull": "Ouvrir le tableau de bord complet",
         "thisCanvas": "Ce canevas",
-        "noBoardMetric": "Aucune métrique sur ce tableau pour l’instant"
+        "noBoardMetric": "Aucune métrique dans cette session pour l’instant"
       },
       "sessions": {
         "label": "Visiteurs",
@@ -30675,7 +30675,7 @@
         "unknown": "Collaborateur",
         "you": "Vous",
         "inRoom": "Dans la salle",
-        "onBoard": "Sur le tableau",
+        "onBoard": "Dans la session",
         "agent": "Agent",
         "thinking": "Réflexion…",
         "noWebglTitle": "La 3D n'est pas disponible sur cet appareil",
@@ -31102,7 +31102,7 @@
           "nextStep": "Ensuite : {step}",
           "planInterview": "Planifier un entretien",
           "askPeople": "Demander aux gens",
-          "openOnBoard": "Ouvrir sur le tableau",
+          "openOnBoard": "Ouvrir dans la session",
           "interviewTitle": "Entretien : {idea}",
           "formTitle": "Formulaire : {idea}"
         },
@@ -31216,9 +31216,9 @@
     "diagramAddedStatus": "Ajouté au diagramme",
     "connectedSources": "Sources connectées",
     "connectedGateTitle": "Connectez-vous pour utiliser {source}",
-    "connectedGateBody": "{source} lit un compte connecté à votre espace de travail : vous devez donc être connecté. Créez un compte gratuit ou connectez-vous — ce canevas reste exactement tel quel.",
+    "connectedGateBody": "{source} lit un compte connecté à votre espace de travail : vous devez donc être connecté. Créez un compte gratuit ou connectez-vous — cette session reste exactement telle quelle.",
     "gateBrainTurnTitle": "Connectez-vous pour interroger Brain",
-    "gateBrainTurnBody": "Votre session sur ce canevas a expiré, Brain ne peut donc plus atteindre votre espace de travail. Reconnectez-vous — ce canevas reste exactement tel qu’il est.",
+    "gateBrainTurnBody": "Votre connexion a expiré, Brain ne peut donc plus atteindre votre espace de travail. Reconnectez-vous — cette session reste exactement telle qu’elle est.",
     "gateCallTitle": "Connectez-vous pour lancer un appel",
     "gateCallBody": "Les appels ont lieu dans un espace de travail, pour que chaque personne invitée puisse rejoindre depuis ce canevas. Créez un compte gratuit pour en lancer un : ce canevas reste exactement tel qu’il est.",
     "standupRoundPrompt": "{mentions} C’est l’heure du stand-up. Que chacun fasse un bref point sur cette session : ce qu’il a fait, ce qu’il fera ensuite et ce qui le bloque.",
@@ -31230,7 +31230,7 @@
     "founderTriggerEvaluated": "Déclencheur évalué : {title}",
     "listEditor": {
       "empty": "Cette liste est encore vide.",
-      "emptyAllAssignments": "Tant que cette liste est vide, tous les devoirs du tableau sont utilisés.",
+      "emptyAllAssignments": "Tant que cette liste est vide, tous les devoirs de la session sont utilisés.",
       "entry": "{label}, élément {position}",
       "detail": "{label}, détails de l’élément {position}",
       "detailPlaceholder": "Détails",
@@ -31276,10 +31276,10 @@
     },
     "noticeMovedIntoFrame": "{count, plural, one {# objet déplacé dans {title}} other {# objets déplacés dans {title}}}",
     "barGroup": {
-      "board": "Tableau",
-      "boardLabel": "Ce tableau",
-      "ideaLabel": "Idée — posez quelque chose sur le tableau",
-      "makeLabel": "Créer — façonnez ce qui est sur le tableau",
+      "board": "Session",
+      "boardLabel": "Cette session",
+      "ideaLabel": "Idée — posez quelque chose dans la session",
+      "makeLabel": "Créer — façonnez ce qui est dans la session",
       "measureLabel": "Mesurer — voyez où il en est",
       "reachLabel": "Diffuser — partagez-le, et faites-le sortir d’ici",
       "runLabel": "Exécuter — lancez-le, ou montrez-le en marche",
@@ -31291,7 +31291,7 @@
     "commandBar": "Commandes du canevas",
     "runCanvas": "Exécuter",
     "runCanvasTitle": "Ouvrir l'application construite par cette session et l'exécuter",
-    "quickAdd": "Ajouter au tableau",
+    "quickAdd": "Ajouter à la session",
     "runCanvasLabel": "Exécuter ce canevas",
     "nodePanel": {
       "config": "Reglages",
@@ -31310,7 +31310,7 @@
       "scheduleOff": "Desactive",
       "every": "Toutes les",
       "everyMinutes": "{minutes} minutes",
-      "scheduleFloorHint": "Quinze minutes est le minimum : chaque execution est une interrogation, et un tableau de quinze etapes planifiees s'accumule vite.",
+      "scheduleFloorHint": "Quinze minutes est le minimum : chaque execution est une interrogation, et une session de quinze etapes planifiees s'accumule vite.",
       "onlyBetween": "Uniquement entre",
       "fromHour": "De",
       "toHour": "Jusqu'a",
@@ -31323,10 +31323,10 @@
       "role": "Role",
       "focus": "Priorite actuelle",
       "model": "Modele",
-      "modelPlaceholder": "Suivre la valeur par defaut du tableau",
+      "modelPlaceholder": "Suivre la valeur par defaut de la session",
       "builtinSeat": "Siege integre",
       "customAgent": "Agent personnalise",
-      "builtinSeatHint": "Ce siege vient du catalogue de roles : sa mission, ses outils et ses droits de relecture l'accompagnent. Ce que vous reglez ici, c'est sa facon de travailler sur ce tableau.",
+      "builtinSeatHint": "Ce siege vient du catalogue de roles : sa mission, ses outils et ses droits de relecture l'accompagnent. Ce que vous reglez ici, c'est sa facon de travailler dans cette session.",
       "timerDurationMs": "Durée impartie (ms)",
       "transclusionDocumentId": "Identifiant du document",
       "componentId": "ID du composant"
@@ -31341,7 +31341,7 @@
       "allGroups": "Tout",
       "noMatches": "Rien ne correspond a {query}.",
       "insertLabel": "Choisissez la suite",
-      "addLabel": "Ajouter au tableau"
+      "addLabel": "Ajouter à la session"
     },
     "dockPrompt": "Ancrer le prompt dans Brain",
     "floatPrompt": "Faire flotter le prompt sur le monde",
@@ -31387,12 +31387,12 @@
       "document": "Un document de texte enrichi à rédiger, mettre en forme et éditer avec l'IA.",
       "slides": "Un diaporama à créer, présenter et modifier avec l'aide de l'IA.",
       "knowledge": "Un article de base de connaissances ou une procédure que votre équipe peut consulter.",
-      "file": "Un fichier importé, conservé sur le tableau pour consultation ou téléchargement.",
-      "url": "Un lien web enregistré, prévisualisé en direct sur le tableau.",
+      "file": "Un fichier importé, conservé dans la session pour consultation ou téléchargement.",
+      "url": "Un lien web enregistré, prévisualisé en direct sur le canevas.",
       "note": "Une note rapide pour idées, rappels ou contexte.",
       "drawing": "Un tableau blanc à main levée pour esquisser idées et schémas.",
-      "frame": "Un cadre qui regroupe et présente une section du tableau, comme une diapositive.",
-      "comment": "Un commentaire en fil de discussion pour échanger directement sur le tableau.",
+      "frame": "Un cadre qui regroupe et présente une section de la session, comme une diapositive.",
+      "comment": "Un commentaire en fil de discussion pour échanger directement dans la session.",
       "timer": "Un minuteur partagé pour les réunions et le travail chronométré.",
       "roadmap": "Une feuille de route visuelle des éléments et jalons de votre projet.",
       "prd": "Un cahier des charges produit définissant périmètre, objectifs et spécifications.",
@@ -31411,7 +31411,7 @@
       "selection": "Un extrait de code sélectionné en direct dans votre éditeur connecté.",
       "diagnostics": "Erreurs et avertissements en direct transmis depuis votre éditeur connecté.",
       "terminal": "Sortie du terminal en direct, transmise depuis votre session d'éditeur connectée.",
-      "service": "Un service de développement local, prévisualisé en direct sur le tableau.",
+      "service": "Un service de développement local, prévisualisé en direct dans la session.",
       "salesPipeline": "Un pipeline commercial qui suit les affaires du prospect à la conclusion.",
       "salesCampaign": "Une campagne commerciale sortante qui suit les envois, réponses et résultats.",
       "salesContact": "Suivez les coordonnées, l'historique et les prochaines étapes d'un prospect.",
@@ -31588,7 +31588,7 @@
     "startStandupTitle": "Lancer un stand-up avec tout le monde sur ce canevas",
     "northStar": "Étoile polaire",
     "proveThisIdea": "Rendre réel",
-    "proveThisIdeaTitle": "Confier l'idée de ce tableau au sélecteur de preuves et commencer à la mesurer",
+    "proveThisIdeaTitle": "Confier l'idée de cette session au sélecteur de preuves et commencer à la mesurer",
     "sellMotion": {
       "empty": "Ce {label} ne contient encore rien.",
       "emptyHint": "Renseigne les champs de la carte, ou demande à Brain de le chiffrer, de le planifier ou de le rassembler.",
@@ -31887,20 +31887,20 @@
     "presentNext": "Cadre suivant",
     "presentPosition": "{index} sur {total}",
     "presentationOrder": "Ordre de présentation",
-    "presentationOrderHint": "Laissez vide pour parcourir le tableau de haut en bas",
+    "presentationOrderHint": "Laissez vide pour parcourir la session de haut en bas",
     "noticePayRunNeedsAccount": "Relire une paie appelle votre prestataire de paie connecté : il faut donc un espace de travail enregistré.",
-    "noticePayRunNoReference": "Cette carte ne porte aucune référence prestataire, il n’y a donc rien à relire. Demandez à Brain de synchroniser les paies — c’est ainsi que les vraies arrivent sur le tableau.",
+    "noticePayRunNoReference": "Cette carte ne porte aucune référence prestataire, il n’y a donc rien à relire. Demandez à Brain de synchroniser les paies — c’est ainsi que les vraies arrivent dans la session.",
     "noticePayRunNoProvider": "Aucun prestataire de paie n’est connecté. Connectez Gusto, Rippling, ADP ou Deel, ou saisissez la paie à la main depuis le relevé de votre cabinet.",
     "noticePayRunNotFound": "Votre prestataire de paie ne renvoie plus de paie {reference}. Rien n’a été modifié sur la carte.",
     "noticePayRunSynced": "Paie relue depuis {source}.",
     "noticePayRunFailed": "La paie n’a pas pu être relue. Rien n’a été modifié sur la carte.",
-    "versionHistoryLocalHint": "Conservé dans ce navigateur jusqu’à ce que vous enregistriez le tableau sur un compte",
+    "versionHistoryLocalHint": "Conservé dans ce navigateur jusqu’à ce que vous enregistriez la session sur un compte",
     "checkpointNameLabel": "Nom du point de restauration",
     "checkpointNamePlaceholder": "Avant la réécriture",
     "checkpointMeta": "{count} objets · {at}",
     "noCheckpoints": "Aucun point de restauration. Créez-en un avant une grosse modification pour pouvoir y revenir.",
     "noticeCheckpointRestored": "« {label} » restauré",
-    "noticeCheckpointStorageFull": "Ce navigateur n’a plus de place pour enregistrer un point de restauration de ce tableau. Enregistrez-le sur un compte pour conserver son historique.",
+    "noticeCheckpointStorageFull": "Ce navigateur n’a plus de place pour enregistrer un point de restauration de cette session. Enregistrez-la sur un compte pour conserver son historique.",
     "materializeRowsFrom": "{rows, number} lignes de {source}.",
     "materializeReadFrom": "Lu depuis {source}.",
     "materializeRows": "{rows, number} lignes",
@@ -31920,7 +31920,7 @@
     "noticeHireNoPerson": "Cette offre ne nomme aucun candidat ni adresse e-mail : le dossier d'emploi ne concernerait personne. Renseignez d'abord son candidateRef ou son candidateEmail.",
     "noticeHireNoStartDate": "Cette offre n'a pas de date de début. Chaque étape d'intégration est datée à partir d'elle : un plan sans cette date n'a aucune échéance.",
     "noticeHireAlready": "{person} a déjà été embauchée à partir de cette offre. Rien n’a été créé : embaucher deux fois depuis une offre mettrait la même personne deux fois sur la paie.",
-    "noticeHired": "{person} embauchée : le dossier d'emploi et un plan d'intégration de {steps} étapes sont sur le tableau.",
+    "noticeHired": "{person} embauchée : le dossier d'emploi et un plan d'intégration de {steps} étapes sont dans la session.",
     "hiringHiredStatus": "Embauchée — débute le {date}",
     "hiringOfferHiredStatus": "Embauchée",
     "hiringOnboardingTitle": "Intégration — {person}",
@@ -32111,7 +32111,7 @@
       "flowNamedAfterFrame": "Le workflow compilé porte le nom de cette section : {name}.",
       "nothingToOpen": "Ce flux n’a pas encore d’étapes, il n’y a donc rien à ouvrir.",
       "untitledStep": "Étape {position}",
-      "openToBuild": "Ouvrez d’abord ce flux sur le tableau — c’est le tableau qui le construit."
+      "openToBuild": "Ouvrez d’abord ce flux dans la session — c’est là qu’il est construit."
     },
     "flowIssue": {
       "noSteps": "Ce flux n’a encore aucune étape à exécuter.",
@@ -32143,9 +32143,9 @@
     "recordTalktrackTitle": "Enregistrez une visite commentée de ce canevas",
     "talktrack": {
       "title": "Enregistrer une visite",
-      "lead": "Partagez cet onglet et commentez-le. Vos paroles sont transcrites au fil de l’eau, les moments clés deviennent des chapitres, et l’enregistrement arrive sur le tableau sous forme de vidéo que vous pouvez couper, sous-titrer et publier.",
+      "lead": "Partagez cet onglet et commentez-le. Vos paroles sont transcrites au fil de l’eau, les moments clés deviennent des chapitres, et l’enregistrement arrive dans la session sous forme de vidéo que vous pouvez couper, sous-titrer et publier.",
       "start": "Démarrer l’enregistrement",
-      "stop": "Arrêter et ajouter au tableau",
+      "stop": "Arrêter et ajouter à la session",
       "mark": "Marquer un moment clé",
       "markObject": "Marquer : {title}",
       "markedMoment": "Moment clé",
@@ -32154,7 +32154,7 @@
       "transcriptHeading": "Transcription",
       "listening": "Écoute en cours…",
       "saving": "Enregistrement de la visite…",
-      "added": "Visite ajoutée au tableau en {chapters} chapitres.",
+      "added": "Visite ajoutée à la session en {chapters} chapitres.",
       "status": "{chapters} chapitres",
       "objectTitle": "Visite de {board}",
       "opening": "Ouverture",
@@ -32166,7 +32166,7 @@
       "storeFailed": "La visite n’a pas pu être enregistrée.",
       "openers": "donc,ensuite,maintenant,ici,passons,le point clé,surtout,enfin,allons,c’est là que"
     },
-    "pullStandupMinutes": "Importer le compte rendu sur le tableau",
+    "pullStandupMinutes": "Importer le compte rendu dans la session",
     "standupGatheredSummary": "{count} participants réunis. Brain interrogera chacun sur son avancement, ses blocages et ses prochaines actions.",
     "noticeStandupStarted": "Mêlée en direct démarrée",
     "noticeStandupNeverConvened": "Cette mêlée n’a pas encore eu lieu. Réunissez l’équipe pour la lancer.",
@@ -32175,9 +32175,9 @@
     "noticeStandupNotSummarized": "Pas encore de compte rendu. Générez-le d’abord depuis l’enregistrement de la réunion.",
     "noticeStandupNothingCaptured": "Rien n’a été capturé pendant cette mêlée, il n’y a donc pas de compte rendu.",
     "noticeStandupNoActionItems": "Le compte rendu ne mentionne aucune action ouverte.",
-    "noticeStandupNotOnSavedBoard": "Cette carte de mêlée n’est pas encore sur un tableau enregistré. Enregistrez le tableau, puis récupérez le compte rendu.",
-    "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, one {L’action est déjà sur le tableau} other {Les # actions sont déjà sur le tableau}}",
-    "noticeStandupActionItemsPlaced": "{count, plural, one {# action placée sur le tableau} other {# actions placées sur le tableau}}",
+    "noticeStandupNotOnSavedBoard": "Cette carte de mêlée n’est pas encore dans une session enregistrée. Enregistrez la session, puis récupérez le compte rendu.",
+    "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, one {L’action est déjà dans la session} other {Les # actions sont déjà dans la session}}",
+    "noticeStandupActionItemsPlaced": "{count, plural, one {# action placée dans la session} other {# actions placées dans la session}}",
     "noticeStandupMinutesNeedsAccount": "Connectez-vous pour lire le compte rendu d’une mêlée",
     "noticeRealizationBuildNeedsAccount": "Connectez-vous pour construire cette réalisation",
     "noticeRealizationBuildFailed": "Impossible de construire cette réalisation",
@@ -32206,7 +32206,7 @@
       "label": "Ce qui a été créé",
       "action": "Faire le tour de ce canevas",
       "actionTitle": "Parcourez ce qui a été créé, groupe par groupe",
-      "offerTitle": "Ce canevas contient {count} objets",
+      "offerTitle": "Cette session contient {count} objets",
       "offerBody": "Plutôt que de tout lire d’un coup, parcourez-les en {count} courtes étapes : ce qu’est chaque groupe, et par lequel commencer.",
       "start": "Faites-moi visiter",
       "finish": "Commencer à travailler",
@@ -32215,7 +32215,7 @@
       "stopTitleMany": "{count} objets de type {kind}",
       "stopBodyOne": "Un objet de type {kind} a été créé ici. Ouvrez-le pour lire son contenu, ou modifiez-le directement.",
       "stopBodyMany": "Ces {count} éléments ont été étudiés ensemble, en commençant par {title}. Lisez-les comme un ensemble : c’est la comparaison qui compte, pas une carte isolée.",
-      "stopOverflow": "Le reste du canevas — {count} autres types d’objet — se trouve autour de ceux-ci ; le panneau de plan les répertorie tous."
+      "stopOverflow": "Le reste de la session — {count} autres types d’objet — se trouve autour de ceux-ci ; le panneau de plan les répertorie tous."
     },
     "teammateAlreadySeated": "{name} est déjà sur ce canevas — affichage en cours.",
     "selectSession": "Sélectionner {title}",
@@ -32526,14 +32526,14 @@
     },
     "requirement": {
       "idea": {
-        "label": "Une idée sur le tableau",
+        "label": "Une idée dans la session",
         "verb": "la noter",
         "prompt": "Notez l’idée de ce canevas sous forme de carte idée : le problème, qui l’a, et ce qui le prouverait."
       },
       "app": {
         "label": "Une app construite à partir d’elle",
         "verb": "la construire",
-        "prompt": "Construisez la première version fonctionnelle de l’app pour l’idée de ce tableau."
+        "prompt": "Construisez la première version fonctionnelle de l’app pour l’idée de cette session."
       },
       "live": {
         "label": "Une app en ligne — un déploiement avec une adresse",
@@ -32542,7 +32542,7 @@
       "metric": {
         "label": "Une métrique à lire",
         "verb": "la définir",
-        "prompt": "Définissez la métrique qui dit si cette app fonctionne, avec un objectif, et placez-la sur le tableau.",
+        "prompt": "Définissez la métrique qui dit si cette app fonctionne, avec un objectif, et placez-la dans la session.",
         "advisory": "Rien n’est encore mesuré ici — toucher le public sans métrique, c’est dépenser à l’aveugle."
       }
     },
@@ -32554,7 +32554,7 @@
         },
         "interview": {
           "label": "Planifier un entretien client",
-          "prompt": "Planifiez un entretien client qui teste l’hypothèse la plus risquée derrière l’idée de ce tableau."
+          "prompt": "Planifiez un entretien client qui teste l’hypothèse la plus risquée derrière l’idée de cette session."
         },
         "experiment": {
           "label": "Concevoir une expérience",
@@ -32564,15 +32564,15 @@
       "make": {
         "spec": {
           "label": "Rédiger la spécification",
-          "prompt": "Rédigez un PRD court pour l’idée de ce tableau : pour qui, le parcours principal, et ce qui est hors périmètre."
+          "prompt": "Rédigez un PRD court pour l’idée de cette session : pour qui, le parcours principal, et ce qui est hors périmètre."
         },
         "app": {
           "label": "Construire l’app",
-          "prompt": "Construisez la première version fonctionnelle de l’app pour l’idée de ce tableau."
+          "prompt": "Construisez la première version fonctionnelle de l’app pour l’idée de cette session."
         },
         "landing": {
           "label": "Créer une page d’atterrissage",
-          "prompt": "Créez une page d’atterrissage qui présente l’idée de ce tableau et recueille des inscriptions."
+          "prompt": "Créez une page d’atterrissage qui présente l’idée de cette session et recueille des inscriptions."
         }
       },
       "run": {
@@ -32592,15 +32592,15 @@
       "measure": {
         "metric": {
           "label": "Définir la métrique clé",
-          "prompt": "Définissez la métrique qui dit si cette app fonctionne, avec un objectif, et placez-la sur le tableau."
+          "prompt": "Définissez la métrique qui dit si cette app fonctionne, avec un objectif, et placez-la dans la session."
         },
         "dashboard": {
           "label": "Créer un tableau de bord",
-          "prompt": "Créez un tableau de bord à partir des métriques déjà définies sur ce tableau, en commençant par celles en retard."
+          "prompt": "Créez un tableau de bord à partir des métriques déjà définies dans cette session, en commençant par celles en retard."
         },
         "experiment": {
           "label": "Analyser une expérience",
-          "prompt": "Analysez les expériences de ce tableau au regard de leurs seuils de réussite et dites ce que nous avons appris."
+          "prompt": "Analysez les expériences de cette session au regard de leurs seuils de réussite et dites ce que nous avons appris."
         }
       },
       "reach": {
@@ -32691,11 +32691,11 @@
       "insights": {
         "whyDrop": {
           "label": "Pourquoi les chiffres ont-ils baissé ?",
-          "prompt": "Examine les métriques de ce tableau et explique ce qui a changé et pourquoi, en commençant par la plus forte baisse de la dernière semaine."
+          "prompt": "Examine les métriques de cette session et explique ce qui a changé et pourquoi, en commençant par la plus forte baisse de la dernière semaine."
         },
         "weeklyGoal": {
           "label": "Fixer un objectif hebdomadaire",
-          "prompt": "Propose un objectif hebdomadaire pour la métrique la plus importante de ce tableau et ajoute-le pour que nous puissions le suivre."
+          "prompt": "Propose un objectif hebdomadaire pour la métrique la plus importante de cette session et ajoute-le pour que nous puissions le suivre."
         }
       },
       "app": {
@@ -32734,14 +32734,14 @@
       "releases": "Versions",
       "openReleases": "Ouvrir les versions",
       "untitledRelease": "Version sans titre",
-      "noReleases": "Aucune version sur ce tableau — préparez-en une quand l’app est prête à sortir.",
+      "noReleases": "Aucune version dans cette session — préparez-en une quand l’app est prête à sortir.",
       "app": "App",
       "openApp": "Ouvrir l’app",
       "appStatus": "{title} · {state}",
       "stateLive": "en ligne",
       "stateNotLive": "non déployée",
-      "appFromCode": "Les cartes de code de ce tableau tournent comme une app.",
-      "noAppShort": "Pas encore d’app sur ce tableau.",
+      "appFromCode": "Les cartes de code de cette session tournent comme une app.",
+      "noAppShort": "Pas encore d’app dans cette session.",
       "unnamedEnvironment": "Environnement sans nom",
       "noAddress": "Pas encore d’adresse — prévu, pas en ligne",
       "deployedAt": "Déployé le {when}",
@@ -32763,17 +32763,17 @@
       "regionLabel": "Lancer ce canevas",
       "prove": "Prouvez-le",
       "proveAction": "Ouvrir la preuve",
-      "proveHint": "Confiez l’idée de ce tableau au sélecteur de preuves et consignez le verdict pour cette session.",
+      "proveHint": "Confiez l’idée de cette session au sélecteur de preuves et consignez le verdict à son sujet.",
       "proveNeedsAccount": "Enregistrez votre travail dans un compte pour prouver cette idée.",
       "publish": "Publier",
       "publishAction": "Ouvrir la publication",
       "listAction": "Publier sur la marketplace",
-      "publishHint": "Construire → Préparer → En ligne pour tout le tableau, ou une fiche marketplace.",
+      "publishHint": "Construire → Préparer → En ligne pour toute la session, ou une fiche marketplace.",
       "sell": "Vendre",
-      "nothingToSell": "Rien sur ce tableau ne peut encore être vendu.",
+      "nothingToSell": "Rien dans cette session ne peut encore être vendu.",
       "tell": "Faites-le savoir",
       "tellAction": "Ouvrir les réseaux sociaux",
-      "nothingTold": "Aucun post ni campagne sur ce tableau pour l’instant.",
+      "nothingTold": "Aucun post ni campagne dans cette session pour l’instant.",
       "told": {
         "socialPost": "Posts sociaux",
         "socialCampaign": "Campagnes sociales",
@@ -32785,7 +32785,7 @@
       "accountBody": "Votre app est enregistrée sur cet appareil. Un compte gratuit lui donne un projet et une adresse publique — publiez-la ensuite d’ici.",
       "deploymentTitle": "{app} — en ligne",
       "edgeLabel": "déployée sur",
-      "recorded": "En ligne sur {url} — consigné sur le tableau."
+      "recorded": "En ligne sur {url} — consigné dans la session."
     },
     "proof": {
       "title": "Tableau de bord de la preuve",
@@ -33908,9 +33908,9 @@
     "pendingHint": "Ces canevas sont encore conservés dans ce navigateur. Ouvrez-en un pour l’enregistrer dans votre espace de travail.",
     "pendingNeedsRole": "Ces canevas sont conservés uniquement dans ce navigateur. Les enregistrer dans cet espace de travail nécessite le rôle Contributeur ou supérieur.",
     "pendingBadge": "Pas encore enregistré",
-    "boardsFailed": "Impossible de charger les tableaux sur cet appareil.",
+    "boardsFailed": "Impossible de charger les sessions sur cet appareil.",
     "untitled": "Canevas sans titre",
-    "signedOutSubtitle": "Les tableaux que vous avez commencés dans ce navigateur. Connectez-vous pour les conserver et voir tout ce que votre espace de travail a créé.",
+    "signedOutSubtitle": "Les sessions que vous avez commencées dans ce navigateur. Connectez-vous pour les conserver et voir tout ce que votre espace de travail a créé.",
     "startLocalCanvas": "+ Démarrer un canevas",
     "media": {
       "failedTitle": "Envois nécessitant votre attention",
@@ -33920,10 +33920,10 @@
       "tooLarge": "Ce fichier dépasse la taille autorisée par l'espace de travail (10 Mo ; 100 Mo pour la vidéo MP4, WebM ou QuickTime)."
     },
     "deviceBoard": {
-      "notFound": "Ce lien de tableau n’est pas valide."
+      "notFound": "Ce lien de session n’est pas valide."
     },
     "availableOffline": "Disponible hors ligne",
-    "offlineNotice": "Vous êtes hors ligne. Les tableaux conservés sur cet appareil sont affichés.",
+    "offlineNotice": "Vous êtes hors ligne. Les sessions conservées sur cet appareil sont affichées.",
     "appsOnly": "Apps uniquement",
     "home": {
       "title": "Que allez-vous construire ?",
@@ -34020,16 +34020,16 @@
     "roleTeammate": "coéquipier",
     "chipJoin": "Ajouter {name} ({role}) à cette session : faites-le glisser ou appuyez sur Entrée",
     "chipLocked": "{name} n’est pas encore configuré dans cet espace de travail",
-    "chipOnBoard": "{name} ({role}) est sur ce tableau : appuyez pour afficher sa carte",
+    "chipOnBoard": "{name} ({role}) est dans cette session : appuyez pour afficher sa carte",
     "inviteSignedOut": "Connectez-vous pour inviter",
     "moreSeats": "{count} sièges de plus"
   },
   "sessions": {
     "active": "En cours",
-    "renameAria": "Renommer ce tableau",
-    "closeAria": "Fermer ce tableau (il reste dans Récents)",
+    "renameAria": "Renommer ce canevas",
+    "closeAria": "Fermer ce canevas (il reste dans Récents)",
     "recents": "Récents",
-    "untitled": "Tableau sans titre",
+    "untitled": "Canevas sans titre",
     "draft": "Brouillon",
     "draftHint": "Enregistré uniquement dans ce navigateur — connectez-vous pour le conserver",
     "signInToKeep": "Connectez-vous pour conserver votre travail",
@@ -35509,12 +35509,12 @@
     "badgeSystem": "✦ Système d’exploitation pour startups",
     "titleLead": "De l’idée au réel.",
     "titleSub": "Un canevas. Tous les sièges.",
-    "lede": "Neuf domaines métier, chacun porté par un coéquipier du comité de direction que vous glissez sur le plan de travail : chaque capacité a donc un responsable, pas un menu que personne n’assume.",
+    "lede": "Neuf domaines métier, chacun porté par un coéquipier du comité de direction que vous glissez dans la session : chaque capacité a donc un responsable, pas un menu que personne n’assume.",
     "ctaCanvas": "Ouvrir le canevas →",
     "ctaPricing": "Voir les tarifs",
     "check": {
       "noCard": "Sans carte bancaire",
-      "boardFirst": "Votre canevas avant votre compte",
+      "boardFirst": "Votre session avant votre compte",
       "soc2": "Prêt pour SOC 2"
     },
     "overviewTitle": "Vue d’ensemble",
@@ -35526,7 +35526,7 @@
       "features": "Sous-vues"
     },
     "domainsBadge": "Domaines produit",
-    "domainsTitle": "{count} domaines, {count} responsables, un canevas",
+    "domainsTitle": "{count} domaines, {count} responsables, une session",
     "domainsLede": "Chaque domaine appartient à un siège de votre équipe. Ouvrez-le depuis le menu ou depuis le coéquipier : les deux mènent à la même surface, car les deux lisent la même liste.",
     "foundationsBadge": "Fondations",
     "foundationsTitle": "{count} socles sur lesquels repose chaque siège",
@@ -35557,7 +35557,7 @@
       },
       {
         "q": "Pourquoi une page de référence est-elle un panneau ?",
-        "a": "Parce que perdre son plan de travail pour lire une page SOC 2 est un mauvais échange. Déconnecté, ce sont des pages ordinaires avec des URL ordinaires. Connecté, la même page s’ouvre par-dessus le plan de travail, et Échap vous y ramène, votre agent toujours en cours."
+        "a": "Parce que perdre la session sur laquelle vous travaillez pour lire une page SOC 2 est un mauvais échange. Déconnecté, ce sont des pages ordinaires avec des URL ordinaires. Connecté, la même page s’ouvre par-dessus cette session, et Échap vous y ramène, votre agent toujours en cours."
       },
       {
         "q": "La place de marché est-elle réservée aux indépendants ?",
@@ -35570,7 +35570,7 @@
     ],
     "closeTitle": "Prêt à remplacer la pile ?",
     "closeLede": "Une plateforme au lieu de cinq, et un menu au lieu de sept. Commencez sur le canevas ; revendiquez votre entreprise quand vous en aurez une.",
-    "closeFine": "Sans carte bancaire · votre canevas est à vous avant l’inscription · évoluez quand vous voulez",
+    "closeFine": "Sans carte bancaire · votre session est à vous avant l’inscription · évoluez quand vous voulez",
     "methodBadge": "La méthode"
   },
   "referencePanel": {
@@ -35872,7 +35872,7 @@
     "salesLink": "Lien de vente",
     "salesLinkHint": "À utiliser pour les affaires que vous avez vendues vous-même. Taux de vente, plus élevé.",
     "canvasTitle": "Votre canevas de vente",
-    "canvasIntro": "Le pipeline, les cibles, la campagne, le deck et votre coach CRO vivent sur le tableau. Ce hub en est la lecture.",
+    "canvasIntro": "Le pipeline, les cibles, la campagne, le deck et votre coach CRO vivent dans la session. Ce hub en est la lecture.",
     "openCanvas": "Ouvrir mon canevas",
     "balanceTitle": "Commission",
     "earned": "Gagné",
@@ -35950,7 +35950,7 @@
       "defaultOwner": "Mon",
       "workspaceFailed": "Impossible de préparer votre espace commercial.",
       "canvasTitle": "Sales Hub — mon canevas de vente",
-      "canvasDescription": "Le tableau prescriptif pour vendre Builderforce : pipeline par segment, les indicateurs, le deck et votre coach CRO.",
+      "canvasDescription": "La session prescriptive pour vendre Builderforce : pipeline par segment, les indicateurs, le deck et votre coach CRO.",
       "canvasPrompt": "Analysez mon pipeline et indiquez l'action commerciale la plus impactante pour cette semaine.",
       "canvasFailed": "Impossible d'ouvrir votre canevas de vente.",
       "eyebrow": "Sales Hub",
@@ -36030,7 +36030,7 @@
       "automation": "Automatisation",
       "agent": "Agent",
       "template": "Modèle",
-      "pack": "Pack de canevas",
+      "pack": "Pack de session",
       "dashboard": "Tableau de bord",
       "playbook": "Guide pratique",
       "course": "Cours",
@@ -36072,7 +36072,7 @@
       "automation": "Automatisation",
       "agent": "Agent",
       "template": "Modèle",
-      "pack": "Pack de canevas",
+      "pack": "Pack de session",
       "dashboard": "Tableau de bord",
       "playbook": "Guide pratique",
       "course": "Cours",
@@ -36983,19 +36983,19 @@
         "hosted": "L’accès à votre application en service"
       },
       "deliveryHint": {
-        "copy": "Elle arrive sur un tableau de son espace de travail et lui appartient. Vous ne pourrez plus y toucher.",
+        "copy": "Elle arrive dans une session de son espace de travail et lui appartient. Vous ne pourrez plus y toucher.",
         "hosted": "Vous continuez à l’exécuter ; l’acheteur obtient un compte et un abonnement. Votre adresse est vérifiée avant la mise en vente."
       },
       "deliveryDefaultHint": "Par défaut : {delivery}. Vous pouvez le modifier au moment de préparer une version.",
       "hosted": {
         "grace": "Cette application ne répond plus. Le vendeur dispose de {days} jours pour la rétablir avant la suspension de votre abonnement.",
         "readOnly": "Cette application est hors service depuis trop longtemps. La facturation est arrêtée et vous pouvez exporter tout ce que vous y avez saisi.",
-        "released": "Cette application est abandonnée. La facturation est arrêtée et vous pouvez récupérer gratuitement la version publiée sur un tableau à vous."
+        "released": "Cette application est abandonnée. La facturation est arrêtée et vous pouvez récupérer gratuitement la version publiée dans une session à vous."
       }
     }
   },
   "templates": {
-    "offlineUnavailable": "Les modèles nécessitent une connexion. Les tableaux déjà créés s'ouvrent hors ligne.",
+    "offlineUnavailable": "Les modèles nécessitent une connexion. Les sessions déjà créées s'ouvrent hors ligne.",
     "title": "Modèles",
     "subtitle": "Des points de départ prêts à l’emploi qui se configurent seuls. Répondez à quelques questions et une automatisation opérationnelle, son planning et les tâches qu’elle vous confie arrivent dans votre espace.",
     "searchPlaceholder": "Rechercher un modèle",
@@ -37121,7 +37121,7 @@
   "ltiDeepLink": {
     "chooseMany": "Choisissez les éléments à ajouter à votre cours.",
     "chooseOne": "Choisissez un élément à ajouter à votre cours.",
-    "empty": "Il n’y a encore rien à lier sur le tableau de ce cours.",
+    "empty": "Il n’y a encore rien à lier dans la session de ce cours.",
     "emptyHint": "Ouvrez le cours dans Builderforce et ajoutez un devoir, un cours magistral ou une grille d’évaluation, puis revenez à ce sélecteur.",
     "expired": "Ce sélecteur de contenu a expiré. Fermez-le et ajoutez à nouveau l’outil depuis votre LMS.",
     "loading": "Chargement des éléments disponibles…",
@@ -37131,10 +37131,10 @@
     "title": "Ajouter à votre cours"
   },
   "ltiLaunch": {
-    "genericReason": "Le lancement a été vérifié, mais il n’ouvre pas de tableau depuis ici.",
+    "genericReason": "Le lancement a été vérifié, mais il n’ouvre pas de session depuis ici.",
     "openWorkspace": "Ouvrir mon espace de travail",
     "reviewRegistration": "Vérifier l’enregistrement du LMS",
-    "title": "Ce lancement n’a pas ouvert de tableau"
+    "title": "Ce lancement n’a pas ouvert de session"
   },
   "publishGig": {
     "empty": "Aucun ticket ouvert à publier sur ce tableau.",
@@ -37221,7 +37221,7 @@
       },
       "timeToArtifact": {
         "label": "Délai avant le premier artefact utile",
-        "definition": "De la première instruction au premier artefact du tableau qui n'est pas une conversation."
+        "definition": "De la première instruction au premier artefact de la session qui n'est pas une conversation."
       },
       "reachableProofRate": {
         "label": "Preuves aboutissant à un artefact réel et accessible",
@@ -37229,7 +37229,7 @@
       },
       "deliverableRate": {
         "label": "Sessions aboutissant à un livrable réel",
-        "definition": "Une publication, une remise à un projet ou une exécution de flux réussie. Un objet de tableau à l'état de brouillon ne compte pas."
+        "definition": "Une publication, une remise à un projet ou une exécution de flux réussie. Un objet de canevas à l'état de brouillon ne compte pas."
       },
       "validationRate": {
         "label": "Taux de validation des artefacts",
@@ -38004,7 +38004,7 @@
     "quadrantShares": "Réponses par quadrant",
     "rankThem": "Classez-les",
     "readFailed": "Les résultats n'ont pas pu être lus.",
-    "readOnlyHint": "Vous avez un accès en lecture seule à ce tableau : vous ne pouvez ni publier ni piloter ce sondage.",
+    "readOnlyHint": "Vous avez un accès en lecture seule à cette session : vous ne pouvez ni publier ni piloter ce sondage.",
     "republish": "Mettre à jour le sondage",
     "responseCount": "{count} ont répondu",
     "resultsHeading": "Ce qu'a répondu la salle",
@@ -38055,7 +38055,7 @@
     "close": "Fermer",
     "exit": "Retour au monde",
     "unpublishedHint": "Publiez ce formulaire pour obtenir une adresse depuis laquelle on peut répondre au téléphone. Aucun compte n’est requis pour répondre.",
-    "readOnlyHint": "Vous n’avez qu’un accès en lecture à ce tableau, vous ne pouvez donc ni publier ni fermer ce formulaire.",
+    "readOnlyHint": "Vous n’avez qu’un accès en lecture à cette session, vous ne pouvez donc ni publier ni fermer ce formulaire.",
     "shareUrl": "Partager",
     "responseCount": "Réponses",
     "invitedCount": "Invités",
@@ -38116,7 +38116,7 @@
     },
     "source": {
       "own": "Ce calendrier",
-      "board": "Cartes datées de ce canevas",
+      "board": "Cartes datées de cette session",
       "meetings": "Réunions",
       "tasks": "Tâches",
       "releases": "Versions et déploiements",
@@ -38368,7 +38368,7 @@
         "save": "Connectez-vous pour enregistrer ce travail.",
         "account": "Créez un compte pour débloquer ceci.",
         "installTemplate": "Connectez-vous pour configurer ce modèle dans un espace de travail.",
-        "takeCopy": "Une copie arrive sur un tableau de votre espace de travail : connectez-vous ou créez un compte pour l’obtenir."
+        "takeCopy": "Une copie arrive dans une session de votre espace de travail : connectez-vous ou créez un compte pour l’obtenir."
       }
     },
     "wall": {
@@ -39885,18 +39885,18 @@
       "recipientsHint": "Une adresse par ligne, ou séparées par des virgules.",
       "recipientsPlaceholder": "cfo@example.com\nconseil@example.com",
       "hourOption": "{hour}:00 UTC",
-      "boardPlaceholder": "Choisir un tableau",
+      "boardPlaceholder": "Choisir une session",
       "framePlaceholder": "Choisir un cadre",
       "frameOption": "{title} ({count, plural, one {# tuile} other {# tuiles}})",
-      "noBoards": "Vous n’avez pas encore de tableau actif. Un dossier de conseil envoie un cadre de l’un d’eux.",
-      "noFrames": "Ce tableau n’a aucun cadre. Ajoutez un cadre autour des tuiles à envoyer, puis choisissez-le ici.",
+      "noBoards": "Vous n’avez pas encore de session active. Un dossier de conseil envoie un cadre de l’une d’elles.",
+      "noFrames": "Cette session n’a aucun cadre. Ajoutez un cadre autour des tuiles à envoyer, puis choisissez-le ici.",
       "field": {
         "type": "Rapport",
         "cadence": "Fréquence",
         "hour": "Heure d’envoi",
         "recipients": "Destinataires",
         "enabled": "Envoyer ce rapport",
-        "board": "Tableau",
+        "board": "Session",
         "frame": "Cadre"
       },
       "type": {
@@ -41188,7 +41188,7 @@
         "modeNew": "Rédiger une nouvelle séquence",
         "createAndEnrol": "{count, plural, one {Créer la séquence et inscrire # contact} other {Créer la séquence et inscrire # contacts}}",
         "newSequence": {
-          "hint": "Rédigée à partir de l’objection citée par ce correctif. Modifiez-la maintenant : elle est créée comme séquence brouillon, et rien n’est envoyé tant que vous ne la lancez pas sur son tableau.",
+          "hint": "Rédigée à partir de l’objection citée par ce correctif. Modifiez-la maintenant : elle est créée comme séquence brouillon, et rien n’est envoyé tant que vous ne la lancez pas dans sa session.",
           "nameLabel": "Nom de la séquence",
           "stepTitle": "Étape {n}",
           "delayLabel": "Jours après l’inscription",
@@ -41211,7 +41211,7 @@
         "done": "Terminé.",
         "composer": "Le prompt est dans le compositeur. Relisez-le puis envoyez-le.",
         "page": "{count, plural, one {# correctif regroupé dans un seul prompt.} other {# correctifs regroupés dans un seul prompt.}}",
-        "sequenceCreated": "« {name} » créée comme séquence brouillon avec {count, plural, one {# contact} other {# contacts}}. Lancez-la sur son tableau pour envoyer."
+        "sequenceCreated": "« {name} » créée comme séquence brouillon avec {count, plural, one {# contact} other {# contacts}}. Lancez-la dans sa session pour envoyer."
       },
       "maker": {
         "fix": "Réalisé par un agent de code",
@@ -43990,14 +43990,14 @@
       "missing_step": "Un lien mène à une étape qui n’existe pas : {step}",
       "required": "Obligatoire",
       "points": "{count, plural, one {# valeur} other {# valeurs}}",
-      "metric_missing": "Aucun indicateur nommé {metric} n’est défini sur ce tableau",
-      "metric_uncomputable": "L’indicateur existe, mais les données de ce tableau ne permettent pas de le calculer",
+      "metric_missing": "Aucun indicateur nommé {metric} n’est défini dans cette session",
+      "metric_uncomputable": "L’indicateur existe, mais les données de cette session ne permettent pas de le calculer",
       "deals": "{count, plural, one {# affaire} other {# affaires}}",
       "priced": "Montant renseigné",
       "unpriced": "Montant à renseigner",
       "lessons": "{count, plural, one {# leçon} other {# leçons}}",
       "run_open": "Non terminé",
-      "no_brand": "Aucun kit de marque sur le tableau",
+      "no_brand": "Aucun kit de marque dans la session",
       "voice_missing": "Le kit de marque ne définit pas de ton",
       "do_not_say_missing": "Le kit de marque n’indique pas ce qu’il faut éviter de dire",
       "no_audience": "Aucune audience choisie",
@@ -44804,7 +44804,7 @@
     "releasePending": "La retenue est encore en cours d’enregistrement. Réessayez dans un instant.",
     "releaseError": "Impossible de libérer cette exécution. Réessayez.",
     "releaseIdentityRequired": "Connectez-vous pour libérer cette exécution.",
-    "releaseNotApprover": "Seul un approbateur de ce tableau peut libérer cette exécution.",
+    "releaseNotApprover": "Seul un approbateur de cette session peut libérer cette exécution.",
     "overridesHeading": "Remplacements ignorés",
     "overrides": {
       "unknownKey": "Paramètre inconnu « {section} »",
@@ -45011,7 +45011,7 @@
       "starterKit": "Ouvrez un canevas ou une application dessus pour ajouter un kit de démarrage",
       "desktop": "Pour l’instant, disponible uniquement dans l’application de bureau",
       "needsApp": "Ouvrez le canevas ou une application dans Studio pour utiliser cette commande",
-      "cannotEdit": "Vous ne pouvez pas modifier ce tableau",
+      "cannotEdit": "Vous ne pouvez pas modifier cette session",
       "noCodeWorkspace": "Cette application n’a pas d’espace de travail de code"
     },
     "kitIssue": {
@@ -45051,7 +45051,7 @@
       "runRestartFailed": "L’exécution de l’application n’a pas pu être redémarrée : redémarrez-la depuis l’aperçu pour qu’elle prenne en compte les agents du kit."
     },
     "canvas": {
-      "added": "L’application de démarrage {kit} a été ajoutée au tableau."
+      "added": "L’application de démarrage {kit} a été ajoutée à la session."
     },
     "launch": {
       "started": "{app} a démarré dans l’aperçu.",

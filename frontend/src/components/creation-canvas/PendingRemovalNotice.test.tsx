@@ -38,7 +38,7 @@ describe('PendingRemovalNotice', () => {
 
   it('keeping the object asks to clear the pendingRemoval mark and removes nothing', () => {
     const { onAccept, onKeep } = renderNotice({ pendingRemoval: pending });
-    fireEvent.click(screen.getByRole('button', { name: 'Keep Launch plan on the board' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep Launch plan in the session' }));
     expect(onKeep).toHaveBeenCalledWith('obj-1');
     expect(onAccept).not.toHaveBeenCalled();
     expect(KEEP_PENDING_REMOVAL_PATCH).toEqual({ pendingRemoval: undefined });

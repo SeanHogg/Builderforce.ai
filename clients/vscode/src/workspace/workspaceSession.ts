@@ -108,7 +108,7 @@ export async function workspaceCanvasSession(
     if (offlineWarningLatch()) {
       void vscode.window.showWarningMessage(
         vscode.l10n.t(
-          "BuilderForce: could not load your Canvas sessions ({0}). Showing a local board — your conversation is unaffected.",
+          "BuilderForce: could not load your Canvas sessions ({0}). Showing a local session — your conversation is unaffected.",
           messageOf(error),
         ),
       );

@@ -90,7 +90,7 @@ export function parseLocalCreationSnapshot(raw: string): LocalCreationSnapshot |
 export function newLocalCreationBoardSnapshot(input: { title?: string; text?: string; stickies: readonly string[] }): { sessionId: string; snapshot: LocalCreationSnapshot } {
   const sessionId = `${LOCAL_CREATION_PREFIX}${crypto.randomUUID()}`;
   const now = new Date().toISOString();
-  const title = (input.title ?? '').trim().slice(0, 80) || 'Untitled board';
+  const title = (input.title ?? '').trim().slice(0, 80) || 'Untitled session';
   const nodes: CanvasObject[] = [];
   let top = 140;
   const intro = (input.text ?? '').trim();

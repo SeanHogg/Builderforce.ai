@@ -30,7 +30,7 @@ export function useLocalDraftActions(drafts: readonly LocalCreationEntry[], onCh
 
   /** These boards are this device's alone: a change it answers it cannot make (the board is gone, or is no longer its own) has failed. */
   const change = useCallback((sessionId: string, patch: { title: string } | { folder: string | null }) => edit((async () => {
-    if (await updateLocalCreationSession(sessionId, patch)) throw new Error('This device cannot change the board: it no longer holds it as its own');
+    if (await updateLocalCreationSession(sessionId, patch)) throw new Error('This device cannot change the session: it no longer holds it as its own');
   })()), [edit]);
 
   // The folders these drafts already sit in — the move picker offers the list rather than a blank box.

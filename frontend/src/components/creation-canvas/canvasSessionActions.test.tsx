@@ -186,7 +186,7 @@ describe('the session actions on the canvas', () => {
     render(<CreationCanvas initialSurface="room" sessionId="session-actions-cluster-test" persistence="local" />);
 
     // Shaping what is on the board is MAKE.
-    const make = screen.getByRole('group', { name: 'Make — shape what is on the board' });
+    const make = screen.getByRole('group', { name: 'Make — shape what is in the session' });
     expect(within(make).getByRole('button', { name: 'Undo canvas change' })).toBeInTheDocument();
     expect(within(make).getByRole('button', { name: 'Redo canvas change' })).toBeInTheDocument();
 
@@ -199,7 +199,7 @@ describe('the session actions on the canvas', () => {
     // FULL SCREEN IS IN NEITHER. It answers no stage's question — it is done to the
     // board, not to the work — so it sits in the one group that names no stage. Filing it
     // under `Tools` beside the diagnostics report is exactly how that shelf formed.
-    const board = screen.getByRole('group', { name: 'This board' });
+    const board = screen.getByRole('group', { name: 'This session' });
     expect(within(board).getByRole('button', { name: 'Full screen' })).toBeInTheDocument();
     expect(within(measure).queryByRole('button', { name: 'Full screen' })).toBeNull();
     expect(within(make).queryByRole('button', { name: 'Full screen' })).toBeNull();

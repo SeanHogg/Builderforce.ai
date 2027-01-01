@@ -15,7 +15,7 @@ function workspaceFrame(overrides: WorkspaceInitFrame = {}): WorkspaceInitFrame 
     type: "init",
     locale: "en",
     colorTheme: "dark",
-    labels: { "canvas.degraded": "The board could not be drawn." },
+    labels: { "canvas.degraded": "The session could not be drawn." },
     session: { id: "sess_42", title: "Creation Session", webOrigin: "https://builderforce.ai", durable: true },
     surface: "graph",
     signedIn: true,

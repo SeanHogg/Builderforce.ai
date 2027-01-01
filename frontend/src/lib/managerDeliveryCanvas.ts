@@ -46,8 +46,8 @@ export function buildManagerDeliveryGraph(input: {
       canvasData: { position: { x: 460, y: 0 } },
       content: {
         kind: 'agent', title: input.managerName, role: input.managerType,
-        status: 'Managing this board',
-        subtitle: 'Reads the delivery rollup beside it and the tasks on this board — ask it what needs attention.',
+        status: 'Managing this session',
+        subtitle: 'Reads the delivery rollup beside it and the tasks in this session — ask it what needs attention.',
       },
     },
   ];

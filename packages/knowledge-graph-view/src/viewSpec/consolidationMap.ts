@@ -63,7 +63,7 @@ export const CONSOLIDATION_MAP: readonly ConsolidationSection[] = [
     ['Code audit results panel (also titled "Visualization")', 'The same panel opened on a question (security, duplication, compare)', 'question:cleanup', 'Panel deleted'],
     ['/launch page\'s Agent World (DOM office, approve / assign / kickoff)', 'Opens this panel; the Agents tab has kickoff and assign', 'ptab:agents', 'DOM office deleted'],
     ['Project 360 panel (health wheel, gaps, who is working)', 'Insights kiosk, Health; "who is working" is the agents in the world', 'insights:health'],
-    ['Board panel, Project page (backlog, PRDs, roadmap, retros, poker)', 'The Board place: cards lie on the ground; documents are flat objects', 'place:card:prd'],
+    ['Board panel, Project page (backlog, PRDs, roadmap, retros, poker)', 'The Ground: cards lie on it; documents are flat objects', 'place:card:prd'],
     ['Chat SubagentStrip, run-delta cards, interrupted runs', 'Stay in the chat. The same runs are agents in the world and replays on the timeline', 'ptab:chats'],
     ['Approval modals, run confirm card, Inbox "Needs you" tree, phone approvals', 'The ask card over the agent, and the Needs you tab: one approval record', 'ptab:needs'],
     ['Native trees (Work sessions, Changes, Local work)', 'Remain VS Code entry points; each opens the world on the same record', 'ptab:changes'],
@@ -71,7 +71,7 @@ export const CONSOLIDATION_MAP: readonly ConsolidationSection[] = [
   ] },
   { id: 'E', was: 'Web', rows: [
     ['chat surface, composer', 'The prompt at the bottom centre of the web canvas; its Lead is the Brain in the world', 'host:web'],
-    ['graph (React Flow board), ideas', 'The Board place: cards and ideas lie on the ground', 'place:card:idea'],
+    ['graph (React Flow board), ideas', 'The Ground: cards and ideas lie on it', 'place:card:idea'],
     ['knowledge surface', 'The world itself, and the Knowledge place', 'place:KNOWLEDGE'],
     ['room (look / walk / design, stations, roster, media, diorama)', 'HQ room: Look, Walk and Design modes', 'place:HQ'],
     ['Room designer rail (presets, furniture, models, Sell, Download / Upload .room.json)', 'Room design tab of the left panel', 'ptab:room'],

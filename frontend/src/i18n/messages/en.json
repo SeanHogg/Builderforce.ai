@@ -1146,7 +1146,7 @@
       "world": "World",
       "help": "Help and feedback",
       "leaveTitle": "Leave while Studio is building?",
-      "leaveMessage": "Studio is still working on your request. Going to the Studio home stops it; your app and everything built so far stay on this board.",
+      "leaveMessage": "Studio is still working on your request. Going to the Studio home stops it; your app and everything built so far stay in this session.",
       "leaveConfirm": "Leave anyway"
     },
     "bottom": {
@@ -2556,7 +2556,7 @@
     },
     "canvas": {
       "title": "Run it on the canvas instead",
-      "body": "Every diagnostic is also a Canvas object. Ask Brain for it and it lands on the board already scored, connected to whatever else you are working on — the same engine, the same result, beside your work rather than instead of it.",
+      "body": "Every diagnostic is also a Canvas object. Ask Brain for it and it lands in the session already scored, connected to whatever else you are working on — the same engine, the same result, beside your work rather than instead of it.",
       "prompt": "Add the {name} to my canvas",
       "cta": "Open the canvas"
     },
@@ -5800,7 +5800,7 @@
     "blankProcess": "Blank process",
     "blankProcessDesc": "Map a repeatable workflow or hand-off.",
     "blankCanvas": "Blank canvas",
-    "blankCanvasDesc": "A free-form board for sticky notes, timers, images and embeds.",
+    "blankCanvasDesc": "A free-form canvas for sticky notes, timers, images and embeds.",
     "marketplaceTitle": "Marketplace",
     "listForSale": "List for sale",
     "updateListing": "Update listing",
@@ -6306,16 +6306,16 @@
       }
     },
     "app": {
-      "crumb": "Board",
+      "crumb": "Session",
       "triggerConvert": "Make this a project",
       "triggerOpen": "Open {name}",
       "titleConvert": "Make this a project",
       "titleConverted": "Your app",
-      "convertLede": "Turning this board into a project gives it an address, a backlog, an agent workforce and releases you can roll back. The board stays exactly where it is.",
+      "convertLede": "Turning this session into a project gives it an address, a backlog, an agent workforce and releases you can roll back. The session stays exactly where it is.",
       "convertedLede": "{name} is a project now. Here is what it runs on.",
       "sectionWhatHappens": "What happens",
-      "whatHappensStatement": "This board becomes a project you can ship.",
-      "whatHappensDetail": "Nothing on the board moves and nothing is copied. The project is the app — there is no second thing to create.",
+      "whatHappensStatement": "This session becomes a project you can ship.",
+      "whatHappensDetail": "Nothing in the session moves and nothing is copied. The project is the app — there is no second thing to create.",
       "sectionAddress": "Address",
       "sectionRuntime": "Runtime",
       "sectionPreview": "Preview",
@@ -6347,7 +6347,7 @@
       "openProject": "Open the project",
       "convertAction": "Make this a project",
       "converting": "Making it…",
-      "convertReversibleHint": "Pressing this twice is safe — a board can only ever become one project.",
+      "convertReversibleHint": "Pressing this twice is safe — a session can only ever become one project.",
       "dataStatement": "Its data lives here.",
       "dataNoChoice": "There is no database to connect. Forms and records are stored with the app.",
       "dataEmpty": "Nothing has been submitted yet.",
@@ -7380,7 +7380,7 @@
     },
     "canvas": {
       "pickTitle": "Add a component",
-      "pickHint": "Drop a live view of your business onto the board.",
+      "pickHint": "Drop a live view of your business into the session.",
       "unknown": "This component is no longer available.",
       "empty": "No component chosen yet.",
       "choose": "Choose a component",
@@ -8532,7 +8532,7 @@
             },
             "canvas": {
               "title": "The canvas underneath",
-              "desc": "Your company sits over the board where the product is being built."
+              "desc": "Your company sits over the session where the product is being built."
             }
           }
         }
@@ -11698,7 +11698,7 @@
         }
       ],
       "guestNote": "A real canvas. Nothing leaves this device until you sign in.",
-      "narrowNote": "Open on a larger screen for the full board.",
+      "narrowNote": "Open on a larger screen for the full canvas.",
       "objects": [
         {
           "kind": "Dataset",
@@ -11965,7 +11965,7 @@
       },
       {
         "question": "What exactly are the AI agents?",
-        "answer": "Specialists that hold a role on your team—a CFO, a CMO, a CTO, and others. They sit along the bottom of every canvas beside the people you invited. Bring one onto the board and it reads the work, takes the assignment, and produces a change you can review."
+        "answer": "Specialists that hold a role on your team—a CFO, a CMO, a CTO, and others. They sit along the bottom of every canvas beside the people you invited. Bring one into the session and it reads the work, takes the assignment, and produces a change you can review."
       },
       {
         "question": "Where do the numbers in my deck come from?",
@@ -11985,7 +11985,7 @@
       },
       {
         "question": "What happens to work an agent does on its own?",
-        "answer": "Changes carry an author and a diff. On the paths where you configure approval, anything that touches production, sends on your behalf, or exceeds a spending limit waits for a named human approver on the board."
+        "answer": "Changes carry an author and a diff. On the paths where you configure approval, anything that touches production, sends on your behalf, or exceeds a spending limit waits for a named human approver in the session."
       }
     ],
     "faq": [
@@ -12101,7 +12101,7 @@
       "writing": "Writing",
       "keepUp": "Keep up"
     },
-    "featuresLead": "Websites, workflows, datasets, models, documents, people and agents — all real, connected objects on one board, not attachments in a chat.",
+    "featuresLead": "Websites, workflows, datasets, models, documents, people and agents — all real, connected objects in one session, not attachments in a chat.",
     "tension": {
       "eyebrow": "The problem",
       "heading": "Ideas die in the hand-offs",
@@ -15116,7 +15116,7 @@
     "switchToHybrid": "Switch to Hybrid",
     "downloadLocalModel": "Download a local model",
     "noSpecificModel": "Specific model is on, but no model is picked. Pick one, or switch to Hybrid.",
-    "modelLacksTools": "The model you picked can only chat — it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid.",
+    "modelLacksTools": "The model you picked can only chat — it can't use the tools that change your session or app. Pick a model marked Tools, or switch to Hybrid.",
     "pickModel": "Pick a model",
     "engineCrashed": "The on-device model crashed. Send again to restart it.",
     "engineDetached": "The on-device model stopped before it finished. Send again to retry.",
@@ -15759,7 +15759,7 @@
     "openCanvas": {
       "action": "Open on canvas",
       "opening": "Opening…",
-      "title": "{name} — delivery board"
+      "title": "{name} — delivery"
     },
     "disabledNotice": "Managing is paused. Turn on “Keep this backlog managed” to run the manager.",
     "loading": "Loading the manager…",
@@ -23110,12 +23110,12 @@
       "prove": "Prove",
       "buildWith": "Build with"
     },
-    "megaFoot": "Signed out, every item here is a real page with a real URL. Signed in, the same route opens over your board — your session keeps running.",
-    "megaFootLearn": "Read anywhere. The evidence pages — diagnostics, SOC 2, BuilderForce Models — open over your board, so you can answer an auditor without closing what you were building.",
+    "megaFoot": "Signed out, every item here is a real page with a real URL. Signed in, the same route opens over your session, which keeps running.",
+    "megaFootLearn": "Read anywhere. The evidence pages — diagnostics, SOC 2, BuilderForce Models — open over your session, so you can answer an auditor without closing what you were building.",
     "dest": {
       "canvas": {
         "title": "Canvas",
-        "tagline": "One board, from prompt to product."
+        "tagline": "One session, from prompt to product."
       },
       "blog": {
         "title": "Blog",
@@ -23127,7 +23127,7 @@
       },
       "tutorials": {
         "title": "Tutorials",
-        "tagline": "Courses that end on a working board."
+        "tagline": "Courses that end in a working session."
       },
       "compare": {
         "title": "Compare",
@@ -23889,7 +23889,7 @@
         "steps": {
           "build": {
             "title": "Build it in Canvas",
-            "body": "Describe the experience you want and shape it on the board until it is the thing you meant.",
+            "body": "Describe the experience you want and shape it in the session until it is the thing you meant.",
             "action": "Open Canvas"
           },
           "embed": {
@@ -24177,7 +24177,7 @@
       "label": "What {name} does here",
       "instructions": "What {name} does here",
       "placeholder": "For example: turn the customer notes into a one-page plan, and keep it up to date.",
-      "readOnly": "With this access {name} can look at the board but change nothing. It can only answer in words.",
+      "readOnly": "With this access {name} can look at the session but change nothing. It can only answer in words.",
       "model": "Model",
       "modelAuto": "Workspace default"
     },
@@ -24192,14 +24192,14 @@
     },
     "access": {
       "title": "What it may touch",
-      "default": "Everything on the board",
+      "default": "Everything in the session",
       "level": {
         "none": "Cannot see it",
         "read": "Read only",
         "edit": "Read and edit",
         "ask": "Ask me before each change"
       },
-      "gone": "An object no longer on the board",
+      "gone": "An object no longer in the session",
       "objectLevel": "Access to {object}",
       "removeObject": "Remove the separate rule for {object}",
       "remove": "Remove",
@@ -24207,7 +24207,7 @@
       "add": "Add",
       "askFirst": "{count, plural, =0 {Always ask me first before…} one {Always ask me first before… (# chosen)} other {Always ask me first before… (# chosen)}}",
       "tool": {
-        "board_read": "Read the board",
+        "board_read": "Read the session",
         "objects_read": "Read an object",
         "objects_add": "Add an object",
         "objects_update": "Change an object",
@@ -24288,7 +24288,7 @@
       "noSteps": "No steps yet."
     },
     "step": {
-      "goneObject": "an object no longer on the board",
+      "goneObject": "an object no longer in the session",
       "serviceUp": "{name} is up in the app",
       "serviceDown": "{name} failed in the app",
       "message": "A person said: {text}",
@@ -24326,7 +24326,7 @@
     },
     "danger": {
       "title": "Danger zone",
-      "hint": "Removes {name} from this session: what it does here, its access and its checks. What it made on the board stays.",
+      "hint": "Removes {name} from this session: what it does here, its access and its checks. What it made in the session stays.",
       "running": "{name} is still working. Stop it before removing it from this session.",
       "remove": "Remove from this session",
       "confirm": "Remove {name} from this session? What it does here, its access and its checks are deleted."
@@ -24460,7 +24460,7 @@
       "faceCount": "{count, plural, one {# change waiting on a signature} other {# changes waiting on a signature}}",
       "faceEmpty": "Nothing is waiting on a signature.",
       "intro": "Changes to figures someone will rely on, and acts that leave the building, wait here until a named person signs them off.",
-      "readOnly": "You can see what is waiting, but only an editor of this board can sign it off.",
+      "readOnly": "You can see what is waiting, but only an editor of this session can sign it off.",
       "empty": "Nothing is waiting. When the assistant or a widget changes a budget, an invoice, a quote or another attested figure, the change appears here until someone signs it off.",
       "waiting": "Waiting since {when}",
       "move": "{from} → {to}",
@@ -24506,15 +24506,15 @@
       "loading": "Loading the widget…",
       "inPanel": "Open in the panel",
       "frameTitle": "{name} (third-party widget)",
-      "navigated": "This widget left its registered address, so the board stopped talking to it.",
+      "navigated": "This widget left its registered address, so the session stopped talking to it.",
       "reload": "Reload the widget",
       "closed": "The widget closed itself.",
       "reopen": "Reopen",
       "permissions": "It can: {permissions}.",
       "noPermissions": "It can only draw inside its own frame.",
       "permission": {
-        "boardRead": "read this board's title",
-        "itemRead": "read the names of objects on the board",
+        "boardRead": "read this session's title",
+        "itemRead": "read the names of objects in the session",
         "itemWrite": "create, edit and remove objects",
         "userRead": "see your display name",
         "storageRead": "read its own saved settings",
@@ -24537,9 +24537,9 @@
         "closed": "Closed book"
       },
       "gate": {
-        "open": "No assessment is live — the assistant is available on this board.",
+        "open": "No assessment is live — the assistant is available in this session.",
         "assisted": "An assisted assessment is live — the assistant answers, and every turn is recorded on the learner's integrity ledger.",
-        "closed": "A closed-book assessment is live — the assistant is off on this board and in every composer until it closes."
+        "closed": "A closed-book assessment is live — the assistant is off in this session and in every composer until it closes."
       },
       "assignmentsHead": "Assignments",
       "window": {
@@ -24625,7 +24625,7 @@
       },
       "criterion": "WCAG {criterion}",
       "raisedBy": "Required by {source}",
-      "none": "Every artifact on this board has its text alternatives."
+      "none": "Every artifact in this session has its text alternatives."
     },
     "citations": {
       "title": "Citations desk",
@@ -24662,7 +24662,7 @@
     "build": {
       "title": "Build",
       "summary": "{title} · {files, plural, one {# file} other {# files}}",
-      "fromCode": "The board’s code",
+      "fromCode": "The session’s code",
       "files": "{count, plural, one {# file} other {# files}}",
       "open": "Open App"
     },
@@ -24732,7 +24732,7 @@
     },
     "conflicts": {
       "notice": "{count, plural, one {# edit needs your decision} other {# edits need your decision}}",
-      "hint": "Someone else changed the same item you did. Your version is still on the board. Choose which to keep; nothing is lost until you decide.",
+      "hint": "Someone else changed the same item you did. Your version is still in the session. Choose which to keep; nothing is lost until you decide.",
       "object": "Item",
       "reasonTab": "Changed in another tab.",
       "reasonDevice": "Changed on another device or by a collaborator.",
@@ -24764,8 +24764,8 @@
       "keepTheirs": "Keep theirs",
       "restoreCopy": "Keep my edit as a copy"
     },
-    "noticeStorageUnavailable": "This browser cannot save boards on this device, so nothing here would be kept. Open the canvas in a regular window or allow site storage.",
-    "noticePlanLimitBoard": "Your plan's limit for saved boards is reached. This board stays on this device until you upgrade.",
+    "noticeStorageUnavailable": "This browser cannot save sessions on this device, so nothing here would be kept. Open the canvas in a regular window or allow site storage.",
+    "noticePlanLimitBoard": "Your plan's limit for saved sessions is reached. This session stays on this device until you upgrade.",
     "noticeConflictsHeld": "{count, plural, one {# edit conflicts with a change from another tab or device. Review it in the Brain chat.} other {# edits conflict with changes from another tab or device. Review them in the Brain chat.}}",
     "scopeKind": "Scope",
     "scopeId": "Scope ID",
@@ -24784,7 +24784,7 @@
     "changeFailureRatePct": "Change failure rate (%)",
     "mttrHours": "MTTR (hrs)",
     "avgOkrProgress": "Avg OKR progress",
-    "deliveryRollupHint": "Mirrors the PMO rollup for one scope onto this board. Nothing here is authored by hand — Refresh pulls the live numbers.",
+    "deliveryRollupHint": "Mirrors the PMO rollup for one scope into this session. Nothing here is authored by hand — Refresh pulls the live numbers.",
     "refreshDeliveryRollup": "Refresh from PMO",
     "baseBranch": "Base branch",
     "commitSha": "Commit",
@@ -25279,7 +25279,7 @@
       "promptDrawing": "What should I check about the {name} drawing?",
       "noticeModel": "{name} read as a 3D model — {facets, number} facets",
       "noticeDrawing": "{name} read as a CAD drawing",
-      "noticeDiagram": "{name} is on the board as a {notation} diagram",
+      "noticeDiagram": "{name} is in the session as a {notation} diagram",
       "noticeDiagramConverted": "{name} was a {source} drawing — read as an editable {notation} diagram",
       "promptDiagram": "What should I change about {name}?",
       "diagramShape": "{notation} · {shapes} shapes · {connections} connections",
@@ -25937,8 +25937,8 @@
       "pendingRemovalAccept": "Accept removal",
       "pendingRemovalKeep": "Keep it",
       "pendingRemovalAcceptLabel": "Accept removal of {title}",
-      "pendingRemovalKeepLabel": "Keep {title} on the board",
-      "deleteObject": "Remove {title} from the board",
+      "pendingRemovalKeepLabel": "Keep {title} in the session",
+      "deleteObject": "Remove {title} from the session",
       "deleteLocked": "{title} is locked in place — unlock it to remove it",
       "websiteMarkupFrameTitle": "Embedded content",
       "gameRobloxReady": "Roblox place built. Download it and open it in Roblox Studio to play.",
@@ -26677,12 +26677,12 @@
     "sessionOutcomeMetrics": "Session outcome metrics",
     "attributed": {
       "title": "What it did for somebody",
-      "help": "The metrics above measure how this board worked. These measure what came of it.",
+      "help": "The metrics above measure how this session worked. These measure what came of it.",
       "loading": "Looking for what it produced…",
-      "unpublished": "Nothing from this board has been published yet, so there is nothing to attribute.",
+      "unpublished": "Nothing from this session has been published yet, so there is nothing to attribute.",
       "noneYet": "Published, but nobody has done anything with it in the last {days} days.",
       "window": "Last {days} days",
-      "thisBoard": "This board",
+      "thisBoard": "This session",
       "siteFallback": "Site {id}",
       "sparkAria": "{metric} for {subject}, day by day",
       "metric": {
@@ -26967,7 +26967,7 @@
     "sharedDefaultHostName": "Host",
     "sharedUnavailable": "Shared canvases aren’t available right now",
     "sharedEnded": "That shared canvas has ended",
-    "sharedBoardTooLarge": "This board is too large to keep in sync — saved on this device only",
+    "sharedBoardTooLarge": "This session is too large to keep in sync — saved on this device only",
     "noDiagramSource": "This object has no diagram source to export.",
     "documentBody": "Document",
     "documentBodyPlaceholder": "Write the document in Markdown. Headings, lists, and tables all render on the canvas.",
@@ -27005,7 +27005,7 @@
       "category_web": "Site",
       "category_other": "Other",
       "sourceGroup": "File source",
-      "sourceBoard": "This board",
+      "sourceBoard": "This session",
       "sourceCloud": "Cloud"
     },
     "drive": {
@@ -27042,7 +27042,7 @@
     "creativeNoMediaModel": "Publish a BuilderForce media model to render this object",
     "creativeNoFrames": "The model returned no readable frames",
     "modeSaveFailed": "Could not save the session mode",
-    "objectsRejected": "{count, plural, one {# object could not be opened} other {# objects could not be opened}} — this build does not know the kind {kinds}. The rest of the board loaded.",
+    "objectsRejected": "{count, plural, one {# object could not be opened} other {# objects could not be opened}} — this build does not know the kind {kinds}. The rest of the session loaded.",
     "alignNeedsTwo": "Select at least two objects to align",
     "objectsAligned": "{count, plural, one {# object aligned} other {# objects aligned}}",
     "editorActions": "Editor actions",
@@ -27087,7 +27087,7 @@
     "resumeLinkCopied": "Public résumé link copied",
     "resumeEmbedCopied": "Résumé embed link copied",
     "resumeShareRevoked": "Résumé link revoked",
-    "noticeDealMoved": "Deal moved to {stage} — the record and the board are both updated",
+    "noticeDealMoved": "Deal moved to {stage} — the record and the session are both updated",
     "noticeDealNotMoved": "The deal could not be moved. The card is unchanged.",
     "noticeConcurrentMerged": "Concurrent changes merged; saving again…",
     "noticeUpdatedByCollaborator": "Updated by a collaborator",
@@ -27172,7 +27172,7 @@
     "gateAttachmentTitle": "Create an account to read this scan",
     "gateAttachmentBody": "Reading a scanned page takes a model call billed to a workspace, so it needs an account and a saved canvas. Create a free one and this canvas — objects, conversation and layout — comes with you.",
     "gateSignedInTitle": "Save this session to your account",
-    "gateSignedInBody": "“{action}” needs a session saved to your account to point at. Save this board — its objects, conversation and layout come with it — and carry on from exactly here.",
+    "gateSignedInBody": "“{action}” needs a session saved to your account to point at. Save this session — its objects, conversation and layout come with it — and carry on from exactly here.",
     "gateSaveToAccount": "Save to my account",
     "noticeSavingToAccount": "Saving…",
     "noticeSaveToAccountFailed": "This session could not be saved to your account. Try again in a moment.",
@@ -27228,14 +27228,14 @@
     "goldenSetStatus": "Golden set",
     "goldenSetEdgeLabel": "golden set",
     "noticeSubmissionsAlreadyDistributed": "Every enrolled learner already has a submission for this assignment.",
-    "noticeSubmissionsNoCohort": "This assignment's cohortRef does not match a cohort on the board, or that cohort has no roster yet.",
+    "noticeSubmissionsNoCohort": "This assignment's cohortRef does not match a cohort in the session, or that cohort has no roster yet.",
     "noticeGradebookComputed": "Gradebook computed: {mean}% mean, {marked} of {total} learners marked",
     "noticeGradebookEmpty": "Nothing to compute yet — no learners or no assignment columns on this gradebook.",
     "noticeSubmissionMarked": "{name} marked: {percent}% ({mark} of {total})",
     "noticeSubmissionMarkedLate": "{name} marked: {percent}% ({mark} of {total}), {days, plural, one {# day} other {# days}} late, {deducted} deducted",
     "noticeSubmissionNoPlacements": "This submission has no rubric placements yet. Write one row per criterion to `placements` — '{'criterion, levelIndex, comment'}' — then invoke `mark` again.",
     "noticeSubmissionPlacementsIncomplete": "Not every criterion is placed yet: {criteria}. Add the missing rows to `placements` and invoke `mark` again.",
-    "noticeSubmissionNoRubric": "Could not find this submission's assignment or its rubric on the board.",
+    "noticeSubmissionNoRubric": "Could not find this submission's assignment or its rubric in the session.",
     "noticeSubmissionRubricBroken": "The rubric this assignment marks against is not usable yet: {reason}",
     "noticeSubmissionScorePushed": "Score also sent to the connected LMS.",
     "noticeSubmissionScorePushFailed": "Marked locally, but the connected LMS rejected the score: {reason}",
@@ -27274,7 +27274,7 @@
     "noticePrdNotSaved": "Project PRD was not saved",
     "noticeQualityCardAdded": "Quality card added — run a diagnostic to establish a score",
     "noticeSaveFailed": "Save failed",
-    "noticeSaveConflict": "Someone else saved first — reopen the board to see their version.",
+    "noticeSaveConflict": "Someone else saved first — reopen the session to see their version.",
     "noticeStandupFramePrepared": "Stand-up frame prepared",
     "noticeObjectLocked": "This object is being edited by another collaborator",
     "noticeLensAlreadyExpanded": "This project lens is already expanded",
@@ -27321,7 +27321,7 @@
           },
           "cards": {
             "0": { "title": "Post the referral link where builders already are", "note": "Indie Hackers, r/SaaS, your own network. Lead with the canvas, not the feature list." },
-            "1": { "title": "Send the deck + a 20-minute canvas walkthrough", "note": "The deck is on this board — attach it, do not link to a login wall." },
+            "1": { "title": "Send the deck + a 20-minute canvas walkthrough", "note": "The deck is in this session — attach it, do not link to a login wall." },
             "2": { "title": "List 10 agencies who resell tooling", "note": "The pitch is margin: they bill their clients for what this builds." },
             "3": { "title": "Offer a co-branded pilot for one client project", "note": "One project, one month, their logo on the canvas." },
             "4": { "title": "Find the champion before the budget holder", "note": "A team plan closes when somebody inside wants it, not when you email the CFO." },
@@ -27338,8 +27338,8 @@
         "o4": { "title": "Weekly goals & my links", "data": { "status": "Active" } },
         "o5": { "title": "Demos & coaching", "data": { "status": "Needs scheduling" } },
         "o6": { "title": "Sales deck & media kit", "data": { "status": "Ready to send", "subtitle": "The pitch deck as PDF and PowerPoint, plus every slide as a PNG." } },
-        "o7": { "title": "CRO — your sales coach", "data": { "status": "Ready", "subtitle": "Reviews your pipeline, names the stage that is killing deals, and gives you the next action.", "instructions": "You are the CRO coaching a Builderforce sales associate. Read their live pipeline on this canvas before answering anything. Every week: name the ONE stage where deals are dying, say why, and give the next action for the two highest-value stalled cards. Hold them to the weekly activity goals on this board — outreach, new contacts, meetings booked. Never invent pipeline. If a number is not on this board, say it is missing and ask for it." } },
-        "o8": { "title": "How this board works", "data": { "status": "Read me first", "content": "1. Work the kanban left to right. A lane is a segment — the same stage is different work for a founder and for an enterprise buyer.\n\n2. Share the links on the goals card. Every signup through them is attributed to you.\n\n3. Ask the CRO for a weekly review. It reads THIS board, so keep it current.\n\n4. The Sales Hub (left menu) has your leads, reports, payouts and inbox." } },
+        "o7": { "title": "CRO — your sales coach", "data": { "status": "Ready", "subtitle": "Reviews your pipeline, names the stage that is killing deals, and gives you the next action.", "instructions": "You are the CRO coaching a Builderforce sales associate. Read their live pipeline in this session before answering anything. Every week: name the ONE stage where deals are dying, say why, and give the next action for the two highest-value stalled cards. Hold them to the weekly activity goals in this session — outreach, new contacts, meetings booked. Never invent pipeline. If a number is not in this session, say it is missing and ask for it." } },
+        "o8": { "title": "How this session works", "data": { "status": "Read me first", "content": "1. Work the kanban left to right. A lane is a segment — the same stage is different work for a founder and for an enterprise buyer.\n\n2. Share the links on the goals card. Every signup through them is attributed to you.\n\n3. Ask the CRO for a weekly review. It reads THIS session, so keep it current.\n\n4. The Sales Hub (left menu) has your leads, reports, payouts and inbox." } },
         "e0": "targets", "e1": "creates leads", "e2": "measures", "e3": "against goals", "e4": "attaches to", "e5": "coached by", "e6": "books"
       },
       "campaign": {
@@ -27403,7 +27403,7 @@
       },
       "assessment-cycle": {
         "o0": { "title": "PHYS2041 · Semester 2", "data": { "status": "Import a roster", "term": "2026 Semester 2", "instructors": { "0": "Module lead", "1": "Tutor" }, "summary": "Import the roster from a CSV or a connected LMS — every submission and mark joins on the learner ref it carries." } },
-        "o1": { "title": "Assignment 1 · Literature critique", "data": { "status": "Draft brief", "latePolicy": "5% per day, zero after 5 days", "brief": "Critique one paper from the reading list: state its claim, assess whether the evidence supports it, and identify the strongest objection.", "deliverables": { "0": { "title": "Critique", "detail": "1,500 words, PDF" }, "1": { "title": "Reference list", "detail": "APA, on the board" } } } },
+        "o1": { "title": "Assignment 1 · Literature critique", "data": { "status": "Draft brief", "latePolicy": "5% per day, zero after 5 days", "brief": "Critique one paper from the reading list: state its claim, assess whether the evidence supports it, and identify the strongest objection.", "deliverables": { "0": { "title": "Critique", "detail": "1,500 words, PDF" }, "1": { "title": "Reference list", "detail": "APA, in the session" } } } },
         "o2": { "title": "Critique rubric", "data": { "status": "Add descriptors", "levels": { "0": "Fail", "1": "Pass", "2": "Credit", "3": "Distinction" },
           "moderationRule": "Double-blind mark every fail and every distinction; a gap over 10 marks goes to a third marker.",
           "criteria": { "columns": { "0": "Fail", "1": "Pass", "2": "Credit", "3": "Distinction" }, "rows": {
@@ -27505,7 +27505,7 @@
       },
       "sales-hub": {
         "name": "Sales Hub",
-        "description": "The prescriptive board for selling Builderforce: a kanban by segment, the read-out, the deck, and a CRO coach."
+        "description": "The prescriptive session for selling Builderforce: a kanban by segment, the read-out, the deck, and a CRO coach."
       },
       "assessment-cycle": {
         "name": "Assessment cycle",
@@ -27640,7 +27640,7 @@
       "reload": "Reload page",
       "openInNewTab": "Open in a new tab",
       "emptyTitle": "No page loaded",
-      "emptyHint": "Enter a web address above, or drop a link onto the board.",
+      "emptyHint": "Enter a web address above, or drop a link into the session.",
       "loading": "Loading {host}…",
       "checking": "Checking whether this page can be embedded…",
       "blockedTitle": "{host} does not allow being embedded",
@@ -27651,7 +27651,7 @@
       "statusLive": "Live",
       "addressLabel": "Web address",
       "reread": "Reload and re-read page",
-      "inspectorHint": "The page is loaded live on the board. Its text is also read into the canvas so Brain can answer questions about it.",
+      "inspectorHint": "The page is loaded live in the session. Its text is also read into the canvas so Brain can answer questions about it.",
       "mixedTitle": "{host} is served over http://",
       "mixedHint": "A secure page cannot embed an insecure one. The page text is shown instead — open it in a new tab, or view it from the VS Code extension.",
       "reportRegion": "What this page reported",
@@ -27699,7 +27699,7 @@
       "publishRoblox": "Publish to Roblox",
       "robloxPublished": "Published to Roblox as version {version}",
       "gateTitle": "Create an account to build a Roblox place",
-      "gateBody": "The Luau and the .rbxlx are written on the server. A playable web game needs no account — ask for one and it is built on this board right now.",
+      "gateBody": "The Luau and the .rbxlx are written on the server. A playable web game needs no account — ask for one and it is built in this session right now.",
       "proposal": "Built a playable game: {title}"
     },
     "teammateSeated": "In this session",
@@ -27834,7 +27834,7 @@
       "campaignPublishedUploading": "Published to {published} of {targets} accounts. {uploading} still uploading to YouTube — progress shows on the campaign.",
       "campaignScheduled": "Scheduled for {count} accounts.",
       "campaignUpdateFailed": "That campaign could not be updated.",
-      "boardMedia": "Attach from this board",
+      "boardMedia": "Attach from this session",
       "boardMediaHelp": "Picked pictures and clips are published to a public URL automatically — that is what Instagram and TikTok need to fetch them.",
       "mediaTabOnly": "That file is only held in this browser tab. Re-generate or re-upload it so it has a durable source.",
       "mediaNotPublic": "A social network fetches media itself, so it needs a public https URL — this one is neither https nor inline media.",
@@ -28289,12 +28289,12 @@
           "untested": "Untested — no customer interview, experiment, or form is linked yet. Talk to someone before you build.",
           "tested": "Tested by {interviews, plural, =0 {no interviews} one {# interview} other {# interviews}} and {experiments, plural, =0 {no experiments} one {# experiment} other {# experiments}}.",
           "testedForms": "Tested by {forms, plural, one {# form} other {# forms}}.",
-          "missing": "Not on this board yet: {refs}."
+          "missing": "Not in this session yet: {refs}."
         }
       }
     },
     "datasetImportedWithPii": "Imported {name} — {rows} rows, {columns} columns. {pii} columns hold personal data and are masked.",
-    "outlineSearch": "Search this board",
+    "outlineSearch": "Search this session",
     "outlineSavedViews": "Saved views",
     "outlineSaveView": "Save view",
     "outlineSaveViewPlaceholder": "Name this search",
@@ -28367,9 +28367,9 @@
     "noticeAnnotationAdded": "Annotated {title} — it moves with the object.",
     "noticeStrokesErased": "Erased {count} stroke(s).",
     "gateQaTitle": "Create an account to run these tests",
-    "gateQaBody": "The QA library, its login personas and its scheduled runs are workspace resources. Every case on this board already carries runnable Playwright source you can download and run locally right now.",
+    "gateQaBody": "The QA library, its login personas and its scheduled runs are workspace resources. Every case in this session already carries runnable Playwright source you can download and run locally right now.",
     "gateRealizeTitle": "Create an account to make this go live",
-    "gateRealizeBody": "Building it for real means creating a project, publishing it and wiring the connectors it depends on — workspace resources. The plan already on this board — its setup guide, required connectors and secrets — is real and yours either way.",
+    "gateRealizeBody": "Building it for real means creating a project, publishing it and wiring the connectors it depends on — workspace resources. The plan already in this session — its setup guide, required connectors and secrets — is real and yours either way.",
     "noGeneratedSpec": "This object has no generated test source yet.",
     "people": {
       "empty": "Nothing authored on this {label} yet.",
@@ -29139,7 +29139,7 @@
         "inFlight": "In flight"
       }
     },
-    "noticeGateEvaluated": "Release gate evaluated from the runs and defects on this board — {score}% of criteria met.",
+    "noticeGateEvaluated": "Release gate evaluated from the runs and defects in this session — {score}% of criteria met.",
     "hiringShortlistRanked": "{count} ranked",
     "hiringShortlistCreated": "Screen resumes",
     "hiringShortlistUpdated": "Update shortlist “{title}”",
@@ -29288,14 +29288,14 @@
       }
     },
     "publish": {
-      "accountTitle": "Save this board first",
+      "accountTitle": "Save this session first",
       "accountBody": "Selling something means it has to live somewhere other people can reach. Create an account to publish it.",
       "crumb": "Marketplace",
       "title": "Sell this in the marketplace",
-      "loading": "Reading the board…",
-      "emptyBoard": "Nothing on this board can be sold yet. Make a game, a site, a workflow, a dashboard or a document first.",
+      "loading": "Reading the session…",
+      "emptyBoard": "Nothing in this session can be sold yet. Make a game, a site, a workflow, a dashboard or a document first.",
       "whatLabel": "What are you selling?",
-      "wholeBoard": "The whole board — {title}",
+      "wholeBoard": "The whole session — {title}",
       "kindLabel": "What is it?",
       "nameLabel": "Name",
       "namePlaceholder": "What buyers will see",
@@ -29326,7 +29326,7 @@
         "automation": "Automation",
         "agent": "Agent",
         "template": "Template",
-        "pack": "Board pack",
+        "pack": "Session pack",
         "dashboard": "Dashboard",
         "playbook": "Playbook",
         "course": "Course",
@@ -29342,7 +29342,7 @@
         "open": "Buyers open the live site.",
         "run": "Buyers run it.",
         "preview": "Buyers read it.",
-        "install": "Buyers copy it onto their own board."
+        "install": "Buyers copy it into their own session."
       },
       "trialHint": {
         "full": "Anyone can use it in full; paying is how they support you and keep a copy.",
@@ -29746,9 +29746,9 @@
       "addedToCanvas": "I added the requested content to the canvas.",
       "noAnswer": "I couldn't prepare any canvas changes from that request.",
       "providerFailed": "The model provider failed partway through this request — it stopped responding or was overloaded — and no other model was available to take over. Nothing is wrong with what you asked — send it again, or pick a different model from the / menu.",
-      "stoppedPartway": "The model stopped responding partway through this request, so it is not finished. What it completed is on the board — say \"continue\" to pick up where it left off, or pick a different model from the / menu.",
+      "stoppedPartway": "The model stopped responding partway through this request, so it is not finished. What it completed is in the session — say \"continue\" to pick up where it left off, or pick a different model from the / menu.",
       "toolError": "I couldn't prepare the requested canvas changes: {detail}",
-      "stepsExhausted": "I used every step this turn allows and stopped here; everything I built so far is on the board. Say \"continue\" and I will pick up where I left off.",
+      "stepsExhausted": "I used every step this turn allows and stopped here; everything I built so far is in the session. Say \"continue\" and I will pick up where I left off.",
       "stepsExhaustedFiles": "Changed so far: {files}.",
       "stepsExhaustedUnchanged": "I used every step this turn allows reading the app and stopped before changing it, so nothing is different yet. Say \"continue\" and I will make the changes.",
       "buildNotAuthored": "I set up the app's starter workspace but did not write the app itself, so the preview still shows the template page. Say \"continue\" and I will build what you asked for.",
@@ -29786,7 +29786,7 @@
         "superseded": "Superseded"
       },
       "now": "now",
-      "draftNote": "Your board as it is now. Nothing captured yet.",
+      "draftNote": "Your session as it is now. Nothing captured yet.",
       "holders": "{count, plural, =0 {Nobody holds this version} one {# buyer holds this version} other {# buyers hold this version}}",
       "stageAction": "Stage this version",
       "revertAction": "Put back on sale",
@@ -29839,7 +29839,7 @@
     "noticeIdeaFormCreated": "A form is ready to ask people about {idea}.",
     "noticeIdeaActFailed": "That idea action could not be completed.",
     "noticeIdeaNothingToReveal": "Name the interview, experiment or form that tested this idea before grading it.",
-    "noticeIdeaRevealMissing": "None of the named evidence is on this board: {refs}.",
+    "noticeIdeaRevealMissing": "None of the named evidence is in this session: {refs}.",
     "ideaDecision": {
       "pursue": "Pursue",
       "pivot": "Pivot",
@@ -29847,14 +29847,14 @@
     },
     "noticeIdeaDecision": "Decision: {verdict}",
     "noticeIdeaRevealMet": "The evidence answered. This idea is validated.",
-    "noticeIdeaRevealMissed": "The named evidence is on the board but has not answered yet. Not a grade of yes — a miss until it does.",
+    "noticeIdeaRevealMissed": "The named evidence is in the session but has not answered yet. Not a grade of yes — a miss until it does.",
     "surface": {
       "facilitate": {
         "label": "Facilitate"
       },
       "chat": {
         "label": "Chat",
-        "openBoard": "{count, plural, =0 {Open the board} one {Open the board · # object} other {Open the board · # objects}}",
+        "openBoard": "{count, plural, =0 {Open the session} one {Open the session · # object} other {Open the session · # objects}}",
         "participants": "Who is in this conversation"
       },
       "scene3d": {
@@ -29901,7 +29901,7 @@
         "regionLabel": "This session's insights",
         "openFull": "Open full dashboard",
         "thisCanvas": "This canvas",
-        "noBoardMetric": "No metric on this board yet"
+        "noBoardMetric": "No metric in this session yet"
       },
       "sessions": {
         "label": "Visitors",
@@ -29933,7 +29933,7 @@
         "unknown": "Collaborator",
         "you": "You",
         "inRoom": "In the room",
-        "onBoard": "On the board",
+        "onBoard": "In the session",
         "agent": "Agent",
         "thinking": "Thinking…",
         "noWebglTitle": "3D is not available on this device",
@@ -30360,7 +30360,7 @@
           "nextStep": "Next: {step}",
           "planInterview": "Plan an interview",
           "askPeople": "Ask people",
-          "openOnBoard": "Open on board",
+          "openOnBoard": "Open in session",
           "interviewTitle": "Interview: {idea}",
           "formTitle": "Ask: {idea}"
         },
@@ -30474,9 +30474,9 @@
     "diagramAddedStatus": "Added to diagram",
     "connectedSources": "Connected sources",
     "connectedGateTitle": "Sign in to use {source}",
-    "connectedGateBody": "{source} reads an account connected to your workspace, so it needs you signed in. Create a free account or sign in — this board stays exactly as it is.",
+    "connectedGateBody": "{source} reads an account connected to your workspace, so it needs you signed in. Create a free account or sign in — this session stays exactly as it is.",
     "gateBrainTurnTitle": "Sign in to ask Brain",
-    "gateBrainTurnBody": "Your session on this board has ended, so Brain cannot reach your workspace. Sign in again — this board stays exactly as it is.",
+    "gateBrainTurnBody": "Your sign-in has expired, so Brain cannot reach your workspace. Sign in again — this session stays exactly as it is.",
     "gateCallTitle": "Sign in to start a call",
     "gateCallBody": "Calls run inside a workspace, so everyone you invite can join from this canvas. Create a free account to start one; this canvas stays exactly as it is.",
     "standupRoundPrompt": "{mentions} Standup time. Each of you, give a short update on this session: what you have done, what you will do next, and anything blocking you.",
@@ -30488,7 +30488,7 @@
     "founderTriggerEvaluated": "Trigger evaluated: {title}",
     "listEditor": {
       "empty": "Nothing in this list yet.",
-      "emptyAllAssignments": "While this list is empty, every assignment on the board is used.",
+      "emptyAllAssignments": "While this list is empty, every assignment in the session is used.",
       "entry": "{label}, item {position}",
       "detail": "{label}, details of item {position}",
       "detailPlaceholder": "Details",
@@ -30534,10 +30534,10 @@
     },
     "noticeMovedIntoFrame": "{count, plural, one {# object moved into {title}} other {# objects moved into {title}}}",
     "barGroup": {
-      "board": "Board",
-      "boardLabel": "This board",
-      "ideaLabel": "Idea — put something on the board",
-      "makeLabel": "Make — shape what is on the board",
+      "board": "Session",
+      "boardLabel": "This session",
+      "ideaLabel": "Idea — put something in the session",
+      "makeLabel": "Make — shape what is in the session",
       "measureLabel": "Measure — read how it is doing",
       "reachLabel": "Reach — share it, and take it out of here",
       "runLabel": "Run — start it, or show it running",
@@ -30549,7 +30549,7 @@
     "commandBar": "Canvas commands",
     "runCanvas": "Run",
     "runCanvasTitle": "Open the app this session builds and run it",
-    "quickAdd": "Add to the board",
+    "quickAdd": "Add to the session",
     "runCanvasLabel": "Run this canvas",
     "nodePanel": {
       "config": "Settings",
@@ -30568,7 +30568,7 @@
       "scheduleOff": "Off",
       "every": "Every",
       "everyMinutes": "{minutes} minutes",
-      "scheduleFloorHint": "Fifteen minutes is the floor - every run is a poll, and a board of fifteen scheduled steps adds up fast.",
+      "scheduleFloorHint": "Fifteen minutes is the floor - every run is a poll, and a session of fifteen scheduled steps adds up fast.",
       "onlyBetween": "Only between",
       "fromHour": "From",
       "toHour": "Until",
@@ -30581,10 +30581,10 @@
       "role": "Role",
       "focus": "Current focus",
       "model": "Model",
-      "modelPlaceholder": "Follow the board default",
+      "modelPlaceholder": "Follow the session default",
       "builtinSeat": "Built-in seat",
       "customAgent": "Custom agent",
-      "builtinSeatHint": "This seat comes from the role catalog - its brief, its tools and its review rights come with it. What you set here is how it works on this board.",
+      "builtinSeatHint": "This seat comes from the role catalog - its brief, its tools and its review rights come with it. What you set here is how it works in this session.",
       "timerDurationMs": "Timebox (ms)",
       "transclusionDocumentId": "Document id",
       "componentId": "Component id"
@@ -30599,7 +30599,7 @@
       "allGroups": "Everything",
       "noMatches": "Nothing matches {query}.",
       "insertLabel": "Choose what comes next",
-      "addLabel": "Add to the board"
+      "addLabel": "Add to the session"
     },
     "dockPrompt": "Dock the prompt into Brain",
     "floatPrompt": "Float the prompt over the World",
@@ -30645,12 +30645,12 @@
       "document": "A rich-text document you can write, format, and edit with AI.",
       "slides": "A slide deck you can build, present, and edit with AI help.",
       "knowledge": "A knowledge base article or SOP your team can search and reference.",
-      "file": "An uploaded file stored on the board for reference or download.",
+      "file": "An uploaded file stored in the session for reference or download.",
       "url": "A bookmarked web link, previewed live on the canvas.",
       "note": "A quick sticky note for ideas, reminders, or context.",
       "drawing": "A freehand whiteboard for sketching ideas and diagrams.",
-      "frame": "A frame that groups and presents a section of the board, like a slide.",
-      "comment": "A threaded comment for discussing work directly on the board.",
+      "frame": "A frame that groups and presents a section of the session, like a slide.",
+      "comment": "A threaded comment for discussing work directly in the session.",
       "timer": "A shared countdown timer for meetings and timeboxed work.",
       "roadmap": "A visual roadmap of items and milestones for your project.",
       "prd": "A product requirements doc defining scope, goals, and specs.",
@@ -30669,7 +30669,7 @@
       "selection": "A code snippet selected live in your connected editor.",
       "diagnostics": "Live errors and warnings streamed from your connected editor.",
       "terminal": "Live terminal output streamed from your connected editor session.",
-      "service": "A locally running dev service, previewed live on the board.",
+      "service": "A locally running dev service, previewed live in the session.",
       "salesPipeline": "A sales pipeline tracking deals from lead to close.",
       "salesCampaign": "An outbound sales campaign tracking sends, replies, and results.",
       "salesContact": "Track a prospect's details, history, and next steps.",
@@ -30846,7 +30846,7 @@
     "startStandupTitle": "Start a standup with everyone on this canvas",
     "northStar": "North star",
     "proveThisIdea": "Make it real",
-    "proveThisIdeaTitle": "Hand this board's idea to the proof picker and start measuring it",
+    "proveThisIdeaTitle": "Hand this session's idea to the proof picker and start measuring it",
     "sellMotion": {
       "empty": "This {label} has nothing authored yet.",
       "emptyHint": "Fill in the fields on the card, or ask Brain to price it, plan it or assemble it.",
@@ -31145,20 +31145,20 @@
     "presentNext": "Next frame",
     "presentPosition": "{index} of {total}",
     "presentationOrder": "Presentation order",
-    "presentationOrderHint": "Leave empty to walk this board top to bottom",
+    "presentationOrderHint": "Leave empty to walk this session top to bottom",
     "noticePayRunNeedsAccount": "Reading a pay run back calls your connected payroll provider, so it needs a saved workspace.",
-    "noticePayRunNoReference": "This card has no provider reference, so there is nothing to re-read. Ask Brain to sync pay runs — that is what puts real runs on the board.",
+    "noticePayRunNoReference": "This card has no provider reference, so there is nothing to re-read. Ask Brain to sync pay runs — that is what puts real runs in the session.",
     "noticePayRunNoProvider": "No payroll provider is connected. Connect Gusto, Rippling, ADP or Deel, or record the run by hand from your bureau’s statement.",
     "noticePayRunNotFound": "Your payroll provider no longer returns a run {reference}. Nothing on the card was changed.",
     "noticePayRunSynced": "Pay run re-read from {source}.",
     "noticePayRunFailed": "The pay run could not be re-read. Nothing on the card was changed.",
-    "versionHistoryLocalHint": "Kept in this browser until you save the board to an account",
+    "versionHistoryLocalHint": "Kept in this browser until you save the session to an account",
     "checkpointNameLabel": "Checkpoint name",
     "checkpointNamePlaceholder": "Before the rewrite",
     "checkpointMeta": "{count} objects · {at}",
     "noCheckpoints": "No checkpoints yet. Name one before a big change and you can come back to it.",
     "noticeCheckpointRestored": "Restored “{label}”",
-    "noticeCheckpointStorageFull": "This browser has no room left to store a checkpoint of this board. Save it to an account to keep its history.",
+    "noticeCheckpointStorageFull": "This browser has no room left to store a checkpoint of this session. Save it to an account to keep its history.",
     "materializeRowsFrom": "{rows, number} rows from {source}.",
     "materializeReadFrom": "Read from {source}.",
     "materializeRows": "{rows, number} rows",
@@ -31178,7 +31178,7 @@
     "noticeHireNoPerson": "This offer names no candidate and no email address, so the employment record would be about nobody. Set its candidateRef or candidateEmail first.",
     "noticeHireNoStartDate": "This offer has no start date. Every onboarding step is dated from it, so a plan without one has no due dates at all.",
     "noticeHireAlready": "{person} was already hired from this offer. Nothing was created — hiring twice from one offer would put the same person on the payroll twice.",
-    "noticeHired": "{person} hired: an employment record and a {steps}-step onboarding plan are on the board.",
+    "noticeHired": "{person} hired: an employment record and a {steps}-step onboarding plan are in the session.",
     "hiringHiredStatus": "Hired — starts {date}",
     "hiringOfferHiredStatus": "Hired",
     "hiringOnboardingTitle": "Onboarding — {person}",
@@ -31369,7 +31369,7 @@
       "flowNamedAfterFrame": "The built workflow is named after this section: {name}.",
       "nothingToOpen": "This flow has no steps yet, so there is nothing to open.",
       "untitledStep": "Step {position}",
-      "openToBuild": "Open this flow on the board first — the board is what builds it."
+      "openToBuild": "Open this flow in the session first — that is where it is built."
     },
     "flowIssue": {
       "noSteps": "This flow has no steps to run yet.",
@@ -31401,9 +31401,9 @@
     "recordTalktrackTitle": "Record a narrated walkthrough of this canvas",
     "talktrack": {
       "title": "Record walkthrough",
-      "lead": "Share this tab and talk over it. What you say is transcribed as you go, key moments become chapters, and the recording lands on the board as a video you can trim, caption and publish.",
+      "lead": "Share this tab and talk over it. What you say is transcribed as you go, key moments become chapters, and the recording lands in the session as a video you can trim, caption and publish.",
       "start": "Start recording",
-      "stop": "Stop and add to board",
+      "stop": "Stop and add to session",
       "mark": "Mark key moment",
       "markObject": "Mark: {title}",
       "markedMoment": "Key moment",
@@ -31412,7 +31412,7 @@
       "transcriptHeading": "Transcript",
       "listening": "Listening…",
       "saving": "Saving the walkthrough…",
-      "added": "Walkthrough added to the board in {chapters} chapters.",
+      "added": "Walkthrough added to the session in {chapters} chapters.",
       "status": "{chapters} chapters",
       "objectTitle": "Walkthrough of {board}",
       "opening": "Opening",
@@ -31424,7 +31424,7 @@
       "storeFailed": "The walkthrough could not be saved.",
       "openers": "so,next,now,over here,moving on,the key thing,importantly,finally,let us,this is where"
     },
-    "pullStandupMinutes": "Pull minutes onto the board",
+    "pullStandupMinutes": "Pull minutes into the session",
     "standupGatheredSummary": "{count} participants gathered. Brain will ask each person for progress, blockers and next actions.",
     "noticeStandupStarted": "Live stand-up started",
     "noticeStandupNeverConvened": "This stand-up has not been held yet. Gather the team to start it.",
@@ -31433,9 +31433,9 @@
     "noticeStandupNotSummarized": "No minutes yet. Generate them from the meeting record first.",
     "noticeStandupNothingCaptured": "Nothing was captured at this stand-up, so there are no minutes.",
     "noticeStandupNoActionItems": "The minutes recorded no open action items.",
-    "noticeStandupNotOnSavedBoard": "This stand-up card is not on a saved board yet. Save the board, then pull the minutes.",
-    "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, one {The action item is already on the board} other {All # action items are already on the board}}",
-    "noticeStandupActionItemsPlaced": "{count, plural, one {Placed # action item on the board} other {Placed # action items on the board}}",
+    "noticeStandupNotOnSavedBoard": "This stand-up card is not in a saved session yet. Save the session, then pull the minutes.",
+    "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, one {The action item is already in the session} other {All # action items are already in the session}}",
+    "noticeStandupActionItemsPlaced": "{count, plural, one {Placed # action item in the session} other {Placed # action items in the session}}",
     "noticeStandupMinutesNeedsAccount": "Sign in to read a stand-up’s minutes",
     "noticeRealizationBuildNeedsAccount": "Sign in to build this realization",
     "noticeRealizationBuildFailed": "Could not build this realization",
@@ -31464,7 +31464,7 @@
       "label": "What you were given",
       "action": "Walk me through this session",
       "actionTitle": "Step through what was created, one group at a time",
-      "offerTitle": "{count} objects are on this board",
+      "offerTitle": "{count} objects are in this session",
       "offerBody": "Rather than reading them all at once, step through them in {count} short stops — what each group is, and which one to start with.",
       "start": "Show me round",
       "finish": "Start working",
@@ -31473,7 +31473,7 @@
       "stopTitleMany": "{count} {kind} objects",
       "stopBodyOne": "A {kind} was created here. Open it to read what it holds, or edit it in place.",
       "stopBodyMany": "These {count} were researched together, starting with {title}. Read them as one set — the comparison is the point, not any single card.",
-      "stopOverflow": "The rest of the board — {count} more kinds of object — sits around these; the outline panel lists every one of them."
+      "stopOverflow": "The rest of the session — {count} more kinds of object — sits around these; the outline panel lists every one of them."
     },
     "teammateAlreadySeated": "{name} is already in this session — bringing them into view.",
     "selectSession": "Select {title}",
@@ -31788,14 +31788,14 @@
     },
     "requirement": {
       "idea": {
-        "label": "An idea on the board",
+        "label": "An idea in the session",
         "verb": "capture it",
         "prompt": "Capture the idea this canvas is about as an idea card: the problem, who has it, and what would prove it."
       },
       "app": {
         "label": "An app built from it",
         "verb": "build it",
-        "prompt": "Build the first working version of the app for the idea on this board."
+        "prompt": "Build the first working version of the app for the idea in this session."
       },
       "live": {
         "label": "A live app — a deployment with an address",
@@ -31804,7 +31804,7 @@
       "metric": {
         "label": "A metric to read",
         "verb": "define it",
-        "prompt": "Define the one metric that says whether this app is working, with a target, and put it on the board.",
+        "prompt": "Define the one metric that says whether this app is working, with a target, and put it in the session.",
         "advisory": "Nothing here is measured yet — reaching people without a metric is spending blind."
       }
     },
@@ -31816,7 +31816,7 @@
         },
         "interview": {
           "label": "Plan a customer interview",
-          "prompt": "Plan a customer interview that tests the riskiest assumption behind the idea on this board."
+          "prompt": "Plan a customer interview that tests the riskiest assumption behind the idea in this session."
         },
         "experiment": {
           "label": "Design an experiment",
@@ -31826,15 +31826,15 @@
       "make": {
         "spec": {
           "label": "Write the spec",
-          "prompt": "Write a short PRD for the idea on this board: who it is for, the core flow, and what is out of scope."
+          "prompt": "Write a short PRD for the idea in this session: who it is for, the core flow, and what is out of scope."
         },
         "app": {
           "label": "Build the app",
-          "prompt": "Build the first working version of the app for the idea on this board."
+          "prompt": "Build the first working version of the app for the idea in this session."
         },
         "landing": {
           "label": "Make a landing page",
-          "prompt": "Make a landing page that explains the idea on this board and collects sign-ups."
+          "prompt": "Make a landing page that explains the idea in this session and collects sign-ups."
         }
       },
       "run": {
@@ -31854,15 +31854,15 @@
       "measure": {
         "metric": {
           "label": "Define the key metric",
-          "prompt": "Define the one metric that says whether this app is working, with a target, and put it on the board."
+          "prompt": "Define the one metric that says whether this app is working, with a target, and put it in the session."
         },
         "dashboard": {
           "label": "Build a dashboard",
-          "prompt": "Build a dashboard on this board from the metrics it already defines, behind-target first."
+          "prompt": "Build a dashboard in this session from the metrics it already defines, behind-target first."
         },
         "experiment": {
           "label": "Read an experiment",
-          "prompt": "Read the experiments on this board against their pass/fail lines and say what we learned."
+          "prompt": "Read the experiments in this session against their pass/fail lines and say what we learned."
         }
       },
       "reach": {
@@ -31953,11 +31953,11 @@
       "insights": {
         "whyDrop": {
           "label": "Why did the numbers drop?",
-          "prompt": "Look at this board's metrics and explain what changed and why, starting with the biggest drop in the last week."
+          "prompt": "Look at this session's metrics and explain what changed and why, starting with the biggest drop in the last week."
         },
         "weeklyGoal": {
           "label": "Set a weekly goal",
-          "prompt": "Suggest a weekly goal for this board's most important metric and add it so we can track it."
+          "prompt": "Suggest a weekly goal for this session's most important metric and add it so we can track it."
         }
       },
       "app": {
@@ -31996,14 +31996,14 @@
       "releases": "Releases",
       "openReleases": "Open releases",
       "untitledRelease": "Untitled release",
-      "noReleases": "No release on this board yet — stage one when the app is ready to go out.",
+      "noReleases": "No release in this session yet — stage one when the app is ready to go out.",
       "app": "App",
       "openApp": "Open App",
       "appStatus": "{title} · {state}",
       "stateLive": "live",
       "stateNotLive": "not deployed",
-      "appFromCode": "The code cards on this board run as an app.",
-      "noAppShort": "No app on this board yet.",
+      "appFromCode": "The code cards in this session run as an app.",
+      "noAppShort": "No app in this session yet.",
       "unnamedEnvironment": "Unnamed environment",
       "noAddress": "No address yet — planned, not live",
       "deployedAt": "Deployed {when}",
@@ -32025,17 +32025,17 @@
       "regionLabel": "Launch this canvas",
       "prove": "Prove it",
       "proveAction": "Open the proof",
-      "proveHint": "Hand this board’s idea to the proof picker and record the verdict against this session.",
+      "proveHint": "Hand this session’s idea to the proof picker and record the verdict against it.",
       "proveNeedsAccount": "Keep your work to an account to prove this idea.",
       "publish": "Publish",
       "publishAction": "Open the release",
       "listAction": "List in the marketplace",
-      "publishHint": "Build → Stage → Live for the whole board, or a marketplace listing for it.",
+      "publishHint": "Build → Stage → Live for the whole session, or a marketplace listing for it.",
       "sell": "Sell",
-      "nothingToSell": "Nothing on this board can be sold yet.",
+      "nothingToSell": "Nothing in this session can be sold yet.",
       "tell": "Tell people",
       "tellAction": "Open social",
-      "nothingTold": "No post or campaign on this board yet.",
+      "nothingTold": "No post or campaign in this session yet.",
       "told": {
         "socialPost": "Social posts",
         "socialCampaign": "Social campaigns",
@@ -32047,7 +32047,7 @@
       "accountBody": "Your app is saved on this device. A free account gives it a project and a public address — then publish it from here.",
       "deploymentTitle": "{app} — live",
       "edgeLabel": "deployed to",
-      "recorded": "Live at {url} — recorded on the board."
+      "recorded": "Live at {url} — recorded in the session."
     },
     "proof": {
       "title": "Proof scoreboard",
@@ -33166,9 +33166,9 @@
     "pendingHint": "These canvases are still held in this browser. Open one to save it to your workspace.",
     "pendingNeedsRole": "These canvases are held in this browser only. Saving them to this workspace requires the Contributor role or higher.",
     "pendingBadge": "Not saved yet",
-    "boardsFailed": "Couldn’t load the boards on this device.",
+    "boardsFailed": "Couldn’t load the sessions on this device.",
     "untitled": "Untitled canvas",
-    "signedOutSubtitle": "The boards you started in this browser. Sign in to keep them and to see everything your workspace has made.",
+    "signedOutSubtitle": "The sessions you started in this browser. Sign in to keep them and to see everything your workspace has made.",
     "startLocalCanvas": "+ Start a canvas",
     "media": {
       "failedTitle": "Uploads that need attention",
@@ -33178,10 +33178,10 @@
       "tooLarge": "That file is larger than the workspace allows (10 MB; 100 MB for MP4, WebM or QuickTime video)."
     },
     "deviceBoard": {
-      "notFound": "This board link is not valid."
+      "notFound": "This session link is not valid."
     },
     "availableOffline": "Available offline",
-    "offlineNotice": "You are offline. Showing the boards held on this device.",
+    "offlineNotice": "You are offline. Showing the sessions held on this device.",
     "appsOnly": "Apps only",
     "home": {
       "title": "What will you build?",
@@ -33278,7 +33278,7 @@
     "roleTeammate": "teammate",
     "chipJoin": "Add {name} ({role}) to this session — drag it on, or press Enter",
     "chipLocked": "{name} is not set up in this workspace yet",
-    "chipOnBoard": "{name} ({role}) is on this board — press to bring its card into view",
+    "chipOnBoard": "{name} ({role}) is in this session — press to bring its card into view",
     "inviteSignedOut": "Sign in to invite",
     "moreSeats": "{count} more seats"
   },
@@ -34767,12 +34767,12 @@
     "badgeSystem": "✦ Startup operating system",
     "titleLead": "Idea to real.",
     "titleSub": "One canvas. Every seat.",
-    "lede": "Nine business domains, each owned by a C-suite teammate you can drag onto the board — so every capability maps to somebody accountable for it, not to a menu nobody owns.",
+    "lede": "Nine business domains, each owned by a C-suite teammate you can drag into the session — so every capability maps to somebody accountable for it, not to a menu nobody owns.",
     "ctaCanvas": "Open the canvas →",
     "ctaPricing": "View pricing",
     "check": {
       "noCard": "No credit card",
-      "boardFirst": "Your board before your account",
+      "boardFirst": "Your session before your account",
       "soc2": "SOC 2 ready"
     },
     "overviewTitle": "Platform overview",
@@ -34784,7 +34784,7 @@
       "features": "Sub-views"
     },
     "domainsBadge": "Product domains",
-    "domainsTitle": "{count} domains, {count} owners, one board",
+    "domainsTitle": "{count} domains, {count} owners, one session",
     "domainsLede": "Each domain is owned by a seat on your team. Open it from the menu or from the teammate — both land on the same surface, because both read the same list.",
     "foundationsBadge": "Foundations",
     "foundationsTitle": "{count} things every seat stands on",
@@ -34815,7 +34815,7 @@
       },
       {
         "q": "Why is a reference page a panel?",
-        "a": "Because losing your board to read about SOC 2 is a bad trade. Signed out these are ordinary pages with ordinary URLs. Signed in, the same page opens over the board you were working on, and Esc puts you back with your agent turn still running."
+        "a": "Because losing the session you are working in to read about SOC 2 is a bad trade. Signed out these are ordinary pages with ordinary URLs. Signed in, the same page opens over your session, and Esc puts you back with your agent turn still running."
       },
       {
         "q": "Is the marketplace only for freelancers?",
@@ -34828,7 +34828,7 @@
     ],
     "closeTitle": "Ready to replace the stack?",
     "closeLede": "One platform instead of five, and one menu instead of seven. Start on the canvas; claim your company when you have one.",
-    "closeFine": "No credit card · your board is yours before you sign up · upgrade whenever",
+    "closeFine": "No credit card · your session is yours before you sign up · upgrade whenever",
     "methodBadge": "The method"
   },
   "referencePanel": {
@@ -35130,7 +35130,7 @@
     "salesLink": "Sales link",
     "salesLinkHint": "Use this for deals you personally sold. It pays the higher sales rate.",
     "canvasTitle": "Your selling canvas",
-    "canvasIntro": "The pipeline, targets, campaign, deck and your CRO coach live on the board. This hub is the read-out.",
+    "canvasIntro": "The pipeline, targets, campaign, deck and your CRO coach live in the session. This hub is the read-out.",
     "openCanvas": "Open my canvas",
     "balanceTitle": "Commission",
     "earned": "Earned",
@@ -35208,7 +35208,7 @@
       "defaultOwner": "My",
       "workspaceFailed": "We could not prepare your sales workspace.",
       "canvasTitle": "Sales Hub — my selling canvas",
-      "canvasDescription": "The prescriptive board for selling Builderforce: pipeline by segment, the read-out, the deck, and your CRO coach.",
+      "canvasDescription": "The prescriptive session for selling Builderforce: pipeline by segment, the read-out, the deck, and your CRO coach.",
       "canvasPrompt": "Review my pipeline and tell me the highest-impact sales action for this week.",
       "canvasFailed": "We could not open your sales canvas.",
       "eyebrow": "Sales Hub",
@@ -35288,7 +35288,7 @@
       "automation": "Automation",
       "agent": "Agent",
       "template": "Template",
-      "pack": "Board pack",
+      "pack": "Session pack",
       "dashboard": "Dashboard",
       "playbook": "Playbook",
       "course": "Course",
@@ -35330,7 +35330,7 @@
       "automation": "Automation",
       "agent": "Agent",
       "template": "Template",
-      "pack": "Board pack",
+      "pack": "Session pack",
       "dashboard": "Dashboard",
       "playbook": "Playbook",
       "course": "Course",
@@ -36241,19 +36241,19 @@
         "hosted": "Access to your running app"
       },
       "deliveryHint": {
-        "copy": "It lands on a board in their workspace and they own it. You can never reach it again.",
+        "copy": "It lands in a session in their workspace and they own it. You can never reach it again.",
         "hosted": "You keep running it; they get an account and a subscription. Your address is checked before it goes on sale."
       },
       "deliveryDefaultHint": "By default — {delivery}. You can change this when you stage a release.",
       "hosted": {
         "grace": "This app has stopped answering. The seller has {days} days to bring it back before your subscription pauses.",
         "readOnly": "This app has been down too long. Billing has stopped and you can export everything you put in.",
-        "released": "This app has been abandoned. Billing has stopped and you can take the published build onto a board of your own, at no charge."
+        "released": "This app has been abandoned. Billing has stopped and you can take the published build into a session of your own, at no charge."
       }
     }
   },
   "templates": {
-    "offlineUnavailable": "Templates need a connection. Boards you already made open offline.",
+    "offlineUnavailable": "Templates need a connection. Sessions you already made open offline.",
     "title": "Templates",
     "subtitle": "Packaged starting points that set themselves up. Answer a few questions and a working automation, its schedule and the work it needs from you all land in your workspace.",
     "searchPlaceholder": "Search templates",
@@ -36379,7 +36379,7 @@
   "ltiDeepLink": {
     "chooseMany": "Choose the items to add to your course.",
     "chooseOne": "Choose one item to add to your course.",
-    "empty": "There is nothing on this course's board to link to yet.",
+    "empty": "There is nothing in this course's session to link to yet.",
     "emptyHint": "Open the course in Builderforce and add an assignment, lecture or rubric, then come back to this picker.",
     "expired": "This content picker has expired. Close it and add the tool again from your LMS.",
     "loading": "Loading what you can add…",
@@ -36389,10 +36389,10 @@
     "title": "Add to your course"
   },
   "ltiLaunch": {
-    "genericReason": "The launch was verified, but it does not open a board from here.",
+    "genericReason": "The launch was verified, but it does not open a session from here.",
     "openWorkspace": "Open my workspace",
     "reviewRegistration": "Review the LMS registration",
-    "title": "This launch did not open a board"
+    "title": "This launch did not open a session"
   },
   "publishGig": {
     "empty": "No open tickets on this board to publish.",
@@ -36479,7 +36479,7 @@
       },
       "timeToArtifact": {
         "label": "Time to first meaningful artifact",
-        "definition": "First prompt to the first non-chat artifact on the board."
+        "definition": "First prompt to the first non-chat artifact in the session."
       },
       "reachableProofRate": {
         "label": "Proofs reaching a real, reachable artifact",
@@ -37262,7 +37262,7 @@
     "quadrantShares": "Answers by quadrant",
     "rankThem": "Put these in order",
     "readFailed": "The results could not be read.",
-    "readOnlyHint": "You have read-only access to this board, so you cannot publish or steer this poll.",
+    "readOnlyHint": "You have read-only access to this session, so you cannot publish or steer this poll.",
     "republish": "Update the poll",
     "responseCount": "{count} answered",
     "resultsHeading": "What the room said",
@@ -37313,7 +37313,7 @@
     "close": "Close",
     "exit": "Back to the world",
     "unpublishedHint": "Publish this form to get an address people can answer from a phone. No account is needed to answer.",
-    "readOnlyHint": "You have read-only access to this board, so you cannot publish or close this form.",
+    "readOnlyHint": "You have read-only access to this session, so you cannot publish or close this form.",
     "shareUrl": "Share",
     "responseCount": "Responses",
     "invitedCount": "Invited",
@@ -37374,7 +37374,7 @@
     },
     "source": {
       "own": "This calendar",
-      "board": "Dated cards on this board",
+      "board": "Dated cards in this session",
       "meetings": "Meetings",
       "tasks": "Tasks",
       "releases": "Releases & deployments",
@@ -37626,7 +37626,7 @@
         "save": "Sign in to save this work.",
         "account": "Create an account to unlock this.",
         "installTemplate": "Sign in to set this template up in a workspace.",
-        "takeCopy": "A copy lands on a board in your workspace — sign in or create an account to take it."
+        "takeCopy": "A copy lands in a session in your workspace — sign in or create an account to take it."
       }
     },
     "wall": {
@@ -39143,18 +39143,18 @@
       "recipientsHint": "One address per line, or separated by commas.",
       "recipientsPlaceholder": "cfo@example.com\nboard@example.com",
       "hourOption": "{hour}:00 UTC",
-      "boardPlaceholder": "Choose a board",
+      "boardPlaceholder": "Choose a session",
       "framePlaceholder": "Choose a frame",
       "frameOption": "{title} ({count, plural, one {# tile} other {# tiles}})",
-      "noBoards": "You have no active boards yet. A board pack sends a frame from one.",
-      "noFrames": "This board has no frames. Add a frame around the tiles you want to send, then pick it here.",
+      "noBoards": "You have no active sessions yet. A board pack sends a frame from one.",
+      "noFrames": "This session has no frames. Add a frame around the tiles you want to send, then pick it here.",
       "field": {
         "type": "Report",
         "cadence": "Cadence",
         "hour": "Delivery time",
         "recipients": "Recipients",
         "enabled": "Send this report",
-        "board": "Board",
+        "board": "Session",
         "frame": "Frame"
       },
       "type": {
@@ -40446,7 +40446,7 @@
         "modeNew": "Draft a new sequence",
         "createAndEnrol": "{count, plural, one {Create sequence and enrol # contact} other {Create sequence and enrol # contacts}}",
         "newSequence": {
-          "hint": "Drafted from the objection this fix cites. Edit it now: it is created as a draft sequence, and nothing is sent until you start it on its board.",
+          "hint": "Drafted from the objection this fix cites. Edit it now: it is created as a draft sequence, and nothing is sent until you start it in its session.",
           "nameLabel": "Sequence name",
           "stepTitle": "Step {n}",
           "delayLabel": "Days after enrolment",
@@ -40469,7 +40469,7 @@
         "done": "Done.",
         "composer": "The prompt is in the composer. Review it and press send.",
         "page": "{count, plural, one {# fix bundled into one prompt.} other {# fixes bundled into one prompt.}}",
-        "sequenceCreated": "“{name}” created as a draft sequence with {count, plural, one {# contact} other {# contacts}}. Start it on its board to send."
+        "sequenceCreated": "“{name}” created as a draft sequence with {count, plural, one {# contact} other {# contacts}}. Start it in its session to send."
       },
       "maker": {
         "fix": "Made by a coding agent",
@@ -43061,14 +43061,14 @@
       "missing_step": "An edge points to a step that does not exist: {step}",
       "required": "Required",
       "points": "{count, plural, one {# value} other {# values}}",
-      "metric_missing": "No metric called {metric} is defined on this board",
-      "metric_uncomputable": "The metric exists, but it cannot be calculated from the data on this board",
+      "metric_missing": "No metric called {metric} is defined in this session",
+      "metric_uncomputable": "The metric exists, but it cannot be calculated from the data in this session",
       "deals": "{count, plural, one {# deal} other {# deals}}",
       "priced": "Has a value",
       "unpriced": "No value yet",
       "lessons": "{count, plural, one {# lesson} other {# lessons}}",
       "run_open": "Not finished",
-      "no_brand": "No brand kit is on the board",
+      "no_brand": "No brand kit is in the session",
       "voice_missing": "The brand kit has no voice",
       "do_not_say_missing": "The brand kit does not list what to avoid saying",
       "no_audience": "No audience is chosen",
@@ -43861,7 +43861,7 @@
     "releasePending": "The hold is still being recorded. Try again in a moment.",
     "releaseError": "This run could not be released. Try again.",
     "releaseIdentityRequired": "Sign in to release this run.",
-    "releaseNotApprover": "Only an approver on this board can release this run.",
+    "releaseNotApprover": "Only an approver in this session can release this run.",
     "overridesHeading": "Overrides ignored",
     "overrides": {
       "unknownKey": "Unknown setting “{section}”",
@@ -44066,7 +44066,7 @@
       "starterKit": "Open a canvas or an app on it to add a starter kit",
       "desktop": "Available in the desktop app for now",
       "needsApp": "Open the canvas or an app in Studio to use this command",
-      "cannotEdit": "You can't edit this board",
+      "cannotEdit": "You can't edit this session",
       "noCodeWorkspace": "This app has no code workspace"
     },
     "kitIssue": {
@@ -44106,7 +44106,7 @@
       "runRestartFailed": "The app's run could not be restarted: restart it from the preview so it picks up the kit's agents."
     },
     "canvas": {
-      "added": "Added the {kit} starter app to the board."
+      "added": "Added the {kit} starter app to the session."
     },
     "launch": {
       "started": "Started {app} in the preview.",

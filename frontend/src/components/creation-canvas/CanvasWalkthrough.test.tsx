@@ -21,7 +21,7 @@ describe('CanvasWalkthrough', () => {
     const ref = createRef<CanvasWalkthroughHandle>();
     render(<CanvasWalkthrough ref={ref} boardId="b1" audienceId="u1" stops={STOPS} onReveal={vi.fn()} />);
     act(() => ref.current?.open());
-    expect(screen.getByText('3 objects are on this board')).toBeInTheDocument();
+    expect(screen.getByText('3 objects are in this session')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show me round' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'What you were given' })).toBeInTheDocument();

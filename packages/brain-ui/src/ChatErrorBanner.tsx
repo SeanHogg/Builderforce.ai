@@ -135,7 +135,7 @@ export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
   switchToHybrid: 'Switch to Hybrid',
   downloadLocalModel: 'Download a local model',
   noSpecificModel: 'Specific model is on, but no model is picked. Pick one, or switch to Hybrid.',
-  modelLacksTools: "The model you picked can only chat — it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid.",
+  modelLacksTools: "The model you picked can only chat — it can't use the tools that change your session or app. Pick a model marked Tools, or switch to Hybrid.",
   pickModel: 'Pick a model',
   engineCrashed: 'The on-device model crashed. Send again to restart it.',
   engineDetached: 'The on-device model stopped before it finished. Send again to retry.',

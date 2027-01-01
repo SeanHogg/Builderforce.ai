@@ -101,7 +101,7 @@ describe('what the outline can do without pointing at the board', () => {
     const report = node('d', 'document', 'Report', { markdown: 'The launch went well and every team met the date it had set itself.', pendingRemoval: { by: 'a1', name: 'Ada', at: '' } });
     try {
       render(<CanvasOutlineActions node={report} nodes={[report]} {...acts} onKeep={onKeep} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Keep Report on the board' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Keep Report in the session' }));
       expect(onKeep).toHaveBeenCalledWith('d');
       fireEvent.click(screen.getByRole('button', { name: 'Accept removal of Report' }));
       expect(acts.onDelete).toHaveBeenCalledWith('d');

@@ -148,7 +148,7 @@ export function useCanvasSessionApp({ nodes, nodesRef, setNodes, stage, placeApp
     }
     node.data = { ...node.data, ...patch, ...(input.starter ? { [APP_STARTER_FIELD]: true } : {}) };
     const created = sessionApps([node as CreationFlowNode])[0];
-    if (!created) throw new Error('The workspace was created but could not be bound to the board.');
+    if (!created) throw new Error('The workspace was created but could not be bound to the session.');
     // The board's first app is the one the surface runs; a second takes over only from a
     // lens's starter of another platform (`newAppTakesPrimary`).
     setNodes((current) => {

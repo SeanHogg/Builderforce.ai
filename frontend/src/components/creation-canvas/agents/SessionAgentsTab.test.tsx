@@ -224,7 +224,7 @@ it('regression: removing the assignment waits in the shared danger fold, closed,
   const fold = screen.getByRole('button', { name: 'Remove from this session' }).closest('details')!;
   expect(fold.open).toBe(false);
   expect(fold.matches('.bf-iconbar__danger[data-block]')).toBe(true);
-  expect(fold.textContent).toContain('What it made on the board stays.');
+  expect(fold.textContent).toContain('What it made in the session stays.');
 });
 
 it('the steps are walked with the arrow keys, and the assignment is removed from its danger zone', async () => {

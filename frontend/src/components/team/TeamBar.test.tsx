@@ -96,7 +96,7 @@ describe('the canvas team strip on a board', () => {
     roster.members = ['CEO', 'CFO', 'CTO', 'CMO', 'CRO', 'HR', 'Security'].map(seat);
     render(<TeamBar variant="bar" onBoard={[{ objectId: 'n1', ref: null, name: 'Security', seat: null }]} />);
 
-    const security = screen.getByRole('button', { name: /Security agent .* is on this board/i });
+    const security = screen.getByRole('button', { name: /Security agent .* is in this session/i });
     expect(security.getAttribute('data-on-board')).toBe('true');
     expect(screen.getAllByRole('button')[0]).toBe(security);
     expect(screen.getByRole('button', { name: /Add CEO agent/i }).getAttribute('data-on-board')).toBe('false');

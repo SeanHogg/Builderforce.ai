@@ -64,17 +64,17 @@ describe('CanvasInsightsSurface — This canvas', () => {
     expect(within(tile).getByText('Seats')).toBeInTheDocument();
     expect(within(tile).getByText('2')).toBeInTheDocument();
     expect(within(tile).getByText('From 2 of 2 rows')).toBeInTheDocument();
-    expect(within(section).queryByText('No metric on this board yet')).not.toBeInTheDocument();
+    expect(within(section).queryByText('No metric in this session yet')).not.toBeInTheDocument();
   });
 
   it('says there is no metric yet and lets Brain define one through the turn door', () => {
     const { askBrain } = renderInsights({ objects: [dataset] });
     const section = screen.getByTestId('canvas-insights-this-canvas');
-    expect(within(section).getByText('No metric on this board yet')).toBeInTheDocument();
+    expect(within(section).getByText('No metric in this session yet')).toBeInTheDocument();
     expect(within(section).queryByTestId('metric-tile')).not.toBeInTheDocument();
     fireEvent.click(within(section).getByRole('button', { name: 'Let Brain define it' }));
     expect(askBrain).toHaveBeenCalledTimes(1);
-    expect(askBrain).toHaveBeenCalledWith('Define the one metric that says whether this app is working, with a target, and put it on the board.');
+    expect(askBrain).toHaveBeenCalledWith('Define the one metric that says whether this app is working, with a target, and put it in the session.');
   });
 
   it('draws no This canvas section outside a board', () => {

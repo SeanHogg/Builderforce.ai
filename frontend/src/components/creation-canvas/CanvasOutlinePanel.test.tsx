@@ -49,14 +49,14 @@ describe('CanvasOutlinePanel', () => {
 
   it('narrows the board to a text query and says how many are showing', () => {
     renderPanel();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search this board' }), { target: { value: 'pricing' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search this session' }), { target: { value: 'pricing' } });
     expect(screen.getByText(/Showing 2 of 4/)).toBeInTheDocument();
     expect(screen.queryByText(/Runbook/)).toBeNull();
   });
 
   it('puts the best match first — a title prefix beats a mid-title hit', () => {
     renderPanel();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search this board' }), { target: { value: 'pricing' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search this session' }), { target: { value: 'pricing' } });
     const items = screen.getAllByRole('listitem').map((item) => item.textContent ?? '');
     expect(items[0]).toContain('Pricing deck');
     expect(items[1]).toContain('Ship the pricing page');
@@ -74,14 +74,14 @@ describe('CanvasOutlinePanel', () => {
   it('combines the chip and the query', () => {
     renderPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Task 2' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search this board' }), { target: { value: 'pricing' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search this session' }), { target: { value: 'pricing' } });
     expect(screen.getByText(/Showing 1 of 4/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Ship the pricing page/ })).toBeInTheDocument();
   });
 
   it('says so when nothing matches, rather than looking like an empty board', () => {
     renderPanel();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search this board' }), { target: { value: 'zzzz' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search this session' }), { target: { value: 'zzzz' } });
     expect(screen.getByText('No objects match that search.')).toBeInTheDocument();
     expect(screen.queryByText('This canvas has no objects yet.')).toBeNull();
   });
@@ -89,12 +89,12 @@ describe('CanvasOutlinePanel', () => {
   it('shows the empty state and no search control on an empty board', () => {
     renderPanel([]);
     expect(screen.getByText('This canvas has no objects yet.')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'Search this board' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Search this session' })).toBeNull();
   });
 
   it('focuses the object a result is clicked on', () => {
     const { onFocus } = renderPanel();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search this board' }), { target: { value: 'runbook' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search this session' }), { target: { value: 'runbook' } });
     fireEvent.click(screen.getByRole('button', { name: /Runbook/ }));
     // Anchored from the button's own rect now — the card this focuses may be
     // off-screen, so the config panel opens beside the control that asked.

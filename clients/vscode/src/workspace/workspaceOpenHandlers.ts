@@ -24,7 +24,7 @@ export async function handleOpenMessage(msg: BrainInbound, env: SurfaceHandlerEn
     case "canvas.error":
       console.error(`[builderforce] canvas failed to render: ${typeof msg.message === "string" ? msg.message : ""}`, msg.stack, msg.componentStack);
       void vscode.window.showWarningMessage(
-        vscode.l10n.t("BuilderForce: the board could not be drawn ({0}). The conversation is still available.", typeof msg.message === "string" ? msg.message : "unknown error"),
+        vscode.l10n.t("BuilderForce: the session could not be drawn ({0}). The conversation is still available.", typeof msg.message === "string" ? msg.message : "unknown error"),
       );
       return true;
     case "canvas.i18nError":

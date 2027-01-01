@@ -16,7 +16,7 @@ import type { MediaStudioPort } from './media/useMediaStudio';
 
 type WriteResult = { ok: true } | { ok: false; reason: string };
 
-const NEEDS_PROJECT = 'Specs and tasks are saved to a project, and this workspace is held in this browser. Save the board to an account first.';
+const NEEDS_PROJECT = 'Specs and tasks are saved to a project, and this workspace is held in this browser. Save the session to an account first.';
 
 /** The live workspace state the tools act on. Read through a ref, so the
  *  registered action list stays stable while `run()` sees current values. */

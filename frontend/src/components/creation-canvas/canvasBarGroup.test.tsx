@@ -111,7 +111,7 @@ describe('the captioned groups on the bar', () => {
   it('captions each group with its stage without naming the group twice', () => {
     render(<CreationCanvas sessionId="bar-group-caption-test" persistence="local" />);
 
-    const make = screen.getByRole('group', { name: 'Make — shape what is on the board' });
+    const make = screen.getByRole('group', { name: 'Make — shape what is in the session' });
     // The RAIL's word, not a canvas copy of it.
     expect(within(make).getByText('Make')).toHaveAttribute('aria-hidden', 'true');
     expect(within(make).getByRole('button', { name: 'Undo canvas change' })).toBeInTheDocument();
@@ -146,8 +146,8 @@ describe('the captioned groups on the bar', () => {
     render(<CreationCanvas sessionId="bar-group-board-test" persistence="local" />);
 
     expect(canvasBarGroup('board').stage).toBeUndefined();
-    const board = screen.getByRole('group', { name: 'This board' });
-    expect(within(board).getByText('Board')).toBeInTheDocument();
+    const board = screen.getByRole('group', { name: 'This session' });
+    expect(within(board).getByText('Session')).toBeInTheDocument();
     expect(within(board).getByRole('button', { name: 'More session actions' })).toBeInTheDocument();
     // A collapse with no way back is a one-way door, so the fold is here whatever else is.
     expect(within(board).getByTestId('canvas-bar-collapse')).toBeInTheDocument();
@@ -204,6 +204,6 @@ describe('the group for the canvas’s phase', () => {
     const bar = screen.getByTestId('canvas-command-bar');
     const lit = [...bar.querySelectorAll('[data-current="true"]')];
     expect(lit).toHaveLength(1);
-    expect(lit[0]).toBe(within(bar).getByRole('group', { name: 'Idea — put something on the board' }));
+    expect(lit[0]).toBe(within(bar).getByRole('group', { name: 'Idea — put something in the session' }));
   });
 });

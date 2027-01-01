@@ -96,9 +96,9 @@ describe('CanvasOperateSurface — deployments', () => {
     fireEvent.click(within(section).getByRole('button', { name: 'Go to Make' }));
     expect(setPhase).toHaveBeenCalledWith('make');
     fireEvent.click(within(section).getByRole('button', { name: 'Let Brain build it' }));
-    expect(askBrain).toHaveBeenCalledWith('Build the first working version of the app for the idea on this board.');
+    expect(askBrain).toHaveBeenCalledWith('Build the first working version of the app for the idea in this session.');
     const appSection = screen.getByTestId('operate-app');
-    expect(within(appSection).getByText('No app on this board yet.')).toBeInTheDocument();
+    expect(within(appSection).getByText('No app in this session yet.')).toBeInTheDocument();
     expect(within(appSection).queryByRole('button', { name: 'Open App' })).not.toBeInTheDocument();
   });
 });
@@ -115,7 +115,7 @@ describe('CanvasOperateSurface — releases and app', () => {
 
   it('says when there is no release yet', () => {
     renderOperate([app]);
-    expect(within(screen.getByTestId('operate-releases')).getByText(/No release on this board yet/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('operate-releases')).getByText(/No release in this session yet/)).toBeInTheDocument();
   });
 
   it('places People between Deployments and Releases, and asks for a publish when the app has no project', () => {

@@ -37,7 +37,7 @@ describe('deleting an object from its card', () => {
     await openWorldPlace(TITLE);
 
     const trash = await trashOfOpenCard();
-    expect(trash).toHaveAttribute('aria-label', 'Remove Code workspace from the board');
+    expect(trash).toHaveAttribute('aria-label', 'Remove Code workspace from the session');
     expect(trash).not.toBeDisabled();
 
     fireEvent.click(trash);

@@ -487,7 +487,7 @@ export const DEFAULT_RUN_DELTA_LABELS: RunDeltaLabels = {
     releasePending: 'The hold is still being recorded. Try again in a moment.',
     releaseError: 'This run could not be released. Try again.',
     releaseIdentityRequired: 'Sign in to release this run.',
-    releaseNotApprover: 'Only an approver on this board can release this run.',
+    releaseNotApprover: 'Only an approver in this session can release this run.',
     overridesHeading: 'Overrides ignored',
     overrides: {
         unknownKey: 'Unknown setting “{section}”',

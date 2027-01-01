@@ -85,7 +85,7 @@ describe('the canvas composer\'s starting points, led by the phase (PRD 32 · W8
     renderWithPhase(<Starters onPrompt={onPrompt} />, { phase: 'measure' });
     fireEvent.click(screen.getByRole('button', { name: 'Starting points · Measure' }));
     fireEvent.click(within(screen.getByTestId('prompt-use-case-lead')).getByRole('button', { name: 'Define the key metric' }));
-    expect(onPrompt).toHaveBeenCalledWith('Define the one metric that says whether this app is working, with a target, and put it on the board.');
+    expect(onPrompt).toHaveBeenCalledWith('Define the one metric that says whether this app is working, with a target, and put it in the session.');
     expect(screen.queryByTestId('composer-starters')).toBeNull();
   });
 

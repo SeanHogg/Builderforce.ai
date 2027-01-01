@@ -1160,7 +1160,7 @@
       "world": "Mundo",
       "help": "Ayuda y comentarios",
       "leaveTitle": "¿Salir mientras Studio está construyendo?",
-      "leaveMessage": "Studio sigue trabajando en tu solicitud. Ir al inicio de Studio la detiene; tu app y todo lo construido hasta ahora se quedan en este lienzo.",
+      "leaveMessage": "Studio sigue trabajando en tu solicitud. Ir al inicio de Studio la detiene; tu app y todo lo construido hasta ahora se quedan en esta sesión.",
       "leaveConfirm": "Salir de todos modos"
     },
     "bottom": {
@@ -2570,7 +2570,7 @@
     },
     "canvas": {
       "title": "Ejecútalo en el lienzo",
-      "body": "Cada diagnóstico es también un objeto del lienzo. Pídeselo a Brain y aparecerá en el tablero ya puntuado, conectado con lo demás en lo que estés trabajando: el mismo motor, el mismo resultado, junto a tu trabajo y no en lugar de él.",
+      "body": "Cada diagnóstico es también un objeto del lienzo. Pídeselo a Brain y aparecerá en la sesión ya puntuado, conectado con lo demás en lo que estés trabajando: el mismo motor, el mismo resultado, junto a tu trabajo y no en lugar de él.",
       "prompt": "Añade {name} a mi lienzo",
       "cta": "Abrir el lienzo"
     },
@@ -5809,7 +5809,7 @@
     "blankProcess": "Proceso en blanco",
     "blankProcessDesc": "Mapea un flujo de trabajo o traspaso repetible.",
     "blankCanvas": "Lienzo en blanco",
-    "blankCanvasDesc": "Un tablero libre para notas, temporizadores, imágenes y elementos integrados.",
+    "blankCanvasDesc": "Un lienzo libre para notas, temporizadores, imágenes y elementos integrados.",
     "marketplaceTitle": "Marketplace",
     "listForSale": "Poner a la venta",
     "updateListing": "Actualizar publicación",
@@ -6335,16 +6335,16 @@
       }
     },
     "app": {
-      "crumb": "Tablero",
+      "crumb": "Sesión",
       "triggerConvert": "Convertir en proyecto",
       "triggerOpen": "Abrir {name}",
       "titleConvert": "Convertir en proyecto",
       "titleConverted": "Tu aplicación",
-      "convertLede": "Convertir este tablero en un proyecto le da una dirección, un backlog, un equipo de agentes y versiones que puedes revertir. El tablero se queda exactamente donde está.",
+      "convertLede": "Convertir esta sesión en un proyecto le da una dirección, un backlog, un equipo de agentes y versiones que puedes revertir. La sesión se queda exactamente donde está.",
       "convertedLede": "{name} ya es un proyecto. Esto es lo que lo sostiene.",
       "sectionWhatHappens": "Qué ocurre",
-      "whatHappensStatement": "Este tablero se convierte en un proyecto que puedes publicar.",
-      "whatHappensDetail": "Nada del tablero se mueve ni se copia. El proyecto es la aplicación: no hay una segunda cosa que crear.",
+      "whatHappensStatement": "Esta sesión se convierte en un proyecto que puedes publicar.",
+      "whatHappensDetail": "Nada de la sesión se mueve ni se copia. El proyecto es la aplicación: no hay una segunda cosa que crear.",
       "sectionAddress": "Dirección",
       "sectionRuntime": "Entorno de ejecución",
       "sectionPreview": "Vista previa",
@@ -6376,7 +6376,7 @@
       "openProject": "Abrir el proyecto",
       "convertAction": "Convertir en proyecto",
       "converting": "Creándolo…",
-      "convertReversibleHint": "Pulsarlo dos veces es seguro: un tablero solo puede llegar a ser un proyecto.",
+      "convertReversibleHint": "Pulsarlo dos veces es seguro: una sesión solo puede llegar a ser un proyecto.",
       "dataStatement": "Sus datos viven aquí.",
       "dataNoChoice": "No hay base de datos que conectar. Los formularios y los registros se guardan con la aplicación.",
       "dataEmpty": "Todavía no se ha enviado nada.",
@@ -7409,7 +7409,7 @@
     },
     "canvas": {
       "pickTitle": "Añadir un componente",
-      "pickHint": "Coloca una vista en vivo de tu negocio en el tablero.",
+      "pickHint": "Coloca una vista en vivo de tu negocio en la sesión.",
       "unknown": "Este componente ya no está disponible.",
       "empty": "Aún no se ha elegido ningún componente.",
       "choose": "Elegir un componente",
@@ -8561,7 +8561,7 @@
             },
             "canvas": {
               "title": "El lienzo debajo",
-              "desc": "Tu empresa se asienta sobre el tablero donde se está construyendo el producto."
+              "desc": "Tu empresa se asienta sobre la sesión donde se está construyendo el producto."
             }
           }
         }
@@ -11994,7 +11994,7 @@
       },
       {
         "question": "¿Qué son exactamente los agentes de IA?",
-        "answer": "Son especialistas que desempeñan un rol en tu equipo: CFO, CMO, CTO y otros. Aparecen en la parte inferior de cada lienzo junto a las personas invitadas. Lleva uno al tablero y leerá el trabajo, asumirá la tarea y producirá un cambio que podrás revisar."
+        "answer": "Son especialistas que desempeñan un rol en tu equipo: CFO, CMO, CTO y otros. Aparecen en la parte inferior de cada lienzo junto a las personas invitadas. Lleva uno a la sesión y leerá el trabajo, asumirá la tarea y producirá un cambio que podrás revisar."
       },
       {
         "question": "¿De dónde salen las cifras de mi presentación?",
@@ -12014,7 +12014,7 @@
       },
       {
         "question": "¿Qué ocurre con el trabajo que un agente realiza por su cuenta?",
-        "answer": "Los cambios llevan un autor y un diff. En las rutas donde configuras la aprobación, todo lo que toca producción, envía en tu nombre o supera un límite de gasto espera a un aprobador humano con nombre en el tablero."
+        "answer": "Los cambios llevan un autor y un diff. En las rutas donde configuras la aprobación, todo lo que toca producción, envía en tu nombre o supera un límite de gasto espera a un aprobador humano con nombre en la sesión."
       }
     ],
     "faq": [
@@ -12130,7 +12130,7 @@
       "writing": "Artículos",
       "keepUp": "Mantente al día"
     },
-    "featuresLead": "Sitios web, flujos de trabajo, conjuntos de datos, modelos, documentos, personas y agentes: objetos reales y conectados en un mismo lienzo, no archivos adjuntos en un chat.",
+    "featuresLead": "Sitios web, flujos de trabajo, conjuntos de datos, modelos, documentos, personas y agentes: objetos reales y conectados en una misma sesión, no archivos adjuntos en un chat.",
     "tension": {
       "eyebrow": "El problema",
       "heading": "Las ideas mueren en los traspasos",
@@ -15145,7 +15145,7 @@
     "switchToHybrid": "Cambiar a Híbrido",
     "downloadLocalModel": "Descargar un modelo local",
     "noSpecificModel": "«Modelo concreto» está activado, pero no hay ningún modelo elegido. Elige uno o cambia a Híbrido.",
-    "modelLacksTools": "El modelo que elegiste solo puede conversar: no puede usar las herramientas que modifican tu tablero o tu app. Elige un modelo marcado con Tools o cambia a Híbrido.",
+    "modelLacksTools": "El modelo que elegiste solo puede conversar: no puede usar las herramientas que modifican tu sesión o tu app. Elige un modelo marcado con Tools o cambia a Híbrido.",
     "pickModel": "Elegir un modelo",
     "engineCrashed": "El modelo de este dispositivo se ha bloqueado. Vuelve a enviar para reiniciarlo.",
     "engineDetached": "El modelo de este dispositivo se detuvo antes de terminar. Vuelve a enviar para reintentarlo.",
@@ -15788,7 +15788,7 @@
     "openCanvas": {
       "action": "Abrir en el lienzo",
       "opening": "Abriendo…",
-      "title": "{name} — tablero de entrega"
+      "title": "{name} — entrega"
     },
     "disabledNotice": "La gestión está en pausa. Activa «Mantener este backlog gestionado» para ejecutar el manager.",
     "loading": "Cargando el manager…",
@@ -23135,12 +23135,12 @@
       "prove": "Demostrar",
       "buildWith": "Construir con"
     },
-    "megaFoot": "Sin iniciar sesión, cada elemento de aquí es una página real con una URL real. Con la sesión iniciada, la misma ruta se abre sobre tu lienzo y tu sesión sigue viva.",
-    "megaFootLearn": "Lee donde quieras. Las páginas de evidencia —diagnósticos, SOC 2, BuilderForce Models— se abren sobre tu lienzo, así respondes a un auditor sin cerrar lo que estabas construyendo.",
+    "megaFoot": "Sin una cuenta iniciada, cada elemento de aquí es una página real con una URL real. Con la cuenta iniciada, la misma ruta se abre sobre tu sesión, que sigue en marcha.",
+    "megaFootLearn": "Lee donde quieras. Las páginas de evidencia —diagnósticos, SOC 2, BuilderForce Models— se abren sobre tu sesión, así respondes a un auditor sin cerrar lo que estabas construyendo.",
     "dest": {
       "canvas": {
         "title": "Lienzo",
-        "tagline": "Un lienzo, del prompt al producto."
+        "tagline": "Una sesión, del prompt al producto."
       },
       "blog": {
         "title": "Blog",
@@ -23152,7 +23152,7 @@
       },
       "tutorials": {
         "title": "Tutoriales",
-        "tagline": "Cursos que terminan en un lienzo funcionando."
+        "tagline": "Cursos que terminan en una sesión funcionando."
       },
       "compare": {
         "title": "Comparar",
@@ -23907,7 +23907,7 @@
         "steps": {
           "build": {
             "title": "Créalo en Canvas",
-            "body": "Describe la experiencia que quieres y dale forma en el tablero hasta que sea exactamente lo que pensabas.",
+            "body": "Describe la experiencia que quieres y dale forma en la sesión hasta que sea exactamente lo que pensabas.",
             "action": "Abrir Canvas"
           },
           "embed": {
@@ -24202,7 +24202,7 @@
       "label": "Qué hace {name} aquí",
       "instructions": "Qué hace {name} aquí",
       "placeholder": "Por ejemplo: convierte las notas de clientes en un plan de una página y mantenlo al día.",
-      "readOnly": "Con este acceso, {name} puede ver el tablero, pero no cambiar nada. Solo puede responder con palabras.",
+      "readOnly": "Con este acceso, {name} puede ver la sesión, pero no cambiar nada. Solo puede responder con palabras.",
       "model": "Modelo",
       "modelAuto": "Predeterminado del espacio de trabajo"
     },
@@ -24217,14 +24217,14 @@
     },
     "access": {
       "title": "Qué puede tocar",
-      "default": "Todo lo que hay en el tablero",
+      "default": "Todo lo que hay en la sesión",
       "level": {
         "none": "No puede verlo",
         "read": "Solo leer",
         "edit": "Leer y editar",
         "ask": "Preguntarme antes de cada cambio"
       },
-      "gone": "Un objeto que ya no está en el tablero",
+      "gone": "Un objeto que ya no está en la sesión",
       "objectLevel": "Acceso a {object}",
       "removeObject": "Quitar la regla propia de {object}",
       "remove": "Quitar",
@@ -24232,7 +24232,7 @@
       "add": "Añadir",
       "askFirst": "{count, plural, =0 {Preguntarme siempre antes de…} one {Preguntarme siempre antes de… (# elegida)} other {Preguntarme siempre antes de… (# elegidas)}}",
       "tool": {
-        "board_read": "Leer el tablero",
+        "board_read": "Leer la sesión",
         "objects_read": "Leer un objeto",
         "objects_add": "Añadir un objeto",
         "objects_update": "Cambiar un objeto",
@@ -24313,7 +24313,7 @@
       "noSteps": "Aún no hay pasos."
     },
     "step": {
-      "goneObject": "un objeto que ya no está en el tablero",
+      "goneObject": "un objeto que ya no está en la sesión",
       "serviceUp": "{name} está en marcha en la app",
       "serviceDown": "{name} falló en la app",
       "message": "Una persona dijo: {text}",
@@ -24351,7 +24351,7 @@
     },
     "danger": {
       "title": "Zona de peligro",
-      "hint": "Quita a {name} de esta sesión: lo que hace aquí, su acceso y sus comprobaciones. Lo que creó en el tablero se queda.",
+      "hint": "Quita a {name} de esta sesión: lo que hace aquí, su acceso y sus comprobaciones. Lo que creó en la sesión se queda.",
       "running": "{name} sigue trabajando. Detenlo antes de quitarlo de esta sesión.",
       "remove": "Quitar de esta sesión",
       "confirm": "¿Quitar a {name} de esta sesión? Se eliminan lo que hace aquí, su acceso y sus comprobaciones."
@@ -24485,7 +24485,7 @@
       "faceCount": "{count, plural, one {# cambio espera una firma} other {# cambios esperan una firma}}",
       "faceEmpty": "Nada espera una firma.",
       "intro": "Los cambios en cifras de las que alguien dependerá y las acciones que salen de la empresa esperan aquí hasta que una persona concreta los firme.",
-      "readOnly": "Puedes ver lo que está pendiente, pero solo quien puede editar este tablero puede firmarlo.",
+      "readOnly": "Puedes ver lo que está pendiente, pero solo quien puede editar esta sesión puede firmarlo.",
       "empty": "No hay nada pendiente. Cuando el asistente o un widget cambie un presupuesto, una factura, una cotización u otra cifra certificada, el cambio aparecerá aquí hasta que alguien lo firme.",
       "waiting": "Pendiente desde {when}",
       "move": "{from} → {to}",
@@ -24531,15 +24531,15 @@
       "loading": "Cargando el widget…",
       "inPanel": "Abierto en el panel",
       "frameTitle": "{name} (widget de terceros)",
-      "navigated": "Este widget salió de su dirección registrada, así que el tablero dejó de comunicarse con él.",
+      "navigated": "Este widget salió de su dirección registrada, así que la sesión dejó de comunicarse con él.",
       "reload": "Recargar el widget",
       "closed": "El widget se cerró solo.",
       "reopen": "Volver a abrir",
       "permissions": "Puede: {permissions}.",
       "noPermissions": "Solo puede dibujar dentro de su propio marco.",
       "permission": {
-        "boardRead": "leer el título de este tablero",
-        "itemRead": "leer los nombres de los objetos del tablero",
+        "boardRead": "leer el título de esta sesión",
+        "itemRead": "leer los nombres de los objetos de la sesión",
         "itemWrite": "crear, editar y eliminar objetos",
         "userRead": "ver tu nombre visible",
         "storageRead": "leer su propia configuración guardada",
@@ -24562,9 +24562,9 @@
         "closed": "A libro cerrado"
       },
       "gate": {
-        "open": "No hay ninguna evaluación en curso: el asistente está disponible en este tablero.",
+        "open": "No hay ninguna evaluación en curso: el asistente está disponible en esta sesión.",
         "assisted": "Hay una evaluación asistida en curso: el asistente responde y cada turno queda registrado en el historial de integridad del estudiante.",
-        "closed": "Hay una evaluación a libro cerrado en curso: el asistente está desactivado en este tablero y en todos los editores hasta que termine."
+        "closed": "Hay una evaluación a libro cerrado en curso: el asistente está desactivado en esta sesión y en todos los editores hasta que termine."
       },
       "assignmentsHead": "Tareas",
       "window": {
@@ -24650,7 +24650,7 @@
       },
       "criterion": "WCAG {criterion}",
       "raisedBy": "Requerido por {source}",
-      "none": "Todos los artefactos de este tablero tienen sus alternativas textuales."
+      "none": "Todos los artefactos de esta sesión tienen sus alternativas textuales."
     },
     "citations": {
       "title": "Mesa de citas",
@@ -24687,7 +24687,7 @@
     "build": {
       "title": "Construcción",
       "summary": "{title} · {files, plural, one {# archivo} other {# archivos}}",
-      "fromCode": "El código del tablero",
+      "fromCode": "El código de la sesión",
       "files": "{count, plural, one {# archivo} other {# archivos}}",
       "open": "Abrir la app"
     },
@@ -24757,7 +24757,7 @@
     },
     "conflicts": {
       "notice": "{count, plural, one {# edición necesita tu decisión} other {# ediciones necesitan tu decisión}}",
-      "hint": "Alguien cambió el mismo elemento que tú. Tu versión sigue en el tablero. Elige cuál conservar; no se pierde nada hasta que decidas.",
+      "hint": "Alguien cambió el mismo elemento que tú. Tu versión sigue en la sesión. Elige cuál conservar; no se pierde nada hasta que decidas.",
       "object": "Elemento",
       "reasonTab": "Cambiado en otra pestaña.",
       "reasonDevice": "Cambiado en otro dispositivo o por un colaborador.",
@@ -24789,8 +24789,8 @@
       "keepTheirs": "Conservar el otro",
       "restoreCopy": "Conservar mi edición como copia"
     },
-    "noticeStorageUnavailable": "Este navegador no puede guardar tableros en este dispositivo, así que nada de lo que hagas aquí se conservaría. Abre el lienzo en una ventana normal o permite el almacenamiento del sitio.",
-    "noticePlanLimitBoard": "Se alcanzó el límite de tableros guardados de tu plan. Este tablero permanece en este dispositivo hasta que mejores el plan.",
+    "noticeStorageUnavailable": "Este navegador no puede guardar sesiones en este dispositivo, así que nada de lo que hagas aquí se conservaría. Abre el lienzo en una ventana normal o permite el almacenamiento del sitio.",
+    "noticePlanLimitBoard": "Se alcanzó el límite de sesiones guardadas de tu plan. Esta sesión permanece en este dispositivo hasta que mejores el plan.",
     "noticeConflictsHeld": "{count, plural, one {# edición entra en conflicto con un cambio de otra pestaña o dispositivo. Revísala en el chat de Brain.} other {# ediciones entran en conflicto con cambios de otra pestaña o dispositivo. Revísalas en el chat de Brain.}}",
     "scopeKind": "Alcance",
     "scopeId": "ID de alcance",
@@ -24809,7 +24809,7 @@
     "changeFailureRatePct": "Tasa de fallos de cambio (%)",
     "mttrHours": "MTTR (h)",
     "avgOkrProgress": "Progreso promedio de OKR",
-    "deliveryRollupHint": "Refleja en este tablero el resumen del PMO para un alcance. Nada aquí se escribe a mano: Actualizar trae los números en vivo.",
+    "deliveryRollupHint": "Refleja en esta sesión el resumen del PMO para un alcance. Nada aquí se escribe a mano: Actualizar trae los números en vivo.",
     "refreshDeliveryRollup": "Actualizar desde PMO",
     "baseBranch": "Rama base",
     "commitSha": "Commit",
@@ -25304,7 +25304,7 @@
       "promptDrawing": "¿Qué quieres que revise del plano {name}?",
       "noticeModel": "{name} leído como modelo 3D: {facets, number} caras",
       "noticeDrawing": "{name} leído como plano CAD",
-      "noticeDiagram": "{name} está en el tablero como diagrama de {notation}",
+      "noticeDiagram": "{name} está en la sesión como diagrama de {notation}",
       "noticeDiagramConverted": "{name} era un dibujo de {source}: se ha leído como un diagrama de {notation} editable",
       "promptDiagram": "¿Qué debería cambiar de {name}?",
       "diagramShape": "{notation} · {shapes} formas · {connections} conexiones",
@@ -25962,8 +25962,8 @@
       "pendingRemovalAccept": "Aceptar eliminacion",
       "pendingRemovalKeep": "Conservar",
       "pendingRemovalAcceptLabel": "Aceptar la eliminacion de {title}",
-      "pendingRemovalKeepLabel": "Conservar {title} en el tablero",
-      "deleteObject": "Quitar {title} del lienzo",
+      "pendingRemovalKeepLabel": "Conservar {title} en la sesión",
+      "deleteObject": "Quitar {title} de la sesión",
       "deleteLocked": "{title} está bloqueado en su sitio: desbloquéalo para quitarlo",
       "websiteMarkupFrameTitle": "Contenido incrustado",
       "gameRobloxReady": "Lugar de Roblox creado. Descárgalo y ábrelo en Roblox Studio para jugar.",
@@ -26702,12 +26702,12 @@
     "sessionOutcomeMetrics": "Métricas de resultados de la sesión",
     "attributed": {
       "title": "Lo que le aportó a alguien",
-      "help": "Las métricas de arriba miden cómo trabajó este tablero. Estas miden qué salió de ello.",
+      "help": "Las métricas de arriba miden cómo trabajó esta sesión. Estas miden qué salió de ello.",
       "loading": "Buscando lo que produjo…",
-      "unpublished": "Todavía no se ha publicado nada de este tablero, así que no hay nada que atribuir.",
+      "unpublished": "Todavía no se ha publicado nada de esta sesión, así que no hay nada que atribuir.",
       "noneYet": "Publicado, pero nadie ha hecho nada con ello en los últimos {days} días.",
       "window": "Últimos {days} días",
-      "thisBoard": "Este tablero",
+      "thisBoard": "Esta sesión",
       "siteFallback": "Sitio {id}",
       "sparkAria": "{metric} de {subject}, día a día",
       "metric": {
@@ -26992,7 +26992,7 @@
     "sharedDefaultHostName": "Anfitrión",
     "sharedUnavailable": "Los lienzos compartidos no están disponibles ahora mismo",
     "sharedEnded": "Ese lienzo compartido ha terminado",
-    "sharedBoardTooLarge": "Este tablero es demasiado grande para sincronizarse: guardado solo en este dispositivo",
+    "sharedBoardTooLarge": "Esta sesión es demasiado grande para sincronizarse: guardada solo en este dispositivo",
     "noDiagramSource": "Este objeto no tiene un origen de diagrama que exportar.",
     "documentBody": "Documento",
     "documentBodyPlaceholder": "Escribe el documento en Markdown. Los títulos, las listas y las tablas se muestran en el lienzo.",
@@ -27030,7 +27030,7 @@
       "category_web": "Sitio",
       "category_other": "Otro",
       "sourceGroup": "Origen de archivos",
-      "sourceBoard": "Este lienzo",
+      "sourceBoard": "Esta sesión",
       "sourceCloud": "Nube"
     },
     "drive": {
@@ -27067,7 +27067,7 @@
     "creativeNoMediaModel": "Publica un modelo multimedia BuilderForce para renderizar este objeto",
     "creativeNoFrames": "El modelo no devolvió fotogramas legibles",
     "modeSaveFailed": "No se pudo guardar el modo de la sesión",
-    "objectsRejected": "{count, plural, one {No se pudo abrir # objeto} other {No se pudieron abrir # objetos}}: esta versión no reconoce el tipo {kinds}. El resto del lienzo sí se cargó.",
+    "objectsRejected": "{count, plural, one {No se pudo abrir # objeto} other {No se pudieron abrir # objetos}}: esta versión no reconoce el tipo {kinds}. El resto de la sesión sí se cargó.",
     "alignNeedsTwo": "Selecciona al menos dos objetos para alinearlos",
     "objectsAligned": "{count, plural, one {# objeto alineado} other {# objetos alineados}}",
     "editorActions": "Acciones del editor",
@@ -27112,7 +27112,7 @@
     "resumeLinkCopied": "Enlace público del currículum copiado",
     "resumeEmbedCopied": "Enlace de inserción del currículum copiado",
     "resumeShareRevoked": "Enlace del currículum revocado",
-    "noticeDealMoved": "Operación movida a {stage}: el registro y el tablero están actualizados",
+    "noticeDealMoved": "Operación movida a {stage}: el registro y la sesión están actualizados",
     "noticeDealNotMoved": "No se pudo mover la operación. La tarjeta no ha cambiado.",
     "noticeConcurrentMerged": "Cambios concurrentes fusionados; guardando de nuevo…",
     "noticeUpdatedByCollaborator": "Actualizado por un colaborador",
@@ -27197,7 +27197,7 @@
     "gateAttachmentTitle": "Crea una cuenta para leer este escaneo",
     "gateAttachmentBody": "Leer una página escaneada consume una llamada al modelo facturada a un espacio de trabajo, por lo que requiere una cuenta y un lienzo guardado. Crea una gratis y este lienzo —objetos, conversación y disposición— te acompaña.",
     "gateSignedInTitle": "Guarda esta sesión en tu cuenta",
-    "gateSignedInBody": "«{action}» necesita una sesión guardada en tu cuenta a la que apuntar. Guarda este lienzo —con sus objetos, su conversación y su disposición— y sigue justo desde aquí.",
+    "gateSignedInBody": "«{action}» necesita una sesión guardada en tu cuenta a la que apuntar. Guarda esta sesión —con sus objetos, su conversación y su disposición— y sigue justo desde aquí.",
     "gateSaveToAccount": "Guardar en mi cuenta",
     "noticeSavingToAccount": "Guardando…",
     "noticeSaveToAccountFailed": "No se pudo guardar esta sesión en tu cuenta. Inténtalo de nuevo en un momento.",
@@ -27253,14 +27253,14 @@
     "goldenSetStatus": "Conjunto dorado",
     "goldenSetEdgeLabel": "conjunto dorado",
     "noticeSubmissionsAlreadyDistributed": "Todos los estudiantes matriculados ya tienen una entrega para esta tarea.",
-    "noticeSubmissionsNoCohort": "El cohortRef de esta tarea no coincide con ningún cohorte del tablero, o ese cohorte aún no tiene lista.",
+    "noticeSubmissionsNoCohort": "El cohortRef de esta tarea no coincide con ningún cohorte de la sesión, o ese cohorte aún no tiene lista.",
     "noticeGradebookComputed": "Calificaciones calculadas: {mean}% de media, {marked} de {total} estudiantes calificados",
     "noticeGradebookEmpty": "Aún no hay nada que calcular — no hay estudiantes ni columnas de tareas en este libro de calificaciones.",
     "noticeSubmissionMarked": "{name} calificado: {percent}% ({mark} de {total})",
     "noticeSubmissionMarkedLate": "{name} calificado: {percent}% ({mark} de {total}), {days, plural, one {# día} other {# días}} de retraso, {deducted} descontados",
     "noticeSubmissionNoPlacements": "Esta entrega aún no tiene ubicaciones de rúbrica. Escribe una fila por criterio en `placements` — '{'criterion, levelIndex, comment'}' — y vuelve a invocar `mark`.",
     "noticeSubmissionPlacementsIncomplete": "No todos los criterios están ubicados todavía: {criteria}. Añade las filas que faltan a `placements` y vuelve a invocar `mark`.",
-    "noticeSubmissionNoRubric": "No se pudo encontrar la tarea de esta entrega ni su rúbrica en el tablero.",
+    "noticeSubmissionNoRubric": "No se pudo encontrar la tarea de esta entrega ni su rúbrica en la sesión.",
     "noticeSubmissionRubricBroken": "La rúbrica con la que se califica esta tarea aún no es utilizable: {reason}",
     "noticeSubmissionScorePushed": "La calificación también se envió al LMS conectado.",
     "noticeSubmissionScorePushFailed": "Calificado localmente, pero el LMS conectado rechazó la calificación: {reason}",
@@ -27299,7 +27299,7 @@
     "noticePrdNotSaved": "El PRD del proyecto no se guardó",
     "noticeQualityCardAdded": "Tarjeta de calidad añadida: ejecuta un diagnóstico para obtener una puntuación",
     "noticeSaveFailed": "Error al guardar",
-    "noticeSaveConflict": "Otra persona guardó primero: vuelve a abrir el lienzo para ver su versión.",
+    "noticeSaveConflict": "Otra persona guardó primero: vuelve a abrir la sesión para ver su versión.",
     "noticeStandupFramePrepared": "Marco de la reunión diaria preparado",
     "noticeObjectLocked": "Otro colaborador está editando este objeto",
     "noticeLensAlreadyExpanded": "Esta vista del proyecto ya está expandida",
@@ -27401,7 +27401,7 @@
               },
               "1": {
                 "title": "Envía la presentación y un recorrido de 20 minutos por el lienzo",
-                "note": "La presentación está en este tablero: adjúntala, no enlaces a una pared de inicio de sesión."
+                "note": "La presentación está en esta sesión: adjúntala, no enlaces a una pared de inicio de sesión."
               },
               "2": {
                 "title": "Haz una lista de 10 agencias que revenden herramientas",
@@ -27501,14 +27501,14 @@
           "data": {
             "status": "Listo",
             "subtitle": "Revisa tu embudo, nombra la etapa que está matando operaciones y te da la siguiente acción.",
-            "instructions": "Eres el CRO que asesora a un asociado de ventas de Builderforce. Lee su embudo en vivo en este lienzo antes de responder cualquier cosa. Cada semana: nombra la ÚNICA etapa donde se pierden las operaciones, explica por qué y da la siguiente acción para las dos tarjetas detenidas de mayor valor. Exígele los objetivos semanales de actividad de este tablero: contacto, nuevos contactos, reuniones agendadas. Nunca inventes embudo. Si un número no está en este tablero, di que falta y pídelo."
+            "instructions": "Eres el CRO que asesora a un asociado de ventas de Builderforce. Lee su embudo en vivo en esta sesión antes de responder cualquier cosa. Cada semana: nombra la ÚNICA etapa donde se pierden las operaciones, explica por qué y da la siguiente acción para las dos tarjetas detenidas de mayor valor. Exígele los objetivos semanales de actividad de esta sesión: contacto, nuevos contactos, reuniones agendadas. Nunca inventes embudo. Si un número no está en esta sesión, di que falta y pídelo."
           }
         },
         "o8": {
-          "title": "Cómo funciona este tablero",
+          "title": "Cómo funciona esta sesión",
           "data": {
             "status": "Léeme primero",
-            "content": "1. Trabaja el kanban de izquierda a derecha. Un carril es un segmento: la misma etapa es un trabajo distinto para un fundador y para un comprador empresarial.\n\n2. Comparte los enlaces de la tarjeta de objetivos. Cada registro a través de ellos se te atribuye.\n\n3. Pide al CRO una revisión semanal. Lee ESTE tablero, así que mantenlo al día.\n\n4. El Centro de ventas (menú izquierdo) tiene tus leads, informes, pagos y bandeja de entrada."
+            "content": "1. Trabaja el kanban de izquierda a derecha. Un carril es un segmento: la misma etapa es un trabajo distinto para un fundador y para un comprador empresarial.\n\n2. Comparte los enlaces de la tarjeta de objetivos. Cada registro a través de ellos se te atribuye.\n\n3. Pide al CRO una revisión semanal. Lee ESTA sesión, así que mantenla al día.\n\n4. El Centro de ventas (menú izquierdo) tiene tus leads, informes, pagos y bandeja de entrada."
           }
         },
         "e0": "se dirige a",
@@ -27871,7 +27871,7 @@
               },
               "1": {
                 "title": "Lista de referencias",
-                "detail": "APA, en el tablero"
+                "detail": "APA, en la sesión"
               }
             }
           }
@@ -28247,7 +28247,7 @@
       },
       "sales-hub": {
         "name": "Sales Hub",
-        "description": "El tablero prescriptivo para vender Builderforce: un kanban por segmento, las métricas, el deck y un coach CRO."
+        "description": "La sesión prescriptiva para vender Builderforce: un kanban por segmento, las métricas, el deck y un coach CRO."
       },
       "assessment-cycle": {
         "name": "Ciclo de evaluación",
@@ -28382,7 +28382,7 @@
       "reload": "Recargar la página",
       "openInNewTab": "Abrir en una pestaña nueva",
       "emptyTitle": "Ninguna página cargada",
-      "emptyHint": "Introduce una dirección web arriba o suelta un enlace en el lienzo.",
+      "emptyHint": "Introduce una dirección web arriba o suelta un enlace en la sesión.",
       "loading": "Cargando {host}…",
       "checking": "Comprobando si esta página se puede incrustar…",
       "blockedTitle": "{host} no permite ser incrustado",
@@ -28393,7 +28393,7 @@
       "statusLive": "En vivo",
       "addressLabel": "Dirección web",
       "reread": "Recargar y volver a leer la página",
-      "inspectorHint": "La página se carga en vivo en el lienzo. Su texto también se lee en el lienzo para que Brain pueda responder preguntas sobre ella.",
+      "inspectorHint": "La página se carga en vivo en la sesión. Su texto también se lee en el lienzo para que Brain pueda responder preguntas sobre ella.",
       "mixedTitle": "{host} se sirve mediante http://",
       "mixedHint": "Una página segura no puede incrustar una insegura. Se muestra el texto de la página en su lugar: ábrela en una pestaña nueva o consúltala desde la extensión de VS Code.",
       "reportRegion": "Lo que informó esta página",
@@ -28441,7 +28441,7 @@
       "publishRoblox": "Publicar en Roblox",
       "robloxPublished": "Publicado en Roblox como versión {version}",
       "gateTitle": "Crea una cuenta para crear un lugar de Roblox",
-      "gateBody": "El Luau y el .rbxlx se escriben en el servidor. Un juego web jugable no necesita cuenta: pídelo y se crea en este lienzo ahora mismo.",
+      "gateBody": "El Luau y el .rbxlx se escriben en el servidor. Un juego web jugable no necesita cuenta: pídelo y se crea en esta sesión ahora mismo.",
       "proposal": "Juego jugable creado: {title}"
     },
     "teammateSeated": "En este lienzo",
@@ -28576,7 +28576,7 @@
       "campaignPublishedUploading": "Publicado en {published} de {targets} cuentas. {uploading} aún se está subiendo a YouTube; el progreso aparece en la campaña.",
       "campaignScheduled": "Programado para {count} cuentas.",
       "campaignUpdateFailed": "No se pudo actualizar esa campaña.",
-      "boardMedia": "Adjuntar desde este lienzo",
+      "boardMedia": "Adjuntar desde esta sesión",
       "boardMediaHelp": "Las imágenes y los vídeos seleccionados se publican automáticamente en una URL pública: eso es lo que Instagram y TikTok necesitan para descargarlos.",
       "mediaTabOnly": "Ese archivo solo existe en esta pestaña del navegador. Vuelve a generarlo o a subirlo para que tenga un origen duradero.",
       "mediaNotPublic": "Una red social descarga el contenido multimedia por su cuenta, así que necesita una URL https pública; esta no es https ni contenido incrustado.",
@@ -29025,7 +29025,7 @@
           "untested": "Sin probar: todavía no hay ninguna entrevista con clientes, ningún experimento ni ningún formulario vinculado. Habla con alguien antes de construir.",
           "tested": "Probada con {interviews, plural, =0 {ninguna entrevista} one {# entrevista} other {# entrevistas}} y {experiments, plural, =0 {ningún experimento} one {# experimento} other {# experimentos}}.",
           "testedForms": "Probada con {forms, plural, =0 {ningún formulario} one {# formulario} other {# formularios}}.",
-          "missing": "Aún no están en este tablero: {refs}."
+          "missing": "Aún no están en esta sesión: {refs}."
         },
         "marketSize": {
           "consistent": "Se cumple SOM ≤ SAM ≤ TAM.",
@@ -29036,7 +29036,7 @@
       }
     },
     "datasetImportedWithPii": "Se importó {name}: {rows} filas, {columns} columnas. {pii} columnas contienen datos personales y se enmascaran.",
-    "outlineSearch": "Buscar en este lienzo",
+    "outlineSearch": "Buscar en esta sesión",
     "outlineSavedViews": "Vistas guardadas",
     "outlineSaveView": "Guardar vista",
     "outlineSaveViewPlaceholder": "Nombra esta búsqueda",
@@ -29109,9 +29109,9 @@
     "noticeAnnotationAdded": "Has anotado {title}: la nota se mueve con el objeto.",
     "noticeStrokesErased": "Se borraron {count} trazo(s).",
     "gateQaTitle": "Crea una cuenta para ejecutar estas pruebas",
-    "gateQaBody": "La biblioteca de QA, sus personas de acceso y sus ejecuciones programadas son recursos del espacio de trabajo. Cada caso de este lienzo ya incluye código Playwright ejecutable que puedes descargar y ejecutar en local ahora mismo.",
+    "gateQaBody": "La biblioteca de QA, sus personas de acceso y sus ejecuciones programadas son recursos del espacio de trabajo. Cada caso de esta sesión ya incluye código Playwright ejecutable que puedes descargar y ejecutar en local ahora mismo.",
     "gateRealizeTitle": "Crea una cuenta para ponerlo en marcha de verdad",
-    "gateRealizeBody": "Construirlo de verdad implica crear un proyecto, publicarlo y conectar los conectores de los que depende: son recursos del espacio de trabajo. El plan que ya está en este lienzo —su guía de configuración, los conectores y secretos necesarios— es real y tuyo de todos modos.",
+    "gateRealizeBody": "Construirlo de verdad implica crear un proyecto, publicarlo y conectar los conectores de los que depende: son recursos del espacio de trabajo. El plan que ya está en esta sesión —su guía de configuración, los conectores y secretos necesarios— es real y tuyo de todos modos.",
     "noGeneratedSpec": "Este objeto aún no tiene código de prueba generado.",
     "people": {
       "empty": "Todavía no hay nada escrito en este {label}.",
@@ -29881,7 +29881,7 @@
         "inFlight": "En curso"
       }
     },
-    "noticeGateEvaluated": "Criterio de publicación evaluado con las ejecuciones y los defectos de este lienzo: {score}% de los criterios cumplidos.",
+    "noticeGateEvaluated": "Criterio de publicación evaluado con las ejecuciones y los defectos de esta sesión: {score}% de los criterios cumplidos.",
     "hiringShortlistRanked": "{count} clasificados",
     "hiringShortlistCreated": "Filtrar currículums",
     "hiringShortlistUpdated": "Actualizar lista “{title}”",
@@ -30030,14 +30030,14 @@
       }
     },
     "publish": {
-      "accountTitle": "Guarda este lienzo primero",
+      "accountTitle": "Guarda esta sesión primero",
       "accountBody": "Para vender algo, tiene que estar alojado donde otras personas puedan llegar. Crea una cuenta para publicarlo.",
       "crumb": "Marketplace",
       "title": "Vender esto en el marketplace",
-      "loading": "Leyendo el lienzo…",
-      "emptyBoard": "Todavía no hay nada vendible en este lienzo. Crea primero un juego, un sitio, un flujo, un panel o un documento.",
+      "loading": "Leyendo la sesión…",
+      "emptyBoard": "Todavía no hay nada vendible en esta sesión. Crea primero un juego, un sitio, un flujo, un panel o un documento.",
       "whatLabel": "¿Qué vas a vender?",
-      "wholeBoard": "Todo el lienzo: {title}",
+      "wholeBoard": "Toda la sesión: {title}",
       "kindLabel": "¿Qué es?",
       "nameLabel": "Nombre",
       "namePlaceholder": "Lo que verán los compradores",
@@ -30068,7 +30068,7 @@
         "automation": "Automatización",
         "agent": "Agente",
         "template": "Plantilla",
-        "pack": "Pack de lienzo",
+        "pack": "Pack de sesión",
         "dashboard": "Panel",
         "playbook": "Manual",
         "course": "Curso",
@@ -30084,7 +30084,7 @@
         "open": "Los compradores abren el sitio en vivo.",
         "run": "Los compradores lo ejecutan.",
         "preview": "Los compradores lo leen.",
-        "install": "Los compradores lo copian a su propio lienzo."
+        "install": "Los compradores lo copian a su propia sesión."
       },
       "trialHint": {
         "full": "Cualquiera puede usarlo por completo; pagar es la forma de apoyarte y conservar una copia.",
@@ -30488,9 +30488,9 @@
       "addedToCanvas": "He añadido al lienzo el contenido solicitado.",
       "noAnswer": "No he podido preparar ningún cambio en el lienzo a partir de esa petición.",
       "providerFailed": "El proveedor del modelo falló a mitad de esta petición —dejó de responder o estaba saturado— y no había otro modelo disponible para continuar. Tu petición no tiene ningún problema: vuelve a enviarla o elige otro modelo en el menú /.",
-      "stoppedPartway": "El modelo dejó de responder a mitad de esta petición, así que no está terminada. Lo que completó está en el lienzo: di \"continuar\" para retomarla donde se quedó, o elige otro modelo en el menú /.",
+      "stoppedPartway": "El modelo dejó de responder a mitad de esta petición, así que no está terminada. Lo que completó está en la sesión: di \"continuar\" para retomarla donde se quedó, o elige otro modelo en el menú /.",
       "toolError": "No he podido preparar los cambios solicitados en el lienzo: {detail}",
-      "stepsExhausted": "He agotado todos los pasos que permite este turno y me he detenido aquí; todo lo que he construido hasta ahora está en el lienzo. Di «continuar» y seguiré desde donde lo dejé.",
+      "stepsExhausted": "He agotado todos los pasos que permite este turno y me he detenido aquí; todo lo que he construido hasta ahora está en la sesión. Di «continuar» y seguiré desde donde lo dejé.",
       "stepsExhaustedFiles": "Cambiado hasta ahora: {files}.",
       "stepsExhaustedUnchanged": "Usé todos los pasos de este turno leyendo la app y me detuve antes de cambiarla, así que todavía no hay nada distinto. Di «continuar» y haré los cambios.",
       "buildNotAuthored": "He preparado el espacio de trabajo inicial de la aplicación, pero no he escrito la aplicación en sí, así que la vista previa sigue mostrando la página de plantilla. Di «continuar» y construiré lo que pediste.",
@@ -30528,7 +30528,7 @@
         "superseded": "Reemplazada"
       },
       "now": "ahora",
-      "draftNote": "Tu lienzo tal como está. Todavía no se ha capturado nada.",
+      "draftNote": "Tu sesión tal como está. Todavía no se ha capturado nada.",
       "holders": "{count, plural, =0 {Nadie tiene esta versión} one {# comprador tiene esta versión} other {# compradores tienen esta versión}}",
       "stageAction": "Preparar esta versión",
       "revertAction": "Volver a poner en venta",
@@ -30581,7 +30581,7 @@
     "noticeIdeaFormCreated": "Hay un formulario listo para preguntar a la gente sobre {idea}.",
     "noticeIdeaActFailed": "No se pudo completar esa acción de la idea.",
     "noticeIdeaNothingToReveal": "Nombre la entrevista, el experimento o el formulario que puso a prueba esta idea antes de calificarla.",
-    "noticeIdeaRevealMissing": "Ninguna de las evidencias nombradas está en este tablero: {refs}.",
+    "noticeIdeaRevealMissing": "Ninguna de las evidencias nombradas está en esta sesión: {refs}.",
     "ideaDecision": {
       "pursue": "Continuar",
       "pivot": "Cambiar de rumbo",
@@ -30589,14 +30589,14 @@
     },
     "noticeIdeaDecision": "Decisión: {verdict}",
     "noticeIdeaRevealMet": "La evidencia respondió. Esta idea está validada.",
-    "noticeIdeaRevealMissed": "La evidencia nombrada está en el tablero pero aún no ha respondido. No es un sí — es un fallo hasta que lo haga.",
+    "noticeIdeaRevealMissed": "La evidencia nombrada está en la sesión pero aún no ha respondido. No es un sí — es un fallo hasta que lo haga.",
     "surface": {
       "facilitate": {
         "label": "Facilitar"
       },
       "chat": {
         "label": "Chat",
-        "openBoard": "{count, plural, =0 {Abrir el tablero} one {Abrir el tablero · # objeto} other {Abrir el tablero · # objetos}}",
+        "openBoard": "{count, plural, =0 {Abrir la sesión} one {Abrir la sesión · # objeto} other {Abrir la sesión · # objetos}}",
         "participants": "Quién participa en esta conversación"
       },
       "scene3d": {
@@ -30643,7 +30643,7 @@
         "regionLabel": "Las estadísticas de esta sesión",
         "openFull": "Abrir panel completo",
         "thisCanvas": "Este lienzo",
-        "noBoardMetric": "Todavía no hay métricas en este tablero"
+        "noBoardMetric": "Todavía no hay métricas en esta sesión"
       },
       "sessions": {
         "label": "Visitantes",
@@ -30675,7 +30675,7 @@
         "unknown": "Colaborador",
         "you": "Tú",
         "inRoom": "En la sala",
-        "onBoard": "En el tablero",
+        "onBoard": "En la sesión",
         "agent": "Agente",
         "thinking": "Pensando…",
         "noWebglTitle": "El 3D no está disponible en este dispositivo",
@@ -31102,7 +31102,7 @@
           "nextStep": "Siguiente: {step}",
           "planInterview": "Planificar una entrevista",
           "askPeople": "Preguntar a la gente",
-          "openOnBoard": "Abrir en el tablero",
+          "openOnBoard": "Abrir en la sesión",
           "interviewTitle": "Entrevista: {idea}",
           "formTitle": "Formulario: {idea}"
         },
@@ -31216,9 +31216,9 @@
     "diagramAddedStatus": "Añadido al diagrama",
     "connectedSources": "Fuentes conectadas",
     "connectedGateTitle": "Inicia sesión para usar {source}",
-    "connectedGateBody": "{source} lee una cuenta conectada a tu espacio de trabajo, así que necesita que inicies sesión. Crea una cuenta gratuita o inicia sesión: este lienzo se queda tal cual.",
+    "connectedGateBody": "{source} lee una cuenta conectada a tu espacio de trabajo, así que necesita que inicies sesión. Crea una cuenta gratuita o inicia sesión: esta sesión se queda tal cual.",
     "gateBrainTurnTitle": "Inicia sesión para preguntar a Brain",
-    "gateBrainTurnBody": "Tu sesión en este lienzo ha terminado, así que Brain no puede acceder a tu espacio de trabajo. Vuelve a iniciar sesión: este lienzo se queda exactamente como está.",
+    "gateBrainTurnBody": "Tu inicio de sesión ha caducado, así que Brain no puede acceder a tu espacio de trabajo. Vuelve a iniciar sesión: esta sesión se queda exactamente como está.",
     "gateCallTitle": "Inicia sesión para empezar una llamada",
     "gateCallBody": "Las llamadas se hacen dentro de un espacio de trabajo, así cualquiera a quien invites puede unirse desde este lienzo. Crea una cuenta gratuita para empezar una: este lienzo se queda exactamente como está.",
     "standupRoundPrompt": "{mentions} Hora del daily. Que cada uno dé una breve actualización sobre esta sesión: qué ha hecho, qué hará a continuación y qué le está bloqueando.",
@@ -31230,7 +31230,7 @@
     "founderTriggerEvaluated": "Disparador evaluado: {title}",
     "listEditor": {
       "empty": "Esta lista aún está vacía.",
-      "emptyAllAssignments": "Mientras esta lista esté vacía, se usan todas las tareas del tablero.",
+      "emptyAllAssignments": "Mientras esta lista esté vacía, se usan todas las tareas de la sesión.",
       "entry": "{label}, elemento {position}",
       "detail": "{label}, detalles del elemento {position}",
       "detailPlaceholder": "Detalles",
@@ -31276,10 +31276,10 @@
     },
     "noticeMovedIntoFrame": "{count, plural, one {# objeto movido a {title}} other {# objetos movidos a {title}}}",
     "barGroup": {
-      "board": "Tablero",
-      "boardLabel": "Este tablero",
-      "ideaLabel": "Idea: pon algo en el tablero",
-      "makeLabel": "Crear: da forma a lo que hay en el tablero",
+      "board": "Sesión",
+      "boardLabel": "Esta sesión",
+      "ideaLabel": "Idea: pon algo en la sesión",
+      "makeLabel": "Crear: da forma a lo que hay en la sesión",
       "measureLabel": "Medir: consulta cómo va",
       "reachLabel": "Alcance: compártelo y sácalo de aquí",
       "runLabel": "Ejecutar: inícialo o muéstralo en marcha",
@@ -31291,7 +31291,7 @@
     "commandBar": "Comandos del lienzo",
     "runCanvas": "Ejecutar",
     "runCanvasTitle": "Abre la aplicación que construye esta sesión y ejecútala",
-    "quickAdd": "Añadir al tablero",
+    "quickAdd": "Añadir a la sesión",
     "runCanvasLabel": "Ejecutar este lienzo",
     "nodePanel": {
       "config": "Ajustes",
@@ -31310,7 +31310,7 @@
       "scheduleOff": "No",
       "every": "Cada",
       "everyMinutes": "{minutes} minutos",
-      "scheduleFloorHint": "Quince minutos es el minimo: cada ejecucion es un sondeo y un tablero con quince pasos programados suma rapido.",
+      "scheduleFloorHint": "Quince minutos es el minimo: cada ejecucion es un sondeo y una sesión con quince pasos programados suma rapido.",
       "onlyBetween": "Solo entre",
       "fromHour": "Desde",
       "toHour": "Hasta",
@@ -31323,10 +31323,10 @@
       "role": "Rol",
       "focus": "Foco actual",
       "model": "Modelo",
-      "modelPlaceholder": "Seguir el valor por defecto del tablero",
+      "modelPlaceholder": "Seguir el valor por defecto de la sesión",
       "builtinSeat": "Puesto integrado",
       "customAgent": "Agente propio",
-      "builtinSeatHint": "Este puesto viene del catalogo de roles: su encargo, sus herramientas y sus permisos de revision vienen con el. Aqui defines como trabaja en este tablero.",
+      "builtinSeatHint": "Este puesto viene del catalogo de roles: su encargo, sus herramientas y sus permisos de revision vienen con el. Aqui defines como trabaja en esta sesión.",
       "timerDurationMs": "Tiempo asignado (ms)",
       "transclusionDocumentId": "Id del documento",
       "componentId": "ID de componente"
@@ -31341,7 +31341,7 @@
       "allGroups": "Todo",
       "noMatches": "Nada coincide con {query}.",
       "insertLabel": "Elige lo que viene despues",
-      "addLabel": "Anadir al tablero"
+      "addLabel": "Añadir a la sesión"
     },
     "dockPrompt": "Acoplar el prompt en Brain",
     "floatPrompt": "Flotar el prompt sobre el mundo",
@@ -31387,12 +31387,12 @@
       "document": "Un documento de texto enriquecido que puedes escribir, dar formato y editar con IA.",
       "slides": "Una presentación de diapositivas que puedes crear, mostrar y editar con ayuda de la IA.",
       "knowledge": "Un artículo de base de conocimientos o SOP que tu equipo puede buscar y consultar.",
-      "file": "Un archivo subido y guardado en el tablero para consultarlo o descargarlo.",
+      "file": "Un archivo subido y guardado en la sesión para consultarlo o descargarlo.",
       "url": "Un enlace web guardado, con vista previa en vivo en el lienzo.",
       "note": "Una nota rápida para ideas, recordatorios o contexto.",
       "drawing": "Una pizarra a mano alzada para bocetar ideas y diagramas.",
-      "frame": "Un marco que agrupa y presenta una sección del tablero, como una diapositiva.",
-      "comment": "Un comentario con hilo para debatir el trabajo directamente en el tablero.",
+      "frame": "Un marco que agrupa y presenta una sección de la sesión, como una diapositiva.",
+      "comment": "Un comentario con hilo para debatir el trabajo directamente en la sesión.",
       "timer": "Un temporizador compartido para reuniones y trabajo con tiempo limitado.",
       "roadmap": "Una hoja de ruta visual con elementos e hitos de tu proyecto.",
       "prd": "Un documento de requisitos de producto que define alcance, metas y especificaciones.",
@@ -31411,7 +31411,7 @@
       "selection": "Un fragmento de código seleccionado en vivo en tu editor conectado.",
       "diagnostics": "Errores y advertencias en vivo transmitidos desde tu editor conectado.",
       "terminal": "Salida de terminal en vivo transmitida desde tu sesión de editor conectada.",
-      "service": "Un servicio de desarrollo local, con vista previa en vivo en el tablero.",
+      "service": "Un servicio de desarrollo local, con vista previa en vivo en la sesión.",
       "salesPipeline": "Un embudo de ventas que sigue los tratos desde el lead hasta el cierre.",
       "salesCampaign": "Una campaña de ventas saliente que registra envíos, respuestas y resultados.",
       "salesContact": "Registra los datos, el historial y los próximos pasos de un cliente potencial.",
@@ -31588,7 +31588,7 @@
     "startStandupTitle": "Iniciar un daily con todos los de este lienzo",
     "northStar": "Estrella polar",
     "proveThisIdea": "Hazlo real",
-    "proveThisIdeaTitle": "Entrega la idea de este tablero al selector de pruebas y empieza a medirla",
+    "proveThisIdeaTitle": "Entrega la idea de esta sesión al selector de pruebas y empieza a medirla",
     "sellMotion": {
       "empty": "Este {label} aún no tiene nada redactado.",
       "emptyHint": "Rellena los campos de la tarjeta, o pide a Brain que lo valore, lo planifique o lo recopile.",
@@ -31887,20 +31887,20 @@
     "presentNext": "Marco siguiente",
     "presentPosition": "{index} de {total}",
     "presentationOrder": "Orden de presentación",
-    "presentationOrderHint": "Déjalo vacío para recorrer el tablero de arriba abajo",
+    "presentationOrderHint": "Déjalo vacío para recorrer la sesión de arriba abajo",
     "noticePayRunNeedsAccount": "Releer una nómina llama a tu proveedor de nóminas conectado, así que necesita un espacio de trabajo guardado.",
-    "noticePayRunNoReference": "Esta tarjeta no tiene referencia del proveedor, así que no hay nada que releer. Pide a Brain que sincronice las nóminas: así es como llegan al tablero las reales.",
+    "noticePayRunNoReference": "Esta tarjeta no tiene referencia del proveedor, así que no hay nada que releer. Pide a Brain que sincronice las nóminas: así es como llegan a la sesión las reales.",
     "noticePayRunNoProvider": "No hay ningún proveedor de nóminas conectado. Conecta Gusto, Rippling, ADP o Deel, o registra la nómina a mano desde el resumen de tu gestoría.",
     "noticePayRunNotFound": "Tu proveedor de nóminas ya no devuelve una nómina {reference}. No se ha cambiado nada en la tarjeta.",
     "noticePayRunSynced": "Nómina releída desde {source}.",
     "noticePayRunFailed": "No se ha podido releer la nómina. No se ha cambiado nada en la tarjeta.",
-    "versionHistoryLocalHint": "Se guarda en este navegador hasta que guardes el tablero en una cuenta",
+    "versionHistoryLocalHint": "Se guarda en este navegador hasta que guardes la sesión en una cuenta",
     "checkpointNameLabel": "Nombre del punto de control",
     "checkpointNamePlaceholder": "Antes de la reescritura",
     "checkpointMeta": "{count} objetos · {at}",
     "noCheckpoints": "Aún no hay puntos de control. Crea uno antes de un cambio grande y podrás volver a él.",
     "noticeCheckpointRestored": "Se restauró «{label}»",
-    "noticeCheckpointStorageFull": "Este navegador no tiene espacio para guardar un punto de control de este tablero. Guárdalo en una cuenta para conservar su historial.",
+    "noticeCheckpointStorageFull": "Este navegador no tiene espacio para guardar un punto de control de esta sesión. Guárdala en una cuenta para conservar su historial.",
     "materializeRowsFrom": "{rows, number} filas de {source}.",
     "materializeReadFrom": "Leído de {source}.",
     "materializeRows": "{rows, number} filas",
@@ -31920,7 +31920,7 @@
     "noticeHireNoPerson": "Esta oferta no nombra a ningún candidato ni dirección de correo, así que el registro de empleo no sería sobre nadie. Rellena antes su candidateRef o candidateEmail.",
     "noticeHireNoStartDate": "Esta oferta no tiene fecha de incorporación. Cada paso de la incorporación se fecha a partir de ella, así que un plan sin fecha no tiene vencimientos.",
     "noticeHireAlready": "{person} ya fue contratada a partir de esta oferta. No se creó nada: contratar dos veces desde una oferta pondría a la misma persona dos veces en nómina.",
-    "noticeHired": "{person} contratada: el registro de empleo y un plan de incorporación de {steps} pasos están en el lienzo.",
+    "noticeHired": "{person} contratada: el registro de empleo y un plan de incorporación de {steps} pasos están en la sesión.",
     "hiringHiredStatus": "Contratada — empieza el {date}",
     "hiringOfferHiredStatus": "Contratada",
     "hiringOnboardingTitle": "Incorporación — {person}",
@@ -32111,7 +32111,7 @@
       "flowNamedAfterFrame": "El flujo de trabajo compilado toma el nombre de esta sección: {name}.",
       "nothingToOpen": "Este flujo aún no tiene pasos, así que no hay nada que abrir.",
       "untitledStep": "Paso {position}",
-      "openToBuild": "Abre este flujo en el lienzo primero: el lienzo es lo que lo construye."
+      "openToBuild": "Abre primero este flujo en la sesión: ahí es donde se construye."
     },
     "flowIssue": {
       "noSteps": "Este flujo todavía no tiene pasos que ejecutar.",
@@ -32143,9 +32143,9 @@
     "recordTalktrackTitle": "Graba un recorrido narrado de este lienzo",
     "talktrack": {
       "title": "Grabar recorrido",
-      "lead": "Comparte esta pestaña y nárrala. Lo que digas se transcribe sobre la marcha, los momentos clave se convierten en capítulos y la grabación aterriza en el tablero como un vídeo que puedes recortar, subtitular y publicar.",
+      "lead": "Comparte esta pestaña y nárrala. Lo que digas se transcribe sobre la marcha, los momentos clave se convierten en capítulos y la grabación aterriza en la sesión como un vídeo que puedes recortar, subtitular y publicar.",
       "start": "Empezar a grabar",
-      "stop": "Parar y añadir al tablero",
+      "stop": "Parar y añadir a la sesión",
       "mark": "Marcar momento clave",
       "markObject": "Marcar: {title}",
       "markedMoment": "Momento clave",
@@ -32154,7 +32154,7 @@
       "transcriptHeading": "Transcripción",
       "listening": "Escuchando…",
       "saving": "Guardando el recorrido…",
-      "added": "Recorrido añadido al tablero en {chapters} capítulos.",
+      "added": "Recorrido añadido a la sesión en {chapters} capítulos.",
       "status": "{chapters} capítulos",
       "objectTitle": "Recorrido de {board}",
       "opening": "Apertura",
@@ -32166,7 +32166,7 @@
       "storeFailed": "No se pudo guardar el recorrido.",
       "openers": "así que,ahora,a continuación,por aquí,sigamos,lo importante,lo clave,por último,vamos a,aquí es donde"
     },
-    "pullStandupMinutes": "Traer el acta al lienzo",
+    "pullStandupMinutes": "Traer el acta a la sesión",
     "standupGatheredSummary": "{count} participantes reunidos. Brain preguntará a cada persona por su progreso, bloqueos y próximas acciones.",
     "noticeStandupStarted": "Daily en directo iniciada",
     "noticeStandupNeverConvened": "Esta daily aún no se ha celebrado. Reúne al equipo para empezar.",
@@ -32175,9 +32175,9 @@
     "noticeStandupNotSummarized": "Aún no hay acta. Genérala primero desde el registro de la reunión.",
     "noticeStandupNothingCaptured": "No se capturó nada en esta daily, así que no hay acta.",
     "noticeStandupNoActionItems": "El acta no registró ninguna acción pendiente.",
-    "noticeStandupNotOnSavedBoard": "Esta tarjeta de daily aún no está en un lienzo guardado. Guarda el lienzo y vuelve a traer el acta.",
-    "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, one {La acción ya está en el lienzo} other {Las # acciones ya están en el lienzo}}",
-    "noticeStandupActionItemsPlaced": "{count, plural, one {# acción añadida al lienzo} other {# acciones añadidas al lienzo}}",
+    "noticeStandupNotOnSavedBoard": "Esta tarjeta de daily aún no está en una sesión guardada. Guarda la sesión y vuelve a traer el acta.",
+    "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, one {La acción ya está en la sesión} other {Las # acciones ya están en la sesión}}",
+    "noticeStandupActionItemsPlaced": "{count, plural, one {# acción añadida a la sesión} other {# acciones añadidas a la sesión}}",
     "noticeStandupMinutesNeedsAccount": "Inicia sesión para leer el acta de una daily",
     "noticeRealizationBuildNeedsAccount": "Inicia sesión para construir esta realización",
     "noticeRealizationBuildFailed": "No se pudo construir esta realización",
@@ -32206,7 +32206,7 @@
       "label": "Lo que se ha creado",
       "action": "Recorrer este lienzo",
       "actionTitle": "Recorre lo que se ha creado, grupo por grupo",
-      "offerTitle": "Hay {count} objetos en este lienzo",
+      "offerTitle": "Hay {count} objetos en esta sesión",
       "offerBody": "En lugar de leerlos todos a la vez, recórrelos en {count} paradas breves: qué es cada grupo y por cuál conviene empezar.",
       "start": "Enséñamelo",
       "finish": "Empezar a trabajar",
@@ -32215,7 +32215,7 @@
       "stopTitleMany": "{count} objetos de tipo {kind}",
       "stopBodyOne": "Aquí se ha creado un elemento de tipo {kind}. Ábrelo para leer su contenido o edítalo directamente.",
       "stopBodyMany": "Estos {count} se investigaron juntos, empezando por {title}. Léelos como un conjunto: lo importante es la comparación, no una tarjeta suelta.",
-      "stopOverflow": "El resto del lienzo — {count} tipos de objeto más — se encuentra alrededor de estos; el panel de esquema los enumera todos."
+      "stopOverflow": "El resto de la sesión — {count} tipos de objeto más — se encuentra alrededor de estos; el panel de esquema los enumera todos."
     },
     "teammateAlreadySeated": "{name} ya está en este lienzo: mostrándolo en pantalla.",
     "selectSession": "Seleccionar {title}",
@@ -32526,14 +32526,14 @@
     },
     "requirement": {
       "idea": {
-        "label": "Una idea en el tablero",
+        "label": "Una idea en la sesión",
         "verb": "capturarla",
         "prompt": "Captura la idea de este lienzo como tarjeta de idea: el problema, quién lo tiene y qué lo demostraría."
       },
       "app": {
         "label": "Una app construida a partir de ella",
         "verb": "construirla",
-        "prompt": "Construye la primera versión funcional de la app para la idea de este tablero."
+        "prompt": "Construye la primera versión funcional de la app para la idea de esta sesión."
       },
       "live": {
         "label": "Una app en producción: un despliegue con dirección",
@@ -32542,7 +32542,7 @@
       "metric": {
         "label": "Una métrica que leer",
         "verb": "definirla",
-        "prompt": "Define la métrica que indica si esta app funciona, con un objetivo, y ponla en el tablero.",
+        "prompt": "Define la métrica que indica si esta app funciona, con un objetivo, y ponla en la sesión.",
         "advisory": "Aquí aún no se mide nada: llegar a la gente sin una métrica es gastar a ciegas."
       }
     },
@@ -32554,7 +32554,7 @@
         },
         "interview": {
           "label": "Planificar una entrevista con clientes",
-          "prompt": "Planifica una entrevista con clientes que ponga a prueba la suposición más arriesgada de la idea de este tablero."
+          "prompt": "Planifica una entrevista con clientes que ponga a prueba la suposición más arriesgada de la idea de esta sesión."
         },
         "experiment": {
           "label": "Diseñar un experimento",
@@ -32564,15 +32564,15 @@
       "make": {
         "spec": {
           "label": "Escribir la especificación",
-          "prompt": "Escribe un PRD breve para la idea de este tablero: para quién es, el flujo principal y qué queda fuera."
+          "prompt": "Escribe un PRD breve para la idea de esta sesión: para quién es, el flujo principal y qué queda fuera."
         },
         "app": {
           "label": "Construir la app",
-          "prompt": "Construye la primera versión funcional de la app para la idea de este tablero."
+          "prompt": "Construye la primera versión funcional de la app para la idea de esta sesión."
         },
         "landing": {
           "label": "Crear una página de aterrizaje",
-          "prompt": "Crea una página de aterrizaje que explique la idea de este tablero y recoja registros."
+          "prompt": "Crea una página de aterrizaje que explique la idea de esta sesión y recoja registros."
         }
       },
       "run": {
@@ -32592,15 +32592,15 @@
       "measure": {
         "metric": {
           "label": "Definir la métrica clave",
-          "prompt": "Define la métrica que indica si esta app funciona, con un objetivo, y ponla en el tablero."
+          "prompt": "Define la métrica que indica si esta app funciona, con un objetivo, y ponla en la sesión."
         },
         "dashboard": {
           "label": "Crear un panel",
-          "prompt": "Crea un panel en este tablero con las métricas que ya define, primero las que van por detrás del objetivo."
+          "prompt": "Crea un panel en esta sesión con las métricas que ya define, primero las que van por detrás del objetivo."
         },
         "experiment": {
           "label": "Analizar un experimento",
-          "prompt": "Analiza los experimentos de este tablero frente a sus criterios de éxito y di qué hemos aprendido."
+          "prompt": "Analiza los experimentos de esta sesión frente a sus criterios de éxito y di qué hemos aprendido."
         }
       },
       "reach": {
@@ -32691,11 +32691,11 @@
       "insights": {
         "whyDrop": {
           "label": "¿Por qué bajaron las cifras?",
-          "prompt": "Revisa las métricas de este tablero y explica qué cambió y por qué, empezando por la mayor caída de la última semana."
+          "prompt": "Revisa las métricas de esta sesión y explica qué cambió y por qué, empezando por la mayor caída de la última semana."
         },
         "weeklyGoal": {
           "label": "Fijar una meta semanal",
-          "prompt": "Propón una meta semanal para la métrica más importante de este tablero y añádela para poder seguirla."
+          "prompt": "Propón una meta semanal para la métrica más importante de esta sesión y añádela para poder seguirla."
         }
       },
       "app": {
@@ -32734,14 +32734,14 @@
       "releases": "Versiones",
       "openReleases": "Abrir versiones",
       "untitledRelease": "Versión sin título",
-      "noReleases": "Aún no hay versiones en este tablero: prepara una cuando la app esté lista para salir.",
+      "noReleases": "Aún no hay versiones en esta sesión: prepara una cuando la app esté lista para salir.",
       "app": "App",
       "openApp": "Abrir la app",
       "appStatus": "{title} · {state}",
       "stateLive": "en producción",
       "stateNotLive": "sin desplegar",
-      "appFromCode": "Las tarjetas de código de este tablero se ejecutan como una app.",
-      "noAppShort": "Aún no hay app en este tablero.",
+      "appFromCode": "Las tarjetas de código de esta sesión se ejecutan como una app.",
+      "noAppShort": "Aún no hay app en esta sesión.",
       "unnamedEnvironment": "Entorno sin nombre",
       "noAddress": "Sin dirección todavía: planificado, no en producción",
       "deployedAt": "Desplegado el {when}",
@@ -32763,17 +32763,17 @@
       "regionLabel": "Lanzar este lienzo",
       "prove": "Demuéstralo",
       "proveAction": "Abrir la prueba",
-      "proveHint": "Pasa la idea de este tablero al selector de pruebas y registra el veredicto en esta sesión.",
+      "proveHint": "Pasa la idea de esta sesión al selector de pruebas y registra el veredicto en ella.",
       "proveNeedsAccount": "Guarda tu trabajo en una cuenta para demostrar esta idea.",
       "publish": "Publicar",
       "publishAction": "Abrir la publicación",
       "listAction": "Publicar en el marketplace",
-      "publishHint": "Construir → Preparar → Producción para todo el tablero, o un anuncio de marketplace.",
+      "publishHint": "Construir → Preparar → Producción para toda la sesión, o un anuncio de marketplace.",
       "sell": "Vender",
-      "nothingToSell": "Todavía no hay nada en este tablero que se pueda vender.",
+      "nothingToSell": "Todavía no hay nada en esta sesión que se pueda vender.",
       "tell": "Cuéntalo",
       "tellAction": "Abrir redes sociales",
-      "nothingTold": "Aún no hay publicaciones ni campañas en este tablero.",
+      "nothingTold": "Aún no hay publicaciones ni campañas en esta sesión.",
       "told": {
         "socialPost": "Publicaciones sociales",
         "socialCampaign": "Campañas sociales",
@@ -32785,7 +32785,7 @@
       "accountBody": "Tu app está guardada en este dispositivo. Una cuenta gratuita le da un proyecto y una dirección pública; después publícala desde aquí.",
       "deploymentTitle": "{app}: en producción",
       "edgeLabel": "desplegada en",
-      "recorded": "En producción en {url}: registrado en el tablero."
+      "recorded": "En producción en {url}: registrado en la sesión."
     },
     "proof": {
       "title": "Marcador de la prueba",
@@ -33908,9 +33908,9 @@
     "pendingHint": "Estos lienzos siguen guardados en este navegador. Abre uno para guardarlo en tu espacio de trabajo.",
     "pendingNeedsRole": "Estos lienzos están guardados solo en este navegador. Guardarlos en este espacio de trabajo requiere el rol de Colaborador o superior.",
     "pendingBadge": "Aún no guardado",
-    "boardsFailed": "No se pudieron cargar los tableros de este dispositivo.",
+    "boardsFailed": "No se pudieron cargar las sesiones de este dispositivo.",
     "untitled": "Lienzo sin título",
-    "signedOutSubtitle": "Los tableros que empezaste en este navegador. Inicia sesión para conservarlos y ver todo lo que ha creado tu espacio de trabajo.",
+    "signedOutSubtitle": "Las sesiones que empezaste en este navegador. Inicia sesión para conservarlas y ver todo lo que ha creado tu espacio de trabajo.",
     "startLocalCanvas": "+ Empezar un lienzo",
     "media": {
       "failedTitle": "Subidas que necesitan atención",
@@ -33920,10 +33920,10 @@
       "tooLarge": "Ese archivo supera el tamaño que permite el espacio de trabajo (10 MB; 100 MB para vídeo MP4, WebM o QuickTime)."
     },
     "deviceBoard": {
-      "notFound": "Este enlace de tablero no es válido."
+      "notFound": "Este enlace de sesión no es válido."
     },
     "availableOffline": "Disponible sin conexión",
-    "offlineNotice": "Estás sin conexión. Se muestran los tableros guardados en este dispositivo.",
+    "offlineNotice": "Estás sin conexión. Se muestran las sesiones guardadas en este dispositivo.",
     "appsOnly": "Solo apps",
     "home": {
       "title": "¿Qué vas a construir?",
@@ -34020,7 +34020,7 @@
     "roleTeammate": "compañero",
     "chipJoin": "Añade a {name} ({role}) a esta sesión: arrástralo o pulsa Intro",
     "chipLocked": "{name} aún no está configurado en este espacio de trabajo",
-    "chipOnBoard": "{name} ({role}) está en este lienzo: pulsa para mostrar su tarjeta",
+    "chipOnBoard": "{name} ({role}) está en esta sesión: pulsa para mostrar su tarjeta",
     "inviteSignedOut": "Inicia sesión para invitar",
     "moreSeats": "{count} puestos más"
   },
@@ -35509,12 +35509,12 @@
     "badgeSystem": "✦ Sistema operativo para startups",
     "titleLead": "De la idea a la realidad.",
     "titleSub": "Un lienzo. Todos los puestos.",
-    "lede": "Nueve dominios de negocio, cada uno a cargo de un compañero de la dirección que puedes arrastrar al lienzo, para que cada capacidad tenga a alguien responsable y no un menú que no es de nadie.",
+    "lede": "Nueve dominios de negocio, cada uno a cargo de un compañero de la dirección que puedes arrastrar a la sesión, para que cada capacidad tenga a alguien responsable y no un menú que no es de nadie.",
     "ctaCanvas": "Abrir el lienzo →",
     "ctaPricing": "Ver precios",
     "check": {
       "noCard": "Sin tarjeta",
-      "boardFirst": "Tu lienzo antes que tu cuenta",
+      "boardFirst": "Tu sesión antes que tu cuenta",
       "soc2": "Preparado para SOC 2"
     },
     "overviewTitle": "Resumen de la plataforma",
@@ -35526,7 +35526,7 @@
       "features": "Subvistas"
     },
     "domainsBadge": "Dominios de producto",
-    "domainsTitle": "{count} dominios, {count} responsables, un lienzo",
+    "domainsTitle": "{count} dominios, {count} responsables, una sesión",
     "domainsLede": "Cada dominio pertenece a un puesto de tu equipo. Ábrelo desde el menú o desde el compañero: ambos llegan a la misma superficie, porque leen la misma lista.",
     "foundationsBadge": "Fundamentos",
     "foundationsTitle": "{count} cosas sobre las que se apoya cada puesto",
@@ -35557,7 +35557,7 @@
       },
       {
         "q": "¿Por qué una página de referencia es un panel?",
-        "a": "Porque perder tu lienzo para leer sobre SOC 2 es un mal intercambio. Sin sesión son páginas normales con URLs normales. Con sesión, la misma página se abre sobre el lienzo en el que trabajabas, y Esc te devuelve con tu agente aún en marcha."
+        "a": "Porque perder la sesión en la que trabajas para leer sobre SOC 2 es un mal intercambio. Sin una cuenta iniciada son páginas normales con URLs normales. Con la cuenta iniciada, la misma página se abre sobre la sesión en la que trabajabas, y Esc te devuelve con tu agente aún en marcha."
       },
       {
         "q": "¿El marketplace es solo para freelancers?",
@@ -35570,7 +35570,7 @@
     ],
     "closeTitle": "¿Listo para reemplazar tu stack?",
     "closeLede": "Una plataforma en vez de cinco y un menú en vez de siete. Empieza en el lienzo; reclama tu empresa cuando la tengas.",
-    "closeFine": "Sin tarjeta · tu lienzo es tuyo antes de registrarte · mejora cuando quieras",
+    "closeFine": "Sin tarjeta · tu sesión es tuya antes de registrarte · mejora cuando quieras",
     "methodBadge": "El método"
   },
   "referencePanel": {
@@ -35872,7 +35872,7 @@
     "salesLink": "Enlace de venta",
     "salesLinkHint": "Úsalo para acuerdos que vendiste tú. Paga la tarifa de venta, más alta.",
     "canvasTitle": "Tu lienzo de ventas",
-    "canvasIntro": "El pipeline, el mercado objetivo, la campaña, el deck y tu coach CRO viven en el tablero. Este hub es la lectura.",
+    "canvasIntro": "El pipeline, el mercado objetivo, la campaña, el deck y tu coach CRO viven en la sesión. Este hub es la lectura.",
     "openCanvas": "Abrir mi lienzo",
     "balanceTitle": "Comisión",
     "earned": "Ganado",
@@ -35950,7 +35950,7 @@
       "defaultOwner": "Mi",
       "workspaceFailed": "No pudimos preparar tu espacio de ventas.",
       "canvasTitle": "Sales Hub: mi lienzo de ventas",
-      "canvasDescription": "El tablero prescriptivo para vender Builderforce: pipeline por segmento, las métricas, el deck y tu coach CRO.",
+      "canvasDescription": "La sesión prescriptiva para vender Builderforce: pipeline por segmento, las métricas, el deck y tu coach CRO.",
       "canvasPrompt": "Revisa mi pipeline y dime la acción comercial de mayor impacto para esta semana.",
       "canvasFailed": "No pudimos abrir tu lienzo de ventas.",
       "eyebrow": "Sales Hub",
@@ -36030,7 +36030,7 @@
       "automation": "Automatización",
       "agent": "Agente",
       "template": "Plantilla",
-      "pack": "Pack de lienzo",
+      "pack": "Pack de sesión",
       "dashboard": "Panel",
       "playbook": "Manual",
       "course": "Curso",
@@ -36072,7 +36072,7 @@
       "automation": "Automatización",
       "agent": "Agente",
       "template": "Plantilla",
-      "pack": "Pack de lienzo",
+      "pack": "Pack de sesión",
       "dashboard": "Panel",
       "playbook": "Manual",
       "course": "Curso",
@@ -36983,19 +36983,19 @@
         "hosted": "Acceso a tu aplicación en marcha"
       },
       "deliveryHint": {
-        "copy": "Aterriza en un tablero de su espacio de trabajo y pasa a ser suya. Tú ya no podrás tocarla.",
+        "copy": "Aterriza en una sesión de su espacio de trabajo y pasa a ser suya. Tú ya no podrás tocarla.",
         "hosted": "Tú la sigues ejecutando; quien compra obtiene una cuenta y una suscripción. Comprobamos tu dirección antes de ponerla a la venta."
       },
       "deliveryDefaultHint": "Por defecto: {delivery}. Puedes cambiarlo al preparar una versión.",
       "hosted": {
         "grace": "Esta aplicación ha dejado de responder. Quien la vende tiene {days} días para restablecerla antes de que se pause tu suscripción.",
         "readOnly": "Esta aplicación lleva demasiado tiempo caída. Se ha detenido el cobro y puedes exportar todo lo que hayas introducido.",
-        "released": "Esta aplicación ha sido abandonada. Se ha detenido el cobro y puedes llevarte la versión publicada a un tablero propio, sin coste."
+        "released": "Esta aplicación ha sido abandonada. Se ha detenido el cobro y puedes llevarte la versión publicada a una sesión propia, sin coste."
       }
     }
   },
   "templates": {
-    "offlineUnavailable": "Las plantillas necesitan conexión. Los tableros que ya creaste se abren sin conexión.",
+    "offlineUnavailable": "Las plantillas necesitan conexión. Las sesiones que ya creaste se abren sin conexión.",
     "title": "Plantillas",
     "subtitle": "Puntos de partida listos que se configuran solos. Responde unas preguntas y en tu espacio aparecerán una automatización que funciona, su calendario y el trabajo que necesita de ti.",
     "searchPlaceholder": "Buscar plantillas",
@@ -37121,7 +37121,7 @@
   "ltiDeepLink": {
     "chooseMany": "Elige los elementos que quieres añadir a tu curso.",
     "chooseOne": "Elige un elemento para añadirlo a tu curso.",
-    "empty": "Todavía no hay nada en el tablero de este curso a lo que enlazar.",
+    "empty": "Todavía no hay nada en la sesión de este curso a lo que enlazar.",
     "emptyHint": "Abre el curso en Builderforce y añade una tarea, una clase o una rúbrica; después vuelve a este selector.",
     "expired": "Este selector de contenido ha caducado. Ciérralo y vuelve a añadir la herramienta desde tu LMS.",
     "loading": "Cargando lo que puedes añadir…",
@@ -37131,10 +37131,10 @@
     "title": "Añadir a tu curso"
   },
   "ltiLaunch": {
-    "genericReason": "El lanzamiento se verificó, pero desde aquí no abre ningún tablero.",
+    "genericReason": "El lanzamiento se verificó, pero desde aquí no abre ninguna sesión.",
     "openWorkspace": "Abrir mi espacio de trabajo",
     "reviewRegistration": "Revisar el registro del LMS",
-    "title": "Este lanzamiento no abrió un tablero"
+    "title": "Este lanzamiento no abrió una sesión"
   },
   "publishGig": {
     "empty": "No hay tickets abiertos en este tablero para publicar.",
@@ -37221,7 +37221,7 @@
       },
       "timeToArtifact": {
         "label": "Tiempo hasta el primer artefacto real",
-        "definition": "Desde la primera indicación hasta el primer artefacto del tablero que no es una conversación."
+        "definition": "Desde la primera indicación hasta el primer artefacto de la sesión que no es una conversación."
       },
       "reachableProofRate": {
         "label": "Pruebas que llegan a un artefacto real y accesible",
@@ -38004,7 +38004,7 @@
     "quadrantShares": "Respuestas por cuadrante",
     "rankThem": "Ordénalas",
     "readFailed": "No se pudieron leer los resultados.",
-    "readOnlyHint": "Tienes acceso de solo lectura a este lienzo, así que no puedes publicar ni dirigir esta encuesta.",
+    "readOnlyHint": "Tienes acceso de solo lectura a esta sesión, así que no puedes publicar ni dirigir esta encuesta.",
     "republish": "Actualizar la encuesta",
     "responseCount": "{count} han respondido",
     "resultsHeading": "Lo que dijo la sala",
@@ -38055,7 +38055,7 @@
     "close": "Cerrar",
     "exit": "Volver al mundo",
     "unpublishedHint": "Publica este formulario para obtener una dirección desde la que se puede responder con el teléfono. No hace falta cuenta para responder.",
-    "readOnlyHint": "Tienes acceso de solo lectura a este tablero, así que no puedes publicar ni cerrar este formulario.",
+    "readOnlyHint": "Tienes acceso de solo lectura a esta sesión, así que no puedes publicar ni cerrar este formulario.",
     "shareUrl": "Compartir",
     "responseCount": "Respuestas",
     "invitedCount": "Invitados",
@@ -38116,7 +38116,7 @@
     },
     "source": {
       "own": "Este calendario",
-      "board": "Tarjetas con fecha de este lienzo",
+      "board": "Tarjetas con fecha de esta sesión",
       "meetings": "Reuniones",
       "tasks": "Tareas",
       "releases": "Versiones y despliegues",
@@ -38368,7 +38368,7 @@
         "save": "Inicia sesión para guardar este trabajo.",
         "account": "Crea una cuenta para desbloquear esto.",
         "installTemplate": "Inicia sesión para configurar esta plantilla en un espacio de trabajo.",
-        "takeCopy": "Una copia se coloca en un tablero de tu espacio de trabajo: inicia sesión o crea una cuenta para obtenerla."
+        "takeCopy": "Una copia se coloca en una sesión de tu espacio de trabajo: inicia sesión o crea una cuenta para obtenerla."
       }
     },
     "wall": {
@@ -39885,18 +39885,18 @@
       "recipientsHint": "Una dirección por línea o separadas por comas.",
       "recipientsPlaceholder": "cfo@example.com\nconsejo@example.com",
       "hourOption": "{hour}:00 UTC",
-      "boardPlaceholder": "Elige un tablero",
+      "boardPlaceholder": "Elige una sesión",
       "framePlaceholder": "Elige un marco",
       "frameOption": "{title} ({count, plural, one {# tarjeta} other {# tarjetas}})",
-      "noBoards": "Aún no tienes tableros activos. Un dosier para el consejo envía un marco de uno de ellos.",
-      "noFrames": "Este tablero no tiene marcos. Añade un marco alrededor de las tarjetas que quieres enviar y elígelo aquí.",
+      "noBoards": "Aún no tienes sesiones activas. Un dosier para el consejo envía un marco de una de ellas.",
+      "noFrames": "Esta sesión no tiene marcos. Añade un marco alrededor de las tarjetas que quieres enviar y elígelo aquí.",
       "field": {
         "type": "Informe",
         "cadence": "Frecuencia",
         "hour": "Hora de envío",
         "recipients": "Destinatarios",
         "enabled": "Enviar este informe",
-        "board": "Tablero",
+        "board": "Sesión",
         "frame": "Marco"
       },
       "type": {
@@ -41188,7 +41188,7 @@
         "modeNew": "Redactar una secuencia nueva",
         "createAndEnrol": "{count, plural, one {Crear secuencia e inscribir # contacto} other {Crear secuencia e inscribir # contactos}}",
         "newSequence": {
-          "hint": "Redactada a partir de la objeción que cita esta mejora. Edítala ahora: se crea como secuencia en borrador y no se envía nada hasta que la inicies en su tablero.",
+          "hint": "Redactada a partir de la objeción que cita esta mejora. Edítala ahora: se crea como secuencia en borrador y no se envía nada hasta que la inicies en su sesión.",
           "nameLabel": "Nombre de la secuencia",
           "stepTitle": "Paso {n}",
           "delayLabel": "Días tras la inscripción",
@@ -41211,7 +41211,7 @@
         "done": "Hecho.",
         "composer": "El prompt está en el compositor. Revísalo y envíalo.",
         "page": "{count, plural, one {# corrección agrupada en un solo prompt.} other {# correcciones agrupadas en un solo prompt.}}",
-        "sequenceCreated": "«{name}» se creó como secuencia en borrador con {count, plural, one {# contacto} other {# contactos}}. Iníciala en su tablero para enviar."
+        "sequenceCreated": "«{name}» se creó como secuencia en borrador con {count, plural, one {# contacto} other {# contactos}}. Iníciala en su sesión para enviar."
       },
       "maker": {
         "fix": "La hace un agente de código",
@@ -43990,14 +43990,14 @@
       "missing_step": "Una conexión apunta a un paso que no existe: {step}",
       "required": "Obligatorio",
       "points": "{count, plural, one {# valor} other {# valores}}",
-      "metric_missing": "No hay ninguna métrica llamada {metric} en este tablero",
-      "metric_uncomputable": "La métrica existe, pero no se puede calcular con los datos de este tablero",
+      "metric_missing": "No hay ninguna métrica llamada {metric} en esta sesión",
+      "metric_uncomputable": "La métrica existe, pero no se puede calcular con los datos de esta sesión",
       "deals": "{count, plural, one {# oportunidad} other {# oportunidades}}",
       "priced": "Con importe",
       "unpriced": "Todavía sin importe",
       "lessons": "{count, plural, one {# lección} other {# lecciones}}",
       "run_open": "Sin terminar",
-      "no_brand": "No hay ningún kit de marca en el tablero",
+      "no_brand": "No hay ningún kit de marca en la sesión",
       "voice_missing": "El kit de marca no define un tono",
       "do_not_say_missing": "El kit de marca no indica qué evitar decir",
       "no_audience": "No se ha elegido ninguna audiencia",
@@ -44804,7 +44804,7 @@
     "releasePending": "La retención todavía se está registrando. Inténtalo de nuevo en un momento.",
     "releaseError": "No se pudo liberar esta ejecución. Inténtalo de nuevo.",
     "releaseIdentityRequired": "Inicia sesión para liberar esta ejecución.",
-    "releaseNotApprover": "Solo un aprobador de este tablero puede liberar esta ejecución.",
+    "releaseNotApprover": "Solo un aprobador de esta sesión puede liberar esta ejecución.",
     "overridesHeading": "Configuraciones ignoradas",
     "overrides": {
       "unknownKey": "Ajuste desconocido «{section}»",
@@ -45011,7 +45011,7 @@
       "starterKit": "Abre un lienzo o una app en él para añadir un kit inicial",
       "desktop": "Por ahora solo está disponible en la app de escritorio",
       "needsApp": "Abre el lienzo o una aplicación en Studio para usar este comando",
-      "cannotEdit": "No puedes editar este tablero",
+      "cannotEdit": "No puedes editar esta sesión",
       "noCodeWorkspace": "Esta app no tiene un espacio de trabajo de código"
     },
     "kitIssue": {
@@ -45051,7 +45051,7 @@
       "runRestartFailed": "No se pudo reiniciar la ejecución de la app: reiníciala desde la vista previa para que incorpore los agentes del kit."
     },
     "canvas": {
-      "added": "Se añadió la app inicial {kit} al tablero."
+      "added": "Se añadió la app inicial {kit} a la sesión."
     },
     "launch": {
       "started": "Se inició {app} en la vista previa.",

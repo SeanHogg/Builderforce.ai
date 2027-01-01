@@ -1146,7 +1146,7 @@
       "world": "世界",
       "help": "帮助与反馈",
       "leaveTitle": "在 Studio 构建时离开？",
-      "leaveMessage": "Studio 仍在处理你的请求。前往 Studio 首页会停止它；你的应用和已构建的内容都会保留在这个画布上。",
+      "leaveMessage": "Studio 仍在处理你的请求。前往 Studio 首页会停止它；你的应用和已构建的内容都会保留在这个会话中。",
       "leaveConfirm": "仍然离开"
     },
     "bottom": {
@@ -2556,7 +2556,7 @@
     },
     "canvas": {
       "title": "也可以在画布中运行",
-      "body": "每一项诊断同时也是一个画布对象。让 Brain 添加它，它就会带着评分落在画布上，并与你正在进行的其他工作相连——同一个引擎、同一个结果，就在你的工作旁边，而不是取而代之。",
+      "body": "每一项诊断同时也是一个画布对象。让 Brain 添加它，它就会带着评分落在会话中，并与你正在进行的其他工作相连——同一个引擎、同一个结果，就在你的工作旁边，而不是取而代之。",
       "prompt": "把{name}添加到我的画布",
       "cta": "打开画布"
     },
@@ -5795,7 +5795,7 @@
     "blankProcess": "空白流程",
     "blankProcessDesc": "绘制可重复的工作流或交接。",
     "blankCanvas": "空白画布",
-    "blankCanvasDesc": "用于便签、计时器、图片和嵌入的自由画板。",
+    "blankCanvasDesc": "用于便签、计时器、图片和嵌入的自由画布。",
     "marketplaceTitle": "市场",
     "listForSale": "上架出售",
     "updateListing": "更新上架",
@@ -6321,16 +6321,16 @@
       }
     },
     "app": {
-      "crumb": "画板",
+      "crumb": "会话",
       "triggerConvert": "将其变为项目",
       "triggerOpen": "打开 {name}",
       "titleConvert": "将其变为项目",
       "titleConverted": "你的应用",
-      "convertLede": "把这块画板变成项目后，它就有了自己的地址、待办清单、智能体团队，以及可随时回滚的发布版本。画板本身原封不动。",
+      "convertLede": "把此会话变成项目后，它就有了自己的地址、待办清单、智能体团队，以及可随时回滚的发布版本。会话本身原封不动。",
       "convertedLede": "{name} 现在是一个项目了。以下是它的运行方式。",
       "sectionWhatHappens": "会发生什么",
-      "whatHappensStatement": "这块画板会成为一个可以上线的项目。",
-      "whatHappensDetail": "画板上的内容不会移动，也不会被复制。项目本身就是应用——不需要再创建第二个东西。",
+      "whatHappensStatement": "此会话会成为一个可以上线的项目。",
+      "whatHappensDetail": "会话中的内容不会移动，也不会被复制。项目本身就是应用——不需要再创建第二个东西。",
       "sectionAddress": "地址",
       "sectionRuntime": "运行环境",
       "sectionPreview": "预览",
@@ -6362,7 +6362,7 @@
       "openProject": "打开项目",
       "convertAction": "将其变为项目",
       "converting": "正在创建…",
-      "convertReversibleHint": "重复点击是安全的——一块画板只会变成一个项目。",
+      "convertReversibleHint": "重复点击是安全的——一个会话只会变成一个项目。",
       "dataStatement": "它的数据存放在这里。",
       "dataNoChoice": "无需连接数据库。表单和记录与应用一同保存。",
       "dataEmpty": "尚未收到任何提交。",
@@ -7395,7 +7395,7 @@
     },
     "canvas": {
       "pickTitle": "添加组件",
-      "pickHint": "把业务的实时视图放到画布上。",
+      "pickHint": "把业务的实时视图放到会话中。",
       "unknown": "该组件已不可用。",
       "empty": "尚未选择组件。",
       "choose": "选择组件",
@@ -8547,7 +8547,7 @@
             },
             "canvas": {
               "title": "背后的画布",
-              "desc": "你的公司建立在正在打造产品的看板之上。"
+              "desc": "你的公司建立在正在打造产品的会话之上。"
             }
           }
         }
@@ -11980,7 +11980,7 @@
       },
       {
         "question": "AI 智能体究竟是什么？",
-        "answer": "它们是团队中承担具体角色的专家，例如 CFO、CMO、CTO 等。它们与受邀成员一起显示在每个画布底部。把智能体拖到看板上，它会读取工作、接受任务，并产出可供你审查的变更。"
+        "answer": "它们是团队中承担具体角色的专家，例如 CFO、CMO、CTO 等。它们与受邀成员一起显示在每个画布底部。把智能体拖到会话中，它会读取工作、接受任务，并产出可供你审查的变更。"
       },
       {
         "question": "我的融资材料里的数字从哪里来？",
@@ -12000,7 +12000,7 @@
       },
       {
         "question": "智能体自主完成的工作会如何处理？",
-        "answer": "每项变更都带有作者和 diff。在你配置了审批的路径上，任何涉及生产环境、以你的名义发送或超出支出上限的操作，都会在看板上等待指定的人工审批人。"
+        "answer": "每项变更都带有作者和 diff。在你配置了审批的路径上，任何涉及生产环境、以你的名义发送或超出支出上限的操作，都会在会话中等待指定的人工审批人。"
       }
     ],
     "faq": [
@@ -12116,7 +12116,7 @@
       "writing": "文章",
       "keepUp": "保持关注"
     },
-    "featuresLead": "网站、工作流、数据集、模型、文档、人员与智能体——全部作为真实且互联的对象置于同一画布，而不是聊天中的附件。",
+    "featuresLead": "网站、工作流、数据集、模型、文档、人员与智能体——全部作为真实且互联的对象置于同一会话，而不是聊天中的附件。",
     "tension": {
       "eyebrow": "问题所在",
       "heading": "想法往往消失在交接之中",
@@ -15131,7 +15131,7 @@
     "switchToHybrid": "切换到混合模式",
     "downloadLocalModel": "下载本地模型",
     "noSpecificModel": "已开启“指定模型”，但尚未选择模型。请选择一个模型，或切换到混合模式。",
-    "modelLacksTools": "你选择的模型只能聊天，无法使用修改看板或应用的工具。请选择带有 Tools 标记的模型，或切换到混合模式。",
+    "modelLacksTools": "你选择的模型只能聊天，无法使用修改会话或应用的工具。请选择带有 Tools 标记的模型，或切换到混合模式。",
     "pickModel": "选择模型",
     "engineCrashed": "设备上的模型已崩溃。请重新发送以重启它。",
     "engineDetached": "设备上的模型在完成前停止了。请重新发送以重试。",
@@ -15774,7 +15774,7 @@
     "openCanvas": {
       "action": "在画布中打开",
       "opening": "正在打开…",
-      "title": "{name} — 交付看板"
+      "title": "{name} — 交付"
     },
     "disabledNotice": "管理已暂停。开启“保持此待办列表处于管理状态”以运行经理。",
     "loading": "正在加载经理…",
@@ -23135,12 +23135,12 @@
       "prove": "验证",
       "buildWith": "搭配构建"
     },
-    "megaFoot": "未登录时，此处每一项都是拥有真实网址的真实页面；登录后，同一路由会在你的画板之上打开——你的会话不会中断。",
-    "megaFootLearn": "随处可读。诊断、SOC 2 与 BuilderForce Models 等佐证页面会在你的画板之上打开，让你无需关闭正在构建的内容即可答复审计方。",
+    "megaFoot": "未登录时，此处每一项都是拥有真实网址的真实页面；登录后，同一路由会在你的会话之上打开——会话不会中断。",
+    "megaFootLearn": "随处可读。诊断、SOC 2 与 BuilderForce Models 等佐证页面会在你的会话之上打开，让你无需关闭正在构建的内容即可答复审计方。",
     "dest": {
       "canvas": {
-        "title": "画板",
-        "tagline": "一块画板，从提示词到产品。"
+        "title": "画布",
+        "tagline": "一个会话，从提示词到产品。"
       },
       "blog": {
         "title": "博客",
@@ -23152,7 +23152,7 @@
       },
       "tutorials": {
         "title": "教程",
-        "tagline": "以可用画板收尾的课程。"
+        "tagline": "以可用会话收尾的课程。"
       },
       "compare": {
         "title": "对比",
@@ -23914,7 +23914,7 @@
         "steps": {
           "build": {
             "title": "在 Canvas 中构建",
-            "body": "描述您想要的体验，并在画布上不断打磨，直到它正是您所设想的样子。",
+            "body": "描述您想要的体验，并在会话中不断打磨，直到它正是您所设想的样子。",
             "action": "打开 Canvas"
           },
           "embed": {
@@ -24202,7 +24202,7 @@
       "label": "{name} 在此做什么",
       "instructions": "{name} 在此做什么",
       "placeholder": "例如：把客户笔记整理成一页计划，并保持更新。",
-      "readOnly": "在此权限下，{name} 可以查看画板，但不能做任何更改，只能用文字回答。",
+      "readOnly": "在此权限下，{name} 可以查看会话，但不能做任何更改，只能用文字回答。",
       "model": "模型",
       "modelAuto": "工作区默认"
     },
@@ -24217,14 +24217,14 @@
     },
     "access": {
       "title": "它可以接触什么",
-      "default": "画板上的所有内容",
+      "default": "会话中的所有内容",
       "level": {
         "none": "不可见",
         "read": "只读",
         "edit": "读取和编辑",
         "ask": "每次更改前先问我"
       },
-      "gone": "已不在画板上的对象",
+      "gone": "已不在会话中的对象",
       "objectLevel": "对 {object} 的权限",
       "removeObject": "移除 {object} 的单独规则",
       "remove": "移除",
@@ -24232,7 +24232,7 @@
       "add": "添加",
       "askFirst": "{count, plural, =0 {以下操作前总是先问我…} other {以下操作前总是先问我…（已选 # 项）}}",
       "tool": {
-        "board_read": "读取画板",
+        "board_read": "读取会话",
         "objects_read": "读取对象",
         "objects_add": "添加对象",
         "objects_update": "更改对象",
@@ -24313,7 +24313,7 @@
       "noSteps": "还没有步骤。"
     },
     "step": {
-      "goneObject": "已不在画板上的对象",
+      "goneObject": "已不在会话中的对象",
       "serviceUp": "{name} 已在应用中运行",
       "serviceDown": "{name} 在应用中失败",
       "message": "有人说：{text}",
@@ -24351,7 +24351,7 @@
     },
     "danger": {
       "title": "危险区域",
-      "hint": "将 {name} 从此会话中移除：包括它的任务、权限和完成标准。它在画板上创建的内容会保留。",
+      "hint": "将 {name} 从此会话中移除：包括它的任务、权限和完成标准。它在会话中创建的内容会保留。",
       "running": "{name} 仍在工作。请先停止它，再将它从此会话中移除。",
       "remove": "从此会话中移除",
       "confirm": "要将 {name} 从此会话中移除吗？它的任务、权限和完成标准都会被删除。"
@@ -24485,7 +24485,7 @@
       "faceCount": "{count, plural, other {# 项更改等待签署}}",
       "faceEmpty": "没有等待签署的更改。",
       "intro": "对他人将要依赖的数字所做的更改，以及会发送到外部的操作，都会在这里等待，直到指定的人签署批准。",
-      "readOnly": "你可以查看待处理的内容，但只有此看板的编辑者才能签署批准。",
+      "readOnly": "你可以查看待处理的内容，但只有此会话的编辑者才能签署批准。",
       "empty": "没有待处理的内容。当助手或小组件更改预算、发票、报价或其他需要证明的数字时，该更改会显示在这里，直到有人签署批准。",
       "waiting": "自 {when} 起等待",
       "move": "{from} → {to}",
@@ -24531,15 +24531,15 @@
       "loading": "正在加载小组件…",
       "inPanel": "已在面板中打开",
       "frameTitle": "{name}（第三方小组件）",
-      "navigated": "此小组件离开了其注册地址，因此看板已停止与它通信。",
+      "navigated": "此小组件离开了其注册地址，因此会话已停止与它通信。",
       "reload": "重新加载小组件",
       "closed": "小组件已自行关闭。",
       "reopen": "重新打开",
       "permissions": "它可以：{permissions}。",
       "noPermissions": "它只能在自己的框架内绘制。",
       "permission": {
-        "boardRead": "读取此看板的标题",
-        "itemRead": "读取看板上对象的名称",
+        "boardRead": "读取此会话的标题",
+        "itemRead": "读取会话中对象的名称",
         "itemWrite": "创建、编辑和删除对象",
         "userRead": "查看你的显示名称",
         "storageRead": "读取它自己保存的设置",
@@ -24562,9 +24562,9 @@
         "closed": "闭卷"
       },
       "gate": {
-        "open": "当前没有进行中的考核 — 此看板上的助手可用。",
+        "open": "当前没有进行中的考核 — 此会话中的助手可用。",
         "assisted": "辅助考核进行中 — 助手会回答，每一轮都会记录在学习者的诚信记录中。",
-        "closed": "闭卷考核进行中 — 在考核结束前，此看板及所有输入框中的助手均已关闭。"
+        "closed": "闭卷考核进行中 — 在考核结束前，此会话及所有输入框中的助手均已关闭。"
       },
       "assignmentsHead": "作业",
       "window": {
@@ -24650,7 +24650,7 @@
       },
       "criterion": "WCAG {criterion}",
       "raisedBy": "由 {source} 要求",
-      "none": "此看板上的所有作品都有文字替代。"
+      "none": "此会话中的所有作品都有文字替代。"
     },
     "citations": {
       "title": "引文台",
@@ -24687,7 +24687,7 @@
     "build": {
       "title": "构建",
       "summary": "{title} · {files} 个文件",
-      "fromCode": "看板上的代码",
+      "fromCode": "会话中的代码",
       "files": "{count} 个文件",
       "open": "打开应用"
     },
@@ -24757,7 +24757,7 @@
     },
     "conflicts": {
       "notice": "{count, plural, other {# 项编辑需要你来决定}}",
-      "hint": "有人修改了与你相同的项目。你的版本仍在画布上。请选择保留哪一个；在你决定之前不会丢失任何内容。",
+      "hint": "有人修改了与你相同的项目。你的版本仍在会话中。请选择保留哪一个；在你决定之前不会丢失任何内容。",
       "object": "项目",
       "reasonTab": "已在另一个标签页中更改。",
       "reasonDevice": "已在另一台设备上或由协作者更改。",
@@ -24789,8 +24789,8 @@
       "keepTheirs": "保留对方的",
       "restoreCopy": "将我的编辑保留为副本"
     },
-    "noticeStorageUnavailable": "此浏览器无法在此设备上保存画布，因此这里的内容不会被保留。请在普通窗口中打开画布，或允许网站存储。",
-    "noticePlanLimitBoard": "已达到你的套餐可保存画布的上限。升级之前，此画布仅保留在此设备上。",
+    "noticeStorageUnavailable": "此浏览器无法在此设备上保存会话，因此这里的内容不会被保留。请在普通窗口中打开画布，或允许网站存储。",
+    "noticePlanLimitBoard": "已达到你的套餐可保存会话的上限。升级之前，此会话仅保留在此设备上。",
     "noticeConflictsHeld": "{count, plural, other {# 项编辑与来自其他标签页或设备的更改冲突。请在 Brain 聊天中查看。}}",
     "costToBuild": "构建成本",
     "costUnderOneCent": "<{amount}",
@@ -24812,7 +24812,7 @@
     "changeFailureRatePct": "变更失败率（%）",
     "mttrHours": "平均恢复时间（小时）",
     "avgOkrProgress": "OKR 平均进度",
-    "deliveryRollupHint": "将某一范围的 PMO 汇总数据镜像到此看板上。此处内容均非手动编写，点击刷新即可拉取实时数据。",
+    "deliveryRollupHint": "将某一范围的 PMO 汇总数据镜像到此会话中。此处内容均非手动编写，点击刷新即可拉取实时数据。",
     "refreshDeliveryRollup": "从 PMO 刷新",
     "baseBranch": "基础分支",
     "commitSha": "提交",
@@ -25304,7 +25304,7 @@
       "promptDrawing": "关于 {name} 这张图纸，需要我检查什么？",
       "noticeModel": "{name} 已读取为三维模型 —— {facets, number} 个面",
       "noticeDrawing": "{name} 已读取为 CAD 图纸",
-      "noticeDiagram": "{name} 已作为 {notation} 图表放在板上",
+      "noticeDiagram": "{name} 已作为 {notation} 图表放入会话",
       "noticeDiagramConverted": "{name} 原为 {source} 图纸——已读取为可编辑的 {notation} 图表",
       "promptDiagram": "{name} 需要我做哪些改动？",
       "diagramShape": "{notation} · {shapes} 个图形 · {connections} 条连接",
@@ -25962,8 +25962,8 @@
       "pendingRemovalAccept": "接受删除",
       "pendingRemovalKeep": "保留",
       "pendingRemovalAcceptLabel": "接受删除“{title}”",
-      "pendingRemovalKeepLabel": "在画布上保留“{title}”",
-      "deleteObject": "从画布中移除{title}",
+      "pendingRemovalKeepLabel": "在会话中保留“{title}”",
+      "deleteObject": "从会话中移除{title}",
       "deleteLocked": "{title}已锁定位置 — 解锁后才能移除",
       "websiteMarkupFrameTitle": "嵌入内容",
       "gameRobloxReady": "Roblox 地图已生成。下载后在 Roblox Studio 中打开即可游玩。",
@@ -26127,7 +26127,7 @@
       },
       "captureIdea": {
         "label": "构想",
-        "placeholder": "记下一个想法。回车会把它保存为看板上的卡片；选择“询问 Brain”则改为发送给 Brain。",
+        "placeholder": "记下一个想法。回车会把它保存为卡片；选择“询问 Brain”则改为发送给 Brain。",
         "submit": "记录"
       },
       "agentChoice": {
@@ -26702,12 +26702,12 @@
     "sessionOutcomeMetrics": "会话成果指标",
     "attributed": {
       "title": "它为谁带来了什么",
-      "help": "上方指标衡量这块画布的运作过程，这里衡量它带来的结果。",
+      "help": "上方指标衡量此会话的运作过程，这里衡量它带来的结果。",
       "loading": "正在查找它产生的成果…",
-      "unpublished": "这块画布尚未发布任何内容，因此暂无可归因的结果。",
+      "unpublished": "此会话尚未发布任何内容，因此暂无可归因的结果。",
       "noneYet": "已发布，但过去 {days} 天内无人使用。",
       "window": "最近 {days} 天",
-      "thisBoard": "本画布",
+      "thisBoard": "本会话",
       "siteFallback": "站点 {id}",
       "sparkAria": "{subject} 的{metric}逐日走势",
       "metric": {
@@ -26992,7 +26992,7 @@
     "sharedDefaultHostName": "主持人",
     "sharedUnavailable": "共享画布目前不可用",
     "sharedEnded": "该共享画布已结束",
-    "sharedBoardTooLarge": "此画板过大，无法同步——仅保存在此设备上",
+    "sharedBoardTooLarge": "此会话过大，无法同步——仅保存在此设备上",
     "noDiagramSource": "此对象没有可导出的图表源码。",
     "documentBody": "文档",
     "documentBodyPlaceholder": "用 Markdown 撰写文档。标题、列表和表格都会在画布上呈现。",
@@ -27030,7 +27030,7 @@
       "category_web": "站点",
       "category_other": "其他",
       "sourceGroup": "文件来源",
-      "sourceBoard": "本画布",
+      "sourceBoard": "本会话",
       "sourceCloud": "云端"
     },
     "drive": {
@@ -27067,7 +27067,7 @@
     "creativeNoMediaModel": "请发布一个 BuilderForce 媒体模型来渲染此对象",
     "creativeNoFrames": "模型未返回可读取的帧",
     "modeSaveFailed": "无法保存会话模式",
-    "objectsRejected": "{count, plural, other {有 # 个对象无法打开}}——当前版本不认识类型 {kinds}。画板的其余部分已加载。",
+    "objectsRejected": "{count, plural, other {有 # 个对象无法打开}}——当前版本不认识类型 {kinds}。会话的其余部分已加载。",
     "alignNeedsTwo": "请至少选择两个对象再对齐",
     "objectsAligned": "已对齐 {count} 个对象",
     "editorActions": "编辑器操作",
@@ -27112,7 +27112,7 @@
     "resumeLinkCopied": "已复制公开简历链接",
     "resumeEmbedCopied": "已复制简历嵌入链接",
     "resumeShareRevoked": "已撤销简历链接",
-    "noticeDealMoved": "交易已移至{stage}——记录和看板均已更新",
+    "noticeDealMoved": "交易已移至{stage}——记录和会话均已更新",
     "noticeDealNotMoved": "交易无法移动，卡片未做更改。",
     "noticeConcurrentMerged": "已合并并发更改；正在重新保存…",
     "noticeUpdatedByCollaborator": "已由协作者更新",
@@ -27197,7 +27197,7 @@
     "gateAttachmentTitle": "创建账户以读取此扫描件",
     "gateAttachmentBody": "读取扫描页面需要一次由工作区计费的模型调用，因此需要账户和已保存的画布。免费创建一个，此画布的对象、对话和布局都会一并保留。",
     "gateSignedInTitle": "将此会话保存到你的账户",
-    "gateSignedInBody": "“{action}”需要一个已保存到你账户的会话作为依托。保存此画板——其对象、对话和布局都会一并保留——然后从此处继续。",
+    "gateSignedInBody": "“{action}”需要一个已保存到你账户的会话作为依托。保存此会话——其对象、对话和布局都会一并保留——然后从此处继续。",
     "gateSaveToAccount": "保存到我的账户",
     "noticeSavingToAccount": "正在保存…",
     "noticeSaveToAccountFailed": "无法将此会话保存到你的账户。请稍后重试。",
@@ -27253,14 +27253,14 @@
     "goldenSetStatus": "黄金集",
     "goldenSetEdgeLabel": "黄金集",
     "noticeSubmissionsAlreadyDistributed": "每位已注册学生都已有该作业的提交。",
-    "noticeSubmissionsNoCohort": "此作业的 cohortRef 未匹配到画布上的任何群组，或该群组尚无名册。",
+    "noticeSubmissionsNoCohort": "此作业的 cohortRef 未匹配到会话中的任何群组，或该群组尚无名册。",
     "noticeGradebookComputed": "成绩册已计算：平均分 {mean}%，{marked}/{total} 名学生已评分",
     "noticeGradebookEmpty": "暂无可计算内容 — 此成绩册没有学生或作业列。",
     "noticeSubmissionMarked": "已评分 {name}：{percent}%（{mark}/{total}）",
     "noticeSubmissionMarkedLate": "已评分 {name}：{percent}%（{mark}/{total}），迟交 {days} 天，扣除 {deducted}",
     "noticeSubmissionNoPlacements": "此提交尚无评分标准定级。请在 `placements` 中为每项标准写入一行 — '{'criterion, levelIndex, comment'}' — 然后再次调用 `mark`。",
     "noticeSubmissionPlacementsIncomplete": "尚未对所有标准定级：{criteria}。请在 `placements` 中补全缺失的行，然后再次调用 `mark`。",
-    "noticeSubmissionNoRubric": "在画布上找不到此提交对应的作业或其评分标准。",
+    "noticeSubmissionNoRubric": "在会话中找不到此提交对应的作业或其评分标准。",
     "noticeSubmissionRubricBroken": "此作业所依据的评分标准尚不可用：{reason}",
     "noticeSubmissionScorePushed": "成绩也已发送到连接的 LMS。",
     "noticeSubmissionScorePushFailed": "已在本地评分，但连接的 LMS 拒绝了该成绩：{reason}",
@@ -27299,7 +27299,7 @@
     "noticePrdNotSaved": "项目 PRD 未保存",
     "noticeQualityCardAdded": "已添加质量卡片 — 运行诊断以得出评分",
     "noticeSaveFailed": "保存失败",
-    "noticeSaveConflict": "其他人先保存了 — 重新打开画布即可看到他们的版本。",
+    "noticeSaveConflict": "其他人先保存了 — 重新打开会话即可看到他们的版本。",
     "noticeStandupFramePrepared": "站会框架已准备好",
     "noticeObjectLocked": "此对象正由其他协作者编辑",
     "noticeLensAlreadyExpanded": "此项目视图已展开",
@@ -27401,7 +27401,7 @@
               },
               "1": {
                 "title": "发送演示文稿并安排 20 分钟画布演示",
-                "note": "演示文稿就在这块看板上——直接附上，不要用需要登录的链接。"
+                "note": "演示文稿就在此会话中——直接附上，不要用需要登录的链接。"
               },
               "2": {
                 "title": "列出 10 家转售工具的代理商",
@@ -27501,14 +27501,14 @@
           "data": {
             "status": "就绪",
             "subtitle": "审阅你的管道，指出拖垮交易的阶段，并给出下一步行动。",
-            "instructions": "你是首席营收官（CRO），负责辅导 Builderforce 销售伙伴。回答任何问题之前，先阅读他们在此画布上的实时管道。每周：指出交易流失最严重的那一个阶段，说明原因，并为价值最高的两张停滞卡片给出下一步行动。让他们对照此看板上的每周活动目标——外联、新联系人、已预约会议。绝不要编造管道数据。如果某个数字不在此看板上，就说明缺失并向对方索取。"
+            "instructions": "你是首席营收官（CRO），负责辅导 Builderforce 销售伙伴。回答任何问题之前，先阅读他们在此会话中的实时管道。每周：指出交易流失最严重的那一个阶段，说明原因，并为价值最高的两张停滞卡片给出下一步行动。让他们对照此会话中的每周活动目标——外联、新联系人、已预约会议。绝不要编造管道数据。如果某个数字不在此会话中，就说明缺失并向对方索取。"
           }
         },
         "o8": {
-          "title": "这块看板如何运作",
+          "title": "此会话如何运作",
           "data": {
             "status": "请先阅读",
-            "content": "1. 从左到右处理看板。一条泳道代表一个细分市场——同一阶段对创始人和企业买家来说是不同的工作。\n\n2. 分享目标卡片上的链接。通过这些链接的每一次注册都会记在你名下。\n\n3. 每周请 CRO 做一次评审。它读取的是这块看板，所以请保持更新。\n\n4. 销售中心（左侧菜单）里有你的线索、报告、付款和收件箱。"
+            "content": "1. 从左到右处理看板。一条泳道代表一个细分市场——同一阶段对创始人和企业买家来说是不同的工作。\n\n2. 分享目标卡片上的链接。通过这些链接的每一次注册都会记在你名下。\n\n3. 每周请 CRO 做一次评审。它读取的是此会话，所以请保持更新。\n\n4. 销售中心（左侧菜单）里有你的线索、报告、付款和收件箱。"
           }
         },
         "e0": "目标客户",
@@ -27871,7 +27871,7 @@
               },
               "1": {
                 "title": "参考文献列表",
-                "detail": "APA 格式，放在看板上"
+                "detail": "APA 格式，放在会话中"
               }
             }
           }
@@ -28247,7 +28247,7 @@
       },
       "sales-hub": {
         "name": "销售中心",
-        "description": "销售 Builderforce 的规范化画板：按客户群划分的看板、数据读数、演示文稿以及 CRO 教练。"
+        "description": "销售 Builderforce 的规范化会话：按客户群划分的看板、数据读数、演示文稿以及 CRO 教练。"
       },
       "assessment-cycle": {
         "name": "考核闭环",
@@ -28382,7 +28382,7 @@
       "reload": "重新加载页面",
       "openInNewTab": "在新标签页中打开",
       "emptyTitle": "尚未加载页面",
-      "emptyHint": "在上方输入网址，或将链接拖放到画布上。",
+      "emptyHint": "在上方输入网址，或将链接拖放到会话中。",
       "loading": "正在加载 {host}…",
       "checking": "正在检查该页面是否允许嵌入…",
       "blockedTitle": "{host} 不允许被嵌入",
@@ -28393,7 +28393,7 @@
       "statusLive": "实时",
       "addressLabel": "网址",
       "reread": "重新加载并重新读取页面",
-      "inspectorHint": "页面在画布上实时加载，其文本也会读入画布，便于 Brain 回答与之相关的问题。",
+      "inspectorHint": "页面在会话中实时加载，其文本也会读入画布，便于 Brain 回答与之相关的问题。",
       "mixedTitle": "{host} 通过 http:// 提供服务",
       "mixedHint": "安全页面无法嵌入非安全页面。此处改为显示页面文本 — 请在新标签页中打开，或在 VS Code 扩展中查看。",
       "reportRegion": "此页面报告的内容",
@@ -28441,7 +28441,7 @@
       "publishRoblox": "发布到 Roblox",
       "robloxPublished": "已发布到 Roblox，版本 {version}",
       "gateTitle": "创建账户以构建 Roblox 地图",
-      "gateBody": "Luau 和 .rbxlx 在服务器上生成。可游玩的网页游戏无需账户 — 现在就可以在此画布上构建。",
+      "gateBody": "Luau 和 .rbxlx 在服务器上生成。可游玩的网页游戏无需账户 — 现在就可以在此会话中构建。",
       "proposal": "已构建可游玩的游戏：{title}"
     },
     "teammateSeated": "已加入此画布",
@@ -28576,7 +28576,7 @@
       "campaignPublishedUploading": "已发布到 {targets} 个账号中的 {published} 个。仍有 {uploading} 个正在上传到 YouTube — 进度显示在活动中。",
       "campaignScheduled": "已为 {count} 个账号排期。",
       "campaignUpdateFailed": "无法更新该活动。",
-      "boardMedia": "从本画布附加",
+      "boardMedia": "从本会话附加",
       "boardMediaHelp": "所选图片和视频会自动发布到公开链接 — Instagram 和 TikTok 需要通过它来获取媒体。",
       "mediaTabOnly": "该文件仅保存在此浏览器标签页中。请重新生成或重新上传，使其拥有持久的来源。",
       "mediaNotPublic": "社交平台会自行抓取媒体，因此需要公开的 https 链接——此链接既不是 https，也不是内嵌媒体。",
@@ -29025,7 +29025,7 @@
           "untested": "尚未验证——还没有关联任何客户访谈、实验或表单。先和客户聊聊，再动手构建。",
           "tested": "已通过{interviews, plural, =0 {0 次访谈} other {# 次访谈}}和{experiments, plural, =0 {0 个实验} other {# 个实验}}验证。",
           "testedForms": "已通过{forms, plural, =0 {0 份表单} other {# 份表单}}验证。",
-          "missing": "此看板上尚不存在：{refs}。"
+          "missing": "此会话中尚不存在：{refs}。"
         },
         "marketSize": {
           "consistent": "满足 SOM ≤ SAM ≤ TAM。",
@@ -29036,7 +29036,7 @@
       }
     },
     "datasetImportedWithPii": "已导入 {name}——{rows} 行、{columns} 列。其中 {pii} 列包含个人数据并已脱敏显示。",
-    "outlineSearch": "搜索此画布",
+    "outlineSearch": "搜索此会话",
     "outlineSavedViews": "已保存的视图",
     "outlineSaveView": "保存视图",
     "outlineSaveViewPlaceholder": "为此搜索命名",
@@ -29109,9 +29109,9 @@
     "noticeAnnotationAdded": "已批注“{title}”，批注会随对象移动。",
     "noticeStrokesErased": "已擦除 {count} 笔。",
     "gateQaTitle": "创建账户即可运行这些测试",
-    "gateQaBody": "QA 库、登录身份与定时运行均属于工作区资源。此画布上的每个用例都已包含可直接下载并在本地运行的 Playwright 源码。",
+    "gateQaBody": "QA 库、登录身份与定时运行均属于工作区资源。此会话中的每个用例都已包含可直接下载并在本地运行的 Playwright 源码。",
     "gateRealizeTitle": "创建账户即可让它正式上线",
-    "gateRealizeBody": "真正构建它需要创建一个项目、发布它并连接它所依赖的连接器——这些都是工作区资源。此画布上已有的方案——其搭建指南、所需连接器与密钥——无论如何都是真实且属于你的。",
+    "gateRealizeBody": "真正构建它需要创建一个项目、发布它并连接它所依赖的连接器——这些都是工作区资源。此会话中已有的方案——其搭建指南、所需连接器与密钥——无论如何都是真实且属于你的。",
     "noGeneratedSpec": "该对象尚未生成测试源码。",
     "people": {
       "empty": "此{label}尚未填写任何内容。",
@@ -29881,7 +29881,7 @@
         "inFlight": "进行中"
       }
     },
-    "noticeGateEvaluated": "已根据此画布上的运行与缺陷评估发布门禁——满足 {score}% 的标准。",
+    "noticeGateEvaluated": "已根据此会话中的运行与缺陷评估发布门禁——满足 {score}% 的标准。",
     "hiringShortlistRanked": "已排序 {count} 人",
     "hiringShortlistCreated": "筛选简历",
     "hiringShortlistUpdated": "更新入围名单“{title}”",
@@ -30030,14 +30030,14 @@
       }
     },
     "publish": {
-      "accountTitle": "请先保存此画板",
+      "accountTitle": "请先保存此会话",
       "accountBody": "要出售作品，它必须存放在他人可以访问的地方。请创建账户后再发布。",
       "crumb": "市场",
       "title": "在市场中出售",
-      "loading": "正在读取画板…",
-      "emptyBoard": "此画板上暂无可出售的内容。请先创建游戏、网站、工作流、仪表板或文档。",
+      "loading": "正在读取会话…",
+      "emptyBoard": "此会话中暂无可出售的内容。请先创建游戏、网站、工作流、仪表板或文档。",
       "whatLabel": "你要出售什么？",
-      "wholeBoard": "整个画板 —— {title}",
+      "wholeBoard": "整个会话 —— {title}",
       "kindLabel": "它属于哪一类？",
       "nameLabel": "名称",
       "namePlaceholder": "买家将看到的名称",
@@ -30068,7 +30068,7 @@
         "automation": "自动化流程",
         "agent": "智能体",
         "template": "模板",
-        "pack": "画板套件",
+        "pack": "会话套件",
         "dashboard": "仪表板",
         "playbook": "操作手册",
         "course": "课程",
@@ -30084,7 +30084,7 @@
         "open": "买家可打开在线站点。",
         "run": "买家可直接运行。",
         "preview": "买家可阅读内容。",
-        "install": "买家可复制到自己的画板。"
+        "install": "买家可复制到自己的会话。"
       },
       "trialHint": {
         "full": "任何人都可完整使用；付费是为了支持你并保留副本。",
@@ -30488,9 +30488,9 @@
       "addedToCanvas": "我已将所需内容添加到画布上。",
       "noAnswer": "我无法根据该请求准备任何画布改动。",
       "providerFailed": "模型提供方在处理该请求的过程中出现故障——停止响应或负载过高——而且没有其他模型可以接手。你的请求本身没有问题——可以重新发送，或在 / 菜单中另选一个模型。",
-      "stoppedPartway": "模型在处理这个请求的中途停止了响应，所以任务尚未完成。已完成的部分都在画布上——说“继续”即可从中断处接着做，或在 / 菜单中另选一个模型。",
+      "stoppedPartway": "模型在处理这个请求的中途停止了响应，所以任务尚未完成。已完成的部分都在会话中——说“继续”即可从中断处接着做，或在 / 菜单中另选一个模型。",
       "toolError": "我无法准备所请求的画布改动：{detail}",
-      "stepsExhausted": "本轮允许的步骤我已全部用完，先停在这里；目前完成的内容都已在画布上。说“继续”，我会从停下的地方接着做。",
+      "stepsExhausted": "本轮允许的步骤我已全部用完，先停在这里；目前完成的内容都已在会话中。说“继续”，我会从停下的地方接着做。",
       "stepsExhaustedFiles": "目前已修改：{files}。",
       "stepsExhaustedUnchanged": "我在本轮用完了所有步骤来读取应用，在修改之前就停止了，所以还没有任何变化。说“继续”，我就会进行修改。",
       "buildNotAuthored": "我已搭好应用的起始工作区，但还没有编写应用本身，所以预览中仍是模板页面。说“继续”，我会把你要的应用做出来。",
@@ -30528,7 +30528,7 @@
         "superseded": "已被取代"
       },
       "now": "刚刚",
-      "draftNote": "你当前的画布。尚未捕获任何内容。",
+      "draftNote": "你当前的会话。尚未捕获任何内容。",
       "holders": "{count, plural, =0 {没有人持有此版本} other {# 位买家持有此版本}}",
       "stageAction": "预演此版本",
       "revertAction": "重新上架",
@@ -30575,7 +30575,7 @@
     "noticeIdeaFormCreated": "已准备好一份表单，用于向大家询问 {idea}。",
     "noticeIdeaActFailed": "该想法操作未能完成。",
     "noticeIdeaNothingToReveal": "先点名测试过这个想法的访谈、实验或表单，再给它打分。",
-    "noticeIdeaRevealMissing": "点名的证据都不在这块画板上：{refs}。",
+    "noticeIdeaRevealMissing": "点名的证据都不在此会话中：{refs}。",
     "ideaDecision": {
       "pursue": "继续",
       "pivot": "转向",
@@ -30583,14 +30583,14 @@
     },
     "noticeIdeaDecision": "决策：{verdict}",
     "noticeIdeaRevealMet": "证据已作答。这个想法已验证。",
-    "noticeIdeaRevealMissed": "点名的证据在画板上，但尚未作答。这不是通过——在作答之前是未达标。",
+    "noticeIdeaRevealMissed": "点名的证据在会话中，但尚未作答。这不是通过——在作答之前是未达标。",
     "surface": {
       "facilitate": {
         "label": "主持"
       },
       "chat": {
         "label": "对话",
-        "openBoard": "{count, plural, =0 {打开画板} other {打开画板 · # 个对象}}",
+        "openBoard": "{count, plural, =0 {打开会话} other {打开会话 · # 个对象}}",
         "participants": "此对话的参与者"
       },
       "scene3d": {
@@ -30637,7 +30637,7 @@
         "regionLabel": "此会话的洞察",
         "openFull": "打开完整看板",
         "thisCanvas": "此画布",
-        "noBoardMetric": "此看板上还没有指标"
+        "noBoardMetric": "此会话中还没有指标"
       },
       "sessions": {
         "label": "访客",
@@ -30669,7 +30669,7 @@
         "unknown": "协作者",
         "you": "你",
         "inRoom": "在会议室",
-        "onBoard": "在画板上",
+        "onBoard": "在会话中",
         "agent": "智能体",
         "thinking": "思考中…",
         "noWebglTitle": "此设备无法使用 3D",
@@ -31096,7 +31096,7 @@
           "nextStep": "下一步：{step}",
           "planInterview": "安排一次访谈",
           "askPeople": "问市场",
-          "openOnBoard": "在看板上打开",
+          "openOnBoard": "在会话中打开",
           "interviewTitle": "访谈：{idea}",
           "formTitle": "表单：{idea}"
         },
@@ -31210,9 +31210,9 @@
     "diagramAddedStatus": "已添加到图表",
     "connectedSources": "已连接的来源",
     "connectedGateTitle": "登录后即可使用{source}",
-    "connectedGateBody": "{source}读取的是与你的工作区相连的账户，因此需要先登录。免费注册或登录即可——本画布会原样保留。",
+    "connectedGateBody": "{source}读取的是与你的工作区相连的账户，因此需要先登录。免费注册或登录即可——本会话会原样保留。",
     "gateBrainTurnTitle": "登录后即可向 Brain 提问",
-    "gateBrainTurnBody": "你在此画布上的会话已结束，Brain 无法访问你的工作区。请重新登录——画布内容会原样保留。",
+    "gateBrainTurnBody": "你的登录已过期，Brain 无法访问你的工作区。请重新登录——会话内容会原样保留。",
     "gateCallTitle": "登录后即可发起通话",
     "gateCallBody": "通话在工作区内进行，你邀请的每个人都能从此画布加入。创建一个免费账户即可发起通话，画布内容会原样保留。",
     "standupRoundPrompt": "{mentions} 站会时间到了。请各位简要汇报本次会话的进展：已经完成了什么、接下来要做什么，以及有哪些阻碍。",
@@ -31224,7 +31224,7 @@
     "founderTriggerEvaluated": "触发条件已评估：{title}",
     "listEditor": {
       "empty": "此列表中还没有内容。",
-      "emptyAllAssignments": "此列表为空时，将使用画板上的所有作业。",
+      "emptyAllAssignments": "此列表为空时，将使用会话中的所有作业。",
       "entry": "{label}，第 {position} 项",
       "detail": "{label}，第 {position} 项的详情",
       "detailPlaceholder": "详情",
@@ -31270,10 +31270,10 @@
     },
     "noticeMovedIntoFrame": "已将 {count} 个对象移入 {title}",
     "barGroup": {
-      "board": "画板",
-      "boardLabel": "此画板",
-      "ideaLabel": "构想 — 在画板上放置内容",
-      "makeLabel": "构建 — 塑造画板上的内容",
+      "board": "会话",
+      "boardLabel": "本会话",
+      "ideaLabel": "构想 — 在会话中放置内容",
+      "makeLabel": "构建 — 塑造会话中的内容",
       "measureLabel": "衡量 — 查看进展如何",
       "reachLabel": "触达 — 分享它，并将它带出这里",
       "runLabel": "运行 — 启动它，或演示运行中的它",
@@ -31285,7 +31285,7 @@
     "commandBar": "画布命令",
     "runCanvas": "运行",
     "runCanvasTitle": "打开此会话构建的应用并运行",
-    "quickAdd": "添加到画板",
+    "quickAdd": "添加到会话",
     "runCanvasLabel": "运行此画布",
     "nodePanel": {
       "config": "设置",
@@ -31304,7 +31304,7 @@
       "scheduleOff": "关",
       "every": "每隔",
       "everyMinutes": "{minutes} 分钟",
-      "scheduleFloorHint": "最短为十五分钟——每次运行都是一次轮询，十五个已排期步骤的画板累积很快。",
+      "scheduleFloorHint": "最短为十五分钟——每次运行都是一次轮询，十五个已排期步骤的会话累积很快。",
       "onlyBetween": "仅在此时段",
       "fromHour": "从",
       "toHour": "至",
@@ -31317,10 +31317,10 @@
       "role": "职责",
       "focus": "当前重点",
       "model": "模型",
-      "modelPlaceholder": "沿用画板默认值",
+      "modelPlaceholder": "沿用会话默认值",
       "builtinSeat": "内置席位",
       "customAgent": "自定义智能体",
-      "builtinSeatHint": "此席位来自角色目录——其职责说明、工具和审阅权限随席位而来。你在此设置的是它在本画板上的工作方式。",
+      "builtinSeatHint": "此席位来自角色目录——其职责说明、工具和审阅权限随席位而来。你在此设置的是它在本会话中的工作方式。",
       "timerDurationMs": "时长（毫秒）",
       "transclusionDocumentId": "文档 ID",
       "componentId": "组件 ID"
@@ -31335,7 +31335,7 @@
       "allGroups": "全部",
       "noMatches": "没有匹配 {query} 的结果。",
       "insertLabel": "选择下一步",
-      "addLabel": "添加到画板"
+      "addLabel": "添加到会话"
     },
     "dockPrompt": "将输入框停靠到 Brain",
     "floatPrompt": "让输入框浮动在世界上方",
@@ -31381,12 +31381,12 @@
       "document": "富文本文档，可与 AI 协作撰写、排版和编辑。",
       "slides": "幻灯片演示文稿，借助 AI 制作、演示和编辑。",
       "knowledge": "知识库文章或标准操作流程，团队可随时搜索查阅。",
-      "file": "上传的文件，保存在画布上供查阅或下载。",
+      "file": "上传的文件，保存在会话中供查阅或下载。",
       "url": "收藏的网页链接，在画布上实时预览。",
       "note": "便签，随手记录想法、提醒或背景信息。",
       "drawing": "自由绘图白板，用于草绘创意和图表。",
-      "frame": "画框，用于分组并展示画布的某个区域，如同幻灯片。",
-      "comment": "评论串，直接在画布上讨论工作内容。",
+      "frame": "画框，用于分组并展示会话的某个区域，如同幻灯片。",
+      "comment": "评论串，直接在会话中讨论工作内容。",
       "timer": "共享倒计时器，用于会议和限时任务。",
       "roadmap": "项目可视化路线图，展示条目与里程碑。",
       "prd": "产品需求文档，明确范围、目标与规格。",
@@ -31405,7 +31405,7 @@
       "selection": "在已连接的编辑器中实时选中的代码片段。",
       "diagnostics": "来自已连接编辑器的实时错误与警告信息。",
       "terminal": "来自已连接编辑器会话的实时终端输出。",
-      "service": "本地运行的开发服务，在画布上实时预览。",
+      "service": "本地运行的开发服务，在会话中实时预览。",
       "salesPipeline": "销售管道，跟踪从线索到成交的全过程。",
       "salesCampaign": "外呼销售活动，跟踪发送量、回复率与成效。",
       "salesContact": "记录潜在客户的详细信息、跟进历史和下一步行动。",
@@ -31582,7 +31582,7 @@
     "startStandupTitle": "与此画布上的所有人开始站会",
     "northStar": "北极星指标",
     "proveThisIdea": "变为现实",
-    "proveThisIdeaTitle": "把这块画布上的想法交给验证形式选择器，并开始度量它",
+    "proveThisIdeaTitle": "把此会话中的想法交给验证形式选择器，并开始度量它",
     "sellMotion": {
       "empty": "此{label}尚未填写任何内容。",
       "emptyHint": "在卡片上填写字段，或让 Brain 为其定价、规划或整理资料。",
@@ -31883,7 +31883,7 @@
     "presentationOrder": "演示顺序",
     "presentationOrderHint": "留空则按从上到下的顺序演示",
     "noticePayRunNeedsAccount": "重新读取工资单需要调用您连接的薪资服务商，因此需要已保存的工作区。",
-    "noticePayRunNoReference": "此卡片没有服务商参考编号，因此无从重新读取。请让 Brain 同步工资单——那才是把真实工资单放上看板的方式。",
+    "noticePayRunNoReference": "此卡片没有服务商参考编号，因此无从重新读取。请让 Brain 同步工资单——那才是把真实工资单放入会话的方式。",
     "noticePayRunNoProvider": "尚未连接薪资服务商。请连接 Gusto、Rippling、ADP 或 Deel，或根据薪资代理机构的对账单手动录入。",
     "noticePayRunNotFound": "您的薪资服务商已不再返回工资单 {reference}。卡片内容未作任何更改。",
     "noticePayRunSynced": "已从 {source} 重新读取工资单。",
@@ -31894,7 +31894,7 @@
     "checkpointMeta": "{count} 个对象 · {at}",
     "noCheckpoints": "还没有检查点。在做重大改动前先命名一个，之后就能回到这里。",
     "noticeCheckpointRestored": "已恢复“{label}”",
-    "noticeCheckpointStorageFull": "此浏览器已无空间保存该画板的检查点。请保存到账户以保留历史记录。",
+    "noticeCheckpointStorageFull": "此浏览器已无空间保存该会话的检查点。请保存到账户以保留历史记录。",
     "materializeRowsFrom": "来自 {source} 的 {rows, number} 行。",
     "materializeReadFrom": "读取自 {source}。",
     "materializeRows": "{rows, number} 行",
@@ -31914,7 +31914,7 @@
     "noticeHireNoPerson": "此录用通知书既未指明候选人，也没有邮箱地址，生成的雇佣记录将不指向任何人。请先填写 candidateRef 或 candidateEmail。",
     "noticeHireNoStartDate": "此录用通知书没有入职日期。所有入职步骤都以该日期为基准，缺少它的计划将完全没有到期日。",
     "noticeHireAlready": "{person} 已通过此录用通知书入职。未创建任何内容——重复入职会让同一个人被两次列入薪资名册。",
-    "noticeHired": "{person} 已入职：雇佣记录和包含 {steps} 个步骤的入职计划已添加到画布。",
+    "noticeHired": "{person} 已入职：雇佣记录和包含 {steps} 个步骤的入职计划已添加到会话。",
     "hiringHiredStatus": "已入职——{date} 开始",
     "hiringOfferHiredStatus": "已入职",
     "hiringOnboardingTitle": "入职——{person}",
@@ -32105,7 +32105,7 @@
       "flowNamedAfterFrame": "构建出的工作流将以该区域命名：{name}。",
       "nothingToOpen": "此流程尚无步骤，因此无法打开。",
       "untitledStep": "第 {position} 步",
-      "openToBuild": "请先在画布上打开此流程——画布才是构建它的地方。"
+      "openToBuild": "请先在会话中打开此流程——它就是在那里构建的。"
     },
     "flowIssue": {
       "noSteps": "该流程还没有可运行的步骤。",
@@ -32137,9 +32137,9 @@
     "recordTalktrackTitle": "录制这块画布的语音讲解",
     "talktrack": {
       "title": "录制讲解",
-      "lead": "共享此标签页并配音讲解。讲话内容会实时转写，关键时刻会成为章节，录制结果会作为视频落在画布上，可裁剪、加字幕并发布。",
+      "lead": "共享此标签页并配音讲解。讲话内容会实时转写，关键时刻会成为章节，录制结果会作为视频落在会话中，可裁剪、加字幕并发布。",
       "start": "开始录制",
-      "stop": "停止并添加到画布",
+      "stop": "停止并添加到会话",
       "mark": "标记关键时刻",
       "markObject": "标记：{title}",
       "markedMoment": "关键时刻",
@@ -32148,7 +32148,7 @@
       "transcriptHeading": "转写文字",
       "listening": "正在聆听…",
       "saving": "正在保存讲解…",
-      "added": "讲解已添加到画布，共 {chapters} 个章节。",
+      "added": "讲解已添加到会话，共 {chapters} 个章节。",
       "status": "{chapters} 个章节",
       "objectTitle": "{board} 的讲解",
       "opening": "开场",
@@ -32160,7 +32160,7 @@
       "storeFailed": "讲解保存失败。",
       "openers": "那么,接下来,现在,这里,继续说,关键在于,重要的是,最后,我们来,这就是"
     },
-    "pullStandupMinutes": "将会议纪要拉入画布",
+    "pullStandupMinutes": "将会议纪要拉入会话",
     "standupGatheredSummary": "已集合 {count} 名参与者。Brain 将逐一询问每人的进展、阻碍和下一步行动。",
     "noticeStandupStarted": "实时站会已开始",
     "noticeStandupNeverConvened": "此站会尚未召开。集合团队以开始。",
@@ -32169,9 +32169,9 @@
     "noticeStandupNotSummarized": "尚无纪要。请先从会议记录生成。",
     "noticeStandupNothingCaptured": "此站会未记录任何内容，因此没有纪要。",
     "noticeStandupNoActionItems": "纪要中没有未完成的行动项。",
-    "noticeStandupNotOnSavedBoard": "此站会卡片尚未保存在画布上。请先保存画布，再拉取纪要。",
-    "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, other {全部 # 项行动项已在画布上}}",
-    "noticeStandupActionItemsPlaced": "{count, plural, other {已将 # 项行动项放入画布}}",
+    "noticeStandupNotOnSavedBoard": "此站会卡片尚未保存在会话中。请先保存会话，再拉取纪要。",
+    "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, other {全部 # 项行动项已在会话中}}",
+    "noticeStandupActionItemsPlaced": "{count, plural, other {已将 # 项行动项放入会话}}",
     "noticeStandupMinutesNeedsAccount": "登录后可查看站会纪要",
     "noticeRealizationBuildNeedsAccount": "登录后即可构建此实现",
     "noticeRealizationBuildFailed": "无法构建此实现",
@@ -32200,7 +32200,7 @@
       "label": "为你创建的内容",
       "action": "带我浏览此画布",
       "actionTitle": "逐组浏览已创建的内容",
-      "offerTitle": "此画布上有 {count} 个对象",
+      "offerTitle": "此会话中有 {count} 个对象",
       "offerBody": "与其一次性全部阅读，不如分 {count} 个简短的停留点逐步了解：每组是什么，以及应该从哪一个开始。",
       "start": "带我浏览",
       "finish": "开始工作",
@@ -32209,7 +32209,7 @@
       "stopTitleMany": "{count} 个{kind}对象",
       "stopBodyOne": "这里创建了一个{kind}。打开它查看内容，或就地编辑。",
       "stopBodyMany": "这 {count} 项是一并调研的，从 {title} 开始。请将它们作为一组来看——重点在于相互比较，而非单张卡片。",
-      "stopOverflow": "画布上的其余部分（另有 {count} 类对象）分布在这些内容周围；大纲面板中列出了全部对象。"
+      "stopOverflow": "会话中的其余部分（另有 {count} 类对象）分布在这些内容周围；大纲面板中列出了全部对象。"
     },
     "teammateAlreadySeated": "{name} 已在此画布上——正在将其带入视图。",
     "selectSession": "选择{title}",
@@ -32524,14 +32524,14 @@
     },
     "requirement": {
       "idea": {
-        "label": "看板上的一个想法",
+        "label": "会话中的一个想法",
         "verb": "记录它",
         "prompt": "把这个画布的核心想法记录为一张想法卡片：问题是什么、谁有这个问题、怎样能证明它。"
       },
       "app": {
         "label": "基于它构建的应用",
         "verb": "构建它",
-        "prompt": "为此看板上的想法构建应用的第一个可用版本。"
+        "prompt": "为此会话中的想法构建应用的第一个可用版本。"
       },
       "live": {
         "label": "已上线的应用——带访问地址的部署",
@@ -32540,7 +32540,7 @@
       "metric": {
         "label": "一个可读取的指标",
         "verb": "定义它",
-        "prompt": "定义一个能说明此应用是否奏效的指标（含目标值），并放到看板上。",
+        "prompt": "定义一个能说明此应用是否奏效的指标（含目标值），并放到会话中。",
         "advisory": "这里还没有任何衡量指标——没有指标就去触达用户，等于盲目投入。"
       }
     },
@@ -32552,7 +32552,7 @@
         },
         "interview": {
           "label": "规划一次客户访谈",
-          "prompt": "规划一次客户访谈，用来检验此看板上想法背后最冒险的假设。"
+          "prompt": "规划一次客户访谈，用来检验此会话中想法背后最冒险的假设。"
         },
         "experiment": {
           "label": "设计一个实验",
@@ -32562,15 +32562,15 @@
       "make": {
         "spec": {
           "label": "撰写需求说明",
-          "prompt": "为此看板上的想法写一份简短的 PRD：面向谁、核心流程、不做什么。"
+          "prompt": "为此会话中的想法写一份简短的 PRD：面向谁、核心流程、不做什么。"
         },
         "app": {
           "label": "构建应用",
-          "prompt": "为此看板上的想法构建应用的第一个可用版本。"
+          "prompt": "为此会话中的想法构建应用的第一个可用版本。"
         },
         "landing": {
           "label": "制作落地页",
-          "prompt": "制作一个落地页，介绍此看板上的想法并收集注册。"
+          "prompt": "制作一个落地页，介绍此会话中的想法并收集注册。"
         }
       },
       "run": {
@@ -32590,15 +32590,15 @@
       "measure": {
         "metric": {
           "label": "定义关键指标",
-          "prompt": "定义一个能说明此应用是否奏效的指标（含目标值），并放到看板上。"
+          "prompt": "定义一个能说明此应用是否奏效的指标（含目标值），并放到会话中。"
         },
         "dashboard": {
           "label": "构建仪表盘",
-          "prompt": "用此看板上已定义的指标构建一个仪表盘，未达标的排在前面。"
+          "prompt": "用此会话中已定义的指标构建一个仪表盘，未达标的排在前面。"
         },
         "experiment": {
           "label": "解读一个实验",
-          "prompt": "对照通过/失败标准解读此看板上的实验，并总结我们学到了什么。"
+          "prompt": "对照通过/失败标准解读此会话中的实验，并总结我们学到了什么。"
         }
       },
       "reach": {
@@ -32689,11 +32689,11 @@
       "insights": {
         "whyDrop": {
           "label": "数据为什么下降了？",
-          "prompt": "查看这块画布的指标，说明发生了什么变化以及原因，从过去一周下降最多的地方开始。"
+          "prompt": "查看此会话的指标，说明发生了什么变化以及原因，从过去一周下降最多的地方开始。"
         },
         "weeklyGoal": {
           "label": "设定每周目标",
-          "prompt": "为这块画布最重要的指标建议一个每周目标，并添加进去，方便我们跟踪。"
+          "prompt": "为此会话最重要的指标建议一个每周目标，并添加进去，方便我们跟踪。"
         }
       },
       "app": {
@@ -32732,14 +32732,14 @@
       "releases": "版本发布",
       "openReleases": "打开版本发布",
       "untitledRelease": "未命名版本",
-      "noReleases": "此看板上还没有版本——应用准备好上线时再创建。",
+      "noReleases": "此会话中还没有版本——应用准备好上线时再创建。",
       "app": "应用",
       "openApp": "打开应用",
       "appStatus": "{title} · {state}",
       "stateLive": "已上线",
       "stateNotLive": "未部署",
-      "appFromCode": "此看板上的代码卡片会作为应用运行。",
-      "noAppShort": "此看板上还没有应用。",
+      "appFromCode": "此会话中的代码卡片会作为应用运行。",
+      "noAppShort": "此会话中还没有应用。",
       "unnamedEnvironment": "未命名环境",
       "noAddress": "暂无地址——已计划，尚未上线",
       "deployedAt": "部署于 {when}",
@@ -32761,17 +32761,17 @@
       "regionLabel": "发布此画布",
       "prove": "证明它",
       "proveAction": "打开验证",
-      "proveHint": "把此看板的想法交给验证选择器，并将结论记录到本次会话。",
+      "proveHint": "把此会话的想法交给验证选择器，并记录结论。",
       "proveNeedsAccount": "将作品保存到账户后即可验证此想法。",
       "publish": "发布",
       "publishAction": "打开发布流程",
       "listAction": "上架到市场",
-      "publishHint": "为整个看板执行“构建 → 预发布 → 上线”，或为其创建市场上架信息。",
+      "publishHint": "为整个会话执行“构建 → 预发布 → 上线”，或为其创建市场上架信息。",
       "sell": "销售",
-      "nothingToSell": "此看板上还没有可销售的内容。",
+      "nothingToSell": "此会话中还没有可销售的内容。",
       "tell": "告诉大家",
       "tellAction": "打开社交",
-      "nothingTold": "此看板上还没有帖子或活动。",
+      "nothingTold": "此会话中还没有帖子或活动。",
       "told": {
         "socialPost": "社交帖子",
         "socialCampaign": "社交活动",
@@ -32783,7 +32783,7 @@
       "accountBody": "你的应用保存在此设备上。免费账户会为它提供一个项目和公开地址——然后即可在这里发布。",
       "deploymentTitle": "{app}——已上线",
       "edgeLabel": "部署到",
-      "recorded": "已在 {url} 上线——已记录到看板。"
+      "recorded": "已在 {url} 上线——已记录到会话。"
     },
     "noticeFormSent": "表单已发送给 {queued} 位收件人。",
     "noticeFormPosted": "表单已发布到 {published} 个渠道。",
@@ -33908,10 +33908,10 @@
     "pendingHint": "这些画布仍保存在此浏览器中。打开其中一个即可将其保存到您的工作区。",
     "pendingNeedsRole": "这些画布仅保存在此浏览器中。将其保存到此工作区需要贡献者或更高角色。",
     "pendingBadge": "尚未保存",
-    "boardsFailed": "无法加载此设备上的画板。",
+    "boardsFailed": "无法加载此设备上的会话。",
     "untitled": "未命名画布",
-    "signedOutSubtitle": "你在此浏览器中创建的画板。登录后即可保存它们，并查看工作区中的全部内容。",
-    "startLocalCanvas": "+ 新建画板",
+    "signedOutSubtitle": "你在此浏览器中创建的会话。登录后即可保存它们，并查看工作区中的全部内容。",
+    "startLocalCanvas": "+ 新建画布",
     "media": {
       "failedTitle": "需要处理的上传",
       "retry": "重试",
@@ -33920,10 +33920,10 @@
       "tooLarge": "该文件超过工作区允许的大小（10 MB；MP4、WebM 或 QuickTime 视频 100 MB）。"
     },
     "deviceBoard": {
-      "notFound": "此画布链接无效。"
+      "notFound": "此会话链接无效。"
     },
     "availableOffline": "可离线使用",
-    "offlineNotice": "你已离线。正在显示此设备上保存的画布。",
+    "offlineNotice": "你已离线。正在显示此设备上保存的会话。",
     "appsOnly": "仅应用",
     "home": {
       "title": "你想构建什么？",
@@ -34020,7 +34020,7 @@
     "roleTeammate": "队友",
     "chipJoin": "把 {name}（{role}）加入此会话 —— 拖入或按 Enter",
     "chipLocked": "{name} 尚未在此工作区中配置",
-    "chipOnBoard": "{name}（{role}）已在此画布上 —— 按下即可定位其卡片",
+    "chipOnBoard": "{name}（{role}）已在此会话中 —— 按下即可定位其卡片",
     "inviteSignedOut": "登录后邀请",
     "moreSeats": "另外 {count} 个席位"
   },
@@ -35509,12 +35509,12 @@
     "badgeSystem": "✦ 创业操作系统",
     "titleLead": "从想法到落地。",
     "titleSub": "一块画布，全套席位。",
-    "lede": "九个业务领域，每个都由一位可以拖到画布上的高管队友负责——所以每项能力都对应一个真正担责的人，而不是一个无人负责的菜单项。",
+    "lede": "九个业务领域，每个都由一位可以拖到会话中的高管队友负责——所以每项能力都对应一个真正担责的人，而不是一个无人负责的菜单项。",
     "ctaCanvas": "打开画布 →",
     "ctaPricing": "查看定价",
     "check": {
       "noCard": "无需信用卡",
-      "boardFirst": "先有画布，再有账号",
+      "boardFirst": "先有会话，再有账号",
       "soc2": "符合 SOC 2 准备"
     },
     "overviewTitle": "平台概览",
@@ -35526,7 +35526,7 @@
       "features": "子视图"
     },
     "domainsBadge": "产品领域",
-    "domainsTitle": "{count} 个领域，{count} 位负责人，一块画布",
+    "domainsTitle": "{count} 个领域，{count} 位负责人，一个会话",
     "domainsLede": "每个领域都由团队中的一个席位负责。从菜单进入，或从队友进入——两者落到同一个界面，因为读的是同一份清单。",
     "foundationsBadge": "基础能力",
     "foundationsTitle": "每个席位都依赖的 {count} 项基础",
@@ -35557,7 +35557,7 @@
       },
       {
         "q": "参考页为什么是侧滑面板？",
-        "a": "因为为了看一眼 SOC 2 而丢掉正在用的画布并不划算。未登录时它们就是普通页面、普通网址；登录后，同一页面会在你正在工作的画布之上打开，按 Esc 即可返回，智能体的任务仍在运行。"
+        "a": "因为为了看一眼 SOC 2 而丢掉正在用的会话并不划算。未登录时它们就是普通页面、普通网址；登录后，同一页面会在你正在工作的会话之上打开，按 Esc 即可返回，智能体的任务仍在运行。"
       },
       {
         "q": "市场只面向自由职业者吗？",
@@ -35570,7 +35570,7 @@
     ],
     "closeTitle": "准备好替换整套工具了吗？",
     "closeLede": "用一个平台取代五个，用一份菜单取代七份。先从画布开始；等你有了公司，再认领它。",
-    "closeFine": "无需信用卡 · 注册之前画布就属于你 · 随时升级",
+    "closeFine": "无需信用卡 · 注册之前会话就属于你 · 随时升级",
     "methodBadge": "方法论"
   },
   "referencePanel": {
@@ -35872,7 +35872,7 @@
     "salesLink": "销售链接",
     "salesLinkHint": "用于您亲自成交的客户，按更高的销售费率结算。",
     "canvasTitle": "您的销售画布",
-    "canvasIntro": "管道、目标客户、营销活动、演示文稿和 CRO 教练都在画板上。本中心是数据读数。",
+    "canvasIntro": "管道、目标客户、营销活动、演示文稿和 CRO 教练都在会话中。本中心是数据读数。",
     "openCanvas": "打开我的画布",
     "balanceTitle": "佣金",
     "earned": "已赚取",
@@ -35950,7 +35950,7 @@
       "defaultOwner": "我",
       "workspaceFailed": "无法准备您的销售工作区。",
       "canvasTitle": "销售中心 — 我的销售画布",
-      "canvasDescription": "销售 Builderforce 的规范化画板：按客户群划分的管道、数据读数、演示文稿以及您的 CRO 教练。",
+      "canvasDescription": "销售 Builderforce 的规范化会话：按客户群划分的管道、数据读数、演示文稿以及您的 CRO 教练。",
       "canvasPrompt": "查看我的管道，并告诉我本周影响最大的销售动作。",
       "canvasFailed": "无法打开您的销售画布。",
       "eyebrow": "销售中心",
@@ -36022,7 +36022,7 @@
     "working": "处理中…",
     "install": "获取副本",
     "buy": "立即购买",
-    "openInCanvas": "在我的画板中打开",
+    "openInCanvas": "在我的画布中打开",
     "previewOnly": "这是预览版。购买后即可使用完整版本。",
     "kind": {
       "game": "游戏",
@@ -36030,7 +36030,7 @@
       "automation": "自动化流程",
       "agent": "智能体",
       "template": "模板",
-      "pack": "画板套件",
+      "pack": "会话套件",
       "dashboard": "仪表板",
       "playbook": "操作手册",
       "course": "课程",
@@ -36042,9 +36042,9 @@
   },
   "marketplaceCreations": {
     "heading": "在此构建",
-    "blurb": "用户在画板上创建的游戏、应用、工作流与手册 —— 取用前可先试用。",
+    "blurb": "用户在画布上创建的游戏、应用、工作流与手册 —— 取用前可先试用。",
     "publishOnCanvas": "在画布上创建一个",
-    "empty": "暂无已发布内容。在画板上创建作品并出售吧。",
+    "empty": "暂无已发布内容。在画布上创建作品并出售吧。",
     "free": "免费",
     "installs": "{count} 次安装",
     "sellerHeading": "你正在出售的内容",
@@ -36072,7 +36072,7 @@
       "automation": "自动化流程",
       "agent": "智能体",
       "template": "模板",
-      "pack": "画板套件",
+      "pack": "会话套件",
       "dashboard": "仪表板",
       "playbook": "操作手册",
       "course": "课程",
@@ -36983,19 +36983,19 @@
         "hosted": "访问你运行中的应用"
       },
       "deliveryHint": {
-        "copy": "作品会进入他们工作区的画板并归他们所有，你将无法再接触它。",
+        "copy": "作品会进入他们工作区的会话并归他们所有，你将无法再接触它。",
         "hosted": "由你继续运行；他们获得账号与订阅。上架前会先检查你的地址是否可用。"
       },
       "deliveryDefaultHint": "默认为：{delivery}。你可以在预发布时更改。",
       "hosted": {
         "grace": "该应用已停止响应。卖家还有 {days} 天将其恢复，否则你的订阅将暂停。",
         "readOnly": "该应用停机时间过长。计费已停止，你可以导出自己录入的全部数据。",
-        "released": "该应用已被弃置。计费已停止，你可以免费将已发布的版本取到自己的画板上。"
+        "released": "该应用已被弃置。计费已停止，你可以免费将已发布的版本取到自己的会话中。"
       }
     }
   },
   "templates": {
-    "offlineUnavailable": "模板需要网络连接。已创建的画布可离线打开。",
+    "offlineUnavailable": "模板需要网络连接。已创建的会话可离线打开。",
     "title": "模板",
     "subtitle": "可自行完成配置的现成起点。回答几个问题，一套可运行的自动化流程、它的执行计划以及需要你处理的事项就会一并进入你的工作区。",
     "searchPlaceholder": "搜索模板",
@@ -37121,7 +37121,7 @@
   "ltiDeepLink": {
     "chooseMany": "请选择要添加到课程中的内容。",
     "chooseOne": "请选择一项内容添加到你的课程。",
-    "empty": "此课程的画板上暂时没有可链接的内容。",
+    "empty": "此课程的会话中暂时没有可链接的内容。",
     "emptyHint": "请在 Builderforce 中打开该课程，添加作业、讲座或评分量规，然后返回此选择器。",
     "expired": "此内容选择器已过期。请关闭它，并从你的 LMS 中重新添加该工具。",
     "loading": "正在加载可添加的内容…",
@@ -37131,10 +37131,10 @@
     "title": "添加到你的课程"
   },
   "ltiLaunch": {
-    "genericReason": "启动已通过验证，但无法从这里打开看板。",
+    "genericReason": "启动已通过验证，但无法从这里打开会话。",
     "openWorkspace": "打开我的工作区",
     "reviewRegistration": "查看 LMS 注册",
-    "title": "此次启动未打开看板"
+    "title": "此次启动未打开会话"
   },
   "publishGig": {
     "empty": "此看板上没有可发布的进行中工单。",
@@ -37221,7 +37221,7 @@
       },
       "timeToArtifact": {
         "label": "产出首个实质产物所需时间",
-        "definition": "从首次提示到画布上出现首个非对话产物的时间。"
+        "definition": "从首次提示到会话中出现首个非对话产物的时间。"
       },
       "reachableProofRate": {
         "label": "产出可实际访问产物的验证",
@@ -38004,7 +38004,7 @@
     "quadrantShares": "按象限统计",
     "rankThem": "请排序",
     "readFailed": "无法读取结果。",
-    "readOnlyHint": "你对该画布只有只读权限，因此无法发布或控制此投票。",
+    "readOnlyHint": "你对该会话只有只读权限，因此无法发布或控制此投票。",
     "republish": "更新投票",
     "responseCount": "{count} 人已作答",
     "resultsHeading": "大家的回答",
@@ -38044,7 +38044,7 @@
     "close": "关闭",
     "exit": "返回世界",
     "unpublishedHint": "发布此表单即可获得一个手机也能作答的地址。作答无需账号。",
-    "readOnlyHint": "你对此看板只有只读权限，因此无法发布或关闭此表单。",
+    "readOnlyHint": "你对此会话只有只读权限，因此无法发布或关闭此表单。",
     "shareUrl": "分享",
     "responseCount": "回复",
     "invitedCount": "已邀请",
@@ -38116,7 +38116,7 @@
     },
     "source": {
       "own": "本日历",
-      "board": "画布上有日期的卡片",
+      "board": "此会话中有日期的卡片",
       "meetings": "会议",
       "tasks": "任务",
       "releases": "发布与部署",
@@ -38368,7 +38368,7 @@
         "save": "登录后才能保存这项工作。",
         "account": "创建账户即可解锁此功能。",
         "installTemplate": "登录后即可在工作区中配置此模板。",
-        "takeCopy": "副本会放到你工作区的看板上——请登录或创建账户后再获取。"
+        "takeCopy": "副本会放到你工作区的会话中——请登录或创建账户后再获取。"
       }
     },
     "wall": {
@@ -39885,18 +39885,18 @@
       "recipientsHint": "每行一个地址，或用逗号分隔。",
       "recipientsPlaceholder": "cfo@example.com\nboard@example.com",
       "hourOption": "UTC {hour}:00",
-      "boardPlaceholder": "选择画板",
+      "boardPlaceholder": "选择会话",
       "framePlaceholder": "选择框架",
       "frameOption": "{title}（{count, plural, other {# 个卡片}}）",
-      "noBoards": "你还没有活跃的画板。董事会材料会发送画板中的一个框架。",
-      "noFrames": "此画板没有框架。请在要发送的卡片周围添加一个框架，然后在这里选择它。",
+      "noBoards": "你还没有活跃的会话。董事会材料会发送会话中的一个框架。",
+      "noFrames": "此会话没有框架。请在要发送的卡片周围添加一个框架，然后在这里选择它。",
       "field": {
         "type": "报告",
         "cadence": "频率",
         "hour": "发送时间",
         "recipients": "收件人",
         "enabled": "发送此报告",
-        "board": "画板",
+        "board": "会话",
         "frame": "框架"
       },
       "type": {
@@ -41188,7 +41188,7 @@
         "modeNew": "起草新序列",
         "createAndEnrol": "{count, plural, other {创建序列并加入 # 位联系人}}",
         "newSequence": {
-          "hint": "根据此修复引用的顾虑起草。请现在编辑：它将以草稿序列创建，在你于其看板上启动之前不会发送任何内容。",
+          "hint": "根据此修复引用的顾虑起草。请现在编辑：它将以草稿序列创建，在你于其会话中启动之前不会发送任何内容。",
           "nameLabel": "序列名称",
           "stepTitle": "第 {n} 步",
           "delayLabel": "加入后的天数",
@@ -41211,7 +41211,7 @@
         "done": "完成。",
         "composer": "提示词已放入输入框。请检查后发送。",
         "page": "已将 {count} 个修复合并为一个提示词。",
-        "sequenceCreated": "“{name}”已作为草稿序列创建，包含 {count, plural, other {# 位联系人}}。在其看板上启动后才会发送。"
+        "sequenceCreated": "“{name}”已作为草稿序列创建，包含 {count, plural, other {# 位联系人}}。在其会话中启动后才会发送。"
       },
       "maker": {
         "fix": "由编码智能体完成",
@@ -43990,14 +43990,14 @@
       "missing_step": "有一条连线指向不存在的步骤：{step}",
       "required": "必填",
       "points": "{count} 个数值",
-      "metric_missing": "此画板上没有定义名为 {metric} 的指标",
-      "metric_uncomputable": "指标已定义，但无法用此画板上的数据计算",
+      "metric_missing": "此会话中没有定义名为 {metric} 的指标",
+      "metric_uncomputable": "指标已定义，但无法用此会话中的数据计算",
       "deals": "{count} 笔交易",
       "priced": "已填写金额",
       "unpriced": "尚未填写金额",
       "lessons": "{count} 个课时",
       "run_open": "未完成",
-      "no_brand": "画板上没有品牌资料",
+      "no_brand": "会话中没有品牌资料",
       "voice_missing": "品牌资料没有设定语气",
       "do_not_say_missing": "品牌资料没有列出应避免的说法",
       "no_audience": "尚未选择受众",
@@ -44806,7 +44806,7 @@
     "releasePending": "暂停状态仍在记录中，请稍后重试。",
     "releaseError": "无法放行此次运行，请重试。",
     "releaseIdentityRequired": "请登录后放行此次运行。",
-    "releaseNotApprover": "只有此看板的审批人才能放行此次运行。",
+    "releaseNotApprover": "只有此会话的审批人才能放行此次运行。",
     "overridesHeading": "已忽略的覆盖设置",
     "overrides": {
       "unknownKey": "未知设置“{section}”",
@@ -45011,7 +45011,7 @@
       "starterKit": "请打开一个画布或其中的某个应用，以添加入门套件",
       "desktop": "目前仅在桌面应用中可用",
       "needsApp": "请打开画布或在 Studio 中打开一个应用后再使用此命令",
-      "cannotEdit": "你无法编辑此看板",
+      "cannotEdit": "你无法编辑此会话",
       "noCodeWorkspace": "此应用没有代码工作区"
     },
     "kitIssue": {
@@ -45051,7 +45051,7 @@
       "runRestartFailed": "无法重启应用的运行：请在预览中重启它，以载入该套件的代理。"
     },
     "canvas": {
-      "added": "已将 {kit} 入门应用添加到画板。"
+      "added": "已将 {kit} 入门应用添加到会话。"
     },
     "launch": {
       "started": "已在预览中启动 {app}。",

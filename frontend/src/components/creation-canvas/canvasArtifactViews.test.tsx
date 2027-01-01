@@ -215,7 +215,7 @@ describe('files library', () => {
   it('offers the board and the cloud as two sources of one panel', async () => {
     drive.providers.mockResolvedValue({ providers: [], connections: [] });
     render(<CanvasFilesPanel files={files} onOpen={vi.fn()} onDownload={vi.fn()} onClose={vi.fn()} onImportFile={vi.fn()} returnTo="/create/test" onRequireAccount={() => true} />);
-    expect(screen.getByRole('button', { name: 'This board' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'This session' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Cloud' }));
     expect(await screen.findByText(/no cloud storage is available/i)).toBeTruthy();
     // The board's own files are not listed while the cloud is being read.
@@ -231,7 +231,7 @@ describe('files library', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cloud' }));
     expect(onRequireAccount).toHaveBeenCalledWith('Cloud');
     expect(drive.providers).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'This board' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'This session' }).getAttribute('aria-pressed')).toBe('true');
   });
 });
 

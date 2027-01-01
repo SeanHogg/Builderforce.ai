@@ -310,7 +310,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     render(<CreationCanvas initialSurface="room" sessionId="history-controls-test" persistence="local" />);
     // `History` was a caption naming the implementation. Taking a change back is how you
     // SHAPE what is on the board, which is what Make means.
-    const group = screen.getByRole('group', { name: 'Make — shape what is on the board' });
+    const group = screen.getByRole('group', { name: 'Make — shape what is in the session' });
     expect(group).toContainElement(screen.getByRole('button', { name: 'Undo canvas change' }));
     expect(group).toContainElement(screen.getByRole('button', { name: 'Redo canvas change' }));
   });
@@ -1468,7 +1468,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // things anybody does, and it was a ••• row filed beside "export the session". The
     // sheet keeps a phone-only copy (the breakpoint stands the glyph down), so this
     // reaches for the one in the group rather than by name across the whole document.
-    const idea = screen.getByRole('group', { name: 'Idea — put something on the board' });
+    const idea = screen.getByRole('group', { name: 'Idea — put something in the session' });
     fireEvent.click(within(idea).getByRole('button', { name: 'Draw' }));
     const tray = screen.getByRole('toolbar', { name: 'Drawing tools' });
     for (const tool of ['Pen', 'Highlighter', 'Line', 'Box', 'Circle', 'Text', 'Eraser']) {
@@ -1691,7 +1691,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
       const sheet = screen.getByTestId('canvas-actions-sheet');
       // A sheet that stays open over the panel it just opened is a sheet in the way:
       // every session action is wrapped once so pressing one puts the sheet away.
-      fireEvent.click(within(sheet).getByRole('button', { name: /Add to the board/ }));
+      fireEvent.click(within(sheet).getByRole('button', { name: /Add to the session/ }));
       await waitFor(() => expect(screen.queryByTestId('canvas-actions-sheet')).toBeNull());
     });
 

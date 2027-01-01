@@ -55,7 +55,7 @@ export const SALES_SWIMLANES = [
  *  invitation to imagine some. */
 const SEED_CARDS = [
   { lane: 'founder', stage: 'new', title: 'Post the referral link where builders already are', note: 'Indie Hackers, r/SaaS, your own network. Lead with the canvas, not the feature list.' },
-  { lane: 'founder', stage: 'contacted', title: 'Send the deck + a 20-minute canvas walkthrough', note: 'The deck is on this board — attach it, do not link to a login wall.' },
+  { lane: 'founder', stage: 'contacted', title: 'Send the deck + a 20-minute canvas walkthrough', note: 'The deck is in this session — attach it, do not link to a login wall.' },
   { lane: 'agency', stage: 'new', title: 'List 10 agencies who resell tooling', note: 'The pitch is margin: they bill their clients for what this builds.' },
   { lane: 'agency', stage: 'qualified', title: 'Offer a co-branded pilot for one client project', note: 'One project, one month, their logo on the canvas.' },
   { lane: 'smb', stage: 'contacted', title: 'Find the champion before the budget holder', note: 'A team plan closes when somebody inside wants it, not when you email the CFO.' },
@@ -68,10 +68,10 @@ const SEED_CARDS = [
  *  coach with no brief is a card that says "Agent". */
 const CRO_INSTRUCTIONS = [
   'You are the CRO coaching a Builderforce sales associate.',
-  'Read their live pipeline on this canvas before answering anything.',
+  'Read their live pipeline in this session before answering anything.',
   'Every week: name the ONE stage where deals are dying, say why, and give the next action for the two highest-value stalled cards.',
-  'Hold them to the weekly activity goals on this board — outreach, new contacts, meetings booked.',
-  'Never invent pipeline. If a number is not on this board, say it is missing and ask for it.',
+  'Hold them to the weekly activity goals in this session — outreach, new contacts, meetings booked.',
+  'Never invent pipeline. If a number is not in this session, say it is missing and ask for it.',
 ].join(' ');
 
 interface SpecObject {
@@ -165,12 +165,12 @@ export function buildSalesHubGraph(input: {
       },
     },
     {
-      kind: 'note', title: 'How this board works', status: 'Read me first', x: 1120, y: 900,
+      kind: 'note', title: 'How this session works', status: 'Read me first', x: 1120, y: 900,
       extra: {
         content: [
           '1. Work the kanban left to right. A lane is a segment — the same stage is different work for a founder and for an enterprise buyer.',
           '2. Share the links on the goals card. Every signup through them is attributed to you.',
-          '3. Ask the CRO for a weekly review. It reads THIS board, so keep it current.',
+          '3. Ask the CRO for a weekly review. It reads THIS session, so keep it current.',
           '4. The Sales Hub (left menu) has your leads, reports, payouts and inbox.',
         ].join('\n\n'),
       },
@@ -230,7 +230,7 @@ export function salesHubTemplate() {
   return {
     id: 'sales-hub',
     name: 'Sales Hub',
-    description: 'The prescriptive board for selling Builderforce: a kanban by segment, the read-out, the deck, and a CRO coach.',
+    description: 'The prescriptive session for selling Builderforce: a kanban by segment, the read-out, the deck, and a CRO coach.',
     category: 'Marketplace template' as const,
     objects: graph.objects.map((object) => {
       const content = object.content as Record<string, unknown>;

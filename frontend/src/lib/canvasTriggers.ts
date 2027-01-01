@@ -71,7 +71,7 @@ export function triggerUnboundHint(resolved: ResolvedTrigger): string | null {
   const { reason } = resolved.evaluation;
   if (reason === 'no-metric') {
     return resolved.triggerTitle
-      ? `Nothing on this board is titled like "${resolved.triggerTitle}"'s \`watches\` value, so there is nothing to compare against.`
+      ? `Nothing in this session is titled like "${resolved.triggerTitle}"'s \`watches\` value, so there is nothing to compare against.`
       : 'This trigger names no object to watch.';
   }
   if (reason === 'no-deadline-field') {

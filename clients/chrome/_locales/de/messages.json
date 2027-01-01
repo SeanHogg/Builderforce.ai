@@ -1014,7 +1014,7 @@
     "description": "Banner: Specific model is on and no model is picked"
   },
   "modelLacksTools": {
-    "message": "Das gewählte Modell kann nur chatten – es kann die Werkzeuge, die dein Board oder deine App ändern, nicht nutzen. Wähle ein Modell mit „Tools“ oder wechsle zu Hybrid.",
+    "message": "Das gewählte Modell kann nur chatten – es kann die Werkzeuge, die deine Sitzung oder deine App ändern, nicht nutzen. Wähle ein Modell mit „Tools“ oder wechsle zu Hybrid.",
     "description": "Banner: the picked model can only chat and the turn needs tools"
   },
   "pickModel": {

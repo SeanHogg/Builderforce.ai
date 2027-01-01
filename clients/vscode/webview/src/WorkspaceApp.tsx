@@ -131,7 +131,7 @@ function BoardWithChat({ init }: { init: InitData }) {
   return board.state === 'ready' ? (
     <CanvasBoundary
       fallback={chat}
-      notice={init.labels['canvas.degraded'] ?? 'The board could not be drawn. The conversation is still here.'}
+      notice={init.labels['canvas.degraded'] ?? 'The session could not be drawn. The conversation is still here.'}
       retryLabel={init.labels['canvas.retry'] ?? 'Try again'}
       resetKey={session!.id}
     >

@@ -68,7 +68,7 @@ describe('CanvasLaunchSurface', () => {
   it('opens the proof through the prove door', () => {
     const doors = renderLaunch([]);
     const prove = screen.getByTestId('launch-prove');
-    expect(within(prove).getByText(/Hand this board’s idea to the proof picker/)).toBeInTheDocument();
+    expect(within(prove).getByText(/Hand this session’s idea to the proof picker/)).toBeInTheDocument();
     fireEvent.click(within(prove).getByRole('button', { name: 'Open the proof' }));
     expect(doors.prove.run).toHaveBeenCalledTimes(1);
   });
@@ -100,7 +100,7 @@ describe('CanvasLaunchSurface', () => {
     expect(isPublishableObjectKind('note')).toBe(false);
     renderLaunch([note]);
     const sell = screen.getByTestId('launch-sell');
-    expect(within(sell).getByRole('status')).toHaveTextContent('Nothing on this board can be sold yet.');
+    expect(within(sell).getByRole('status')).toHaveTextContent('Nothing in this session can be sold yet.');
     expect(within(sell).queryByRole('button')).not.toBeInTheDocument();
   });
 
@@ -118,7 +118,7 @@ describe('CanvasLaunchSurface', () => {
   it('says nothing has been told yet, and opens social', () => {
     const doors = renderLaunch([]);
     const tell = screen.getByTestId('launch-tell');
-    expect(within(tell).getByRole('status')).toHaveTextContent('No post or campaign on this board yet.');
+    expect(within(tell).getByRole('status')).toHaveTextContent('No post or campaign in this session yet.');
     fireEvent.click(within(tell).getByRole('button', { name: 'Open social' }));
     expect(doors.openSocial).toHaveBeenCalledTimes(1);
   });

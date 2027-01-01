@@ -1014,7 +1014,7 @@
     "description": "Banner: Specific model is on and no model is picked"
   },
   "modelLacksTools": {
-    "message": "Le modèle choisi ne peut que discuter : il ne peut pas utiliser les outils qui modifient votre tableau ou votre appli. Choisissez un modèle marqué Tools ou passez en Hybride.",
+    "message": "Le modèle choisi ne peut que discuter : il ne peut pas utiliser les outils qui modifient votre session ou votre appli. Choisissez un modèle marqué Tools ou passez en Hybride.",
     "description": "Banner: the picked model can only chat and the turn needs tools"
   },
   "pickModel": {

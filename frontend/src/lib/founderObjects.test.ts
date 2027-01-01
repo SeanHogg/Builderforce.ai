@@ -507,7 +507,7 @@ describe('the idea — written in seconds, honest about its evidence', () => {
   it('names a ref that resolves to nothing instead of counting it', () => {
     const text = evidenceOf({ testedBy: ['Interview: Acme ops', 'A call nobody wrote up'] }, [{ kind: 'customerInterview', title: 'Interview: Acme ops' }]);
     expect(text).toContain('Tested by 1 interview and no experiments.');
-    expect(text).toContain('Not on this board yet: A call nobody wrote up.');
+    expect(text).toContain('Not in this session yet: A call nobody wrote up.');
   });
 
   it('keeps the stage and capture time out of the empty-shell check — a title alone is still a shell', () => {

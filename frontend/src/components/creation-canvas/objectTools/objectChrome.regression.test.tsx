@@ -114,9 +114,9 @@ describe('what an object opened as its surface carries', () => {
     const asked = page({ pendingRemoval: { by: 'content', name: 'Content agent', at: '2026-12-13T00:00:00.000Z' } });
     open(reader, asked);
     expect(screen.getByText('Content agent wants to remove this')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Keep Plan on the board' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep Plan in the session' })).toBeNull();
     open(editor, asked);
-    fireEvent.click(screen.getByRole('button', { name: 'Keep Plan on the board' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep Plan in the session' }));
     expect(editor.onEditData).toHaveBeenCalledWith('n1', { pendingRemoval: undefined });
   });
 

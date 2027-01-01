@@ -133,7 +133,7 @@ describe('the idea scratchpad', () => {
 
   it('opens an idea on the board, and hands the board back on Escape', () => {
     const { onOpenObject, onExit } = renderSurface();
-    fireEvent.click(within(screen.getAllByTestId('idea-log-row')[2]!).getByRole('button', { name: 'Open on board' }));
+    fireEvent.click(within(screen.getAllByTestId('idea-log-row')[2]!).getByRole('button', { name: 'Open in session' }));
     expect(onOpenObject).toHaveBeenCalledWith('Parked thing');
     fireEvent.keyDown(screen.getByTestId('canvas-ideas-surface'), { key: 'Escape' });
     expect(onExit).toHaveBeenCalled();

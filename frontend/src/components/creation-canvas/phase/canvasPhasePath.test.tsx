@@ -60,7 +60,7 @@ describe('CanvasPhasePath', () => {
     expect(path()).toHaveAttribute('role', 'status');
     expect(path()).toHaveAttribute('data-stage', 'measure');
     expect(steps().map((step) => step.querySelector('span')?.textContent)).toEqual([
-      'An idea on the board',
+      'An idea in the session',
       'An app built from it',
       'A live app — a deployment with an address',
     ]);
@@ -92,7 +92,7 @@ describe('CanvasPhasePath', () => {
     const { askBrain } = renderWithPhase(<CanvasPhasePath />, { phase: 'run', signals: { hasIdea: true } });
     fireEvent.click(screen.getByRole('button', { name: 'Let Brain build it' }));
     expect(askBrain).toHaveBeenCalledTimes(1);
-    expect(askBrain).toHaveBeenCalledWith('Build the first working version of the app for the idea on this board.');
+    expect(askBrain).toHaveBeenCalledWith('Build the first working version of the app for the idea in this session.');
   });
 
   it('a missing LIVE app is published by the canvas itself — Brain has no deploy to promise', () => {
