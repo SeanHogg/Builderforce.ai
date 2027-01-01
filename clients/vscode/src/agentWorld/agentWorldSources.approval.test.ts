@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { notifyToolCallPrompt, observeToolCallPrompts, promptAskId } from "../chat/toolCallPromptEvents";
 import { PROTOCOL_VERSION, initialWorld, reduceWorld, type ProtocolEvent } from "@builderforce/agent-world";
 import type { RunHostMessage } from "../brain/brainRunHostProtocol";
-import { installAgentWorld, mapRunHostMessage, mapToolCallPrompt } from "./agentWorldSources";
+import { installAgentWorld, mapToolCallPrompt } from "./agentWorldSources";
+import { mapRunHostMessage } from "./runHostMapping";
 
 describe("approval source: mapToolCallPrompt", () => {
   it("raises an approval ask for the native turn when no sub-agent is named", () => {

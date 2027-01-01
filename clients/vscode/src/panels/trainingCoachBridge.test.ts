@@ -41,7 +41,7 @@ it("regression: the coach bypasses every shared host call while the ordinary Stu
   const context = {} as ExtensionContext;
   const recommend = vi.fn(async (_summary: string) => "advice");
   ModelStudioPanel.open(context);
-  ModelStudioPanel.coached(context, "offline", "Local", recommend);
+  ModelStudioPanel.coached(context, { id: "offline", label: "Local", recommend });
 
   // Send through the real WebviewPanelBase listener, including the panel-specific override.
   const coach = host.receive.get("builderforce.trainingCoach")!;

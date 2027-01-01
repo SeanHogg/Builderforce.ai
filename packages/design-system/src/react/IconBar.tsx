@@ -90,8 +90,11 @@ function sharedGlyphs(items: readonly IconBarItem[]): ReadonlySet<string> {
   return shared;
 }
 
-/** The ARIA state an item carries, by mode. */
-function stateProps(mode: IconBarMode, asLinks: boolean, steps: boolean, open: boolean, pressed: boolean | undefined): Record<string, string | boolean | undefined> {
+/** The ARIA state an item carries: by the row it is in (its mode, a row of links, a row of steps), and by whether it is open or pressed. */
+function stateProps(
+  { mode, asLinks, steps }: { mode: IconBarMode; asLinks: boolean; steps: boolean },
+  { open, pressed }: { open: boolean; pressed: boolean | undefined },
+): Record<string, string | boolean | undefined> {
   if (asLinks) return { 'aria-current': open ? 'page' : undefined };
   if (mode === 'tabs') return { role: 'tab', 'aria-selected': open };
   if (mode === 'toggle' && steps) return { 'aria-current': open ? 'step' : undefined };
@@ -171,7 +174,7 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', orientatio
           title: item.title ?? item.label,
           tabIndex: !roving || item.id === tabStop ? 0 : -1,
           onFocus: () => setFocusedId(item.id),
-          ...stateProps(mode, asLinks, steps, open, item.pressed),
+          ...stateProps({ mode, asLinks, steps }, { open, pressed: item.pressed }),
         };
         const body = (
           <>

@@ -12,12 +12,13 @@ import { AGENT_WORLD_REPORT_SUBJECT } from "../composerCommands/launcherAgents/w
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
 import { NATIVE_AGENT_ID, createAgentWorldHub, namedAgentId, runAgentId, type AgentWorldHub } from "./agentWorldHub";
+import { mapRunHostMessage, type RunTrack } from "./runHostMapping";
 
 /**
  * Every source of agent activity, as DATA: a label, a `map(input) => ProtocolBody[]` and (when the source is pulled, not
  * pushed) a `subscribe`. `wire` is the ONE place that feeds a map's bodies to the hub and reports one that throws. The pure
- * mappers below are what each source means: the run host's relay (a chat run and its sub-agents), a local ACP agent's session
- * updates, the native approval modal, and a launched workforce's page reports (mapped there by agent-world's own
+ * mappers are what each source means: the run host's relay (a chat run, in `runHostMapping.ts`, and its sub-agents), a local ACP
+ * agent's session updates, the native approval modal, and a launched workforce's page reports (mapped there by agent-world's own
  * `mapWorkforceEvent`, so the hub's log and the page's store never disagree).
  */
 
@@ -39,95 +40,7 @@ function wire<In>(hub: AgentWorldHub, log: (line: string) => void, source: Sourc
   return { push, off: source.subscribe?.(push) ?? (() => undefined) };
 }
 
-// ── Run host: `run.sync` (running / paused / said), `run.tool` (one finished call), `run.settled|failed`, `run.children` ────────
-
-/** What the source remembers of one run between messages. */
-export interface RunTrack {
-  phase: "thinking" | "executing";
-  running: boolean;
-  asked: boolean;
-  /** Held by a Pause (`snapshot.paused`); absent while not. */
-  paused?: true;
-}
-
-export interface RunHostMapping {
-  bodies: ProtocolBody[];
-  /** The run's track after this message; undefined when the run ended (forget it). */
-  track: RunTrack | undefined;
-  /** The agent the run belonged to, when this message ended it (its claim is released). */
-  ended?: string;
-}
-
-const joinOf = (runKey: number, agentRef: string | null | undefined): ProtocolBody =>
-  ({ type: "agent.joined", agentId: runAgentId(runKey), role: runKey > 0 ? "chat" : "child", source: runKey > 0 ? "chat" : "child", ...(agentRef === undefined ? {} : { agentRef }) });
-
-/** The last assistant words an `appended` delta carries (a message's content is text for a plain reply). */
-function lastAssistantText(appended: readonly unknown[]): string | undefined {
-  for (let i = appended.length - 1; i >= 0; i -= 1) {
-    const message = appended[i] as { role?: unknown; content?: unknown } | undefined;
-    if (message?.role === "assistant" && typeof message.content === "string" && message.content.trim() !== "") return message.content;
-  }
-  return undefined;
-}
-
-/** Pure: what one relay message means, given the run's track (`undefined` for a run not seen yet), the agents a richer source reports and whom the run works as. */
-export function mapRunHostMessage(message: RunHostMessage, previous: RunTrack | undefined, claimed: ReadonlySet<string>, agentRef?: string | null): RunHostMapping {
-  switch (message.type) {
-    case "run.sync": {
-      const key = message.chatId;
-      const agentId = runAgentId(key);
-      const bodies: ProtocolBody[] = previous ? [] : [joinOf(key, agentRef)];
-      const { running, pendingConfirm } = message.snapshot;
-      let phase = previous?.phase ?? "thinking";
-      if (running && !previous?.running) {
-        phase = "thinking";
-        bodies.push({ type: "agent.status", agentId, state: "thinking", newRun: true });
-      } else if (running && message.text !== "" && phase === "executing") {
-        // New reply text after a tool: the model is thinking again.
-        phase = "thinking";
-        bodies.push({ type: "agent.status", agentId, state: "thinking" });
-      }
-      const asked = pendingConfirm !== null && pendingConfirm !== undefined;
-      if (asked && !previous?.asked) {
-        bodies.push({ type: "agent.waiting", agentId, askId: `${agentId}:confirm`, kind: "approval", question: clipText(pendingConfirm.name), options: [], tool: pendingConfirm.name });
-      } else if (!asked && previous?.asked) {
-        bodies.push({ type: "agent.answered", askId: `${agentId}:confirm` });
-      }
-      const said = lastAssistantText(message.snapshot.appended);
-      if (said !== undefined) bodies.push({ type: "agent.said", agentId, text: said });
-      // A Pause holds the run at a step boundary, a Resume lets it go on: the figure stands still and its plate reads "Paused".
-      const paused = message.snapshot.paused === true;
-      if (paused !== (previous?.paused === true)) bodies.push({ type: "agent.status", agentId, paused });
-      return { bodies, track: { phase, running, asked, ...(paused ? { paused: true as const } : {}) } };
-    }
-    case "run.tool": {
-      const key = message.chatId;
-      const agentId = runAgentId(key);
-      // A local ACP agent's own updates report its tools (with line ranges): its relay echo adds nothing.
-      if (claimed.has(agentId)) return { bodies: [], track: previous };
-      const bodies: ProtocolBody[] = previous ? [] : [joinOf(key, agentRef)];
-      // A tool frame for a run not seen (mounted mid-run, or the chat's next run after a settle) is that run's first activity.
-      if (!previous) bodies.push({ type: "agent.status", agentId, state: "executing", newRun: true });
-      else if (previous.phase !== "executing") bodies.push({ type: "agent.status", agentId, state: "executing" });
-      bodies.push({ type: "agent.tool", agentId, tool: message.name, phase: "end", ok: message.ok, mutating: message.mutating, ...(message.label ? { label: message.label } : {}), ...(message.path ? { path: message.path } : {}) });
-      if (message.mutating && message.ok && message.path?.trim()) bodies.push({ type: "file.changed", agentId, path: message.path, tool: message.name, change: "edit" });
-      return { bodies, track: { phase: "executing", running: previous?.running ?? true, asked: previous?.asked ?? false } };
-    }
-    case "run.settled":
-    case "run.failed": {
-      if (!previous) return { bodies: [], track: undefined };
-      const agentId = runAgentId(message.chatId);
-      const failed = message.type === "run.failed";
-      return {
-        bodies: [{ type: "agent.status", agentId, state: failed ? "failed" : "idle", settled: true, ...(failed ? { output: clipText(message.error) } : {}) }, ...(previous.asked ? [{ type: "agent.answered" as const, askId: `${agentId}:confirm` }] : [])],
-        track: undefined,
-        ended: agentId,
-      };
-    }
-    default:
-      return { bodies: [], track: previous };
-  }
-}
+// ── Run host: each run's own messages (`runHostMapping.ts`), and `run.children` ───────────────────────────────────────────────
 
 /** Pure: the events for a chat's new child list (the whole list each time), given the child agents already known in that chat. */
 export function mapChildList(children: readonly ChildView[], known: ReadonlySet<string>): { bodies: ProtocolBody[]; ids: Set<string> } {

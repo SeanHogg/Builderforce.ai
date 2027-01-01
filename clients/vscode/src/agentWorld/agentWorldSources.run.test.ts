@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RunHostMessage } from "../brain/brainRunHostProtocol";
-import { installAgentWorld, mapRunHostMessage, type RunTrack } from "./agentWorldSources";
+import { installAgentWorld } from "./agentWorldSources";
+import { mapRunHostMessage, type RunTrack } from "./runHostMapping";
 
 const sync = (chatId: number, snapshot: Record<string, unknown> = {}, text = ""): RunHostMessage =>
   ({ type: "run.sync", chatId, snapshot: { running: true, pendingConfirm: null, appended: [], ...snapshot }, text }) as unknown as RunHostMessage;

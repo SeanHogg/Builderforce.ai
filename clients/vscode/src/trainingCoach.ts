@@ -26,7 +26,7 @@ async function offline(context: vscode.ExtensionContext, label: string) {
   if (!source.isFile()) return;
   const id = createHash("sha256").update(JSON.stringify([path, source.size, source.mtimeMs])).digest("hex");
   const controller = new AbortController();
-  ModelStudioPanel.coached(context, "bfi-" + id, label + " · " + basename(path), boundedCoach(async question => {
+  const recommend = boundedCoach(async question => {
     const now = await stat(path);
     if (!now.isFile() || now.size !== source.size || now.mtimeMs !== source.mtimeMs) return "";
     // BFI's raw mode decodes greedily. Suppress reasoning for the Qwen3 coaching fixture.
@@ -36,7 +36,8 @@ async function offline(context: vscode.ExtensionContext, label: string) {
     const { stdout } = await promisify(execFile)(binary, ["run", path, prompt, "--raw", "--prefix-cache-mb", "0"],
       { timeout: 25000, signal: controller.signal, maxBuffer: 65536, windowsHide: true, encoding: "utf8" });
     return stdout;
-  }), () => controller.abort());
+  });
+  ModelStudioPanel.coached(context, { id: "bfi-" + id, label: label + " · " + basename(path), recommend, close: () => controller.abort() });
 }
 
 async function online(context: vscode.ExtensionContext, label: string) {
@@ -54,7 +55,7 @@ async function online(context: vscode.ExtensionContext, label: string) {
   const disclosure = vscode.l10n.t("Send row and run counts, epoch settings and past scores to {0} for each plan in this panel? Training files and weights stay local. Provider charges may apply.", chosen.description);
   if (await vscode.window.showWarningMessage(disclosure, { modal: true }, accept) !== accept) return;
   let pending: vscode.CancellationTokenSource | undefined;
-  ModelStudioPanel.coached(context, JSON.stringify([model.vendor, model.id, model.version]), label + " · " + model.name, boundedCoach(async question => {
+  const recommend = boundedCoach(async question => {
     const cancel = pending = new vscode.CancellationTokenSource();
     const timer = setTimeout(() => cancel.cancel(), 25000);
     try {
@@ -71,7 +72,10 @@ async function online(context: vscode.ExtensionContext, label: string) {
       cancel.dispose();
       pending = undefined;
     }
-  }), () => pending?.cancel());
+  });
+  ModelStudioPanel.coached(context, {
+    id: JSON.stringify([model.vendor, model.id, model.version]), label: label + " · " + model.name, recommend, close: () => pending?.cancel(),
+  });
 }
 
 export async function trainingCoach(context: vscode.ExtensionContext, mode?: unknown): Promise<void> {

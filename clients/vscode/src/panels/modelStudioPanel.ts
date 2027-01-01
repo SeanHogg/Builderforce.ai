@@ -32,6 +32,14 @@ export interface OpenModelStudioArgs {
   tab?: string;
 }
 
+/** Who advises the runs of a coached Studio. `close` ends what the coach is still doing when the panel goes. */
+export interface StudioCoach {
+  id: string;
+  label: string;
+  recommend: (summary: string) => Promise<string>;
+  close?: () => void;
+}
+
 /** The refusal of a folder save whose folder is missing or no longer open. */
 const unknownFolderMessage = (): string => vscode.l10n.t("That folder is no longer open for saving. Export again.");
 
@@ -68,16 +76,14 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
     unknownFolder: unknownFolderMessage,
   });
 
-  private constructor(ctx: vscode.ExtensionContext, tab: string | undefined, private readonly coach?: {
-    id: string; label: string; recommend: (summary: string) => Promise<string>; close?: () => void;
-  }) {
+  private constructor(ctx: vscode.ExtensionContext, tab: string | undefined, private readonly coach?: StudioCoach) {
     super(ctx, { viewType: coach ? "builderforce.trainingCoach" : "builderforce.modelStudio", localOnly: !!coach, title: vscode.l10n.t("Model Studio"), htmlTitle: vscode.l10n.t("Model Studio") });
     this.tab = tab;
   }
 
   /** A separate, tokenless panel. Never replace an open project's Studio or interrupt its worker. */
-  static coached(ctx: vscode.ExtensionContext, id: string, label: string, recommend: (summary: string) => Promise<string>, close?: () => void) {
-    return new ModelStudioPanel(ctx, undefined, { id, label, recommend, close });
+  static coached(ctx: vscode.ExtensionContext, coach: StudioCoach) {
+    return new ModelStudioPanel(ctx, undefined, coach);
   }
 
   static useTeachRows(source: () => Promise<DatasetRow[]>): void {

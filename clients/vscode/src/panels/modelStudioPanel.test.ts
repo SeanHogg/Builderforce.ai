@@ -66,7 +66,7 @@ describe("builderforce.openModelStudio", () => {
   it("opens coaching without reading a token, project, Teach recordings or network role", async () => {
     const get = vi.fn();
     const recommend = vi.fn().mockResolvedValue("2");
-    const panel = ModelStudioPanel.coached({ ...ctx, secrets: { get } } as never, "local", "BFI", recommend);
+    const panel = ModelStudioPanel.coached({ ...ctx, secrets: { get } } as never, { id: "local", label: "BFI", recommend });
     const pump = panel as unknown as { onMessage(m: unknown): Promise<void> };
     await pump.onMessage({ type: "ready" });
     expect(lastInit()).toMatchObject({ signedIn: false, token: null, project: undefined, trainingCoach: { id: "local", label: "BFI" } });
