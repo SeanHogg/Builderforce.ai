@@ -285,7 +285,8 @@ export const APPROVED_PERMANENT = [
     reason: 'The deployed UI moved editing to the rail and consolidated the room in the World. Use the current accessible controls and routes.',
   })),
   {
-    file: 'qa-e2e/tests/accessibility-wcag22.spec.ts', blob: '5708470ffd50faa7a44b79db9a38b2b0309f706a', approvedBy: 'planning model',
+    file: 'qa-e2e/tests/accessibility-wcag22.spec.ts', blob: '544cf90fa42d61952f8608f758e11470bbe57028', approvedBy: 'user (2026-12-31)',
+    // Run the accessibility audit for both themes and assert the active theme before measuring contrast.
     changed: 'The named complementary region and the necessary-only action by keyboard (approved by the user). 2026-12-31: the page audits run with reduced motion, as a guest, and check that the page they audit is the one they opened.',
     reason: 'The audit could measure contrast during a 0.35 s entry fade, and signed in its result for `/` changed between tries. The audited pages, rules and assertion are the same.',
   },
@@ -301,7 +302,8 @@ export const APPROVED_PERMANENT = [
     ['frontend/src/components/creation-canvas/canvasCommandBar.test.tsx', '86d05a7c87fd20422984f4d64378ec37fc2f3f8b', 'Re-bound 2026-12-18 (World landing): a canvas with no deep link lands on the World with no object open (CANVAS_LANDING_SURFACE), so every CreationCanvas render opens the Board with initialSurface="graph" (its ?surface=graph deep link), the state these cases were written against; no assertion changes. Re-bound 2026-12-17 (Board in the World panel): the two quick-add cases are async and find canvas-quick-add with findByTestId (it rides the Board\'s World object panel bar, drawn once the lazy World loads); no assertion changes. One expected href is the canvas route. Re-bound 2026-12-16 (Only the World): the switcher assertions go with the switcher (no Board tab, no \'Canvas view\' group) and \'takes its add-object button away on a surface with no board\' is deleted; see the APPROVED_THIS_PUSH entry.'],
     ['frontend/src/components/creation-canvas/hooks/useCounterBrainDockSide.test.ts', '6df2a315e0dfa9748ebeffdc6641f1d6f7b59545', 'A /studio pathname case is dropped: that route no longer renders (it redirects to the canvas, which is still covered).'],
     ['frontend/src/components/creation-canvas/testing/canvasContextReads.test.tsx', '4a58e656e3a822b60e3ff7e43247b8c92d806040', 'Surface names and paths read studio -> canvas.'],
-    ['frontend/src/components/navigation/RailTop.test.tsx', 'e9c60fe098ca3f13e403f11b675e78929c4d6a3a', 'The rail entry expected is the canvas route.'],
+    // The World link keeps the /create address, current-page state and leave-board guard.
+    ['frontend/src/components/navigation/RailTop.test.tsx', '696c7837dfb76c63ed6004d35d14dcf01e0faf7a', 'The rail entry expected is the canvas route.', 'user (2026-12-31)'],
     ['frontend/src/components/navigation/useLeaveBoardGuard.test.tsx', '090598d0c78e407528a071b4fe82529007f618a5', 'Board paths read /create instead of /studio.'],
     ['frontend/src/components/navigation/useNewCanvas.test.tsx', '23e2ca1361b63b11b308ef49a97241ba9876ef4f', 'The new-canvas destination is the canvas path builder. 2026-12-30: cases are added for a board write still open, an unmounted menu and a second press; the mock gains the exports they need. No assertion changes.'],
     ['frontend/src/lib/canvas/startCreationSession.test.ts', 'c382d6502a2f560c475492566dec47092502eda1', "surface: 'studio' becomes surface: 'canvas'; the expected outcomes are unchanged."],
@@ -314,12 +316,12 @@ export const APPROVED_PERMANENT = [
     ['packages/ide-templates/src/projectTypes.test.ts', '42d1fe01935f51d3074dede77cdc32e9c6b731f7', 'The project-type launch path expected is the canvas route; a regression case pins that no type opens /studio. Re-bound 2026-12-24 (Model Studio in the editor, 784072a71): ai-existing now opens the Model Studio by command, so its first run is [pickModel, command]; the /create/build regression case is replaced by stronger ones (every AI type opens the Model Studio on its tab, none uses openWeb or the Evermind sidebar, each registers a modelStudio canvas starter, the movie stays the one card starter). Re-bound 2026-12-27 with planning model approval. Add ai-optimization to the exact roster and to the editor and web tab checks, keeping every existing case.'],
     ['api/src/application/creation/boardSnapshotWriter.test.ts', '6356c5e062962137dd48a228601ad93b281aad2e', 'One assertion reads the written preview through writtenPreview() (rendered SQL) instead of objectContaining on the payload, plus that import line; the preview now keeps the row frontier atomically in SQL.'],
     ['api/src/application/creation/creationGraphWriter.perEdit.test.ts', 'bbd4f9196e96cd274561ea0a7cfcca38eadf3274', 'Line 78 splits: canvasRevision/viewport stay asserted on the payload, objectCount is asserted on writtenPreview() of the rendered preview SQL; plus that import line.'],
-  ].map(([file, blob, changed]) => ({
+  ].map(([file, blob, changed, reviewer]) => ({
     file,
     blob,
     changed,
     reason: 'Studio consolidates into the canvas (pipeline-bench WP-E, 2026-12-15): the test follows the route/origin/surface it asserts.',
-    approvedBy: APPROVED_BY,
+    approvedBy: reviewer ?? APPROVED_BY,
   })),
   {
     file: 'api/src/application/guest/guestToolTokens.test.ts',
@@ -372,10 +374,11 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/components/creation-canvas/room-stations/agentStation.test.tsx',
-    blob: '837ed64f85261c8c0535499725fae50385b77c48',
+    blob: '61ae108e991b57d319b0cc3a60775574b8eea33d',
+    // Steer and cancel target the session run, with refusal and recovered-run coverage.
     changed: 'Adds a regression for the focused HQ agent opening the shared World.',
     reason: 'P5 routes the existing project entry point into the shared shell.',
-    approvedBy: APPROVED_BY,
+    approvedBy: 'user (2026-12-31)',
   },
   {
     file: 'packages/agent-tools/src/knowledge/replicatedStore.unchangedBody.test.ts',
@@ -400,17 +403,19 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/panels/visualizationPanel.test.ts',
-    blob: '4e68de938de8888292949be7bd087becc43cb5f6',
+    blob: '81b0b4ecdb2a8f5f407745e85474a900e0e8658a',
+    // Exercise World places without a selected project, message routing, visibility and disposal.
     changed: "Adds regressions for project labels and deep links, board authorization and historical audit source revisions; adds a regression that a failed gitContext import on Open on GitHub is surfaced (mocks gain workspace and surfaceError).",
     reason: "The shared panel owns these actions for all entry points.",
-    approvedBy: APPROVED_BY,
+    approvedBy: 'user (2026-12-31)',
   },
   {
     file: 'clients/vscode/src/contracts/authPanelSync.test.ts',
-    blob: 'b40b65c98451ed0feceae11b675ff75c4c3d865a',
+    blob: '8e329aa123a902b4d9fadb821f6665c8bba8c453',
+    // Retire two listener and initialization tests for the removed Evermind view. Assert the shared workspace authentication frame and single launcher.
     changed: "Checks the one remaining embedded canvas authentication gate and removes assertions that read deleted panel files. The sign-in fixture now ends at signOut after removal of automatic project selection. All sign-in assertions remain unchanged.",
     reason: "Every World place receives the workspace authentication frame.",
-    approvedBy: APPROVED_BY,
+    approvedBy: 'user (2026-12-31)',
   },
   {
     file: 'clients/vscode/src/audit/auditExecution.test.ts',
@@ -624,10 +629,11 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/brain-embedded/src/hostModelStream.test.ts',
-    blob: '69e2ef5071d57d32f5d274612b801d260461fb32',
+    blob: 'e25f5b9acd50c38792dae92805e5fcc3d2763b43',
+    // Cover ordered gateway and Kimi account attempts, including stopping after the host answers.
     changed: "Ten account mocks change from `async () => [kimi]` to `async () => ({ accounts: [kimi] })`; the import gains `ByoOrderQuery`; cases are added for lead/trail placement, free-first and the Hybrid Auto account-first order. Every original routing outcome is asserted as before. 2026-11-27: the local-engine fixtures' runtime id and model refs change from `synapse` / `local/synapse/…` to `bfi-serve` / `local/bfi-serve/…`; no assertion changes. 2026-11-28: the one import line changes from `@builderforce/local-inference` to `@seanhogg/builderforce-local-inference` (the package was renamed for its npm publish); nothing else changes.",
     reason: "Intended change (6e6911185, BYO role routing, chat #153027): the accounts port now returns the server-ordered `{ accounts, freeFirst }` so a host-called account takes its place in the tenant's order instead of always leading. Re-approved 2026-11-27 for INF-G012 push 1: the `bfi serve` runtime id was renamed from `synapse` to `bfi-serve` (the typed registry no longer lists `synapse`; legacy refs are covered by alias tests in local-inference).",
-    approvedBy: APPROVED_BY,
+    approvedBy: 'user (2026-12-31)',
   },
   {
     file: 'packages/brain-embedded/src/localFirstTransport.test.ts',
@@ -1900,11 +1906,12 @@ export const APPROVED_THIS_PUSH = [
   // (world/placeRegistry.ts), the handles moved to world/placeHandle.ts, and the HQ-and-lots layer split into one layer per
   // place (hq-room, board, kiosks, website-lots). Tests follow the module or layer that now owns what they assert.
   ...[
-    ['packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts', '80ae3154faacaa3e71fc14633d3d8c000949306b', "'the HQ, board, kiosks and lots replace the old workspace-site layer…' asserts the four per-place layers (hq-room, board, kiosks, website-lots: each registered once, world-only, its own component, drawn first in that order) and that no 'hq-and-lots' layer remains, instead of the one 'hq-and-lots' entry; 'the workspace landmarks stay world-only…' expects those four ids in place of 'hq-and-lots' at the world level. Re-approved 2026-12-22 (World mockup consolidation): that world-level list also gains the world-only 'blueprint' layer after 'construction' (diagrams drawn as blueprints on a district's ground, mockup M:Diagrams). Every other assertion is unchanged."],
+    // Include the object-field layer in the exact World rendering order.
+    ['packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts', 'bcea6f007eb7583a14dd91ae2f351ac1eaa40d3f', "'the HQ, board, kiosks and lots replace the old workspace-site layer…' asserts the four per-place layers (hq-room, board, kiosks, website-lots: each registered once, world-only, its own component, drawn first in that order) and that no 'hq-and-lots' layer remains, instead of the one 'hq-and-lots' entry; 'the workspace landmarks stay world-only…' expects those four ids in place of 'hq-and-lots' at the world level. Re-approved 2026-12-22 (World mockup consolidation): that world-level list also gains the world-only 'blueprint' layer after 'construction' (diagrams drawn as blueprints on a district's ground, mockup M:Diagrams). Every other assertion is unchanged.", 'user (2026-12-31)'],
     ['packages/knowledge-graph-view/src/stage/world/hq/sharedPlaceHandle.test.ts', 'e3c1bc9ceea8fbf738c8eb25a53816d4444a27c8', 'Re-bound 2026-12-18 (one lookup, DRY): the hqRows / boardRows wrappers are deleted, so in \'finds the HQ and board rows…\' and \'is keyed by the first…\' hqRows(x)/boardRows(x) → rowsIn(x,\'hq\'|\'board\'); same assertions. Earlier: import-only, sharedPlaceHandle comes from ../placeHandle and the row lookup from ../placeRegistry instead of ./hqLayout.'],
     ['packages/knowledge-graph-view/src/stage/world/landmarks/landmarkSites.test.ts', '98212b3394769424e3ed7fd90d841b50c88a1c92', 'Import-only: busyAnchorIds moved to placeAnchors.'],
     ['packages/knowledge-graph-view/src/stage/world/landmarks/landmarkHandle.test.ts', 'ad7b234062d7fd15bedb1896c05581dda8c695ec', 'Import-only: kindOfPlace comes from ../placeRegistry instead of ../../interaction/affordances. No assertion changes.'],
-  ].map(([file, blob, changed]) => ({ file, blob, changed, reason: 'Place registry (WP-0, 2026-12-18): one registry, one handle module and one layer per place; each test follows the module or layer that owns what it asserts.', approvedBy: APPROVED_BY })),
+  ].map(([file, blob, changed, reviewer]) => ({ file, blob, changed, reason: 'Place registry (WP-0, 2026-12-18): one registry, one handle module and one layer per place; each test follows the module or layer that owns what it asserts.', approvedBy: reviewer ?? APPROVED_BY })),
   // Release 50374584738: reconcile the rebased API contracts and the World's independent menu state.
   ...[
     ["api/src/application/backend/serverConversion/detect.fallthrough.test.ts", "3b9d794cfcf0fa86b1fe928a121dc96d0c3abc93", "Exercise guarded /api routes on an explicitly listening app because the auth module is absent (HOST-G015)."],
