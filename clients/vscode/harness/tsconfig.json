@@ -17,6 +17,7 @@
       "@builderforce/score-math": ["../../../packages/score-math/src/index.ts"],
       "@builderforce/resume-ai/analysis": ["../../../packages/resume-ai/src/analysis.ts"],
       "@builderforce/tenant-role": ["../../../packages/tenant-role/src/index.ts"],
+      "@builderforce/design-system/react": ["../../../packages/design-system/src/react/index.ts"],
       "@seanhogg/builderforce-memory-engine/device": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"],
       "@builderforce/code/chunk": ["../../../packages/code/src/chunk/index.ts"],
       "@builderforce/code/parse/node": ["../../../packages/code/src/parse/node/index.ts"],

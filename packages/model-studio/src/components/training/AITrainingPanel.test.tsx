@@ -4,6 +4,14 @@ import { makeTestHost, renderWithHost } from '../../testing/testHost.test-util';
 import { AITrainingPanel } from './AITrainingPanel';
 
 describe('AITrainingPanel', () => {
+  it('regression: the tab row has a name, and each tab is an icon that draws its text only when open', () => {
+    renderWithHost(<AITrainingPanel projectId={7} workspaceEnabled={false} />);
+    expect(screen.getByRole('tablist', { name: 'aiTraining.title' })).not.toBeNull();
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.every((entry) => entry.querySelector('svg'))).toBe(true);
+    expect(tabs.map((entry) => entry.hasAttribute('data-shown'))).toEqual([true, false, false]);
+  });
+
   it('regression: the Python training import is the host slot — rendered when the host lends one', () => {
     const PythonTrainingImport = vi.fn(({ baseModelId }: { baseModelId: string }) => <div data-testid="python-import">{baseModelId}</div>);
     renderWithHost(<AITrainingPanel projectId={7} workspaceEnabled={false} />, makeTestHost({ slots: { PythonTrainingImport } }));

@@ -45,7 +45,7 @@ export function WorldTimeline(props: WorldTimelineProps) {
     return (
         <footer className="aw-timeline" data-testid="agent-world-timeline" aria-label={periodText ?? copy.live}>
             {period && recorded && reading ? <RecordedReplayBar copy={copy} source={recorded} period={period} reading={reading} at={scrubAt ?? period.range.from} onHold={playback.holdAt} /> : null}
-            <IconBar mode="actions" label={copy.replayActions} value={null} items={[
+            <IconBar mode="actions" label={copy.playbackControls} value={null} items={[
                 { id: 'play', label: playLabel, name: playLabel, icon: playing ? 'pause' : 'play', disabled: !canPlay, run: playback.togglePlay, data: { 'data-testid': 'agent-world-play' } },
                 { id: 'speed', label: speed + '×', shown: true, title: fillTemplate(copy.replaySpeed, { speed: speed + '×' }), disabled: !canPlay, run: playback.nextSpeed, data: { 'data-speed': String(speed) } },
             ]} />

@@ -24,6 +24,9 @@ export const AUTHORED_WEBSITE_ACCENT = '#4d9eff';
 /** Default stroke for a freehand drawing object (matches `--indigo-bright`). */
 export const AUTHORED_DRAWING_STROKE = '#7c83fd';
 
+/** What a document's text colour control shows until the author picks one. */
+export const AUTHORED_TEXT_COLOR = '#111827';
+
 /** Default fill for a frame — a pale tint, so cards on it still read as raised. */
 export const AUTHORED_FRAME_FILL = '#f8f6ff';
 

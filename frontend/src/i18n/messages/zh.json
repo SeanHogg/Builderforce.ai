@@ -45434,6 +45434,7 @@
     "replayDate": "要回放的日期",
     "replayTime": "显示的时刻",
     "replayActions": "回放操作",
+    "playbackControls": "播放控制",
     "replayNext": "下一个事件",
     "replayLoading": "正在读取记录…",
     "replayEmpty": "这段时间没有任何记录。",

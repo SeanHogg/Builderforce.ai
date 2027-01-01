@@ -277,6 +277,7 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     replayDate: 'Day to replay',
     replayTime: 'Moment shown',
     replayActions: 'Replay actions',
+    playbackControls: 'Playback controls',
     replayNext: 'Next event',
     replayLoading: 'Reading what was recorded…',
     replayEmpty: 'Nothing was recorded at this time.',

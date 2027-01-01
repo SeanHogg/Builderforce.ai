@@ -293,7 +293,10 @@ export interface AgentWorldCopy extends InteriorCopy {
     replayDay: string;
     replayDate: string;
     replayTime: string;
+    /** The recorded time's own row: the next event, try again. */
     replayActions: string;
+    /** The timeline's play and speed. */
+    playbackControls: string;
     replayNext: string;
     replayLoading: string;
     replayEmpty: string;

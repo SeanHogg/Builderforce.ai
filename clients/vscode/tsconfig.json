@@ -13,6 +13,7 @@
       "@builderforce/resume-ai/analysis": ["../../packages/resume-ai/src/analysis.ts"],
       "@seanhogg/builderforce-memory-engine/device": ["./node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"],
       "@builderforce/design-system/avatar": ["../../packages/design-system/src/avatar.ts"],
+      "@builderforce/design-system/react": ["../../packages/design-system/src/react/index.ts"],
       "react-dom": ["../../frontend/node_modules/@types/react-dom"],
       "react-dom/*": ["../../frontend/node_modules/@types/react-dom/*"],
       "@builderforce/code/chunk": ["../../packages/code/src/chunk/index.ts"],

@@ -23,6 +23,16 @@ describe('isModelStudioTab', () => {
 });
 
 describe('ModelStudio', () => {
+  it('regression: each tab is its own icon, only the open one draws its text, and an arrow key opens nothing', () => {
+    renderWithHost(<ModelStudio projectId={9} initialTab="evaluate" />);
+    const tabs = screen.getAllByRole('tab');
+    expect(new Set(tabs.map((entry) => entry.querySelector('svg')?.innerHTML)).size).toBe(MODEL_STUDIO_TABS.length);
+    expect(tabs.filter((entry) => entry.hasAttribute('data-shown'))).toEqual([tab('evaluate')]);
+    fireEvent.keyDown(tab('evaluate'), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(tab('export'));
+    expect(tab('evaluate').getAttribute('aria-selected')).toBe('true');
+  });
+
   it('renders one tab per registry entry and switches the panel', async () => {
     const listArtifacts = vi.fn().mockResolvedValue([]);
     renderWithHost(<ModelStudio projectId={9} initialTab="models" />, makeTestHost({ client: { listArtifacts, listDatasets: vi.fn().mockResolvedValue([]), listTrainingJobs: vi.fn().mockResolvedValue([]) } }));

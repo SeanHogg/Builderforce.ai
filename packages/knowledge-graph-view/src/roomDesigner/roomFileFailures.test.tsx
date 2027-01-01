@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canvasRoomDesignFrom, roomLayoutDesign, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { building, piece as made } from './buildingFixture';
 import { stlFile } from './railFixture';
-import { button, chooseFile, importFile, isOff, openRail, press } from './railDriver';
+import { button, chooseFile, importFile, isOff, openRail, press } from './railDriver.test-util';
 import { ROOM_DESIGNER_LABELS_EN as words, type RoomDesignerPorts } from './index';
 
 vi.mock('./RoomModelPreview', () => ({ default: () => null }));

@@ -2,14 +2,9 @@ import type { MouseEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { IconBar, type IconBarProps } from '@builderforce/design-system/react';
 import { RICH_FONTS, RICH_SIZES, type RichMarks } from '@builderforce/creation-canvas-contract';
+import { AUTHORED_TEXT_COLOR } from '@/domains/canvas/domain/authoredColors';
 import { ALIGN_COMMANDS, INLINE_COMMANDS, LIST_COMMANDS, NEST_COMMANDS, blockTag, type DocumentMarks } from './documentCommands';
 import styles from './styles/documents.module.css';
-
-/** `<input type="color">` accepts only a literal `#rrggbb`, never `var()` — the
- * swatch states this until the author picks a colour of their own, which is then
- * persisted as their value (see `DRAWING_FALLBACK_HEX` in `components/drawing/drawingConstants.ts`,
- * the same consumer-can't-read-a-token exemption). */
-const TEXT_COLOR_FALLBACK_HEX = '#111827';
 
 /** A toolbar press must not take focus: the selection it is about to act on
  * lives in the surface, and blurring collapses it. */
@@ -80,7 +75,7 @@ export function DocumentToolbar({ marks, inserting, onCommand, onToggleCode, onM
       className={styles.docColorInput}
       aria-label={t('textColor')}
       title={t('textColor')}
-      defaultValue={TEXT_COLOR_FALLBACK_HEX}
+      defaultValue={AUTHORED_TEXT_COLOR}
       onMouseDown={stop}
       onChange={(event) => onMarks({ color: event.target.value }, event.target.value)}
     />

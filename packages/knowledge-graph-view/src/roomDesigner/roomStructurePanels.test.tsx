@@ -4,7 +4,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_ROOM_LAYERS, MAX_ROOM_LEVELS, addRoomLayer, addRoomLevel, roomLayoutDesign, visibleRoomFurniture, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { building } from './buildingFixture';
-import { button, choose, input, isOff, openRail, press, type } from './railDriver';
+import { button, choose, input, isOff, openRail, press, type } from './railDriver.test-util';
 import { ROOM_DESIGNER_LABELS_EN as words } from './index';
 
 vi.mock('./RoomModelPreview', () => ({ default: () => null }));

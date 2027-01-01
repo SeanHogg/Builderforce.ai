@@ -181,10 +181,6 @@ export const COLOUR_EXEMPT = Object.freeze([
   // which we then persist as THEIR value. One constant, `DRAWING_FALLBACK_HEX`,
   // declared in `canvasNodeHelpers.ts` since the CreationCanvas split.
   /^components\/creation-canvas\/canvasNodeHelpers\.ts$/,
-  // The document editor's text-colour swatch, on the same grounds: one named
-  // constant, `TEXT_COLOR_FALLBACK_HEX`, until the author picks a colour of
-  // their own, which is then persisted as theirs.
-  /^components\/creation-canvas\/DocumentEditor\.tsx$/,
   // Third-party BRAND marks. WhatsApp green is WhatsApp's; it does not flip
   // because the viewer picked light mode.
   /^app\/agents\/integrations\/page\.tsx$/,

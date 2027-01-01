@@ -45434,6 +45434,7 @@
     "replayDate": "Día que se reproduce",
     "replayTime": "Momento mostrado",
     "replayActions": "Acciones de reproducción",
+    "playbackControls": "Controles de reproducción",
     "replayNext": "Siguiente evento",
     "replayLoading": "Leyendo lo registrado…",
     "replayEmpty": "No se registró nada en este periodo.",
