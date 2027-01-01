@@ -13,7 +13,8 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { creationReleaseApi } from '@/lib/creationReleases';
 import type { ReleaseRail, StagedRelease } from '@/lib/creationReleases';
 import type { CandidatesView } from '@/lib/creationListings';
 
@@ -133,6 +134,13 @@ describe('the staged candidate, as a buyer receives it', () => {
     });
     unmount();
   });
+});
+
+it('regression: a board nobody named is staged under the default the seller reads, not under an older default the API still has', async () => {
+  candidatesMock.mockResolvedValue({ ...candidates(), session: { ...candidates().session, title: 'Untitled board' } });
+  render(<CanvasReleasesPanel open sessionId="sess" objectId={null} onClose={vi.fn()} onNotice={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Stage this version' }));
+  expect(creationReleaseApi.stage).toHaveBeenCalledWith(expect.objectContaining({ objectId: null, name: 'Untitled session' }));
 });
 
 describe('which door the listing opens', () => {

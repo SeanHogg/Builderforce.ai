@@ -9,6 +9,7 @@ import { CanvasOperateSurface } from '../CanvasOperateSurface';
 import { CanvasLaunchSurface, type CanvasPlaceDoors } from '../CanvasLaunchSurface';
 import { BoardAgentWorld } from './BoardAgentWorld';
 import { WorldObjectBar } from '../worldBoard/WorldObjectBar';
+import { BoardNoticesProvider } from '../worldBoard/boardNotices';
 import { CanvasIdeasSurface } from '../CanvasIdeasSurface';
 import { CanvasPageSurface } from '../CanvasPageSurface';
 import { CanvasPlaySurface } from '../CanvasPlaySurface';
@@ -19,7 +20,8 @@ import { CanvasCalendarSurface } from '../CanvasCalendarSurface';
 import { CanvasModel3dSurface, CanvasSceneGeneratorPanel, CanvasTimelineSurface, CanvasWorldView, WorldRoomDesignTab } from '../canvasLazyPanels';
 import type { CreationNodeData } from '../types';
 import type { SceneMovieDraft } from '@/hooks/useCloudScene';
-import { useCanvasGraph, useCanvasI18nSlice, useCanvasMenusSlice, useCanvasPromptSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasMenusSlice, useCanvasPromptSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useShownBoardName } from '../useShownBoardName';
 import { BrainSurfaceProvider } from '../brainSurfaceContext';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
@@ -63,7 +65,7 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const { setDockPanel } = useSessionDockSlice();
   const { surfaceNode, cardsEditable: editable, updateNodeData } = useCanvasSync();
   const { evermindProjectId: projectId, roomSessionApp, sessionApp } = useCanvasLensScope();
-  const { title } = useCanvasViewSlice();
+  const title = useShownBoardName();
   const intake = useCanvasActionGroup('intake');
   const files = useCanvasActionGroup('files');
   const publishing = useCanvasActionGroup('publishing');
@@ -219,7 +221,8 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
     })),
   };
   const routed = <CanvasSurfaceRouter surface={surface} hostSurfaces={hostSurfaces} surfaces={surfaces} />;
-  const worldReading = canvasWorldReading(surface, surfaceOrigin);
+  // Only a host's own World is on stage without a reading: an object opened from nowhere then opens in it as well.
+  const worldReading = canvasWorldReading(surface, surfaceOrigin) ?? (worldOnStage ? 'knowledge' : null);
   // In the World every other surface is an object too: the World's ONE object panel draws it over the still-visible world.
   // What it is drawn as is the registry's ONE answer (`canvasWorldOpening`): a World reading is the 3D World itself, no panel.
   const inPanel = worldReading !== null && canvasWorldOpening(surface) === 'panel';
@@ -228,7 +231,7 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   // `!worldReading` only narrows the `reading` prop: `worldOnStage` already implies a reading.
   if (!onScreen || !worldOnStage || !worldReading) return routed;
   // The provider is how a Brain card drawn in the World's panel knows whether the conversation is open.
-  return <BrainSurfaceProvider value={brain.brainSurface}><BoardAgentWorld
+  return <BrainSurfaceProvider value={brain.brainSurface}><BoardNoticesProvider><BoardAgentWorld
       reading={worldReading}
       objectView={objectView ?? panelView}
       roomDesigner={<WorldRoomDesignTab />}
@@ -242,5 +245,5 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
       userSaid={userSaid}
       onExit={exitToBoard}
       composeDraft={composeDraft}
-    /><WorldObjectBar /></BrainSurfaceProvider>;
+    /></BoardNoticesProvider><WorldObjectBar /></BrainSurfaceProvider>;
 }

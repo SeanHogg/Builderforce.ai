@@ -3,8 +3,9 @@
  * Renaming the board on stage while the rail's own read of the device lags the server's list: the board was
  * taken for one the device does not hold, so its name went to the server alone and the replica kept the old one.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { useToast } from '@/components/ToastProvider';
 import { ApiRequestError } from '@/lib/apiClient';
 import { ApiTransportError } from '@/lib/errors/transportFailure';
 
@@ -80,6 +81,26 @@ it('regression: a name the server refuses is reported, and the board shows the o
   fireEvent.change(input, { target: { value: 'Named' } });
   fireEvent.blur(input);
   await waitFor(() => expect(world.rest).toHaveBeenCalledTimes(2));
+});
+
+it('regression: typed back to the name of a session nobody named, the board shows the name it kept, and nothing is asked or reported', async () => {
+  const input = await renameTo('Unbenannte Sitzung');
+  await waitFor(() => expect(input).toHaveValue('Untitled session'));
+  expect(sessionStorage.getItem(NOTE)).toBeNull();
+  expect(world.update).not.toHaveBeenCalled();
+  expect(world.rest).not.toHaveBeenCalled();
+  expect(world.report).not.toHaveBeenCalled();
+});
+
+it('regression: a board that keeps its name says why, and one that takes the new name says nothing', async () => {
+  const { info } = renderHook(useToast).result.current;
+  vi.mocked(info).mockClear();
+  const input = await renameTo('Unbenannte Sitzung');
+  await waitFor(() => expect(info).toHaveBeenCalledWith('sessions.nameKept Unbenannte Sitzung'));
+  fireEvent.change(input, { target: { value: 'Named' } });
+  fireEvent.blur(input);
+  await waitFor(() => expect(world.update).toHaveBeenCalledTimes(1));
+  expect(info).toHaveBeenCalledTimes(1);
 });
 
 it('regression: a rename cut off before the server answered is finished by the next page', async () => {

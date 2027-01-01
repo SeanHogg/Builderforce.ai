@@ -44,8 +44,10 @@ const DockedBrainContext = createContext<DockedBrain | null>(null);
  *
  * `seed` is the same idea for `seedComposer`: where a surface whose composer is not a registered
  * docked one (the creation canvas's prompt) puts the text. Used only when no composer is registered.
+ *
+ * `handsOver`: `send` and `seed` hand the text to a chat of the host's that comes into view with it, so nothing more is revealed.
  */
-export function DockedBrainProvider({ reveal, send, seed, children }: { reveal: () => void; send?: (text: string) => void; seed?: (text: string) => void; children: ReactNode }) {
+export function DockedBrainProvider({ reveal, send, seed, handsOver = false, children }: { reveal: () => void; send?: (text: string) => void; seed?: (text: string) => void; handsOver?: boolean; children: ReactNode }) {
   const composer = useRef<DockedComposer | null>(null);
   const registerComposer = useCallback((next: DockedComposer) => {
     composer.current = next;
@@ -53,12 +55,12 @@ export function DockedBrainProvider({ reveal, send, seed, children }: { reveal: 
   }, []);
   const seedComposer = useCallback((text: string) => {
     if (composer.current) composer.current.seed(text); else seed?.(text);
-    reveal();
-  }, [reveal, seed]);
+    if (!handsOver) reveal();
+  }, [handsOver, reveal, seed]);
   const ask = useCallback((text: string) => {
     if (send) send(text); else composer.current?.send(text);
-    reveal();
-  }, [reveal, send]);
+    if (!handsOver) reveal();
+  }, [handsOver, reveal, send]);
   const value = useMemo<DockedBrain>(() => ({ reveal, seedComposer, ask, registerComposer }), [reveal, seedComposer, ask, registerComposer]);
   return <DockedBrainContext.Provider value={value}>{children}</DockedBrainContext.Provider>;
 }

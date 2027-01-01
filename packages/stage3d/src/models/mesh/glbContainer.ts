@@ -35,12 +35,22 @@ export function readGlb(data: ArrayBuffer): GlbParts | null {
 
 const padded = (length: number): number => length + ((4 - (length % 4)) % 4);
 
-/** Write a GLB. The JSON is padded with spaces and the binary with zeros, as the container asks. */
+/** Write a GLB. */
 export function writeGlb(json: unknown, bin: Uint8Array): ArrayBuffer {
-  const text = new TextEncoder().encode(JSON.stringify(json));
+  const { glb, bin: room } = glbWithRoom(JSON.stringify(json), bin.byteLength);
+  room.set(bin);
+  return glb;
+}
+
+/**
+ * A GLB with its JSON written and room for so many bytes of binary, to be filled in where they will stay. The JSON is padded with spaces
+ * and the binary with zeros, as the container asks.
+ */
+export function glbWithRoom(json: string, length: number): { glb: ArrayBuffer; bin: Uint8Array } {
+  const text = new TextEncoder().encode(json);
   const jsonLength = padded(text.byteLength);
-  const binLength = padded(bin.byteLength);
-  const withBin = bin.byteLength > 0;
+  const binLength = padded(length);
+  const withBin = length > 0;
   const total = HEADER_BYTES + CHUNK_HEADER_BYTES + jsonLength + (withBin ? CHUNK_HEADER_BYTES + binLength : 0);
   const out = new ArrayBuffer(total);
   const view = new DataView(out);
@@ -53,13 +63,11 @@ export function writeGlb(json: unknown, bin: Uint8Array): ArrayBuffer {
   const jsonStart = HEADER_BYTES + CHUNK_HEADER_BYTES;
   bytes.fill(0x20, jsonStart, jsonStart + jsonLength);
   bytes.set(text, jsonStart);
-  if (withBin) {
-    const binStart = jsonStart + jsonLength + CHUNK_HEADER_BYTES;
-    view.setUint32(binStart - CHUNK_HEADER_BYTES, binLength, true);
-    view.setUint32(binStart - 4, BIN_CHUNK, true);
-    bytes.set(bin, binStart);
-  }
-  return out;
+  if (!withBin) return { glb: out, bin: bytes.subarray(total) };
+  const binStart = jsonStart + jsonLength + CHUNK_HEADER_BYTES;
+  view.setUint32(binStart - CHUNK_HEADER_BYTES, binLength, true);
+  view.setUint32(binStart - 4, BIN_CHUNK, true);
+  return { glb: out, bin: bytes.subarray(binStart) };
 }
 
 const DATA_URI = /^data:([^,;]*)[^,]*;base64,/i;

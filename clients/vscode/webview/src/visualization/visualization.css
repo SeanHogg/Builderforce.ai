@@ -8,6 +8,18 @@
   background: var(--vscode-editor-background);
 }
 
+/* What the World stands in, and the box of the session's board: its bars and panels are placed in it, over the World. */
+.bf-agent-world__stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+/* A board that failed leaves one line over the World, not a screen of its own. */
+.bf-agent-world__stage > .bf-degraded-shell { flex: none; height: auto; }
+
 /* Git's own colours for added/removed, so a line means what it means in every other
    diff the user has ever read. `--vscode-gitDecoration-untrackedResourceForeground`
    is theme-aware; the fallbacks are the VS Code dark defaults. */

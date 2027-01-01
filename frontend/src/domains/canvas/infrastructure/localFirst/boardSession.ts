@@ -80,7 +80,8 @@ const keptBoard = (board: CanvasBoard, held?: CanvasBoard): CanvasBoard => settl
 
 const sameViewport = (a: BoardViewport | undefined, b: BoardViewport): boolean => a !== undefined && a.x === b.x && a.y === b.y && a.zoom === b.zoom;
 
-export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica): BoardSession {
+/** `shared` false: for the last write of a board that is closed already, so no other writer of this tab is given it. */
+export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica, shared = true): BoardSession {
   const boardId = replica.boardId;
   let prev = keptBoard(replica.board);
   let prevSignature = boardSignature(prev);
@@ -168,6 +169,6 @@ export function openBoardSession(ctx: BoardWriteContext, replica: BoardReplica):
       if (openSessions.get(boardId) === session) openSessions.delete(boardId);
     },
   };
-  openSessions.set(boardId, session);
+  if (shared) openSessions.set(boardId, session);
   return session;
 }

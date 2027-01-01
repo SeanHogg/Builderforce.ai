@@ -31,8 +31,10 @@ import { CanvasStageRegion } from './regions/CanvasStageRegion';
 import { CanvasPanelsRegion } from './regions/CanvasPanelsRegion';
 import { CanvasBrainRegion } from './regions/CanvasBrainRegion';
 import { CanvasComposerRegion } from './regions/CanvasComposerRegion';
+import { BoardProblemsProvider } from './worldBoard/boardProblems';
 import { WorldAreasProvider } from './worldBoard/worldAreas';
 import { CanvasBoardNodes } from './boardNodes';
+import { useHostWorldPorts } from './hostWorld/hostWorldContext';
 export { CREATION_CANVAS_TOUR } from './canvasSeed';
 
 /**
@@ -40,19 +42,20 @@ export { CREATION_CANVAS_TOUR } from './canvasSeed';
  * the canvas derives, what it can do, how the person talks to Brain) and takes no props, so nothing here is carried down.
  */
 function CanvasInner() {
+  // A host that draws the World itself has its own header, and its conversations are beside the World, not in it.
+  const inHostWorld = useHostWorldPorts() !== null;
   return (
-    <CanvasBoardNodes><WorldAreasProvider><CanvasRuntimeProvider><CanvasActionsProvider><CanvasHandlersProvider><CanvasInspectorBoard><CanvasChatProvider>
+    <CanvasBoardNodes><BoardProblemsProvider><WorldAreasProvider><CanvasRuntimeProvider><CanvasActionsProvider><CanvasHandlersProvider><CanvasInspectorBoard><CanvasChatProvider>
       <CanvasShellRegion>
-        <CanvasHeaderRegion />
+        {!inHostWorld && <CanvasHeaderRegion />}
         <CanvasInspectorRegion />
         <CanvasDialogsRegion />
         <CanvasStageRegion>
           <CanvasPanelsRegion />
-          <CanvasBrainRegion />
-          <CanvasComposerRegion />
+          {!inHostWorld && <><CanvasBrainRegion /><CanvasComposerRegion /></>}
         </CanvasStageRegion>
       </CanvasShellRegion>
-    </CanvasChatProvider></CanvasInspectorBoard></CanvasHandlersProvider></CanvasActionsProvider></CanvasRuntimeProvider></WorldAreasProvider></CanvasBoardNodes>
+    </CanvasChatProvider></CanvasInspectorBoard></CanvasHandlersProvider></CanvasActionsProvider></CanvasRuntimeProvider></WorldAreasProvider></BoardProblemsProvider></CanvasBoardNodes>
   );
 }
 

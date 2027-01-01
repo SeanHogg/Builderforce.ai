@@ -70,6 +70,7 @@ import inspectorStyles from './styles/inspector.module.css';
 import { useFormat } from "@/i18n/useFormat";
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 import { usePolledResource } from '@/hooks/usePolledResource';
+import { useSessionName } from '@/lib/useSessionName';
 export interface CanvasReleasesPanelProps {
   open: boolean;
   onClose: () => void;
@@ -92,6 +93,7 @@ export function CanvasReleasesPanel({
 }: CanvasReleasesPanelProps) {
   const errorMessage = useErrorMessage();
   const t = useTranslations('creationCanvas.releases');
+  const sessionName = useSessionName();
   const [rail, setRail] = useState<ReleaseRail | null>(null);
   const [candidate, setCandidate] = useState<PublishCandidate | null>(null);
   const [staged, setStaged] = useState<StagedRelease | null>(null);
@@ -135,7 +137,7 @@ export function CanvasReleasesPanel({
         if (!live) return;
         const match = objectId
           ? candidates.objects.find((entry) => entry.objectId === objectId) ?? null
-          : candidates.session;
+          : { ...candidates.session, title: sessionName(candidates.session.title) };
         setCandidate(match);
 
         // Reopening on an existing candidate re-reads its findings rather than
@@ -157,7 +159,7 @@ export function CanvasReleasesPanel({
       }
     })();
     return () => { live = false; };
-  }, [open, sessionId, objectId, loadRail, errorMessage]);
+  }, [open, sessionId, objectId, loadRail, errorMessage, sessionName]);
 
   const stage = useCallback(async () => {
     if (!candidate?.kinds.length) return;

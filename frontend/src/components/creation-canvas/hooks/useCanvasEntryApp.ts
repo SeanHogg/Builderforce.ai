@@ -28,12 +28,14 @@
  * before the request was read, which a build of another platform then takes over from.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { givenBoardName } from '@builderforce/creation-canvas-contract';
 import { withTimeout } from '@/lib/withTimeout';
 import { canvasAppFiles } from '@/lib/canvasApp';
 import { sessionHasApp } from '@/lib/canvasSessionApp';
 import type { ProjectModality } from '@/lib/modality';
 import { reportBackgroundFailure } from '@/lib/reportError';
 import { StarterAppNotNeededError, type CanvasSessionAppActions } from './useCanvasSessionApp';
+import { useCanvasI18nSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import type { CreationFlowNode } from '../CreationNode';
 
 export interface EntryAppFacts {
@@ -76,12 +78,14 @@ export interface UseCanvasEntryAppDeps {
   nodes: readonly CreationFlowNode[];
   modality: ProjectModality | null;
   canEdit: boolean;
-  /** The name a created app starts with — the board's title, or the default app title. */
-  appTitle: string;
   createApp: CanvasSessionAppActions['createApp'];
 }
 
-export function useCanvasEntryApp({ boardLoaded, nodes, modality, canEdit, appTitle, createApp }: UseCanvasEntryAppDeps): { pending: boolean; failed: boolean } {
+export function useCanvasEntryApp({ boardLoaded, nodes, modality, canEdit, createApp }: UseCanvasEntryAppDeps): { pending: boolean; failed: boolean } {
+  const { title } = useCanvasViewSlice();
+  const { t } = useCanvasI18nSlice();
+  // The name a created app starts with: the one somebody gave the board, or the default of an app.
+  const appTitle = givenBoardName(title) ?? t('surface.app.defaultAppTitle');
   const startedRef = useRef(false);
   const [failed, setFailed] = useState(false);
   const [creating, setCreating] = useState(false);

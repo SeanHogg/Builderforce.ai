@@ -1,7 +1,8 @@
 import { CanvasDockContent } from './CanvasDockContent';
 import { CanvasTalktrackPanel } from '../CanvasTalktrackPanel';
 import { CanvasGamePanel, CanvasPublishPanel, CanvasReleasesPanel } from '../canvasLazyPanels';
-import { useCanvasFocusSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasFocusSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { useShownBoardName } from '../useShownBoardName';
 import { useWorldOnStage } from './useWorldOnStage';
 import { useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
@@ -14,7 +15,7 @@ export function CanvasSidePanels() {
   // While the World is the stage, an open dock is drawn in its ONE object panel (`useDockPanelView`), never beside it too.
   const worldOnStage = useWorldOnStage();
   const { selectedNode } = useCanvasSelection();
-  const { title } = useCanvasViewSlice();
+  const title = useShownBoardName();
   const { gameShipFocus, setGameShipFocus, talktrackOpen, setTalktrackOpen, publishFocus, setPublishFocus, releaseFocus, setReleaseFocus } = useCanvasFocusSlice();
   const { lockBlocked } = useCanvasSync();
   const intake = useCanvasActionGroup('intake');

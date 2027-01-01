@@ -11,6 +11,7 @@ import { newNode, specBoardOf } from '../canvasNodeHelpers';
 import { objectMayCross } from '@/lib/canvasConfidentiality';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
 import { creationSessionsApi } from '@/lib/builderforceApi';
+import { isSessionHeld } from '@/lib/activeCanvasSyncStatus';
 import type { CanvasActionContext } from './context';
 
 export function canvasReaderActions(ctx: CanvasActionContext): BrainAction[] {
@@ -200,6 +201,7 @@ export function canvasReaderActions(ctx: CanvasActionContext): BrainAction[] {
     mutates: false,
     run: async (raw: unknown) => {
       if (persistence !== 'server') return { error: 'Canonical project PRDs require a saved session' };
+      if (!isSessionHeld(sessionId)) return { error: 'This session is not saved to the workspace yet, and project PRDs can be read only once it is. Say that in one sentence.' };
       const requested = Number((raw as { projectId?: unknown })?.projectId);
       const available = canvasProjectNodes(ctx.nodes()).map((node) => canvasProjectId(node.data)!);
       const projectId = Number.isInteger(requested) && requested > 0 ? requested : available.length === 1 ? available[0]! : NaN;

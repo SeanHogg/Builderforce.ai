@@ -1,5 +1,5 @@
 /**
- * How the compute client gets its worker, and the seam a host uses to supply its own.
+ * How the compute client gets its worker, and the seam a host uses to supply its own (`workerSeam`, `@builderforce/code/schedule`).
  *
  * The DEFAULT is the form webpack 5 / Turbopack and Vite all bundle statically (a `new Worker(new URL(...))`). The
  * `typeof window` test is load-bearing for the BUILD, not the browser: the edge SSR compile must never walk the
@@ -10,17 +10,11 @@
  * builds a blob worker (`?worker&inline`) through {@link setWorkerFactory}, before the first view renders.
  */
 
+import { workerSeam, type HostWorker } from '@builderforce/code/schedule';
 import type { WorkerIn, WorkerOut } from './protocol';
 
 /** The slice of a Worker the client uses (so a test can hand in a fake). */
-export interface WorkerLike {
-    postMessage(message: WorkerIn, transfer?: Transferable[]): void;
-    terminate(): void;
-    onmessage: ((event: { data: WorkerOut }) => void) | null;
-    onerror: ((event: unknown) => void) | null;
-    /** A reply that could not be deserialised. Optional on a fake. */
-    onmessageerror?: ((event: unknown) => void) | null;
-}
+export type WorkerLike = HostWorker<WorkerIn, WorkerOut, Transferable>;
 
 /** Builds the worker, or returns null when this runtime has none. Throws when it has one it cannot start. */
 export type Spawn = () => WorkerLike | null;
@@ -33,10 +27,10 @@ export function spawnComputeWorker(): WorkerLike | null {
     return null;
 }
 
-let override: Spawn | null = null;
+const seam = workerSeam<WorkerLike>(spawnComputeWorker);
 
 /** The factory in effect: the host's, else the package's own. Read at every spawn, so a client built earlier picks a later one up on its next. */
-export const currentSpawn: Spawn = () => (override ?? spawnComputeWorker)();
+export const currentSpawn: Spawn = seam.spawn;
 
 /** Replaces how workers are built (null restores the default). Call before the first view renders. */
-export function setSpawn(spawn: Spawn | null): void { override = spawn; }
+export const setSpawn: (spawn: Spawn | null) => void = seam.set;

@@ -1,10 +1,11 @@
 import type { InteriorCopy } from './interior/interiorCopy';
+import type { WorldHostCopy, WorldObjectCopy } from './worldHostCopyTypes';
 
 /**
  * The words the Agent World shell shows: every user-visible string, one key each. A host passes its translation
  * (the web's next-intl catalogs, VS Code's bundled `agentWorldShell` namespace); `AGENT_WORLD_COPY_EN` is the English.
  */
-export interface AgentWorldCopy extends InteriorCopy {
+export interface AgentWorldCopy extends InteriorCopy, WorldObjectCopy, WorldHostCopy {
     aria: string;
     openPanel: string;
     closePanel: string;
@@ -348,47 +349,4 @@ export interface AgentWorldCopy extends InteriorCopy {
     actTurnLeft: string;
     actTurnRight: string;
     actRemove: string;
-    /** What a person can do to an object on the field: the action bar's chips, and its Danger zone. */
-    actLock: string;
-    actUnlock: string;
-    actHide: string;
-    /** The same chip on an object that is hidden. */
-    actShow: string;
-    actDuplicate: string;
-    actCopy: string;
-    actDelete: string;
-    dangerZone: string;
-    /** A handle badge's accessible name; {name} is the object, {verb} its primary action. */
-    handleLabel: string;
-    /** The tooltip's line after the verb. */
-    handleHint: string;
-    /** The floating action bar's accessible name. */
-    actionBar: string;
-    /** A Design-mode drag grip's accessible name; {name} is the piece. */
-    gripLabel: string;
-    /** An object's resize grip; {name} is the object. */
-    resizeLabel: string;
-    /** The handle of one of its other sides; {name} is the object, {side} one of the seven below. */
-    resizeSideLabel: string;
-    sideTop: string;
-    sideBottom: string;
-    sideLeft: string;
-    sideRight: string;
-    sideTopLeft: string;
-    sideTopRight: string;
-    sideBottomLeft: string;
-    /** The resize grip of an object that is put away: it opens it first. {name} is the object. */
-    expandToResize: string;
-    /** An object that waits for an answer; {name} is the object, {question} what is asked. */
-    waitingLabel: string;
-    /** An object's connect handle; {name} is the object. */
-    connectLabel: string;
-    /** The connect handle of one named way out of a step; {name} is the step, {outlet} the way out. */
-    connectOutletLabel: string;
-    /** Said while a connection waits for its other end; {name} is where it starts. */
-    connectPick: string;
-    /** Said while an object waits for its spot; {name} is the object. */
-    placeHint: string;
-    /** The hover tip's verb line on a piece Design mode can move (M:4549). */
-    dragToMove: string;
 }

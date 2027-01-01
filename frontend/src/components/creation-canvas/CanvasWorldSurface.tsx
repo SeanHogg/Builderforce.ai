@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { foldProtocol, initialWorld, replayWorldHistory, worldBudgetMeter } from '@builderforce/agent-world';
+import { replayWorldHistory, worldBudgetMeter } from '@builderforce/agent-world';
 import { useTranslations } from 'next-intl';
-import { AgentWorldSurface, focusFromViewSpec, KnowledgeGraphView, WorldProjectSitesContext, type AgentWorldSurfaceProps, type KnowledgePanelRenderProps, type ObjectViewModel, type WorldRoom } from '@builderforce/knowledge-graph-view';
-import { worldPeople, type RoomSeat } from './stage/worldPeople';
+import { AgentWorldSurface, focusFromViewSpec, IN_PAGE_HEADER, KnowledgeGraphView, notOffered, worldHostProps, WorldProjectSitesContext, type AgentWorldSurfaceProps, type HostRoom, type KnowledgePanelRenderProps, type ObjectViewModel } from '@builderforce/knowledge-graph-view';
+import type { RoomSeat } from './stage/worldPeople';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { claimLastSeenMemory, createKnowledgeSource, lastSeenIdentity } from '@builderforce/knowledge-browser';
@@ -20,12 +20,8 @@ import { useBoardCovered } from '@/lib/canvas/BoardOnScreenContext';
 import styles from './styles/surfaces.module.css';
 
 import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
-import { SessionAgentsTab } from './agents/SessionAgentsTab';
-import { useSessionAgentWorld } from './agents/useSessionAgentWorld';
-import { useCanvasBoardBridge } from './canvasBoardBridge';
 import { useWorldApprovalInbox } from './useWorldApprovalInbox';
-import { useWorldBindings } from './useWorldBindings';
-import { useWorldReplay } from './useWorldReplay';
+import { useBoardCrew, useBoardOffer } from './worldBoard/useBoardWorld';
 import { useWorldAreas } from './worldBoard/worldAreas';
 import { useWorldRun } from '@/lib/brain/useWorldRun';
 import { worldToolPlace, type WorldToolPlaces } from '@/lib/brain/worldToolPlace';
@@ -43,14 +39,14 @@ export interface CanvasWorldSurfaceProps {
   reading?: 'room' | 'knowledge';
   interactive?: boolean;
   canRun?: boolean;
-  roomDesigner?: ReactNode;
+  roomDesigner?: ReactElement;
   /**
    * What is open, drawn by the World's ONE object panel over the still-visible world: the app (its page frame filled by the
    * kept-alive app), or any other surface as the panel's body (`useSurfacePanelView`).
    */
   objectView?: ObjectViewModel | undefined;
   /** The HQ room's design and its writer (the board's room node). Absent ⇒ the stand-up room, read-only. */
-  room?: WorldRoom | undefined;
+  room?: HostRoom | undefined;
   agentsRequest?: { agentId?: string; nonce: number };
   workforceKey?: string;
   occupants?: readonly RoomSeat[];
@@ -61,6 +57,10 @@ export interface CanvasWorldSurfaceProps {
   /** The board's editing on the World's ground (`useWorldEditing`). Absent ⇒ the World shows its places and opens them. */
   editing?: AgentWorldSurfaceProps['editing'];
   onPlace?: AgentWorldSurfaceProps['onPlace'];
+  /** Closes what the board has open in the object panel, when a place that is not the board's is opened (`HostedWorldSurface`). */
+  onClosePlace?: () => void;
+  /** The places whose name an exported World goes without (`HostedWorldSurface`; the web canvas's own room tab reads the board). */
+  privatePlaces?: ReadonlySet<string> | undefined;
   /** What the board's objects are made of, so a person can go inside one (`useCanvasInterior`). */
   interior?: AgentWorldSurfaceProps['interior'];
   prompt?: ReactNode;
@@ -69,6 +69,8 @@ export interface CanvasWorldSurfaceProps {
 }
 
 const LIVE_REPLAY = { mode: 'live' } as const;
+/** This surface also stands away from any board (the app preview's workforce), which then gives it none of these. */
+const NO_SESSION = notOffered('noSession');
 
 /** The board and preview supply project ports to the same World used by the editor. */
 export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, editing, onPlace, interior, prompt, toolPlaces }: CanvasWorldSurfaceProps) {
@@ -76,27 +78,16 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
   const workforce = useWorldWorkforce(workforceKey, sessionId, agentId, canRun);
-  const people = useMemo(() => worldPeople(occupants, selfId, userSaid), [occupants, selfId, userSaid]);
-  const roster = useMemo(() => {
-    let state = workforce.world ?? initialWorld();
-    for (const seat of occupants ?? []) {
-      if (seat.kind !== 'agent') continue;
-      const ref = seat.userId.replace(/^agent:/, '');
-      if (state.agents.some(agent => agent.id === ref || agent.id === seat.userId)) continue;
-      state = foldProtocol(state, { type: 'agent.joined', agentId: ref, role: seat.displayName || ref, source: 'workforce' }, { seq: 0, ts: 0 });
-    }
-    return state;
-  }, [workforce.world, occupants]);
   // A build tool's call stands the chat agent at its build's kiosk, a shell command at the Terminal (`worldToolPlace`).
   const placeOf = useMemo(() => toolPlaces && ((tool: string, args: unknown) => worldToolPlace(tool, args, toolPlaces)), [toolPlaces]);
-  const board = useCanvasBoardBridge();
-  // The session's assigned agents, each at the object its run is working on.
-  const assigned = useSessionAgentWorld(roster);
-  // Agents and people stand at what the active room design binds to them, now and in the past.
-  const { bindings, crew, people: present } = useWorldBindings(room?.design, assigned, people, sessionId);
+  const { bindings, crew, people } = useBoardCrew(workforce.world, { occupants, selfId, userSaid, sessionId, design: room?.design });
   const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, crew, workforce.onAnswer, placeOf);
   const activity = useWorldApprovalInbox(runs);
-  const replay = useWorldReplay({ projectId, log: runs.log, roster: crew, bindings });
+  // Every capability of the World, or why it is not here (`worldHostContract.tsx`).
+  const { contract, rewind } = useBoardOffer({
+    projectId, room: room ?? NO_SESSION, roomTab: roomDesigner ?? NO_SESSION, editing: editing ?? NO_SESSION, interior: interior ?? NO_SESSION, people: people ?? NO_SESSION,
+    controls: room ? IN_PAGE_HEADER : NO_SESSION, crew, canRun, agentsRequest: roomRequest, workforce: workforce.controls, log: runs.log, bindings,
+  });
   const copy = useAgentWorldCopy();
   const covered = useBoardCovered();
   // The header's areas: the SAME ones the rail and the top bar read.
@@ -123,17 +114,14 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
     <AgentWorldSurface
       stage={projectId !== null ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : null}
       {...(site && { site })}
-      placePanels={{ room: roomDesigner }}
+      {...worldHostProps(contract, { copy, tabPanels: { agents: workforce.controls } })}
+      prompt={prompt}
       siteName={siteName}
       replayHistory={replayWorldHistory}
       places={places}
-      {...(editing && { editing })}
-      {...(interior && { interior })}
       {...areas}
-      people={present}
-      {...replay}
+      rewind={rewind}
       onPlace={onPlace}
-      prompt={prompt}
       {...activity}
       // Pause / Resume of an agent's run from the world (its chip beside Follow), through the run store's ONE verb.
       onPause={runs.onPause} canPause={runs.canPause}
@@ -142,8 +130,6 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       listedAgentIds={workforce.world?.agents.map(agent => agent.id)}
       header={header}
       {...(objectView && { objectView })}
-      {...(room && { room })}
-      tabPanels={{ agents: board ? <SessionAgentsTab board={board} focus={roomRequest} canRun={canRun !== false} workforce={workforce.controls} /> : workforce.controls }}
       chats={focus.chats}
       agents={focus.agents}
       replay={focus.replay ?? LIVE_REPLAY}

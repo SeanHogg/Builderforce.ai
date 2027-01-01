@@ -34,6 +34,7 @@ import {
   CANVAS_BOARD,
   CANVAS_EDGE,
   CANVAS_OBJECT,
+  changedBoardPayload,
   edgePayloadOf,
   objectPayloadOf,
   syncedBoardPayload,
@@ -101,12 +102,12 @@ const newestOf = (events: readonly JournalEvent[]): JournalEvent | undefined =>
   events.reduce<JournalEvent | undefined>((last, event) => (!last || event.localSequence > last.localSequence ? event : last), undefined);
 
 /**
- * Keep this device's value over the server's version `serverVersion`: the server's version becomes the new base, so the
- * re-sent write is the NEXT one, not a second conflict. The caller has acknowledged the held events. A value naming
+ * Keep this device's value over the server's, `theirs`: the server's version becomes the new base, and a name takes the place of the
+ * server's, so the re-sent write is the NEXT one, not a second conflict. The caller has acknowledged the held events. A value naming
  * media that is not uploaded is not queued here: the upload queue sends it, over this same base, once it is.
  */
-async function rebaseOntoServer(tx: LocalFirstTransaction, current: LocalRecord, serverVersion: number, stamp: string): Promise<void> {
-  await tx.putMapping({ destination: current.destination, entityType: current.entityType, clientEntityId: current.id, serverId: current.id, serverVersion });
+async function rebaseOntoServer(tx: LocalFirstTransaction, current: LocalRecord, theirs: LocalRecord, stamp: string): Promise<void> {
+  await tx.putMapping({ destination: current.destination, entityType: current.entityType, clientEntityId: current.id, serverId: current.id, serverVersion: theirs.version });
   const rewritten: LocalRecord = { ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp };
   await tx.put(rewritten, current.version);
   if ((await unuploadedMediaIn(tx, current.payload)).length > 0) return;
@@ -114,7 +115,7 @@ async function rebaseOntoServer(tx: LocalFirstTransaction, current: LocalRecord,
     tx,
     rewritten,
     current.entityType === CANVAS_BOARD
-      ? { syncPayload: syncedBoardPayload(current.payload as BoardPayload) }
+      ? { syncPayload: changedBoardPayload(current.payload as BoardPayload, theirs.payload as BoardPayload) }
       : { boardId: (current.payload as { boardId: string }).boardId },
   );
 }
@@ -177,7 +178,7 @@ export async function captureBoardConflicts(
         && sameServerValue(local.entityType, localValueOf(answered.local), mine)
         && sameServerValue(local.entityType, answered.remote.payload, theirs.payload)) {
         await tx.acknowledge(pending.map((row) => row.eventId));
-        await rebaseOntoServer(tx, local, theirs.version, at);
+        await rebaseOntoServer(tx, local, theirs, at);
         continue;
       }
       await tx.putConflict({
@@ -300,7 +301,7 @@ export async function resolveBoardConflict(plain: ConflictResolveContext, confli
           payload: local.payload,
           designOf: local,
           destination: current.destination,
-          ...(current.entityType === CANVAS_BOARD ? { syncPayload: syncedBoardPayload(local.payload as BoardPayload) } : { boardId: (local.payload as { boardId: string }).boardId }),
+          ...(current.entityType === CANVAS_BOARD ? { syncPayload: changedBoardPayload(local.payload as BoardPayload, current.payload as BoardPayload) } : { boardId: (local.payload as { boardId: string }).boardId }),
         });
       } else if (choice === 'restore-copy') {
         throw new Error(`conflict_choice_unsupported: ${choice}`);
@@ -321,7 +322,7 @@ export async function resolveBoardConflict(plain: ConflictResolveContext, confli
       await tx.put({ ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp, payload, ...(remoteDeleted ? { deletedAt: stamp } : { deletedAt: undefined }), provenance: serverProvenance(remote.provenance) }, current.version);
       await tx.putMapping({ destination: current.destination, entityType: current.entityType, clientEntityId: current.id, serverId: current.id, serverVersion: remote.version });
     } else if (choice === 'mine' && !remoteDeleted) {
-      await rebaseOntoServer(tx, current, remote.version, stamp);
+      await rebaseOntoServer(tx, current, remote, stamp);
     } else {
       // restore-copy (and `mine` against a delete, which can only mean this): the edit lives on under a new id.
       const copyId = (ctx.newId ?? (() => crypto.randomUUID()))();

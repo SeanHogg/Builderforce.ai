@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { DockedBrainProvider } from '@/lib/brain/dockedBrain';
 import { seedCanvasComposer } from '@/lib/brain/canvasComposerSeed';
+import { useHostWorldPorts } from './hostWorld/hostWorldContext';
 import { CanvasDiagnosticsProvider } from './canvasDiagnosticsContext';
 import { CanvasSurfaceProvider } from './canvasSurfaceContext';
 import { CardActProvider } from './cardActRunner';
@@ -35,7 +36,7 @@ export function CanvasProviders({ surface, runner, boardBridge, spacePresence, d
         <CanvasBoardBridgeProvider value={boardBridge}>
           <CanvasSpacePresenceProvider value={spacePresence}>
             <CanvasDiagnosticsProvider value={diagnostics}>
-              <DockedBrainProvider reveal={openBrainDock} send={startCanvasTurn} seed={seedCanvasComposer}>
+              <DockedBrainProvider reveal={openBrainDock} send={startCanvasTurn} seed={seedCanvasComposer} handsOver={useHostWorldPorts() !== null}>
                 {children}
               </DockedBrainProvider>
             </CanvasDiagnosticsProvider>

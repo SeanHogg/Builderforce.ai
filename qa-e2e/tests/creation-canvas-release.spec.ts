@@ -325,9 +325,14 @@ test.describe('Guest Agent World', () => {
     await expect(canvas).toBeVisible();
     const original = await canvas.elementHandle();
     const flat = world.getByRole('button', { name: 'Flat', exact: true });
-    await expect(flat).toHaveAttribute('aria-pressed', 'false');
+    // One action named after the view it goes to, never a pressed state beside a name that already changed (2dc4a20c0).
+    await expect(flat).toBeVisible();
+    await expect(flat).not.toHaveAttribute('aria-pressed');
     await flat.click();
-    await expect(world.getByRole('button', { name: '3D', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const back = world.getByRole('button', { name: '3D', exact: true });
+    await expect(back).toBeVisible();
+    await expect(back).not.toHaveAttribute('aria-pressed');
+    await expect(flat).toHaveCount(0);
     await openPlace(page, 'App');
     await expect(world.getByTestId('agent-world-drawer').getByTestId('agent-world-object')).toBeVisible();
     await expect(canvas).toHaveCount(1);

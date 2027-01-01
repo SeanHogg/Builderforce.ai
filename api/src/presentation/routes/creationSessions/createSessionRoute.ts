@@ -37,7 +37,7 @@ export function mountCreateSessionRoute(router: Hono<HonoEnv>, { db, sessionQuot
     const publicCanvas = { env: c.env, waitUntil: (task: Promise<unknown>) => c.executionCtx.waitUntil(task) };
     const result = await createCreationSession({ db, quota: () => sessionQuota(c, tenantId), publicCanvas }, {
       tenantId, segmentId, userId,
-      title: cleanTitle(body.title, initialPrompt ? initialPrompt.slice(0, 80) : 'Untitled session'),
+      title: cleanTitle(body.title, initialPrompt ? initialPrompt.slice(0, 80) : undefined),
       ...(body.slidesMarkdown && { slidesMarkdown: body.slidesMarkdown }),
       requestedTitle: body.title,
       description: body.description,

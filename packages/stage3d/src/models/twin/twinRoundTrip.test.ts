@@ -2,16 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import { canvasRoomDesignFrom, type CanvasRoomDesign, type RoomFurniture } from '@builderforce/creation-canvas-contract';
 import { composeRoomPalette, ROOM_TOKENS, type RoomColorRole } from '../../room/roomSeating';
+import { openModel, readTwin, readTwinModel } from '../__fixtures__/atOnce';
 import { pngBytes, stlFile } from '../__fixtures__/modelFiles';
-import { importModel, readTwinModel } from '../importModel';
+import { importModel } from '../importModel';
 import { readGlb, writeGlb } from '../mesh/glbContainer';
 import type { GltfObject } from '../mesh/gltfDocument';
 import { gltfJson } from '../mesh/gltfTriangles';
-import { openModel } from '../openModel';
 import type { TwinDocument, TwinPiece } from './twinDocument';
 import { exportTwin } from './twinExport';
 import { defaultTwinMaterial, type TwinModel } from './twinModel';
-import { readTwin } from './twinRead';
 import { roomDesignOfTwin, twinOfRoomDesign } from './twinRoom';
 
 const palette = composeRoomPalette(Object.fromEntries(Object.keys(ROOM_TOKENS).map((role) => [role, '#808080'])) as Record<RoomColorRole, string>, 'light');

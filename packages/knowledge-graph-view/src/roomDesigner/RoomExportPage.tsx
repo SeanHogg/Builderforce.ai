@@ -34,6 +34,10 @@ function LeftOut({ file, names, labels }: { file: RoomExportFile; names: Readonl
         {lines.length
             ? <ul className="aw-rd-list">{lines.map((line) => <li key={line}>{line}</li>)}</ul>
             : <p className="aw-rd-hint">{labels.exportNothingOmitted}</p>}
+        {file.warnings.length > 0 && <>
+            <h4>{labels.importNotes}</h4>
+            <ul className="aw-rd-list">{file.warnings.map((warning) => <li key={warning}>{labels.warning[warning]}</li>)}</ul>
+        </>}
     </>;
 }
 

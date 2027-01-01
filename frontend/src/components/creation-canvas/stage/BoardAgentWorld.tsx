@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import styles from '../styles/surfaces.module.css';
-import { CanvasWorldSurface } from '../canvasLazyPanels';
+import { CanvasWorldSurface, HostedWorldSurface, WorldRoomDesignTab } from '../canvasLazyPanels';
+import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
 import { useTranslations } from 'next-intl';
 import { boardCanvasSurfaces } from '@/lib/canvasSurfaces';
-import { useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useShownBoardName } from '../useShownBoardName';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasActionGroup, type CanvasActions } from '../canvasActionsContext';
 import { creationObjectSurface } from '../creationObjectSurfaces';
@@ -12,8 +14,8 @@ import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import { CANVAS_DOCKS, openCanvasDock, useCanvasDockTitle } from '../canvasDocks';
-import { SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark } from '@builderforce/knowledge-graph-view';
-import { BoardWorldRoomProvider, useBoardWorldRoom } from '../room/boardWorldRoom';
+import { notOffered, SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark } from '@builderforce/knowledge-graph-view';
+import { BoardWorldRoomProvider, privatePlaceIds, useBoardWorldRoom } from '../room/boardWorldRoom';
 import { creationObjectName } from '../creationObjectRegistry';
 import { openAppPanel } from '../chrome/openAppPanel';
 import { useWorldEditing } from '../worldBoard/useWorldEditing';
@@ -48,7 +50,7 @@ interface Destination {
 /** Resolve doors against the currently open board and the same action handlers as its menus. */
 export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'room' | 'knowledge'; background?: boolean }) {
   const t = useTranslations('creationCanvas');
-  const { title } = useCanvasViewSlice();
+  const title = useShownBoardName();
   // The objects on show, and where each stands on the ground: a hidden one is not listed here either.
   const { nodes, standOnGround } = useWorldGround();
   // What is open in the side panel over the surface has ONE owner, the session (`useCanvasDockPanel`): a card or a dock, never both.
@@ -62,6 +64,8 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const handlers = useCanvasHandlers();
   // Undefined where the board publishes no actions: a Brain object then opens as any other card does.
   const openBrainDock = (useCanvasActionGroup('interaction') as CanvasActions['interaction'] | undefined)?.openBrainDock;
+  // Set where the host draws the World itself: the same World is then handed to it (`HostedWorldSurface`).
+  const openChat = useHostWorldPorts()?.openChat;
   const { sessionApp, showApp } = useCanvasLensScope();
   const { apps, selectApp, startNewApp } = sessionApp;
   const appWorkspaceId = sessionApp.app?.store.id ?? null;
@@ -93,7 +97,8 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const worldRoom = useBoardWorldRoom();
   const destinations = useMemo(() => {
     const destinations: Destination[] = boardCanvasSurfaces()
-      .filter(({ id }) => id !== props.reading)
+      // A host that draws the World keeps its conversations beside it, as its own place.
+      .filter(({ id }) => id !== props.reading && !(openChat && id === 'chat'))
       .map(({ id }) => (id === 'app' && apps.length > 0 ? {
         // Apps made: each stands as its own kiosk (below); this one makes another, straight from the choice of what to make.
         id: 'canvas:' + id,
@@ -116,12 +121,12 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
         title: node.data.title || t(`surface.${surface}.label` as 'surface.page.label'),
         landmark: SURFACE_LANDMARKS[surface],
         open: () => setSurface(surface, node.id, props.reading),
-      } : node.data.kind === 'chat' && openBrainDock ? {
+      } : node.data.kind === 'chat' && (openChat || openBrainDock) ? {
         // The Brain object opens the conversation itself, never a second reading of it in the panel.
         id: objectPlaceId(node.id),
         title: creationObjectName(node.data),
         landmark: CARD_LANDMARK,
-        open: openBrainDock,
+        open: () => { if (openChat) openChat(node.id); else openBrainDock?.(); },
       } : {
         // The card IS the object: it lies on the ground and opens in the object panel (`cardView`).
         id: objectPlaceId(node.id),
@@ -154,7 +159,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     }
     if (handlers.present) destinations.push({ id: 'tour', title: t('presentSequence'), landmark: TOUR_LANDMARK, open: handlers.present.run });
     return destinations;
-  }, [appWorkspaceId, connectedAccountGate, dockTitle, handlers.present, nodes, openBrainDock, apps, props.reading, selectApp, setDockPanel, setOpenCardId, setSurface, showApp, startNewApp, t, tApp]);
+  }, [appWorkspaceId, connectedAccountGate, dockTitle, handlers.present, nodes, openBrainDock, openChat, apps, props.reading, selectApp, setDockPanel, setOpenCardId, setSurface, showApp, startNewApp, t, tApp]);
   const places = useMemo(() => standOnGround(destinations), [destinations, standOnGround]);
   // THE ONE open of a place, whoever asks: a click in the world, its plate, its Open chip, or the presentation's step. Opening a
   // place closes the card or dock the panel showed unless it is that same kind of place (which replaces it).
@@ -165,21 +170,23 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     place?.open();
   };
   useWorldPresentationPanel(openPlace);
+  /** Puts away whatever the board has open: a card, a dock, or a surface in the object panel. */
+  const closePlace = () => {
+    closeCard();
+    if (dockPanel) closeDock();
+    if (!cardView && !dockView && props.objectView) props.onExit?.();
+  };
+  const privatePlaces = useMemo(() => (openChat ? privatePlaceIds(nodes) : undefined), [nodes, openChat]);
+  const shown = {
+    ...props, canRun, room: worldRoom.room, siteName: title, places, interior, toolPlaces, objectView, onPlace: openPlace, onClosePlace: closePlace, privatePlaces,
+  };
   return (
     <BoardWorldRoomProvider value={worldRoom} places={places} nodes={nodes}>
-      <div className={styles.worldHost}>
-        <CanvasWorldSurface
-          {...props}
-          canRun={canRun}
-          room={worldRoom.room}
-          siteName={title}
-          places={places}
-          editing={editing}
-          interior={interior}
-          toolPlaces={toolPlaces}
-          objectView={objectView}
-          onPlace={openPlace}
-        />
+      <div className={openChat ? undefined : styles.worldHost}>
+        {openChat
+          // A board that publishes no actions could not be set up to be worked on.
+          ? <HostedWorldSurface {...shown} editing={editing ?? notOffered('failed')} roomDesigner={props.roomDesigner ?? <WorldRoomDesignTab />} />
+          : <CanvasWorldSurface {...shown} editing={editing} />}
         <WorldPeopleFeed store={people} />
         {ghost.card}
       </div>

@@ -13,6 +13,7 @@
  * without an event).
  */
 
+import { givenBoardName } from '@builderforce/creation-canvas-contract';
 import {
   destinationKey,
   scanPendingOfRow,
@@ -104,6 +105,7 @@ export async function readBoard(store: LocalFirstStore, boardId: string): Promis
 
 export interface BoardListEntry {
   boardId: string;
+  /** Empty for a board nobody named. */
   title: string;
   folder?: string;
   updatedAt: string;
@@ -115,7 +117,7 @@ const boardEntriesOf = (headers: readonly LocalRecord<BoardPayload>[]): BoardLis
     .filter((row) => !row.deletedAt)
     .map((row) => ({
       boardId: row.id,
-      title: row.payload.title,
+      title: givenBoardName(row.payload.title) ?? '',
       folder: row.payload.serverFolder ?? row.payload.folder ?? undefined,
       updatedAt: row.updatedAt,
       destination: row.destination,
@@ -190,18 +192,18 @@ export function mappedKeysOf(store: LocalFirstStore, boardId: string, destinatio
 }
 
 /** The board's header with the server's word on it, over what this device keeps there. */
-const headerPayloadOf = (snapshot: ServerBoardSnapshot, local: BoardPayload | undefined): BoardPayload => ({
-  ...(local ?? {}),
-  title: snapshot.title,
+const headerPayloadOf = (snapshot: ServerBoardSnapshot, { title: _replaced, ...local }: BoardPayload = {}): BoardPayload => ({
+  ...local,
+  ...(snapshot.title ? { title: snapshot.title } : {}),
   ...(snapshot.folder !== undefined ? { serverFolder: snapshot.folder } : {}),
   // Mirrored, so a later save sends the server's folder back and not an older one. An unfiled answer does not
   // clear a folder the server never held.
-  ...(snapshot.folder || (snapshot.folder === null && local?.serverFolder) ? { folder: snapshot.folder } : {}),
+  ...(snapshot.folder || (snapshot.folder === null && local.serverFolder) ? { folder: snapshot.folder } : {}),
   ...(snapshot.branchParentId !== undefined ? { branchParentId: snapshot.branchParentId } : {}),
   ...(snapshot.role !== undefined ? { role: snapshot.role } : {}),
   ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}),
   // Never backwards: a stale snapshot must not make a newer reconcile look unreconciled.
-  serverRevision: Math.max(snapshot.revision, local?.serverRevision ?? 0),
+  serverRevision: Math.max(snapshot.revision, local.serverRevision ?? 0),
 });
 
 /**
@@ -321,8 +323,8 @@ export async function ingestFromServer(
 /**
  * A name the server has just accepted by request, written into this device's copy if it holds one under another
  * name. `held` is the name that copy had when the request was made. While it still has it, the new name is written,
- * whatever else of the header is unsent; another name given here since then is newer, and stays. With no copy at the
- * time (undefined), any unsent change of the one that came since may be a name, and keeps it.
+ * whatever else of the header is unsent; another name given here since then is newer, and stays. Empty: a copy nobody had
+ * named. With no copy at the time (undefined), any unsent change of the one that came since may be a name, and keeps it.
  *
  * The header's own server version is not known from the answer, so the board no longer counts as reconciled: the
  * next reconcile reads it in once and takes that version, and the next local change is sent on top of it.
@@ -335,7 +337,7 @@ export function ingestServerTitle(store: LocalFirstStore, boardId: string, title
       const unsent: string[] = [];
       await scanPendingOfRow(tx, boardId, (event) => { if (!event.deadLetter) unsent.push(event.eventId); }, destination);
       if (unsent.length) return;
-    } else if (header.payload.title !== held && header.provenance?.source === 'local') return;
+    } else if ((header.payload.title ?? '') !== held && header.provenance?.source === 'local') return;
     await settleRefusedWrites(tx, header);
     const { serverRevision: _reconciled, ...kept } = header.payload;
     await tx.put<BoardPayload>({ ...header, version: header.version + 1, baseVersion: header.version, updatedAt: new Date().toISOString(), payload: { ...kept, title }, provenance: serverProvenance() }, header.version);

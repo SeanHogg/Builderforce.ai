@@ -1,3 +1,4 @@
+import { givenBoardName } from '@builderforce/creation-canvas-contract';
 import { useCanvasGraph, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
@@ -28,7 +29,8 @@ export function CanvasObjectPanelRegion({ slot = null }: { slot?: HTMLElement | 
         nodes={nodes}
         session={sessionApp}
         persistence={persistence}
-        sessionTitle={title}
+        // Without a name of its own, the session's app goes by the app's default.
+        sessionTitle={givenBoardName(title) ?? ''}
         entryAppPending={entryApp.pending}
         onStartProject={cardsEditable ? (kind, projectTitle) => setSurface('timeline', intake.appendAtCenter(kind, { title: projectTitle }).id, 'app') : undefined}
       />

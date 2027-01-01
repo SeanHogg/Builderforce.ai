@@ -22,6 +22,7 @@
  *   - The reader is kept ONLY here, and is deleted after one release train.
  */
 
+import { givenBoardName } from '@builderforce/creation-canvas-contract';
 import { stableEntityId, type EntityDestination, type LocalFirstStore } from '@builderforce/local-first';
 import { localStore, removeLocal, writeLocal } from '@/lib/storage';
 import { reportLocalFirstFailure, type LocalFirstFailureSink } from '@/lib/localFirst/reportLocalFirstFailure';
@@ -190,7 +191,7 @@ export async function importLegacyBoards(options: LegacyImportOptions): Promise<
           boardId,
           destination: options.destination,
           header: {
-            title: snapshot.title,
+            title: givenBoardName(snapshot.title),
             ...(snapshot.folder ? { folder: snapshot.folder } : {}),
             ...(snapshot.mode ? { mode: snapshot.mode } : {}),
             ...(snapshot.initialPrompt ? { initialPrompt: snapshot.initialPrompt } : {}),

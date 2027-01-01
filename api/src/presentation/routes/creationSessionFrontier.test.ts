@@ -109,4 +109,17 @@ describe('PATCH /:id', () => {
     expect(sets[0]).toMatchObject({ title: 'Renamed' });
     expect(sets[0]).not.toHaveProperty('preview');
   });
+
+  it.each(['', '   ', 'Untitled session', 'Unbenannte Sitzung'])('regression: a title that is no name (%j) leaves the one the board has, and the rest of the change is made', async (title) => {
+    const { db, sets } = makeDb();
+    const res = await createCreationSessionRoutes(db).request(`/${SESSION}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title, description: 'Q3' }),
+    }, {}, executionCtx);
+    expect(res.status).toBe(200);
+    expect(sets).toHaveLength(1);
+    expect(sets[0]).toMatchObject({ description: 'Q3' });
+    expect(sets[0]).not.toHaveProperty('title');
+  });
 });

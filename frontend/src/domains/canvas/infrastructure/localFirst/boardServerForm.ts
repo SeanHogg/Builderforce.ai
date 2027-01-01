@@ -9,6 +9,7 @@
  * same way by the read-in and by the conflict capture.
  */
 
+import { givenBoardName } from '@builderforce/creation-canvas-contract';
 import { CANVAS_BOARD, CANVAS_OBJECT, samePayload, type BoardPayload } from './boardRecords';
 
 /** The object fields the server stores as null when a device leaves them out. */
@@ -29,14 +30,22 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => !!va
  */
 export function withServerBoardFields(local: BoardPayload, server: unknown): BoardPayload {
   if (!isPlainObject(server)) return local;
-  const taken = BOARD_SERVER_FIELDS.filter((field) => server[field] !== undefined).map((field) => [field, server[field]] as const);
-  return { ...local, ...Object.fromEntries(taken) };
+  const taken: BoardPayload = { ...local, ...Object.fromEntries(BOARD_SERVER_FIELDS.filter((field) => server[field] !== undefined).map((field) => [field, server[field]])) };
+  // A board nobody named on the server has no name here either.
+  if (server.title !== undefined && !givenBoardName(server.title)) delete taken.title;
+  return taken;
+}
+
+/** A board's fields as the server holds them: what it fills in is filled in, and a default name is no name. */
+function boardFormOf(payload: Record<string, unknown>): Record<string, unknown> {
+  const fields = Object.fromEntries(BOARD_SERVER_FIELDS.map((field) => [field, payload[field] === undefined ? BOARD_SERVER_DEFAULTS[field] : payload[field]]));
+  return { ...fields, title: givenBoardName(payload.title) };
 }
 
 /** A payload as the server holds it: the fields it fills in are filled in, the device-only fields are left out. */
 export function serverFormOf(entityType: string, payload: unknown): unknown {
   if (!isPlainObject(payload)) return payload;
-  if (entityType === CANVAS_BOARD) return Object.fromEntries(BOARD_SERVER_FIELDS.map((field) => [field, payload[field] === undefined ? BOARD_SERVER_DEFAULTS[field] : payload[field]]));
+  if (entityType === CANVAS_BOARD) return boardFormOf(payload);
   if (entityType !== CANVAS_OBJECT) return payload;
   const form: Record<string, unknown> = { ...payload, canvasData: payload.canvasData ?? {}, content: payload.content ?? {} };
   for (const field of NULLABLE_OBJECT_FIELDS) form[field] = payload[field] ?? null;

@@ -8,6 +8,7 @@ import { invalidateGatewayModelOptions } from '@seanhogg/builderforce-brain-embe
 import { CanvasBoundary } from './screens/CanvasBoundary';
 import { HostScopeProviders } from './canvas/HostScopeProviders';
 import { CanvasScreenProviders } from './canvas/CanvasScreenProviders';
+import { panelInit } from './canvas/panelInit';
 import { makeT } from './chat/chatLabels';
 import { gatewayOnlyView, rootGate } from './auth/signedOutGate';
 import { ConnectionStrip } from './auth/ConnectionStrip';
@@ -32,7 +33,7 @@ export function WorkspaceApp() {
   const [, force] = useState(0);
 
   useEffect(() => {
-    const offInit = onInit(setInit);
+    const offInit = onInit((next) => setInit(panelInit(next)));
     // A re-mint can be a different tenant (sign-out/in, workspace switch), and model
     // entitlements are per tenant — drop the cached surface so the `/` menu never
     // offers the previous tenant's models.
@@ -113,7 +114,7 @@ function WorkspaceScreen({ init, connectionFailure }: { init: InitData; connecti
 /** The editor tab: the board, with the conversation as one of its surfaces. */
 function BoardWithChat({ init }: { init: InitData }) {
   const session = init.session;
-  const board = useBoardAuth(session, init.signedIn);
+  const board = useBoardAuth(session, init.signedIn, init.tenantId);
 
   /**
    * THE CHAT IS THE FLOOR — everything below decides whether a BOARD can also be

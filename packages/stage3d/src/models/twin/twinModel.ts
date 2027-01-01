@@ -7,6 +7,8 @@
 export interface TwinTexture {
   image: number;
   wrap?: [number, number];
+  /** How it is drawn smaller, then larger than it is (glTF's own filter codes; absent: smoothly). Pixel art stays sharp by it. */
+  filter?: [number, number];
   /** How strongly a `normal` or `occlusion` picture counts; absent: 1. */
   strength?: number;
 }

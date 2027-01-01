@@ -5,6 +5,7 @@ import type { SyncConflict } from '@builderforce/local-first';
 import { listBoardConflicts, resolveBoardConflict, type ConflictChoice } from '@/domains/canvas/infrastructure/localFirst/boardConflicts';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { getStudioRuntime } from '@/lib/localFirst/studioRuntime';
+import { useStudioBoots } from '@/lib/localFirst/useStudioBoots';
 
 const NONE: SyncConflict[] = [];
 
@@ -15,6 +16,7 @@ const NONE: SyncConflict[] = [];
  */
 export function useBoardConflicts(boardId: string, enabled: boolean): { conflicts: SyncConflict[]; resolve: (conflictId: string, choice: ConflictChoice) => Promise<void> } {
   const [conflicts, setConflicts] = useState<SyncConflict[]>([]);
+  const boots = useStudioBoots();
 
   useEffect(() => {
     if (!enabled) {
@@ -39,7 +41,7 @@ export function useBoardConflicts(boardId: string, enabled: boolean): { conflict
       });
     });
     return () => { cancelled = true; window.clearTimeout(timer); unsubscribe?.(); };
-  }, [boardId, enabled]);
+  }, [boardId, enabled, boots]);
 
   const resolve = useCallback(async (conflictId: string, choice: ConflictChoice): Promise<void> => {
     const runtime = await getStudioRuntime();

@@ -3,7 +3,7 @@
  * `dynamic(..., { ssr: false })` import, since WebGL has no server-side render.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { InstancedMesh, Mesh, MeshStandardMaterial, SkinnedMesh, type Object3D } from 'three';
 import type { ImportedModel } from '../models/index';
 import type { FurniturePaint } from './furnitureShapes';
 import { holdModel, type ReadModelFile } from './modelCache';
@@ -25,24 +25,32 @@ export interface UploadedModelWords {
 /** A model that was read, or why it cannot be drawn (the engine's refusal, or whatever else went wrong). */
 type ReadModel = { model: ImportedModel } | { model: null; error: unknown };
 
-/** The model for a file, shared with every piece that shows it; null while it loads. */
+/**
+ * The model for a file, shared with every piece that shows it; null while it loads. One that found no room for its pictures answers with
+ * the refusal, and with the model once there is room.
+ */
 export function useUploadedModel(readFile: ReadModelFile, { url, format }: RoomFurnitureModelArgs['model']): ReadModel | null {
   const [loaded, setLoaded] = useState<({ of: string } & ReadModel) | null>(null);
   const of = `${format}|${url}`;
   useEffect(() => {
-    let live = true;
-    const held = holdModel(readFile, { url, format });
-    held.model.then(
-      (model) => { if (live) setLoaded({ of, model }); },
-      (error: unknown) => {
-        if (!live) return;
-        // The room says that it failed, and the Room designer why, for the picked piece; here it is for whoever looks into it.
-        console.error('[stage3d] the uploaded model could not be drawn', url, error);
-        setLoaded({ of, model: null, error });
-      },
-    );
+    /** The try that counts; null once nobody asks. */
+    let latest: Promise<ImportedModel> | null = null;
+    const follow = (tried: Promise<ImportedModel>): void => {
+      latest = tried;
+      tried.then(
+        (model) => { if (latest === tried) setLoaded({ of, model }); },
+        (error: unknown) => {
+          if (latest !== tried) return;
+          // The room says that it failed, and the Room designer why, for the picked piece; here it is for whoever looks into it.
+          console.error('[stage3d] the uploaded model could not be drawn', url, error);
+          setLoaded({ of, model: null, error });
+        },
+      );
+    };
+    const held = holdModel(readFile, { url, format }, follow);
+    follow(held.model);
     return () => {
-      live = false;
+      latest = null;
       held.release();
     };
   }, [readFile, url, format, of]);
@@ -66,6 +74,14 @@ function instanceOf(model: ImportedModel, paint: MeshStandardMaterial | null): O
   return copy;
 }
 
+/** Give back what a renderer keeps for this copy alone: where the joints of its skeletons are, and where its GPU instances stand. */
+function freeCopy(copy: Object3D): void {
+  copy.traverse((object) => {
+    if (object instanceof SkinnedMesh) object.skeleton.dispose();
+    if (object instanceof InstancedMesh) object.dispose();
+  });
+}
+
 function usePaint({ color, roughness, metalness }: FurniturePaint, wanted: boolean): MeshStandardMaterial | null {
   const paint = useMemo(() => (wanted ? new MeshStandardMaterial({ color, roughness, metalness, flatShading: true }) : null), [wanted, color, roughness, metalness]);
   useEffect(() => () => { paint?.dispose(); }, [paint]);
@@ -75,6 +91,8 @@ function usePaint({ color, roughness, metalness }: FurniturePaint, wanted: boole
 function ModelInstance({ model, paint, scale }: { model: ImportedModel; paint: FurniturePaint; scale: [number, number, number] }) {
   const own = usePaint(paint, model.paintable);
   const object = useMemo(() => instanceOf(model, own), [model, own]);
+  // A copy that is drawn again after this, as in strict mode, makes them anew.
+  useEffect(() => () => { freeCopy(object); }, [object]);
   const [width, height, depth] = model.report.size;
   return (
     <group scale={scale}>

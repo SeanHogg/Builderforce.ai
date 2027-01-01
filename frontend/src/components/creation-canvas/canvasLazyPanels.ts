@@ -43,6 +43,12 @@ export const CanvasWorldSurface = requiredSurface(() => dynamic(
   { ssr: false },
 ));
 
+// The same board's World, handed to a host that draws it itself.
+export const HostedWorldSurface = requiredSurface(() => dynamic(
+  () => import('./hostWorld/HostedWorldSurface').then((module) => module.HostedWorldSurface),
+  { ssr: false },
+));
+
 export const VoiceConfigPanel = requiredSurface(() => dynamic(
   () => import('@/components/builder/VoiceConfigPanel').then((module) => module.VoiceConfigPanel),
   { ssr: false },

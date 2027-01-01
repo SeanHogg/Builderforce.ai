@@ -9,7 +9,7 @@ import { latestRun } from '@/lib/sessionAgents/runSteps';
 import { useSessionRuns } from '@/lib/sessionAgents/sessionRuns';
 import { publishedWorkforceFor } from '@/lib/workforce/publishWorkforceRuns';
 import { runWorkforceAgentControl } from '@builderforce/agent-workforce';
-import { useCanvasBoardBridge, type CanvasBoardBridge } from '../canvasBoardBridge';
+import { serverSessionOf, useCanvasBoardBridge, type CanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 import { AcademicFace } from './academic/AcademicFace';
 import type { RoomStationModel, RoomStationView } from './types';
@@ -57,7 +57,7 @@ function useAgent(instance: RoomStationInstance): AgentReading | null {
   const snapshot = useRunSnapshot(board && agent ? agentRunKey(board.sessionId, agent.id) : null);
   const cellState = useMemo(() => agentStateFromSnapshot(snapshot), [snapshot]);
   // Its run in the session, wherever it is hosted: no run cell of this tab shows that one.
-  const { runs } = useSessionRuns(board?.persistence === 'server' ? board.sessionId : null);
+  const { runs } = useSessionRuns(serverSessionOf(board));
   const run = agent && latestRun(runs ?? [], manifestAgentRef(agent.id));
   const state: AgentRunState = cellState === 'idle' && run?.status === 'running' ? 'executing' : cellState;
   return board && agent ? { board, agent, snapshot, state } : null;
@@ -98,7 +98,7 @@ function AgentPanel({ instance }: { instance: RoomStationInstance }) {
       if (result.ok && control === 'steer') setMessage('');
       return;
     }
-    const outcome = await runAgentControl(control, { sessionId: board.persistence === 'server' ? board.sessionId : null, agentId: agent.id, message });
+    const outcome = await runAgentControl(control, { sessionId: serverSessionOf(board), agentId: agent.id, message });
     if (outcome.ok) {
       setStatus({ tone: 'done', text: t(`done.${control}` as 'done.steer') });
       if (control === 'steer') setMessage('');

@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { givenBoardName } from '@builderforce/creation-canvas-contract';
+import { useToast } from '@/components/ToastProvider';
 import { useAuth } from '@/lib/AuthContext';
 import { renameOwnerOf, renameToReplay, saveRename, titleWithRename } from '@/lib/canvas/boardRenames';
 import { creationSessionsApi } from '@/lib/builderforceApi';
@@ -17,6 +20,8 @@ export function useRenameOwner(): string | null {
 export type RenameOutcome =
   | { kind: 'device' }
   | { kind: 'server' }
+  /** What was typed is the name of a session nobody named, which is none: the board keeps the one it had. */
+  | { kind: 'kept' }
   /** The server did not take the name: the board keeps the one it had. */
   | { kind: 'refused'; error: unknown };
 
@@ -73,6 +78,7 @@ function isUnanswered(error: unknown): boolean {
  * Rejects when the name reached neither: the device's own write failed, or the request got no answer about it.
  */
 export async function renameBoard(boardId: string, patch: { title: string }): Promise<RenameOutcome> {
+  if (givenBoardName(patch.title) === undefined) return { kind: 'kept' };
   const ask = await updateLocalCreationSession(boardId, patch);
   if (!ask) return { kind: 'device' };
   try {
@@ -84,6 +90,13 @@ export async function renameBoard(boardId: string, patch: { title: string }): Pr
   return { kind: 'server' };
 }
 
+/** Says that what was typed is what a session without a name is called, so its name did not change. For an outcome of `kept`. */
+export function useNameKeptNotice(): (title: string) => void {
+  const t = useTranslations('sessions');
+  const toast = useToast();
+  return useCallback((title) => { toast.info(t('nameKept', { title })); }, [t, toast]);
+}
+
 /**
  * Renaming the boards a person can see, and finishing the renames an earlier page was cut off from:
  * every one of this person's, as soon as the boards have been read, whichever page is open. It waits for
@@ -92,8 +105,9 @@ export async function renameBoard(boardId: string, patch: { title: string }): Pr
  */
 export function useBoardRenames({ entries, loading, readDevice, setRecent }: RecentBoards) {
   const owner = useRenameOwner();
-  /** Counts the names the server refused: whoever shows a title reads it again (`shownTitle`) when it moves. */
+  /** Counts the names a board did not take: whoever shows a title reads it again (`shownTitle`) when it moves. */
   const [refusals, setRefusals] = useState(0);
+  const sayNameKept = useNameKeptNotice();
 
   const rename = useCallback((boardId: string, previous: string, title: string) => {
     void saveRename(owner, boardId, { previous, title }, renameBoard)
@@ -101,10 +115,11 @@ export function useBoardRenames({ entries, loading, readDevice, setRecent }: Rec
         if (outcome.kind === 'device') return readDevice();
         if (outcome.kind === 'server') return setRecent((sessions) => sessions.map((session) => (session.id === boardId ? { ...session, title } : session)));
         setRefusals((count) => count + 1);
-        throw outcome.error;
+        if (outcome.kind === 'refused') throw outcome.error;
+        sayNameKept(title);
       })
       .catch((error: unknown) => void reportStudioFailure('SessionList.rename', error));
-  }, [owner, readDevice, setRecent]);
+  }, [owner, readDevice, sayNameKept, setRecent]);
 
   useEffect(() => {
     if (owner === null || loading) return;

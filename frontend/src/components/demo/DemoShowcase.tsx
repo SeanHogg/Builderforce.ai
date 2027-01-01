@@ -13,12 +13,15 @@ import { useTranslations } from 'next-intl';
 import { DEMO_PERSONAS, startDemoSession, trackDemoEvent, type DemoPersona } from '@/lib/demoApi';
 import { observeResizeOnAnimationFrame } from '@/lib/observeResize';
 
-/** Compact product-area marks — presentation only; copy comes from i18n. */
+/**
+ * Compact product-area marks — presentation only; copy comes from i18n. The accent colours small text on the card and on a 12%
+ * tint of itself, so it must reach 4.5:1 on both (`globals.contrast.test.ts`); the light theme's `--cyan-bright` does not.
+ */
 const PERSONA_META: Record<DemoPersona, { icon: string; accent: string }> = {
   'ai-team': { icon: 'AI', accent: 'var(--coral-bright)' },
-  insights: { icon: 'BI', accent: 'var(--cyan-bright)' },
+  insights: { icon: 'BI', accent: 'var(--cyan-mid)' },
   pmo: { icon: 'PM', accent: 'var(--coral-bright)' },
-  talent: { icon: 'HR', accent: 'var(--cyan-bright)' },
+  talent: { icon: 'HR', accent: 'var(--cyan-mid)' },
   governance: { icon: 'GV', accent: 'var(--coral-bright)' },
 };
 

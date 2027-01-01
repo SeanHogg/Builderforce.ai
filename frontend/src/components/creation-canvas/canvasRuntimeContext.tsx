@@ -10,7 +10,7 @@ import { createGroupContext } from './canvasSliceContext';
 import { CanvasRuntimeStateProvider, useCanvasRuntimeState } from './canvasRuntimeState';
 import { CREATION_CANVAS_TOUR } from './canvasSeed';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasMenusSlice, useCanvasModelSlice, useCanvasNoticeWriters, useCanvasPanelsSlice } from './canvasBoardSlices';
-import { useCanvasPromptSlice, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from './canvasBoardSlices';
+import { useCanvasPromptSlice, useCanvasSurfaceSlice, useCanvasTurnSlice } from './canvasBoardSlices';
 import { useCanvasSessionFacts } from './chrome/canvasSessionContext';
 import { useSessionTimelineSlice } from './chrome/canvasSessionSlices';
 import { useCanvasEvermindProject } from './hooks/useCanvasEvermindProject';
@@ -19,6 +19,7 @@ import { useCanvasDockAndFullscreen } from './hooks/useCanvasDockAndFullscreen';
 import { useCanvasSessionModes } from './hooks/useCanvasSessionModes';
 import { useCanvasMemorySwitch } from './hooks/useCanvasMemorySwitch';
 import { useCanvasSession } from './hooks/useCanvasSession';
+import { useAwaitingServer } from './hooks/useAwaitingServer';
 import { useCanvasSessionSync } from './hooks/useCanvasSessionSync';
 import { useCanvasPresence } from './hooks/useCanvasPresence';
 import { useCanvasScope } from './hooks/useCanvasScope';
@@ -43,7 +44,6 @@ function useBuildCanvasRuntime() {
   const { setNotice } = useCanvasNoticeWriters();
   const { placeAppendedRef } = useCanvasFlowRefs();
   const { t } = useCanvasI18nSlice();
-  const { title } = useCanvasViewSlice();
   const { surfaceTarget, surface, exitSurface, setSurface } = useCanvasSurfaceSlice();
   const { setMoreOpen, setShareOpen } = useCanvasMenusSlice();
   const { openObjectPicker } = useCanvasPanelsSlice();
@@ -74,7 +74,6 @@ function useBuildCanvasRuntime() {
     }
   }, [openObjectPicker, setMoreOpen, setShareOpen, setSurface]);
   const { updateBrainDock, toggleFullscreen } = useCanvasDockAndFullscreen();
-  const { setAutoApplyMode, setSessionMode } = useCanvasSessionModes();
   const { memoryEnabled, memoryLoading, setMemoryMode } = useCanvasMemorySwitch({ nodes, sessionId, persistence });
   // PRD 51 D2: Balanced, thinking off, persisted per user — the SAME account preferences the web Brain chat reads.
   const account = useBrainAccountPreferences();
@@ -87,7 +86,9 @@ function useBuildCanvasRuntime() {
     runShaping: { effort: guest.effort, thinking: guest.thinking, webBrowsing: guest.webBrowsing },
     showExecutionSteps: guest.executionSteps, setShowExecutionSteps: guest.onExecutionStepsChange,
   } : account;
-  const { currentSnapshot, refreshFromServer, ensureBoardSession, serverReady, boardLoaded, serverRoleResolved } = useCanvasSession();
+  const { currentSnapshot, refreshFromServer, ensureBoardSession, serverHold, serverReady, boardLoaded, boardSettled, serverRoleResolved } = useCanvasSession();
+  const awaitingServer = useAwaitingServer(serverHold);
+  const { setAutoApplyMode, setSessionMode } = useCanvasSessionModes(awaitingServer === null);
   // HOW THIS BOARD IS PRESENTED (`lib/canvasLens.ts`) — every lens decision reads this def, never the id.
   const lensState = useCanvasLens({ boardLoaded, updateBrainDock });
   const lensDef = lensState.def;
@@ -122,12 +123,12 @@ function useBuildCanvasRuntime() {
   const roomSessionApp = useMemo(() => (sessionAppStore ? { id: String(sessionAppStore.id), manifest: sessionAppManifest } : null), [sessionAppStore, sessionAppManifest]);
   const canvasComposer = useCanvasComposer({ app: sessionApp.app, createApp: sessionApp.createApp, selectApp: sessionApp.selectApp, showApp, canEdit, prompt, setPrompt, appendTimeline, messages: canvasConversation.messages });
   // The app the lens expects, made once the loaded board is on screen — before the first turn.
-  const entryApp = useCanvasEntryApp({ boardLoaded, nodes, modality: initialStarter ?? lensDef.appModality, canEdit, appTitle: title.trim() || t('surface.app.defaultAppTitle'), createApp: sessionApp.createApp });
+  const entryApp = useCanvasEntryApp({ boardLoaded, nodes, modality: initialStarter ?? lensDef.appModality, canEdit, createApp: sessionApp.createApp });
 
   return {
-    room: { ...room },
+    room: { ...room, awaitingServer },
     presence,
-    sync: { currentSnapshot, boardLoaded, serverRoleResolved, nodesRef, framedBoardRef, edgesRef, stage, appendTimeline, updateNodeData, moveDealFromNode, updateWebsiteViewport, lockBlocked, cardsEditable, surfaceNode, assistantGate },
+    sync: { currentSnapshot, boardLoaded, boardSettled, serverRoleResolved, nodesRef, framedBoardRef, edgesRef, stage, appendTimeline, updateNodeData, moveDealFromNode, updateWebsiteViewport, lockBlocked, cardsEditable, surfaceNode, assistantGate },
     lensScope: { lensState, lensDef, scopedNodes, scopedNodeIds, effectiveSelectedIds, resolvedScopeMode, scopeLabel, showApp, openApp, sessionApp, roomSessionApp, entryApp, evermindProjectId },
     composer: {
       canvasComposer, canvasConversation, canvasModelSurface, failoverPolicy, failoverControl, pickFallbackModel, windowSources, runShapingControls, memoryEnabled, memoryLoading,
@@ -150,7 +151,7 @@ const runtime = createGroupContext<CanvasRuntime>()('useCanvasRuntime', 'CanvasR
 /** The raw provider, for a test that already holds the value. */
 export const CanvasRuntimeValueProvider = runtime.Provider;
 
-/** The room, the people in it and the relay. */
+/** The room, the people in it, the relay, and why the server cannot be asked about the session, when it cannot (`awaitingServer`). */
 export const useCanvasRoom = () => runtime.useGroup('room');
 /** Who is live on the board: `liveMembers` and `presenceSelfId` only. */
 export const useCanvasPresenceGroup = () => runtime.useGroup('presence');

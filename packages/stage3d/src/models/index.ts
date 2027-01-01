@@ -4,10 +4,10 @@
  * triangles for a flat preview needs none of this: `@builderforce/stage3d/models/mesh`.
  */
 
-export { importModel, readTwinModel, readTwinModelInSlices, withinOnePiece, type ImportedModel, type ModelReport } from './importModel';
+export { importModel, readTwinModelInSlices, withinOnePiece, type ImportedModel, type ModelReport } from './importModel';
 export type { ModelFile, ModelUnit } from './openModel';
 export {
-  MODEL_LIMITS, MODEL_REFUSALS, MODEL_WARNINGS, ModelRefused,
+  MODEL_LIMITS, MODEL_REFUSALS, MODEL_WARNINGS, ModelRefused, largestNames,
   type ModelLimits, type ModelRefusal, type ModelRefusalDetail, type ModelWarning,
 } from './modelLimits';
 export { exportTwin, type ExportedTwin } from './twin/twinExport';

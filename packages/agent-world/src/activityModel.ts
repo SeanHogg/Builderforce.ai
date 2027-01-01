@@ -78,6 +78,8 @@ export interface WorldAgent {
    * names a state clears it, as does a call naming neither (mockup M:1324-1329); its written files stay in `files`.
    */
   focus?: string;
+  /** The board objects its last call names, until its board places that call (`placeCalls.ts`). They go whenever `focus` is set anew. */
+  objects?: readonly string[];
   /** What it said last (clipped). */
   said?: string;
   /** When it said it (the event's `ts`), so a speech bubble can age out. */
@@ -113,6 +115,8 @@ export interface WorldAsk {
   options: string[];
   /** The tool call an approval is about. */
   tool?: string;
+  /** The board objects that call names (`placeCalls.ts`). */
+  objects?: readonly string[];
   ts: number;
 }
 

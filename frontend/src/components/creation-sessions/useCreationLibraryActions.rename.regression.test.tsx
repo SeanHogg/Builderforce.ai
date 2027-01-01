@@ -14,6 +14,7 @@ vi.mock('@/lib/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { update: world.rest }, creationSessionFoldersApi: {} }));
 vi.mock('@/lib/pendingWork', () => ({ updateLocalCreationSession: world.update, recordServerTitle: vi.fn(async () => undefined), invalidateRecentCanvases: vi.fn() }));
 
+import { useToast } from '@/components/ToastProvider';
 import { ApiRequestError } from '@/lib/apiClient';
 import { ApiTransportError } from '@/lib/errors/transportFailure';
 import { useCreationLibraryActions } from './useCreationLibraryActions';
@@ -32,6 +33,14 @@ it('regression: renames a board the device holds on the device', async () => {
   expect(world.update).toHaveBeenCalledWith('held', { title: 'Named' });
   expect(world.rest).not.toHaveBeenCalled();
   expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it('regression: a default name typed in the library leaves the board its name, and says so', async () => {
+  const { info } = renderHook(useToast).result.current;
+  vi.mocked(info).mockClear();
+  await actions().rename('held', 'Untitled session');
+  expect(world.update).not.toHaveBeenCalled();
+  expect(vi.mocked(info).mock.calls).toEqual([['sessions.nameKept Untitled session']]);
 });
 
 it.each([

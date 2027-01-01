@@ -12,7 +12,7 @@ import { loadRoomBindingLists } from './roomBindingLists';
 
 it('regression: after a switch of workspace its own people are offered, never the ones of the workspace before', async () => {
   team.mockImplementation(async () => [{ kind: 'human', id: `u${tenant.id}`, name: `Person ${tenant.id}`, role: null, seat: null }]);
-  const people = async () => (await loadRoomBindingLists({ sessionId: null, manifestAgents: [] })).choices.person?.map(({ id }) => id);
+  const people = async () => (await loadRoomBindingLists({ sessionId: null, manifestAgents: [], sessionName: String })).choices.person?.map(({ id }) => id);
   expect(await people()).toEqual(['u1']);
   tenant.id = 2;
   expect(await people()).toEqual(['u2']);

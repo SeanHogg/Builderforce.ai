@@ -8,6 +8,7 @@ import type { AgentWorldCopy } from './agentWorldCopyTypes';
 import type { RecordedReplay } from './recordedReplay';
 import type { WorldEditing, WorldObjectPlacement } from './worldEditing';
 import type { InteriorSource } from './interior/interiorSource';
+import type { WorldNotice } from './worldNotices';
 
 export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
 export type AgentWorldTab = (typeof AGENT_WORLD_TABS)[number];
@@ -238,6 +239,12 @@ export interface AgentWorldSurfaceProps {
      * Pinpoint, More) into that element. `tools: null` while the host's mount is not attached ⇒ no tools yet.
      */
     header?: WorldHeaderHost;
+    /** What the World has to tell, over its stage (`worldHostContract.tsx`). */
+    notices?: readonly WorldNotice[];
+    /** The session's own controls, before the header's tools: undo, redo, sharing, the session menu. */
+    controls?: ReactNode;
+    /** Why something is not offered, where a person looks for it: in the More menu, and in the timeline's list of times. */
+    absent?: { more?: ReactNode; timeline?: ReactNode };
     /** Full views' content. */
     board?: ReactNode;
     connectHosts?: readonly ConnectHost[];
@@ -272,6 +279,8 @@ export interface WorldRoom {
     onPick?: (id: string | null) => void;
     /** Reads an uploaded model's file with the host's credentials. Keep it between renders. Absent ⇒ a model is its box. */
     readModel?: ReadModelFile;
+    /** Why a model's file cannot be shown, in the Room design tab's words (`refusalText`); null for an error it has no words for. Keep it between renders. */
+    modelProblem?: (error: unknown) => string | null;
     /** The level on show and the piece a person is inside of (`useRoomView`), shared with the Room design tab. Absent ⇒ the whole building. */
     view?: RoomView;
 }

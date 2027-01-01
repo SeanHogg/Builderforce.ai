@@ -2,6 +2,7 @@ import { request } from '@/lib/builderforceApi';
 import { apiRequestStream } from '@/lib/apiClient';
 import { AUTH_API_URL, getStoredTenant } from '@/lib/auth';
 import { fetchWithTransportReport } from '@/lib/errors/transportFailure';
+import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { BRAIN_UPLOAD_PATH } from '@seanhogg/builderforce-brain-embedded';
 import { modelFileBytes } from '@builderforce/stage3d/models/mesh';
 
@@ -38,7 +39,9 @@ export async function uploadCanvasFile(file: File, scope?: { tenantId: string })
     form.append('visibility', 'private');
     const uploaded = await request<{ key: string }>(BRAIN_UPLOAD_PATH, { method: 'POST', body: form });
     return { url: privateUploadUrl(uploaded.key), storageKey: uploaded.key };
-  } catch {
+  } catch (error) {
+    // The caller says that it failed; why goes to the Quality feed.
+    reportLocalFirstFailure('canvasMediaStore.upload', error);
     return null;
   }
 }

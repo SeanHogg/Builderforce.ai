@@ -1,6 +1,7 @@
 import type { ProtocolBody } from "@builderforce/agent-world";
 import { clipText } from "@builderforce/spend-contract";
 import type { RunHostMessage } from "../brain/brainRunHostProtocol";
+import { callObjects } from "../shared/callObjects";
 import { runAgentId } from "./agentRunKey";
 
 /**
@@ -52,7 +53,7 @@ function thinkingBodies(agentId: string, { snapshot: { running }, text }: SyncMe
 /** A call began to wait for the person's confirm, or stopped waiting. */
 function confirmBodies(agentId: string, pending: SyncMessage["snapshot"]["pendingConfirm"] | undefined, wasAsked: boolean): ProtocolBody[] {
   if (pending && !wasAsked) {
-    return [{ type: "agent.waiting", agentId, askId: confirmIdOf(agentId), kind: "approval", question: clipText(pending.name), options: [], tool: pending.name }];
+    return [{ type: "agent.waiting", agentId, askId: confirmIdOf(agentId), kind: "approval", question: clipText(pending.name), options: [], tool: pending.name, ...callObjects(pending.args) }];
   }
   return !pending && wasAsked ? [{ type: "agent.answered", askId: confirmIdOf(agentId) }] : [];
 }
@@ -87,7 +88,7 @@ function mapTool(message: MessageOf<"run.tool">, previous: RunTrack | undefined,
   // A tool frame for a run not seen (mounted mid-run, or the chat's next run after a settle) is that run's first activity.
   if (!previous) bodies.push({ type: "agent.status", agentId, state: "executing", newRun: true });
   else if (previous.phase !== "executing") bodies.push({ type: "agent.status", agentId, state: "executing" });
-  bodies.push({ type: "agent.tool", agentId, tool: message.name, phase: "end", ok: message.ok, mutating: message.mutating, ...(message.label ? { label: message.label } : {}), ...(message.path ? { path: message.path } : {}) });
+  bodies.push({ type: "agent.tool", agentId, tool: message.name, phase: "end", ok: message.ok, mutating: message.mutating, ...(message.label ? { label: message.label } : {}), ...(message.path ? { path: message.path } : {}), ...(message.objects ? { objects: message.objects } : {}) });
   if (message.mutating && message.ok && message.path?.trim()) bodies.push({ type: "file.changed", agentId, path: message.path, tool: message.name, change: "edit" });
   return { bodies, track: { phase: "executing", running: previous?.running ?? true, asked: previous?.asked ?? false } };
 }

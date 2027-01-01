@@ -5,15 +5,16 @@
 
 import { meshFormatFromFileName, type MeshFormat } from '@builderforce/creation-canvas-contract';
 import { readGlb } from './mesh/glbContainer';
-import type { GltfSource } from './mesh/gltfDocument';
-import { gltfJson } from './mesh/gltfTriangles';
+import type { GltfObject, GltfSource } from './mesh/gltfDocument';
+import { gltfJsonSteps } from './mesh/gltfStructure';
 import { sniffMeshFormat, TRIANGLE_READERS } from './mesh/index';
 import { MESH_FRAMES, stepUnitMetres } from './mesh/meshFrame';
-import { finish, type Steps } from './mesh/steps';
+import type { Steps } from './mesh/steps';
 import { isBinaryStl } from './mesh/triangles';
-import { ModelRefused, withinModelLimit, type ModelWarning } from './modelLimits';
-import { checkGltf, checkObj, checkStl, type GltfFacts } from './modelPreflight';
+import { isOverLimit, ModelRefused, withinModelLimit, type ModelWarning } from './modelLimits';
+import { checkGltf, checkObj, checkStl, type CheckedGltf, type GltfFacts, type JudgedAs } from './modelPreflight';
 import { shapeWriter, type ShapeWriter } from './shapeWriter';
+import { lighterOffice } from './twin/lighterOffice';
 import { defaultTwinMaterial, type TwinModelParts } from './twin/twinModel';
 
 export interface ModelFile {
@@ -21,6 +22,11 @@ export interface ModelFile {
   /** Said by whoever stored it; absent: the name, then the bytes decide. */
   format?: MeshFormat | null;
   fileName?: string;
+}
+
+export interface OpenAs extends JudgedAs {
+  /** An office that is too much is opened without the models that make it so, rather than not at all. */
+  leaveOut?: boolean;
 }
 
 /** What the size rests on: the format or the file says it, a usual unit was assumed, or nobody knows. */
@@ -32,6 +38,8 @@ export interface OpenedModel {
   /** Metres its largest side is brought to, for a file whose unit nobody knows. Null: its real size is kept. */
   fit: number | null;
   facts: GltfFacts;
+  /** The names of models an office was opened without, because they are too much for it. */
+  left: string[];
   /** A glTF keeps its document (materials, names, structure); every other format is one shape. */
   content: { kind: 'gltf'; source: GltfSource; roots: readonly number[] } | { kind: 'mesh'; parts: TwinModelParts };
 }
@@ -61,14 +69,37 @@ function meshParts(shape: ShapeWriter): TwinModelParts {
   };
 }
 
-function* openGltf(data: ArrayBuffer, format: 'glb' | 'gltf'): Steps<OpenedModel> {
+/** The office without the models that are too much for it, or null when that does not help. `refused`: why the whole of it may not be opened. */
+function* openLighter(document: GltfObject, bin: Uint8Array | null, as: OpenAs, refused: ModelRefused): Steps<(CheckedGltf & { left: string[] }) | null> {
+  try {
+    const lighter = yield* lighterOffice(document, bin);
+    if (!lighter) return null;
+    const { source, roots, facts } = yield* checkGltf(lighter.document, bin, as);
+    // What may not even be opened whole may not stand as one piece.
+    return { source, roots, facts: { ...facts, overAsPiece: refused }, left: lighter.left };
+  } catch (error) {
+    // The first refusal is the one about the file as the person has it.
+    if (error instanceof ModelRefused) return null;
+    throw error;
+  }
+}
+
+function* openGltf(data: ArrayBuffer, format: 'glb' | 'gltf', as: OpenAs): Steps<OpenedModel> {
   const parts = format === 'glb' ? readGlb(data) : { json: textOf(data), bin: null };
   yield;
-  const document = parts && gltfJson(parts.json);
+  // One that is refused here is refused for good: leaving models out of it would be reading it.
+  const document = parts && (yield* gltfJsonSteps(parts.json));
   if (!document) throw new ModelRefused('malformed');
   yield;
-  const { source, roots, facts } = yield* checkGltf(document, parts.bin);
-  return { format, unit: 'declared', fit: null, facts, content: { kind: 'gltf', source, roots } };
+  const opened = ({ source, roots, facts }: CheckedGltf, left: string[] = []): OpenedModel => (
+    { format, unit: 'declared', fit: null, facts, left, content: { kind: 'gltf', source, roots } });
+  try {
+    return opened(yield* checkGltf(document, parts.bin, as));
+  } catch (error) {
+    const lighter = as.leaveOut && !as.asPiece && isOverLimit(error) ? yield* openLighter(document, parts.bin, as, error) : null;
+    if (!lighter) throw error;
+    return opened(lighter, lighter.left);
+  }
 }
 
 function* openMesh(data: ArrayBuffer, format: MeshOnly): Steps<OpenedModel> {
@@ -86,20 +117,18 @@ function* openMesh(data: ArrayBuffer, format: MeshOnly): Steps<OpenedModel> {
   const warnings: ModelWarning[] = [...(frame.axisIsSpecified ? [] : ['axis-assumed' as const]), ...(unit === 'declared' ? [] : ['no-units' as const])];
   return {
     format, unit, fit: unit === 'none' ? UNKNOWN_SIZE : null,
-    facts: { triangles: shape.count(), nodes: 1, partsAsOne: 1, textures: 0, warnings },
+    facts: { triangles: shape.count(), nodes: 1, partsAsOne: 1, overAsPiece: null, textures: 0, pixels: 0, warnings },
+    left: [],
     content: { kind: 'mesh', parts: meshParts(shape) },
   };
 }
 
-/** Open a model file at once. Throws `ModelRefused` with the reason it may not be used. */
-export const openModel = (file: ModelFile): OpenedModel => finish(openModelSteps(file));
-
-/** The same in steps, for a page that stays alive meanwhile. A glTF is only judged: its triangles are read by three. */
-export function* openModelSteps({ data, format, fileName }: ModelFile): Steps<OpenedModel> {
+/** Open a model file in steps. Throws `ModelRefused` with the reason it may not be used. A glTF is only judged: its triangles are read by three. */
+export function* openModelSteps({ data, format, fileName }: ModelFile, as: OpenAs = {}): Steps<OpenedModel> {
   withinModelLimit('bytes', data.byteLength);
   const sniffed = sniffMeshFormat(data);
   // A GLB says so in its first bytes, whatever its name claims.
   const known = sniffed === 'glb' ? sniffed : format ?? (fileName ? meshFormatFromFileName(fileName) : null) ?? sniffed;
   if (!known) throw new ModelRefused('unsupported-format');
-  return known === 'glb' || known === 'gltf' ? yield* openGltf(data, known) : yield* openMesh(data, known);
+  return known === 'glb' || known === 'gltf' ? yield* openGltf(data, known, as) : yield* openMesh(data, known);
 }

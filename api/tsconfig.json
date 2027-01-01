@@ -90,6 +90,7 @@
       "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"],
       "@builderforce/creation-canvas-contract/objectKinds": ["../packages/creation-canvas-contract/src/objectKinds.ts"],
       "@builderforce/creation-canvas-contract/creativeCapabilities": ["../packages/creation-canvas-contract/src/creativeCapabilities.ts"],
+      "@builderforce/creation-canvas-contract/testing": ["../packages/creation-canvas-contract/src/testing.ts"],
       "@builderforce/resume-ai": ["../packages/resume-ai/src/index.ts"],
       "@builderforce/resume-ai/analysis": ["../packages/resume-ai/src/analysis.ts"],
       "@builderforce/json-schema": ["../packages/json-schema/src/index.ts"],

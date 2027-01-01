@@ -1,5 +1,5 @@
 /** The header's tools, to the mockup (589-591): Views, search with Pinpoint, More. The shell's own header draws them at its end; a host with its own page header gets them portalled into it. */
-import { useImperativeHandle, useRef, useState, type RefObject } from 'react';
+import { useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Icon } from '@builderforce/design-system/react';
 import type { AgentWorldCopy, WorldStage } from './agentWorldTypes';
 import { CITY_VIEW, type GraphChrome, type SceneChrome } from './worldGraph';
@@ -39,6 +39,10 @@ export interface WorldHeaderToolsProps {
     onOpenViews: () => boolean;
     compact?: boolean;
     searchRef: RefObject<{ focus(): void } | null>;
+    /** The session's own controls, before the tools. Absent ⇒ the host's page header has them. */
+    controls?: ReactNode;
+    /** What is not offered and why, at the end of the More menu. */
+    absent?: ReactNode;
 }
 
 /** The methodology stages the header strip and More list: the host's, else the default five with their descriptions. */
@@ -46,7 +50,7 @@ export function stageStrip(copy: AgentWorldCopy, stages: readonly WorldStage[] |
     return stages?.length ? stages : DEFAULT_STAGES.map(s => ({ id: s.id, title: copy[s.labelKey], desc: copy[s.descKey] }));
 }
 
-export function WorldHeaderTools({ copy, graph, scene, labels, stages, onStage, places, query, onQuery, onPickPlace, setViews, setDiagrams, menu, onPinpoint, onOpenViews, searchRef, compact }: WorldHeaderToolsProps) {
+export function WorldHeaderTools({ copy, graph, scene, labels, stages, onStage, places, query, onQuery, onPickPlace, setViews, setDiagrams, menu, onPinpoint, onOpenViews, searchRef, compact, controls, absent }: WorldHeaderToolsProps) {
     const [open, setOpen] = useState(false);
     const [moreDiagrams, setMoreDiagrams] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
@@ -62,6 +66,7 @@ export function WorldHeaderTools({ copy, graph, scene, labels, stages, onStage, 
     usePublishProjectSites(graph, copy.sitesHeading);
     return (
         <>
+            {controls ? <div className="aw-header__controls" role="group" aria-label={copy.sessionControls} data-testid="agent-world-controls">{controls}</div> : null}
             <WorldViewsMenu copy={copy} graph={graph} scene={scene} labels={labels} setViews={setViews} setDiagrams={setDiagrams} menu={menu} />
             {compact && <button type="button" ref={trigger} className="aw-btn aw-iconbtn" title={copy.search}
                 aria-label={copy.search} aria-expanded={open} onClick={() => open ? setOpen(false) : expand()}>
@@ -110,6 +115,7 @@ export function WorldHeaderTools({ copy, graph, scene, labels, stages, onStage, 
                     </div> : null}
                     <h6>{copy.stagesHeading}</h6>
                     {strip.map(row => <MenuItem key={row.id} onClick={() => { close(); onStage(row.id); }}>{row.title}</MenuItem>)}
+                    {absent}
                 </>}
             </PopMenu>
         </>

@@ -7,8 +7,10 @@ import type { LocalAgentRuns } from "../agents/localAgentWebviewRun";
 
 /** Inbound messages unique to the workspace surface (the shared cases live in the bridge). */
 export interface BrainInbound extends WebviewInbound {
-  /** For `agentWorld.openRecord`: the session whose canvas to open. Absent ⇒ the record the World shows. */
+  /** For `agentWorld.openRecord`: the session whose canvas to open. Absent ⇒ the record the World shows. For `agentWorld.ask`: the session asked in. */
   canvasOf?: string;
+  /** For `agentWorld.ask`: send `text` as the chat's message, not only leave it in the composer. */
+  send?: boolean;
   /** With `canvasOf`: the object to select on that canvas. */
   focusId?: string;
   name?: string;
@@ -47,6 +49,10 @@ export interface BrainInbound extends WebviewInbound {
    *  per-session tab can name itself and bind to the chat it was opened for. */
   chatId?: number;
   title?: string;
+  /** For `session.draft`: what became of the panel's local draft (`bridgeProtocol.ts`). */
+  step?: "held" | "bound" | "saved" | "left" | "new";
+  /** With the steps `saved` and `left`: the saved session to show. */
+  savedId?: string;
   /** For `composer.input`: the id the webview minted for the command's reply row (with `chatId`). */
   jobId?: string;
   /** For `open.web`: a path on the web app to open in the browser (the host owns the

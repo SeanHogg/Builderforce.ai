@@ -49,6 +49,8 @@ export interface TimelineSourceProps {
     historyMessage?: string | undefined;
     branch?: string | undefined;
     recorded?: RecordedReplay | undefined;
+    /** Why there is none, in its place. */
+    recordedAbsent?: ReactNode;
     /** The name of the recorded time being replayed. */
     periodText: string | undefined;
     /** The first commit picked while comparing; the second pick completes the range. */
@@ -59,7 +61,7 @@ export interface TimelineSourceProps {
     budget?: ReactNode;
 }
 
-export function TimelineSource({ copy, playback, value, onChange, commits, historyMessage, branch, recorded, periodText, anchor, onAnchor, selected, budget }: TimelineSourceProps) {
+export function TimelineSource({ copy, playback, value, onChange, commits, historyMessage, branch, recorded, recordedAbsent, periodText, anchor, onAnchor, selected, budget }: TimelineSourceProps) {
     const { period, scrubAt } = playback;
     const [open, setOpen] = useState(false);
     /** "Pick a day" is chosen and its date is still to be given. */
@@ -114,7 +116,7 @@ export function TimelineSource({ copy, playback, value, onChange, commits, histo
                 </div>
                 {budget}
                 {recorded ? <ReplayPeriodPicker copy={copy} value={asksDate ? 'day' : period?.id ?? null} date={period?.id === 'day' ? dateValue(period.range.from) : ''} today={dateValue(Date.now())}
-                    onPick={pickPeriod} onDate={date => pickPeriod('day', date)} /> : null}
+                    onPick={pickPeriod} onDate={date => pickPeriod('day', date)} /> : recordedAbsent}
                 <div ref={list} role="listbox" aria-label={copy.replaySource} onKeyDown={onListKey}>
                     <button type="button" role="option" aria-selected={liveSource} className="aw-srcpop__row" data-testid="agent-world-replay-live" onClick={live}>{copy.live}</button>
                     {historyMessage ? <p role="status" className="aw-empty">{historyMessage}</p> : commits?.map(c =>

@@ -24,11 +24,20 @@ const agentToolsTsResolve = {
   },
 };
 
+/** The web's texts for a screen mounted whole (`CanvasScreenProviders`): the real English catalog, where the bundle carries all five, trimmed. */
+const canvasMessages = {
+  name: 'bf-canvas-messages',
+  resolveId: (id: string) => (id === 'virtual:bf-canvas-messages' ? `\0${id}` : null),
+  load: (id: string) => (id === '\0virtual:bf-canvas-messages'
+    ? `export default { en: ${fs.readFileSync(path.join(repoRoot, 'frontend/src/i18n/messages/en.json'), 'utf8')} };`
+    : null),
+};
+
 export default defineConfig({
   // The memory pin: `@seanhogg/builderforce-memory` and `-memory-engine` (subpaths included)
   // resolve from THIS package's install whoever imports them — the same copies `esbuild.mjs`
   // and the webview's vite config bundle (`scripts/sourcePackages.mjs`).
-  plugins: [agentToolsTsResolve, pinnedInstallVitePlugin(here)],
+  plugins: [agentToolsTsResolve, canvasMessages, pinnedInstallVitePlugin(here)],
   resolve: {
     // The same set `esbuild.mjs` bundles with, from the same registry. Subpath
     // exports are included and anchored: `@builderforce/agent-tools/node-path` is
@@ -36,6 +45,8 @@ export default defineConfig({
     // resolver), and losing it takes out the whole harness suite the moment
     // `localCapabilities.ts` imports it.
     alias: [
+      // The web's translation hooks as the webview bundles them (`webview/vite.config.ts`): this package does not install next-intl.
+      { find: /^next-intl$/, replacement: path.join(here, 'webview/src/shims/next-intl.ts') },
       ...sourcePackageAliases(repoRoot, { installDir: here }),
       // The frontend's own path alias, exactly as `webview/vite.config.ts` bundles it: the canvas
       // webview compiles frontend modules (`@/lib/runTarget/...`) unchanged, so its tests resolve them too.

@@ -4,12 +4,14 @@
  */
 
 export { RoomDesignerRail, roomDesignFromUpload, roomFileName, type RoomDesignerRailProps } from './RoomDesignerRail';
+export { RoomDesignTab, type RoomDesignTabProps, type WorldRoomPorts } from './RoomDesignTab';
 export { RoomPieceInspector } from './RoomPieceInspector';
 export { useFurnitureDesigner, type FurnitureDesigner } from './useFurnitureDesigner';
 export { ROOM_DESIGNER_LABELS_EN, roomDesignerLabelsFrom } from './roomDesignerLabels';
 export { ROOM_STRUCTURE_LABELS_EN } from './roomStructureLabels';
-export { roomPieceNames } from './roomWords';
+export { refusalText, roomPieceNames, UploadNeedsAccount } from './roomWords';
 export { useRoomView, type RoomLevelChoice, type RoomView } from './roomView';
 export type {
-    RoomBindingChoice, RoomBindingLists, RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRoom, RoomDesignerRooms, RoomPieceSelection, RoomPrevious, RoomSurroundings, RoomUnavailable,
+    RoomBindingChoice, RoomBindingLists, RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRoom, RoomDesignerRooms, RoomOpened, RoomPieceSelection,
+    RoomSurroundings, RoomUnavailable,
 } from './roomDesignerTypes';

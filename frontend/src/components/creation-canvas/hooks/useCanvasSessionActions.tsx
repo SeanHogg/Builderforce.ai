@@ -11,6 +11,7 @@ import { canvasNavigate, canvasSurface } from '@/lib/canvasHost';
 import { CreationNode, type CreationFlowNode } from '../CreationNode';
 import type { CardHandlers } from '../creationNodeProps';
 import { useAgentCanvasToolHost } from '@/lib/canvas/agentCanvasTools';
+import { useAwaitingServerText } from './useAwaitingServer';
 import { builtinAgentSurfaceHref, type BuiltinAgentSurfaceIntent } from '@/lib/team/builtinAgentSurface';
 import { useCanvasObjectPlacement } from './useCanvasObjectPlacement';
 import { useCanvasConnectedSources } from './useCanvasConnectedSources';
@@ -56,7 +57,7 @@ import { useCanvasResumeShares } from './useCanvasResumeShares';
 import { useCanvasEntryObject } from './useCanvasEntryObject';
 import { useCanvasStandup } from './useCanvasStandup';
 import { useCanvasBoardDrop } from './useCanvasBoardDrop';
-import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
+import { useCanvasLensScope, useCanvasRoom, useCanvasSync } from '../canvasRuntimeContext';
 
 /**
  * Everything the board can do, grouped by concern — what `CanvasActionsProvider` publishes (`useCanvasActionGroup`). It is handed nothing: the board, the session, the host's entry and what the canvas derives (the runtime slices) are all read from their providers. Each group
@@ -66,6 +67,8 @@ import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 export function useCanvasSessionActions() {
   const { boardLoaded, cardsEditable, stage, updateNodeData, moveDealFromNode } = useCanvasSync();
   const { lensDef } = useCanvasLensScope();
+  const { awaitingServer } = useCanvasRoom();
+  const awaitingText = useAwaitingServerText(awaitingServer);
   // The board, the session and the state both own are read, not carried (`canvasBoardSlices`, `canvasSessionContext`).
   const { nodes } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
@@ -90,17 +93,17 @@ export function useCanvasSessionActions() {
   const presentation = useCanvasPresentation({ copyObjects, deleteObjects, duplicateObjects, pasteSelection, redo, selectionIds, undo });
   const datasetViews = useCanvasDatasetViews();
   const interaction = useCanvasInteraction();
-  const { openBrainDock } = interaction;
+  const { openBrainDock, revealBrainDock } = interaction;
   const placement = useCanvasObjectPlacement();
   const { addAtCenter, placeChoiceAt, appendAtCenter } = placement;
   useCanvasEntryObject({ entry: lensDef.entryObject, boardLoaded, openObject: (surfaceId, id) => setSurface(surfaceId, id), createObject: (kind) => appendAtCenter(kind, { title: t('surface.media.defaultVideoTitle'), status: 'Draft' }).id });
   const connectedSources = useCanvasConnectedSources();
   const { seatTeammate } = useCanvasTeammates({ addAtCenter });
-  const fileIntake = useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy: datasetImport.attachmentBytesStrategy, mediaSink, openBrainDock, seatTeammate });
+  const fileIntake = useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy: datasetImport.attachmentBytesStrategy, mediaSink, openBrainDock: revealBrainDock, seatTeammate });
   useInterruptedImports({ boardLoaded, importCard: fileIntake.importCard });
-  const templates = useCanvasTemplates();
-  const branching = useCanvasBranching();
-  const projectActions = useCanvasProjectActions();
+  const templates = useCanvasTemplates(awaitingText);
+  const branching = useCanvasBranching(awaitingText);
+  const projectActions = useCanvasProjectActions(awaitingText);
   const mockupActions = useCanvasMockupActions();
   const evermindActions = useCanvasEvermindActions();
   const standup = useCanvasStandup();
@@ -109,7 +112,7 @@ export function useCanvasSessionActions() {
 
   const { canvasActions } = useCanvasBrainVocabulary({ buildSocialFeedNode: connectedSources.buildSocialFeedNode, convertObjectToDiagram, socialAccountGate: connectedSources.socialAccountGate });
   // Agent World phase E: a granted workforce agent's canvas tools run these same actions on this board, staged for review.
-  useAgentCanvasToolHost({ sessionId: persistence === 'server' ? sessionId : null, canvasActions, stage, proposedChanges, setProposedChanges, setAcceptedProposalIds, setAutoApplyPending });
+  useAgentCanvasToolHost({ sessionId: persistence === 'server' ? sessionId : null, awaitingServer, canvasActions, stage, proposedChanges, setProposedChanges, setAcceptedProposalIds, setAutoApplyPending });
   const agentTesting = useCanvasAgentTesting();
   const { evaluateCanvas } = useCanvasBrainTurn({ canvasActions });
   const proposalReview = useCanvasProposalReview({ evaluateCanvas });
@@ -134,13 +137,13 @@ export function useCanvasSessionActions() {
       runCardActOnObject: cardActs.runCardActOnObject, exportArtifact, setPresentMode, setNotice, t,
     },
   });
-  const history = useCanvasHistory();
+  const history = useCanvasHistory(awaitingText);
 
   const cleanLayout = useCanvasArrange();
   const renderedBoard = useCanvasRenderedBoard();
   const turnQueue = useCanvasTurnQueue({ evaluateCanvas, exportArtifact });
   const { startCanvasTurnRef, exportFromNode } = turnQueue;
-  const resume = useCanvasResumeShares({ startCanvasTurnRef });
+  const resume = useCanvasResumeShares({ startCanvasTurnRef, awaitingText });
   /**
    * `runWorkflow` closes over the objects and the selection, so it is a new function on every edit and every selection. It is read
    * through a ref so that `renderThreeDCard` keeps its identity and the cards on screen are not redrawn for it.
@@ -182,7 +185,7 @@ export function useCanvasSessionActions() {
     <CreationNode id={node.id} data={node.data} selected={false} {...cardHandlers} {...own} />
   ), [cardHandlers]);
   const diagnostics = useCanvasDiagnostics({ canvasActions });
-  const brain = useCanvasBrainSurface({ cardActBoard: cardActs.cardActBoard, deleteObjects, openBrainDock, startCanvasTurnRef });
+  const brain = useCanvasBrainSurface({ cardActBoard: cardActs.cardActBoard, deleteObjects, openBrainDock, revealBrainDock, startCanvasTurnRef });
 
   return {
     publishSite,

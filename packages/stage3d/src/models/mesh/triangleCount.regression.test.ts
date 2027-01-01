@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { countAsciiStl, countObj } from './triangles';
+import { countAsciiStl, countObj } from '../__fixtures__/atOnce';
 
 afterEach(() => { vi.restoreAllMocks(); });
 

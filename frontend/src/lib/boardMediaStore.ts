@@ -3,6 +3,8 @@ import { getStudioRuntime } from '@/lib/localFirst/studioRuntime';
 import { attachBoardMedia } from '@/domains/canvas/infrastructure/localFirst/boardMedia';
 import { boardMediaBytes, registerMediaBlob } from '@/domains/canvas/infrastructure/localFirst/boardMediaUrls';
 import { onScreenBoardId } from '@/domains/canvas/infrastructure/localFirst/boardSession';
+import { draftTouched } from '@/domains/canvas/infrastructure/localFirst/hostDrafts';
+import { awaitBoardCreated, studioDestination } from '@/lib/pendingWork';
 
 /**
  * A board's media ON THIS DEVICE: written ({@link storeCanvasMedia}) and read back ({@link readCanvasMediaBytes}).
@@ -60,7 +62,10 @@ export async function storeCanvasMedia(file: File, captureKind: CanvasVideoCaptu
   const runtime = await getStudioRuntime();
   if (!runtime) throw new Error(STUDIO_STORAGE_UNAVAILABLE);
   const kind = sourceKind(file);
-  const attached = await attachBoardMedia(runtime.ctx, runtime.blobs, { boardId: target, file, name: file.name, ...(mediaId ? { mediaId } : {}) });
+  // The file can come before the board's first save: a new board is written first, and one not stored yet is made with the file.
+  await awaitBoardCreated(target);
+  const attached = await attachBoardMedia(runtime.ctx, runtime.blobs, { boardId: target, file, name: file.name, newBoard: studioDestination(), ...(mediaId ? { mediaId } : {}) });
+  draftTouched(target);
   const url = registerMediaBlob(attached.mediaId, file);
   const metadata = await probe(url, kind);
   runtime.driver.trigger();

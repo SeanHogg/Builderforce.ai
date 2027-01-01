@@ -7,8 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useContext, useState, type ReactNode } from 'react';
-import { AgentWorldSurface } from '@builderforce/knowledge-graph-view';
-import { WorkspaceSiteContext, type WorkspaceSiteValue } from '@builderforce/knowledge-graph-view/testing';
+import { AgentWorldShell as AgentWorldSurface, WorkspaceSiteContext, type WorkspaceSiteValue } from '@builderforce/knowledge-graph-view/testing';
 import { installMatchMedia, type PhoneViewportHandle } from '@/test/phoneViewport';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))

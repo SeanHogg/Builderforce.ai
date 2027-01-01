@@ -1,6 +1,7 @@
 /** Whom a piece of the room can belong to on the web: the workspace's own lists, and what is left of them when one cannot be read. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { roomBindings, standAtBindings, worldPiecePlace } from '@builderforce/agent-world';
+import { UNNAMED_SESSION, givenBoardName } from '@builderforce/creation-canvas-contract';
 import { invalidateClientCache } from '@/infrastructure/http/readThrough';
 import type { TeamRosterMember } from '@/lib/kernel/kernelApi';
 import { loadRoomBindingLists } from './roomBindingLists';
@@ -28,7 +29,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-const load = (sessionId: string | null = 's1') => loadRoomBindingLists({ sessionId, manifestAgents: [{ id: 'content', role: 'Writer' }] });
+const load = (sessionId: string | null = 's1') => loadRoomBindingLists({ sessionId, manifestAgents: [{ id: 'content', role: 'Writer' }], sessionName: (title) => givenBoardName(title) ?? 'Sitzung ohne Namen' });
 const names = (list: readonly { name: string }[] | undefined) => (list ?? []).map(({ name }) => name).sort();
 
 it('is the workspace\'s people, its agents and the session\'s own, its meetings and its sessions', async () => {
@@ -38,6 +39,11 @@ it('is the workspace\'s people, its agents and the session\'s own, its meetings 
   expect(choices.meeting).toEqual([{ id: 'm1', name: 'Weekly' }]);
   expect(choices.session).toEqual([{ id: 's1', name: 'Launch plan' }]);
   expect(incomplete).toBe(false);
+});
+
+it('regression: a session nobody named is offered under the default of the person\'s language, not under the text the API keeps for it', async () => {
+  api.sessions.mockResolvedValue({ sessions: [{ id: 's1', title: 'Launch plan' }, { id: 's2', title: UNNAMED_SESSION }], hasMore: false });
+  expect((await load()).choices.session).toEqual([{ id: 's1', name: 'Launch plan' }, { id: 's2', name: 'Sitzung ohne Namen' }]);
 });
 
 it('a desk given to any agent offered is where that agent\'s figure comes to stand', async () => {

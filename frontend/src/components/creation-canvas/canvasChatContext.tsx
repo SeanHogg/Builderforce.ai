@@ -11,6 +11,7 @@ import { useCanvasPromptPlacement } from './chrome/useCanvasPromptPlacement';
 import { useAppAgentDeclarationHost } from './agents/useAppAgentDeclarationHost';
 import { useCanvasConversationProps } from './stage/useCanvasConversationProps';
 import { CanvasComposer } from './CanvasComposer';
+import { useHostWorldPorts } from './hostWorld/hostWorldContext';
 import { composerShown } from './hooks/brainChatShown';
 
 /**
@@ -41,7 +42,9 @@ function useBuildCanvasChat() {
     presentMode, openBrainDock: () => updateBrainDock({ open: true }), hostOwnsSurface: !!hostSurfaces?.[surface], brainIsSurface: surfaceDef.brainIsSurface, preference: promptPlacement,
     setPreference: setPromptPlacement, brainSurfaceOpen: brain.brainSurfaceOpen, lensPlacement: lensDef.promptPlacement, askingMode: modeGate.asking,
   });
-  const composerSeedFocus = useCanvasComposerSeed({ value: prompt, setValue: setPrompt, reveal: () => { if (effectivePromptPlacement === 'closed') setPromptPlacement('float'); } });
+  // A World its host draws shows no composer: a draft goes to the one in the host's chat.
+  const askHost = useHostWorldPorts()?.askBrain;
+  const composerSeedFocus = useCanvasComposerSeed({ value: askHost ? '' : prompt, setValue: askHost ? (draft) => askHost(draft, true) : setPrompt, reveal: () => { if (effectivePromptPlacement === 'closed') setPromptPlacement('float'); } });
   // A reader who may not write is offered no way to declare an agent in the app.
   const agentDeclaration = useAppAgentDeclarationHost(canEdit ? intake.boardProjectId : null, setNotice);
   const composer = composerShown({ placement: effectivePromptPlacement, presenting: presentMode }) && <CanvasComposer

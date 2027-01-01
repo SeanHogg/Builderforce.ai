@@ -1,4 +1,5 @@
 import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
+import { givenBoardName } from '@builderforce/creation-canvas-contract';
 import { UNBOUND_DESTINATION, type EntityDestination } from '@builderforce/local-first';
 import { getStoredTenant, getStoredTenantToken, getStoredUser } from '@/lib/auth';
 import { getOrSetClientCached, invalidateClientCache } from '@/infrastructure/http/readThrough';
@@ -155,28 +156,10 @@ export async function whenBoardAccepted(boardId: string, timeoutMs = 20_000): Pr
   });
 }
 
-/**
- * Claim every account-less board this browser holds, newest first.
- *
- * Sequential on purpose: claims are the user's own work arriving at a
- * freshly-provisioned workspace, and a burst of parallel writes against a
- * session quota is how the last one gets rejected. Individual failures are
- * counted, never thrown — one bad board must not strand the others.
- */
+/** Claim every account-less board this browser holds that has something on it (`claimDrafts`). Failures are reported and counted, never thrown. */
 export async function claimPendingDrafts(): Promise<{ claimed: ClaimedDraft[]; failed: number }> {
-  const pending = await listLocalCreationSessions();
-  const claimed: ClaimedDraft[] = [];
-  let failed = 0;
-  for (const entry of pending) {
-    try {
-      const result = await bindLocalBoard(entry.sessionId);
-      if (result) claimed.push(result);
-    } catch (error) {
-      // Counted for the caller AND reported: one bad board must not strand the others, nor vanish.
-      void reportStudioFailure('pendingWork.bind', error);
-      failed += 1;
-    }
-  }
+  const boards = await ready();
+  const result = await boards.claimDrafts(boards, bindLocalBoard, (error) => void reportStudioFailure('pendingWork.bind', error));
   // The SAMPLE workspace is deliberately not claimed, and this line is where
   // that decision is enforced rather than assumed.
   //
@@ -189,7 +172,7 @@ export async function claimPendingDrafts(): Promise<{ claimed: ClaimedDraft[]; f
   // fixture does not, and the guest session is dropped so no shadow copy of it
   // survives the signup.
   clearGuestSession();
-  return { claimed, failed };
+  return result;
 }
 
 /** Account-less boards still waiting to be bound. */
@@ -229,12 +212,12 @@ export function invalidateRecentCanvases(): void {
 }
 
 /** `projectId` scopes the read (tied sessions + unfiled, per GET /creation-sessions);
- *  omit or pass `null` for the tenant-wide, unfiltered list. */
+ *  omit or pass `null` for the tenant-wide, unfiltered list. A session nobody named has the title ''. */
 export function fetchRecentCanvases(projectId?: number | null): Promise<CreationSessionSummary[]> {
   const tenant = scopeKey();
   return getOrSetClientCached(`${RECENT_CACHE_PREFIX}${tenant}:${projectId ?? 'all'}`, () => creationSessionsApi.list('active', projectId)
     .then((result) => {
-      const sessions = [...result.sessions].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+      const sessions = result.sessions.map((session) => ({ ...session, title: givenBoardName(session.title) ?? '' })).sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
       return sessions;
     })
     // A failed read must not pin an empty list for the whole window.
@@ -304,8 +287,9 @@ export async function reportStudioFailure(where: string, error: unknown): Promis
 /** Creations run one after another: two writers opening the one store at once would contend for it. */
 let creations: Promise<void> = Promise.resolve();
 
-function track(entry: UnwrittenBoard): void {
-  const write = (): Promise<void> => writeNoted(entry, loadBoards);
+const track = (entry: UnwrittenBoard): void => follow(() => writeNoted(entry, loadBoards));
+
+function follow(write: () => Promise<void>): void {
   // A board that could not be written is reported here AND on its first commit (the canvas creates the
   // board then, and tells the person when that fails too) — a failed create is never only a log line.
   const settled: Promise<void> = creations
@@ -352,6 +336,18 @@ export function createLocalCreationBoard(input: { title?: string; text?: string;
 /** A starter supplies its authored board before the first sync. */
 export function createLocalStarterBoard(snapshot: LocalCreationSnapshot): string {
   return create({ kind: 'starter', snapshot });
+}
+
+/** Work every later read of a board waits for. `failed` is told when it could not be done; the failure itself is reported as a creation's is. */
+export function beforeBoardsAreRead(work: (boards: Awaited<ReturnType<typeof loadBoards>>) => Promise<void>, failed: () => void): void {
+  follow(async () => {
+    try {
+      await work(await loadBoards());
+    } catch (error) {
+      failed();
+      throw error;
+    }
+  });
 }
 
 /** Load the verbs once every pending creation has landed. */

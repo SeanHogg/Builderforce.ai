@@ -13,13 +13,13 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const documentIn = (root: Locator) => root.getByTestId('canvas-page-surface').locator('[contenteditable="true"]');
 
-/** The sheet and a toolbar button. Axe cannot judge a one-letter button, so their colours are compared directly. */
+/** The sheet and a toolbar button. The button is an icon, which Axe's text contrast does not judge, so their colours are compared directly. */
 async function documentColours(root: Locator) {
   const colours = (element: Locator) => element.evaluate((node) => {
     const { backgroundColor, color } = getComputedStyle(node);
     return { backgroundColor, color };
   });
-  return { sheet: await colours(documentIn(root)), bold: await colours(root.locator('button[data-mark="bold"]')) };
+  return { sheet: await colours(documentIn(root)), bold: await colours(root.getByRole('button', { name: 'Bold', exact: true })) };
 }
 
 for (const theme of ['light', 'dark'] as const) {

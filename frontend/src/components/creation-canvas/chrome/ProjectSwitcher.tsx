@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useNewCanvas } from '@/components/navigation/useNewCanvas';
 import { useRecentBoards } from '@/components/navigation/useRecentBoards';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
+import { useCanvasBoardBridge } from '../canvasBoardBridge';
 import { StudioPopover } from './StudioPopover';
 import { useRegisterWorldProjectMenu, useWorldProjectSites } from './worldHeaderTools';
 import styles from '../styles/studioHeader.module.css';
@@ -70,6 +71,7 @@ function WorldSites({ close }: { close: () => void }) {
 /** The session's name, as the way to another of your apps — and, while the World is on screen, its project menu (`pop:proj`). */
 export function ProjectSwitcher({ title, currentId, showProjectActions, onExitToLibrary, onShare, compact }: ProjectSwitcherProps) {
   const t = useTranslations('creationCanvas.studioHeader');
+  const awaitingServer = useCanvasBoardBridge()?.awaitingServer;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [open, setOpen] = useState(false);
   useRegisterWorldProjectMenu(useCallback(() => setOpen(true), []));
@@ -85,7 +87,7 @@ export function ProjectSwitcher({ title, currentId, showProjectActions, onExitTo
     {(close) => <>
       <SwitcherList currentId={currentId} close={close} onExitToLibrary={onExitToLibrary} onShare={onShare} />
       {showProjectActions && (
-        <CanvasAppPanel sessionId={currentId} onOpenChange={(next) => { setDrawerOpen(next); if (!next) close(); }} />
+        <CanvasAppPanel sessionId={awaitingServer ? null : currentId} onOpenChange={(next) => { setDrawerOpen(next); if (!next) close(); }} />
       )}
     </>}
   </StudioPopover>;

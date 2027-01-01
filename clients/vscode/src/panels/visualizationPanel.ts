@@ -15,7 +15,7 @@ import { releaseLauncherApproval } from "../composerCommands/launcherAgents/laun
 import { bindHubApprovals, runKeyOfAsk } from "../agentWorld/askPort";
 import { worldPlaceFrameLabels } from "./worldPlaceFrameLabels";
 import type { WorldPanelMessage, WorldPanelPart, WorldPanelParts } from "./worldPanelPart";
-import { projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions";
+import { askWorldChat, projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions";
 import { pickWorldWorkspace } from "./pickWorldWorkspace";
 import { projectBoard } from "./worldBoard";
 import { openAuditSource } from "../audit/openAuditSource";
@@ -27,7 +27,7 @@ import {
 } from "./agentWorldFrames";
 import { connectAgentSourceInEditor } from "../agentWorld/agentWorldConnectHost";
 import { commitUrlOnGithub } from "../agentWorld/commitOnGithub";
-import { handleWorldRoomMessage, saveRoomDraft } from "../agentWorld/worldRoomHost";
+import { handleWorldRoomMessage } from "../agentWorld/worldRoomHost";
 
 export { EDITOR_FEED_MS } from "./knowledgeEditorFeed";
 
@@ -217,6 +217,9 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       return;
     }
     if (msg.type === "audit.source" && this.place?.kind === "audit") return openAuditSource(msg.location, msg.commit);
+    if (msg.type === "agentWorld.ask" && typeof msg.text === "string") {
+      return askWorldChat(this.ctx, { text: msg.text, send: msg.send === true, ...(typeof msg.canvasOf === "string" ? { sessionId: msg.canvasOf } : {}) });
+    }
     // An object's own canvas, asked for from inside the World. The API decides whether this person may open that session.
     if (msg.type === "agentWorld.openRecord" && typeof msg.canvasOf === "string") {
       await vscode.commands.executeCommand("builderforce.openCreationSessionItem",
@@ -355,18 +358,13 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
         }
         return true;
       }
-      default: {
-        // The World's HQ room (`.builderforce/hq.room.json`, its dialogs, uploads and Sell).
-        const handled = await handleWorldRoomMessage(this.ctx.secrets, msg, (id, ok, data, error) => this.respond(id, ok, data, error));
-        // An edit that was on its way when the panel closed.
-        if (this.isDisposed) await saveRoomDraft();
-        return handled;
-      }
+      default:
+        // What the editor adds to the session's office: its dialogs, and the office an earlier version kept in the folder.
+        return handleWorldRoomMessage(this.ctx.globalState, msg, (id, ok, data, error) => this.respond(id, ok, data, error));
     }
   }
 
   protected onDispose(): void {
-    void saveRoomDraft();
     this.editorFeed.dispose();
     for (const part of this.parts) part.dispose?.();
     this.approvals?.dispose();

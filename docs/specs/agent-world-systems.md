@@ -252,12 +252,46 @@ Clients released before version 3 do not open it as read-only: they read it as v
   - **Approvals.** An approved agent change is checked before it is saved. If a room would be kept, nothing is saved, the approver is told to reject the request, and the run's step does not count as done.
   - **What the writer is told.** An app is told to update. An agent or an API caller is told that a person must change the structure in the office designer.
   - **Merging a branch.** The review offers the parent's room when the branch's would take structure from it. Choosing the branch's version declares it.
-- **VS Code.** A version 3 room is saved in `.builderforce/hq.room.v3.json`, which older extensions never open. `.builderforce/hq.room.json` keeps the last lower version, and an older extension sees and edits that one; its edits do not reach the version 3 room. Going back to version 2 writes `hq.room.json` and removes the version 3 file. A save replaces or removes either file only while it holds what this window last read or wrote. If another window, a git pull or an older extension changed it, or it cannot be read, the save is refused, the person is told, and the World shows the stored room again. A change that was not saved is kept on this computer, also after the World closes: each window keeps its own, in up to five files (`.builderforce/cache/hq.room.unsaved.json`, then `hq.room.unsaved.2.json` and on). When the office opens, they are offered one after the other, and the person applies each to the room shown then, or discards it. An applied change goes only once the room that holds it is saved. One kept by a newer version is not offered and stays as it is. An edit still settling when its tab closes is saved by the extension. If another folder was opened meanwhile, the edit is not written there: it is offered when its own folder opens again.
+- **One office in every host.** The office is the session's room object on the web, in VS Code and in Synapse, read and saved by the session's board. VS Code used to keep an office of its own in the opened folder (`.builderforce/hq.room.v3.json`, else `hq.room.json`). That one is offered to the session, never added by itself (`useFolderOffice`, `clients/vscode/src/agentWorld/folderOffice.ts`):
+  - The World names the session in the question: **Add this folder's office to &lt;session&gt;**, or **Not now**. Only that press writes it, as a new room object beside the session's own. Without the whole board there is no question yet. Someone who may only view is told so.
+  - Changes that VS Code could not save into the file (`.builderforce/cache/hq.room.unsaved*.json`) are a choice of their own: the office with them or without. So is the office it had before (`hq.room.before.json`). A file that cannot be read is named with its reason, and one that a newer version wrote is not added.
+  - Pictures and models that are not the account's own uploads are left out, and the World says how many.
+  - It is settled for the folder, not for each session: by **Not now**, or once a saved board holds what was added. After that it is still offered in the Room design tab. An office that was added and removed stays gone until the person adds it again, which makes a new object.
+  - This is intended: the office belongs to the session, and is no longer shared through the repository. Whoever works in the session has it; whoever only clones the repository does not.
+  - **Sell** appears once the room is an object in the session. An office that is only in the folder, and the empty one the World starts with, have nothing to sell yet.
+  - The files are only read, never changed or removed. **Upload design** opens at the folder's file, so it can be brought back by hand.
 - **Later versions.** From this release on, a client that meets a version newer than it knows shows the room and does not change it.
 
 ### 9.3 Import
 
-GLB, glTF, OBJ, STL and STEP. The importer keeps names, hierarchy and materials, reads metres and Y-up correctly, and shows size, triangles and warnings before placing. Limits: 50 MB, 1 million triangles, 5,000 nodes, 4096 px textures. Files that point to outside addresses are refused, as are files over the limits, each with the reason.
+GLB, glTF, OBJ, STL and STEP. The importer keeps names, hierarchy and materials, reads metres and Y-up correctly, and shows size, triangles and warnings before placing. Files that point to outside addresses are refused, as are files over the limits, each with the reason.
+
+The limits are in one place, `MODEL_LIMITS` (`packages/stage3d/src/models/modelLimits.ts`):
+
+| Limit | New model | Stored model | Office file |
+|---|---|---|---|
+| File size | 50 MB | 50 MB | 50 MB |
+| Triangles | 1 million | 1 million | 1 million |
+| Parts (nodes) | 5,000 | 5,000 | 25,000, and 5,000 for each model |
+| Nodes inside one another | 500 | 5,100 | 5,100 |
+| Pictures | 5,000 | 5,000 | 25,000 |
+| Longer side of a picture | 4,096 px | 4,096 px | 4,096 px |
+| Pixels of all pictures | 8 × 4,096² | 32 × 4,096² | 32 × 4,096² |
+| Joints, for each shape that uses them | 20,000 | 200,000 | none allowed |
+| Morph targets of one shape | 1,000 | no limit of its own | none allowed |
+| Vertices to place, each use counted | 50 million | 50 million | 50 million |
+| Numbers in all lists, as read into memory | 128 × 1,024² | 128 × 1,024² | 128 × 1,024² |
+| Entries of one kind in a glTF document, used or not | 250,000 | 250,000 | 250,000 |
+| Values in the text of a glTF document | 6 million | 6 million | 6 million |
+
+- **Checked first.** How a glTF document is built is checked once, before anything reads it: the limits of the last two lines, and that each number, list and entry that is read is one (`mesh/gltfStructure.ts`). The largest office an export writes has about 150,000 entries of one kind and 5.5 million values.
+- **Pictures.** One that is shown in several ways (as colours and as numbers, or repeated differently) is kept in memory once for each, and its pixels count as often, in a new model and in an office, on import and on export.
+
+- **Stored models.** A model that is in a room already is held to the limits it was accepted under, so a newer, lower limit never turns it into a box. The room says that a model is stored; a file cannot say so of itself. What makes a file unsafe or unreadable is refused for both.
+- **Lighter office.** An office that is over a limit opens without the models that make it so. The import page names them, and their pieces keep their places as plain boxes. It is refused only when it is too much without any model. The export never writes skeletons or morph targets, so a model that has them is left out of an office in the same way.
+- **A room of its own.** An office opened from a file, a GLB or a `.room.json`, is added to the session as its own room object, named after the file, and becomes the room in use. The room before it is not written to: it stays in the list and can be chosen at any time, also when a newer version saved it. It is one edit, so one Undo takes it away again. Every host does this the same way, through the designer's `rooms.open`.
+- **Room budget.** The pictures of all models in a room may have 32 × 4,096² pixels together, a picture counted once for each way it is used. The pieces' order decides which models get in; a file that takes longer than 10 seconds to arrive is not waited for, and gets what room there is when it comes. The others are boxes that say why, and become models when there is room. One model alone is always shown.
+- **Storing.** An uploaded model is kept in the workspace. A guest has none: the page says so, adds nothing, and opens an office without its uploaded models.
 
 ### 9.4 Export
 
@@ -284,6 +318,64 @@ The BuilderForce icon opens the World and the chat, then closes the sidebar. Eac
 | Chat sidebar | The chat panel |
 
 Commands that focused a section open its place. Chats show their names, not ids.
+
+There is one World. The session in it is the same board as on the web (`CreationCanvas`), which hands its World to the host (`HostedWorldSurface`)
+instead of drawing it. Every host fills the whole `WorldHostContract` (`packages/knowledge-graph-view/src/viewSpec/worldHostContract.tsx`): editing,
+people, going inside, the office and its design tab, recorded days, the session's agents, the session's controls, and what the board has to tell.
+A capability that is not there gives its reason, and the World shows it where the person looks for that capability, not as a standing line. All of
+it is the board's: the host adds only its dialogs and agents to the office (`HostWorldPorts.office`, §9.2), its own pages, and the World and log of
+its runs.
+
+- **Controls.** Where no page header stands above the World, its own header has them: whether the session is saved, undo, redo, invite, and the
+  session's menu with its history (`WorldSessionControls`). They are the page header's own parts.
+- **Notices.** A save that failed, a conflict, a board that could not be opened and objects that cannot be shown stay in the World until they are
+  put right, each with **Try again** or the two versions to choose from (`useBoardNotices`). The contract requires them, so every host shows them.
+- **The last edit.** An edit that still waits to be saved is saved when its board or its page closes.
+
+An agent's call walks it to the object it names, or to the Terminal for a shell command, by one rule (`worldToolPlace`). A host's run events name
+the objects (`agent.tool` and `agent.waiting`, `objects`), and the board finds the place, live and in a replay (`placeCalls`).
+
+There is no chat in the World, so a World its host draws never starts a turn of Brain itself. What a person asks there goes to the host's chat
+(`HostWorldPorts.askBrain`), where the answer, the approvals and the limits are seen. The first prompt of a new session is left to that session's own
+chat, and is sent once, however many panels have the session open (`useOneWindowPrompt`).
+
+**Signed out**, the editor shows what the web shows a guest: a World on a draft session of this device, with an office that can be looked at and
+designed (`openLocalDraft`). The draft is stored once something is on it, so a folder that was only looked at leaves no session behind (`hostDrafts`).
+Whatever is written first creates its record: an object, a file, a name, a folder or a mode. All of them wait for the same creation (`ensureBoardRecord`).
+A name the person gave counts as something on the draft.
+
+A session nobody named has **no name** on the device. Each surface shows its own translated default there, in every list as well
+(`useSessionName` on the web, `sessionName` in the editor's host). On its way to the workspace the one literal
+`UNNAMED_SESSION` is added (`syncedBoardPayload`), because the workspace's row must have a name, and whoever reads a name asks `givenBoardName`, which takes the
+literal, a missing name and the defaults earlier versions stored as "no name given". A change says only what somebody set: a field it does not carry
+gets its default when the session is made, and stays as it is afterwards. Both servers, the real one and the one the tests use, are held to one table
+(`BOARD_HEADER_CASES`).
+
+A rename says which name it takes the place of (`titleWas`, null for none; `changedBoardPayload`). Where the session has another name by then, the
+workspace keeps that one and the person is asked (`replacesUnseenName`), whatever version the rename was made over. A rename of a session that was
+deleted is answered as deleted.
+
+After signing in, the web's own claim takes the drafts to the workspace (`claimPendingDrafts`, called by `useDraftClaim`): once per sign-in and workspace,
+only when the sign-in is for the selected workspace, and never during a switch.
+
+- It takes every draft that has something on it, leaves the others, and removes none.
+- A draft on screen with something on it stays on screen and becomes the saved session, under the same id.
+- With nothing on it, the host is asked for the last saved session, and that one opens. If something was added meanwhile, the draft stays and is claimed.
+  So it does where it was added as the panel was leaving: the panel stays, or comes back to the draft.
+- All panels of a folder are on one draft and go to the same session (`WorkspaceDraft`). What each of them had on it is in that session.
+  A name or folder set in the second one is sent as a change, unless the session was changed since: then the person is asked. A mode alone is set on
+  the session as it is now, and one that set nothing is accepted as the session stands. Neither asks.
+- Where the session was deleted in the workspace meanwhile, nothing is taken there: what the person has stays on the device, and the sync status says
+  the session was deleted (`boardRefusal`).
+- Once a workspace has taken a draft, it is no longer the folder's signed-out draft, also while it waits there for room in the plan.
+- What cannot be claimed is said above the World or the chat, and the draft stays. In a workspace other than the one that took it, a new draft can be started.
+
+The workspace of a board in the editor is the one its sign-in token names (`getStoredTenant`). When the editor has another one selected, no board is
+read or saved until they agree, and the person is told.
+
+Until the session's board is up, or where it cannot be drawn (connecting, unreachable, failed), the editor shows the session's objects
+as it last read them. They can be looked at and opened on their canvas. They are changed through the board only. Where the person can do something
+about it, the World offers that: sign in, or try again.
 
 ## 11. Acceptance criteria
 

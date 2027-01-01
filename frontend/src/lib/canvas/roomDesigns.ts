@@ -62,6 +62,16 @@ export function roomDesignObjectsOf(objects: readonly BoardObjectLike[]): RoomDe
   });
 }
 
+/** What a new `room` object holds. Chosen at `activatedAt`; without it, it is the session's room while it is the only one. */
+export function roomObjectFields(title: string, design: CanvasRoomDesign, activatedAt?: string) {
+  return { title, roomDesign: design, roomLayout: design.layout, ...(activatedAt ? { activatedAt } : {}) };
+}
+
+/** When a room is chosen in place of `active`: now, and always later than that one was, also if a device whose clock is ahead chose it. */
+export function chosenAfter(active: RoomDesignObject | null): string {
+  return new Date(Math.max(Date.now(), active?.activatedAt ? Date.parse(active.activatedAt) + 1 : 0)).toISOString();
+}
+
 /**
  * The room in use: the most recently chosen, else the first on the board, else
  * null — and null means the standup room, which the caller supplies.

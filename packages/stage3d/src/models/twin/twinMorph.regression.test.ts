@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /** A file may show its morph targets by default: an export must be the shape the room draws. */
 import { describe, expect, it } from 'vitest';
+import { readTwinModel } from '../__fixtures__/atOnce';
 import { refusalOf, triangleGlb } from '../__fixtures__/modelFiles';
-import { importModel, readTwinModel } from '../importModel';
+import { importModel } from '../importModel';
 import type { GltfObject } from '../mesh/gltfDocument';
 
 const list = { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' };

@@ -33,6 +33,33 @@ export const yieldToEventLoop = (): Promise<void> => new Promise<void>((resolve)
   else setTimeout(resolve, 0);
 });
 
+interface Port {
+  onmessage: (() => void) | null;
+  postMessage(message: unknown): void;
+  close(): void;
+}
+
+/** The runtime's message channel where it has one; looked up per call, as the immediate is. */
+const channelOf = (): (new () => { port1: Port; port2: Port }) | undefined =>
+  (globalThis as unknown as { MessageChannel?: new () => { port1: Port; port2: Port } }).MessageChannel;
+
+/**
+ * The same lap for work a person waits for in a page (`yieldNow`): a browser holds each timer of a hidden tab back for a second or
+ * more, but not a message. So where there is no immediate the lap is one message to itself; without either it is the ordinary lap.
+ */
+export function yieldUnthrottled(): Promise<void> {
+  const Channel = channelOf();
+  if (typeof immediateOf() === 'function' || !Channel) return yieldToEventLoop();
+  return new Promise<void>((resolve) => {
+    const { port1, port2 } = new Channel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+}
+
 /**
  * The same slice as a `{ due, pause }` budget (the shape memory's `CooperativeBudget` takes): `due()` is one clock read, so a
  * loop can ask it after every item and `await pause()` only when it says so — no promise per item. `pause()` itself still

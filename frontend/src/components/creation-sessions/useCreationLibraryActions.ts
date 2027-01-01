@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { creationSessionFoldersApi, creationSessionsApi } from '@/lib/builderforceApi';
 import { openedBoardHref } from '@/lib/openedBoardHref';
-import { renameBoard } from '@/components/navigation/useBoardRenames';
+import { renameBoard, useNameKeptNotice } from '@/components/navigation/useBoardRenames';
 import { updateLocalCreationSession } from '@/lib/pendingWork';
 import { trackActivity } from '@/lib/activity/tracker';
 import type { CreationLibraryItem, CreationLibraryResource } from '@/domains/canvas/domain/creationLibrary';
@@ -66,6 +66,7 @@ async function openResource(resource: CreationLibraryResource) {
 
 export function useCreationLibraryActions({ status, reload, reloadFolders, clearSelection }: Ports): CreationLibraryActions {
   const router = useRouter();
+  const sayNameKept = useNameKeptNotice();
 
   const open = useCallback(async (item: CreationLibraryItem) => {
     if (item.sessionId) {
@@ -122,8 +123,9 @@ export function useCreationLibraryActions({ status, reload, reloadFolders, clear
     rename: useCallback(async (sessionId: string, title: string) => {
       const outcome = await renameBoard(sessionId, { title });
       if (outcome.kind === 'refused') throw outcome.error;
+      if (outcome.kind === 'kept') sayNameKept(title);
       reload();
-    }, [reload]),
+    }, [reload, sayNameKept]),
     move: useCallback(async (sessionId: string, folderName: string | null) => {
       // On the device first, like a rename; the server is asked only for a board whose folder is its to change.
       if (await updateLocalCreationSession(sessionId, { folder: folderName })) {

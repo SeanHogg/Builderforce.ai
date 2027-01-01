@@ -5,6 +5,7 @@ import { getEditorContext, watchEditorContext } from "../context/editorContext";
 import { detectPendingChanges, watchPendingChanges } from "../git/gitChanges";
 import { hostPageEngines } from "../panels/pageEngineBridge";
 import type { WorkspaceCanvasSession } from "./workspaceSession";
+import { WorkspaceDraft } from "./workspaceDraft";
 import { postToWebview, respondToWebview, type WebviewOwner } from "../panels/webviewHostBridge";
 import { buildWorkspaceInit, type WorkspaceEntrySurface } from "./workspaceInit";
 import { createLateRepushLimit } from "./initBudget";
@@ -90,6 +91,8 @@ function registerSurfaceLauncherEnvironments(): void {
 export class WorkspaceSurface implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly localFetch: LocalFetchProxy;
+  /** The local draft, while the session is one. */
+  private readonly draft: WorkspaceDraft;
   /** Intents received before the webview can receive them. */
   private readonly pendingIntents: BrainIntent[] = [];
   private ready = false;
@@ -109,9 +112,15 @@ export class WorkspaceSurface implements vscode.Disposable {
   ) {
     if (intent) this.pendingIntents.push(intent);
     this.localFetch = new LocalFetchProxy(ctx.secrets, host.webview);
+    this.draft = new WorkspaceDraft(ctx, {
+      session: () => this.session,
+      show: (next) => { this.session = next; this.refresh(); },
+      respond: (id, ok, result) => this.respond(id, ok, result),
+    });
     live.add(this);
     this.disposables.push(
       this.localFetch,
+      this.draft,
       // The canvas picks its palette from the editor theme; re-push init so a theme
       // switch is reflected without reopening the surface.
       vscode.window.onDidChangeActiveColorTheme(() => this.refresh()),
@@ -294,6 +303,7 @@ export class WorkspaceSurface implements vscode.Disposable {
       default: {
         // Everything stateless: the open/command messages, the request/response ones and the failover preference.
         const env = this.handlerEnv();
+        if (await this.draft.handle(msg)) break;
         if (await handleOpenMessage(msg, env)) break;
         if (await handleRequestMessage(msg, env)) break;
         if (await handleEnvironmentMessage(msg, env)) break;
@@ -342,8 +352,11 @@ export class WorkspaceSurface implements vscode.Disposable {
   private sendInit(initial = false): Promise<void> {
     const seq = ++this.initSeq;
     const run = (async (): Promise<void> => {
+      const session = this.session;
       const init = await buildWorkspaceInit(this.ctx, {
-        session: this.session,
+        session,
+        // Not over a board the panel was pointed at meanwhile.
+        onSession: (next) => { if (this.session === session) this.session = next; },
         surface: this.surfaceRequest,
         boardBeside: !!this.host.boardBeside,
         initial,

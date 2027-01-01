@@ -4,6 +4,7 @@ import { configSummary, nodeKindBlurb, NODE_GROUP_KEYS, NODE_KIND_MAP } from '@/
 import { stepConfigOf, stepInputsOf, stepKindOf, stepOutputsOf } from '@/domains/workflow/domain/flowStepObject';
 import { isMultiOutletKind, stepOutlets } from '@/domains/workflow/domain/stepOutlets';
 import { integrationForConfig } from '@/domains/workflow/domain/stepIntegrations';
+import { useSessionName } from '@/lib/useSessionName';
 import type { CreationNodeData } from './types';
 import styles from './styles/bodies.module.css';
 import { liveStepDotClass, normalizeLiveStepStatus } from './liveGraphStatus';
@@ -35,11 +36,13 @@ import { liveStepDotClass, normalizeLiveStepStatus } from './liveGraphStatus';
 export function FlowStepBody({ data }: { data: CreationNodeData }) {
   const t = useTranslations('creationCanvas');
   const tStep = useTranslations('evermindBuild');
+  const sessionName = useSessionName();
   const stepKind = stepKindOf(data);
   const config = stepConfigOf(data);
   const meta = NODE_KIND_MAP[stepKind];
   const integration = integrationForConfig(config);
-  const summary = configSummary(stepKind, config);
+  // A nested canvas is named as every list of sessions names it; one chosen before names were recorded keeps its id.
+  const summary = configSummary(stepKind, config.canvasTitle ? { ...config, canvasTitle: sessionName(config.canvasTitle) } : config);
   const inputs = stepInputsOf(data);
   const outputs = stepOutputsOf(data);
   const liveStatus = typeof data.workflowRunStatus === 'string'

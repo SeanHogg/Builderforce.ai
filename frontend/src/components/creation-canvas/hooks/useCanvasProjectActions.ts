@@ -18,8 +18,11 @@ import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
 const reportOutcomeFailure = recordedFailure('Recording a project outcome', undefined);
 
-/** Project objects — everything is read from context (the board, the session, the translator, the inspector door). */
-export function useCanvasProjectActions() {
+/**
+ * Project objects — everything is read from context (the board, the session, the translator, the inspector door). `awaitingText` says
+ * why the server cannot be asked about the session, when it cannot (`useAwaitingServerText`).
+ */
+export function useCanvasProjectActions(awaitingText: string | null = null) {
   const { nodes, setNodes, setEdges } = useCanvasGraph();
   const { selectedNode, setSelectedId } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
@@ -35,6 +38,7 @@ export function useCanvasProjectActions() {
     }
     const projectId = canvasProjectId(project.data);
     if (persistence === 'server' && projectId != null) {
+      if (awaitingText) { setNotice(awaitingText); return; }
       setNotice(t('noticeLoadingRelationships'));
       const lens = ['delivery', 'metrics', 'customer-feedback'].includes(String(project.data.projectLens))
         ? project.data.projectLens as 'delivery' | 'metrics' | 'customer-feedback'
@@ -110,7 +114,7 @@ export function useCanvasProjectActions() {
     ]);
     setNotice(t('noticeRelationshipsAdded'));
     trackActivity('creation_project_expanded', { sessionId, metadata: { clientSurface: canvasSurface(), projectId: Number.isInteger(projectId) ? projectId : undefined } });
-  }, [nodes, persistence, placeAppendedRef, selectedNode, sessionId, setEdges, setNodes, setNotice, t]);
+  }, [awaitingText, nodes, persistence, placeAppendedRef, selectedNode, sessionId, setEdges, setNodes, setNotice, t]);
 
   const compareProjects = useCallback(() => {
     if (persistence !== 'server') { requireAccount('compare', 'Create an account to compare projects', 'Project comparisons use live tenant projects, delivery metrics, feature evidence, and saved source references.'); return; }

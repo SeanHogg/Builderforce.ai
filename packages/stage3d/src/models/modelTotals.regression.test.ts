@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { openModel, readTwin } from './__fixtures__/atOnce';
 import { dataUri, pngBytes, refusalOf, triangleDocument, triangleGlb } from './__fixtures__/modelFiles';
 import { gltfSource, type GltfObject } from './mesh/gltfDocument';
 import { MODEL_LIMITS } from './modelLimits';
-import { openModel } from './openModel';
 import { TWIN_EXTRAS, TWIN_FORMAT, TWIN_VERSION } from './twin/twinFile';
-import { readTwin } from './twin/twinRead';
 
 const open = (extra: GltfObject) => openModel({ data: triangleGlb(extra) });
 const refused = (extra: GltfObject) => refusalOf(() => open(extra));

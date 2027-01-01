@@ -79,4 +79,18 @@ describe('retryWhenReachable', () => {
     expect(probe.ask).toHaveBeenCalledTimes(1);
     expect(retry).not.toHaveBeenCalled();
   });
+
+  it('regression: a caller that waits for something else than the site asks that instead', async () => {
+    stop();
+    const ready = vi.fn(async () => false);
+    stop = retryWhenReachable(retry, ready);
+    await advance(RETRY_BASE_MS);
+    expect(ready).toHaveBeenCalledTimes(1);
+    expect(retry).not.toHaveBeenCalled();
+    ready.mockResolvedValue(true);
+    window.dispatchEvent(new Event('online'));
+    await advance(0);
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(probe.ask).not.toHaveBeenCalled();
+  });
 });

@@ -48,6 +48,12 @@ describe('taking a canvas invite link', () => {
     expect(mocks.joinWithAccount).not.toHaveBeenCalled();
   });
 
+  it.each([['Launch plan', 'Launch plan'], ['Untitled session', 'creationCanvas.untitledSession']])('regression: a canvas the API calls %j is announced as %s', async (title, name) => {
+    mocks.preview.mockResolvedValue({ title, role: 'editor' });
+    render(<JoinCanvasClient token={TOKEN} navigate={vi.fn()} />);
+    expect(await screen.findByText(`canvasJoin.invitedTo ${name}`)).toBeInTheDocument();
+  });
+
   it('leads with the option that costs nothing, and joins without an account', async () => {
     mocks.joinAsGuest.mockResolvedValue({
       sessionId: 'sess-1',

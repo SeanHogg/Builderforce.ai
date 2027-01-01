@@ -1,6 +1,6 @@
 /** The world's timeline (mockup 634-647, drawLanes, syncSource, frame): play, speed, the replay source (live, a recorded time, commits), per-agent lanes, the clock and the workforce budget. */
 import { IconBar } from '@builderforce/design-system/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AgentWorldCopy, WorldBudget } from './agentWorldTypes';
 import { fillTemplate } from '../template';
 import { RecordedReplayBar } from './RecordedReplayBar';
@@ -21,6 +21,8 @@ export interface WorldTimelineProps extends TimelinePlaybackInput {
     historyMessage?: string | undefined;
     branch?: string | undefined;
     budget?: WorldBudget | undefined;
+    /** Why no recorded time can be replayed, where it would be picked. */
+    recordedAbsent?: ReactNode;
 }
 
 function TimelineBudget({ copy, budget, live, testId = 'agent-world-budget' }: { copy: AgentWorldCopy; budget: WorldBudget; live: boolean; testId?: string }) {
@@ -32,7 +34,7 @@ function TimelineBudget({ copy, budget, live, testId = 'agent-world-budget' }: {
 }
 
 export function WorldTimeline(props: WorldTimelineProps) {
-    const { copy, value, onChange, commits, historyMessage, openChanges, branch, budget, onScrub, recorded } = props;
+    const { copy, value, onChange, commits, historyMessage, openChanges, branch, budget, onScrub, recorded, recordedAbsent } = props;
     const playback = useTimelinePlayback(props);
     const { period, reading, model, scrubAt, speed, playing, canPlay } = playback;
     // The first commit picked while comparing; the second pick completes the range.
@@ -50,7 +52,7 @@ export function WorldTimeline(props: WorldTimelineProps) {
                 { id: 'speed', label: speed + '×', shown: true, title: fillTemplate(copy.replaySpeed, { speed: speed + '×' }), disabled: !canPlay, run: playback.nextSpeed, data: { 'data-speed': String(speed) } },
             ]} />
             <TimelineSource copy={copy} playback={playback} value={value} onChange={onChange} commits={commits} historyMessage={historyMessage} branch={branch}
-                recorded={recorded} periodText={periodText} anchor={anchor} onAnchor={setAnchor} selected={selected}
+                recorded={recorded} recordedAbsent={recordedAbsent} periodText={periodText} anchor={anchor} onAnchor={setAnchor} selected={selected}
                 budget={budget ? <TimelineBudget copy={copy} budget={budget} live={value.mode === 'live'} testId="agent-world-budget-list" /> : null} />
             <TimelinePlot copy={copy} playback={playback} commits={commits} selected={selected} selection={[value.commit, value.from, value.to, anchor].join()}
                 onReplay={replayCommit} openChanges={openChanges} canScrub={!!onScrub} />

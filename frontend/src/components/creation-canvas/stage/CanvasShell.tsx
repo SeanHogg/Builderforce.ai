@@ -6,7 +6,11 @@ import { useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasActionGroup, useCanvasSites } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionDisplaySlice, useSessionDockSlice } from '../chrome/canvasSessionSlices';
+import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import styles from '../CreationCanvas.module.css';
+
+/** No box of its own, and no bands to keep clear: there is no prompt, no Brain dock and no header of the canvas's. */
+const IN_HOST_WORLD = { display: 'contents', '--composer-space': '0px', '--canvas-top-chrome-space': '8px', '--brain-dock-left': '0px', '--brain-dock-right': '0px' } as CSSProperties;
 
 /**
  * The canvas's outermost box — every floating piece of chrome and the board are its children. It reads everything else itself: the
@@ -27,6 +31,7 @@ export function CanvasShell({ children }: { children: ReactNode }) {
   const { brainDockReserved } = useCanvasActionGroup('brain');
   const { startCanvasTurn } = useCanvasActionGroup('turns');
   const { appendAtCenter } = useCanvasActionGroup('intake');
+  const inHostWorld = useHostWorldPorts() !== null;
   const hosted = !!hostSurfaces;
   const brainDockSide = brainDock.side;
   const phase = { phase: currentPhase, setPhase, readiness: phaseReadiness, askBrain: startCanvasTurn, publishApp: publishSite, appendAtCenter: cardsEditable ? appendAtCenter : null, openSurface: setSurface };
@@ -35,6 +40,8 @@ export function CanvasShell({ children }: { children: ReactNode }) {
   // chrome and surface inside it as `CanvasPhaseContext` — so nothing threads it as a prop.
   const left = brainDockSide === 'left' ? brainDockReserved : 0;
   const right = brainDockSide === 'right' ? brainDockReserved : 0;
+  // A host that draws the World itself has its own box, header and prompt: the shell is then only the canvas's palette.
+  if (inHostWorld) return <CanvasPhaseProvider {...phase}><div ref={shellRef} className={styles.canvasPortal} data-canvas-shell="" data-host="editor" data-lens={lens} data-phase={phase.phase} style={IN_HOST_WORLD}>{children}</div></CanvasPhaseProvider>;
   return <CanvasPhaseProvider {...phase}><div
       ref={shellRef}
       className={`${styles.canvasShell} app-full-height`}

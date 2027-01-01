@@ -41,7 +41,7 @@ export const SESSION_GROUPS = {
 } as const;
 
 export const RUNTIME_GROUPS = {
-  room: ['loadingSession', 'realtimeState', 'sharedRoom', 'inRoom', 'persistSnapshot', 'presenceLive', 'livePresence', 'members', 'joinedCollaborator', 'allMembers', 'setAllMembers', 'pendingInvitations', 'setPendingInvitations', 'currentUserId', 'sendPresence'],
+  room: ['loadingSession', 'realtimeState', 'sharedRoom', 'inRoom', 'persistSnapshot', 'presenceLive', 'livePresence', 'members', 'joinedCollaborator', 'allMembers', 'setAllMembers', 'pendingInvitations', 'setPendingInvitations', 'currentUserId', 'sendPresence', 'awaitingServer'],
   presence: ['liveMembers', 'presenceSelfId'],
   sync: ['currentSnapshot', 'boardLoaded', 'serverRoleResolved', 'nodesRef', 'framedBoardRef', 'edgesRef', 'stage', 'appendTimeline', 'updateNodeData', 'moveDealFromNode', 'updateWebsiteViewport', 'lockBlocked', 'cardsEditable', 'surfaceNode', 'assistantGate'],
   lensScope: ['lensState', 'lensDef', 'scopedNodes', 'scopedNodeIds', 'effectiveSelectedIds', 'resolvedScopeMode', 'scopeLabel', 'showApp', 'openApp', 'sessionApp', 'roomSessionApp', 'entryApp', 'evermindProjectId'],

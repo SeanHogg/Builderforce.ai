@@ -49,3 +49,29 @@ export function subscribeActiveCanvasSync(listener: Listener): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+
+/**
+ * What waits for each session the server does not hold yet (why not: `canvas/awaitingServer`). A session nobody named here is held.
+ * In this module because the API client asks it, which every page loads first.
+ */
+const waiting = new Map<string, Array<() => void>>();
+
+/** The open board's word on its session. What waited is sent, in the order it was written, once it is held. */
+export function noteSessionHeld(sessionId: string, held: boolean): void {
+  const queued = waiting.get(sessionId);
+  if (!held) {
+    if (!queued) waiting.set(sessionId, []);
+    return;
+  }
+  waiting.delete(sessionId);
+  queued?.forEach((send) => send());
+}
+
+export const isSessionHeld = (sessionId: string): boolean => !waiting.has(sessionId);
+
+/** Runs `send` now, or once the server holds the session. Settles as `send` does. */
+export function whenSessionHeld<T>(sessionId: string, send: () => Promise<T>): Promise<T> {
+  const queued = waiting.get(sessionId);
+  if (!queued) return send();
+  return new Promise<T>((resolve, reject) => { queued.push(() => { send().then(resolve, reject); }); });
+}

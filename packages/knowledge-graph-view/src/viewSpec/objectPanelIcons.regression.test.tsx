@@ -37,7 +37,8 @@ describe('regression: the object panel draws its actions as icons', () => {
         render(<ObjectPanel copy={copy} view={view({ problems: <p>one</p>, problemCount: 2 })} />);
         const problems = screen.getByRole('button', { name: 'Problems (2)' });
         expect(problems.querySelector('.count')?.textContent).toBe('2');
-        expect(problems.hasAttribute('aria-expanded')).toBe(false);
+        // It opens something, so it says that it is closed (`IconBarItem.expands`).
+        expect(problems.getAttribute('aria-expanded')).toBe('false');
         fireEvent.click(problems);
         expect(screen.getByText('one')).toBeTruthy();
         expect(problems.getAttribute('aria-expanded')).toBe('true');

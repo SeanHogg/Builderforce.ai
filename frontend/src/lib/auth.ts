@@ -21,6 +21,7 @@
 import type { AuthUser, Tenant } from './types';
 import { API_ORIGIN } from './apiOrigin';
 import { isSafeRelativePath } from './safeRedirect';
+import { decodeTokenClaims, tenantIdFromToken } from './tokenClaims';
 
 export const AUTH_API_URL = API_ORIGIN;
 /** Fired in the tab that replaced the stored session tokens. */
@@ -114,7 +115,16 @@ export function patchStoredUser(patch: Partial<AuthUser>): AuthUser | null {
   return next;
 }
 
+/**
+ * The selected workspace. In embed mode it is the one the host's token names, and only that: what this browser stored
+ * belongs to somebody else's session. The token carries no name for it, so `name` is empty there.
+ */
 export function getStoredTenant(): Tenant | null {
+  if (embedTenantToken) {
+    const id = tenantIdFromToken(embedTenantToken);
+    const { role } = decodeTokenClaims(embedTenantToken);
+    return id === null ? null : { id, name: '', ...(role ? { role } : {}) };
+  }
   if (!isBrowser()) return null;
   try {
     const raw = localStorage.getItem(TENANT_KEY);

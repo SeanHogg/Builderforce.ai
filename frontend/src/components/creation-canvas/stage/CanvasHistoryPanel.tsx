@@ -1,6 +1,8 @@
 import { useTranslations } from 'next-intl';
 import { useFormat } from '@/i18n/useFormat';
 import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useCanvasBoardBridge } from '../canvasBoardBridge';
+import { useAwaitingServerText, useLoadOnceHeld } from '../hooks/useAwaitingServer';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionPanelsSlice } from '../chrome/canvasSessionSlices';
 import styles from '../styles/stage.module.css';
@@ -16,7 +18,9 @@ export function CanvasHistoryPanel() {
   const fmt = useFormat();
   const { persistence, canEdit } = useCanvasSessionFacts();
   const { historyOpen: open, setHistoryOpen: setOpen, history, localCheckpoints, checkpointName, setCheckpointName } = useSessionPanelsSlice();
-  const { createCheckpoint, restoreRevision, restoreLocalCheckpoint } = useCanvasActionGroup('files');
+  const { createCheckpoint, openHistory, restoreRevision, restoreLocalCheckpoint } = useCanvasActionGroup('files');
+  const awaitingText = useAwaitingServerText(useCanvasBoardBridge()?.awaitingServer);
+  useLoadOnceHeld(open, awaitingText !== null, openHistory);
   if (!open) return null;
   return <aside className={styles.historyPanel}>
           <header>
@@ -44,10 +48,10 @@ export function CanvasHistoryPanel() {
               maxLength={120}
               disabled={!canEdit}
             />
-            <button type="submit" className={styles.primaryButton} disabled={!canEdit || !checkpointName.trim()}>{t('nameCheckpoint')}</button>
+            <button type="submit" className={styles.primaryButton} disabled={!canEdit || awaitingText !== null || !checkpointName.trim()}>{t('nameCheckpoint')}</button>
           </form>
           <div>
-            {persistence === 'server'
+            {awaitingText ? <p role="status">{awaitingText}</p> : persistence === 'server'
               ? (history.length
                 ? history.map((snapshot) => <button key={snapshot.revision} onClick={() => restoreRevision(snapshot.revision)} disabled={!canEdit}>
                   <b>{snapshot.label || t('revisionLabel', { revision: snapshot.revision })}</b>

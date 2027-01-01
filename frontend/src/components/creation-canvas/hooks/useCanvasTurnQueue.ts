@@ -7,6 +7,7 @@ import { canvasRunKey } from '../brainTurn/canvasRunKey';
 import { useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPromptSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
+import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 
 /** The session, the pill, the prompt, the run, the scope and the translator are READ from their providers; only the two actions this turn door sits in front of are carried (they are built by sibling action hooks, not published). */
 export function useCanvasTurnQueue({ evaluateCanvas, exportArtifact }: {
@@ -103,9 +104,16 @@ export function useCanvasTurnQueue({ evaluateCanvas, exportArtifact }: {
    * bypasses this door is silently ignored mid-run.
    */
   const { submit: holdTurn } = queuedTurns;
+  const askHost = useHostWorldPorts()?.askBrain;
   const startCanvasTurn = useCallback((text?: string) => {
     const value = (text ?? prompt).trim();
     if (!value || !assistantGate.assistantAllowed) return; // a closed-book assessment refuses every turn, composer or not
+    // There is no chat in a World its host draws: a turn started here would wait on an approval, or fail, where nobody sees it.
+    if (askHost) {
+      if (text === undefined) setPrompt('');
+      askHost(value);
+      return;
+    }
     // A stop ("Stop the run" — the progress guard's pause offers it) is the Stop: it stops
     // this turn, and with nothing running it starts nothing rather than a fresh run.
     if (!startsRun(value)) {
@@ -120,7 +128,7 @@ export function useCanvasTurnQueue({ evaluateCanvas, exportArtifact }: {
       return;
     }
     evaluateCanvasRef.current(text);
-  }, [assistantGate.assistantAllowed, evaluateCanvasRef, holdTurn, prompt, setPrompt, stopCanvasRun]);
+  }, [askHost, assistantGate.assistantAllowed, evaluateCanvasRef, holdTurn, prompt, setPrompt, stopCanvasRun]);
   // eslint-disable-next-line react-hooks/refs
   // Same timing as `useLatestRef`: after commit, before any layout effect.
   useInsertionEffect(() => { startCanvasTurnRef.current = startCanvasTurn; });

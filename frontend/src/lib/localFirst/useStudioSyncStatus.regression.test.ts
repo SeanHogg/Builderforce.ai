@@ -171,6 +171,19 @@ describe('a change of the board the server refused for good', () => {
       await waitFor(() => expect(shown.current).toEqual(REFUSED));
     });
 
+  it.each([['settled', 'idle'], ['waiting to send', 'held']])('regression: a board deleted in the workspace is said to be, with its notes still owed, while the driver is %s', async (_case, state) => {
+    world.mayPush = true;
+    world.driver = { state, pending: 2 };
+    const boardId = await boardWith(2);
+    await store.transact(async (tx) => {
+      const create = (await tx.pending()).find((event) => event.clientEntityId === boardId)!;
+      await tx.deadLetter(create.eventId, 'canvas_board_deleted', AT);
+    });
+    const shown = shownFor(boardId);
+    await waitFor(() => expect(shown.current).toEqual({ state: 'unbound', heldFor: 'deleted', pending: 0 }));
+    expect(await countBoardOwed(store, boardId, ACCOUNT)).toBe(2);
+  });
+
   it('says nothing about another board, nor about the board once a later write of the same card is on the server', async () => {
     world.mayPush = true;
     world.driver = { state: 'idle', pending: 0 };

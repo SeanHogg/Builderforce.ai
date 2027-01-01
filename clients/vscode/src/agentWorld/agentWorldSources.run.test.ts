@@ -37,6 +37,13 @@ describe("run source: mapRunHostMessage", () => {
     expect(resumed.bodies).toEqual([{ type: "agent.answered", askId: "chat:7:confirm" }]);
   });
 
+  it("regression: a call, and a pause on one, carry the board objects they name, so the World walks the agent there", () => {
+    const thinking: RunTrack = { phase: "thinking", running: true, asked: false };
+    const paused = mapRunHostMessage(sync(7, { pendingConfirm: { name: "canvas_update_object", args: { objectId: "prd" } } }), thinking, none);
+    expect(paused.bodies[0]).toMatchObject({ type: "agent.waiting", tool: "canvas_update_object", objects: ["prd"] });
+    expect(mapRunHostMessage(tool(7, { objects: ["prd"] }), thinking, none).bodies).toContainEqual(expect.objectContaining({ type: "agent.tool", objects: ["prd"] }));
+  });
+
   it("does not raise the same pause twice", () => {
     const asked: RunTrack = { phase: "thinking", running: true, asked: true };
     expect(mapRunHostMessage(sync(7, { pendingConfirm: { name: "x", args: {} } }), asked, none).bodies).toEqual([]);

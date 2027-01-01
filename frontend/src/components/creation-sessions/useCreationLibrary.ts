@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { givenBoardName } from '@builderforce/creation-canvas-contract';
 import { brain, creationSessionFoldersApi, creationSessionsApi, workflowDefinitions, type BrainChat, type CreationSessionFolder, type CreationSessionSummary, type WorkflowDefinitionSummary } from '@/lib/builderforceApi';
 import { fetchProjects, listMyAgents } from '@/lib/api';
 import { listIdeProjects } from '@/lib/ideProjectsApi';
@@ -124,7 +125,7 @@ export function useCreationLibrary(): CreationLibrarySurface {
   // `[]` on every render would re-map every item in the library on every keystroke.
   // A board renamed on this device keeps its new name here while the server has yet to hear it, as in the rail.
   const held = useHeldWorkspaceBoards();
-  const sessions = useMemo(() => page?.sessions.map((session) => ({ ...session, title: newerTitle(session, held) })) ?? NO_SESSIONS, [held, page]);
+  const sessions = useMemo(() => page?.sessions.map((session) => ({ ...session, title: givenBoardName(newerTitle(session, held)) ?? t('untitledSession') })) ?? NO_SESSIONS, [held, page, t]);
   const hasMore = page?.hasMore ?? false;
   const loading = page?.key !== requestKey;
 

@@ -187,8 +187,8 @@ function ObjectFoot({ copy, view, foot, setFoot }: { copy: AgentWorldCopy; view:
     const count = view.problemCount ?? 0, problems = fillTemplate(copy.problems, { n: count });
     const tabs: IconBarItem[] = [
         // The count stays in sight while the words ("Problems (2)") are not.
-        ...(view.problems != null ? [{ id: 'problems', label: problems, name: problems, icon: 'alert', badge: count && foot !== 'problems' ? <span className="ds-chip count">{count}</span> : undefined }] : []),
-        ...(view.terminal != null ? [{ id: 'terminal', label: copy.terminal, icon: 'console-reading' }] : []),
+        ...(view.problems != null ? [{ id: 'problems', label: problems, name: problems, icon: 'alert', expands: true, badge: count && foot !== 'problems' ? <span className="ds-chip count">{count}</span> : undefined }] : []),
+        ...(view.terminal != null ? [{ id: 'terminal', label: copy.terminal, icon: 'console-reading', expands: true }] : []),
     ];
     return (
         <div className="aw-ofoot" data-testid="agent-world-object-foot">

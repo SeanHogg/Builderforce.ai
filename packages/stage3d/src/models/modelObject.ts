@@ -1,6 +1,6 @@
 /** What every model needs once it is a three tree: where it stands, how big it is, and giving its memory back. */
 
-import { Box3, Group, InstancedMesh, Matrix4, Mesh, Texture, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
+import { Box3, Group, InstancedMesh, Matrix4, Mesh, SkinnedMesh, Texture, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
 import { STEP_ITEMS, type Steps } from './mesh/steps';
 import { ModelRefused } from './modelLimits';
 
@@ -10,6 +10,24 @@ export interface ModelRest {
   size: [number, number, number];
   position: [number, number, number];
   scale: number;
+}
+
+/** Every object of a tree, a parent before its children, with how deep it is (the tree's own root: 0). Any depth, as no call nests in another. */
+export function* objectsIn(root: Object3D): Generator<{ object: Object3D; depth: number }, void, void> {
+  const pending = [{ object: root, depth: 0 }];
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    yield next;
+    const { children } = next.object;
+    for (let at = children.length - 1; at >= 0; at -= 1) pending.push({ object: children[at]!, depth: next.depth + 1 });
+  }
+}
+
+/** Refuse a vertex that follows a joint its skeleton does not have. */
+function checkBones(mesh: SkinnedMesh, index: number): void {
+  const { skinIndex, skinWeight } = mesh.geometry.attributes;
+  for (let part = 0; part < 4; part += 1) {
+    if (skinWeight!.getComponent(index, part) !== 0 && !mesh.skeleton.bones[skinIndex!.getComponent(index, part)]) throw new ModelRefused('malformed');
+  }
 }
 
 /** Every place a mesh is drawn at: its own, or that of each copy it draws as an instance. The same matrix is filled in each time. */
@@ -32,12 +50,13 @@ function* boxAround(object: Object3D): Steps<Box3> {
   const meshes: Mesh[] = [];
   // As before a frame is drawn: a skinned mesh is measured by its bones, wherever they come in the tree.
   object.updateMatrixWorld(true);
-  object.traverse((child) => { if (child instanceof Mesh) meshes.push(child); });
+  for (const { object: child } of objectsIn(object)) if (child instanceof Mesh) meshes.push(child);
   let measured = 0;
   for (const mesh of meshes) {
     const count = (mesh.geometry as BufferGeometry).getAttribute('position')?.count ?? 0;
     for (const place of placesOf(mesh)) {
       for (let index = 0; index < count; index += 1) {
+        if (mesh instanceof SkinnedMesh) checkBones(mesh, index);
         box.expandByPoint(mesh.getVertexPosition(index, point).applyMatrix4(place));
         measured += 1;
         if (measured % STEP_ITEMS === 0) yield;
@@ -81,14 +100,15 @@ interface Drawn {
 /** Free every geometry, material and texture under `object`, each once. */
 export function disposeModel(object: Object3D): void {
   const owned = new Set<{ dispose: () => void }>();
-  object.traverse((child) => {
+  for (const { object: child } of objectsIn(object)) {
     const { geometry, material, skeleton } = child as Object3D & Drawn;
+    if (child instanceof InstancedMesh) owned.add(child);
     if (geometry) owned.add(geometry);
     if (skeleton) owned.add(skeleton);
     for (const one of Array.isArray(material) ? material : material ? [material] : []) {
       owned.add(one);
       for (const value of Object.values(one)) if (value instanceof Texture) owned.add(value);
     }
-  });
+  }
   for (const thing of owned) thing.dispose();
 }

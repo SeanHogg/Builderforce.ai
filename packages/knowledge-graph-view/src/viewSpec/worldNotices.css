@@ -1,0 +1,40 @@
+/* What the World has to tell (`WorldNotices`): over the stage and everything on it, in the middle, under the header. */
+.aw-notices {
+  position: absolute;
+  z-index: calc(var(--bf-z-overlay, 20) + 1);
+  top: 48px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: min(34rem, calc(100% - 16px));
+  max-height: calc(100% - 64px);
+  overflow: auto;
+  transform: translateX(-50%);
+}
+.aw-notice {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--bf-border);
+  border-radius: 8px;
+  background: var(--bf-surface);
+  color: var(--bf-text);
+  font-size: 13px;
+}
+.aw-notice[data-tone='problem'] { border-color: var(--bf-warning, var(--bf-text)); }
+.aw-notice p { margin: 0; overflow-wrap: anywhere; }
+.aw-notice .aw-notice__line { margin-top: 4px; font-size: 12px; color: var(--bf-text-muted); }
+.aw-notice__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.aw-notice__actions .aw-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.aw-notice__review { min-width: 0; margin-top: 8px; }
+/* In a drawer it stands in the flow of what is around it. */
+.aw-rd-notices { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+
+/* The session's own controls in the World's header (`WorldHostContract.controls`). On a narrow screen they take a row of their own. */
+.aw-header__controls { display: flex; align-items: center; gap: 6px; flex: none; }
+@media (max-width: 1220px) {
+  .aw-header:has(.aw-header__controls) { flex: 0 0 auto; flex-wrap: wrap; height: auto; min-height: 48px; }
+  .aw-header__controls { order: 9; flex: 1 0 100%; justify-content: flex-end; }
+}

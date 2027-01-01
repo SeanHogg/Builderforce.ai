@@ -158,6 +158,8 @@ export * from './canvasObjectFieldVocabulary.js';
 export * from './canvasSpecVocabulary/index.js';
 
 export * from './slug.js';
+// The name of a session nobody named, and the one reader of it. See boardName.ts.
+export * from './boardName.js';
 // Least squares and the trailing mean — the arithmetic every forecast shares.
 export * from './series.js';
 export * from './html.js';

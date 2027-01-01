@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./objectKinds": "./src/objectKinds.ts",
-    "./creativeCapabilities": "./src/creativeCapabilities.ts"
+    "./creativeCapabilities": "./src/creativeCapabilities.ts",
+    "./testing": "./src/testing.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

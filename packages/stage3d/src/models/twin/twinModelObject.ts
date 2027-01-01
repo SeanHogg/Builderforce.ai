@@ -4,14 +4,25 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, FrontSide, Group, M
 import { finish, type Steps } from '../mesh/steps';
 import type { TwinMaterial, TwinMesh, TwinModelParts } from './twinModel';
 
-function geometryOf(mesh: TwinMesh): BufferGeometry {
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-  if (mesh.normals) geometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3));
-  if (mesh.uvs) geometry.setAttribute('uv', new BufferAttribute(mesh.uvs, 2));
-  if (mesh.colors) geometry.setAttribute('color', new BufferAttribute(mesh.colors.values, mesh.colors.width));
-  if (mesh.indices) geometry.setIndex(new BufferAttribute(mesh.indices, 1));
-  return geometry;
+/** Makes a model's geometries. Shapes that have one array in common share its attribute, so a writer writes it once. */
+function geometryMaker(): (mesh: TwinMesh) => BufferGeometry {
+  const made = new Map<Float32Array | Uint32Array, BufferAttribute>();
+  const attributeOf = (values: Float32Array | Uint32Array, width: number): BufferAttribute => {
+    const known = made.get(values);
+    if (known?.itemSize === width) return known;
+    const attribute = new BufferAttribute(values, width);
+    made.set(values, attribute);
+    return attribute;
+  };
+  return (mesh) => {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', attributeOf(mesh.positions, 3));
+    if (mesh.normals) geometry.setAttribute('normal', attributeOf(mesh.normals, 3));
+    if (mesh.uvs) geometry.setAttribute('uv', attributeOf(mesh.uvs, 2));
+    if (mesh.colors) geometry.setAttribute('color', attributeOf(mesh.colors.values, mesh.colors.width));
+    if (mesh.indices) geometry.setIndex(attributeOf(mesh.indices, 1));
+    return geometry;
+  };
 }
 
 /** The material without its pictures: those are written as bytes (`twinMaterialWriter.ts`), never decoded and encoded again. */
@@ -29,6 +40,7 @@ function materialOf(material: TwinMaterial, mesh: TwinMesh): MeshStandardMateria
  * material stands for which, so a writer can add what three's material does not hold.
  */
 export function twinModelBuilder(parts: TwinModelParts, onMaterial?: (made: MeshStandardMaterial, from: TwinMaterial) => void): () => Steps<Group> {
+  const geometryOf = geometryMaker();
   const materials = new Map<number, MeshStandardMaterial>();
   const shapes = new Map<number, { geometry: BufferGeometry; material: MeshStandardMaterial }>();
   const materialFor = (mesh: TwinMesh): MeshStandardMaterial => {

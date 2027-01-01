@@ -3,12 +3,14 @@
  * that place, M:1174 `place: 'card:…'`):
  * - a shell command at the Terminal kiosk;
  * - any other build tool at the kiosk of the build it is about (the tools' own selection rule, `pickCanvasBuild`);
- * - any other canvas tool at the board object its arguments name (`objectId`, a diagram's `sourceObjectId`, a link's
+ * - any other tool at the board object its arguments name (`objectId`, a diagram's `sourceObjectId`, a link's
  *   `sourceId`): that object's card or landmark, under the ONE id `BoardAgentWorld` gives it (`objectPlaceId`).
  * The agent then walks to that place's door (`agent.tool`'s `place`). A call naming no place clears the agent's place
  * (the reducer clears its focus), as the mockup's does. Pure.
  */
 
+import { RUN_COMMAND_TOOL } from '@builderforce/agent-tools';
+import type { CallPlace } from '@builderforce/agent-world';
 import { CANVAS_SHELL_TOOLS } from '@builderforce/creation-canvas-contract';
 import { toolObjectIds } from '@seanhogg/builderforce-brain-embedded';
 import { CANVAS_BUILD_TOOLS } from '@/lib/canvasBuildToolNames';
@@ -49,6 +51,8 @@ function namedObject(args: unknown, objectIds: readonly string[]): string | unde
 
 /** The World place a tool call works at, or undefined for a call that names no place on this board. */
 export function worldToolPlace(tool: string, args: unknown, places: WorldToolPlaces): string | undefined {
+  // The editor's own shell works at the same Terminal; with none on this board it names no place.
+  if (tool === RUN_COMMAND_TOOL) return places.terminal ? TERMINAL_PLACE_ID : undefined;
   const given = argsOf(args);
   if (CANVAS_BUILD_TOOLS.has(tool)) {
     if (tool === CREATE_BUILD) return undefined;
@@ -56,7 +60,15 @@ export function worldToolPlace(tool: string, args: unknown, places: WorldToolPla
     const pick = pickCanvasBuild(places.appNodeIds.map((objectId) => ({ objectId })), given.objectId);
     return 'build' in pick ? objectPlaceId(pick.build.objectId) : undefined;
   }
-  if (!tool.startsWith('canvas_')) return undefined;
   const object = namedObject(args, places.objectIds ?? []);
   return object ? objectPlaceId(object) : undefined;
 }
+
+/** {@link worldToolPlace} for a call known by its tool and the objects it names (`placeCalls`): a host's run whose arguments stay with it. */
+export const callPlaceOn = (places: WorldToolPlaces): CallPlace => (tool, objects) => {
+  for (const objectId of objects) {
+    const place = worldToolPlace(tool, { objectId }, places);
+    if (place) return place;
+  }
+  return objects.length ? undefined : worldToolPlace(tool, undefined, places);
+};

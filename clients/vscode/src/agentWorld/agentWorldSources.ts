@@ -10,6 +10,7 @@ import { observeToolCallPrompts, type ToolCallPromptEvent } from "../chat/toolCa
 import type { ChildView } from "../child/childRuns";
 import { AGENT_WORLD_REPORT_SUBJECT } from "../composerCommands/launcherAgents/worldReport";
 import { hostLog } from "../host/hostLog";
+import { callObjects } from "../shared/callObjects";
 import { messageOf } from "../shared/messageOf";
 import { NATIVE_AGENT_ID, createAgentWorldHub, namedAgentId, runAgentId, type AgentWorldHub } from "./agentWorldHub";
 import { mapRunHostMessage, type RunTrack } from "./runHostMapping";
@@ -77,6 +78,8 @@ interface OpenCall {
   title: string;
   kind: ToolKind | undefined;
   locations: Locations;
+  /** The board objects its input names. */
+  named: ReturnType<typeof callObjects>;
 }
 
 /** What the source remembers of one agent's turn between updates. */
@@ -95,7 +98,7 @@ function rangeAt(locations: Locations, path: string): { start: number; end: numb
 
 function finishBodies(agentId: string, call: OpenCall, ok: boolean): ProtocolBody[] {
   const path = writtenPathOf(call.kind, call.locations);
-  const bodies: ProtocolBody[] = [{ type: "agent.tool", agentId, tool: call.title, phase: "end", label: call.title, ok, mutating: path !== undefined, ...(path ? { path } : {}) }];
+  const bodies: ProtocolBody[] = [{ type: "agent.tool", agentId, tool: call.title, phase: "end", label: call.title, ok, mutating: path !== undefined, ...(path ? { path } : {}), ...call.named }];
   if (path && ok) {
     const range = rangeAt(call.locations, path);
     bodies.push({ type: "file.changed", agentId, path, tool: call.title, change: call.kind === "delete" ? "delete" : call.kind === "move" ? "move" : "edit", ...(range ? { range } : {}) });
@@ -112,10 +115,10 @@ export function mapAcpUpdate(agentId: string, update: SessionUpdate, track: AcpT
       return [{ type: "agent.status", agentId, state: "thinking" }];
     case "tool_call": {
       track.thinking = false;
-      const call: OpenCall = { title: update.title, kind: update.kind, locations: update.locations };
+      const call: OpenCall = { title: update.title, kind: update.kind, locations: update.locations, named: callObjects(update.rawInput) };
       const start: ProtocolBody[] = [
         { type: "agent.status", agentId, state: "executing" },
-        { type: "agent.tool", agentId, tool: call.title, phase: "start", label: call.title },
+        { type: "agent.tool", agentId, tool: call.title, phase: "start", label: call.title, ...call.named },
       ];
       if (update.status && FINISHED.has(update.status)) return [...start, ...finishBodies(agentId, call, update.status === "completed")];
       track.open.set(update.toolCallId, call);
@@ -126,6 +129,7 @@ export function mapAcpUpdate(agentId: string, update: SessionUpdate, track: AcpT
       if (!call) return [];
       if (update.title) call.title = update.title;
       if (update.kind) call.kind = update.kind;
+      if (update.rawInput !== undefined) call.named = callObjects(update.rawInput);
       if (update.locations && update.locations.length > 0) call.locations = update.locations;
       if (!update.status || !FINISHED.has(update.status)) return [];
       track.open.delete(update.toolCallId);

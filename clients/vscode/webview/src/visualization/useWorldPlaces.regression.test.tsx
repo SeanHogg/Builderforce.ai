@@ -15,10 +15,12 @@ vi.mock('./ProjectBoardPlace', () => ({ ProjectBoardPlace: () => null }));
 vi.mock('../screens/Project360Screen', () => ({ Project360Screen: () => null }));
 vi.mock('../screens/ProjectPageScreen', () => ({ ProjectPageScreen: () => null }));
 
+const Board = () => null;
+
 it('regression: a VS Code board landmark opens a closeable object without selecting a drawer tab', () => {
   const focus = vi.fn();
   const init = { labels: { 'world.board': 'Project board' } } as unknown as InitData;
-  const ports = { loadObjects: vi.fn() };
+  const ports = { loadObjects: vi.fn(), Board };
   const root = createRoot(document.createElement('div'));
   let current!: ReturnType<typeof useWorldPlaces>;
   function Probe() { current = useWorldPlaces(init, focus, ports); return null; }
@@ -37,7 +39,7 @@ it('regression: a VS Code board landmark opens a closeable object without select
 it('regression: an object opens on its canvas with that object named, so it is selected there', async () => {
   const init = { labels: {}, signedIn: true, session: { id: 's1' } } as unknown as InitData;
   const mail = { id: 'canvas:mail', title: 'Spring mail', kind: 'emailCampaign' };
-  const ports = { loadObjects: async () => ({ objects: [mail] }) };
+  const ports = { loadObjects: async () => ({ objects: [mail] }), Board };
   const focus = vi.fn();
   const root = createRoot(document.createElement('div'));
   let current!: ReturnType<typeof useWorldPlaces>;
@@ -54,10 +56,28 @@ it('regression: an object opens on its canvas with that object named, so it is s
   root.unmount();
 });
 
+it('regression: signed out, the World is on this device\'s draft, and a session of the workspace opened before does not come back', () => {
+  const ports = { loadObjects: async () => ({ objects: [] }), Board };
+  const focus = vi.fn();
+  const root = createRoot(document.createElement('div'));
+  let current!: ReturnType<typeof useWorldPlaces>;
+  function Probe({ init }: { init: InitData }) { current = useWorldPlaces(init, focus, ports); return null; }
+  const show = (init: object) => flushSync(() => root.render(<Probe init={{ labels: {}, ...init } as unknown as InitData} />));
+  const saved = { signedIn: true, session: { id: 's1' } };
+  show(saved);
+  flushSync(() => bridge.deliver({ place: { kind: 'work', record: { kind: 'session', id: 's2', title: 'Other' } }, labels: {} } as WorldPlaceFrame));
+  expect(current.session).toEqual({ id: 's2' });
+  show({ signedIn: false, session: { id: 'd1', durable: false } });
+  expect(current.session).toEqual({ id: 'd1', durable: false });
+  show(saved);
+  expect(current.session).toEqual({ id: 's1' });
+  root.unmount();
+});
+
 it('regression: Insights open as a place when no project is selected', () => {
   const init = { labels: { 'world.health': 'Insights' } } as unknown as InitData;
   const root = createRoot(document.createElement('div'));
-  const ports = { loadObjects: vi.fn() };
+  const ports = { loadObjects: vi.fn(), Board };
   const focus = vi.fn();
   let current!: ReturnType<typeof useWorldPlaces>;
   function Probe() { current = useWorldPlaces(init, focus, ports); return null; }

@@ -76,7 +76,7 @@ const RECOVERED: Partial<BrainRunSnapshot> = {
 
 function renderPanel(openWorldAgent?: (id: string) => void) {
   const bridge: CanvasBoardBridge = {
-    sessionId: SESSION, title: 'Agents', persistence: 'server', objects: OBJECTS, appManifest: null, agentNodes: appManifestAgentNodes(OBJECTS),
+    sessionId: SESSION, title: 'Agents', persistence: 'server', settled: true, objects: OBJECTS, appManifest: null, agentNodes: appManifestAgentNodes(OBJECTS),
     openWorldAgent, viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn(),
   };
   const [instance] = roomStationInstances(OBJECTS).filter((candidate) => candidate.station === 'agents');

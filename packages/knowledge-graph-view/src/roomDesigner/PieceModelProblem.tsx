@@ -5,11 +5,13 @@
 
 import type { RoomFurnitureModel } from '@builderforce/creation-canvas-contract';
 import { useUploadedModel, type ReadModelFile } from '@builderforce/stage3d';
+import { fillTemplate } from '../template';
 import { refusalText } from './roomWords';
 import type { RoomDesignerLabels } from './roomDesignerTypes';
 
 export default function PieceModelProblem({ model, readModel, labels }: { model: RoomFurnitureModel; readModel: ReadModelFile; labels: RoomDesignerLabels }) {
     const read = useUploadedModel(readModel, model);
-    const reason = read && read.model === null ? refusalText(read.error, labels) : null;
+    // A file that did not arrive is no fault of the model's, and a plain box all the same.
+    const reason = read && read.model === null ? refusalText(read.error, labels) ?? fillTemplate(labels.exportOmittedModel, { name: labels.kind.model }) : null;
     return reason && <p className="aw-rd-warn" role="status">{reason}</p>;
 }

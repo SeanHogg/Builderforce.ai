@@ -1,6 +1,7 @@
 /** Branching a board and reviewing the merge back into its parent. */
 import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback } from 'react';
+import { UNNAMED_SESSION, givenBoardName } from '@builderforce/creation-canvas-contract';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { canvasNavigate } from '@/lib/canvasHost';
 import { faultText } from '@/lib/apiClient';
@@ -11,7 +12,8 @@ import { persistedGraphFromBoard } from '@/domains/canvas/domain/canvasBoard';
 import { useCanvasBranchingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-export function useCanvasBranching() {
+/** `awaitingText` says why the server cannot be asked about the session, when it cannot (`useAwaitingServerText`). */
+export function useCanvasBranching(awaitingText: string | null = null) {
   const { branchParentId, mergeReview, setMergeReview } = useCanvasBranchingSlice();
   const { title } = useCanvasViewSlice();
   const { t } = useCanvasI18nSlice();
@@ -20,11 +22,14 @@ export function useCanvasBranching() {
   const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   const createBranch = useCallback(() => {
     if (persistence !== 'server') { requireAccount('branch', 'Create an account to branch this canvas', 'Branches need durable version history so you can compare and merge safely without losing your local work.'); return; }
+    if (awaitingText) { setNotice(awaitingText); return; }
     setNotice(t('noticeCreatingBranch'));
-    void creationSessionsApi.branch(sessionId, `${title} — branch`).then(async ({ session }) => {
+    const given = givenBoardName(title);
+    // A branch of a board nobody named is unnamed too, so each person reads the default in their own language.
+    void creationSessionsApi.branch(sessionId, given === undefined ? UNNAMED_SESSION : `${given} — branch`).then(async ({ session }) => {
       canvasNavigate(canvasSessionPath(session.id));
     }).catch((error) => setNotice(faultText(error, t('noticeCreateBranchFailed'))));
-  }, [persistence, requireAccount, sessionId, setNotice, t, title]);
+  }, [awaitingText, persistence, requireAccount, sessionId, setNotice, t, title]);
 
   const prepareMerge = useCallback(() => {
     if (!branchParentId || persistence !== 'server') return;

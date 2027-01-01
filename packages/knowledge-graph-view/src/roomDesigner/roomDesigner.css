@@ -11,6 +11,8 @@
 
 .aw-rd-hint, .aw-rd-status { margin: 0; font-size: 11px; line-height: 1.45; color: var(--bf-text-muted); }
 .aw-rd-error { margin: 0; font-size: 11px; color: var(--bf-danger); }
+/* Brought into view with its section's padding under it, and clear of a page's sticky head. */
+.aw-rd-answer { scroll-margin-block: 56px 12px; }
 .aw-rd-file { display: none; }
 .aw-rd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 

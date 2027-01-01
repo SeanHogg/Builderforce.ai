@@ -18,7 +18,7 @@ import { useBoardOpen } from './useBoardOpen';
 import { useReportBoardFrontier } from './useReportBoardFrontier';
 
 export function useCanvasSession() {
-  const { boardLoaded, boardReconciled, ensureBoardSession, refreshFromServer, serverReady, serverRoleResolved } = useBoardOpen();
+  const { boardLoaded, boardReconciled, ensureBoardSession, refreshFromServer, serverHold, serverReady, serverRoleResolved } = useBoardOpen();
   const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
   const { nodes, edges, setNodesOnScreen: setNodes, setEdgesOnScreen: setEdges } = useCanvasGraph();
   const { hydratedRef, lastSavedGraphRef, viewportRef } = useCanvasRefsSlice();
@@ -106,5 +106,5 @@ export function useCanvasSession() {
         return JSON.stringify(current) === JSON.stringify(next) ? current : next;
       });
   }, { intervalMs: 20_000, enabled: evermindLiveEnabled && onScreen, restartKey: evermindBindingKey });
-  return { currentSnapshot, refreshFromServer, ensureBoardSession, serverReady, boardLoaded, serverRoleResolved };
+  return { currentSnapshot, refreshFromServer, ensureBoardSession, serverHold, serverReady, boardLoaded, boardSettled: boardLoaded && (persistence === 'local' || boardReconciled), serverRoleResolved };
 }

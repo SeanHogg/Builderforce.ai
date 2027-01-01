@@ -30,6 +30,7 @@ export const ROOM_DESIGNER_LABELS_EN: RoomDesignerLabels = {
     uploadModelHint: 'STL, OBJ, glTF, GLB or STEP. Pieces can stand anywhere in the world: drag them out of HQ.',
     uploading: 'Uploading…',
     uploadFailed: 'The upload did not go through. Try again.',
+    uploadNeedsAccount: 'Nothing was added: uploaded files are kept in your workspace. Sign in, then try again.',
     selected: 'Selected piece',
     noSelection: 'Click a piece in the world to pick it up. Drag to move it, R to turn it, Delete to remove it.',
     rotateLeft: 'Turn left',

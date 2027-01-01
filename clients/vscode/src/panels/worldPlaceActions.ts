@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { worldPlaceLabels } from "./projectPageLabels";
 import { openWorkspace } from "../workspace/openWorkspace";
+import { surfaceError } from "../diagnostics/errorReporter";
 
 import { PROJECT_PAGE_VIEWS, type ProjectPageView } from "./worldPlaceProtocol";
 
@@ -8,6 +9,15 @@ import { PROJECT_PAGE_VIEWS, type ProjectPageView } from "./worldPlaceProtocol";
 export function projectPageChoices(): { view: ProjectPageView; label: string }[] {
   const labels = worldPlaceLabels();
   return PROJECT_PAGE_VIEWS.map(view => ({ view, label: labels[view + ".title"]! }));
+}
+
+/** What a person asks Brain from the World goes to a chat on the session they asked it in: sent, or left in the composer to finish. */
+export async function askWorldChat(ctx: vscode.ExtensionContext, ask: { text: string; send: boolean; sessionId?: string }): Promise<void> {
+  try {
+    await openWorkspace(ctx, { kind: "seed", text: ask.text, ...(ask.send ? { send: true } : {}) }, ask.sessionId ? { sessionId: ask.sessionId } : undefined);
+  } catch (error) {
+    surfaceError(error, "webview:agentWorld", vscode.l10n.t("The Agent World could not complete that action."));
+  }
 }
 
 export interface ProjectPlaceAction {

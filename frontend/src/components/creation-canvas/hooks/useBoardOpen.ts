@@ -7,7 +7,8 @@
  * "load failed" over a board the device holds. The reads and writes themselves are `boardOpen`,
  * `boardSession` and `boardCommit`; this hook only puts their results into React state.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { UNNAMED_SESSION } from '@builderforce/creation-canvas-contract';
 import { useLatestRef } from './useLatestRef';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
@@ -21,17 +22,24 @@ import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canva
 import { useSessionObjectsSlice, useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { drainSessionBoardWrites } from '../sessionBoardWriters';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
-import { getStudioRuntime, studioDestination } from '@/lib/localFirst/studioRuntime';
+import { getStudioRuntime, retryStudioRuntime, studioDestination, type StudioRuntime } from '@/lib/localFirst/studioRuntime';
+import { useStudioBoots } from '@/lib/localFirst/useStudioBoots';
 import { listBoardConflicts } from '@/domains/canvas/infrastructure/localFirst/boardConflicts';
 import { reconcileBoard } from '@/domains/canvas/infrastructure/localFirst/boardOpen';
 import { readBoardHeader, touchesHeader } from '@/domains/canvas/infrastructure/localFirst/boardHeader';
 import { readBoard } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
+import { draftTouched, isHostDraft, isUntouchedDraft } from '@/domains/canvas/infrastructure/localFirst/hostDrafts';
+import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
 import { storedCameraOf } from '@/domains/canvas/infrastructure/localFirst/boardCamera';
 import type { BoardViewport } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
 import { isBoardAccepted } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { openBoardSession, setOnScreenBoard, onScreenBoardId, type BoardSession, type BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { awaitBoardCreated, updateLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';
+import { BOARD_NOT_READABLE } from '@/domains/canvas/infrastructure/localFirst/pullBoardSource';
 import { useBoardReadIn } from './useBoardReadIn';
+import { useReopenWhenReachable } from './useReopenWhenReachable';
+import { useServerHold } from './useServerHold';
+import { useBoardProblemWriters } from '../worldBoard/boardProblems';
 
 export function useBoardOpen() {
   // The board, the session and the runtime's state are read, not carried. `canEdit`: whether this person's edits are saved at all — a viewer's screen is never "unsaved".
@@ -57,11 +65,18 @@ export function useBoardOpen() {
    * same commit as the loaded nodes, so the first render that sees `true` sees them too.
    */
   const [boardLoaded, setBoardLoaded] = useState(false);
-  /** The server has this board (it was seeded from it, or has accepted it): server-only calls may be made. */
-  const [serverReady, setServerReady] = useState(false);
+  /** Whether the server has this board (it was seeded from it, or has accepted it), or why not. Held: server-only calls may be made. */
+  const { serverHold, setServerReady, noteServerGave, noteOpenFailed } = useServerHold(sessionId);
+  const serverReady = serverHold === 'held';
   const [serverRoleResolved, setServerRoleResolved] = useState(false);
   /** This tab's open board (`boardSession`): what autosave commits through. */
   const boardSessionRef = useRef<BoardSession | null>(null);
+  /** The board this canvas is on; null once it is closed. */
+  const openBoardRef = useRef<string | null>(null);
+  useEffect(() => {
+    openBoardRef.current = sessionId;
+    return () => { openBoardRef.current = null; };
+  }, [sessionId]);
   /**
    * The server revision a detail read announced, committed only once that board is actually SHOWN (or
    * found current): a refused read-in must leave the revision behind so the poll asks again.
@@ -116,11 +131,39 @@ export function useBoardOpen() {
   // Putting a reconcile's board on screen, and the gate that holds a refresh back while this tab is busy.
   const { applyOutcome, boardReconciled, flushRevision, markReconciled, noteAccepted, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showHeader, showIfIdle, showReplica } = useBoardReadIn({
     canEdit, commitRevision, currentGraphRef, lastSavedGraphRef, persistence, sessionId, boardSessionRef, pendingRevisionRef, applyServerDetailRef,
-    setServerReady, setSessionRole, setTitle, setNodes, setEdges, setTimeline, setSessionMode_, setBranchParentId, setNotice, t,
+    setServerReady, noteServerGave, noteOpenFailed, setSessionRole, setTitle, setNodes, setEdges, setTimeline, setSessionMode_, setBranchParentId, setNotice, t,
   });
+
+  const problems = useBoardProblemWriters();
+  const [openAttempt, setOpenAttempt] = useState(0);
+  const openAgain = useCallback(() => { setLoadingSession(true); setOpenAttempt((was) => was + 1); }, [setLoadingSession]);
+  const reopenWhenReachable = useReopenWhenReachable({
+    sessionId, optionsFor: (runtime) => reconcileOptions(runtime, undefined, false),
+    // A board made here meanwhile stays as it is on screen.
+    reopen: () => { if (!boardSessionRef.current) openAgain(); },
+  });
+
+  // A host's draft starts empty: neither the demo nor the board that was open before it is the person's. Before it is painted.
+  useLayoutEffect(() => {
+    if (!isHostDraft(sessionId)) return;
+    setNodes([]);
+    setEdges([]);
+    setTimeline([]);
+    setTitle(UNNAMED_SESSION);
+  }, [sessionId, setEdges, setNodes, setTimeline, setTitle]);
+  // Nothing was put on this draft, and its board is a workspace's now (another panel had it, and its work): read it there.
+  useEffect(() => {
+    if (persistence === 'server' && boardLoaded && isUntouchedDraft(sessionId)) openAgain();
+  }, [boardLoaded, openAgain, persistence, sessionId]);
 
   useEffect(() => {
     let cancelled = false;
+    let stopWaiting: (() => void) | undefined;
+    /** The server could not be asked for a board this device does not hold. */
+    const unreachable = () => { noteOpenFailed('unreachable'); stopWaiting = reopenWhenReachable(); };
+    problems.opening();
+    /** Said in the pill and, until it is put right, in the World with a way to try again. */
+    const failed = (text: string, retry: () => void = openAgain) => { setNotice(text); problems.openFailed({ text, retry }); };
     const openedAt = performance.now();
     // Telemetry about the SERVER's answer: only when the server was asked and the network is up — an
     // offline open is not an outage worth a request, or a report, per board.
@@ -133,8 +176,9 @@ export function useBoardOpen() {
       const runtime = await getStudioRuntime();
       if (cancelled) return;
       if (!runtime) {
+        noteOpenFailed('unreachable');
         // Durable or visible, never fake: nothing on screen may claim to be saved where it is not.
-        setNotice(t('noticeStorageUnavailable'));
+        failed(t('noticeStorageUnavailable'), () => { void retryStudioRuntime().then(openAgain, (error: unknown) => reportLocalFirstFailure('useBoardOpen.storage', error)); });
         setLoadingSession(false);
         return;
       }
@@ -168,6 +212,8 @@ export function useBoardOpen() {
         // First open of a server board on this device: it is seeded into the store, then shown.
         const seeded = await readBoard(runtime.store, sessionId);
         if (cancelled || !seeded) return;
+        noteServerGave();
+        draftTouched(sessionId);
         const board = showReplica(seeded, await renderable(runtime, seeded));
         flushRevision();
         boardSessionRef.current?.dispose();
@@ -181,7 +227,9 @@ export function useBoardOpen() {
         markReconciled();
         noteSaveState();
       } else if (persistence === 'local') {
-        // A guest's board nobody has written yet (an id typed or bookmarked): the starter board stays.
+        // A guest's board nobody has written yet (an id typed or bookmarked): the starter board stays. A host's draft is empty, and stored
+        // once something is on it (`useBoardAutosave`).
+        if (isUntouchedDraft(sessionId)) lastSavedGraphRef.current = boardSignature({ nodes: [], edges: [] });
         onBoardLoaded([]);
         setBoardLoaded(true);
         hydratedRef.current = true;
@@ -190,22 +238,37 @@ export function useBoardOpen() {
         // Never opened on this device, and the server is out of reach or does not give this person the board: say so; nothing is on
         // screen to lose. The reconcile names its own outcomes with a code (`board_not_readable`), which is not a sentence to show.
         const reason = outcome.kind === 'offline' ? outcome.error : undefined;
-        setNotice(reason && !/^[a-z_]+$/.test(reason) ? faultText(new Error(reason), t('noticeLoadSessionFailed')) : t('noticeLoadSessionFailed'));
+        if (reason === BOARD_NOT_READABLE) noteOpenFailed('unreadable');
+        else unreachable();
+        failed(reason && !/^[a-z_]+$/.test(reason) ? faultText(new Error(reason), t('noticeLoadSessionFailed')) : t('noticeLoadSessionFailed'));
       }
       setLoadingSession(false);
     })().catch((error: unknown) => {
       reportLocalFirstFailure('useCanvasSession.open', error);
+      if (cancelled) return;
       record('failed');
-      setNotice(faultText(error, t('noticeLoadSessionFailed')));
+      if (persistence === 'server' && !boardSessionRef.current) unreachable();
+      // The device's copy is on screen, perhaps worked on already: only what the server has is asked for again.
+      failed(faultText(error, t('noticeLoadSessionFailed')), boardSessionRef.current ? () => {
+        // Being reconciled is what ends it (`markReconciled`), now or once a refused read-in is let in. Anything else is said again.
+        const still = () => setNotice(t('noticeLoadSessionFailed'));
+        void refreshFromServer(t('noticeUpdatedLive')).then((outcome) => { if (outcome !== 'reconciled') still(); }, (again: unknown) => {
+          reportLocalFirstFailure('useBoardOpen.retry', again);
+          still();
+        });
+      } : openAgain);
       setLoadingSession(false);
     });
-    return () => { cancelled = true; boardSessionRef.current?.dispose(); boardSessionRef.current = null; };
-  // The open runs once per board: its callbacks are read through refs or are stable setters.
+    return () => { cancelled = true; stopWaiting?.(); boardSessionRef.current?.dispose(); boardSessionRef.current = null; };
+  // The open runs once per board, and again when the person asks: its callbacks are read through refs or are stable setters.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId]);
+  }, [sessionId, openAttempt]);
 
   // Read through a ref: the follow below must not start over, and drop a change it was about to read, when a permission resolves.
   const showIfIdleRef = useLatestRef(showIfIdle);
+  const boots = useStudioBoots();
+  /** This board was opened as one of this device alone, whatever it is called since. */
+  const wasLocalRef = useRef(persistence === 'local');
   /**
    * Another TAB of this browser changed this board (or the upload queue rewrote a url): the store is
    * the truth, so what is on screen follows it — but never over edits this tab has not written yet. The
@@ -217,8 +280,17 @@ export function useBoardOpen() {
     let timer: number | undefined;
     /** The header was written since it was last read. */
     let headerMoved = false;
+    // The server accepting the board is what makes its server-only calls (presence, live room) worth making.
+    const checkAccepted = (runtime: StudioRuntime) => {
+      const destination = studioDestination();
+      if (persistence !== 'server' || destination.kind !== 'bound') return;
+      void isBoardAccepted(runtime.store, sessionId, destination).then((accepted) => { if (accepted && !cancelled) { setServerReady(true); noteAccepted(); } })
+        .catch((error: unknown) => reportLocalFirstFailure('useBoardOpen.accepted', error));
+    };
     void getStudioRuntime().then((runtime) => {
       if (cancelled || !runtime) return;
+      // A draft the workspace took while it was on screen: it was accepted before this board was called a saved one.
+      if (wasLocalRef.current) checkAccepted(runtime);
       unsubscribe = runtime.store.subscribe((change) => {
         headerMoved ||= touchesHeader(change, sessionId);
         window.clearTimeout(timer);
@@ -228,12 +300,7 @@ export function useBoardOpen() {
             void readBoardHeader(runtime.store, sessionId).then((header) => { if (header && !cancelled) showHeader(header); })
               .catch((error: unknown) => reportLocalFirstFailure('useBoardOpen.header', error));
           }
-          // The server accepting the board is what makes its server-only calls (presence, live room) worth making.
-          const destination = studioDestination();
-          if (persistence === 'server' && destination.kind === 'bound') {
-            void isBoardAccepted(runtime.store, sessionId, destination).then((accepted) => { if (accepted && !cancelled) { setServerReady(true); noteAccepted(); } })
-              .catch((error: unknown) => reportLocalFirstFailure('useBoardOpen.accepted', error));
-          }
+          checkAccepted(runtime);
           const session = boardSessionRef.current;
           if (!session || !screenIdleRef.current()) return;
           // The tab went idle (a push was acknowledged, an edit saved): the refresh that was held back runs now.
@@ -250,26 +317,34 @@ export function useBoardOpen() {
       });
     });
     return () => { cancelled = true; window.clearTimeout(timer); unsubscribe?.(); };
-  }, [noteAccepted, persistence, refreshGate, renderable, screenIdleRef, sessionId, showHeader, showIfIdleRef]);
+  }, [boots, noteAccepted, persistence, refreshGate, renderable, screenIdleRef, sessionId, showHeader, showIfIdleRef]);
 
   /**
    * The board this tab has open but the device does not hold yet — a create that failed, a room joiner's
-   * first board, a link whose import failed. The first commit CREATES it (the old store wrote a board
-   * whole on its first save), then the session takes over; a create that fails again is the caller's
-   * to tell the person about.
+   * first board, a link whose import failed. The first commit CREATES it, then the session takes over. A save
+   * made meanwhile waits for that same session and commits its own state to it, in turn, also when the board
+   * closed in between. A create that fails is each caller's to tell the person about; the next one tries again.
    */
-  const ensureBoardSession = useCallback(async (state: BoardState): Promise<BoardSession> => {
-    const existing = boardSessionRef.current;
-    if (existing) return existing;
-    const runtime = await getStudioRuntime();
-    if (!runtime) throw new Error('studio_storage_unavailable');
-    await writeLocalCreationSession(sessionId, { nodes: state.board.nodes, edges: state.board.edges, timeline: state.timeline, ...(state.viewport ? { viewport: state.viewport } : {}) });
-    const replica = await readBoard(runtime.store, sessionId);
-    if (!replica) throw new Error('board_not_created');
-    const session = boardSessionRef.current ?? openBoardSession(runtime.ctx, replica);
-    boardSessionRef.current = session;
-    return session;
+  const ensureBoardSession = useMemo(() => {
+    let opening: Promise<BoardSession> | null = null;
+    const create = async (state: BoardState): Promise<BoardSession> => {
+      const runtime = await getStudioRuntime();
+      if (!runtime) throw new Error('studio_storage_unavailable');
+      await writeLocalCreationSession(sessionId, { nodes: state.board.nodes, edges: state.board.edges, timeline: state.timeline, ...(state.viewport ? { viewport: state.viewport } : {}) });
+      const replica = await readBoard(runtime.store, sessionId);
+      if (!replica) throw new Error('board_not_created');
+      // The board closed meanwhile: its last write still goes through, and nothing is left open behind it.
+      if (openBoardRef.current !== sessionId) return openBoardSession(runtime.ctx, replica, false);
+      const session = boardSessionRef.current ?? openBoardSession(runtime.ctx, replica);
+      boardSessionRef.current = session;
+      return session;
+    };
+    return async (state: BoardState): Promise<BoardSession> => {
+      if (boardSessionRef.current) return boardSessionRef.current;
+      opening ??= create(state).finally(() => { opening = null; });
+      return opening;
+    };
   }, [sessionId]);
 
-  return { boardLoaded, boardReconciled, boardSessionRef, ensureBoardSession, refreshFromServer, serverReady, serverRoleResolved: serverReady && serverRoleResolved };
+  return { boardLoaded, boardReconciled, boardSessionRef, ensureBoardSession, refreshFromServer, serverHold, serverReady, serverRoleResolved: serverReady && serverRoleResolved };
 }

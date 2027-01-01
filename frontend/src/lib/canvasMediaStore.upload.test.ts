@@ -6,10 +6,12 @@ vi.mock('@/lib/builderforceApi', () => ({ request: (path: string, opts: unknown)
 vi.mock('@/lib/apiClient', () => ({ apiRequestStream: (path: string) => stream(path) }));
 vi.mock('@/lib/auth', () => ({ AUTH_API_URL: 'https://api.example.com' }));
 vi.mock('@seanhogg/builderforce-brain-embedded', () => ({ BRAIN_UPLOAD_PATH: '/api/brain/upload' }));
+const report = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/localFirst/reportLocalFirstFailure', () => ({ reportLocalFirstFailure: report }));
 
 import { fetchCanvasMediaBlob, uploadCanvasFile } from './canvasMediaStore';
 
-beforeEach(() => { requestMock.mockReset(); stream.mockReset(); });
+beforeEach(() => { requestMock.mockReset(); stream.mockReset(); report.mockReset(); });
 
 describe('uploadCanvasFile', () => {
   it('sends the file with visibility=private', async () => {
@@ -35,6 +37,13 @@ describe('uploadCanvasFile', () => {
   it('returns null when the upload fails', async () => {
     requestMock.mockRejectedValue(new Error('nope'));
     expect(await uploadCanvasFile(new File(['x'], 'a.png'))).toBeNull();
+  });
+
+  it('regression: why an upload failed is reported', async () => {
+    const refused = new Error('the store is full');
+    requestMock.mockRejectedValue(refused);
+    await uploadCanvasFile(new File(['x'], 'a.png'));
+    expect(report).toHaveBeenCalledExactlyOnceWith('canvasMediaStore.upload', refused);
   });
 
   it('produces a URL fetchCanvasMediaBlob reads through the authenticated helper', async () => {

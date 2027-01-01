@@ -43,6 +43,12 @@ describe("acp source: mapAcpUpdate", () => {
     expect(done[0]).toMatchObject({ tool: "Edit b.ts", path: "b.ts" });
   });
 
+  it("regression: a call carries the board objects its input names, from its start to its end", () => {
+    const track = newAcpTrack();
+    expect(mapAcpUpdate("a", call({ rawInput: { objectId: "prd", text: "x" } }), track).at(-1)).toMatchObject({ phase: "start", objects: ["prd"] });
+    expect(mapAcpUpdate("a", update({ status: "completed" }), track)[0]).toMatchObject({ phase: "end", objects: ["prd"] });
+  });
+
   it("ignores an update for a call it never saw", () => {
     expect(mapAcpUpdate("a", update({ status: "completed" }), newAcpTrack())).toEqual([]);
   });

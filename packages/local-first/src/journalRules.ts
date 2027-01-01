@@ -33,7 +33,7 @@
 import type { LocalFirstTransaction } from './storeContract.js';
 import { selectPendingOf } from './pendingQueries.js';
 import { hashPayload } from './payloadHash.js';
-import type { EntityDestination, JournalEvent, JournalOperation, LocalEntityType, LocalRecord, ServerMapping } from './records.js';
+import type { JournalEvent, JournalOperation, LocalEntityType, LocalRecord, ServerMapping, SyncReceipt } from './records.js';
 import { parseSyncId } from './entityId.js';
 import { recordKey } from './recordKey.js';
 import type { RecordStub } from './recordPartition.js';
@@ -134,40 +134,62 @@ export async function dropPending(tx: LocalFirstTransaction, record: Pick<LocalR
 /**
  * A receipt just mapped this row (server version ≥ 1) while the user kept editing: the edit
  * re-queued a NEWER `import` (the in-flight one was dropped as stale). The server now holds the
- * row, so that import would collide with its own mapping. Turn each newer pending import into
- * the `update` the bound path would have written, based on the version the server holds. The
- * idempotency key is kept, so events that depend on the import follow it.
+ * row, so that import would collide with its own mapping. Turn each newer pending import, or
+ * `create`, into the `update` the bound path would have written, based on the version the server
+ * holds. The idempotency key is kept, so events that depend on it follow it.
  */
-export async function rebaseImportsOntoMapping(
-  tx: LocalFirstTransaction,
-  entityType: LocalRecord['entityType'],
-  clientEntityId: string,
-  destination: EntityDestination,
-  afterSequence: number,
-  serverVersion: number,
-): Promise<void> {
-  const newer = await selectPendingOf(
-    tx,
-    entityType,
-    clientEntityId,
-    (event) => event.operation === 'import' && event.localSequence > afterSequence,
-    destination,
-  );
-  for (const event of newer) {
+export const rebaseImportsOntoMapping = (tx: LocalFirstTransaction, row: PendingRow, afterSequence: number, serverVersion: number): Promise<void> =>
+  rebasePending(tx, row, (event) => ((event.operation === 'import' || event.operation === 'create') && event.localSequence > afterSequence ? serverVersion : undefined));
+
+/** The row whose pending writes are meant, in one destination. */
+type PendingRow = Pick<JournalEvent, 'entityType' | 'clientEntityId' | 'destination'>;
+
+/**
+ * Put the row's pending writes in the journal again, each in place of itself and based on what `baseFor` says: same key, same payload.
+ * One that would make the row becomes an `update`; any other keeps its operation. `baseFor` is asked in the order they were written;
+ * undefined leaves the write as it is.
+ */
+async function rebasePending(tx: LocalFirstTransaction, row: PendingRow, baseFor: (event: JournalEvent) => number | undefined): Promise<void> {
+  for (const event of await selectPendingOf(tx, row.entityType, row.clientEntityId, undefined, row.destination)) {
+    const baseVersion = baseFor(event);
+    if (baseVersion === undefined) continue;
     await tx.acknowledge([event.eventId]);
     await tx.append({
       ...(event.idempotencyKey !== undefined ? { idempotencyKey: event.idempotencyKey } : {}),
-      clientEntityId,
-      entityType,
-      operation: 'update',
+      clientEntityId: event.clientEntityId,
+      entityType: event.entityType,
+      operation: event.operation === 'import' || event.operation === 'create' ? 'update' : event.operation,
       schemaVersion: event.schemaVersion,
       occurredAt: event.occurredAt,
-      baseVersion: serverVersion,
+      baseVersion,
       dependsOn: event.dependsOn,
       destination: event.destination,
       ...samePayload(event),
     });
   }
+}
+
+/** What becomes of a `create` the server already has the row of: sent as a change of it, or given up for the server's row. */
+export type RefusedCreate = 'update' | 'drop';
+
+/** Rows the server takes once and never changes: a refused create of one stays a conflict, for it has no update to become. */
+const APPEND_ONLY_TYPES: ReadonlySet<LocalEntityType> = new Set<LocalEntityType>(['canvas-timeline', 'usage']);
+
+/**
+ * The server answered a `create` with `entity_already_imported`: another device made the row first. Sent again it gets the same
+ * answer for good. While the server's row is as it was made (version 1) the create becomes an update of it, like a refused import.
+ * A row somebody has CHANGED since is a true conflict, and the answer does not tell it from a DELETED one: the create stays held, so
+ * nothing is overwritten and nothing is taken for saved on a row that is gone.
+ * `verdict` is the host's word on this row: a create it says to `drop` has nothing to say, so the server's row stands.
+ */
+export async function settleRefusedCreate(tx: LocalFirstTransaction, event: JournalEvent, serverVersion: number, verdict: RefusedCreate): Promise<void> {
+  const { entityType, clientEntityId, destination, localSequence } = event;
+  if (APPEND_ONLY_TYPES.has(entityType) || serverVersion !== 1) return;
+  const newer = await selectPendingOf(tx, entityType, clientEntityId, (other) => other.localSequence > localSequence, destination);
+  // A newer write carries the whole row, and is based on the version this create would have made: version 1.
+  const superseded = verdict === 'drop' || newer.length > 0;
+  if (superseded) await tx.acknowledge([event.eventId]);
+  await rebaseImportsOntoMapping(tx, event, superseded ? localSequence : localSequence - 1, serverVersion);
 }
 
 /** A rebased write keeps its payload — or stays a record-payload marker, read when it is sent. */
@@ -179,40 +201,26 @@ function samePayload(event: JournalEvent): { payload: unknown } {
  * A receipt just advanced a row from `fromBase` to `toVersion` while the user kept editing: newer
  * pending updates / deletes of that row were based on `fromBase` and would now conflict with the
  * version the server holds. Rebase each onto `toVersion` (same operation, same key, same payload).
+ *
+ * A host may number the writes it queues ahead, one version each. A write the server accepted WITHOUT a version of its own (it changed
+ * nothing) leaves every later number one too high, so those move down with it. Where the server is further on than this write
+ * alone would bring it, somebody else has written the row: the later writes keep their base, and meet that change as a conflict.
+ * `answers` are the receipts of the whole batch: a later write the server took with it is settled, and is not queued again.
  */
 export async function rebaseNewerWrites(
-  tx: LocalFirstTransaction,
-  entityType: LocalRecord['entityType'],
-  clientEntityId: string,
-  destination: EntityDestination,
-  afterSequence: number,
-  fromBase: number,
-  toVersion: number,
+  tx: LocalFirstTransaction, row: PendingRow, afterSequence: number, fromBase: number, toVersion: number, answers: ReadonlyMap<string, Pick<SyncReceipt, 'status'>>,
 ): Promise<void> {
-  const newer = await selectPendingOf(
-    tx,
-    entityType,
-    clientEntityId,
-    (event) => (event.operation === 'update' || event.operation === 'delete')
-      && event.localSequence > afterSequence
-      && event.baseVersion === fromBase,
-    destination,
-  );
-  for (const event of newer) {
-    await tx.acknowledge([event.eventId]);
-    await tx.append({
-      ...(event.idempotencyKey !== undefined ? { idempotencyKey: event.idempotencyKey } : {}),
-      clientEntityId,
-      entityType,
-      operation: event.operation,
-      schemaVersion: event.schemaVersion,
-      occurredAt: event.occurredAt,
-      baseVersion: toVersion,
-      dependsOn: event.dependsOn,
-      destination: event.destination,
-      ...samePayload(event),
-    });
-  }
+  if (toVersion > fromBase + 1) return;
+  let ahead = 0;
+  await rebasePending(tx, row, (event) => {
+    if ((event.operation !== 'update' && event.operation !== 'delete') || event.localSequence <= afterSequence) return undefined;
+    ahead += 1;
+    const answer = answers.get(event.eventId)?.status;
+    if (answer === 'accepted' || answer === 'duplicate') return undefined;
+    const base = event.baseVersion === fromBase ? toVersion
+      : event.baseVersion === fromBase + ahead ? toVersion + ahead - 1 : undefined;
+    return base === event.baseVersion ? undefined : base;
+  });
 }
 
 /**

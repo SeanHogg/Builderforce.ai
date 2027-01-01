@@ -1,12 +1,14 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { takesNoAssignments } from '@/lib/canvas/awaitingServer';
 import { useTeamRoster } from '@/lib/team/useTeamRoster';
 import { figureIdOf, sessionAgentOptions } from '@/lib/sessionAgents/sessionAgentRoster';
 import { useSessionAgents } from '@/lib/sessionAgents/sessionAssignments';
 import type { SessionAppRuntime } from '@/lib/sessionAgents/sessionRuntime';
-import type { CanvasBoardBridge } from '../canvasBoardBridge';
+import { serverSessionOf, type CanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { creationObjectName } from '../creationObjectRegistry';
+import { useAwaitingServerText } from '../hooks/useAwaitingServer';
 import { SessionAgentPanel } from './SessionAgentPanel';
 import { SessionAgentPicker } from './SessionAgentPicker';
 import styles from './sessionAgents.module.css';
@@ -23,24 +25,40 @@ interface SessionAgentsTabProps {
 /** The World's Agents tab in a session: pick an agent, give it work, and follow it. */
 export function SessionAgentsTab({ board, focus, canRun, workforce }: SessionAgentsTabProps) {
   const t = useTranslations('sessionAgents');
+  const draft = board.persistence === 'local';
+  const sessionId = serverSessionOf(board);
+  const awaitingText = useAwaitingServerText(board.awaitingServer);
   return (
     <div className={styles.tab}>
-      {board.persistence === 'server'
-        ? <SessionAgents board={board} focus={focus} canRun={canRun} />
-        : <p className={styles.hint}>{t('draftSession')}</p>}
+      {sessionId !== null
+        ? <SessionAgents board={board} sessionId={sessionId} focus={focus} canRun={canRun} />
+        : <p className={styles.hint}>{draft ? t('draftSession') : awaitingText}</p>}
       {workforce && board.agentNodes.length > 0 && (
-        <details className={styles.more}>
-          <summary>{t('appTeam')}</summary>
-          {workforce}
-        </details>
+        // Where no agent can be assigned the app's own agents are the only ones that work; asked for with no agent named, they are what was asked for.
+        <AppTeam opened={draft || takesNoAssignments(board.awaitingServer) || (focus !== undefined && focus.agentId === undefined)} request={focus?.nonce}>{workforce}</AppTeam>
       )}
     </div>
   );
 }
 
-function SessionAgents({ board, focus, canRun }: Omit<SessionAgentsTabProps, 'workforce'>) {
+/** The app's own agents, folded under the session's. `opened` unfolds it, again on each new `request`; a person can still fold it. */
+function AppTeam({ opened, request, children }: { opened: boolean; request: number | undefined; children: ReactNode }) {
   const t = useTranslations('sessionAgents');
-  const { sessionId, agentNodes } = board;
+  const fold = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (opened && fold.current) fold.current.open = true;
+  }, [opened, request]);
+  return (
+    <details ref={fold} className={styles.more}>
+      <summary>{t('appTeam')}</summary>
+      {children}
+    </details>
+  );
+}
+
+function SessionAgents({ board, sessionId, focus, canRun }: Omit<SessionAgentsTabProps, 'workforce'> & { sessionId: string }) {
+  const t = useTranslations('sessionAgents');
+  const { agentNodes } = board;
   const { agents, failed } = useSessionAgents(sessionId);
   const { members } = useTeamRoster();
   const { sessionApp, showApp } = useCanvasLensScope();

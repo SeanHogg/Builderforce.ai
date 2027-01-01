@@ -41,6 +41,7 @@ function renderInsights({ objects = [], withBoard = true, askBrain = vi.fn() }: 
     persistence: 'local',
     appManifest: null,
     agentNodes: [],
+    settled: true,
     objects,
     viewer: { userId: 'u-ben', displayName: 'Ben' },
     edits: { patch: vi.fn(), add: vi.fn(() => 'x'), remove: vi.fn() },

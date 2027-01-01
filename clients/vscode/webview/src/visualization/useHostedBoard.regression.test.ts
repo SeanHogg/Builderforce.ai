@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+/** The editor's World with the session's board in it: one World, whose places, asks and past are of both. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BoardWorld } from '@builderforce/knowledge-graph-view';
+import { act, cleanup, renderHook } from './reactHarness.test-util';
+
+const post = vi.hoisted(() => vi.fn());
+vi.mock('../bridge/bridgeTransport', () => ({ post, onHostMessage: () => () => {} }));
+
+import { scopedRewind, useHostedBoard, useWorldOfBoth } from './useHostedBoard';
+
+const page = { id: 'canvas:board', title: 'Board' };
+const boardOf = (more: Partial<BoardWorld> = {}) => ({
+  places: [{ id: 'object:note', title: 'Note' }], privateIds: new Set<string>(), onPlace: vi.fn(), close: vi.fn(), onAnswer: vi.fn(async () => undefined),
+  worldState: { agents: [], asks: [] }, rewind: () => ({ agents: [], asks: [] }), objectView: undefined, agentsRequest: undefined, ...more,
+}) as unknown as BoardWorld;
+const hostOf = () => ({
+  pages: [page], places: [page, { id: 'canvas:old', title: 'Old' }], onPlace: vi.fn(), closeObject: vi.fn(), objectView: undefined,
+  worldState: { agents: [], asks: [] }, rewind: () => ({ agents: [], asks: [] }), answer: vi.fn(async () => false),
+});
+
+beforeEach(() => { post.mockClear(); });
+afterEach(cleanup);
+
+describe('the World of both', () => {
+  it('regression: the live board\'s objects stand instead of the ones read before it', () => {
+    const host = hostOf();
+    expect(renderHook(() => useWorldOfBoth(null, host)).result.current.places).toBe(host.places);
+    const board = boardOf();
+    expect(renderHook(() => useWorldOfBoth(board, host)).result.current.places.map(({ id }) => id)).toEqual(['canvas:board', 'object:note']);
+  });
+
+  it('regression: one thing is open at a time, whoever opened it', () => {
+    const host = hostOf(), board = boardOf();
+    const { result } = renderHook(() => useWorldOfBoth(board, host));
+    result.current.onPlace('object:note');
+    expect(host.closeObject).toHaveBeenCalledOnce();
+    expect(board.onPlace).toHaveBeenCalledWith('object:note');
+    expect(host.onPlace).not.toHaveBeenCalled();
+    result.current.onPlace('canvas:board');
+    expect(board.close).toHaveBeenCalledOnce();
+    expect(host.onPlace).toHaveBeenCalledWith('canvas:board');
+  });
+
+  it('regression: the editor answers its own asks, and the session gets the others', async () => {
+    const host = hostOf(), board = boardOf();
+    const { result } = renderHook(() => useWorldOfBoth(board, host));
+    const decision = { askId: 'a', approved: true };
+    await result.current.onAnswer(decision);
+    expect(board.onAnswer).toHaveBeenCalledWith(decision);
+    host.answer.mockResolvedValueOnce(true);
+    await result.current.onAnswer(decision);
+    expect(board.onAnswer).toHaveBeenCalledOnce();
+  });
+});
+
+it('regression: a chat\'s World as it was keeps the session\'s agents and leaves out the editor\'s other chats', () => {
+  const agents = ['chat:1', 'chat:2', 'child:3', 'builder'].map((id) => ({ id }));
+  const past = { agents, asks: [{ agentId: 'chat:2' }, { agentId: 'builder' }] } as unknown as ReturnType<BoardWorld['rewind']>;
+  const shown = scopedRewind(past, 1);
+  expect(shown.agents.map(({ id }) => id)).toEqual(['chat:1', 'builder']);
+  expect(shown.asks.map(({ agentId }) => agentId)).toEqual(['builder']);
+  expect(scopedRewind(past, null)).toBe(past);
+});
+
+describe('useHostedBoard', () => {
+  it('regression: a Brain object opens its conversation outside the World; a board on this device opens the Chats', () => {
+    const saved = { id: 's1' }, draft = { id: 'd1', durable: false };
+    renderHook(() => useHostedBoard(saved)).result.current.ports.openChat('brain');
+    expect(post).toHaveBeenLastCalledWith('agentWorld.openRecord', { canvasOf: 's1', focusId: 'brain' });
+    renderHook(() => useHostedBoard(draft)).result.current.ports.openChat('brain');
+    expect(post).toHaveBeenLastCalledWith('agentWorld.place', { kind: 'chats' });
+  });
+
+  it('regression: what is asked of Brain in the World goes to the editor\'s chat, sent or as a draft', () => {
+    const { ports } = renderHook(() => useHostedBoard({ id: 's1' })).result.current;
+    ports.askBrain('Fix it');
+    expect(post).toHaveBeenLastCalledWith('agentWorld.ask', { text: 'Fix it', send: true, canvasOf: 's1' });
+    ports.askBrain('Use this', true);
+    expect(post).toHaveBeenLastCalledWith('agentWorld.ask', { text: 'Use this', send: false, canvasOf: 's1' });
+    ports.askBrain();
+    expect(post).toHaveBeenLastCalledWith('agentWorld.place', { kind: 'chats' });
+    // A draft of this device is no session the host can open.
+    renderHook(() => useHostedBoard({ id: 'd1', durable: false })).result.current.ports.askBrain('Fix it');
+    expect(post).toHaveBeenLastCalledWith('agentWorld.ask', { text: 'Fix it', send: true });
+  });
+
+  it('holds what the board published until it goes', () => {
+    const { result } = renderHook(() => useHostedBoard(undefined));
+    expect(result.current).toMatchObject({ board: null, box: null, state: { phase: 'none' } });
+    const { ports } = result.current, board = boardOf();
+    act(() => { ports.publish(board); result.current.onState({ phase: 'ready' }); });
+    expect(result.current).toMatchObject({ state: { phase: 'ready' } });
+    expect(result.current.board).toBe(board);
+    expect(result.current.ports).toBe(ports);
+    act(() => ports.publish(null));
+    expect(result.current.board).toBeNull();
+  });
+});

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { listBoardMediaIssues, type BoardMediaIssue } from '@/domains/canvas/infrastructure/localFirst/mediaUploadStatus';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { getStudioRuntime } from '@/lib/localFirst/studioRuntime';
+import { useStudioBoots } from '@/lib/localFirst/useStudioBoots';
 
 /**
  * The uploads of one board that failed or are backing off (`mediaUploadStatus`), following the store
@@ -11,6 +12,7 @@ import { getStudioRuntime } from '@/lib/localFirst/studioRuntime';
  */
 export function useBoardMediaIssues(boardId: string, enabled: boolean): { issues: BoardMediaIssue[]; retry: (mediaId: string) => Promise<void> } {
   const [issues, setIssues] = useState<BoardMediaIssue[]>([]);
+  const boots = useStudioBoots();
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -31,7 +33,7 @@ export function useBoardMediaIssues(boardId: string, enabled: boolean): { issues
       });
     });
     return () => { cancelled = true; window.clearTimeout(timer); unsubscribe?.(); };
-  }, [boardId, enabled]);
+  }, [boardId, enabled, boots]);
 
   const retry = useCallback(async (mediaId: string): Promise<void> => {
     const runtime = await getStudioRuntime();

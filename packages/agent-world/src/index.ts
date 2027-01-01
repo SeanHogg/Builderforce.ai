@@ -9,6 +9,7 @@ export * from "./replayHistory.js";
 export * from "./replayLog.js";
 export * from "./replayPage.js";
 export * from "./bindings.js";
+export * from "./placeCalls.js";
 export * from "./mapWorkforce.js";
 export * from "./reduceAgents.js";
 export * from "./workforceLabels.js";

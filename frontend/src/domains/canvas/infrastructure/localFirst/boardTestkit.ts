@@ -3,15 +3,19 @@
  * factory, and a fake of the server's `/api/sync/v1/push` and of its board-scoped pull (`transport`,
  * what `pullBoardSource` reads: the records of the named, readable boards, paged by cursor).
  *
- * The fake mirrors the rules the library relies on, nothing more: receipts keyed by the wire event id
- * (a replay is a `duplicate`), a child held `dependency_pending` until its board and dependencies are
- * accepted, a per-entity version bumped on every accepted write, `conflict` when an update's
- * `baseVersion` is behind (and for any edit of a tombstone: delete wins), and a `canvas_revision` per
- * board that counts every accepted write. It is not the server; the real importers are `api/`'s.
+ * The fake mirrors the rules the library relies on, nothing more: receipts keyed by device and wire event id,
+ * replayed as the server replays them (`createReceiptJournal`: an accepted one is a `duplicate`, a `conflict` stays
+ * one), a child held `dependency_pending` until its board and dependencies are accepted, a per-entity version
+ * bumped on every accepted write, `conflict` when an update's `baseVersion` is not the version held (and for any
+ * edit of a tombstone: delete wins), always naming the version the server holds, and a `canvas_revision` per board
+ * that counts every accepted write. A board's header follows the rules of `BOARD_HEADER_CASES`, which the real API
+ * is held to as well. It is not the server; the real importers are `api/`'s.
  */
 
 import { createIndexedDbLocalFirstStore, type IndexedDbLocalFirstStore, type LeaseLockManager } from '@builderforce/local-first/indexed-db';
-import type { EntityDestination, HttpSyncFetch, JournalEvent, LocalRecord, SyncPullInput, SyncTransport } from '@builderforce/local-first';
+import type { EntityDestination, HttpSyncFetch, JournalEvent, LocalRecord, SyncPullInput, SyncReceipt, SyncTransport } from '@builderforce/local-first';
+import { createReceiptJournal } from '@builderforce/local-first/testing';
+import { givenBoardName, replacesUnseenName, UNNAMED_SESSION } from '@builderforce/creation-canvas-contract';
 import type { CanvasBoard } from '../../domain/canvasBoard';
 import type { CanvasObject } from '../../domain/canvasObject';
 import { createBlobStore, type BlobStore } from './blobStore';
@@ -27,6 +31,7 @@ import {
   type EdgePayload,
   type ObjectPayload,
   type ServerBoardSnapshot,
+  type SyncedBoardPayload,
   type TimelinePayload,
 } from './boardRecords';
 
@@ -105,34 +110,80 @@ export interface FakeBoardServer {
   collaboratorAddObject(boardId: string, object: ObjectPayload): void;
 }
 
-export function createFakeBoardServer(): FakeBoardServer {
+/** A header as a device sends it: what somebody set, and the name that one takes the place of. */
+type SentHeader = Partial<SyncedBoardPayload>;
+
+/**
+ * A board's header as the server holds it after a write, always with a title and a mode: what the write sets, over what was held or the
+ * defaults of a new board (`importSyncedCanvasBoard`). Undefined when the title is refused. `oldApi`: the whole header as it comes.
+ */
+function headerAfter({ titleWas, ...sent }: SentHeader, held: BoardPayload | undefined, oldApi: boolean): BoardPayload | undefined {
+  if (oldApi ? !sent.title?.trim() : [sent.title, titleWas].some((name) => name?.trim() === '')) return undefined;
+  const title = oldApi ? sent.title : givenBoardName(sent.title) ?? held?.title ?? UNNAMED_SESSION;
+  const folder = sent.folder === undefined ? held?.folder : sent.folder;
+  return { ...sent, title, mode: sent.mode ?? (oldApi ? undefined : held?.mode) ?? 'chat', ...(folder === undefined ? {} : { folder }) };
+}
+
+const HEADER_FIELDS = ['title', 'mode', 'folder'] as const;
+const sameHeader = (a: unknown, b: unknown): boolean => HEADER_FIELDS.every((field) => (a as BoardPayload)[field] === (b as BoardPayload)[field]);
+
+/** A header that gives no name and no folder: it is set on the board as it is now, and asks nobody (`importSyncedCanvasBoard`). */
+const setsModeAtMost = ({ title, folder }: BoardPayload, isCreate: boolean): boolean =>
+  givenBoardName(title) === undefined && (title === undefined || title.trim() !== '') && (isCreate ? !folder : folder === undefined);
+
+/** `oldApi`: one from before a header said only what somebody set (the `before` of `BOARD_HEADER_CASES`). */
+export function createFakeBoardServer({ oldApi = false }: { oldApi?: boolean } = {}): FakeBoardServer {
   const entities = new Map<string, Entity>();
   const revisions = new Map<string, number>();
-  const receipts = new Map<string, { status: string; serverVersion?: number; detail?: string }>();
+  const receipts = createReceiptJournal();
   const accepted = new Set<string>();
   const key = (type: string, id: string): string => `${type}\u0000${id}`;
   const boardOfEvent = (event: JournalEvent): string => event.entityType === CANVAS_BOARD ? event.clientEntityId : (event.payload as { boardId: string }).boardId;
   const bump = (boardId: string): void => { revisions.set(boardId, (revisions.get(boardId) ?? 0) + 1); };
 
-  function apply(event: JournalEvent): { status: string; serverVersion?: number; detail?: string } {
-    const seen = receipts.get(event.eventId);
-    if (seen) return { ...seen, status: 'duplicate' };
+  function apply(event: JournalEvent): Pick<SyncReceipt, 'status' | 'serverVersion' | 'detail'> {
     if (event.dependsOn.some((id) => !accepted.has(id))) return { status: 'dependency_pending', detail: 'dependency_unresolved' };
     const existing = entities.get(key(event.entityType, event.clientEntityId));
     if (event.entityType !== CANVAS_BOARD && !entities.get(key(CANVAS_BOARD, boardOfEvent(event)))) return { status: 'dependency_pending', detail: 'canvas_board_unresolved' };
-    if (event.operation === 'create') {
-      if (existing) return { status: 'conflict', detail: 'entity_already_imported' };
-      entities.set(key(event.entityType, event.clientEntityId), { entityType: event.entityType, id: event.clientEntityId, version: 1, payload: event.payload, deleted: false });
+    const isDelete = event.operation === 'delete', isCreate = event.operation === 'create';
+    const header = event.entityType === CANVAS_BOARD && !isDelete ? event.payload as SentHeader : undefined;
+    // Nothing is put on a deleted board, and none is made again. An old API answers a write of the board itself like that of any deleted record.
+    const board = entities.get(key(CANVAS_BOARD, boardOfEvent(event)));
+    if (board?.deleted && !isDelete && !(header && oldApi)) return { status: 'rejected', detail: 'canvas_board_deleted' };
+    const overNow = !oldApi && !!existing && !existing.deleted && !!header && setsModeAtMost(header, isCreate)
+      && (isCreate || (event.baseVersion !== undefined && event.baseVersion < existing.version));
+    if (isCreate && !overNow) {
+      const payload = header ? headerAfter(header, undefined, oldApi) : event.payload;
+      if (payload === undefined) return { status: 'rejected', detail: 'canvas_board_title_invalid' };
+      // Another device's create of the same record: the same value is acknowledged, another one is a conflict that names the version.
+      if (existing && !existing.deleted) {
+        return (header ? sameHeader(existing.payload, payload) : JSON.stringify(existing.payload) === JSON.stringify(payload))
+          ? { status: 'accepted', serverVersion: existing.version }
+          : { status: 'conflict', detail: 'entity_already_imported', serverVersion: existing.version };
+      }
+      if (existing) return { status: 'conflict', detail: 'entity_already_imported', serverVersion: existing.version };
+      entities.set(key(event.entityType, event.clientEntityId), { entityType: event.entityType, id: event.clientEntityId, version: 1, payload, deleted: false });
       bump(boardOfEvent(event));
       return { status: 'accepted', serverVersion: 1 };
     }
     if (!existing) return { status: 'rejected', detail: 'entity_not_imported' };
+    const base = overNow ? existing.version : event.baseVersion;
+    if (base === undefined) return { status: 'rejected', detail: 'base_version_required' };
     // Delete wins: an edit of a tombstone is never applied, and there is no timestamp tie-break.
-    if (existing.deleted) return { status: 'conflict', detail: 'entity_deleted' };
-    if (event.baseVersion !== undefined && event.baseVersion < existing.version) return { status: 'conflict', detail: 'base_version_behind' };
+    if (existing.deleted) return { status: 'conflict', detail: 'entity_deleted', serverVersion: existing.version };
+    // An edit is made over the very version the server holds: one behind it, or ahead of it, is a conflict.
+    // Nor does a name replace one its writer never saw, whatever version it names.
+    const unseen = !oldApi && !!header && replacesUnseenName((existing.payload as BoardPayload).title, header);
+    if (unseen || (isDelete ? base < existing.version : base !== existing.version)) return { status: 'conflict', detail: 'base_version_conflict', serverVersion: existing.version };
+    // The default mode is what an older client's creation says where nobody chose one.
+    const sent = header && isCreate && header.mode === 'chat' ? { ...header, mode: undefined } : header;
+    const payload = sent ? headerAfter(sent, existing.payload as BoardPayload, oldApi) : event.payload;
+    if (payload === undefined) return { status: 'rejected', detail: 'canvas_board_title_invalid' };
+    // A header that changes nothing is accepted as it stands. An old API takes one that names no folder for a change of a board in one.
+    if (sent && sameHeader(existing.payload, oldApi ? { ...(payload as BoardPayload), folder: sent.folder } : payload)) return { status: 'accepted', serverVersion: existing.version };
     existing.version += 1;
-    existing.payload = event.payload;
-    existing.deleted = event.operation === 'delete';
+    existing.payload = payload;
+    existing.deleted = isDelete;
     bump(boardOfEvent(event));
     return { status: 'accepted', serverVersion: existing.version };
   }
@@ -185,13 +236,16 @@ export function createFakeBoardServer(): FakeBoardServer {
       server.maxInFlight = Math.max(server.maxInFlight, server.inFlight);
       try {
         if (server.gate) await server.gate;
-        const batch = JSON.parse(init.body) as { events: JournalEvent[] };
+        const batch = JSON.parse(init.body) as { deviceId: string; events: JournalEvent[] };
         server.pushes.push(batch.events);
-        const out = batch.events.map((event) => {
-          const result = apply(event);
-          receipts.set(event.eventId, result);
-          if (result.status === 'accepted' || result.status === 'duplicate') accepted.add(event.eventId);
-          return { eventId: event.eventId, receivedAt: AT, serverId: event.clientEntityId, ...result };
+        const out = batch.events.map((event): SyncReceipt => {
+          const seen = receipts.replay(batch.deviceId, event);
+          if (seen) return seen;
+          const result: SyncReceipt = { eventId: event.eventId, receivedAt: AT, serverId: event.clientEntityId, ...apply(event) };
+          // Only what was decided is kept: an event that waits, or was refused, is decided again when it is sent again.
+          if (result.status === 'accepted' || result.status === 'conflict') receipts.record(batch.deviceId, event, result);
+          if (result.status === 'accepted') accepted.add(event.eventId);
+          return result;
         });
         return { ok: true, status: 200, json: async () => ({ receipts: out }), headers: { get: () => null } };
       } finally {
@@ -202,11 +256,12 @@ export function createFakeBoardServer(): FakeBoardServer {
     revision: (boardId) => revisions.get(boardId) ?? 0,
     snapshot(boardId) {
       const live = (type: string): Entity[] => [...entities.values()].filter((row) => row.entityType === type && !row.deleted && (row.payload as { boardId?: string }).boardId === boardId);
-      const board = entities.get(key(CANVAS_BOARD, boardId))!;
+      const board = entities.get(key(CANVAS_BOARD, boardId));
+      if (!board) throw new Error(`fake_board_server: no board ${boardId} was pushed; it holds ${[...entities.values()].map((row) => `${row.entityType} ${row.id}`).join(', ') || 'nothing'}`);
       const header = board.payload as BoardPayload;
       return {
         id: boardId,
-        title: header.title,
+        title: givenBoardName(header.title) ?? '',
         ...(header.folder ? { folder: header.folder } : {}),
         revision: revisions.get(boardId) ?? 0,
         graph: {

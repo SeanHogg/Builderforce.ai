@@ -39,17 +39,25 @@ export type {
 } from './types';
 export type { ViewSpec } from './types';
 export { planViewSpec, type ViewSpecContext, type ViewSpecPlan, type ViewSpecReport } from './viewSpec/applyViewSpec';
-export { AgentWorldSurface, focusFromViewSpec, StageVeil } from './viewSpec/AgentWorldSurface';
-export { HQ_YARD, groundMeets, groundOnShow } from './stage/world/field/groundOnShow';
+export { focusFromViewSpec, StageVeil } from './viewSpec/AgentWorldSurface';
+export { AgentWorldSurface } from './viewSpec/worldSurface';
 export { AGENT_WORLD_COPY_EN } from './viewSpec/agentWorldCopy';
 export { MenuItem, PopMenu } from './viewSpec/PopMenu';
 export type { AgentWorldRow, ObjectReadings, WorldRoom } from './viewSpec/agentWorldTypes';
 export type { RecordedMoment, RecordedRange, RecordedReplay, RecordedTotal, ReplayRange } from './viewSpec/recordedReplay';
 export type { GroundRect, GroundStroke, ObjectAction, WorldCamera, WorldEditing, WorldObjectEdge, WorldObjectPlacement, WorldPen, WorldPeople, WorldPerson, WorldPlacing, WorldSign } from './viewSpec/worldEditing';
 export { FIELD_ORIGIN, FIELD_WEST, GROUND_PER_PX, boardRectToGround, boardToGround, groundCentreToBoard, groundToBoard, groundToBoardLength, type BoardPoint, type BoardRect } from './stage/world/field/boardGround';
+export { HQ_YARD, groundMeets, groundOnShow } from './stage/world/field/groundOnShow';
 export { boundsOf } from './stage/world/field/placedSlots';
 export { CANVAS_DOCK_IDS, REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, TASK_BOARD_LANDMARK, TOUR_LANDMARK, landmarkOfSurface, type CanvasDockKey } from './viewSpec/placeLandmarks';
 export type { AgentWorldLandmark } from './viewSpec/agentWorldTypes';
+export { IN_PAGE_HEADER, WORLD_CAPABILITIES, isNotOffered, notOffered, worldAbsences, worldHostProps, type HostRoom, type NotOffered, type WorldAbsence, type WorldCapabilities, type WorldHostContract } from './viewSpec/worldHostContract';
+export { WorldNoticeRow, type WorldNotice, type WorldNoticeAction } from './viewSpec/worldNotices';
+export { hostedWorldContract, placesOfBoth, type BoardBox, type BoardState, type BoardWorld, type FolderOffice, type FolderOfficeChoice, type HostOffice, type HostWorldPorts } from './viewSpec/hostedBoard';
+// What the World's own room needs of the designer's words: light, so a host does not load the whole designer (`./room-designer`) for them.
+export { refusalText } from './roomDesigner/roomWords';
+export { roomDesignerLabelsFrom } from './roomDesigner/roomDesignerLabels';
+export type { RoomDesignerLabels, RoomSurroundings } from './roomDesigner/roomDesignerTypes';
 export type { InteriorReading, InteriorSource } from './viewSpec/interior/interiorSource';
 export { useRoomView, type RoomView } from './roomDesigner/roomView';
 export { WorldProjectSitesContext, type WorldProjectSites, type WorldProjectSitesSink } from './viewSpec/worldProjectSites';

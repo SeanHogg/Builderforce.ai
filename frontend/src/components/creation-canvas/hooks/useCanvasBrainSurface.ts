@@ -2,7 +2,7 @@
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
 import { brainDockReservedWidth } from '../brainDockPreferences';
 import { type RefObject, useCallback, useEffect, useMemo, useState } from 'react';
-import { useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { contextUsageOf, useRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
@@ -16,6 +16,7 @@ import type { GuestSignupPrompt } from '@/components/GuestSignupCta';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
 import { useBrainUnreadReplies } from '../useBrainUnreadReplies';
+import { useShownBoardName } from '../useShownBoardName';
 import type { BrainSurfaceContextValue } from '../brainSurfaceContext';
 import { useCanvasRefusalBanner } from './useCanvasTurnGate';
 import { useWorkforceRoomRuns } from './useWorkforceRoomRuns';
@@ -28,15 +29,17 @@ import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasPresenceGroup, u
  * What the surface carries are the results of other hooks (the card-act binding, the delete command, the dock opener, the turn
  * starter's ref); the board, the session, the room, the run, the dock, the timeline, the conversation and the sync are read from the providers.
  */
-export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDock, startCanvasTurnRef }: {
+export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDock, revealBrainDock, startCanvasTurnRef }: {
   cardActBoard: CardActBoardBinding;
   deleteObjects: (ids: readonly string[]) => void;
   openBrainDock: () => void;
+  /** Opens the canvas's own dock by itself, which a host's chat never does. */
+  revealBrainDock: () => void;
   startCanvasTurnRef: RefObject<(text?: string) => void>;
 }) {
-  const { sharedRoom, inRoom, members, livePresence, currentUserId, sendPresence } = useCanvasRoom();
+  const { sharedRoom, inRoom, members, livePresence, currentUserId, sendPresence, awaitingServer } = useCanvasRoom();
   const { liveMembers, presenceSelfId } = useCanvasPresenceGroup();
-  const { cardsEditable, updateNodeData } = useCanvasSync();
+  const { boardSettled, cardsEditable, updateNodeData } = useCanvasSync();
   const { roomSessionApp: sessionApp } = useCanvasLensScope();
   const { runShapingControls, canvasConversation, canvasComposer } = useCanvasComposerRuntime();
   const { showExecutionSteps, setShowExecutionSteps } = runShapingControls;
@@ -54,7 +57,7 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
     setSurface('room');
   }, [setSurface]);
   const { t } = useCanvasI18nSlice();
-  const { title } = useCanvasViewSlice();
+  const title = useShownBoardName();
   const { brainDock } = useSessionDockSlice();
   const { timeline } = useSessionTimelineSlice();
   const brainNode = nodes.find((node) => node.data.kind === 'chat') ?? null;
@@ -114,7 +117,7 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
     setBrainReveal((current) => ({ id: messageId, nonce: (current?.nonce ?? 0) + 1 }));
   }, [openBrainDock]);
   // The board as the room's stations and a framed third-party widget read and edit it.
-  const boardBridge = useCanvasBoardBridgeFor({ sessionId, title, persistence, objects: nodes, appManifest: sessionApp?.manifest ?? null, agentNodes, openWorldAgent, act: cardActBoard, patch: cardsEditable ? updateNodeData : null, remove: cardsEditable ? deleteObjects : null, selfId: rosterSelfId, occupants: roomOccupants });
+  const boardBridge = useCanvasBoardBridgeFor({ sessionId, title, persistence, objects: nodes, settled: boardSettled, appManifest: sessionApp?.manifest ?? null, agentNodes, openWorldAgent, act: cardActBoard, patch: cardsEditable ? updateNodeData : null, remove: cardsEditable ? deleteObjects : null, selfId: rosterSelfId, occupants: roomOccupants, awaitingServer });
   // Who is walking which space — a level played in the room, a game on its own surface.
   // Published once, read by any walker by object id (`useSpacePresence`).
   const spacePresence = useMemo<CanvasSpacePresenceValue>(
@@ -129,7 +132,7 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
    */
   const runSnapshot = useRunSnapshot(canvasRunKey(sessionId));
   const awaitingApproval = runSnapshot.pendingConfirm != null;
-  useEffect(() => { if (awaitingApproval) openBrainDock(); }, [awaitingApproval, openBrainDock]);
+  useEffect(() => { if (awaitingApproval) revealBrainDock(); }, [awaitingApproval, revealBrainDock]);
   const brainSurfaceOpen = brainChatShown({ dockOpen: brainDock.open, presenting: presentMode });
   /**
    * Brain turns a COLLABORATOR started. Every Brain surface narrates one — the

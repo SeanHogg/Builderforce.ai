@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import type { ReactNode } from 'react';
+import { StrictMode, type ReactNode } from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { Mesh } from 'three';
+import { InstancedMesh, Mesh, Skeleton } from 'three';
 import type { CanvasRoomDesign, RoomFurniture } from '@builderforce/creation-canvas-contract';
 
 // Outside a scene drei's DOM overlay cannot mount: its words are drawn in place.
@@ -10,7 +10,8 @@ vi.mock('@react-three/drei', () => ({ Html: ({ children }: { children: ReactNode
 
 // The room loads the reader on demand; loading it here keeps that first load out of the time each case waits.
 import '../models/index';
-import { triangleGlb } from '../models/__fixtures__/modelFiles';
+import { limitTo } from '../models/__fixtures__/limitTo.test-util';
+import { dataUri, figureGlb, pngBytes, triangleGlb } from '../models/__fixtures__/modelFiles';
 import { holdModel, type ReadModelFile } from './modelCache';
 import { RoomFurnitureLayer } from './RoomFurnitureLayer';
 import { ROOM_TOKENS, composeRoomPalette, type RoomColorRole } from './roomSeating';
@@ -64,6 +65,51 @@ describe('an uploaded model in the room', () => {
     // The box that stands in for the one, and the unseen one to pick the other by.
     expect(container.querySelectorAll('boxgeometry').length).toBeGreaterThan(1);
     expect(errors.mock.calls.some((call: unknown[]) => call.some((part) => (part as { code?: string } | null)?.code === 'too-many-nodes'))).toBe(true);
+  });
+
+  it('regression: one over a limit that only holds for new uploads is drawn as before', async () => {
+    limitTo({ joints: 1 });
+    const { container } = draw(room([piece('figure', { model: { url: 'https://files.example/figure.glb', format: 'glb' } })]), async () => figureGlb());
+    await waitFor(() => expect(container.querySelector('primitive')).not.toBeNull());
+    expect(screen.queryByTestId('uploaded-model-failed')).toBeNull();
+  });
+
+  it('regression: one there was no room for turns from a box into the model once there is, also on a second piece', async () => {
+    limitTo({ roomPixels: 64 });
+    const pictured = triangleGlb({ images: [{ uri: dataUri(pngBytes(8, 8), 'image/png') }] });
+    const modelAt = (name: string) => ({ model: { url: `https://files.example/${name}.glb`, format: 'glb' as const } });
+    const readFile = async () => pictured;
+    const renderModel = uploadedModelRenderer(readFile, words);
+    const layer = (...pieces: RoomFurniture[]) => <RoomFurnitureLayer design={room(pieces)} palette={palette} renderModel={renderModel} />;
+    const [first, second, third] = [piece('first', modelAt('crane')), piece('second', modelAt('mast')), piece('third', modelAt('mast'))];
+    const { container, rerender } = render(layer(first, second));
+    expect((await screen.findByTestId('uploaded-model-failed')).textContent).toBe(words.failed);
+    await waitFor(() => expect(container.querySelectorAll('primitive')).toHaveLength(1));
+
+    vi.useFakeTimers();
+    rerender(layer(second, third));
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.useRealTimers();
+    await waitFor(() => expect(container.querySelectorAll('primitive')).toHaveLength(2));
+    expect(screen.queryByTestId('uploaded-model-failed')).toBeNull();
+  });
+
+  it('regression: a piece that is taken down gives back the joints and copies that were its own, and is drawn again in strict mode', async () => {
+    const list = { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' };
+    const fence = triangleGlb({
+      accessors: [list, list], nodes: [{ mesh: 0, extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: 1 } } } }], extensionsUsed: ['EXT_mesh_gpu_instancing'],
+    });
+    const modelAt = (name: string) => ({ model: { url: `https://files.example/${name}.glb`, format: 'glb' as const } });
+    const readFile: ReadModelFile = async (at) => (at.includes('walker') ? figureGlb() : fence);
+    const renderModel = uploadedModelRenderer(readFile, words);
+    const { container, unmount } = render(
+      <StrictMode><RoomFurnitureLayer design={room([piece('walker', modelAt('walker')), piece('fence', modelAt('fence'))])} palette={palette} renderModel={renderModel} /></StrictMode>,
+    );
+    await waitFor(() => expect(container.querySelectorAll('primitive')).toHaveLength(2));
+    const freed = [vi.spyOn(Skeleton.prototype, 'dispose'), vi.spyOn(InstancedMesh.prototype, 'dispose')];
+    unmount();
+    // The shared model's own are kept a while longer.
+    for (const one of freed) expect(one).toHaveBeenCalledTimes(1);
   });
 
   it('reads a file once for every piece that shows it', async () => {

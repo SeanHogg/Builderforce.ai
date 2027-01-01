@@ -29,6 +29,8 @@ export interface RoomDesignerLabels extends RoomStructureLabels {
     uploadModelHint: string;
     uploading: string;
     uploadFailed: string;
+    /** There is no workspace to keep the file in (`UploadNeedsAccount`). */
+    uploadNeedsAccount: string;
     selected: string;
     noSelection: string;
     rotateLeft: string;
@@ -90,7 +92,8 @@ export interface RoomDesignerPorts {
     saveFile?(data: ArrayBuffer, fileName: string): void;
     /** Whom a piece can belong to, asked for when a piece is picked. The same function between renders. Absent ⇒ no such field. */
     bindings?(): Promise<RoomBindingLists>;
-    /** Store a file the person chose (an uploaded model or a picture) and answer its URL; null when it could not be stored. */
+    /** Store a file the person chose (an uploaded model or a picture) and answer its URL; null when it could not be stored. Rejects with
+     *  `UploadNeedsAccount` when nobody is signed in. */
     upload(file: File): Promise<string | null>;
     /** Save the design as `fileName` (a `.room.json`). */
     download(design: CanvasRoomDesign, fileName: string): void;
@@ -110,18 +113,23 @@ export interface RoomDesignerRoom {
     area: number;
 }
 
-/** The rooms a host can switch between. Absent (the VS Code World) ⇒ the one HQ room. */
+/** A room that was added for an office from a file. */
+export interface RoomOpened {
+    id: string;
+    /** Take it away again: the rooms are then as they were before, and the one in use before is in use. */
+    undo(): void;
+}
+
+/** The rooms a host can switch between. Absent ⇒ the one HQ room. */
 export interface RoomDesignerRooms {
     list: readonly RoomDesignerRoom[];
     activeId: string | null;
     choose(id: string): void;
-}
-
-/** The room as it was before another one replaced it, kept by the host, so it outlives the rail and the page. */
-export interface RoomPrevious {
-    design: CanvasRoomDesign | null;
-    /** Keep this one (null: none). The host stores it before it stores the design that replaces it. */
-    keep(design: CanvasRoomDesign | null): void;
+    /**
+     * Add an office from a file as a room of its own and meet in it, in one edit. Every other room stays in the list as it is. Throws when
+     * that fails. An empty title is one the file does not give. Absent ⇒ the office takes the place of the room on show.
+     */
+    open?(design: CanvasRoomDesign, title: string): RoomOpened;
 }
 
 /** The host does not have the stored room: it is still being read, or, with a message in words, could not be. */

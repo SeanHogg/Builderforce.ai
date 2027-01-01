@@ -2,24 +2,19 @@
 /** What may be brought in may be taken out again: a file of ours holds many models, and each of them is still held to one model's limit. */
 import { Group, Scene } from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { canvasRoomDesignFrom, roomLayoutDesign } from '@builderforce/creation-canvas-contract';
 import { composeRoomPalette, ROOM_TOKENS, type RoomColorRole } from '../../room/roomSeating';
+import { openModel, readTwin, readTwinModel } from '../__fixtures__/atOnce';
+import { limitTo } from '../__fixtures__/limitTo.test-util';
 import { refusalOf, triangleGlb } from '../__fixtures__/modelFiles';
-import { importModel, readTwinModel, withinOnePiece } from '../importModel';
-import { MODEL_LIMITS, type ModelLimits } from '../modelLimits';
-import { openModel } from '../openModel';
+import { importModel, withinOnePiece } from '../importModel';
+import { MODEL_LIMITS } from '../modelLimits';
 import { slicedWriter } from './slicedWriter';
 import type { TwinDocument, TwinPiece } from './twinDocument';
 import { exportTwin } from './twinExport';
 import type { TwinModel } from './twinModel';
-import { readTwin } from './twinRead';
 import { twinOfRoomDesign } from './twinRoom';
-
-const LIMITS: ModelLimits = { ...MODEL_LIMITS };
-/** Lower limits for one test, so that no large file is needed to reach them. */
-const limitTo = (limits: Partial<ModelLimits>): void => { Object.assign(MODEL_LIMITS, limits); };
-afterEach(() => { limitTo(LIMITS); });
 
 const palette = composeRoomPalette(Object.fromEntries(Object.keys(ROOM_TOKENS).map((role) => [role, '#808080'])) as Record<RoomColorRole, string>, 'light');
 

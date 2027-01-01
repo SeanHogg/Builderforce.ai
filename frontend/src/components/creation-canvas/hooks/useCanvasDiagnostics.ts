@@ -34,7 +34,7 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
   const { nodes, edges } = useCanvasGraph();
   const { readHistory } = useCanvasActionHistory();
   const { sessionId, persistence, role: sessionRole } = useCanvasSessionFacts();
-  const { allMembers, pendingInvitations, realtimeState } = useCanvasRoom();
+  const { allMembers, awaitingServer, pendingInvitations, realtimeState } = useCanvasRoom();
   const { effectiveSelectedIds, resolvedScopeMode, scopedNodes } = useCanvasLensScope();
   const { canvasConversation: conv, canvasModelSurface: modelSurface, failoverPolicy } = useCanvasComposerRuntime();
   const { revisionRef, lastSavedGraphRef, currentGraphRef, saveInFlightRef } = useCanvasRefsSlice();
@@ -117,7 +117,8 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
    * Unlike `buildDiagnostics` above (all in-memory canvas state), this reads
    * the server's ledger for the session — fetched fresh on click, per
    * `CopyButton`'s `getText` contract, since a paste should reflect the latest
-   * proof outcomes rather than whatever was true when the panel opened.
+   * proof outcomes rather than whatever was true when the panel opened. The
+   * button is there only once the server holds the session.
    */
   const buildProofJourneyDiagnostics = useCallback(async () => {
     const [journey, context] = await Promise.all([
@@ -155,12 +156,13 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
   const openOutcomeMetrics = useCallback(() => {
     setOutcomeMetricsOpen(true);
     setOutcomeMetricsError(null);
-    if (persistence === 'local') return;
+    // While the server does not hold the session the panel says why, and opens it again once it does.
+    if (persistence === 'local' || awaitingServer) return;
     setOutcomeMetricsLoading(true);
     void creationSessionsApi.outcomeMetrics(sessionId)
       .then(setOutcomeMetrics)
       .catch((error) => setOutcomeMetricsError(faultMessage(error, t('noticeOutcomeMetricsFailed'))))
       .finally(() => setOutcomeMetricsLoading(false));
-  }, [persistence, sessionId, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t]);
+  }, [awaitingServer, persistence, sessionId, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t]);
   return { openOutcomeMetrics, copyDiagnostics, buildDiagnostics, buildProofJourneyDiagnostics };
 }

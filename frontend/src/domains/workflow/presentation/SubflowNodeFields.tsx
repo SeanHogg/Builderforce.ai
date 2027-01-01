@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
 import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
 import { faultMessage } from '@/lib/apiClient';
+import { useSessionName } from '@/lib/useSessionName';
 import { readSubflowBoardFresh } from '@/domains/canvas/presentation/useSubflowBoards';
 import { SUBFLOW_BINDINGS, subflowBinding, subflowSessionId, type SubflowBinding } from '../domain/subflow';
 import { subflowInterface, type SubflowInterface } from '../domain/subflowInterface';
@@ -38,6 +39,7 @@ interface Props {
 
 export function SubflowNodeFields({ config, setConfig, patchConfig }: Props) {
   const t = useTranslations('workflow.subflowNode');
+  const sessionName = useSessionName();
 
   const [sessions, setSessions] = useState<CreationSessionSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +76,8 @@ export function SubflowNodeFields({ config, setConfig, patchConfig }: Props) {
   const unreadable = !!current && current.shape === null;
 
   /** Picking a canvas records its NAME too — so a step whose canvas has since been
-   *  deleted can still say which one it meant, in the refusal and on the card. */
+   *  deleted can still say which one it meant, in the refusal and on the card. As the
+   *  API has it: the card reads it in the language of whoever looks (`useSessionName`). */
   const chooseCanvas = (id: string) => {
     const chosen = sessions?.find((session) => session.id === id);
     patchConfig({ canvasSessionId: id, canvasTitle: chosen?.title ?? '', definitionId: '' });
@@ -110,7 +113,7 @@ export function SubflowNodeFields({ config, setConfig, patchConfig }: Props) {
         >
           <option value="" style={optionStyle}>{sessions ? t('choosePlaceholder') : t('loading')}</option>
           {sessions?.map((session) => (
-            <option key={session.id} value={session.id} style={optionStyle}>{session.title}</option>
+            <option key={session.id} value={session.id} style={optionStyle}>{sessionName(session.title)}</option>
           ))}
         </Select>
       </label>

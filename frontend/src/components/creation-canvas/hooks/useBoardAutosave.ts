@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
+import type { BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
+import { draftTouched, isUntouchedDraft, nothingOnBoard } from '@/domains/canvas/infrastructure/localFirst/hostDrafts';
+import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice } from '../canvasBoardSlices';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import { importSaveKey } from '../importActivity';
+import { timelineToLocal } from '../localTimeline';
+import { useBoardProblemWriters } from '../worldBoard/boardProblems';
+import type { useBoardOpen } from './useBoardOpen';
+
+interface PendingSave {
+  /** Whether the board or its conversation is not as last saved. */
+  changed: () => boolean;
+  save: () => void;
+}
+
+/**
+ * AUTOSAVE. Debounced 300ms behind the edit that triggered it; a dropped file's card, and then its content, is saved at once
+ * (`importSaveKey`), because further edits keep resetting the debounce and a reload meanwhile would interrupt the import.
+ * One path, whoever the person is and whatever the network is doing: the board is committed to the store through the open
+ * `BoardSession` (a per-object diff and its journal events in ONE transaction) and the sync driver sends it when it can. A server that is
+ * down is a held count, never a failed save. Here is only the SCHEDULING and the React state; the rest is `boardSession` / `boardCommit`.
+ *
+ * A save that still waits is made at once when the board goes (closed, or the page with it): the last edit is kept too. Each edit is
+ * sent once: what was saved, or is being saved, is no longer waiting. A save that failed is said until one got through, with a retry.
+ */
+export function useBoardAutosave({ ensureBoardSession }: Pick<ReturnType<typeof useBoardOpen>, 'ensureBoardSession'>) {
+  const { canEdit, sessionId } = useCanvasSessionFacts();
+  const { nodes, edges } = useCanvasGraph();
+  const { hydratedRef, lastSavedGraphRef, viewportRef } = useCanvasRefsSlice();
+  const { timeline } = useSessionTimelineSlice();
+  const { setNotice, noteSaveState } = useCanvasNoticeWriters();
+  const { t } = useCanvasI18nSlice();
+  const problems = useBoardProblemWriters();
+  const savedImportsRef = useRef('');
+  /** The conversation as last saved. The board's own is `lastSavedGraphRef`. */
+  const savedTimelineRef = useRef<typeof timeline | null>(null);
+  const waiting = useRef<PendingSave | null>(null);
+  /** The save of what is on screen now, whether it waits, runs or is done. */
+  const newest = useRef<PendingSave | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((was) => was + 1), []);
+
+  useEffect(() => {
+    if (!hydratedRef.current || !canEdit) return;
+    const imports = importSaveKey(nodes);
+    const signature = () => boardSignature({ nodes, edges });
+    // A draft only looked at is not stored. The first thing on it is its first save, which creates the board.
+    if (isUntouchedDraft(sessionId)) {
+      if (nothingOnBoard({ nodes, timeline })) {
+        lastSavedGraphRef.current = signature();
+        return;
+      }
+      draftTouched(sessionId);
+    }
+    const save = () => {
+      waiting.current = null;
+      savedImportsRef.current = imports;
+      const saved = signature();
+      noteSaveState();
+      const state: BoardState = { board: { nodes, edges }, timeline: timelineToLocal(timeline), viewport: viewportRef.current };
+      void ensureBoardSession(state)
+        .then((session) => session.commit(state))
+        .then((result) => {
+          lastSavedGraphRef.current = saved;
+          savedTimelineRef.current = timeline;
+          if (result.conflicts.length > 0) setNotice(t('noticeConflictsHeld', { count: result.conflicts.length }));
+          noteSaveState();
+          problems.saved(nodes.map(({ id }) => id));
+        })
+        .catch((error: unknown) => {
+          reportLocalFirstFailure('canvasAutosave', error);
+          // It waits again, for when the board goes, unless a later edit has taken its place.
+          if (newest.current === pending) waiting.current = pending;
+          const text = t('noticeSaveFailed');
+          setNotice(text);
+          problems.saveFailed({ text, retry });
+        });
+    };
+    const pending = { changed: () => signature() !== lastSavedGraphRef.current || timeline !== savedTimelineRef.current, save };
+    newest.current = pending;
+    waiting.current = pending;
+    // Not when the page's going saved it already.
+    const handle = window.setTimeout(() => { if (waiting.current === pending) save(); }, imports === savedImportsRef.current ? 300 : 0);
+    return () => { window.clearTimeout(handle); waiting.current = null; newest.current = null; };
+  }, [attempt, ensureBoardSession, canEdit, edges, hydratedRef, lastSavedGraphRef, nodes, noteSaveState, problems, retry, sessionId, setNotice, t, timeline, viewportRef]);
+
+  // A layout effect: it is undone before the passive ones, while the open board's session is still there to write through. Undone
+  // for another board too (`ensureBoardSession` is one board's): what waits is the last edit of the one that goes.
+  useLayoutEffect(() => {
+    const flush = () => {
+      const last = waiting.current;
+      if (last?.changed()) last.save();
+    };
+    window.addEventListener('pagehide', flush);
+    return () => { window.removeEventListener('pagehide', flush); flush(); };
+  }, [ensureBoardSession]);
+}

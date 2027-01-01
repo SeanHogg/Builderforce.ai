@@ -36,6 +36,7 @@ import {
   CANVAS_MEDIA,
   CANVAS_OBJECT,
   CANVAS_TIMELINE,
+  changedBoardPayload,
   diffGraphs,
   edgePayloadOf,
   mediaIdsIn,
@@ -111,7 +112,7 @@ async function writeHeader(
     id: boardId,
     payload,
     destination,
-    syncPayload: syncedBoardPayload(payload),
+    syncPayload: existing ? changedBoardPayload(payload, existing.payload) : syncedBoardPayload(payload),
     journal: syncedChanged,
     keepUpdatedAt: !syncedChanged && existing?.destination.kind === 'bound',
   });

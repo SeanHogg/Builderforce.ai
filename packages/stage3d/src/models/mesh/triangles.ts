@@ -19,21 +19,27 @@ export interface TriangleSink {
   points?(count: number): void;
 }
 
-/** What a reader finds, read at once into a list: as much as a model may have (`MODEL_LIMITS`), then the reading ends. */
-export function listed(read: (sink: TriangleSink) => Steps<void>): GeometryTriangle[] {
-  const triangles: GeometryTriangle[] = [];
+/** Is handed one triangle after another, and answers whether it wants more. */
+export type TakeTriangle = (triangle: GeometryTriangle) => boolean;
+
+/** Hands what a reader finds to `take`, until that has enough or the file lists more points than a model may have. */
+export function* taking(read: (sink: TriangleSink) => Steps<void>, take: TakeTriangle): Steps<void> {
   let ended = false;
   const steps = read({
-    add: (ax, ay, az, bx, by, bz, cx, cy, cz) => {
-      if (ended) return;
-      triangles.push({ vertices: [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] });
-      ended = triangles.length >= MODEL_LIMITS.triangles;
-    },
+    add: (ax, ay, az, bx, by, bz, cx, cy, cz) => { ended ||= !take({ vertices: [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] }); },
     points: (count) => { ended ||= count > MODEL_LIMITS.points; },
   });
-  while (!ended) ended = steps.next().done === true || ended;
+  while (!ended && !steps.next().done) yield;
+}
+
+/** What is found, read at once into a list: as much as a model may have (`MODEL_LIMITS`), then the reading ends. */
+export function listed(read: (take: TakeTriangle) => Steps<void>): GeometryTriangle[] {
+  const triangles: GeometryTriangle[] = [];
+  finish(read((triangle) => triangles.push(triangle) < MODEL_LIMITS.triangles));
   return triangles;
 }
+
+const listedFrom = (read: (sink: TriangleSink) => Steps<void>): GeometryTriangle[] => listed((take) => taking(read, take));
 
 /** The triangle three places in a flat list of points name. */
 function addCorners(sink: TriangleSink, points: readonly number[], a: number, b: number, c: number): void {
@@ -62,7 +68,7 @@ export function readAsciiStl(source: string, sink: TriangleSink): Steps<void> {
   });
 }
 
-export const parseAsciiStl = (source: string): GeometryTriangle[] => listed((sink) => readAsciiStl(source, sink));
+export const parseAsciiStl = (source: string): GeometryTriangle[] => listedFrom((sink) => readAsciiStl(source, sink));
 
 const STL_HEADER_BYTES = 84;
 const STL_FACET_BYTES = 50;
@@ -100,7 +106,7 @@ export function* readBinaryStl(data: ArrayBuffer, sink: TriangleSink): Steps<voi
   }
 }
 
-export const parseBinaryStl = (data: ArrayBuffer): GeometryTriangle[] => listed((sink) => readBinaryStl(data, sink));
+export const parseBinaryStl = (data: ArrayBuffer): GeometryTriangle[] => listedFrom((sink) => readBinaryStl(data, sink));
 
 /* ---------- OBJ ---------- */
 
@@ -157,7 +163,7 @@ export function readObj(source: string, sink: TriangleSink): Steps<void> {
   });
 }
 
-export const parseObj = (source: string): GeometryTriangle[] => listed((sink) => readObj(source, sink));
+export const parseObj = (source: string): GeometryTriangle[] => listedFrom((sink) => readObj(source, sink));
 
 /* ---------- STEP ---------- */
 
@@ -290,7 +296,7 @@ export function* readStep(source: string, sink: TriangleSink, limit: number = MO
   }
 }
 
-export const parseStepTriangles = (source: string, limit?: number): GeometryTriangle[] => listed((sink) => readStep(source, sink, limit));
+export const parseStepTriangles = (source: string, limit?: number): GeometryTriangle[] => listedFrom((sink) => readStep(source, sink, limit));
 
 /* ---------- counting before reading ---------- */
 
@@ -334,7 +340,3 @@ function* countFan(source: string, start: number, end: number): Steps<number> {
 export const asciiStlCountSteps = (source: string): Steps<number> => countLines(source, 'endfacet', () => 1);
 /** How many triangles an OBJ's faces fan into. */
 export const objCountSteps = (source: string): Steps<number> => countLines(source, 'f ', (start, end) => countFan(source, start, end));
-
-/** Both, counted at once. */
-export const countAsciiStl = (source: string): number => finish(asciiStlCountSteps(source));
-export const countObj = (source: string): number => finish(objCountSteps(source));

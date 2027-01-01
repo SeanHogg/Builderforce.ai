@@ -40,6 +40,7 @@
       "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"],
       "@builderforce/creation-canvas-contract/objectKinds": ["../packages/creation-canvas-contract/src/objectKinds.ts"],
       "@builderforce/creation-canvas-contract/creativeCapabilities": ["../packages/creation-canvas-contract/src/creativeCapabilities.ts"],
+      "@builderforce/creation-canvas-contract/testing": ["../packages/creation-canvas-contract/src/testing.ts"],
       "@builderforce/interaction-contract": ["../packages/interaction-contract/src/index.ts"],
       "@builderforce/diagnostics-report": ["../packages/diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../packages/secret-redaction/src/index.ts"],

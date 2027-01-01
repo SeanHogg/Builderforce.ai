@@ -40,7 +40,9 @@ export function twinMaterialWriter(sources: MaterialSources) {
     const writeTexture = async (texture: TwinTexture, images: readonly TwinImage[]): Promise<Entry> => {
       const image = images[texture.image]!;
       const source = await writeImage(image);
-      const sampler = texture.wrap ? { sampler: add('samplers', { wrapS: texture.wrap[0], wrapT: texture.wrap[1] }) } : {};
+      const { wrap, filter } = texture;
+      const sampler = wrap || filter
+        ? { sampler: add('samplers', { ...(filter ? { minFilter: filter[0], magFilter: filter[1] } : {}), ...(wrap ? { wrapS: wrap[0], wrapT: wrap[1] } : {}) }) } : {};
       if (image.mimeType !== 'image/webp') return { index: add('textures', { source, ...sampler }) };
       writer.extensionsUsed[WEBP] = true;
       writer.extensionsRequired[WEBP] = true;

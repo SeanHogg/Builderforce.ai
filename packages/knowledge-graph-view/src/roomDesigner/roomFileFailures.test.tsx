@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 /** What a person is told when a file is too big, cannot be stored or read, or the host can save none: and that the room stays as it was. */
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canvasRoomDesignFrom, roomLayoutDesign, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { MODEL_LIMITS, type ModelRefusal } from '@builderforce/stage3d/models';
 import { building, piece as made } from './buildingFixture';
-import { stlFile } from './railFixture';
+import { GREY_PALETTE, stlFile } from './railFixture';
 import { button, chooseFile, importFile, isOff, openRail, press } from './railDriver.test-util';
-import { ROOM_DESIGNER_LABELS_EN as words, type RoomDesignerPorts } from './index';
+import { refusalText } from './roomWords';
+import { ROOM_DESIGNER_LABELS_EN as words, RoomDesignerRail, UploadNeedsAccount, type RoomDesignerPorts } from './index';
 
 vi.mock('./RoomModelPreview', () => ({ default: () => null }));
 
@@ -52,6 +53,89 @@ describe('a 3D file', () => {
         await waitFor(() => expect(isOff(button(words.importPlace))).toBe(false));
         press(words.importPlace);
         await waitFor(() => expect(now().design.furniture.at(-1)!.model?.url).toBe('https://files.example/part.stl'));
+    });
+
+    it('regression: of a flat shape becomes one more piece in one change, is selected, and the person is told so', async () => {
+        const change = vi.fn();
+        const select = vi.fn();
+        const rail = (design: CanvasRoomDesign, id: string | null) => <RoomDesignerRail design={design} change={change} applyPreset={vi.fn()} selection={{ id, select }}
+            palette={GREY_PALETTE} labels={words} ports={{ upload: async () => 'https://files.example/flat.obj', download: vi.fn() }} />;
+        const { rerender } = render(rail(room, null));
+        importFile(new File(['v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'], 'flat.obj'));
+        await screen.findByRole('button', { name: words.importPlace });
+        press(words.importPlace);
+        await waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+        const next = change.mock.calls[0]![0] as CanvasRoomDesign;
+        const placed = next.furniture.at(-1)!;
+        expect(next.furniture).toHaveLength(room.furniture.length + 1);
+        expect(placed).toMatchObject({ kind: 'model', model: { url: 'https://files.example/flat.obj', format: 'obj' } });
+        // A side of nothing is as thin as the room can hold.
+        expect(Math.min(...placed.model!.size!)).toBe(0.001);
+        expect(select).toHaveBeenLastCalledWith(placed.id);
+
+        rerender(rail(next, placed.id));
+        expect((await screen.findByText(words.importPlaced)).getAttribute('role')).toBe('status');
+        expect(screen.queryByRole('button', { name: words.importPlace })).toBeNull();
+        expect(change).toHaveBeenCalledTimes(1);
+        // It was about that piece: with another one selected there is nothing to say.
+        rerender(rail(next, next.furniture[0]!.id));
+        expect(screen.queryByText(words.importPlaced)).toBeNull();
+    });
+
+    it('regression: of a guest is not placed: the page says what it needs, and brings that into view', async () => {
+        const scrolled = vi.fn();
+        const before = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (this: Element) { scrolled(this.textContent); };
+        try {
+            const { now } = openRail(room, { ports: { upload: async () => { throw new UploadNeedsAccount(); } } });
+            importFile(stlFile());
+            await screen.findByRole('button', { name: words.importPlace });
+            press(words.importPlace);
+            expect(await alertText()).toBe(words.uploadNeedsAccount);
+            expect(scrolled).toHaveBeenCalledWith(words.uploadNeedsAccount);
+            expect(now().design).toBe(room);
+        } finally {
+            Element.prototype.scrollIntoView = before;
+        }
+    });
+
+    it('regression: stored at an address the room may not show is told as failed, not placed as a plain box', async () => {
+        const { now } = openRail(room, { ports: { upload: async () => 'http://files.example/part.stl' } });
+        importFile(stlFile());
+        await screen.findByRole('button', { name: words.importPlace });
+        press(words.importPlace);
+        expect(await alertText()).toBe(words.uploadFailed);
+        expect(now().design).toBe(room);
+    });
+});
+
+describe('a room design', () => {
+    it('regression: that the host could not open is told, and why goes to the log', async () => {
+        const broken = new Error('the disk is gone');
+        const { now } = openRail(room, { ports: { openDesign: async () => { throw broken; } } });
+        press(words.uploadDesign);
+        expect(await alertText()).toBe(words.uploadDesignFailed);
+        expect(vi.mocked(console.error).mock.calls.some((call) => call.includes(broken))).toBe(true);
+        expect(now().design).toBe(room);
+    });
+
+    it.each(['{ "layout": ', 'null'])('regression: whose file holds %s is no room', async (text) => {
+        const { now } = openRail(room);
+        chooseFile(words.uploadDesign, new File([text], 'plan.room.json', { type: 'application/json' }));
+        expect(await alertText()).toBe(words.uploadDesignFailed);
+        expect(now().design).toBe(room);
+    });
+
+    it('regression: that the host could not put in this one\'s place is told, and why goes to the log', async () => {
+        const broken = new Error('the board is gone');
+        const select = vi.fn();
+        render(<RoomDesignerRail design={room} change={() => { throw broken; }} applyPreset={vi.fn()} selection={{ id: null, select }}
+            palette={GREY_PALETTE} labels={words} ports={{ upload: async () => null, download: vi.fn() }} />);
+        chooseFile(words.uploadDesign, new File([JSON.stringify(roomLayoutDesign('kitchen'))], 'kitchen.room.json', { type: 'application/json' }));
+        expect(await alertText()).toBe(words.replaceFailed);
+        expect(vi.mocked(console.error).mock.calls.some((call) => call.includes(broken))).toBe(true);
+        expect(screen.queryByText(words.importOpened)).toBeNull();
+        expect(select).not.toHaveBeenCalled();
     });
 });
 
@@ -118,6 +202,13 @@ describe('an office in a file', () => {
         expect(now().design.furniture.map(({ kind }) => kind)).toEqual(room.furniture.map(({ kind }) => kind));
     });
 
+    it('regression: opens for a guest too, without the model there is no workspace to keep', async () => {
+        const { now } = await openOffice(async () => { throw new UploadNeedsAccount(); });
+        expect(await screen.findByText(words.importOpened)).toBeTruthy();
+        expect(screen.getByText('Left out, because their models could not be stored: 1.')).toBeTruthy();
+        expect(now().design.furniture.map(({ kind }) => kind)).toEqual(room.furniture.map(({ kind }) => kind));
+    });
+
     it('replaces nothing when sending its model broke off', async () => {
         const { now } = await openOffice(async () => { throw new Error('offline'); });
         expect(await screen.findByText(words.uploadFailed)).toBeTruthy();
@@ -137,6 +228,32 @@ describe('a model over a limit', () => {
         expect(await screen.findByText((text) => text.startsWith(said('too-many-triangles')))).toBeTruthy();
         expect(piece('part-1').model?.url).toBe('https://files.example/part.stl');
         expect(isOff(button(words.remove))).toBe(false);
+    });
+
+    it('regression: or whose file did not arrive, which is no fault of the model\'s, says that it is a plain box', async () => {
+        openRail(modelled, { picked: 'part-1', ports: { readModel: async () => { throw new Error('HTTP 404'); } } });
+        expect(await screen.findByText(words.exportOmittedModel.replace('{name}', words.kind.model))).toBeTruthy();
+    });
+
+    it('regression: of the room, for the pictures of all its models together, has words of its own', () => {
+        const text = refusalText({ code: 'room-pictures-too-large', detail: { actual: 3, limit: 2 } }, words);
+        expect(text).toBeTruthy();
+        expect(text).not.toBe(refusalText({ code: 'texture-too-large', detail: { actual: 3, limit: 2 } }, words));
+        expect(text).not.toContain('{');
+    });
+
+    it('regression: an office names the models it is opened without, before anything is replaced', async () => {
+        const { file, unmount } = await exported({ readModel: () => stlFile().arrayBuffer() });
+        unmount();
+        // Its one model has one part.
+        Object.assign(MODEL_LIMITS, { nodes: 0 });
+        const { now } = openRail(room);
+        importFile(file);
+        await screen.findByRole('button', { name: words.importOffice });
+        const [before, after] = words.importLeftOut.split('{names}') as [string, string];
+        const told = screen.getByText((text) => text.startsWith(before)).textContent!;
+        expect(told.slice(before.length, told.length - after.length)).not.toBe('');
+        expect(now().design).toBe(room);
     });
 
     it('regression: an office with more parts than one piece may have is not stored as a piece, and can still be opened', async () => {
@@ -161,6 +278,12 @@ describe('an export', () => {
         openRail(room);
         expect(screen.queryByRole('button', { name: words.exportModel })).toBeNull();
         expect(button(words.uploadModel)).toBeTruthy();
+    });
+
+    it('regression: says what its models lost or left open, before the file goes anywhere', async () => {
+        await exported({ readModel: () => stlFile().arrayBuffer() });
+        expect(screen.getByText(words.importNotes)).toBeTruthy();
+        expect(screen.getByText(words.warning['no-units'])).toBeTruthy();
     });
 
     it('with a model that cannot be read is still saved, and says which piece is a plain box', async () => {

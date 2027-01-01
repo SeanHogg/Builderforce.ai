@@ -41,6 +41,8 @@ import {
   type SyncLease,
   type SyncTransport,
 } from '@builderforce/local-first';
+import type { BoardRefusal } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
+import { refusedBoardCreate } from '@/domains/canvas/infrastructure/localFirst/hostDrafts';
 import { API_ORIGIN } from '../apiOrigin';
 import { getAuthHeaders } from '../apiClient';
 import { webPlatformFetch, webPlatformPolicy } from './platformPolicy';
@@ -56,10 +58,10 @@ export type WebSyncSummary = NonNullable<Awaited<ReturnType<SyncCoordinator['syn
 export interface WebSyncStatus {
   state: WebSyncState;
   /**
-   * Set beside `unbound`: `role` when all that is owed is work this role may not push; `refusal`, for one board only
-   * (`useStudioSyncStatus(boardId)`), when the server refused a change of it for good. Never outlives the state it explains.
+   * Set beside `unbound`: `role` when all that is owed is work this role may not push; `refusal` and `deleted`, for one board only
+   * (`useStudioSyncStatus(boardId)`), when the server refused a change of it for good, or the board was deleted there. Never outlives the state it explains.
    */
-  heldFor?: 'role' | 'refusal';
+  heldFor?: 'role' | BoardRefusal;
   /**
    * Events still owed to the server (held ones included): what the sync indicator shows. Beside `heldFor`
    * it counts the work kept back; otherwise only what this role may push.
@@ -186,6 +188,7 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
     policy: options.policy ?? webPlatformPolicy(),
     deviceId: options.deviceId,
     lease: options.lease ?? createWebSyncLease({ deviceId: options.deviceId }),
+    refusedCreate: refusedBoardCreate,
   });
 
   let current: WebSyncStatus = { state: 'idle', pending: 0 };

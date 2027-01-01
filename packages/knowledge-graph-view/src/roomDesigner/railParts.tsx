@@ -1,7 +1,15 @@
 /** The small parts the Room designer's sections share. */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { IconBar, type IconBarItem } from '@builderforce/design-system/react';
+import { MAX_NAME } from './roomWords';
+
+const bringIntoView = (answer: HTMLElement | null): void => { answer?.scrollIntoView?.({ block: 'nearest' }); };
+
+/** What a press led to. It stands under the button that was pressed, which may be where the panel ends, so it comes into view by itself. */
+export function RailAnswer({ failed = false, children }: { failed?: boolean; children: ReactNode }) {
+    return <p ref={bringIntoView} className={`aw-rd-answer ${failed ? 'aw-rd-error' : 'aw-rd-status'}`} role={failed ? 'alert' : 'status'}>{children}</p>;
+}
 
 /** A name a person types: written when they leave the field or press Enter. An emptied one goes back to what it was. */
 export function NameField({ label, value, onCommit }: { label: string; value: string; onCommit(name: string): void }) {
@@ -11,7 +19,7 @@ export function NameField({ label, value, onCommit }: { label: string; value: st
         setDraft(null);
         if (next && next !== value) onCommit(next);
     };
-    return <input className="aw-rd-name" type="text" maxLength={80} aria-label={label} value={draft ?? value}
+    return <input className="aw-rd-name" type="text" maxLength={MAX_NAME} aria-label={label} value={draft ?? value}
         onChange={(event) => setDraft(event.target.value)} onBlur={settle}
         onKeyDown={(event) => { if (event.key === 'Enter') settle(); }} />;
 }

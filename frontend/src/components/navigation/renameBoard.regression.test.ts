@@ -29,6 +29,7 @@ vi.mock('@/lib/auth', () => ({
 vi.mock('@/lib/builderforceApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/builderforceApi')>()), creationSessionsApi: { update: world.update } }));
 
 const { renameBoard } = await import('./useBoardRenames');
+const { heldById, newerTitle } = await import('./heldBoardTitles');
 const { studioDestination, updateLocalCreationSession } = await import('@/lib/pendingWork');
 
 /** A workspace token whose role sends nothing. */
@@ -64,6 +65,32 @@ it('regression: a board the store holds is renamed there and journaled, with no 
   expect(await titleOf(boardId)).toBe('Named');
   expect(await journaledTitles(boardId)).toContain('Named');
   expect(world.update).not.toHaveBeenCalled();
+});
+
+it.each(['Untitled session', 'Unbenannte Sitzung'])('regression: renamed to the name of a session nobody named (%s), a board keeps the one it has, and nobody is asked', async (title) => {
+  const boardId = await hold();
+  await renameBoard(boardId, { title: 'Named' });
+  expect(await renameBoard(boardId, { title })).toEqual({ kind: 'kept' });
+  expect(await titleOf(boardId)).toBe('Named');
+  expect(await renameBoard('elsewhere', { title })).toEqual({ kind: 'kept' });
+  expect(world.update).not.toHaveBeenCalled();
+});
+
+it('regression: a board nobody named takes the name the server took, and no name given here counts as none', async () => {
+  world.token = VIEWER;
+  const boardId = uuid();
+  await seedFromServer(store, { id: boardId, title: '', revision: 1, graph: { objects: [], connections: [] }, timeline: [] }, studioDestination());
+  expect(await titleOf(boardId)).toBeUndefined();
+  await updateLocalCreationSession(boardId, { mode: 'work' });
+  expect(await renameBoard(boardId, { title: 'Named' })).toEqual({ kind: 'server' });
+  expect(await titleOf(boardId)).toBe('Named');
+});
+
+it('regression: of two copies of a name, one without any never replaces the other', () => {
+  const session = { id: 'b1', title: 'Budget', lastActivityAt: '2026-12-30T00:00:00.000Z' };
+  const held = (title: string) => heldById([{ sessionId: 'b1', title, updatedAt: '2026-12-31T00:00:00.000Z' }]);
+  expect(newerTitle(session, held(''))).toBe('Budget');
+  expect(newerTitle(session, held('Plans'))).toBe('Plans');
 });
 
 it('a guest\'s board is renamed on the device too', async () => {

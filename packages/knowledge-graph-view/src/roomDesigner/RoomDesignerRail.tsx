@@ -8,7 +8,7 @@
  * design and selling are ports. Every edit goes through the host's ONE writer (`change`), the same one the World's Design mode uses.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import {
     ROOM_DESIGN_FILE_MAX_BYTES, ROOM_FURNITURE_KINDS, ROOM_LAYOUT_PRESETS, canvasRoomDesignFrom, isRoomDesignDocument, isRoomDesignReadOnly, isRoomLayoutId,
     lockedRoomPieces, resizeRoomWalls, roomDesignSummary,
@@ -19,14 +19,16 @@ import { hexColor } from '@builderforce/design-system/tokens';
 import type { RoomPalette } from '@builderforce/stage3d';
 import { fillTemplate } from '../template';
 import { NumberField } from './NumberField';
+import { RailAnswer } from './railParts';
 import { RoomExportPage } from './RoomExportPage';
 import { RoomImportPage } from './RoomImportPage';
 import { RoomPieceInspector } from './RoomPieceInspector';
 import { RoomStructureSections } from './RoomStructureSections';
 import { useFurnitureDesigner } from './useFurnitureDesigner';
-import { useOpenedOffice } from './useOpenedOffice';
-import { useRoomStay } from './useRoomStay';
-import type { RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRooms, RoomPieceSelection, RoomPrevious, RoomSurroundings, RoomUnavailable } from './roomDesignerTypes';
+import { useOpenedOffice, type OpenedOffice } from './useOpenedOffice';
+import { useRailWork, type RailWork } from './useRailWork';
+import { useGoneSignal, useRoomStay } from './useRoomStay';
+import type { RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRooms, RoomPieceSelection, RoomSurroundings, RoomUnavailable } from './roomDesignerTypes';
 import '../dsButton.css';
 import './roomDesigner.css';
 
@@ -69,8 +71,6 @@ export interface RoomDesignerRailProps {
     title?: string | undefined;
     /** Absent ⇒ the one HQ room, nothing to switch between. */
     rooms?: RoomDesignerRooms | undefined;
-    /** The room a file replaced, when the host keeps it. Absent ⇒ Undo is offered until the next change (the host has an undo of its own). */
-    previous?: RoomPrevious | undefined;
     selection: RoomPieceSelection;
     /** What an export of the whole World puts around the office. Absent ⇒ the office is all there is to export. */
     surroundings?: RoomSurroundings | undefined;
@@ -79,18 +79,35 @@ export interface RoomDesignerRailProps {
     ports: RoomDesignerPorts;
 }
 
-/** One rail per room: moving to another room starts it over, so nothing under way for the first lands in the second. */
+/**
+ * One rail per room: moving to another room starts it over, so nothing under way for the first lands in the second. An office that is being
+ * opened is for neither, as it becomes a room of its own: it opens all the same.
+ */
 export function RoomDesignerRail(props: RoomDesignerRailProps) {
     const stay = useRoomStay(props.rooms?.activeId ?? null);
-    return <RoomRail key={stay} {...props} />;
+    const [opened, setOpened] = useState<OpenedOffice | null>(null);
+    const work = useRailWork(props, stay);
+    return <RoomRail key={stay} {...props} work={work} opened={opened} setOpened={setOpened} />;
 }
 
-function RoomRail({ design, unavailable, change, applyPreset, title, rooms, previous, selection, surroundings, palette, labels, ports }: RoomDesignerRailProps) {
+interface RoomRailProps extends RoomDesignerRailProps {
+    work: RailWork;
+    opened: OpenedOffice | null;
+    setOpened: Dispatch<SetStateAction<OpenedOffice | null>>;
+}
+
+function RoomRail({ design, unavailable, change, applyPreset, title, rooms, selection, surroundings, palette, labels, ports, work, ...held }: RoomRailProps) {
     const designInput = useRef<HTMLInputElement>(null);
-    const [error, setError] = useState<string | null>(null);
+    /** This room's rail is gone, as another room or none is on show. */
+    const gone = useGoneSignal();
+    const { error, tell: setError, latest, follow } = work;
+    /** An office from a file becomes a room of its own, so which room is on show does not matter to it. */
+    const opensAnywhere = rooms?.open !== undefined;
     const { page, setPage, rail, close } = useRailPage();
     const designer = useFurnitureDesigner(design, change, selection);
-    const opened = useOpenedOffice(design, designer.editRoom, previous);
+    const opened = useOpenedOffice({ design, rooms, editRoom: designer.editRoom, ...held });
+    /** The address of the model that was placed last. */
+    const [placed, setPlaced] = useState<string | null>(null);
     const summary = roomDesignSummary(design);
     const layoutName = (layout: string) => labels.layout[isRoomLayoutId(layout) ? layout : 'custom'];
     const counts = (seats: number, pieces: number, area: number) => labels.summary({ seats, pieces, area: Math.round(area) });
@@ -98,28 +115,56 @@ function RoomRail({ design, unavailable, change, applyPreset, title, rooms, prev
     // A layout replaces every piece, and a locked one may not be deleted.
     const presetsLocked = lockedRoomPieces(design).size > 0;
 
-    /** The ONE way a file replaces the whole room, whatever kind of file it is: the room before it is kept, and can be brought back. */
-    const replaceRoom = (next: CanvasRoomDesign, dropped: number) => { opened.take(next, dropped); selection.select(null); };
-    const takeDesign = (parsed: unknown) => {
+    /** Move on to another room. A fault of the host's writer is told: the person would else wait for a room that never comes. */
+    const replacing = (put: () => void) => {
+        setError(null);
+        try {
+            put();
+        } catch (reason) {
+            console.error('[room] the office could not be opened', reason);
+            setError(labels.replaceFailed);
+        }
+    };
+    /** The ONE way an office from a file opens, whatever kind of file it is: Undo takes it away again until the next change. */
+    const openOffice = (next: CanvasRoomDesign, dropped: number, fileName: string) => {
+        const now = latest.current;
+        // The host took its rooms away meanwhile. There is only the room this rail was for, and that one is not on show.
+        if (gone.current.signal.aborted && !now.rooms?.open) setError(fillTemplate(labels.importLeft, { name: fileName }));
+        else replacing(() => { opened.take(next, dropped, fileName, now.rooms); now.selection.select(null); });
+    };
+    const takeDesign = (parsed: unknown, fileName: string) => {
         const next = roomDesignFromUpload(parsed);
         if (!next) setError(labels.uploadDesignFailed);
         // Taking it would write back only the part of it this version understands.
         else if (isRoomDesignReadOnly(next)) setError(labels.newerVersion);
-        else replaceRoom(next, 0);
+        else openOffice(next, 0, fileName);
+    };
+    /** Take the design `read` answers with; null is a person who chose none. */
+    const readDesign = async (read: () => Promise<unknown>, fileName = '') => {
+        const { signal, done } = follow(gone.current.signal, fileName, opensAnywhere);
+        let parsed: unknown;
+        try {
+            parsed = await read();
+        } catch (reason) {
+            console.error('[room] the room design could not be read', reason);
+            if (!signal.aborted) setError(labels.uploadDesignFailed);
+            return;
+        } finally {
+            done();
+        }
+        if (parsed !== null && !signal.aborted) takeDesign(parsed, fileName);
     };
     const uploadDesign = async (file: File) => {
         setError(null);
         // Never read a file bigger than any room could be into memory.
         if (file.size > ROOM_DESIGN_FILE_MAX_BYTES) { setError(labels.uploadDesignTooBig); return; }
-        try { takeDesign(JSON.parse(await file.text())); } catch { setError(labels.uploadDesignFailed); }
+        // A file that holds only `null` was chosen all the same, and is no room.
+        await readDesign(async () => (JSON.parse(await file.text()) as unknown) ?? {}, file.name);
     };
     const openDesign = async () => {
         setError(null);
         if (!ports.openDesign) { designInput.current?.click(); return; }
-        try {
-            const parsed = await ports.openDesign();
-            if (parsed !== null) takeDesign(parsed);
-        } catch { setError(labels.uploadDesignFailed); }
+        await readDesign(async () => ports.openDesign?.());
     };
 
     const roomsSection = <section className="aw-rd-sect">
@@ -144,29 +189,45 @@ function RoomRail({ design, unavailable, change, applyPreset, title, rooms, prev
             {unavailable.message ? <p className="aw-rd-error" role="alert">{unavailable.message}</p> : <p className="aw-rd-status" role="status">{labels.importReading}</p>}
         </section>
     </aside>;
-    // Another room can still be chosen; this one can only be looked at.
-    if (isRoomDesignReadOnly(design)) return <aside className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
-        <div className="aw-rd-scroll">
-            {roomsSection}
-            <section className="aw-rd-sect"><p className="aw-rd-hint" data-testid="room-designer-newer">{labels.newerVersion}</p></section>
-        </div>
+    const readOnly = isRoomDesignReadOnly(design);
+    const fileIcons = <IconBar className="aw-rd-icons" mode="actions" label={labels.models} value={null} onPick={(id) => setPage(id as Page)} items={[
+        { id: 'import', label: labels.uploadModel, icon: 'three-d' },
+        ...(ports.saveFile && !readOnly ? [{ id: 'export', label: labels.exportModel, icon: 'download' }] : []),
+    ]} />;
+    const uploadButton = <button type="button" className="ds-btn sm" onClick={() => void openDesign()}>{labels.uploadDesign}</button>;
+    const problem = error && <p className="aw-rd-error" role="alert">{error}</p>;
+    const uploadInput = <>
+        <input ref={designInput} className="aw-rd-file" type="file" accept="application/json,.json" aria-label={labels.uploadDesign}
+            onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void uploadDesign(file); }} />
+        {problem}
+    </>;
+
+    if (page && !(readOnly && page === 'export')) return <aside ref={rail} className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
+        {page === 'import'
+            ? <RoomImportPage designer={designer} palette={palette} labels={labels} ports={ports} locked={readOnly} opensAnywhere={opensAnywhere} follow={follow} onFailed={setError} onClose={close}
+                onPlaced={(url) => { setPlaced(url); close(); }} onOpened={(office, dropped, fileName) => { openOffice(office, dropped, fileName); close(); }} />
+            : <RoomExportPage design={design} title={name} picked={designer.selected?.id ?? null} surroundings={surroundings} palette={palette} labels={labels} ports={ports} onClose={close} />}
     </aside>;
 
-    if (page) return <aside ref={rail} className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
-        {page === 'import'
-            ? <RoomImportPage designer={designer} palette={palette} labels={labels} ports={ports} onClose={close}
-                onOpened={(office, dropped) => { replaceRoom(office, dropped); close(); }} />
-            : <RoomExportPage design={design} title={name} picked={designer.selected?.id ?? null} surroundings={surroundings} palette={palette} labels={labels} ports={ports} onClose={close} />}
+    // This one can only be looked at. Another can be chosen, and one from a file opens where it is not written over this one.
+    if (readOnly) return <aside ref={rail} className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
+        <div className="aw-rd-scroll">
+            {roomsSection}
+            <section className="aw-rd-sect">
+                <p className="aw-rd-hint" data-testid="room-designer-newer">{labels.newerVersion}</p>
+                {opensAnywhere ? <>{fileIcons}<div className="aw-rd-row">{uploadButton}</div>{uploadInput}</> : problem}
+            </section>
+        </div>
     </aside>;
 
     return <aside ref={rail} className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
         <div className="aw-rd-scroll">
             {opened.notice && <section className="aw-rd-sect aw-rd-notice" role="status">
-                <p>{opened.notice.fresh ? labels.importOpened : labels.previousKept}</p>
+                <p>{labels.importOpened}</p>
+                {opened.notice.kept && <p>{labels.importBefore}</p>}
                 {opened.notice.dropped > 0 && <p>{fillTemplate(labels.importDropped, { n: opened.notice.dropped })}</p>}
                 <div className="aw-rd-row">
-                    <button type="button" className="ds-btn sm" onClick={opened.undo}>{labels.undo}</button>
-                    {opened.forget && <button type="button" className="ds-btn sm" onClick={opened.forget}>{labels.previousForget}</button>}
+                    <button type="button" className="ds-btn sm" onClick={() => replacing(opened.undo)}>{labels.undo}</button>
                 </div>
             </section>}
             {roomsSection}
@@ -187,10 +248,9 @@ function RoomRail({ design, unavailable, change, applyPreset, title, rooms, prev
                         onClick={() => designer.add(kind)}>{labels.kind[kind]}</button>)}
                 </div>
                 <h4>{labels.models}</h4>
-                <IconBar className="aw-rd-icons" mode="actions" label={labels.models} value={null} onPick={(id) => setPage(id as Page)} items={[
-                    { id: 'import', label: labels.uploadModel, icon: 'three-d' },
-                    ...(ports.saveFile ? [{ id: 'export', label: labels.exportModel, icon: 'download' }] : []),
-                ]} />
+                {fileIcons}
+                {/* Until another piece is picked, or this one is undone. */}
+                {placed !== null && designer.selected?.model?.url === placed && <RailAnswer>{labels.importPlaced}</RailAnswer>}
             </section>
 
             <section className="aw-rd-sect">
@@ -221,11 +281,9 @@ function RoomRail({ design, unavailable, change, applyPreset, title, rooms, prev
                 : <p className="aw-rd-hint">{labels.saveFirst}</p>}
             <div className="aw-rd-row">
                 <button type="button" className="ds-btn sm" onClick={() => ports.download(design, roomFileName(name))}>{labels.download}</button>
-                <button type="button" className="ds-btn sm" onClick={() => void openDesign()}>{labels.uploadDesign}</button>
+                {uploadButton}
             </div>
-            <input ref={designInput} className="aw-rd-file" type="file" accept="application/json,.json" aria-label={labels.uploadDesign}
-                onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void uploadDesign(file); }} />
-            {error && <p className="aw-rd-error" role="alert">{error}</p>}
+            {uploadInput}
         </section>
     </aside>;
 }

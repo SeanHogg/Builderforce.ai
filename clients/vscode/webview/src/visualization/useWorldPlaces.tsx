@@ -2,31 +2,28 @@ import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'r
 import { post, type InitData } from '../bridge/vscodeBridge';
 import { onHostMessage } from '../bridge/bridgeTransport';
 import { ProjectPageScreen } from '../screens/ProjectPageScreen';
-import type { AgentWorldTab, InteriorSource, ObjectViewModel } from '@builderforce/knowledge-graph-view';
+import type { AgentWorldTab, ObjectViewModel } from '@builderforce/knowledge-graph-view';
 import { hostPlace, isProjectPlace, type WorldPlace, type WorldPlaceFrame, type WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
 import { ProjectBoardPlace } from './ProjectBoardPlace';
 import { useCanvasPlaces } from './useCanvasPlaces';
+import type { HostedBoardProps } from './useHostedBoard';
 import { InsightsPlace } from './InsightsPlace';
 import { objectIdOf, reviewSiteLandmark, worldPlaceRows, type ObjectPlace } from './worldPlaceRows';
 
 export type { ObjectPlace } from './worldPlaceRows';
 /** A page of the host's own that needs no project (Knowledge, Marketplace). */
 export interface HostPageProps { init: InitData; place: WorldPlace }
-/** A session's objects as places, and the board they were read from, which only the port that read it looks into. */
-export interface WorldBoard { objects: ObjectPlace[]; graph?: unknown }
 export interface WorldPlacePorts {
-  loadObjects(init: InitData, session: { id: string; durable?: boolean }): Promise<WorldBoard>;
-  /** A hook: what those objects are made of, so a person can go inside one. Absent ⇒ they only open. */
-  useInterior?(graph: unknown, init: InitData): InteriorSource;
+  /** A session's objects as places, to be seen until its board is up. They are worked on through that board alone. */
+  loadObjects(init: InitData, session: { id: string; durable?: boolean }): Promise<{ objects: ObjectPlace[] }>;
   /** A hook: what a kind of object is called in the reader's language. */
   useKindName?(): (kind: string) => string;
-  /** Tells when an object changed in the World is saved, so its board is read again. */
-  onBoardSaved?(listener: () => void): () => void;
   /** The pages by place kind, each on the place of the same name. */
   hostPages?: Partial<Record<WorldPlace['kind'], ComponentType<HostPageProps>>>;
+  /** The session's live board under the World. What stands until it is up, or where it cannot be drawn, comes from the ports above. */
+  Board: ComponentType<HostedBoardProps>;
 }
 
-const noInterior = (): InteriorSource | undefined => undefined;
 const kindId = (kind: string) => kind;
 const noKindNames = () => kindId;
 
@@ -38,14 +35,19 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
   const [selected, setSelected] = useState<string | null>(null);
   const place = frame?.place;
   const work = place?.kind === 'work' ? place.record : null;
-  const openedSession = work?.kind === 'session' ? work.id : undefined;
-  const { objects: read, graph, failed, retry } = useCanvasPlaces(init, ports, openedSession);
-  // The ports are one constant of the host, so which hooks these are never changes.
+  // Signed out, a session of the workspace cannot be read: the World is on the panel's own draft, and that one stays once signed in again.
+  const onDraft = !init.signedIn && init.session?.durable === false;
+  const openedSession = work?.kind === 'session' && !onDraft ? work.id : undefined;
+  useEffect(() => {
+    if (!onDraft) return;
+    setFrame(now => (now?.place?.kind === 'work' && now.place.record.kind === 'session' ? null : now));
+    setSelected(now => (now === 'work' ? null : now));
+  }, [onDraft]);
+  const { objects: read, failed, retry, rest } = useCanvasPlaces(init, ports, openedSession);
+  // The ports are one constant of the host, so which hook this is never changes.
   const useKindName = ports.useKindName ?? noKindNames;
   const kindName = useKindName();
   const objects = useMemo(() => read.map(object => object.title ? object : { ...object, title: kindName(object.kind) }), [read, kindName]);
-  const useInterior = ports.useInterior ?? noInterior;
-  const interior = useInterior(graph, init);
   useEffect(() => onHostMessage<WorldPlaceFrame>('agentWorld.place', next => {
     setFrame(next);
     const place = next.place;
@@ -66,8 +68,13 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
   }, []);
   // Object mode's Close: the selected canvas object is put down.
   const closeObject = useCallback(() => setSelected(null), []);
-  const labels = { ...init.labels, ...frame?.labels };
-  const places = worldPlaceRows(labels, objects);
+  const pageLabels = frame?.labels;
+  const labels = useMemo(() => ({ ...init.labels, ...pageLabels }), [init.labels, pageLabels]);
+  const pages = useMemo(() => worldPlaceRows(labels, []), [labels]);
+  const places = useMemo(() => [...pages, ...objects], [pages, objects]);
+  const panelSession = init.session;
+  /** The session the World shows: the one opened in it, else this panel's own. */
+  const session = useMemo(() => (openedSession === undefined ? panelSession : { id: openedSession }), [openedSession, panelSession]);
   const review = selected && reviewSiteLandmark(selected) ? places.find(row => row.id === selected) : undefined;
   const object = objects.find(item => item.id === selected);
   // A board on this device alone has no session to open by its id.
@@ -101,8 +108,8 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
   const objectView: ObjectViewModel | undefined = title && (body || review) ? {
     title, running: false, chromeless: !object, graphReview: !!review, onClose: closeObject, body,
   } : undefined;
-  return { work, details, change: place?.kind === 'changes' ? place : null, places,
-    onPlace, audit, board, objectView, interior, placesFailed: failed, retryPlaces: retry };
+  return { work, details, change: place?.kind === 'changes' ? place : null, places, pages, closeObject, session,
+    onPlace, audit, board, objectView, placesFailed: failed, retryPlaces: retry, restPlaces: rest };
 }
 
 /** A record as the drawer shows it. A chat or a session is known by its name, never by its id. */

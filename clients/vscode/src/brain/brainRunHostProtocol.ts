@@ -103,6 +103,8 @@ export interface RunToolMessage {
   label?: string;
   /** The file a MUTATING call wrote (its `path` argument) — the Visualization's "Written by". Absent for calls with no file path. */
   path?: string;
+  /** The board objects the call names, so the World stands its agent at one (`placeCalls`). Absent when it names none. */
+  objects?: string[];
 }
 
 export type RunHostMessage =

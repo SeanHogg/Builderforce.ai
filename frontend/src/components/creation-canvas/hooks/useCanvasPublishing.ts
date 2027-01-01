@@ -4,6 +4,7 @@ import { canvasProjectId, canvasProjectPatch, connectedCanvasProjectNode } from 
 import type { CreationFlowNode } from '../CreationNode';
 import { buildWebsiteAssets, type CreationDeliverable, withCreationDeliverable } from '@/lib/creationDeliverables';
 import { creationSessionsApi } from '@/lib/builderforceApi';
+import { isSessionHeld, whenSessionHeld } from '@/lib/activeCanvasSyncStatus';
 import { createProject } from '@/lib/api';
 import { publishSite } from '@/lib/siteApi';
 import { deleteIdeProject } from '@/lib/ideProjectsApi';
@@ -98,16 +99,19 @@ export function useCanvasPublishing() {
     // NO CARD IS DRAWN on this branch: conversion places the project card server-side
     // (`placeCanvasObject`) and this board adopts it live. Drawing a second one here
     // would race that adoption for the same resource.
-    const appProject = await embeddedAppsApi.sessionAppState(sessionId)
+    // A session the server does not hold yet was never converted.
+    const held = isSessionHeld(sessionId);
+    const appProject = held ? await embeddedAppsApi.sessionAppState(sessionId)
       .then((state) => state.app)
-      .catch(recordedFailure('Reading the session\'s app project before publishing', null));
+      .catch(recordedFailure('Reading the session\'s app project before publishing', null)) : null;
     if (appProject) return appProject.projectId;
     const project = await createProject({ name: name.trim().slice(0, 120) || 'Untitled project', origin: 'canvas' });
     // Tie the new project to this board BEFORE the publish records outcomes about
     // it. The card drawn below reaches the server only on the next graph save, so
     // the publish's `started` outcome would otherwise name a project the session
     // does not hold yet. Best-effort: a failed link costs attribution, not the publish.
-    await creationSessionsApi.linkProject(sessionId, project.id).catch((error: unknown) => {
+    // While the server does not hold the session, the link waits with those outcomes, ahead of them, and the publish goes on.
+    const linked = whenSessionHeld(sessionId, () => creationSessionsApi.linkProject(sessionId, project.id)).catch((error: unknown) => {
       void reportBackgroundFailure({
         title: 'CanvasPublishProjectLinkFailed',
         message: error instanceof Error ? error.message : String(error),
@@ -115,6 +119,7 @@ export function useCanvasPublishing() {
         context: { sessionId, projectId: project.id },
       });
     });
+    if (held) await linked;
     // Left of the object it serves, so the edge reads container → thing, and far
     // enough out that the two cards do not overlap on a fresh board.
     const node = newNode('project', source ? { x: source.position.x - 380, y: source.position.y } : { x: 200, y: 200 });

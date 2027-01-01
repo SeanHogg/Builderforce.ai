@@ -12,7 +12,8 @@ import { useCanvasRuntimeState } from '../canvasRuntimeState';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionObjectsSlice, useSessionProposalsSlice } from '../chrome/canvasSessionSlices';
 
-export function useCanvasSessionModes() {
+/** `serverHolds`: whether the server holds the session, so that it can be asked about it (`useAwaitingServer`). */
+export function useCanvasSessionModes(serverHolds = true) {
   const { sessionId, persistence, role: sessionRole } = useCanvasSessionFacts();
   const { autoApplyRef } = useCanvasRefsSlice();
   const { setNotice } = useCanvasNoticeWriters();
@@ -59,10 +60,10 @@ export function useCanvasSessionModes() {
   }, [persistence, setServerTemplates, templateOpen]);
 
   useEffect(() => {
-    if (!shareOpen || persistence !== 'server' || sessionRole !== 'owner') return;
+    if (!shareOpen || !serverHolds || persistence !== 'server' || sessionRole !== 'owner') return;
     void creationSessionsApi.invitations.list(sessionId)
       .then((result) => setPendingInvitations(result.invitations.filter((invitation) => !invitation.acceptedAt && !invitation.revokedAt)))
       .catch((error) => setNotice(faultText(error, t('noticeInvitationsFailed'))));
-  }, [persistence, sessionId, sessionRole, setNotice, setPendingInvitations, shareOpen, t]);
+  }, [persistence, serverHolds, sessionId, sessionRole, setNotice, setPendingInvitations, shareOpen, t]);
   return { setAutoApplyMode, setSessionMode };
 }

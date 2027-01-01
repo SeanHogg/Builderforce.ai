@@ -34,7 +34,7 @@ export function withAsks(state: WorldState, asks: WorldAsk[]): WorldState {
 
 /** The agent is blocked on a person: record the ask and hold the agent as waiting. */
 export function raiseAsk(state: WorldState, event: Waiting, ts: number): WorldState {
-  const ask: WorldAsk = { ...("seq" in event && typeof event.seq === "number" ? { openedSeq: event.seq } : {}), id: event.askId, agentId: event.agentId, kind: event.kind, question: event.question, options: event.options, ...(event.tool ? { tool: event.tool } : {}), ts };
+  const ask: WorldAsk = { ...("seq" in event && typeof event.seq === "number" ? { openedSeq: event.seq } : {}), id: event.askId, agentId: event.agentId, kind: event.kind, question: event.question, options: event.options, ...(event.tool ? { tool: event.tool } : {}), ...(event.objects ? { objects: event.objects } : {}), ts };
   // An ask raised again (the modal's copy of the tool's own) updates in place: position and the first non-empty question stay.
   const index = state.asks.findIndex((existing) => existing.id === ask.id);
   const asks = index < 0
@@ -48,6 +48,7 @@ export function raiseAsk(state: WorldState, event: Waiting, ts: number): WorldSt
 function focusedOn(agent: WorldAgent, focus: string | undefined): WorldAgent {
   const next: WorldAgent = { ...agent };
   delete next.focus;
+  delete next.objects;
   if (focus) next.focus = focus;
   return next;
 }
@@ -140,7 +141,7 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
       // (a path under node_modules / dist) is not a move at all: the focus stays as it was.
       const churn = !event.place && !!event.path && isDependencyOrBuildPath(event.path);
       const moved = (agent: WorldAgent) => (churn ? agent : focusedOn(agent, event.place || event.path));
-      return withAgent(state, event.agentId, (agent) => ({ ...moved(agent), tool: event.tool, work: workForTool(event.tool) }));
+      return withAgent(state, event.agentId, (agent) => ({ ...moved(agent), tool: event.tool, work: workForTool(event.tool), ...(event.objects ? { objects: event.objects } : {}) }));
     }
     case "agent.said":
       return withAgent({ ...state, said: tail([...state.said, { ...stamp, from: event.agentId, text: clipText(event.text) }], WORLD_LIMITS.said) }, event.agentId, (agent) => ({ ...agent, said: clipText(event.text), saidAt: stamp.ts }));

@@ -17,6 +17,7 @@ vi.mock('@/lib/workforce/tabWorkforces', () => ({ workforceFor: () => launched, 
 vi.mock('./WorkforceLaunch', () => ({ WorkforceLaunch: () => null }));
 vi.mock('./WorkforceEvents', () => ({ WorkforceEvents: () => null }));
 
+import { CanvasBoardBridgeProvider, type CanvasBoardBridge } from '@/components/creation-canvas/canvasBoardBridge';
 import { useWorldWorkforce } from './useWorldWorkforce';
 
 function Controls({ sessionId }: { sessionId?: string }) {
@@ -28,6 +29,23 @@ it('regression: a session has no form that merges what an agent does into an uns
   expect(screen.getByRole('button', { name: 'Start the workforce' })).toBeInTheDocument();
   expect(container.querySelector('.bfw-brief')).toBeNull();
   expect(container.querySelector('.bfw-assign')).toBeNull();
+});
+
+it('regression: a draft session can save no work for an agent, so a single task can be given there, and not in a saved one', () => {
+  const inSession = (persistence: 'local' | 'server') => render(
+    <CanvasBoardBridgeProvider value={{ persistence } as CanvasBoardBridge}><Controls sessionId="s1" /></CanvasBoardBridgeProvider>,
+  ).container;
+  expect(inSession('local').querySelector('.bfw-assign')).not.toBeNull();
+  expect(inSession('server').querySelector('.bfw-assign')).toBeNull();
+});
+
+it.each([
+  ['refused', true], ['unreadable', true], ['opening', false], ['saving', false], ['unreachable', false],
+] as const)('regression: in a saved session that is %s a single task can be given: %s', (awaitingServer, offered) => {
+  const { container } = render(
+    <CanvasBoardBridgeProvider value={{ persistence: 'server', awaitingServer } as CanvasBoardBridge}><Controls sessionId="s1" /></CanvasBoardBridgeProvider>,
+  );
+  expect(container.querySelector('.bfw-assign') !== null).toBe(offered);
 });
 
 it('outside a session, where nothing is assigned, a single task can still be given', () => {

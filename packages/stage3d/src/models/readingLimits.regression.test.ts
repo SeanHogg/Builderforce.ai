@@ -1,20 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { openModel, readTwinModel } from './__fixtures__/atOnce';
+import { limitTo } from './__fixtures__/limitTo.test-util';
 import { objFile, refusalOf, stlFile, textFile, TRIANGLE_BYTES, triangleDocument, triangleGlb } from './__fixtures__/modelFiles';
-import { importModel, readTwinModel } from './importModel';
+import { importModel } from './importModel';
 import { writeGlb } from './mesh/glbContainer';
 import { parsePreviewTriangles, TRIANGLE_READERS } from './mesh/index';
 import type { Steps } from './mesh/steps';
 import { asciiStlCountSteps, objCountSteps } from './mesh/triangles';
-import { MODEL_LIMITS, type ModelLimits } from './modelLimits';
-import { openModel, openModelSteps } from './openModel';
+import { openModelSteps } from './openModel';
 
-const LIMITS: ModelLimits = { ...MODEL_LIMITS };
-/** Lower limits for one test, so that no large file is needed to reach them. */
-const limitTo = (limits: Partial<ModelLimits>): void => { Object.assign(MODEL_LIMITS, limits); };
-afterEach(() => {
-  Object.assign(MODEL_LIMITS, LIMITS);
-  vi.restoreAllMocks();
-});
+afterEach(() => { vi.restoreAllMocks(); });
 
 /** How often the work stops before it ends, or is refused. */
 function stopsIn(steps: Steps<unknown>): number {

@@ -7,7 +7,8 @@ vi.mock("../native/nativeRunTool", () => ({
   createNativeRunTool: (...a: unknown[]) => (createNativeRunTool as (...x: unknown[]) => unknown)(...a),
   toolLabel: (_defs: unknown, name: string) => `label:${name}`,
 }));
-vi.mock("@seanhogg/builderforce-brain-embedded", () => ({
+vi.mock("@seanhogg/builderforce-brain-embedded", async (importOriginal) => ({
+  toolObjectIds: (await importOriginal<typeof import("@seanhogg/builderforce-brain-embedded")>()).toolObjectIds,
   isFailedToolResult: (out: unknown) => !!out && typeof out === "object" && (out as { error?: unknown }).error !== undefined,
   runAbortSignal: (key: number) => ({ runStop: key }),
 }));
@@ -35,6 +36,16 @@ describe("createHostRunTool", () => {
     expect(await run("write_file", { path: "a" })).toBe("ok");
     expect(onToolRun).toHaveBeenCalledWith({ chatId: 9, name: "write_file", args: { path: "a" }, mutating: true, remote: false, ok: true });
     expect(broadcast).toHaveBeenCalledWith({ type: "run.tool", chatId: 9, name: "write_file", mutating: true, remote: false, ok: true, label: "label:write_file", path: "a" });
+  });
+
+  it("regression: the World is told which board objects a call names, and nothing else of its arguments", async () => {
+    native.mockResolvedValue("ok");
+    const { run, broadcast } = setup();
+    await run("web", { objectId: " prd ", sourceId: "plan", secret: "s3cret" });
+    expect(broadcast.mock.calls.at(-1)![0]).toMatchObject({ objects: ["prd", "plan"] });
+    expect(JSON.stringify(broadcast.mock.calls.at(-1)![0])).not.toContain("s3cret");
+    await run("web", { url: "x" });
+    expect(broadcast.mock.calls.at(-1)![0]).not.toHaveProperty("objects");
   });
 
   it("regression: a read-only call never carries a path; a mutating call without a path string omits it", async () => {

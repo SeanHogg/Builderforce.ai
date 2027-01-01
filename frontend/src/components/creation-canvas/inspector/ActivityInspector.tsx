@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { activeResumeRevision, resumeFamilyFromNode } from '@/lib/canvasResume';
 import { faultText } from '@/lib/apiClient';
 import { useViewerSession } from '@/lib/viewerSession';
+import { useCanvasBoardBridge } from '../canvasBoardBridge';
+import { useAwaitingServerText } from '../hooks/useAwaitingServer';
 import styles from '../styles/inspector.module.css';
 
 export function ActivityInspector({ sessionId, objectId, data, persistence, role, members }: { sessionId: string; objectId: string; data: CreationNodeData; persistence: 'local' | 'server'; role: CreationSessionSummary['role']; members: Array<{ userId: string; displayName: string | null; role: string }> }) {
@@ -21,11 +23,12 @@ export function ActivityInspector({ sessionId, objectId, data, persistence, role
   const resumeRevision = resumeFamily ? activeResumeRevision(resumeFamily) : null;
   const [resumeSection, setResumeSection] = useState('basics');
   const [resumeField, setResumeField] = useState('summary');
-  const canComment = role !== 'viewer';
+  const awaitingText = useAwaitingServerText(useCanvasBoardBridge()?.awaitingServer);
+  const canComment = role !== 'viewer' && awaitingText === null;
 
   /** The object's comments and the session's recent activity, applied when they land. */
   const reload = useCallback(() => {
-    if (persistence !== 'server') return Promise.resolve();
+    if (persistence !== 'server' || awaitingText) return Promise.resolve();
     return Promise.all([
       creationSessionsApi.comments.list(sessionId, objectId),
       creationSessionsApi.activity(sessionId, 50),
@@ -36,7 +39,7 @@ export function ActivityInspector({ sessionId, objectId, data, persistence, role
     }, (error: unknown) => {
       setStatus(faultText(error, t('noticeLoadActivityFailed')));
     });
-  }, [objectId, persistence, sessionId, t]);
+  }, [awaitingText, objectId, persistence, sessionId, t]);
 
   useEffect(() => { void reload(); }, [reload]);
 
@@ -67,10 +70,10 @@ export function ActivityInspector({ sessionId, objectId, data, persistence, role
         <label>{t('resumeCommentSection')}<select value={resumeSection} onChange={(event) => setResumeSection(event.target.value)}>{['basics', 'work', 'education', 'skills', 'volunteer', 'projects', 'awards', 'certificates', 'publications', 'languages', 'interests', 'references'].map((section) => <option key={section} value={section}>{t(`resumeCommentSection_${section}`)}</option>)}</select></label>
         <label>{t('resumeCommentField')}<input value={resumeField} onChange={(event) => setResumeField(event.target.value.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64))} placeholder={t('resumeCommentFieldPlaceholder')} /></label>
       </div>}
-      <label>{t('commentOnObject')}<textarea rows={3} value={draft} disabled={!canComment} onChange={(event) => setDraft(event.target.value)} placeholder={canComment ? t('commentPlaceholder') : t('viewOnlyAccess')} /></label>
+      <label>{t('commentOnObject')}<textarea rows={3} value={draft} disabled={!canComment} onChange={(event) => setDraft(event.target.value)} placeholder={role !== 'viewer' ? t('commentPlaceholder') : t('viewOnlyAccess')} /></label>
       <button className={styles.fullButton} disabled={!canComment || !draft.trim()} onClick={submit}>{t('postComment')}</button>
     </section>
-    {status && <p className={styles.inspectorHint}>{status}</p>}
+    {(awaitingText || status) && <p className={styles.inspectorHint}>{awaitingText || status}</p>}
     <section className={styles.commentList} aria-label={t('objectComments')}>
       {comments.map((comment) => <article key={comment.id} className={comment.resolvedAt ? styles.commentResolved : ''}>
         <header><b>{comment.authorName || t('collaborator')}</b><time>{fmt.dateTime(comment.createdAt)}</time></header>

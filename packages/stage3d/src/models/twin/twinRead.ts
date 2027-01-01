@@ -9,14 +9,15 @@ import {
   roomLevelsFrom, roomPieceBindingFrom, roomSafeUrl, roomStructureId, withSoundRoomStructure,
   type DataClassification, type RoomFurnitureKind,
 } from '@builderforce/creation-canvas-contract';
-import { gltfList, isObject, numbers, type GltfObject, type GltfSource } from '../mesh/gltfDocument';
+import { isObject, numbers, type GltfObject, type GltfSource } from '../mesh/gltfDocument';
 import { nodeChildren, sceneRoots } from '../mesh/gltfTriangles';
-import { finish, type Steps } from '../mesh/steps';
+import type { Steps } from '../mesh/steps';
 import { readingBudget, type ModelWarning } from '../modelLimits';
 import { TWIN_PIECE_PRIVATE, type TwinClassified, type TwinDocument, type TwinField, type TwinPiece } from './twinDocument';
 import { twinExtrasOf, twinSceneIn } from './twinFile';
 import type { TwinModel } from './twinModel';
-import { nodePlace, readModelParts } from './twinModelRead';
+import { nodePlace } from './nodePlace';
+import { readModelParts } from './twinModelRead';
 
 const MAX_TEXT = 2_000;
 const MAX_FIELDS = 100;
@@ -88,7 +89,7 @@ function pieceFrom(node: GltfObject, raw: GltfObject, parentId: string | undefin
 
 /** Every node of ours in the scene, each with the piece it stands in. */
 function ourNodes(source: GltfSource): { node: GltfObject; raw: GltfObject; parentId: string | undefined }[] {
-  const nodes = gltfList(source.document, 'nodes');
+  const { nodes } = source;
   const found: { node: GltfObject; raw: GltfObject; parentId: string | undefined }[] = [];
   const pending = sceneRoots(source.document).map((index) => ({ index, parentId: undefined as string | undefined }));
   for (let next = pending.pop(); next; next = pending.pop()) {
@@ -103,7 +104,8 @@ function ourNodes(source: GltfSource): { node: GltfObject; raw: GltfObject; pare
 
 /**
  * The embedded models the scene names, each read from the first piece that shows it. A model shown inside another one's node is its
- * own, so no node is read into two models, and together they hold no more than one file may.
+ * own, so no node is read into two models, and together they hold no more than one file may. A room has no use for more of them than
+ * it may have pieces.
  */
 function* modelsFrom(source: GltfSource, listed: unknown, ours: ReturnType<typeof ourNodes>, warn: (warning: ModelWarning) => void): Steps<TwinModel[]> {
   const bodies = new Map<unknown, GltfObject>();
@@ -111,6 +113,7 @@ function* modelsFrom(source: GltfSource, listed: unknown, ours: ReturnType<typeo
   const options = { spend: readingBudget(), skip: (node: GltfObject) => twinExtrasOf(node)?.model !== undefined };
   const models = new Map<string, TwinModel>();
   for (const entry of (Array.isArray(listed) ? listed as unknown[] : []).filter(isObject)) {
+    if (models.size >= MAX_FURNITURE) break;
     const id = roomStructureId(entry.id);
     const body = bodies.get(id);
     if (!id || !body || models.has(id)) continue;
@@ -133,10 +136,7 @@ interface ReadTwin {
   warnings: ModelWarning[];
 }
 
-/** The twin in a checked document, or null when the file is not one of ours. */
-export const readTwin = (source: GltfSource): ReadTwin => finish(readTwinSteps(source));
-
-/** The same in steps, for a page that stays alive meanwhile. */
+/** The twin in a checked document, or null when the file is not one of ours. In steps, for a page that stays alive meanwhile. */
 export function* readTwinSteps(source: GltfSource): Steps<ReadTwin> {
   const scene = twinSceneIn(source.document);
   if (!scene?.readable) return { twin: null, warnings: scene ? ['newer-twin'] : [] };

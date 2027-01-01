@@ -38,6 +38,7 @@
       "@builderforce/agent-world/placement": ["../agent-world/src/worldPlacement/index.ts"],
       "@builderforce/stage3d/kit": ["../stage3d/src/kit/index.ts"],
       "@builderforce/stage3d/models": ["../stage3d/src/models/index.ts"],
+      "@builderforce/stage3d/palette": ["../stage3d/src/room/useRoomPalette.ts"],
       "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
       "@testing-library/react": ["../../frontend/node_modules/@testing-library/react"],
       "vitest": ["../../frontend/node_modules/vitest"],

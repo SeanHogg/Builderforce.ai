@@ -1,5 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { AVATAR_BODY, AVATAR_FOOT_OFFSET, AVATAR_PART_COUNT, AVATAR_PIVOT, composeAvatarParts, type AvatarPose } from './avatarBody';
+import { describe, expect, it } from 'vitest';
 
 const still: AvatarPose = { limbs: { headX: 0, headY: 0, armL: 0, armR: 0, legL: 0, legR: 0 }, drop: 0, scale: 1 };
 const centres = (pose: AvatarPose, root = new Matrix4()) => {

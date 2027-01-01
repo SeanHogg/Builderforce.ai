@@ -3,9 +3,12 @@
  * from the design and the host's rows, and write it. Loaded with the 3D engine, when a person asks for a file.
  */
 
-import type { CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
+import type { CanvasRoomDesign, RoomFurnitureModel } from '@builderforce/creation-canvas-contract';
 import type { RoomPalette } from '@builderforce/stage3d';
-import { exportTwin, readTwinModelInSlices, twinOfRoomDesign, type OmittedTwinPart, type TwinDocument, type TwinModel, type TwinScope } from '@builderforce/stage3d/models';
+import {
+    MODEL_LIMITS, ModelRefused, exportTwin, largestNames, readTwinModelInSlices, twinOfRoomDesign,
+    type ModelWarning, type OmittedTwinPart, type TwinDocument, type TwinModel, type TwinScope,
+} from '@builderforce/stage3d/models';
 import { surroundingsModel, worldSurroundings } from '../stage/world/worldSurroundings';
 import { SURROUNDINGS_ID } from './officeOfTwin';
 import type { RoomDesignerPorts, RoomSurroundings } from './roomDesignerTypes';
@@ -32,27 +35,58 @@ export interface RoomExportFile {
     unread: string[];
     /** Objects around the office that went without their private name. */
     unnamed: number;
+    /** What the uploaded models lost on the way into the file. */
+    warnings: ModelWarning[];
 }
 
-/** The uploaded models the twin needs, each address read once; one that cannot be read is left out and said so. */
-async function readModels({ design, readModel }: RoomExportRequest, twin: TwinDocument, signal: AbortSignal, onProgress: (at: RoomExportProgress) => void): Promise<Map<string, TwinModel>> {
+type ReadTwinModel = Awaited<ReturnType<typeof readTwinModelInSlices>>;
+
+/** One uploaded model as it goes into the file, or null, and said so in the log, when it cannot be read. It is stored already, so it is held to no newer limit. */
+async function readOne(
+    readModel: NonNullable<RoomExportRequest['readModel']>, { url, format }: RoomFurnitureModel, as: { id: string; name: string }, signal: AbortSignal,
+): Promise<ReadTwinModel | null> {
+    try {
+        const data = await readModel(url, signal);
+        return await readTwinModelInSlices({ data, format }, as, { signal, stored: true, asPiece: true });
+    } catch (error) {
+        signal.throwIfAborted();
+        console.error('[room] an uploaded model could not be read for the export', url, error);
+        return null;
+    }
+}
+
+/**
+ * The uploaded models the twin needs, each address read once; one that cannot be read is left out. Ends as soon as they are more than
+ * one file may hold, so nobody waits for the rest of them.
+ */
+async function readModels(
+    { design, readModel, pieceNames }: RoomExportRequest, twin: TwinDocument, signal: AbortSignal, onProgress: (at: RoomExportProgress) => void,
+): Promise<{ models: Map<string, TwinModel>; warnings: ModelWarning[] }> {
     const inFile = new Set(twin.pieces.map((piece) => piece.id));
-    const wanted = new Map(design.furniture.flatMap(({ id, model }) => (model && inFile.has(id) ? [[model.url, model]] : [])));
+    const shown = design.furniture.flatMap(({ id, model }) => (model && inFile.has(id) ? [{ id, model }] : []));
+    const wanted = new Map(shown.map(({ model }) => [model.url, model]));
     const models = new Map<string, TwinModel>();
+    const warnings = new Set<ModelWarning>();
+    const read: { name: string; size: number }[] = [];
+    let triangles = 0;
     let n = 0;
-    for (const { url, format } of wanted.values()) {
+    for (const model of readModel ? wanted.values() : []) {
         n += 1;
         onProgress({ step: 'reading', n, total: wanted.size });
-        try {
-            if (!readModel) continue;
-            const data = await readModel(url, signal);
-            models.set(url, (await readTwinModelInSlices({ data, format }, { id: `model-${n}`, name: `Model ${n}` }, { signal })).model);
-        } catch (error) {
-            signal.throwIfAborted();
-            console.error('[room] an uploaded model could not be read for the export', url, error);
+        // A model has no name of its own: it goes by what the person calls the first piece that shows it.
+        const names = shown.filter((piece) => piece.model.url === model.url).map(({ id }) => pieceNames.get(id) ?? id);
+        const one = await readOne(readModel!, model, { id: `model-${n}`, name: names[0] ?? '' }, signal);
+        if (!one) continue;
+        models.set(model.url, one.model);
+        one.report.warnings.forEach((warning) => warnings.add(warning));
+        for (const name of names) {
+            triangles += one.report.triangles;
+            read.push({ name, size: one.report.triangles });
         }
+        const limit = MODEL_LIMITS.triangles;
+        if (triangles > limit) throw new ModelRefused('too-many-file-triangles', { actual: triangles, limit, subject: largestNames(read) });
     }
-    return models;
+    return { models, warnings: [...warnings] };
 }
 
 /** The twin with what stands around the office added as one piece of named blocks. */
@@ -71,7 +105,7 @@ export async function exportRoom(request: RoomExportRequest, signal: AbortSignal
         name, scope, models, describe: ({ id }) => { const called = pieceNames.get(id); return called ? { name: called } : {}; },
     });
     const bare = twinWith(new Map());
-    const models = await readModels(request, bare, signal, onProgress);
+    const { models, warnings } = await readModels(request, bare, signal, onProgress);
     onProgress({ step: 'writing' });
     // A small file is written in one go: let the page say so first.
     await new Promise((resolve) => { setTimeout(resolve, 0); });
@@ -82,5 +116,5 @@ export async function exportRoom(request: RoomExportRequest, signal: AbortSignal
     signal.throwIfAborted();
     const standing = new Set(bare.pieces.map(({ id }) => id));
     const unread = design.furniture.filter(({ id, model }) => model && !models.has(model.url) && standing.has(id)).map(({ id }) => id);
-    return { data, triangles, omitted, unread, unnamed };
+    return { data, triangles, omitted, unread, unnamed, warnings };
 }

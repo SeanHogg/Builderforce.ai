@@ -8,6 +8,7 @@ import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import type { CreationObjectKind } from '../types';
 import type { CreationFlowNode } from '../CreationNode';
 import { useCanvasPhase, useLetBrain } from './CanvasPhaseContext';
+import shellStyles from '../CreationCanvas.module.css';
 import styles from '../styles/phase.module.css';
 import surfacesStyles from '../styles/surfaces.module.css';
 
@@ -37,7 +38,8 @@ export function usePhaseGhost(nodes: readonly CreationFlowNode[]): { sign: World
     const at = boardRectToGround({ x, y, width: GHOST_CARD_WIDTH, height: GHOST_CARD_HEIGHT });
     return { x: at.x, z: at.z, width: at.width, slot: setSlot };
   }, [key]);
-  return { sign, card: sign && slot ? createPortal(<PhaseGhostCard />, slot) : null };
+  // The spot can be in a World that is not inside the canvas's shell, so the card brings the canvas's palette with it.
+  return { sign, card: sign && slot && phase ? createPortal(<div className={shellStyles.canvasPortal} data-phase={phase} style={{ display: 'contents' }}><PhaseGhostCard /></div>, slot) : null };
 }
 
 export function PhaseGhostCard() {

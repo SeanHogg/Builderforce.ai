@@ -5,8 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { Box3, Mesh, type MeshStandardMaterial, type Object3D } from 'three';
 import { reachableFiles, staticSpecifiers } from '../../../../scripts/importGraph.mjs';
+import { readTwinModel } from './__fixtures__/atOnce';
 import { objFile, stepFile, stlFile, triangleGlb } from './__fixtures__/modelFiles';
-import { importModel, readTwinModel } from './importModel';
+import { importModel } from './importModel';
 import { parsePreviewTriangles } from './mesh/index';
 import { stepUnitMetres } from './mesh/meshFrame';
 

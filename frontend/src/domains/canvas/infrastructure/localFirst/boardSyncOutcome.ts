@@ -61,29 +61,48 @@ const isEventOfBoard = (boardId: string) => {
   return (event: Readonly<JournalEvent>): boolean => event.clientEntityId === boardId || event.dependsOn.includes(createKey);
 };
 
+/** The answer to every write on a board that was deleted in the workspace. */
+const BOARD_DELETED_CODE = 'canvas_board_deleted';
+
+/** Why what this device shows of a board is not what the server has: the board was deleted there, or a change of it was refused. */
+export type BoardRefusal = 'deleted' | 'refusal';
+
 /**
- * Whether the server refused a change of THIS board for good and nothing has taken its place: what this
+ * Whether the server refused a change of THIS board for good and nothing has taken its place, and why: what this
  * device shows is then not what the server has. A later write of the same row the server accepted, or the
  * server's own value read in over it, takes the refused change's place and settles it in the journal
  * (`settleRefusedWrites`), so it is no longer there to be found. The refused event's `baseVersion` says
  * nothing here: it was predicted when the change was made.
+ *
+ * An API from before answers a change of a deleted board's header as a conflict, which waits: only its receipt says why.
  */
-export async function isBoardChangeRefused(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<boolean> {
+export async function boardRefusal(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<BoardRefusal | undefined> {
   const ofBoard = isEventOfBoard(boardId);
-  return store.read(async (tx) => {
-    const refused: Array<Pick<JournalEvent, 'entityType' | 'clientEntityId'>> = [];
+  const heldHeader = new Set<string>();
+  const found = await store.read(async (tx) => {
+    const refused: Array<Pick<JournalEvent, 'entityType' | 'clientEntityId' | 'deadLetter'>> = [];
     await tx.scanPending((event) => {
       if (event.deadLetter && ofBoard(event)) refused.push(event);
+      else if (event.entityType === CANVAS_BOARD && event.clientEntityId === boardId && event.holdKind === 'conflict') heldHeader.add(event.eventId);
     }, destination);
-    for (const { entityType, clientEntityId } of refused) {
+    let refusal: BoardRefusal | undefined;
+    for (const { entityType, clientEntityId, deadLetter } of refused) {
       const row = await tx.get(entityType, clientEntityId);
-      if (row && !row.deletedAt) return true;
       // Gone here: only a row the server still holds differs.
-      if (await tx.mapping(entityType, clientEntityId, destination)) return true;
+      if ((!row || row.deletedAt) && !await tx.mapping(entityType, clientEntityId, destination)) continue;
+      if (deadLetter?.reason === BOARD_DELETED_CODE) return 'deleted';
+      refusal = 'refusal';
     }
-    return false;
+    return refusal;
   });
+  if (found === 'deleted' || heldHeader.size === 0) return found;
+  const { receipts } = await store.export();
+  return receipts.some(({ eventId, detail }) => detail === 'entity_deleted' && heldHeader.has(eventId)) ? 'deleted' : found;
 }
+
+/** {@link boardRefusal}, whatever the reason. */
+export const isBoardChangeRefused = async (store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<boolean> =>
+  (await boardRefusal(store, boardId, destination)) !== undefined;
 
 /** Whether the board's creation was refused for the workspace's plan, and not accepted since. */
 export async function isBoardPlanLimited(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<boolean> {

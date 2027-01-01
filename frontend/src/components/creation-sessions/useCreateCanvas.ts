@@ -1,7 +1,6 @@
 import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 
 /**
@@ -36,7 +35,6 @@ export interface CreateCanvasSurface {
 }
 
 export function useCreateCanvas(): CreateCanvasSurface {
-  const t = useTranslations('creationCanvas');
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [quota, setQuota] = useState<{ usage: number; limit: number } | null>(null);
@@ -51,7 +49,7 @@ export function useCreateCanvas(): CreateCanvasSurface {
 
   const limitReached = !!quota && quota.limit !== -1 && quota.usage >= quota.limit;
 
-  const start = useCallback(async (title: string, initialPrompt?: string) => {
+  const start = useCallback(async (title?: string, initialPrompt?: string) => {
     if (creating || limitReached) return;
     setCreating(true);
     try {
@@ -66,7 +64,8 @@ export function useCreateCanvas(): CreateCanvasSurface {
     creating,
     limitReached,
     limit: quota?.limit ?? null,
-    createBlank: useCallback(() => start(t('untitledSession')), [start, t]),
+    // Without a name: a default is shown, in the language of whoever looks at it, and never stored as one.
+    createBlank: useCallback(() => start(), [start]),
     createFrom: useCallback((title: string, initialPrompt: string) => start(title, initialPrompt), [start]),
   };
 }

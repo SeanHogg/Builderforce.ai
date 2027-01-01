@@ -29,6 +29,7 @@ import {
 import { canvasChangesCanAutoApply, type ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
 import { manifestAgentRef } from '@/lib/canvas/manifestAgents';
 import { callAgentCanvasToolApi } from '@/lib/canvas/agentCanvasToolApi';
+import type { AwaitingServer } from '@/lib/canvas/awaitingServer';
 import { canvasCallRoute, wasAssigned } from '@/lib/sessionAgents/sessionAssignments';
 
 /** Who an agent's canvas call is attributed to. */
@@ -166,7 +167,18 @@ interface ConnectedCanvas {
   actions: () => readonly BrainAction[];
   /** The server session the board belongs to, or null for a draft on this device (nobody can be assigned there). */
   sessionId?: () => string | null;
+  /** Why the server does not hold that session; null (or absent) when it does. Never a reason to treat it as a draft. */
+  awaitingServer?: () => AwaitingServer | null;
 }
+
+/** What an agent's model reads when its call is turned away because nobody can check its saved access yet. */
+const AWAITING_REASON: Record<AwaitingServer, string> = {
+  opening: 'This session is still opening, so an agent cannot change its canvas yet. Nothing changed. Try again in a moment.',
+  saving: 'This session is still being saved to the workspace, so an agent cannot change its canvas yet. Nothing changed. Try again in a moment.',
+  refused: 'This session could not be saved to the workspace, so an agent cannot change its canvas. Nothing changed.',
+  unreadable: 'This session was deleted or is no longer shared with this person, so an agent cannot change its canvas. Nothing changed.',
+  unreachable: 'This session could not be loaded from the workspace, so an agent cannot change its canvas yet. Nothing changed. Try again in a moment.',
+};
 
 let connected: ConnectedCanvas | null = null;
 
@@ -191,6 +203,9 @@ export function connectedAgentCanvasHost(): ConnectedCanvas | null {
  * Brain's own BrainActions). With no canvas open here, a call goes to the board through the API when `boardSessionId` names
  * one — so a workforce launched from the dashboard, or a headless run, still builds the board — and is answered
  * `unavailable` only when there is no board to name.
+ *
+ * A session the server does not hold (`awaitingServer`) has saved access nobody can read, so every call on it is answered
+ * `unavailable`: running it in this tab would skip that access. Only a draft, which has none, goes to the tab unasked.
  */
 export function workforceCanvasPort(grantsAccepted: () => boolean, boardSessionId?: () => string | null) {
   const sessionOf = (canvas: ConnectedCanvas | null) => (canvas?.sessionId ?? boardSessionId)?.() ?? null;
@@ -206,6 +221,11 @@ export function workforceCanvasPort(grantsAccepted: () => boolean, boardSessionI
     async call(agent: { id: string; tools: readonly string[] }, name: string, args: Record<string, unknown>): Promise<AgentCanvasToolOutcome> {
       const canvas = connected;
       const sessionId = sessionOf(canvas);
+      const awaiting = sessionId ? canvas?.awaitingServer?.() : null;
+      if (awaiting) {
+        const decision = decideCanvasAgentToolCall(agent, name, grantsAccepted());
+        return decision.allowed ? { ok: false, code: 'unavailable', reason: AWAITING_REASON[awaiting] } : { ok: false, code: decision.code, reason: decision.reason };
+      }
       // The route was asked for THIS canvas: one that closed or was replaced meanwhile is not written to.
       if (sessionId && (!canvas || await canvasCallRoute(sessionId, agent.id) === 'session' || connected !== canvas)) {
         const decision = decideCanvasAgentToolCall(agent, name, grantsAccepted());
@@ -224,8 +244,10 @@ export function workforceCanvasPort(grantsAccepted: () => boolean, boardSessionI
  * removal waits for a person even when the Brain's Auto mode is on.
  */
 export function useAgentCanvasToolHost(deps: {
-  /** The server session, or null for a draft on this device. */
+  /** The server session, or null for a draft on this device, and only for that: it decides where an agent's write goes. */
   sessionId: string | null;
+  /** Why the server does not hold that session (`ConnectedCanvas.awaitingServer`). */
+  awaitingServer?: AwaitingServer | null;
   canvasActions: readonly BrainAction[];
   stage: AgentCanvasStage;
   proposedChanges: ProposedCanvasChange[];
@@ -251,6 +273,8 @@ export function useAgentCanvasToolHost(deps: {
         if (canvasChangesCanAutoApply(next)) live.current.setAutoApplyPending(true);
       },
     });
-    return connectAgentCanvasHost({ host, actions: () => live.current.canvasActions, sessionId: () => live.current.sessionId });
+    return connectAgentCanvasHost({
+      host, actions: () => live.current.canvasActions, sessionId: () => live.current.sessionId, awaitingServer: () => live.current.awaitingServer ?? null,
+    });
   }, [stage]);
 }

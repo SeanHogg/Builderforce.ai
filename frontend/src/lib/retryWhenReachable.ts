@@ -13,13 +13,16 @@ import { isOriginReachable } from './originReachability';
 export const RETRY_BASE_MS = 3_000;
 export const RETRY_MAX_MS = 60_000;
 
-/** Runs `retry` once, when the origin answers. Returns the stop: nothing is asked and nothing runs after it. */
-export function retryWhenReachable(retry: () => void): () => void {
+/**
+ * Runs `retry` once, when the origin answers, or whatever else `isReachable` asks. Returns the stop: nothing is asked and nothing
+ * runs after it.
+ */
+export function retryWhenReachable(retry: () => void, isReachable: () => Promise<boolean> = isOriginReachable): () => void {
   const ask = async (signal: AbortSignal) => {
-    const reachable = await isOriginReachable();
+    const reachable = await isReachable();
     if (signal.aborted) return;
     // The engine reads a rejected load as "wait longer".
-    if (!reachable) throw new Error('The origin is still unreachable');
+    if (!reachable) throw new Error('Still unreachable');
     stop();
     retry();
   };

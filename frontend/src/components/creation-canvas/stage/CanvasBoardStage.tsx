@@ -1,22 +1,40 @@
-import type { ReactNode } from 'react';
+import { useEffect, useMemo, type DragEvent, type ReactNode } from 'react';
 import { useCanvasFlowRefs, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasChatPlacement } from '../canvasChatContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
+import type { BoardBox } from '@builderforce/knowledge-graph-view';
+import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import styles from '../CreationCanvas.module.css';
 
-/** The board's box: what is drawn over it, the board itself and every runtime that takes its centre. Reads its pointer and drop handlers, the surface, the pen and the Brain dock's edge itself. */
-export function CanvasBoardStage({ children }: { children: ReactNode }) {
+const onDragOver = (event: DragEvent<HTMLElement>) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; };
+
+/** What the board's box is told: its element, the pointer over it, and what is dropped on it. */
+function useBoardBox(): BoardBox {
   const { flowWrapRef } = useCanvasFlowRefs();
+  const { onCanvasPointerMove, onCanvasPointerLeave, onCanvasDragEnter, onCanvasDragLeave, onDrop } = useCanvasActionGroup('interaction');
+  return useMemo(() => ({ ref: flowWrapRef, onPointerMove: onCanvasPointerMove, onPointerLeave: onCanvasPointerLeave, onDragEnter: onCanvasDragEnter, onDragLeave: onCanvasDragLeave, onDragOver, onDrop }),
+    [flowWrapRef, onCanvasDragEnter, onCanvasDragLeave, onCanvasPointerLeave, onCanvasPointerMove, onDrop]);
+}
+
+/** The board's box: what is drawn over it, the board itself and every runtime that takes its centre. In a World its host draws, the host's own element is the box. */
+export function CanvasBoardStage({ children }: { children: ReactNode }) {
+  const setBox = useHostWorldPorts()?.setBox;
+  const box = useBoardBox();
+  useEffect(() => { setBox?.(box); }, [box, setBox]);
+  useEffect(() => () => setBox?.(null), [setBox]);
+  return setBox ? <>{children}</> : <OwnBox box={box}>{children}</OwnBox>;
+}
+
+/** The canvas's own box. Reads the surface, the pen and the Brain dock's edge itself. */
+function OwnBox({ box, children }: { box: BoardBox; children: ReactNode }) {
   const { surface } = useCanvasSurfaceSlice();
   const { brainDock } = useSessionDockSlice();
   const { brainDockDrawn: brainOpen } = useCanvasChatPlacement();
   const { brainDockReserved } = useCanvasActionGroup('brain');
-  const { onCanvasPointerMove: onPointerMove, onCanvasPointerLeave: onPointerLeave, onCanvasDragEnter: onDragEnter, onCanvasDragLeave: onDragLeave, onDrop } = useCanvasActionGroup('interaction');
   /** The edge the Brain dock takes from the board, or `none`. */
   const brainSide = brainDockReserved > 0 ? brainDock.side : 'none';
   return <div
-        ref={flowWrapRef}
         className={styles.flowWrap}
         data-tour="creation-board"
         data-brain-side={brainSide}
@@ -32,7 +50,7 @@ export function CanvasBoardStage({ children }: { children: ReactNode }) {
         data-brain-open={brainOpen ? 'true' : 'false'}
         // The active surface, published to the stylesheet.
         data-view={surface}
-        onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }} onDrop={onDrop}>
+        {...box}>
     {children}
   </div>;
 }

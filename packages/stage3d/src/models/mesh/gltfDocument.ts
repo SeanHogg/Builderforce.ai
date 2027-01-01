@@ -1,7 +1,7 @@
 /**
  * Reading numbers out of a glTF document: its lists, its buffers (inside the file only) and its accessors. Shared by the preview
- * reader, the import checks and the twin reader, so an accessor is decoded one way. Nothing here trusts the document: an index or a
- * range that does not fit reads as null.
+ * reader, the import checks and the twin reader, so an accessor is decoded one way. That each list and number is one was checked when
+ * the document was parsed (`gltfStructure.ts`); what it means is not taken on trust: an index or a range that does not fit reads as null.
  */
 
 import { MODEL_LIMITS } from '../modelLimits';
@@ -12,10 +12,10 @@ export type GltfObject = Record<string, unknown>;
 
 export const isObject = (value: unknown): value is GltfObject => !!value && typeof value === 'object' && !Array.isArray(value);
 
-/** One of the document's top-level lists. An entry that is not an object reads as an empty one, so indices keep their meaning. */
-export function gltfList(document: GltfObject, key: string): GltfObject[] {
+/** One of the document's top-level lists, whose entries were checked when it was parsed (`gltfStructure.ts`). */
+export function gltfList(document: GltfObject, key: string): readonly GltfObject[] {
   const list = document[key];
-  return Array.isArray(list) ? list.map((entry: unknown) => (isObject(entry) ? entry : {})) : [];
+  return Array.isArray(list) ? list as GltfObject[] : [];
 }
 
 /** The entry an index names, or undefined for anything that is not a valid index into the list. */
@@ -36,34 +36,39 @@ export function gltfBuffers(document: GltfObject, bin: Uint8Array | null): (Uint
   });
 }
 
+type NumberList = Int8Array | Uint8Array | Int16Array | Uint16Array | Uint32Array | Float32Array;
+
 interface Component {
   bytes: number;
   read: (view: DataView, offset: number) => number;
   /** What a normalized value is divided by. */
   max: number;
+  /** What holds its numbers as they are stored. */
+  list: new (length: number) => NumberList;
 }
 
 // Maps, not objects: both are looked up by a value the file chose.
-const COMPONENTS: ReadonlyMap<unknown, Component> = new Map([
-  [5120, { bytes: 1, read: (view: DataView, offset: number) => view.getInt8(offset), max: 127 }],
-  [5121, { bytes: 1, read: (view: DataView, offset: number) => view.getUint8(offset), max: 255 }],
-  [5122, { bytes: 2, read: (view: DataView, offset: number) => view.getInt16(offset, true), max: 32_767 }],
-  [5123, { bytes: 2, read: (view: DataView, offset: number) => view.getUint16(offset, true), max: 65_535 }],
-  [5125, { bytes: 4, read: (view: DataView, offset: number) => view.getUint32(offset, true), max: 4_294_967_295 }],
-  [5126, { bytes: 4, read: (view: DataView, offset: number) => view.getFloat32(offset, true), max: 1 }],
+const COMPONENTS: ReadonlyMap<unknown, Component> = new Map<unknown, Component>([
+  [5120, { bytes: 1, read: (view, offset) => view.getInt8(offset), max: 127, list: Int8Array }],
+  [5121, { bytes: 1, read: (view, offset) => view.getUint8(offset), max: 255, list: Uint8Array }],
+  [5122, { bytes: 2, read: (view, offset) => view.getInt16(offset, true), max: 32_767, list: Int16Array }],
+  [5123, { bytes: 2, read: (view, offset) => view.getUint16(offset, true), max: 65_535, list: Uint16Array }],
+  [5125, { bytes: 4, read: (view, offset) => view.getUint32(offset, true), max: 4_294_967_295, list: Uint32Array }],
+  [5126, { bytes: 4, read: (view, offset) => view.getFloat32(offset, true), max: 1, list: Float32Array }],
 ]);
 const WIDTHS: ReadonlyMap<unknown, number> = new Map([['SCALAR', 1], ['VEC2', 2], ['VEC3', 3], ['VEC4', 4], ['MAT2', 4], ['MAT3', 9], ['MAT4', 16]]);
 
-/** A document with its lists and buffers looked up once. */
-export interface GltfSource {
+const LISTS = ['accessors', 'bufferViews', 'images', 'materials', 'meshes', 'nodes', 'samplers', 'skins', 'textures'] as const;
+
+/** A document with its lists and buffers looked up once, however many models are read from it. */
+export interface GltfSource extends Readonly<Record<(typeof LISTS)[number], readonly GltfObject[]>> {
   document: GltfObject;
   buffers: readonly (Uint8Array | null)[];
-  bufferViews: readonly GltfObject[];
-  accessors: readonly GltfObject[];
 }
 
 export function gltfSource(document: GltfObject, bin: Uint8Array | null): GltfSource {
-  return { document, buffers: gltfBuffers(document, bin), bufferViews: gltfList(document, 'bufferViews'), accessors: gltfList(document, 'accessors') };
+  const lists = Object.fromEntries(LISTS.map((key) => [key, gltfList(document, key)])) as Record<(typeof LISTS)[number], readonly GltfObject[]>;
+  return { document, buffers: gltfBuffers(document, bin), ...lists };
 }
 
 const whole = (value: unknown, fallback = 0): number | null =>
@@ -126,30 +131,69 @@ export const wholesSteps = (source: GltfSource, index: unknown): Steps<GltfNumbe
 export const readFloats = (source: GltfSource, index: unknown): GltfNumbers<Float32Array> | null => finish(floatsSteps(source, index));
 export const readWholes = (source: GltfSource, index: unknown): GltfNumbers<Uint32Array> | null => finish(wholesSteps(source, index));
 
-function* readAccessor<T extends Float32Array | Uint32Array>(source: GltfSource, index: unknown, allocate: (length: number) => T): Steps<GltfNumbers<T> | null> {
+/** How many bytes a list takes with its elements one after another, or null when it is not one a list may be. */
+export function packedLength(source: GltfSource, index: unknown): number | null {
+  const shape = shapeOf(gltfEntry(source.accessors, index));
+  return shape && shape.count * shape.width * shape.component.bytes;
+}
+
+/** The file's own bytes of a list whose elements stand one after another there already; null for any other list. */
+export function ownBytes(source: GltfSource, index: unknown): Uint8Array | null {
   const accessor = gltfEntry(source.accessors, index);
+  const shape = shapeOf(accessor);
+  if (!accessor || !shape || isObject(accessor.sparse)) return null;
+  const size = shape.component.bytes * shape.width;
+  const stride = gltfEntry(source.bufferViews, accessor.bufferView)?.byteStride;
+  const bytes = !stride || stride === size ? bufferViewBytes(source, accessor.bufferView) : null;
+  const start = whole(accessor.byteOffset);
+  return bytes && start !== null && start + shape.count * size <= bytes.byteLength ? bytes.subarray(start, start + shape.count * size) : null;
+}
+
+/** A copy of any other list's bytes, with its gaps closed and its changes applied, one element after another. Null when it cannot be read. */
+export function* copiedBytes(source: GltfSource, index: unknown): Steps<Uint8Array | null> {
+  const accessor = gltfEntry(source.accessors, index);
+  const shape = shapeOf(accessor);
+  if (!accessor || !shape) return null;
+  // Only zeros, as a morph target that moves nothing has.
+  if (!isObject(accessor.sparse) && accessor.bufferView === undefined) return new Uint8Array(shape.count * shape.width * shape.component.bytes);
+  const read = yield* readAccessor(source, index, (length) => new shape.component.list(length), true);
+  return read && new Uint8Array(read.values.buffer);
+}
+
+interface ListShape {
+  component: Component;
+  width: number;
+  count: number;
+}
+
+/** What an accessor says its list is, or null when that is not a list one may have. */
+function shapeOf(accessor: GltfObject | undefined): ListShape | null {
   const component = COMPONENTS.get(accessor?.componentType);
   const width = WIDTHS.get(accessor?.type);
   const count = whole(accessor?.count, -1);
-  if (!accessor || !component || !width || count === null || count < 0) return null;
-  const sparse = isObject(accessor.sparse) ? accessor.sparse : null;
+  return !component || !width || count === null || count < 0 || count > MODEL_LIMITS.points ? null : { component, width, count };
+}
+
+/** `raw`: the numbers as they are stored, not what normalized ones stand for. */
+function* readAccessor<T extends NumberList>(source: GltfSource, index: unknown, allocate: (length: number) => T, raw = false): Steps<GltfNumbers<T> | null> {
+  const accessor = gltfEntry(source.accessors, index);
   // Judged before allocating: no list is longer than one may be, and only a sparse one may lack bytes of its own.
-  if (count > MODEL_LIMITS.points) return null;
+  const shape = shapeOf(accessor);
+  if (!accessor || !shape) return null;
+  const { component, width, count } = shape;
+  const sparse = isObject(accessor.sparse) ? accessor.sparse : null;
   const elements = elementsOf(source, { bufferView: accessor.bufferView, byteOffset: accessor.byteOffset, component, width, count });
   if (!elements && (accessor.bufferView !== undefined || !sparse)) return null;
 
   const values = allocate(count * width);
-  const scaled = accessor.normalized === true ? (value: number): number => Math.max(-1, value / component.max) : (value: number): number => value;
+  const scaled = accessor.normalized === true && !raw ? (value: number): number => Math.max(-1, value / component.max) : (value: number): number => value;
   if (elements) yield* elements((element, part, value) => { values[element * width + part] = scaled(value); });
   return sparse && !(yield* applySparse(source, sparse, { component, width, count, values, scaled })) ? null : { values, width, count };
 }
 
 /** What a sparse accessor's changes are written over. */
-interface SparseTarget {
-  component: Component;
-  width: number;
-  count: number;
-  values: Float32Array | Uint32Array;
+interface SparseTarget extends ListShape {
+  values: NumberList;
   scaled(value: number): number;
 }
 
@@ -181,13 +225,18 @@ export function triangleCountOf(mode: unknown, corners: number): number {
   return mode === TRIANGLE_STRIP || mode === TRIANGLE_FAN ? Math.max(0, corners - 2) : 0;
 }
 
-export const primitivesOf = (mesh: GltfObject | undefined): GltfObject[] => (Array.isArray(mesh?.primitives) ? (mesh.primitives as unknown[]).filter(isObject) : []);
+export const primitivesOf = (mesh: GltfObject | undefined): readonly GltfObject[] => (Array.isArray(mesh?.primitives) ? mesh.primitives as GltfObject[] : []);
 
-/** The corners a primitive walks, as its accessors declare them. */
+/** How many points a primitive has, as their accessor declares it. */
+export const pointsOf = (source: GltfSource, { attributes }: GltfObject): number =>
+  Number(gltfEntry(source.accessors, isObject(attributes) ? attributes.POSITION : undefined)?.count) || 0;
+
+/** The corners a primitive walks, as its accessors declare them: none without points, whatever its indices say. */
 export function cornersOf(source: GltfSource, primitive: GltfObject): number {
-  const attributes = isObject(primitive.attributes) ? primitive.attributes : {};
-  const accessor = gltfEntry(source.accessors, primitive.indices ?? attributes.POSITION);
-  return Number(accessor?.count) || 0;
+  const points = pointsOf(source, primitive);
+  if (points <= 0) return 0;
+  const indices = primitive.indices ?? undefined;
+  return indices === undefined ? points : Number(gltfEntry(source.accessors, indices)?.count) || 0;
 }
 
 /** The primitives of a mesh that draw a triangle: the only ones that count as parts, are read for an export or show in a preview. */

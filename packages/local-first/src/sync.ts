@@ -12,7 +12,7 @@ import { destinationsForSync, readOfflineDestinations } from './destinationRebin
 import type { LocalFirstStore, LocalFirstTransaction } from './store.js';
 import type { CoordinatorLeaseFence } from './syncLease.js';
 import { acknowledgeAccepted } from './acceptedWrites.js';
-import { rebaseImportsOntoMapping, rebaseNewerWrites } from './journalRules.js';
+import { rebaseImportsOntoMapping, rebaseNewerWrites, settleRefusedCreate, type RefusedCreate } from './journalRules.js';
 import { nextHoldTransition, type HoldStatus } from './holdLimits.js';
 import { takeRound, type SyncRoundOptions } from './syncRound.js';
 import { withOwnPayload, type OutgoingPayloads } from './outgoingScreen.js';
@@ -98,6 +98,8 @@ export interface SyncCoordinatorOptions {
   now?: () => Date;
   /** Screens rows before their first push: what the destination may be told (`outgoingScreen.ts`). */
   outgoing?: OutgoingPayloads;
+  /** What becomes of a `create` whose row the server has already (`settleRefusedCreate`): `update` when absent. */
+  refusedCreate?: (event: JournalEvent) => RefusedCreate;
 }
 
 /**
@@ -342,13 +344,11 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
           if (event.operation === 'import' || event.operation === 'create') {
             // An import the server already holds (conflict) is itself rebased: it becomes the update.
             const alreadyImported = receipt.status === 'conflict' && receipt.detail === 'entity_already_imported';
-            await rebaseImportsOntoMapping(
-              tx, event.entityType, event.clientEntityId, destination,
-              alreadyImported ? event.localSequence - 1 : event.localSequence, receipt.serverVersion,
-            );
+            if (alreadyImported && event.operation === 'create') await settleRefusedCreate(tx, event, receipt.serverVersion, options.refusedCreate?.(event) ?? 'update');
+            else await rebaseImportsOntoMapping(tx, { ...event, destination }, alreadyImported ? event.localSequence - 1 : event.localSequence, receipt.serverVersion);
           } else if (event.operation === 'update' && event.baseVersion !== undefined
-            && receipt.status === 'accepted') {
-            await rebaseNewerWrites(tx, event.entityType, event.clientEntityId, destination, event.localSequence, event.baseVersion, receipt.serverVersion);
+            && (receipt.status === 'accepted' || receipt.status === 'duplicate')) {
+            await rebaseNewerWrites(tx, { ...event, destination }, event.localSequence, event.baseVersion, receipt.serverVersion, byEvent);
           }
         }
         if (receipt.status === 'accepted' || receipt.status === 'duplicate') acknowledged.push(event.eventId);

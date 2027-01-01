@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import { adminApi, type AdminCreationSession } from '@/lib/adminApi';
 import { AdminError, AdminLoading, AdminPanelHeader, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
+import { useSessionName } from '@/lib/useSessionName';
 
 function inviteState(invite: AdminCreationSession['invitations'][number]): 'revoked' | 'accepted' | 'expired' | 'pending' {
   if (invite.revokedAt) return 'revoked';
@@ -13,6 +14,7 @@ function inviteState(invite: AdminCreationSession['invitations'][number]): 'revo
 export default function CreationSessionsPanel() {
   const { fmtDateTime, fmtNum } = useAdminFormat();
   const t = useTranslations('admin.creationSessions');
+  const sessionName = useSessionName();
   const { data, loading, error, reload } = useAdminData<AdminCreationSession[]>(() => adminApi.creationSessions());
   const sessions = data ?? [];
 
@@ -48,7 +50,7 @@ export default function CreationSessionsPanel() {
               {sessions.map((session) => (
                 <tr key={session.id}>
                   <td>
-                    <div style={{ fontWeight: 600 }}>{session.title}</div>
+                    <div style={{ fontWeight: 600 }}>{sessionName(session.title)}</div>
                     <div className="text-muted" style={{ fontSize: 12 }}>{session.creatorEmail ?? t('noCreator')} · {session.status}</div>
                     <div className="text-muted" style={{ fontFamily: 'monospace', fontSize: 11 }}>{session.id}</div>
                   </td>

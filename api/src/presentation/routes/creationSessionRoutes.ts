@@ -89,6 +89,7 @@ import { notify } from '../../application/notifications/notify';
 import {
   isConfidentialityLevel,
   formatResourceRef,
+  givenBoardName,
   isCreationConnectionKind,
   isCreationObjectKind,
   projectPublicResumeFamily,
@@ -204,7 +205,7 @@ import {
 } from '../../application/ceremony/ceremonyMinutesBoard';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
 import { mountCreateSessionRoute } from './creationSessions/createSessionRoute';
-import { cleanTitle } from './creationSessions/creationSessionTitle';
+import { cleanTitle, derivedTitle } from './creationSessions/creationSessionTitle';
 
 type SessionRole = SharedSessionRole;
 const ROLE_RANK = SESSION_ROLE_RANK;
@@ -844,7 +845,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (!quota.allowed) return c.json(creationSessionQuotaError(quota), 402);
     const { objects, connections } = durableCreationGraph(localObjects, localConnections);
     const sessionId = crypto.randomUUID();
-    const title = cleanTitle(body.title, 'Untitled session');
+    const title = cleanTitle(body.title);
     // A LABELLED inventory rather than a bare array: `db.batch` on neon-http
     // reports one Postgres message for the whole batch with no statement index,
     // so the only way the catch below can say WHICH write failed is to know what
@@ -1536,7 +1537,8 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (!access) return c.json({ error: 'Session not found or not editable' }, 404);
     const body = await parseOptionalBody(c, PatchSessionBody);
     const patch: Partial<typeof creationSessions.$inferInsert> = { updatedBy: c.get('userId') as string, updatedAt: new Date(), lastActivityAt: new Date() };
-    if (body.title !== undefined) patch.title = cleanTitle(body.title);
+    // An empty or default title is no name: the board keeps the one it has.
+    if (givenBoardName(body.title) !== undefined) patch.title = cleanTitle(body.title);
     if (body.description !== undefined) patch.description = body.description == null ? null : String(body.description).slice(0, 2_000);
     if (body.folderId !== undefined) {
       if (body.folderId == null) {
@@ -1745,6 +1747,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       db.select().from(creationSessionTimeline).where(eq(creationSessionTimeline.sessionId, access.session.id)).orderBy(asc(creationSessionTimeline.id)),
     ]);
     const sessionId = crypto.randomUUID();
+    const title = derivedTitle(access.session.title, (name) => `Copy of ${name}`);
     const idMap = new Map(objects.map((object) => [object.id, crypto.randomUUID()]));
     const copiedObjects = objects.map((object) => ({
       ...object, id: idMap.get(object.id)!, sessionId, createdBy: userId, updatedBy: userId, createdAt: undefined, updatedAt: undefined,
@@ -1757,8 +1760,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       connections: copiedConnections.map(({ id, sourceObjectId, targetObjectId, kind, label, metadata }) => ({ id, sourceObjectId, targetObjectId, kind, label, metadata })),
     };
     const statements: unknown[] = newCreationSessionStatements(db, {
-      sessionId, tenantId, segmentId,
-      title: cleanTitle(`Copy of ${access.session.title}`),
+      sessionId, tenantId, segmentId, title,
       objects: graph.objects, connections: graph.connections,
       authorUserId: userId,
       eventType: 'session.duplicated',
@@ -1770,7 +1772,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const projectLinks = await db.select({ projectId: creationSessionProjectLinks.projectId }).from(creationSessionProjectLinks).where(and(eq(creationSessionProjectLinks.sessionId, access.session.id), copyableLinkFilter));
     if (projectLinks.length) statements.push(db.insert(creationSessionProjectLinks).values(projectLinks.map(({ projectId }) => ({ sessionId, projectId, addedBy: userId }))));
     await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
-    return c.json({ session: { id: sessionId, title: cleanTitle(`Copy of ${access.session.title}`), revision: 1 } }, 201);
+    return c.json({ session: { id: sessionId, title, revision: 1 } }, 201);
   });
 
   router.post('/:id/merge', async (c) => {
@@ -1869,7 +1871,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       objects: copiedObjects.map(({ id, kind, resourceType, resourceId, resourceRevision, canvasData, content }) => ({ id, kind, resourceType, resourceId, resourceRevision, canvasData, content })),
       connections: copiedConnections.map(({ id, sourceObjectId, targetObjectId, kind, label, metadata }) => ({ id, sourceObjectId, targetObjectId, kind, label, metadata })),
     };
-    const title = cleanTitle(body.title, `${access.session.title} branch`);
+    const title = cleanTitle(body.title, derivedTitle(access.session.title, (name) => `${name} branch`));
     const statements: unknown[] = newCreationSessionStatements(db, {
       sessionId, tenantId: access.session.tenantId, segmentId: access.session.segmentId, title,
       objects: graph.objects, connections: graph.connections,

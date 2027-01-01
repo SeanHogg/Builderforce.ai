@@ -4,12 +4,17 @@ import {
   defaultCanvasRoomDesign, isRoomDesignReadOnly, isRoomLayoutId, roomLayoutDesign,
   type CanvasRoomDesign, type RoomLayoutId,
 } from '@builderforce/creation-canvas-contract';
-import { activeRoomDesign, roomDesignObjectsOf, type RoomDesignObject } from '@/lib/canvas/roomDesigns';
+import type { RoomDesignerRooms } from '@builderforce/knowledge-graph-view/room-designer';
+import { activeRoomDesign, chosenAfter, roomDesignObjectsOf, roomObjectFields, type RoomDesignObject } from '@/lib/canvas/roomDesigns';
 import { useCanvasBoardBridge } from '../canvasBoardBridge';
+import { useLatestRef } from '../hooks/useLatestRef';
 
 /** The standup room (the design's furnished plaza room, M:1465-1474), built once: every session with no `room` object meets in it. */
 const STANDUP_DESIGN = defaultCanvasRoomDesign();
 const NO_ROOMS: readonly RoomDesignObject[] = [];
+
+/** What a room of this layout is called (`surface.room.design`). */
+export const roomTitleKey = (layout: string) => `layout.${isRoomLayoutId(layout) ? layout : 'custom'}` as const;
 
 export interface RoomDesignState {
   /** What the room draws — the active room object's design, or the standup room. */
@@ -24,6 +29,8 @@ export interface RoomDesignState {
   applyPreset: (layout: RoomLayoutId) => void;
   /** Meet in this room from now on. */
   choose: (roomId: string) => void;
+  /** Add an office from a file as a room object of its own and meet in it: one board edit, and no other room is written. Absent ⇒ not editable. */
+  open?: RoomDesignerRooms['open'];
 }
 
 /** The room design an ancestor already read (`RoomDesignProvider`), so a surface rendered inside it does not read it again. */
@@ -61,6 +68,7 @@ function useRoomDesignRead(reads: boolean): RoomDesignState {
   const board = useCanvasBoardBridge();
   const objects = reads ? board?.objects : undefined;
   const edits = reads ? board?.edits ?? null : null;
+  const latestEdits = useLatestRef(edits);
   const rooms = useMemo(() => (objects ? roomDesignObjectsOf(objects) : NO_ROOMS), [objects]);
   const active = useMemo(() => activeRoomDesign(rooms), [rooms]);
 
@@ -70,25 +78,24 @@ function useRoomDesignRead(reads: boolean): RoomDesignState {
       edits.patch(active.id, { roomDesign: next, roomLayout: layout });
       return;
     }
-    edits.add('room', {
-      // Named after what it is — "Boardroom", "Office kitchen" — until somebody renames it.
-      title: t(`layout.${isRoomLayoutId(layout) ? layout : 'custom'}`),
-      roomDesign: next,
-      roomLayout: layout,
-      activatedAt: new Date().toISOString(),
-    });
+    // Named after what it is — "Boardroom", "Office kitchen" — until somebody renames it.
+    edits.add('room', roomObjectFields(t(roomTitleKey(layout)), next, new Date().toISOString()));
   }, [active, edits, t]);
 
   const change = useCallback((next: CanvasRoomDesign) => write(next, next.layout), [write]);
   const applyPreset = useCallback((layout: RoomLayoutId) => write(roomLayoutDesign(layout), layout), [write]);
   const choose = useCallback((roomId: string) => {
-    edits?.patch(roomId, { activatedAt: new Date().toISOString() });
-  }, [edits]);
+    edits?.patch(roomId, { activatedAt: chosenAfter(active) });
+  }, [active, edits]);
+  const open = useMemo<RoomDesignState['open']>(() => (edits ? (next, title) => {
+    const id = edits.add('room', roomObjectFields(title || t(roomTitleKey(next.layout)), next, chosenAfter(active)));
+    return { id, undo: () => latestEdits.current?.remove([id]) };
+  } : undefined), [active, edits, latestEdits, t]);
 
   const design = active?.design ?? STANDUP_DESIGN, editable = !!edits;
   // One stable state per reading, so a provider's consumers re-render only when the room changes.
   return useMemo(
-    () => ({ design, rooms, active, editable, change, applyPreset, choose }),
-    [design, rooms, active, editable, change, applyPreset, choose],
+    () => ({ design, rooms, active, editable, change, applyPreset, choose, ...(open && { open }) }),
+    [design, rooms, active, editable, change, applyPreset, choose, open],
   );
 }

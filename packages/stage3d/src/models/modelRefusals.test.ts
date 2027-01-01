@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { openModel } from './__fixtures__/atOnce';
 import { dataUri, objFile, pngBytes, refusalOf, stepFile, textFile, triangleDocument, triangleGlb } from './__fixtures__/modelFiles';
 import { imageHeader } from './imageSize';
 import { MODEL_LIMITS } from './modelLimits';
-import { openModel } from './openModel';
 
 const refused = (data: ArrayBuffer, fileName?: string) => refusalOf(() => openModel({ data, ...(fileName ? { fileName } : {}) }));
 

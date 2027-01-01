@@ -4,6 +4,7 @@ import { CanvasAppPanel } from '@/components/apps/CanvasAppPanel';
 import { CanvasMenuSheet } from '../CanvasMenuSheet';
 import { CanvasBoardMenuBody } from '../CanvasBoardMenuBody';
 import { useCanvasMenusSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { serverSessionOf, useCanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasSessionFacts } from './canvasSessionContext';
 import { CanvasTemplateMenu } from './CanvasTemplateMenu';
@@ -30,7 +31,8 @@ import commandBarStyles from '../styles/commandBar.module.css';
 export function CanvasBoardMenu() {
   const t = useTranslations('creationCanvas');
   const { hostSurfaces } = useCanvasHost();
-  const { sessionId, persistence } = useCanvasSessionFacts();
+  const { persistence } = useCanvasSessionFacts();
+  const sessionId = serverSessionOf(useCanvasBoardBridge());
   const { phoneViewport } = useCanvasViewSlice();
   const { moreOpen: open, toggleMoreMenu: onToggle, closeMoreMenu: onClose } = useCanvasMenusSlice();
   return (

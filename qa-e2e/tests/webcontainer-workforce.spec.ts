@@ -126,10 +126,16 @@ async function writeProject(directory: string, options: { researchTriggers?: unk
   return projectDir;
 }
 
+/** The grants are reviewed as soon as the workforce is launched; there is no team brief before them (2dc4a20c0 removed it). */
 async function acceptGrants(world: Locator) {
-  await world.getByRole('textbox', { name: 'What should the team accomplish?' }).fill('Find a market opportunity in the sample sources and propose actions.', { timeout: 120_000 });
-  await world.getByRole('button', { name: 'Review permissions and budget' }).click();
-  await world.getByRole('button', { name: 'Accept and activate' }).click();
+  await world.getByRole('button', { name: 'Accept and activate', exact: true }).click({ timeout: 120_000 });
+}
+
+/** Work is given to one agent, from its own panel: here the lead's. */
+async function briefLead(world: Locator, brief: string) {
+  await world.getByRole('button', { name: /^executive,/ }).click();
+  await world.getByRole('textbox', { name: 'Assign', exact: true }).fill(brief);
+  await world.getByRole('button', { name: 'Assign', exact: true }).click();
 }
 
 test('launches the Growth Workforce into the Agent World, gates its actions, and recovers it after a reload', async ({ page, directory }, info) => {
@@ -152,14 +158,15 @@ test('launches the Growth Workforce into the Agent World, gates its actions, and
     // The manifest asks for the world first (`world.preview: agents`): its tab is open, not the application's.
     await expect(page.getByRole('tab', { name: 'Agents' })).toHaveAttribute('aria-selected', 'true', { timeout: 120_000 });
     const world = page.locator('.bfw');
-    const agents = world.getByRole('table', { name: 'Agents' }).locator('tbody tr');
+    // Exactly "Agents": the grant review beside it has a table of its own, captioned "5 agents".
+    const agents = world.getByRole('table', { name: 'Agents', exact: true }).locator('tbody tr');
     await expect(agents).toHaveCount(5);
     await expect(agents.locator('td:nth-child(3)')).toHaveText(['Headquarters', 'Research', 'Growth', 'Growth', 'Knowledge']);
 
     // Nothing runs, and nothing is spent, until a person accepts what the workforce asks for (AVR-16) and starts it.
     expect(asked).toEqual([]);
     await acceptGrants(world);
-    await world.getByRole('button', { name: 'Send brief to manager' }).click();
+    await briefLead(world, 'Find a market opportunity in the sample sources and propose actions.');
 
     // Supervised: both external actions wait for a person.
     const approve = world.locator('.bfw-approval .bfw-approve');

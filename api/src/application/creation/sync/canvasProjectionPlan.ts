@@ -72,9 +72,10 @@ const isPlainRecord = (value: unknown): value is Record<string, unknown> => !!va
  * as "1 edit needs your decision" with nobody else on the board. The push gate reads this version (`findMapping`), so only
  * a change of title, mode, folder or lineage moves it.
  *
- * A device's push stores `{ title, mode }` only (`importSyncedCanvasBoard`): a folder or lineage the stored record does
- * not carry is not a change of it (else every header push of a board in a folder, or of a branch, was re-versioned at
- * once and the device's next header edit was refused again). Present on both sides, null and absent are the same.
+ * A device's push stores the title, the mode and, once somebody filed the board, the folder (`importSyncedCanvasBoard`),
+ * never the lineage: a folder or lineage the stored record does not carry is not a change of it (else every header push of
+ * a branch, or of a board filed before its record said so, was re-versioned at once and the device's next header edit was
+ * refused again). Present on both sides, null and absent are the same.
  */
 export function isRevisionOnlyBoardChange(entityType: string, stored: unknown, desired: unknown): boolean {
   if (entityType !== 'canvas-board' || !isPlainRecord(stored) || !isPlainRecord(desired)) return false;

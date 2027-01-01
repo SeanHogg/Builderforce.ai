@@ -15,6 +15,7 @@ import {
   type TicketCountLabels,
 } from "../tickets/ticketProgressDisplay";
 import { archive as archiveRows, unarchive, partitionArchived, pruneArchive, sweepArchivable, type ArchiveState } from "./sessionsArchive";
+import { sessionName } from "./sessionName";
 import { SessionsSnapshotStore, type SessionsSnapshot } from "./sessionsSnapshotStore";
 
 /** globalState keys for archive state and view toggle. */
@@ -198,13 +199,14 @@ export class SessionsTreeProvider implements vscode.TreeDataProvider<SessionTree
     }
     if (node.row.source.kind === "canvas") {
       const session = node.row.source.session;
-      const item = new vscode.TreeItem(session.title || vscode.l10n.t("Untitled Session"), vscode.TreeItemCollapsibleState.None);
+      const name = sessionName(session.title);
+      const item = new vscode.TreeItem(name, vscode.TreeItemCollapsibleState.None);
       item.id = sessionsLibraryRowId(node.group, node.row);
       item.description = `${relativeTime(session.lastActivityAt)}${session.collaboratorCount && session.collaboratorCount > 1 ? ` · ${vscode.l10n.t("{0} people", session.collaboratorCount)}` : ""}`;
-      item.tooltip = new vscode.MarkdownString(`**${session.title}**\n\n${session.pinned ? `${vscode.l10n.t("Pinned")} · ` : ""}${session.unread ? `${vscode.l10n.t("Updated")} · ` : ""}${vscode.l10n.t("{0} revisions", session.revision)}`);
+      item.tooltip = new vscode.MarkdownString(`**${name}**\n\n${session.pinned ? `${vscode.l10n.t("Pinned")} · ` : ""}${session.unread ? `${vscode.l10n.t("Updated")} · ` : ""}${vscode.l10n.t("{0} revisions", session.revision)}`);
       item.iconPath = new vscode.ThemeIcon(session.preview?.objects?.some((object) => object.status?.toLowerCase() === "running") ? "loading~spin" : session.unread ? "circle-filled" : "multiple-windows");
       item.contextValue = "builderforceCreationSession";
-      item.command = { command: "builderforce.openWorldRecord", title: vscode.l10n.t("Agent World"), arguments: [{ kind: "session", id: session.id, title: session.title }] };
+      item.command = { command: "builderforce.openWorldRecord", title: vscode.l10n.t("Agent World"), arguments: [{ kind: "session", id: session.id, title: name }] };
       return item;
     }
     // A conversation. Same panel, opened at its chat surface — which is why this row

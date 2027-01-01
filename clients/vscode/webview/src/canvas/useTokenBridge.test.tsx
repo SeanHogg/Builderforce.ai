@@ -29,6 +29,18 @@ it('regression: the web API client has the token before a child\'s first request
   expect(getStoredTenantToken()).toBeNull();
 });
 
+it('regression: a token for another workspace than the host\'s is not handed over, the one for its own is', () => {
+  const token = (tid: number) => `h.${btoa(JSON.stringify({ tid }))}.s`;
+  bridge.token = token(7);
+  function Screen() { useTokenBridge(7); return null; }
+  render(<Screen />);
+  expect(getStoredTenantToken()).toBe(token(7));
+  issue(token(8));
+  expect(getStoredTenantToken()).toBeNull();
+  issue(token(7));
+  expect(getStoredTenantToken()).toBe(token(7));
+});
+
 it('regression: a token the API refused is asked for again', () => {
   function Screen() { useTokenBridge(); return null; }
   render(<Screen />);

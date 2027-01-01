@@ -1,65 +1,42 @@
+/** A PACKED GLB (`packedGlb.ts`) AS A THREE TREE, through `GLTFLoader`, with its names, hierarchy, materials and notes. */
+
+import { LoadingManager, TextureLoader, type Group, type Object3D } from 'three';
+import { GLTFLoader, type GLTFLoaderPlugin, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { sliceBudget } from './mesh/steps';
+import { isOutOfMemory, ModelRefused } from './modelLimits';
+
 /**
- * A CHECKED glTF DOCUMENT AS A THREE TREE, through `GLTFLoader`, with its names, hierarchy, materials and extras.
- *
- * The file is packed into one plain GLB first: only the scene that is shown, no cameras, lights, animations, points or lines, and
- * every buffer in the binary chunk. So the loader builds what was counted and nothing else, and has no address left to fetch (it
- * would fetch even a `data:` buffer, which a strict content policy refuses).
+ * A loader plugin that lets the page draw and answer while nodes are built, which the loader does in one go. All nodes wait in one
+ * line, and each gets its turn when the one before it has started, not when it is done: a node waits for its children, and they stand
+ * behind it. So nodes are built level by level, and of two with one name the one nearer the root keeps it. Once `signal` aborts, or
+ * one node cannot be built, no further one is.
  */
+const slicedNodes = (signal?: AbortSignal) => (parser: GLTFParser): GLTFLoaderPlugin => {
+  const budget = sliceBudget();
+  let turn = Promise.resolve();
+  let failure: { reason: unknown } | null = null;
+  return {
+    name: 'BUILDERFORCE_sliced_nodes',
+    loadNode: (index: number): Promise<Object3D> => {
+      turn = turn.then(async () => {
+        if (budget.due()) await budget.pause();
+        signal?.throwIfAborted();
+        if (failure) throw failure.reason;
+      });
+      // The parser's own way to build a node: it asks no plugin, so this one is not called for the same node again.
+      const node = turn.then(() => parser.loadNode(index));
+      // The loader is told by the node itself; this only ends the line.
+      node.catch((reason: unknown) => { failure ??= { reason }; });
+      return node;
+    },
+  };
+};
 
-import { LoadingManager, TextureLoader, type Group } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { writeGlb } from './mesh/glbContainer';
-import { gltfList, isObject, TRIANGLES, type GltfObject, type GltfSource } from './mesh/gltfDocument';
-import { ModelRefused } from './modelLimits';
-
-const LIGHTS = 'KHR_lights_punctual';
-
-/** An object without the named keys. */
-function without(value: GltfObject, ...keys: string[]): GltfObject {
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
-}
-
-const withoutLights = (value: GltfObject): GltfObject =>
-  (isObject(value.extensions) ? { ...value, extensions: without(value.extensions, LIGHTS) } : value);
-
-function withTrianglesOnly(mesh: GltfObject): GltfObject {
-  const primitives = Array.isArray(mesh.primitives) ? mesh.primitives as unknown[] : [];
-  return { ...mesh, primitives: primitives.filter((primitive) => isObject(primitive) && (typeof primitive.mode !== 'number' || primitive.mode >= TRIANGLES)) };
-}
-
-/** Every buffer end to end, each on a four-byte boundary so its accessors stay aligned. */
-function joinBuffers(buffers: GltfSource['buffers']): { bin: Uint8Array; starts: number[] } {
-  const starts: number[] = [];
-  let length = 0;
-  for (const buffer of buffers) {
-    starts.push(length);
-    length += Math.ceil((buffer?.byteLength ?? 0) / 4) * 4;
-  }
-  const only = buffers.length === 1 ? buffers[0] : null;
-  if (only) return { bin: only, starts };
-  const bin = new Uint8Array(length);
-  buffers.forEach((buffer, index) => { if (buffer) bin.set(buffer, starts[index]); });
-  return { bin, starts };
-}
-
-/** The document packed as one GLB that holds only what is shown. */
-export function packedGlb({ document, buffers }: GltfSource, roots: readonly number[]): ArrayBuffer {
-  const { bin, starts } = joinBuffers(buffers);
-  return writeGlb({
-    ...withoutLights(without(document, 'animations', 'cameras')),
-    scene: 0,
-    scenes: [{ ...(gltfList(document, 'scenes')[typeof document.scene === 'number' ? document.scene : 0] ?? {}), nodes: roots }],
-    nodes: gltfList(document, 'nodes').map((node) => withoutLights(without(node, 'camera'))),
-    meshes: gltfList(document, 'meshes').map(withTrianglesOnly),
-    buffers: [{ byteLength: bin.byteLength }],
-    bufferViews: gltfList(document, 'bufferViews').map((view) => ({
-      ...view, buffer: 0, byteOffset: (Number(view.byteOffset) || 0) + (starts[Number(view.buffer) || 0] ?? 0),
-    })),
-  }, bin);
-}
-
-/** Load a packed GLB. What the loader itself cannot read is a malformed file, not a crash of the host. */
-export async function loadPackedGlb(glb: ArrayBuffer): Promise<Group> {
+/**
+ * Load a packed GLB, letting the page draw and answer meanwhile. What the loader itself cannot read is a malformed file, not a crash of
+ * the host; that there was no memory left for it is for the caller to tell. Once `signal` aborts, the work ends and its reason is thrown.
+ */
+export async function loadPackedGlb(glb: ArrayBuffer, signal?: AbortSignal): Promise<Group> {
   const manager = new LoadingManager();
   // The document was searched for addresses already; this is the wall behind that search.
   manager.setURLModifier((url) => {
@@ -72,9 +49,11 @@ export async function loadPackedGlb(glb: ArrayBuffer): Promise<Group> {
     parser.textureLoader = new TextureLoader(manager);
     return { name: 'BUILDERFORCE_image_element' };
   });
+  loader.register(slicedNodes(signal));
   try {
     return (await loader.parseAsync(glb, '')).scene;
   } catch (error) {
-    throw error instanceof ModelRefused ? error : new ModelRefused('malformed', {}, { cause: error });
+    signal?.throwIfAborted();
+    throw error instanceof ModelRefused || isOutOfMemory(error) ? error : new ModelRefused('malformed', {}, { cause: error });
   }
 }

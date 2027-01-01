@@ -14,9 +14,10 @@
  */
 
 import { ASSET_MAX_MODEL_BYTES, modelMimeType } from '@builderforce/asset-limits';
-import { destinationKey, type LocalRecord } from '@builderforce/local-first';
+import { destinationKey, type EntityDestination, type LocalFirstTransaction, type LocalRecord } from '@builderforce/local-first';
 import { writeRecord } from './boardJournal';
-import { BoardCommitError, type BoardWriteContext } from './boardCommit';
+import { BoardCommitError, writeNewBoard, type BoardWriteContext } from './boardCommit';
+import { withWriter } from './boardWriter';
 import type { BlobStore } from './blobStore';
 import { CANVAS_BOARD, CANVAS_MEDIA, MEDIA_URL_PREFIX, mediaUrl, type BoardPayload, type MediaPayload } from './boardRecords';
 import { reportLocalFirstFailure, type LocalFirstFailureSink } from '@/lib/localFirst/reportLocalFirstFailure';
@@ -29,6 +30,11 @@ export interface AttachMediaInput {
   objectId?: string;
   /** Names the media instead of a new id. Media the board already holds under it is reused as it is, uploaded or not. */
   mediaId?: string;
+  /**
+   * Where a board this device does not hold yet belongs: it is made in the transaction of the manifest, so a file that could not be
+   * added leaves no board behind. Absent, such a board is an error.
+   */
+  newBoard?: EntityDestination;
 }
 
 export interface AttachedMedia {
@@ -59,9 +65,15 @@ export function attachBoardMedia(
 async function attachOnce(ctx: BoardWriteContext, blobs: BlobStore, input: AttachMediaInput, mediaId: string, report: LocalFirstFailureSink): Promise<AttachedMedia> {
   const manifest = (): Promise<LocalRecord<MediaPayload> | undefined> => ctx.store.read((tx) => tx.get<MediaPayload>(CANVAS_MEDIA, mediaId));
   const heldBy = (media: LocalRecord<MediaPayload> | undefined): boolean => media !== undefined && !media.deletedAt && media.payload.boardId === input.boardId;
+  /** Where the board belongs, and whether it is still to be made. One that was deleted here stays deleted. */
+  const ownerOf = async (tx: Pick<LocalFirstTransaction, 'get'>): Promise<{ destination: EntityDestination; toMake: boolean }> => {
+    const header = await tx.get<BoardPayload>(CANVAS_BOARD, input.boardId);
+    const destination = header ? header.destination : input.newBoard;
+    if (!destination || header?.deletedAt) throw new BoardCommitError('board_not_found', `No local board: ${input.boardId}`);
+    return { destination, toMake: !header };
+  };
   // The board's workspace is the quota partition: one workspace's media never uses another's room.
-  const owner = await ctx.store.read((tx) => tx.get<BoardPayload>(CANVAS_BOARD, input.boardId));
-  if (!owner || owner.deletedAt) throw new BoardCommitError('board_not_found', `No local board: ${input.boardId}`);
+  const owner = await ctx.store.read(ownerOf);
   // Held already, manifest and bytes: nothing to write. Bytes that were evicted after their upload are put back for the new reference.
   if (input.mediaId && heldBy(await manifest()) && (await blobs.ids(mediaId)).includes(mediaId)) return { mediaId, url: mediaUrl(mediaId) };
   const stored = await blobs.put(mediaId, input.file, {
@@ -71,8 +83,8 @@ async function attachOnce(ctx: BoardWriteContext, blobs: BlobStore, input: Attac
   });
   try {
     await ctx.store.transact(async (tx) => {
-      const header = await tx.get<BoardPayload>(CANVAS_BOARD, input.boardId);
-      if (!header || header.deletedAt) throw new BoardCommitError('board_not_found', `No local board: ${input.boardId}`);
+      const { destination, toMake } = await ownerOf(tx);
+      if (toMake) await writeNewBoard(tx, withWriter(ctx), { boardId: input.boardId, destination, header: {} });
       // Read again here: another tab may have stored it meanwhile. The first manifest stands.
       const existing = await tx.get<MediaPayload>(CANVAS_MEDIA, mediaId);
       if (heldBy(existing)) return;
@@ -86,7 +98,7 @@ async function attachOnce(ctx: BoardWriteContext, blobs: BlobStore, input: Attac
         status: 'local',
         attempts: 0,
       };
-      await writeRecord(tx, ctx, existing, { entityType: CANVAS_MEDIA, id: mediaId, payload, destination: header.destination, boardId: input.boardId, journal: false });
+      await writeRecord(tx, ctx, existing, { entityType: CANVAS_MEDIA, id: mediaId, payload, destination, boardId: input.boardId, journal: false });
     });
   } catch (error) {
     // The manifest did not commit: unless an earlier one names the blob, nobody can reference it. Remove it.

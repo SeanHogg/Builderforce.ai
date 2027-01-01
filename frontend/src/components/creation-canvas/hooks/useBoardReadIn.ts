@@ -9,6 +9,7 @@
  */
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo, useRef, useState } from 'react';
 import type { useTranslations } from 'next-intl';
+import { UNNAMED_SESSION } from '@builderforce/creation-canvas-contract';
 import { normalizeChatMode } from '@/lib/brain';
 import { useLatestCallback } from '@/hooks/useLatestCallback';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
@@ -34,6 +35,7 @@ import { timelineFromLocal } from '../localTimeline';
 import { mergeTimelineTail } from './canvasTimelineTail';
 import { createRefreshGate, isScreenIdle, REFRESH_REFUSED, type RefreshResult } from './refreshGate';
 import { useLatestRef } from './useLatestRef';
+import { useBoardProblemWriters } from '../worldBoard/boardProblems';
 import type { Edge } from '@/domains/canvas/domain/boardGraph';
 
 /**
@@ -53,6 +55,9 @@ function sameBoardIgnoringMirror(a: string, b: string): boolean {
 /** What applying a reconcile did: put a board on screen, was refused for a write in flight (to be asked again), or had nothing to show. */
 export type ApplyResult = 'shown' | typeof REFRESH_REFUSED | 'skipped';
 
+/** What asking for the server's board came to. `refused`: this tab is busy, and the gate asks again. `offline`: the server did not give it. */
+export type RefreshOutcome = 'reconciled' | 'offline' | typeof REFRESH_REFUSED;
+
 export interface UseBoardReadInDeps {
   canEdit: boolean;
   commitRevision: (revision: number) => void;
@@ -64,7 +69,10 @@ export interface UseBoardReadInDeps {
   /** The server revision a detail read announced, committed only once its board is shown (or found current). */
   pendingRevisionRef: RefObject<number | null>;
   applyServerDetailRef: RefObject<(detail: CreationSessionCollaboration, objectIds: Set<string>, placeViewport: boolean) => void>;
-  setServerReady: Dispatch<SetStateAction<boolean>>;
+  /** What is known of the server's hold on this board (`useServerHold`). */
+  setServerReady: (accepted: boolean) => void;
+  noteServerGave: () => void;
+  noteOpenFailed: (why: 'unreadable') => void;
   setSessionRole: Dispatch<SetStateAction<'viewer' | 'commenter' | 'editor' | 'runner' | 'owner'>>;
   setTitle: Dispatch<SetStateAction<string>>;
   setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
@@ -78,8 +86,9 @@ export interface UseBoardReadInDeps {
 
 export function useBoardReadIn({
   canEdit, commitRevision, currentGraphRef, lastSavedGraphRef, persistence, sessionId, boardSessionRef, pendingRevisionRef, applyServerDetailRef,
-  setServerReady, setSessionRole, setTitle, setNodes, setEdges, setTimeline, setSessionMode_, setBranchParentId, setNotice, t,
+  setServerReady, noteServerGave, noteOpenFailed, setSessionRole, setTitle, setNodes, setEdges, setTimeline, setSessionMode_, setBranchParentId, setNotice, t,
 }: UseBoardReadInDeps) {
+  const problems = useBoardProblemWriters();
   /** The page's own copy of a board: `media:<id>` → the object URL of its bytes. */
   const renderable = useCallback((runtime: StudioRuntime, replica: BoardReplica, board = replica.board): Promise<CanvasBoard> =>
     hydrateBoardMedia(runtime.blobs, board, replica.media), []);
@@ -93,7 +102,8 @@ export function useBoardReadIn({
    */
   const [reconciledBoard, setReconciledBoard] = useState<string | null>(null);
   const boardReconciled = reconciledBoard === sessionId;
-  const markReconciled = useCallback(() => setReconciledBoard(sessionId), [sessionId]);
+  /** Nothing is wrong any more with how the board was opened: that notice goes here, and nowhere else. */
+  const markReconciled = useCallback(() => { setReconciledBoard(sessionId); problems.openFailed(null); }, [problems, sessionId]);
   /** The board the open found on this device but NOT yet accepted by the server (created here, its create unsent). */
   const awaitingAcceptRef = useRef<string | null>(null);
   /**
@@ -111,8 +121,10 @@ export function useBoardReadIn({
   const reconcileOptions = useCallback(async (runtime: StudioRuntime, replica: BoardReplica | undefined, placeViewport: boolean): Promise<BoardOpenOptions> => {
     const destination = studioDestination();
     const serverBacked = persistence === 'server' && (!replica || (destination.kind === 'bound' && await isBoardAccepted(runtime.store, sessionId, destination)));
-    setServerReady(serverBacked);
-    if (persistence === 'server' && replica && !serverBacked) awaitingAcceptRef.current = sessionId;
+    // No replica yet means the server is ASKED for the board, not that it holds it: its answer says that (`useBoardOpen`).
+    if (replica) setServerReady(serverBacked);
+    // A local draft too: signing in may send it while it is open.
+    if (replica && !serverBacked) awaitingAcceptRef.current = sessionId;
     return {
       store: runtime.store,
       destination,
@@ -157,7 +169,7 @@ export function useBoardReadIn({
     const last = shownHeaderRef.current?.id === header.id ? shownHeaderRef.current : null;
     if (last && header.version < last.version) return;
     shownHeaderRef.current = header;
-    if (whole || last?.payload.title !== header.payload.title) setTitle(header.payload.title);
+    if (whole || last?.payload.title !== header.payload.title) setTitle(header.payload.title ?? UNNAMED_SESSION);
     // The mode a person armed (a guest in the homepage composer) rides on the board itself.
     if (whole || last?.payload.mode !== header.payload.mode) setSessionMode_(normalizeChatMode(header.payload.mode));
   }, [setSessionMode_, setTitle]);
@@ -171,12 +183,14 @@ export function useBoardReadIn({
     setTimeline((current) => mergeTimelineTail(current, timelineFromLocal(storedTimelineOf(replica))));
     if (header.role) setSessionRole(header.role);
     if (header.branchParentId !== undefined) setBranchParentId(header.branchParentId);
-    if (replica.rejected.length) setNotice(t('objectsRejected', { count: replica.rejected.length, kinds: rejectedObjectKinds(replica.rejected) }));
+    const rejected = replica.rejected.length ? t('objectsRejected', { count: replica.rejected.length, kinds: rejectedObjectKinds(replica.rejected) }) : null;
+    if (rejected) setNotice(rejected);
+    problems.rejected(rejected);
     if (replica.serverRevision !== undefined) commitRevision(replica.serverRevision);
     lastSavedGraphRef.current = boardSignature(board);
     currentGraphRef.current = lastSavedGraphRef.current;
     return board;
-  }, [commitRevision, currentGraphRef, lastSavedGraphRef, setBranchParentId, setEdges, setNodes, setNotice, setSessionRole, setTimeline, showHeader, t]);
+  }, [commitRevision, currentGraphRef, lastSavedGraphRef, problems, setBranchParentId, setEdges, setNodes, setNotice, setSessionRole, setTimeline, showHeader, t]);
 
   /**
    * The ONE place a store/server board replaces the screen: re-checked idle with nothing awaited between
@@ -192,7 +206,7 @@ export function useBoardReadIn({
   /** What a reconcile brought: the server's board (this device's unsent edits laid over it) replaces what is shown. */
   const showOutcome = useCallback(async (runtime: StudioRuntime, outcome: ReconcileOutcome, notice: string | null): Promise<ApplyResult> => {
     if (outcome.kind === 'offline' && outcome.error === BOARD_NOT_READABLE) {
-      setServerReady(false);
+      noteOpenFailed('unreadable');
       setSessionRole('viewer');
       await updateLocalCreationSession(sessionId, { role: 'viewer' });
     }
@@ -222,17 +236,18 @@ export function useBoardReadIn({
     flushRevision();
     if (notice && outcome.rejected.length === 0) setNotice(notice);
     return 'shown';
-  }, [flushRevision, lastSavedGraphRef, pendingRevisionRef, renderable, screenIdle, sessionId, setNotice, setServerReady, setSessionRole, showIfIdle]);
+  }, [flushRevision, lastSavedGraphRef, noteOpenFailed, pendingRevisionRef, renderable, screenIdle, sessionId, setNotice, setSessionRole, showIfIdle]);
 
   /**
    * THE apply of a reconcile, for the open and every later read-in alike: one that reached the server and was not
    * refused (a refused one is deferred, and reconciles when the gate applies it) leaves the board reconciled.
    */
   const applyOutcome = useCallback(async (runtime: StudioRuntime, outcome: ReconcileOutcome, notice: string | null): Promise<ApplyResult> => {
+    if (outcome.kind !== 'offline') noteServerGave();
     const applied = await showOutcome(runtime, outcome, notice);
     if (outcome.kind !== 'offline' && applied !== REFRESH_REFUSED) markReconciled();
     return applied;
-  }, [markReconciled, showOutcome]);
+  }, [markReconciled, noteServerGave, showOutcome]);
 
   /**
    * The server has a newer board than the one on screen (the presence poll or the live room said
@@ -240,14 +255,18 @@ export function useBoardReadIn({
    * unsent edits kept a newer board out" is not something to interrupt someone with: unsent edits are
    * rebased over the server's board, never refused. It is REPORTED to the gate, though, which keeps it.
    */
+  const lastReadIn = useRef<Exclude<RefreshOutcome, typeof REFRESH_REFUSED>>('offline');
   const readInFromServer = useCallback(async (notice: string): Promise<RefreshResult> => {
+    lastReadIn.current = 'offline';
     const runtime = await getStudioRuntime();
     if (!runtime) return undefined;
     const replica = await readBoard(runtime.store, sessionId);
     if (!replica) return undefined;
     const outcome = await reconcileBoard(await reconcileOptions(runtime, replica, false), sessionId, replica);
     const applied = await applyOutcome(runtime, outcome, notice);
-    return applied === REFRESH_REFUSED ? REFRESH_REFUSED : undefined;
+    if (applied === REFRESH_REFUSED) return REFRESH_REFUSED;
+    if (outcome.kind !== 'offline') lastReadIn.current = 'reconciled';
+    return undefined;
   }, [applyOutcome, reconcileOptions, sessionId]);
   const readIn = useLatestCallback(readInFromServer);
   const isIdle = useLatestCallback(screenIdle);
@@ -262,7 +281,8 @@ export function useBoardReadIn({
     run: readIn,
     onError: (error) => reportLocalFirstFailure('useBoardOpen.deferredRefresh', error),
   }), [isIdle, readIn]);
-  const refreshFromServer = useCallback(async (notice: string): Promise<void> => { await refreshGate.request(notice); }, [refreshGate]);
+  const refreshFromServer = useCallback(async (notice: string): Promise<RefreshOutcome> =>
+    (await refreshGate.request(notice) ? lastReadIn.current : REFRESH_REFUSED), [refreshGate]);
 
   return { applyOutcome, boardReconciled, flushRevision, markReconciled, noteAccepted, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showHeader, showIfIdle, showReplica };
 }

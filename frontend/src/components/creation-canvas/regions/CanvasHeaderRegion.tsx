@@ -7,6 +7,7 @@ import { CanvasDesktopCommandBar } from '../chrome/CanvasDesktopCommandBar';
 import { CanvasInviteSheet } from '../chrome/CanvasInviteSheet';
 import { CanvasBoardMenu } from '../chrome/CanvasBoardMenu';
 import { useCanvasLiveSlice, useCanvasNoticeText, useCanvasRefsSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useShownBoardName } from '../useShownBoardName';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
@@ -25,7 +26,8 @@ export function CanvasHeaderRegion() {
   const { sessionId, persistence } = useCanvasSessionFacts();
   const { notice } = useCanvasNoticeText();
   const { surface, setSurface, barCollapsed } = useCanvasSurfaceSlice();
-  const { title, phoneViewport } = useCanvasViewSlice();
+  const { phoneViewport } = useCanvasViewSlice();
+  const title = useShownBoardName();
   const { topChromeSpaceRef } = useCanvasRefsSlice();
   const { presentMode } = useCanvasLiveSlice();
   const { lensDef, sessionApp, showApp } = useCanvasLensScope();

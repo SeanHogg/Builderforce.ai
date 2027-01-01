@@ -40,7 +40,7 @@ it('with neither a project nor a saved board there are no dates to offer', () =>
 });
 
 it('people stand at the desks the active room design binds to them', () => {
-  const room = { design: { ...defaultCanvasRoomDesign(), schemaVersion: 3, furniture: [{ id: 'desk-1', kind: 'desk' as const, position: [0, 0, 0] as [number, number, number], yaw: 0, scale: [1, 1, 1] as [number, number, number], binding: { kind: 'person' as const, id: 'ann' } }] } };
+  const room = { readModel: async () => new ArrayBuffer(0), modelProblem: () => null, design: { ...defaultCanvasRoomDesign(), schemaVersion: 3, furniture: [{ id: 'desk-1', kind: 'desk' as const, position: [0, 0, 0] as [number, number, number], yaw: 0, scale: [1, 1, 1] as [number, number, number], binding: { kind: 'person' as const, id: 'ann' } }] } };
   render(<CanvasWorldSurface projectId={7} room={room} occupants={[{ userId: 'ann', displayName: 'Ann' }]} />);
   expect(props().people).toEqual([{ id: 'person:ann', title: 'Ann', at: 'piece:desk-1' }]);
 });

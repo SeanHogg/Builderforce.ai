@@ -115,6 +115,115 @@ function storeChanged() {
   for (const listener of h.listeners) listener();
 }
 
+/** `serverReady`: the server HOLDS this board. Everything asked of the server by session id waits on it (`serverSessionOf`). */
+describe('useBoardOpen: serverReady', () => {
+  beforeEach(() => {
+    h.slices.facts.persistence = 'server';
+    h.destination = { kind: 'bound' };
+  });
+
+  it('regression: a board this device does not hold is not the server\'s until the server has given it', async () => {
+    h.readBoard.mockResolvedValueOnce(undefined).mockResolvedValue(h.replica);
+    let answer = (_outcome: unknown): void => undefined;
+    h.reconcileBoard.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    const { result } = await open();
+    expect(result.current.serverReady).toBe(false);
+    await act(async () => { answer({ kind: 'seeded', replica: h.replica, rejected: [] }); });
+    await waitFor(() => expect(result.current.serverReady).toBe(true));
+  });
+
+  it('regression: a board the server never gave stays not the server\'s', async () => {
+    h.readBoard.mockResolvedValue(undefined);
+    h.reconcileBoard.mockResolvedValue({ kind: 'offline' });
+    const { result } = await open();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(result.current.serverReady).toBe(false);
+  });
+
+  it('regression: a board created here becomes the server\'s when its create is accepted, not before', async () => {
+    h.reconcileBoard.mockResolvedValue({ kind: 'offline' });
+    const { result } = await open();
+    await waitFor(() => expect(h.listeners.length).toBeGreaterThan(0));
+    expect(result.current.serverReady).toBe(false);
+    h.accepted.mockResolvedValue(true);
+    storeChanged();
+    await waitFor(() => expect(result.current.serverReady).toBe(true));
+  });
+
+  it('an accepted board opened offline is the server\'s already', async () => {
+    h.accepted.mockResolvedValue(true);
+    h.reconcileBoard.mockResolvedValue({ kind: 'offline' });
+    const { result } = await open();
+    await waitFor(() => expect(result.current.serverReady).toBe(true));
+  });
+
+  it('regression: another board starts as not the server\'s, whatever the last one was', async () => {
+    h.accepted.mockResolvedValue(true);
+    h.reconcileBoard.mockResolvedValue({ kind: 'current' });
+    const { result, rerender } = await open();
+    await waitFor(() => expect(result.current.serverReady).toBe(true));
+    h.accepted.mockResolvedValue(false);
+    h.reconcileBoard.mockResolvedValue({ kind: 'offline' });
+    h.slices.facts.sessionId = 'b2';
+    rerender();
+    expect(result.current.serverHold).toBe('opening');
+    await waitFor(() => expect(result.current.serverHold).toBe('saving'));
+  });
+
+  it.each([
+    ['not this person\'s to read', 'not_readable', 'unreadable'],
+    ['out of reach', 'Failed to fetch', 'unreachable'],
+  ])('regression: a board this device does not hold that is %s says so, and is not called "being saved"', async (_why, error, hold) => {
+    h.readBoard.mockResolvedValue(undefined);
+    h.reconcileBoard.mockResolvedValue({ kind: 'offline', error });
+    const { result, unmount } = await open();
+    await waitFor(() => expect(result.current.serverHold).toBe(hold));
+    unmount();
+  });
+
+  it('regression: a board on this device that the server no longer gives is unreadable, though its create was accepted', async () => {
+    h.accepted.mockResolvedValue(true);
+    h.reconcileBoard.mockResolvedValue({ kind: 'offline', error: 'not_readable' });
+    const { result } = await open();
+    await waitFor(() => expect(result.current.serverHold).toBe('unreadable'));
+    await waitFor(() => expect(h.listeners.length).toBeGreaterThan(0));
+    storeChanged();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
+    expect(result.current.serverHold).toBe('unreadable');
+  });
+
+  it('regression: a first open that did not get through opens by itself when the connection returns, with no reload', async () => {
+    h.readBoard.mockResolvedValue(undefined);
+    h.reconcileBoard.mockResolvedValue({ kind: 'offline', error: 'Failed to fetch' });
+    const { result } = await open();
+    await waitFor(() => expect(result.current.serverHold).toBe('unreachable'));
+    // The browser says it is back before the network works: still waiting.
+    await act(async () => { window.dispatchEvent(new Event('online')); await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(result.current.boardLoaded).toBe(false);
+
+    h.reconcileBoard.mockResolvedValue({ kind: 'current' });
+    h.reconcileBoard.mockImplementationOnce(async () => { h.readBoard.mockResolvedValue(h.replica); return { kind: 'seeded', replica: h.replica, rejected: [] }; });
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(result.current.boardLoaded).toBe(true));
+    await waitFor(() => expect(result.current.serverHold).toBe('held'));
+    const asked = h.reconcileBoard.mock.calls.length;
+    await act(async () => { window.dispatchEvent(new Event('online')); await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(h.reconcileBoard).toHaveBeenCalledTimes(asked);
+  });
+
+  it('regression: a page that closes stops asking for the board it could not open', async () => {
+    h.readBoard.mockResolvedValue(undefined);
+    h.reconcileBoard.mockResolvedValue({ kind: 'offline', error: 'Failed to fetch' });
+    const { result, unmount } = await open();
+    await waitFor(() => expect(result.current.serverHold).toBe('unreachable'));
+    unmount();
+    const asked = h.reconcileBoard.mock.calls.length;
+    window.dispatchEvent(new Event('online'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(h.reconcileBoard).toHaveBeenCalledTimes(asked);
+  });
+});
+
 describe('useBoardOpen: boardReconciled', () => {
   it('regression: the replica path is reconciled once the open\'s reconcile is applied', async () => {
     h.reconcileBoard.mockResolvedValue({ kind: 'current' });

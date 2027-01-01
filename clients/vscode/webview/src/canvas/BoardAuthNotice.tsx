@@ -8,6 +8,9 @@ import { post, type InitData } from '../bridge/vscodeBridge';
 import { ParkedWorkspaceNotice } from '../auth/ParkedWorkspaceNotice';
 import type { BoardAuth } from './useBoardAuth';
 
+/** The words where the host sent none. */
+export const OTHER_WORKSPACE = 'BuilderForce is signed in to another workspace than the one selected here. Try again, or select the workspace again.';
+
 export function BoardAuthNotice({ auth, labels, park }: { auth: BoardAuth; labels: Record<string, string>; park?: InitData['workspacePark'] }) {
   if (auth.state === 'ready' || auth.state === 'none') return null;
   // A parked workspace is the reason there is no token: say that, with its remedies, not "check your connection".
@@ -27,7 +30,7 @@ export function BoardAuthNotice({ auth, labels, park }: { auth: BoardAuth; label
     <div className="bf-canvas-degraded" role="status">
       {signedOut
         ? t('app.signInPrompt', 'Sign in to BuilderForce to start.')
-        : t('app.connectFailed', "Couldn't reach BuilderForce. Check your connection and try again.")}{' '}
+        : auth.state === 'otherWorkspace' ? t('app.otherWorkspace', OTHER_WORKSPACE) : t('app.connectFailed', "Couldn't reach BuilderForce. Check your connection and try again.")}{' '}
       <button
         type="button"
         className="bf-canvas-degraded__retry"

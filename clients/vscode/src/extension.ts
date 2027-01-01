@@ -64,6 +64,7 @@ import { handlePlanLimit } from "./projects/planLimit";
 import { collectPublishAssets, publishSite, PublishTooLargeError, resolveBuildFolder } from "./projects/publishSite";
 import { ProjectsTreeProvider } from "./project/projectsTree";
 import { SessionsTreeProvider, chatOfSessionNode, type SessionTreeNode } from "./sessions/sessionsTree";
+import { sessionName } from "./sessions/sessionName";
 import { InboxTreeProvider } from "./tickets/inboxTree";
 import { AttentionPoller, onLocalRunsChange, managerAttention } from "./diagnostics/attention";
 import { confirmChatDelete } from "./chat/chatDeletion";
@@ -104,7 +105,6 @@ import { registerStallDiagnostics } from "./diagnostics/stallDiagnosticsHost";
 // The SAME bundled-React HTML shell every other React surface here boots — only its `<title>` differs. Used by the Visualization panel.
 import { renderWebviewHtml } from "./panels/webviewShared";
 import { VisualizationPanel } from "./panels/visualizationPanel";
-import { saveRoomDraft } from "./agentWorld/worldRoomHost";
 import { installAgentWorld } from "./agentWorld/agentWorldSources";
 import { watchAgentWorldInbox } from "./agentWorld/agentWorldConnectHost";
 import { registerKnowledgeCommands } from "./knowledge/knowledgeCommands";
@@ -353,7 +353,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
       try {
         const sessions = await bfApi.listCreationSessions(context.secrets);
         const picked = await vscode.window.showQuickPick(sessions.map((session) => ({
-          label: session.title,
+          label: sessionName(session.title),
           description: new Date(session.lastActivityAt).toLocaleString(),
           session,
         })), { title: vscode.l10n.t("Open Creation Session"), placeHolder: vscode.l10n.t("Choose a shared canvas") });
@@ -1421,7 +1421,7 @@ let activeRunHost: BrainRunHost | undefined;
 export async function deactivate(): Promise<void> {
   // No run outlives the editor: every background shell job (a dev server, a watcher) dies here.
   // …and no `/launch` loopback server: every local launcher is closed, and awaited.
-  await Promise.all([auditExecution?.flushClose(), killAllJobs(), closeComposerLaunchers(), saveRoomDraft()]);
+  await Promise.all([auditExecution?.flushClose(), killAllJobs(), closeComposerLaunchers()]);
   // A child that settled during close has its persist queued: land it, or the parent's
   // journal record still says `running` and the resume offers a dead child (chat #61651).
   await activeRunHost?.flush?.();

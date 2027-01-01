@@ -24,6 +24,8 @@ vi.mock('../canvasActionsContext', () => ({ useCanvasActionGroup: () => ({ openP
 vi.mock('@/lib/canvasMediaStore', () => ({ uploadCanvasFile: vi.fn(), readCanvasMediaBytes: vi.fn() }));
 vi.mock('@/lib/download', () => ({ downloadJson: vi.fn(), downloadBlob: vi.fn() }));
 vi.mock('@/lib/sessionAgents/roomBindingLists', () => ({ loadRoomBindingLists: vi.fn() }));
+const viewer = vi.hoisted(() => ({ hasTenant: true }));
+vi.mock('@/lib/viewerSession', () => ({ useViewerSession: () => viewer }));
 
 const secret = (classification: string) => ({ classifications: [{ column: 'value', classification }] });
 const MODEL_URL = 'https://files.example/part.stl';
@@ -118,6 +120,19 @@ describe('an uploaded model', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(key('uploadFailed'));
     expect(patch).not.toHaveBeenCalled();
   });
+
+  it('regression: of a guest, who has no workspace to keep it in, is not sent, and the guest is told why', async () => {
+    viewer.hasTenant = false;
+    try {
+      const { patch } = openBoard({ persistence: 'local' });
+      await importModel();
+      expect((await screen.findByRole('alert')).textContent).toMatch(key('uploadNeedsAccount'));
+      expect(uploadCanvasFile).not.toHaveBeenCalled();
+      expect(patch).not.toHaveBeenCalled();
+    } finally {
+      viewer.hasTenant = true;
+    }
+  });
 });
 
 describe('whom a piece can belong to', () => {
@@ -128,6 +143,20 @@ describe('whom a piece can belong to', () => {
     expect(vi.mocked(loadRoomBindingLists).mock.calls[0]![0]).toMatchObject({ sessionId, manifestAgents: [{ id: 'content', role: 'Writer' }] });
     fireEvent.change(screen.getByLabelText(key('belongsTo'), { selector: 'select' }), { target: { value: 'person:u1' } });
     expect(patch.mock.lastCall![1].roomDesign!.furniture.at(-1)).toMatchObject({ kind: 'desk', binding: { kind: 'person', id: 'u1' } });
+  });
+
+  it('regression: a guest, who has no workspace, is asked for nothing and told of no failure', async () => {
+    viewer.hasTenant = false;
+    try {
+      openBoard({ persistence: 'local' });
+      fireEvent.click(screen.getByTestId('room-add-desk'));
+      expect(screen.getByLabelText(key('belongsTo'), { selector: 'select' })).toBeTruthy();
+      await waitFor(() => expect(screen.queryByText(key('bindingsLoading'))).toBeNull());
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(loadRoomBindingLists).not.toHaveBeenCalled();
+    } finally {
+      viewer.hasTenant = true;
+    }
   });
 });
 

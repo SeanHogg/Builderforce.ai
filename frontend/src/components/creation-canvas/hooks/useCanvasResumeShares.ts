@@ -5,8 +5,11 @@ import { creationSessionsApi } from '@/lib/builderforceApi';
 import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-/** The board, the session, the scope and the translator are read from context; only the turn door (`startCanvasTurnRef`, a sibling hook's result) is carried. */
-export function useCanvasResumeShares({ startCanvasTurnRef }: { startCanvasTurnRef: RefObject<(text?: string) => void> }) {
+/**
+ * The board, the session, the scope and the translator are read from context; only the turn door (`startCanvasTurnRef`, a sibling hook's
+ * result) is carried, and why the server cannot be asked about the session, when it cannot (`useAwaitingServerText`).
+ */
+export function useCanvasResumeShares({ startCanvasTurnRef, awaitingText = null }: { startCanvasTurnRef: RefObject<(text?: string) => void>; awaitingText?: string | null }) {
   const { setScopeMode } = useCanvasViewSlice();
   const { t } = useCanvasI18nSlice();
   const { setNodes } = useCanvasGraph();
@@ -33,14 +36,15 @@ export function useCanvasResumeShares({ startCanvasTurnRef }: { startCanvasTurnR
   }, [setNodes, setSelectedId, setSelectedIds]);
   const createResumeShare = useCallback(async (nodeId: string, kind: 'view' | 'embed') => {
     if (persistence !== 'server') throw new Error(t('resumeShareSaveFirst'));
+    if (awaitingText) throw new Error(awaitingText);
     const share = await creationSessionsApi.resumeShares.create(sessionId, nodeId);
     const path = kind === 'embed' ? share.embedPath : share.viewPath;
     await navigator.clipboard.writeText(`${window.location.origin}${path}`);
     setNotice(t(kind === 'embed' ? 'resumeEmbedCopied' : 'resumeLinkCopied'));
-  }, [persistence, sessionId, setNotice, t]);
-  const listResumeShares = useCallback((nodeId: string) => persistence === 'server'
+  }, [awaitingText, persistence, sessionId, setNotice, t]);
+  const listResumeShares = useCallback((nodeId: string) => persistence === 'server' && !awaitingText
     ? creationSessionsApi.resumeShares.list(sessionId, nodeId).then((result) => result.shares)
-    : Promise.resolve([]), [persistence, sessionId]);
+    : Promise.resolve([]), [awaitingText, persistence, sessionId]);
   const revokeResumeShare = useCallback(async (nodeId: string, shareId: string) => {
     await creationSessionsApi.resumeShares.revoke(sessionId, nodeId, shareId);
     setNotice(t('resumeShareRevoked'));

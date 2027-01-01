@@ -4,10 +4,12 @@ import {
   adoptWorkforceControlStyles, createWorldStore, mountWorkforceControls,
   type AskDecision, type WorldStore, type WorldLabels,
 } from '@builderforce/agent-world';
+import { takesNoAssignments } from '@/lib/canvas/awaitingServer';
 import type { LaunchedWorkforce } from '@/lib/workforce/tabWorkforces';
 import { subscribeWorkforces, workforceFor } from '@/lib/workforce/tabWorkforces';
 import { roomLaunchRun, roomWorkforceFor } from '@/lib/workforce/roomWorkforce';
 import { subscribeActiveRuns } from '@/lib/runTarget/activeRun';
+import { useCanvasBoardBridge } from '@/components/creation-canvas/canvasBoardBridge';
 import { WorkforceLaunch } from './WorkforceLaunch';
 import { WorkforceEvents } from './WorkforceEvents';
 
@@ -36,6 +38,8 @@ export function useWorldWorkforce(projectKey?: string, sessionId?: string, focus
   const launched = useSyncExternalStore(subscribeWorkforces, () => sessionId ? roomWorkforceFor(room) : projectKey ? workforceFor(projectKey) : undefined, getEmpty);
   const run = useSyncExternalStore(subscribeActiveRuns, () => sessionId && !launched ? roomLaunchRun(room) : undefined, getEmpty);
   const t = useTranslations('roomAgents');
+  const board = useCanvasBoardBridge();
+  const nothingToSaveIn = board?.persistence === 'local' || takesNoAssignments(board?.awaitingServer);
   const stream = useMemo(() => workforceStream(launched), [launched]);
   const snapshot = useSyncExternalStore(stream.subscribe, stream.get, getEmpty);
   const store = snapshot?.store;
@@ -45,7 +49,7 @@ export function useWorldWorkforce(projectKey?: string, sessionId?: string, focus
     }
   }, [store, launched, canRun]);
   const controls = !canRun ? undefined : store && launched ? <>
-    <WorkforceControls launched={launched} store={store} agentId={focusedAgent} oneOffTasks={!sessionId} />
+    <WorkforceControls launched={launched} store={store} agentId={focusedAgent} oneOffTasks={!sessionId || nothingToSaveIn} />
     <WorkforceEvents launched={launched} agentId={focusedAgent} />
   </> : run ? <WorkforceLaunch projectId={run.projectId} /> : focusedAgent ? <p>{t('workforceNoRun')}</p> : undefined;
   return { world: snapshot?.world, onAnswer, controls };
@@ -55,7 +59,10 @@ interface WorkforceControlsProps {
   launched: LaunchedWorkforce;
   store: WorldStore;
   agentId?: string;
-  /** Offer a box to give an agent one task. Not in a session, where what an agent does is saved (`SessionAgentPanel`). */
+  /**
+   * Offer a box to give an agent one task. Not in a saved session, where what an agent does is saved (`SessionAgentPanel`).
+   * A draft session, and one the workspace does not take, has nowhere to save it, so there one task at a time is the only way to give an agent work.
+   */
   oneOffTasks: boolean;
 }
 
@@ -72,7 +79,7 @@ function WorkforceControls({ launched, store, agentId, oneOffTasks }: WorkforceC
       store, locale, labels: t.raw('agentWorld') as WorldLabels,
       grantReview: grants,
       actions: {
-        // In a session what each agent does is saved there, so no unsaved task is offered beside it.
+        // In a saved session what each agent does is saved there, so no unsaved task is offered beside it.
         ...(oneOffTasks ? { assign: (id: string, task: string) => workforce.assign(id, task, 'person') } : {}),
         kickoff: () => void workforce.kickoff(),
       },

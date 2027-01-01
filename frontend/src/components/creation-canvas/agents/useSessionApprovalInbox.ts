@@ -8,7 +8,7 @@ import { approvalsApi } from '@/lib/builderforceApi';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { toolLabelKey } from '@/lib/sessionAgents/agentDuty';
 import { sessionAgentsApi, type SessionApproval } from '@/lib/sessionAgentsApi';
-import { useCanvasBoardBridge } from '../canvasBoardBridge';
+import { serverSessionOf, useCanvasBoardBridge } from '../canvasBoardBridge';
 import { creationObjectName } from '../creationObjectRegistry';
 import { worldFigureId } from './useSessionAgentWorld';
 
@@ -39,7 +39,7 @@ export function useSessionApprovalInbox(desk: WorldAskDesk): WorldAskDesk {
   const t = useTranslations('sessionAgents');
   const errorText = useErrorText();
   // Somebody who may not edit the board is not asked about changes to it.
-  const sessionId = board?.persistence === 'server' && board.edits ? board.sessionId : null;
+  const sessionId = board?.edits ? serverSessionOf(board) : null;
   const { value: waiting } = useSharedPoll(approvalsPoll, sessionId ?? '', sessionId !== null);
   const objects = board?.objects;
   const worldState = useMemo(() => {

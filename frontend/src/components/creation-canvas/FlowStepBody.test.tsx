@@ -27,6 +27,17 @@ describe('FlowStepBody live run status', () => {
   });
 });
 
+describe('the canvas a step nests', () => {
+  it.each([
+    [{ canvasSessionId: 's2', canvasTitle: 'Untitled session' }, 'creationCanvas.untitledSession'],
+    [{ canvasSessionId: 's1', canvasTitle: 'Budget' }, 'Budget'],
+    [{ canvasSessionId: 's0' }, 's0'],
+  ])('regression: %j is named on the card as the lists of sessions name it', (stepConfig, name) => {
+    render(<FlowStepBody data={node({ stepKind: 'subflow', stepConfig })} />);
+    expect(screen.getByText(name)).toBeInTheDocument();
+  });
+});
+
 describe('the outlets of a step that decides', () => {
   const outletNames = () => [...screen.getByTestId('flow-step-outlets').querySelectorAll('b')].map((name) => name.textContent);
 

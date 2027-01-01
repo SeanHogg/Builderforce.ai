@@ -20,6 +20,7 @@ import { useCanvasBranchingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasP
 import { useCanvasRoom, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import type { CreationFlowNode } from '../CreationNode';
 import type { CreationNodeData } from '../types';
@@ -113,6 +114,8 @@ export function CanvasInspectorBoard({ children }: { children: ReactNode }) {
   const { startCanvasTurn } = useCanvasActionGroup('turns');
   const { exportArtifact } = useCanvasActionGroup('files');
   const resume = useCanvasActionGroup('resume');
+  // The host's chat comes up with what it is asked.
+  const hosted = useHostWorldPorts() !== null;
   const value = useMemo<CanvasInspectorValue>(() => ({
     ...intake, ...publishing,
     nodes, edges, focus, timeline, brainTrace, sessionId, persistence, role, editable: canEdit && !lockBlocked, members, creatingBuild,
@@ -122,10 +125,10 @@ export function CanvasInspectorBoard({ children }: { children: ReactNode }) {
       const result = await intake.convertObjectToDiagram(nodeId, format, diagramId);
       return result.ok ? t(diagramId && diagramId !== '__new__' ? 'diagramAddedStatus' : 'diagramCreatedStatus') : result.error || t('drawioAppendFailed');
     },
-    askBrain: (request: string) => { openBrainDock(); startCanvasTurn(request); },
+    askBrain: (request: string) => { if (!hosted) openBrainDock(); startCanvasTurn(request); },
     resumeTailor: resume.tailorResumeFromNode, resumeDetach: resume.detachResumeFromNode, resumeShare: resume.createResumeShare,
     resumeSharesList: resume.listResumeShares, resumeShareRevoke: resume.revokeResumeShare,
-  }), [brainTrace, canEdit, creatingBuild, edges, exportArtifact, focus, intake, lockBlocked, members, nodes, openBrainDock, openBuiltinAgentSurface, persistence, publishSite, publishing, removeConnection, resume, role, sessionId, startCanvasTurn, t, timeline, updateNodeData, updateWebsiteViewport]);
+  }), [brainTrace, canEdit, creatingBuild, edges, exportArtifact, focus, hosted, intake, lockBlocked, members, nodes, openBrainDock, openBuiltinAgentSurface, persistence, publishSite, publishing, removeConnection, resume, role, sessionId, startCanvasTurn, t, timeline, updateNodeData, updateWebsiteViewport]);
   return <CanvasInspectorContext.Provider value={value}>{children}</CanvasInspectorContext.Provider>;
 }
 

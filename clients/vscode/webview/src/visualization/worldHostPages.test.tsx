@@ -31,7 +31,7 @@ beforeEach(() => { bridge.post.mockClear(); bridge.token = 'jwt'; });
 afterEach(cleanup);
 
 describe('the host\'s own pages', () => {
-  const ports = { loadObjects: vi.fn(), hostPages: { knowledge: ({ place }) => <i data-testid="page">{place.kind}</i> } } satisfies WorldPlacePorts;
+  const ports = { loadObjects: vi.fn(), Board: () => null, hostPages: { knowledge: ({ place }) => <i data-testid="page">{place.kind}</i> } } satisfies WorldPlacePorts;
   const places = (focus = vi.fn()) => {
     const init = initOf(true);
     return { focus, ...renderHook(() => useWorldPlaces(init, focus, ports)) };

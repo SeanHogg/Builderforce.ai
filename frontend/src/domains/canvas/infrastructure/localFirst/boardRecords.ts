@@ -12,6 +12,7 @@
  * this device (the viewport and the last server revision are this device's own).
  */
 
+import { givenBoardName, UNNAMED_SESSION } from '@builderforce/creation-canvas-contract';
 import { canonicalJson, omitKeysDeep, stableEntityId, isLocalId, type LocalRecord } from '@builderforce/local-first';
 import { normalizeChatMode, type ChatMode } from '@/lib/brain';
 import { authorOf, type RecordAuthor } from './boardAuthors';
@@ -44,7 +45,8 @@ export interface BoardViewport { x: number; y: number; zoom: number }
  * with. Neither is sent (`syncedBoardPayload`), and a write that changes only them is not journaled.
  */
 export interface BoardPayload {
-  title: string;
+  /** The name somebody gave it: absent while nobody did (`givenBoardName` reads it, for older boards were stored with a default). */
+  title?: string;
   /** The folder's NAME, the one form both sides hold; null once taken out of its folder. */
   folder?: string | null;
   serverFolder?: string | null;
@@ -57,7 +59,7 @@ export interface BoardPayload {
   role?: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
 }
 
-export type SyncedBoardPayload = Omit<BoardPayload, 'viewport' | 'serverRevision' | 'role' | 'serverFolder' | 'branchParentId'>;
+export type SyncedBoardPayload = Omit<BoardPayload, 'title' | 'viewport' | 'serverRevision' | 'role' | 'serverFolder' | 'branchParentId'> & { title: string; titleWas?: string | null };
 
 /** One persisted node (`persistedGraphFromBoard`) plus the board it is on. */
 export type ObjectPayload = PersistableCanvasObject & { boardId: string };
@@ -106,6 +108,7 @@ export type BoardRecord = LocalRecord<BoardPayload>;
 /** The server's board as the reconcile port hands it over (built from pulled records: `snapshotsFromPulledRecords`). */
 export interface ServerBoardSnapshot {
   id: string;
+  /** Empty for a board nobody named. */
   title: string;
   folder?: string | null;
   branchParentId?: string | null;
@@ -163,10 +166,16 @@ export function mediaIdsIn(payload: unknown): string[] {
   return [...found];
 }
 
-/** What leaves the device: the board without this device's own fields. */
+/** What leaves the device: the board without this device's own fields. A board nobody named gets its `UNNAMED_SESSION` here, and only here. */
 export function syncedBoardPayload(payload: BoardPayload): SyncedBoardPayload {
   const { viewport: _viewport, serverRevision: _serverRevision, role: _role, serverFolder: _serverFolder, branchParentId: _branchParentId, ...synced } = payload;
-  return synced;
+  return { ...synced, title: givenBoardName(payload.title) ?? UNNAMED_SESSION };
+}
+
+/** {@link syncedBoardPayload} of a change: a name goes with the one it takes the place of (`replacesUnseenName`), so no name this device never saw is replaced. */
+export function changedBoardPayload(payload: BoardPayload, before: BoardPayload): SyncedBoardPayload {
+  const synced = syncedBoardPayload(payload);
+  return givenBoardName(payload.title) ? { ...synced, titleWas: givenBoardName(before.title) ?? null } : synced;
 }
 
 export function syncedMediaPayload(payload: MediaPayload): SyncedMediaPayload {
@@ -274,7 +283,7 @@ export function snapshotsFromPulledRecords(records: readonly LocalRecord[]): Ser
     const payload = draft.board.payload;
     snapshots.push({
       id,
-      title: payload.title,
+      title: givenBoardName(payload.title) ?? '',
       ...(typeof payload.folder === 'string' || payload.folder === null ? { folder: payload.folder } : {}),
       ...(typeof payload.branchParentId === 'string' || payload.branchParentId === null ? { branchParentId: payload.branchParentId } : {}),
       ...(payload.mode !== undefined ? { mode: normalizeChatMode(payload.mode) } : {}),

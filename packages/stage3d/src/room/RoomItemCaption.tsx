@@ -47,7 +47,10 @@ export function RoomItemCaption({ position, title, hint, testId, open, accent }:
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          maxWidth: 260,
+          // As wide as its words, up to a few lines of them; narrower on a phone.
+          boxSizing: 'border-box',
+          width: 'max-content',
+          maxWidth: 'min(300px, calc(100vw - 32px))',
           padding: open ? '3px 3px 3px 9px' : '4px 9px',
           borderRadius: 'var(--radius-sm)',
           fontSize: 'var(--font-size-small)',
@@ -55,10 +58,11 @@ export function RoomItemCaption({ position, title, hint, testId, open, accent }:
           background: 'var(--bf-surface)',
           color: 'var(--bf-text)',
           border: accent ? `2px solid ${accent}` : '1px solid var(--border, #333)',
-          whiteSpace: 'nowrap',
+          whiteSpace: 'normal',
+          overflowWrap: 'anywhere',
         }}
       >
-        <span style={{ display: 'block', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <span style={{ display: 'block', minWidth: 0 }}>
           <strong style={{ fontWeight: 600 }}>{title}</strong>
           {hint !== undefined && <span style={{ display: 'block', color: 'var(--bf-text-secondary)', fontSize: 'var(--bf-font-ui-xs)' }}>{hint}</span>}
         </span>

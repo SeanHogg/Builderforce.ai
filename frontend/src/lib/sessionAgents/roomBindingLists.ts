@@ -7,6 +7,7 @@ import { getTeamRoster } from '@/lib/kernel/kernelApi';
 import { meetingsApi } from '@/lib/meetingsApi';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { recordedFailure } from '@/lib/reportError';
+import type { SessionNamer } from '@/lib/useSessionName';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
 import type { RoomBindingLists } from '@builderforce/knowledge-graph-view/room-designer';
 import { figureIdOf, sessionAgentOptions } from './sessionAgentRoster';
@@ -20,9 +21,11 @@ export interface RoomBindingSource {
   sessionId: string | null;
   /** The session app's own agents. */
   manifestAgents: readonly { id: string; role?: string | null }[];
+  /** What a session is called on screen (`useSessionName`). */
+  sessionName: SessionNamer;
 }
 
-export async function loadRoomBindingLists({ sessionId, manifestAgents }: RoomBindingSource): Promise<RoomBindingLists> {
+export async function loadRoomBindingLists({ sessionId, manifestAgents, sessionName }: RoomBindingSource): Promise<RoomBindingLists> {
   // One workspace's people and meetings are never offered in another: a switch does not always reload the page.
   const tenant = getStoredTenant()?.id ?? 'none';
   const read = <T>(what: string, load: () => Promise<T>): Promise<T | null> =>
@@ -39,7 +42,7 @@ export async function loadRoomBindingLists({ sessionId, manifestAgents }: RoomBi
       // By the id its figure has in the World, which is what stands at the piece.
       agent: sessionAgentOptions(team ?? [], manifestAgents, assigned ?? []).map(({ ref, name }) => ({ id: figureIdOf(ref), name })),
       meeting: (meetings?.meetings ?? []).map(({ meeting }) => ({ id: meeting.id, name: meeting.title })),
-      session: (sessions?.sessions ?? []).map(({ id, title }) => ({ id, name: title })),
+      session: (sessions?.sessions ?? []).map(({ id, title }) => ({ id, name: sessionName(title) })),
     },
     incomplete: !team || !assigned || !meetings || !sessions,
   };

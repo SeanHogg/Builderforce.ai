@@ -1,7 +1,8 @@
 /**
- * A NEW BOARD THAT HOLDS ONE ROOM — the create-session body's optional `roomDesign` (the VS Code World's `.builderforce/hq.room.json`,
- * or any `.room.json`) as the room object the board is seeded with, so the room can be listed in the marketplace through the same
- * publish route the canvas uses (`POST /api/creation-listings`, `{ sessionId, objectId }`).
+ * A NEW BOARD THAT HOLDS ONE ROOM — the create-session body's optional `roomDesign` (any `.room.json`) as the room object the board is
+ * seeded with, so the room can be listed in the marketplace through the same publish route the canvas uses
+ * (`POST /api/creation-listings`, `{ sessionId, objectId }`). Released versions of the VS Code extension send the office they kept in
+ * the opened folder this way. Newer ones do not: there, as on the web, the office is an object of the session from the start.
  *
  * The design is read through the contract's ONE defensive reader (`canvasRoomDesignFrom`): whatever arrives, what is stored is a
  * design the canvas, the World and the marketplace's Stage checks all read the same way. Whether a body IS a room is the

@@ -171,6 +171,11 @@ export const BRAIN_HOST_MESSAGES = [
   'llm.abort',
   'model.set',
   'session.meta',
+  /** What became of the panel's local draft, `{ step, savedId? }`: `held` something is on it; `bound` a workspace took it; `saved` that workspace
+   *  has it, as `savedId`; `left` nothing is on it and the panel goes to `savedId`; `new` another draft is asked for. */
+  'session.draft',
+  /** The saved session to open instead of a draft with nothing on it → `{ id }`, or null: the panel stays on its draft. Makes no session. */
+  'session.lastSaved',
   'settings',
   'context.pick',
   /** PRD 51 D3: the person's failover preference — `failover.get` → `FailoverSettings`; `failover.set` `{ autoSelectOnFailover, failoverModels }` → the saved value. */
@@ -236,7 +241,7 @@ export const PAGE_ENGINE_HOST_MESSAGES = [
 ] as const;
 
 /** Project 360 and the project pages. */
-export const PROJECT_HOST_MESSAGES = ['p360.action', 'page.action', 'agentWorld.openRecord', 'agentWorld.board', 'agentWorld.place'] as const;
+export const PROJECT_HOST_MESSAGES = ['p360.action', 'page.action', 'agentWorld.openRecord', 'agentWorld.ask', 'agentWorld.board', 'agentWorld.place'] as const;
 
 /** The World's Evermind page (`panels/evermindPlace.ts`) — the host owns these because only it has a filesystem. */
 export const EVERMIND_HOST_MESSAGES = [

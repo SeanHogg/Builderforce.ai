@@ -7,7 +7,7 @@ import { figureIdOf } from '@/lib/sessionAgents/sessionAgentRoster';
 import { useSessionAgents } from '@/lib/sessionAgents/sessionAssignments';
 import { useOpenRunDetails } from '@/lib/sessionAgents/sessionRuns';
 import type { SessionAgent, SessionAgentRunDetail } from '@/lib/sessionAgentsApi';
-import { useCanvasBoardBridge } from '../canvasBoardBridge';
+import { serverSessionOf, useCanvasBoardBridge } from '../canvasBoardBridge';
 
 /** The figure an agent already has in the World (the roster may know a manifest agent by either spelling), else the one it gets. */
 export function worldFigureId(world: Pick<WorldState, 'agents'>, agentRef: string): string {
@@ -43,8 +43,7 @@ export function foldSessionAgents(world: WorldState, assigned: readonly SessionA
 
 /** Add the board session's agents to the World's roster. Unchanged for a draft session, or outside a board. */
 export function useSessionAgentWorld(world: WorldState): WorldState {
-  const board = useCanvasBoardBridge();
-  const sessionId = board?.persistence === 'server' ? board.sessionId : null;
+  const sessionId = serverSessionOf(useCanvasBoardBridge());
   const { agents } = useSessionAgents(sessionId);
   const runs = useOpenRunDetails(sessionId);
   return useMemo(() => foldSessionAgents(world, agents ?? [], runs), [world, agents, runs]);

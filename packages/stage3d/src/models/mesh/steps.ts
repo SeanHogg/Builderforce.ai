@@ -3,7 +3,7 @@
  * alive runs it to the end (`finish`); a page runs it in slices and may stop it between two (`finishInSlices`).
  */
 
-import { createTimeBudget } from '@builderforce/code/schedule';
+import { createTimeBudget, yieldUnthrottled, type TimeBudget } from '@builderforce/code/schedule';
 
 export type Steps<T> = Generator<void, T, void>;
 
@@ -13,6 +13,9 @@ export const STEP_ITEMS = 4_096;
 export const STEP_CHARACTERS = 65_536;
 /** How long the page may be held at a time: less than a frame. */
 export const SLICE_MS = 10;
+
+/** The budget of work on a page: a slice, then a turn for the page. A tab in the background gets on with it as fast. */
+export const sliceBudget = (): TimeBudget => createTimeBudget({ budgetMs: SLICE_MS, yieldNow: yieldUnthrottled });
 
 /** Do it all now. */
 export function finish<T>(steps: Steps<T>): T {
@@ -26,7 +29,7 @@ export function finish<T>(steps: Steps<T>): T {
 export async function finishInSlices<T>(steps: Steps<T>, signal?: AbortSignal): Promise<T> {
   try {
     signal?.throwIfAborted();
-    const budget = createTimeBudget({ budgetMs: SLICE_MS });
+    const budget = sliceBudget();
     for (let step = steps.next(); ; step = steps.next()) {
       if (step.done) return step.value;
       if (!budget.due()) continue;

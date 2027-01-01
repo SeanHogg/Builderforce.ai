@@ -6,8 +6,7 @@
 
 import type { Object3D } from 'three';
 import type { GLTFExporterPlugin, GLTFWriter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import { createTimeBudget } from '@builderforce/code/schedule';
-import { SLICE_MS } from '../mesh/steps';
+import { sliceBudget } from '../mesh/steps';
 
 /** The part of the writer its types leave out. */
 interface WriterInside {
@@ -17,7 +16,7 @@ interface WriterInside {
 export const slicedWriter = (signal?: AbortSignal) => (writer: GLTFWriter): GLTFExporterPlugin => {
   const inside = writer as unknown as WriterInside;
   const write = inside.processNodeAsync.bind(writer);
-  const budget = createTimeBudget({ budgetMs: SLICE_MS });
+  const budget = sliceBudget();
   inside.processNodeAsync = async (object) => {
     if (budget.due()) await budget.pause();
     signal?.throwIfAborted();

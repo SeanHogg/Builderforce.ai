@@ -263,13 +263,17 @@ test.describe('Web workspace preview smoke', () => {
       await expect(world.getByText(name, { exact: true }).filter({ visible: true }).first()).toBeVisible();
     }
     await world.getByRole('button', { name: 'Launch the agents' }).click();
-    // The team is briefed first, and the grants are reviewed from the brief (0fddc220c). Nothing runs before they are accepted.
+    // The grants are reviewed first, with no team brief before them (2dc4a20c0 removed it: work is given to each agent).
+    // Nothing can be given to an agent before they are accepted.
     const review = world.getByRole('region', { name: 'Review what this workforce asks for' });
-    await world.getByRole('textbox', { name: 'What should the team accomplish?', exact: true }).fill('Draft a post about the best opportunity in the sample sources.', { timeout: 60_000 });
-    await expect(review).toBeHidden();
-    await world.getByRole('button', { name: 'Review permissions and budget', exact: true }).click();
-    await expect(review).toBeVisible();
-    await expect(review.getByRole('button', { name: 'Accept and activate', exact: true })).toBeVisible();
+    await expect(review).toBeVisible({ timeout: 60_000 });
+    const accept = review.getByRole('button', { name: 'Accept and activate', exact: true });
+    const assign = world.getByRole('textbox', { name: 'Assign', exact: true });
+    await expect(accept).toBeVisible();
+    await expect(assign).toBeHidden();
+    await accept.click();
+    await world.getByRole('button', { name: /^executive,/ }).click();
+    await expect(assign).toBeVisible();
   });
 
   test('a website renders inside the frame and keeps its run across workspace views', async ({ page }) => {

@@ -4,14 +4,13 @@
  * (`BoardWorldRoomProvider`): the design, the one picked piece, where a person is in the building, and what stands around it.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
 import { holdsPrivateData } from '@builderforce/creation-canvas-contract';
-import { useRoomView, type AgentWorldRow, type WorldRoom } from '@builderforce/knowledge-graph-view';
-import type { RoomSurroundings } from '@builderforce/knowledge-graph-view/room-designer';
+import { refusalText, useRoomView, type AgentWorldRow, type HostRoom, type RoomSurroundings } from '@builderforce/knowledge-graph-view';
 import { readCanvasMediaBytes } from '@/lib/canvasMediaStore';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { RoomDesignProvider, useRoomDesign, type RoomDesignState } from './useRoomDesign';
 import { RoomPieceSelectionProvider, type RoomPieceSelection } from './roomPieceSelection';
+import { useWebRoomLabels } from './useWebRoomLabels';
 
 type BoardNode = { id: string; data: object };
 
@@ -23,27 +22,28 @@ export function privatePlaceIds(nodes: readonly BoardNode[]): ReadonlySet<string
 export interface BoardWorldRoom {
   state: RoomDesignState;
   /** The World's half: the stage draws it and moves its pieces. */
-  room: WorldRoom;
+  room: HostRoom;
   /** The tab's half: the same picked piece and the same place in the building. */
   selection: RoomPieceSelection;
 }
 
 export function useBoardWorldRoom(): BoardWorldRoom {
   const state = useRoomDesign();
-  const t = useTranslations('creationCanvas.surface.room.design');
+  const labels = useWebRoomLabels();
   // The ONE picked piece (the mockup's `ui.piece`): the stage's Design mode and the Room design tab work on the same piece.
   const [picked, select] = useState<string | null>(null);
   const { design, editable, change } = state;
   const view = useRoomView(design);
-  const room = useMemo<WorldRoom>(() => ({
+  const room = useMemo<HostRoom>(() => ({
     design,
     ...(editable && { onChange: change }),
-    pieceName: (piece) => t(`kind.${piece.kind}` as 'kind.chair'),
+    pieceName: (piece) => labels.kind[piece.kind],
     picked,
     onPick: select,
     readModel: readCanvasMediaBytes,
+    modelProblem: (error) => refusalText(error, labels),
     view,
-  }), [design, editable, change, t, picked, view]);
+  }), [design, editable, change, labels, picked, view]);
   const selection = useMemo<RoomPieceSelection>(() => ({ id: picked, select, view }), [picked, view]);
   return useMemo(() => ({ state, room, selection }), [state, room, selection]);
 }

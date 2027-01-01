@@ -2,6 +2,7 @@
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
 import { creationSessionsApi } from '@/lib/builderforceApi';
+import { isSessionHeld } from '@/lib/activeCanvasSyncStatus';
 import { isCanvasRunAborted } from '@/lib/canvasAiErrors';
 import { recoverIfChunkLoadError } from '@/lib/chunkErrorRecovery';
 import { canvasChangesCanAutoApply, type ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
@@ -144,6 +145,7 @@ export function settleCanvasTurnFailure(ctx: CanvasTurnSettleContext, error: unk
     : Promise.resolve();
   // `ChunkLoadError: Loading chunk 53615 failed` — the turn lazily loaded a chunk the last deploy removed. Only once the
   // failure's outcome write has settled (a reload must not cut it off): the ONE guarded reload, which an unsaved board
-  // holds back (`holdChunkReloadWhile`) — then, or once the reload is spent, the "new version" notice instead.
-  void outcomeWritten.finally(() => recoverIfChunkLoadError(error));
+  // holds back (`holdChunkReloadWhile`) — then, or once the reload is spent, the "new version" notice instead. A write that
+  // waits for the server to hold the session is not waited for: that may never come.
+  void (isSessionHeld(sessionId) ? outcomeWritten : Promise.resolve()).finally(() => recoverIfChunkLoadError(error));
 }

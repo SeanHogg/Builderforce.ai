@@ -24,6 +24,10 @@ export type TwinNodeExtras = { level: string } | { piece: TwinPiece; order: numb
 export const twinExtrasOf = (thing: GltfObject | undefined): GltfObject | null =>
   (isObject(thing?.extras) && isObject(thing.extras[TWIN_EXTRAS]) ? thing.extras[TWIN_EXTRAS] : null);
 
+/** The ids of the embedded models a scene of ours lists. */
+export const modelIdsIn = (raw: GltfObject): ReadonlySet<unknown> =>
+  new Set((Array.isArray(raw.models) ? raw.models as unknown[] : []).filter(isObject).map(({ id }) => id).filter((id) => typeof id === 'string'));
+
 /** The block that says a document holds an arrangement of ours. `readable`: this version can read it, else a newer one wrote it. */
 export function twinSceneIn(document: GltfObject): { raw: GltfObject; readable: boolean } | null {
   const raw = twinExtrasOf(gltfEntry(gltfList(document, 'scenes'), document.scene ?? 0));

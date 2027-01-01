@@ -207,4 +207,6 @@ export function expandAllFindings({ fireEvent }: Pick<ListOpener, 'fireEvent'>, 
  * hands the stage, to check the host's half of the contract.
  */
 export { ObjectPanel } from './viewSpec/ObjectPanel';
+/** The shell with any part of its props, for a host's test of one of them; a host draws the World through its contract. */
+export { AgentWorldSurface as AgentWorldShell } from './viewSpec/AgentWorldSurface';
 export { WorkspaceSiteContext, type WorkspaceSiteValue } from './stage/world/hq/siteContext';

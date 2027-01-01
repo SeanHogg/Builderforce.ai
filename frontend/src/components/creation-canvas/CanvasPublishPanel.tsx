@@ -39,6 +39,7 @@ import {
   type CreationListing,
   type PublishCandidate,
 } from '@/lib/creationListings';
+import { useSessionName } from '@/lib/useSessionName';
 import styles from './styles/panels.module.css';
 import inspectorStyles from './styles/inspector.module.css';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
@@ -64,6 +65,7 @@ export function CanvasPublishPanel({
 }: CanvasPublishPanelProps) {
   const errorMessage = useErrorMessage();
   const t = useTranslations('creationCanvas.publish');
+  const sessionName = useSessionName();
   const [view, setView] = useState<CandidatesView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,8 +98,8 @@ export function CanvasPublishPanel({
   }, [open, focusObjectId]);
 
   const candidates = useMemo(
-    () => (view ? [...view.objects, view.session] : []),
-    [view],
+    () => (view ? [...view.objects, { ...view.session, title: sessionName(view.session.title) }] : []),
+    [sessionName, view],
   );
   const selected = useMemo(
     () => candidates.find((candidate) => keyOf(candidate) === selectedKey) ?? null,

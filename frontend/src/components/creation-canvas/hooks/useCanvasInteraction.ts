@@ -16,6 +16,7 @@ import { carriedNodesOf } from '../canvasCarriedNodes';
 import { useCanvasDrawingSlice, useCanvasGraph, useCanvasRefsSlice, useCanvasSelection, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasRoom, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasDrawingPointer } from './useCanvasDrawingPointer';
 
@@ -73,19 +74,22 @@ export function useCanvasInteraction() {
   }, [connectionStyle, selectedIds, setConnectionStyleState, setEdges]);
 
   /** Selecting the Brain Object reveals the dock instead of a second transcript. */
-  const openBrainDock = useCallback(() => setBrainDock((current) => {
+  const revealBrainDock = useCallback(() => setBrainDock((current) => {
     if (current.open) return current;
     const next = { ...current, open: true };
     writeBrainDockPreferences(next);
     return next;
   }), [setBrainDock]);
+  // In a World its host draws there is no dock: what the person opens is the host's chat, and nothing opens it by itself.
+  const askHost = useHostWorldPorts()?.askBrain;
+  const openBrainDock = useCallback(() => { if (askHost) askHost(); else revealBrainDock(); }, [askHost, revealBrainDock]);
 
   /**
    * A guest wall is the answer to something they just asked, and the answer — the
    * refusal and the account that clears it — lives on the Brain surface. Reveal it,
    * or a visitor with Brain closed gets a one-line notice and no way forward.
    */
-  useEffect(() => { if (guestLimit) openBrainDock(); }, [guestLimit, openBrainDock]);
+  useEffect(() => { if (guestLimit) revealBrainDock(); }, [guestLimit, revealBrainDock]);
 
   /**
    * Node changes, plus the annotations that have to come along.
@@ -132,5 +136,5 @@ export function useCanvasInteraction() {
     persistSnapshot(snapshot);
   }, [currentSnapshot, hydratedRef, persistSnapshot, persistence, presenceLive, sendPresence, sessionId, viewportRef]);
   const pointer = useCanvasDrawingPointer();
-  return { openBrainDock, setConnectionStyle, removeConnection, ...pointer, onCanvasNodesChange, onConnect, onViewportChange };
+  return { openBrainDock, revealBrainDock, setConnectionStyle, removeConnection, ...pointer, onCanvasNodesChange, onConnect, onViewportChange };
 }

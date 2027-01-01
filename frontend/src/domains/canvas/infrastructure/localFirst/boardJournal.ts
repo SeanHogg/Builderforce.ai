@@ -88,8 +88,9 @@ export async function appendRecordEvent(
     schemaVersion: record.schemaVersion,
     occurredAt: record.updatedAt,
     // The version the server will be at when this event applies: what it is known to hold, plus the
-    // events of this row ahead of this one (each accepted write is one version). Not the local
-    // counter, which also counts writes that were never sent.
+    // events of this row ahead of this one (each accepted write is one version; where one changes
+    // nothing and makes none, its receipt puts the later ones right: `rebaseNewerWrites`). Not the
+    // local counter, which also counts writes that were never sent.
     ...(operation === 'create' ? {} : { baseVersion: (mapping?.serverVersion ?? 0) + queued }),
     dependsOn: [...(options.boardId ? [boardCreateKey(options.boardId)] : []), ...(options.dependsOn ?? [])],
     destination: record.destination,

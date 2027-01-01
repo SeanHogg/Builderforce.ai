@@ -60,7 +60,7 @@ export function CanvasInviteSheet() {
   const { sessionId, persistence, role: sessionRole, notify, requireAccount } = useCanvasSessionFacts();
   const { shareOpen: open, closeShareSheet: onClose } = useCanvasMenusSlice();
   const { inviteDraft: draft } = useCanvasTemplatesSlice();
-  const { sharedRoom, inRoom, currentUserId, allMembers, setAllMembers, pendingInvitations, setPendingInvitations } = useCanvasRoom();
+  const { awaitingServer, sharedRoom, inRoom, currentUserId, allMembers, setAllMembers, pendingInvitations, setPendingInvitations } = useCanvasRoom();
   const { exportSession: onExport } = useCanvasActionGroup('files');
   const unsavedText = useUnsavedBoardText(sessionId);
   const [inviting, setInviting] = useState(false);
@@ -113,7 +113,7 @@ export function CanvasInviteSheet() {
           recipient had to sign in to redeem. Both motions live here now, in this order,
           because the link is the one that works when all you have is a chat window.
           The panel is owner-gated and decides that itself. */}
-      <CanvasInviteLinkPanel sessionId={sessionId} role={sessionRole} />
+      <CanvasInviteLinkPanel sessionId={sessionId} role={sessionRole} serverHolds={!awaitingServer} />
       <div><input value={draft.email} onChange={(event) => draft.setEmail(event.target.value)} placeholder={t('emailPlaceholder')} /><select aria-label={t('invitationRole')} value={draft.role} onChange={(event) => draft.setRole(event.target.value as SessionRole)}><RoleOptions /></select><button disabled={inviting || !draft.email.trim()} aria-busy={inviting} onClick={invite}>{inviting ? t('inviting') : t('invite')}</button></div>
       {sessionRole === 'owner' && <div aria-label={t('sessionMembers')}>{allMembers.map((member) => <div key={member.userId} style={LIST_ROW_STYLE}>
         <span>{member.displayName || t('collaborator')}{member.userId === currentUserId ? ` ${t('youSuffix')}` : ''}</span>

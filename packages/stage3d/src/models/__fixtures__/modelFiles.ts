@@ -28,6 +28,33 @@ export function triangleDocument(extra: GltfObject = {}): GltfObject {
 
 export const triangleGlb = (extra?: GltfObject): ArrayBuffer => writeGlb(triangleDocument(extra), TRIANGLE_BYTES);
 
+const COMPONENT = new Map<unknown, number>([[Float32Array, 5126], [Uint16Array, 5123], [Uint32Array, 5125]]);
+const WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 } as const;
+
+/** A GLB whose accessors are these lists in their order, after the triangle's own; each has a part of the buffer to itself. */
+export function listsGlb(lists: readonly (readonly [values: Float32Array | Uint16Array | Uint32Array, type: keyof typeof WIDTH])[], extra: GltfObject = {}): ArrayBuffer {
+  const all = [[TRIANGLE, 'VEC3'] as const, ...lists];
+  let length = 0;
+  const bufferViews = all.map(([{ byteLength }]) => {
+    const view = { buffer: 0, byteOffset: length, byteLength };
+    length += Math.ceil(byteLength / 4) * 4;
+    return view;
+  });
+  const bin = new Uint8Array(length);
+  all.forEach(([values], index) => bin.set(new Uint8Array(values.buffer, values.byteOffset, values.byteLength), bufferViews[index]!.byteOffset));
+  const accessors = all.map(([values, type], bufferView) => ({ bufferView, componentType: COMPONENT.get(values.constructor), count: values.length / WIDTH[type], type }));
+  return writeGlb(triangleDocument({ bufferViews, accessors, buffers: [{ byteLength: length }], ...extra }), bin);
+}
+
+/** The triangle on a skeleton of two joints: its base follows the first, and its tip the second, 5 m up. `tip`: the joint the tip follows. */
+export const figureGlb = (extra: GltfObject = {}, tip = 1): ArrayBuffer => listsGlb([
+  [new Uint16Array([0, 0, 0, 0, 0, 0, 0, 0, tip, 0, 0, 0]), 'VEC4'], [new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 'VEC4'],
+], {
+  meshes: [{ primitives: [{ attributes: { POSITION: 0, JOINTS_0: 1, WEIGHTS_0: 2 } }] }], skins: [{ joints: [1, 2] }],
+  nodes: [{ name: 'Figure', mesh: 0, skin: 0, translation: [7, 0, 0] }, { name: 'Foot' }, { name: 'Head', translation: [0, 5, 0] }], scenes: [{ nodes: [0, 1, 2] }],
+  ...extra,
+});
+
 type Corner = readonly [number, number, number];
 
 /** A shape 1 × 2 × 4 in the file's own x, y and z. */

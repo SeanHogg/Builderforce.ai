@@ -34,7 +34,6 @@ import { workStatusLabels } from "./workStatusLabels";
 import { prefetchLabels } from "../prefetch/prefetchLabels";
 import { connectionsLabels } from "../auth/connectionsLabels";
 import { knowledgeViewLabels } from "../knowledge/knowledgeLabels";
-import { worldRoomLabels } from "../agentWorld/worldRoomLabels";
 import { composerCommandHost } from "../composerCommands/host";
 import { composerCommandWebviewLabels } from "../composerCommands/labels";
 import { agentsMenuWebviewLabels } from "../agents/agentsMenuLabels";
@@ -44,7 +43,7 @@ import { localAgentServices } from "../agents/localAgentServices";
 import { readAgentFlow } from "../agents/agentFlowSettings";
 import { currentCapabilityInputs } from "../tools/capabilityContext";
 import { networkDenied } from "../tools/capabilityStates";
-import type { WorkspaceCanvasSession } from "./workspaceSession";
+import { sessionInForce, type WorkspaceCanvasSession } from "./workspaceSession";
 
 /** The surfaces a host entry can open a session at (ids from `frontend/src/lib/canvasSurfaces.ts`): `room` is the World. */
 export type WorkspaceEntrySurface = "chat" | "room" | "app";
@@ -68,6 +67,8 @@ export async function buildWorkspaceInit(
     onLate?: () => void;
     /** The build finished; `true` when any step went past its budget (see `createLateRepushLimit`). */
     onBuilt?: (hadLate: boolean) => void;
+    /** The board the surface works in from now on: another than `session` after a sign-out or a workspace switch. */
+    onSession?: (session: WorkspaceCanvasSession) => void;
   },
 ): Promise<Record<string, unknown>> {
   const signedIn = !!(await ctx.secrets.get(SECRET_KEY));
@@ -120,6 +121,10 @@ export async function buildWorkspaceInit(
   const [token, editorContext, projectNames, personalityBlock, modelChoice, localModels, pendingChanges, grounding, composerCommands, localAgents] = opts.initial
     ? [null, editorSnapshot, {}, "", fallbackRoute, [], EMPTY_CHANGE_SET, undefined, emptyCommands, [] as LocalAgentOption[]] as const
     : await enrich();
+  // After the token: the workspace in force is known by then. Another workspace's board is looked up on the network, so it has a
+  // budget of its own: a late one is no session until it lands.
+  const session = opts.session && await budget.step<WorkspaceCanvasSession | undefined>("session",
+    sessionInForce(ctx, opts.session, signedIn).then((next) => { opts.onSession?.(next); return next; }), undefined, (next) => next !== undefined);
   opts.onBuilt?.(budget.hadLate());
   return {
     type: "init",
@@ -187,7 +192,7 @@ export async function buildWorkspaceInit(
     personalityBlock,
     // BOTH label sets: one surface renders the chat AND the board, so both have to
     // be present whichever surface it opens at.
-    labels: { ...worldPlaceLabels(), ...authLabels(), ...brainChatLabels(), ...canvasLabels(), ...subagentLabels(), ...localModelLabels(), ...inferenceModeLabels(), ...translationLabels(), ...chatTicketsLabels(), ...interruptedRunsLabels(), ...chatSurfaceLabels(), ...workStatusLabels(), ...connectionsLabels(), ...prefetchLabels(), ...knowledgeViewLabels(), ...worldRoomLabels(), ...composerCommandWebviewLabels(), ...agentsMenuWebviewLabels() },
+    labels: { ...worldPlaceLabels(), ...authLabels(), ...brainChatLabels(), ...canvasLabels(), ...subagentLabels(), ...localModelLabels(), ...inferenceModeLabels(), ...translationLabels(), ...chatTicketsLabels(), ...interruptedRunsLabels(), ...chatSurfaceLabels(), ...workStatusLabels(), ...connectionsLabels(), ...prefetchLabels(), ...knowledgeViewLabels(), ...composerCommandWebviewLabels(), ...agentsMenuWebviewLabels() },
     // The composer commands' `/help` model, drawn as the `/` menu's Actions tab.
     composerCommands,
     // The local ACP agents (Claude Code, Codex, ...) the composer's agent picker lists; a turn routed to one carries `localAgent`.
@@ -202,7 +207,7 @@ export async function buildWorkspaceInit(
     // The board this surface is working in, and which of its surfaces the entry asked
     // for. Together these are what used to be the difference between two panels.
     webOrigin,
-    ...(opts.session ? { session: { ...opts.session, webOrigin } } : {}),
+    ...(session ? { session: { ...session, webOrigin } } : {}),
     surface: opts.surface,
     // The sidebar chat view draws the conversation only; its board opens beside it.
     ...(opts.boardBeside ? { boardBeside: true } : {}),

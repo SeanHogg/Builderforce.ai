@@ -1,6 +1,5 @@
 /** Keeping the session in sync — saving, realtime, polled members and invitations. */
 import { useEffect, useMemo, useRef } from 'react';
-import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
 import type { BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { isPlanLimitError } from '@/lib/planLimitError';
@@ -14,10 +13,10 @@ import { creationSessionsApi } from '@/lib/builderforceApi';
 import { BRAIN_RUN_HEARTBEAT_MS } from '@/lib/canvas/livePresence';
 import { createPresenceTracker } from '@/lib/canvas/presenceDelta';
 import { frameCanvasCards } from '../frameCanvasCards';
-import { importSaveKey } from '../importActivity';
 import { timelineToLocal } from '../localTimeline';
 import { journalableTimeline } from './journalableTimeline';
-import { useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useBoardAutosave } from './useBoardAutosave';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useBoardCamera } from '../boardCamera';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasRuntimeState } from '../canvasRuntimeState';
@@ -39,9 +38,8 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
   const { request: requestReading } = useReadingRequest();
   const { nodes, edges } = useCanvasGraph();
   const { selectedIds, setSelectedId, setSelectedIds } = useCanvasSelection();
-  const { setNotice, noteSaveState } = useCanvasNoticeWriters();
   const camera = useBoardCamera();
-  const { activeMemberIdsRef, activePresenceInitializedRef, currentGraphRef, cursorRef, hydratedRef, lastSavedGraphRef, liveSocketRef, pendingFocusRef, revisionRef, viewportRef } = useCanvasRefsSlice();
+  const { activeMemberIdsRef, activePresenceInitializedRef, currentGraphRef, cursorRef, hydratedRef, liveSocketRef, pendingFocusRef, revisionRef, viewportRef } = useCanvasRefsSlice();
   const { followingUserId } = useCanvasLiveSlice();
   const { setSurface } = useCanvasSurfaceSlice();
   const { t } = useCanvasI18nSlice();
@@ -72,35 +70,7 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
     else if (initialSurface) setSurface(initialSurface, target?.id ?? null);
   }, [camera, focusRequest, initialFocusId, initialReading, initialSurface, loadingSession, nodes, openApp, pendingFocusRef, requestReading, setSelectedId, setSelectedIds, setSurface]);
 
-  /**
-   * AUTOSAVE. Debounced 300ms behind the edit that triggered it; a dropped file's card, and then its content, is saved at once
-   * (`importSaveKey`), because further edits keep resetting the debounce and a reload meanwhile would interrupt the import.
-   * One path, whoever the person is and whatever the network is doing: the board is committed to the store through the open
-   * `BoardSession` (a per-object diff and its journal events in ONE transaction) and the sync driver sends it when it can. A server that is
-   * down is a held count, never a failed save. Here is only the SCHEDULING and the React state; the rest is `boardSession` / `boardCommit`. */
-  const savedImportsRef = useRef('');
-  useEffect(() => {
-    if (!hydratedRef.current || !canEdit) return;
-    const imports = importSaveKey(nodes);
-    const handle = window.setTimeout(() => {
-      savedImportsRef.current = imports;
-      const signature = boardSignature({ nodes, edges });
-      noteSaveState();
-      const state: BoardState = { board: { nodes, edges }, timeline: timelineToLocal(timeline), viewport: viewportRef.current };
-      void ensureBoardSession(state)
-        .then((session) => session.commit(state))
-        .then((result) => {
-          lastSavedGraphRef.current = signature;
-          if (result.conflicts.length > 0) setNotice(t('noticeConflictsHeld', { count: result.conflicts.length }));
-          noteSaveState();
-        })
-        .catch((error: unknown) => {
-          reportLocalFirstFailure('canvasAutosave', error);
-          setNotice(t('noticeSaveFailed'));
-        });
-    }, imports === savedImportsRef.current ? 300 : 0);
-    return () => window.clearTimeout(handle);
-  }, [ensureBoardSession, canEdit, edges, hydratedRef, lastSavedGraphRef, nodes, noteSaveState, setNotice, t, timeline, viewportRef]);
+  useBoardAutosave({ ensureBoardSession });
 
   /**
    * TRANSCRIPT ROWS ARE KEPT AT ONCE. A turn's reply is the one thing a person cannot redo, and it must

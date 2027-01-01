@@ -39,9 +39,10 @@ export type ProtocolBody =
   | { type: "agent.joined"; agentId: string; role: string; name?: string; parentId?: string; department?: string; source: AgentSource; crew?: true; agentRef?: string | null }
   /**
    * A tool call. `phase: "start"` while it runs, `"end"` when it finished (`ok`). `path` names the file it read or wrote;
-   * `place` names the world place it works at (a build's kiosk, the terminal: mockup M:1325-1329) and wins over `path`.
+   * `place` names the world place it works at (a build's kiosk, the terminal: mockup M:1325-1329) and wins over `path`. `objects`:
+   * the board objects its arguments name, from a source that does not know the board's places (`placeCalls.ts`).
    */
-  | { type: "agent.tool"; agentId: string; tool: string; phase: "start" | "end"; label?: string; ok?: boolean; mutating?: boolean; path?: string; place?: string }
+  | { type: "agent.tool"; agentId: string; tool: string; phase: "start" | "end"; label?: string; ok?: boolean; mutating?: boolean; path?: string; place?: string; objects?: string[] }
   /**
    * What the agent is doing. `state` absent: the state stays (a model call's tokens say nothing about it). `newRun`: a task
    * began (counts a run). `settled`: the run ended (clears the task; a pending ask no longer holds the agent as waiting).
@@ -53,9 +54,10 @@ export type ProtocolBody =
   | { type: "agent.message"; from: string; to: string[]; event: string; summary: string }
   /**
    * The agent is blocked on a person: an approval of a tool call, or a question with optional choices. `place`: where the
-   * paused call would work (an approval waits at the terminal, mockup M:1356); the agent stands there while it waits.
+   * paused call would work (an approval waits at the terminal, mockup M:1356); the agent stands there while it waits. `objects`: as
+   * on `agent.tool`, those the paused call names.
    */
-  | { type: "agent.waiting"; agentId: string; askId: string; kind: AskKind; question: string; options: string[]; tool?: string; place?: string }
+  | { type: "agent.waiting"; agentId: string; askId: string; kind: AskKind; question: string; options: string[]; tool?: string; place?: string; objects?: string[] }
   /** An ask was answered. */
   | { type: "agent.answered"; askId: string }
   /** An approval was resolved. */

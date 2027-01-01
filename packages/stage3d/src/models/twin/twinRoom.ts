@@ -13,7 +13,7 @@ export type TwinScope = { kind: 'world' } | { kind: 'level'; levelId: string | n
 export interface RoomTwinOptions {
   name: string;
   scope?: TwinScope;
-  /** The uploaded models, read (`readTwinModel`), by the address the design references. One that is missing is drawn as a box. */
+  /** The uploaded models, read (`readTwinModelInSlices`), by the address the design references. One that is missing is drawn as a box. */
   models?: ReadonlyMap<string, TwinModel>;
   /** What the host knows of a piece and the design does not: its name, its notes, and how private each field is. */
   describe?: (item: RoomFurniture) => Partial<Pick<TwinPiece, 'name' | 'fields' | 'classified'>>;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { resolveCanvasWidget, type CanvasWidgetRecord } from '@/lib/canvasWidgetApi';
 import type { WidgetHostBridge } from '@/lib/canvasWidgetHost';
-import { useCanvasBoardBridge } from '@/components/creation-canvas/canvasBoardBridge';
+import { serverSessionOf, useCanvasBoardBridge } from '@/components/creation-canvas/canvasBoardBridge';
 import type { CanvasWidgetFrameLabels } from './CanvasWidgetFrame';
 import { widgetBoardBridge } from './widgetBoardBridge';
 
@@ -28,7 +28,7 @@ export type WidgetPlacement =
 export function useWidgetPlacement(objectId: string, widgetId: string | undefined): WidgetPlacement | null {
   const board = useCanvasBoardBridge();
   const t = useTranslations('roomStations.widget');
-  const sessionId = board && board.persistence === 'server' ? board.sessionId : null;
+  const sessionId = serverSessionOf(board);
   const [resolved, setResolved] = useState<{ key: string; widget: CanvasWidgetRecord | null } | null>(null);
   const key = sessionId && widgetId ? `${sessionId}:${widgetId}` : null;
 

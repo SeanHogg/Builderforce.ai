@@ -44,6 +44,11 @@ describe('CanvasSyncStatus', () => {
     expect(status).toHaveAttribute('aria-label', 'creationCanvas.sync.state.refused');
   });
 
+  it('regression: a session deleted in the workspace is said, and that the notes are still here', () => {
+    render(<CanvasSyncStatus state="unbound" heldFor="deleted" pending={0} />);
+    expect(screen.getByRole('status').textContent).toBe('creationCanvas.sync.state.deleted');
+  });
+
   it('keeps an outage calm: a held count is not an alert', () => {
     render(<CanvasSyncStatus state="held" pending={2} />);
     expect(screen.queryByRole('alert')).toBeNull();

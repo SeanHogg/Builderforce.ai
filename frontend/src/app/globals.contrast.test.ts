@@ -29,12 +29,27 @@ const ratio = (a: Rgb, b: Rgb) => {
 const dark = block(':root {');
 const themes = { dark, light: new Map([...dark, ...block("html[data-theme='light'] {")]) };
 
+/** The demo cards' accents and the share of the accent their icon's fill is made of, as the cards declare them. */
+const demoCards = readFileSync(resolve(__dirname, '../components/demo/DemoShowcase.tsx'), 'utf8');
+const demoAccents = [...demoCards.matchAll(/accent: 'var\((--[\w-]+)\)'/g)].map(([, name]) => name!);
+const demoTint = Number(/background: color-mix\(in srgb, var\(--card-accent\) (\d+)%/.exec(demoCards)![1]) / 100;
+
 describe.each(Object.entries(themes))('%s theme text contrast', (_name, tokens) => {
   it('regression: accent and muted text reach 4.5:1 on every ground, plain or softly accented', () => {
     const grounds = ['--bg-deep', '--bg-surface', '--bg-elevated'].map((name) => hex(tokens.get(name)!));
     const fills = [...grounds, ...grounds.map((ground) => over(tokens.get('--surface-coral-soft')!, ground))];
     for (const text of ['--coral-bright', '--text-muted']) {
       for (const fill of fills) expect(ratio(hex(tokens.get(text)!), fill), `${text} on ${fill}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('regression: every demo card accent reaches 4.5:1 on its card and on its own tint', () => {
+    const card = hex(tokens.get('--bg-elevated')!);
+    expect(demoAccents).toHaveLength(5);
+    for (const accent of demoAccents) {
+      const text = hex(tokens.get(accent)!);
+      const tint = over(`rgba(${text.join(', ')}, ${demoTint})`, card);
+      for (const fill of [card, tint]) expect(ratio(text, fill), `${accent} on ${fill}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

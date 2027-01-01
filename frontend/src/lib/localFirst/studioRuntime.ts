@@ -27,6 +27,7 @@ import { resendRefusedIds, resendRefusedMedia } from '@/domains/canvas/infrastru
 import { reportLocalFirstFailure } from './reportLocalFirstFailure';
 import { studioDestination } from '@/lib/pendingWork';
 import { announceStudioBoot } from './studioBoot';
+import { noteStudioBootedAgain } from './useStudioBoots';
 import { openWebLocalFirstStore, type WebLocalFirstStorageStatus } from './store';
 import { mayPushBoards } from './syncPushRole';
 import type { SyncTransport } from '@builderforce/local-first';
@@ -109,6 +110,27 @@ export function bootedStudioRuntime(): Promise<StudioRuntime | undefined> | unde
   return booting;
 }
 
+/** What a start came to. One that broke off is no runtime either, and says why. */
+async function settledRuntime(start: typeof booting): Promise<StudioRuntime | undefined> {
+  try {
+    return await start;
+  } catch (error) {
+    reportLocalFirstFailure('studioRuntime.boot', error);
+    return undefined;
+  }
+}
+
+/** Boots again where the last boot found no storage to hold boards in: it may have been allowed, or freed, since. A runtime that is there stays. */
+export async function retryStudioRuntime(): Promise<StudioRuntime | undefined> {
+  const last = booting;
+  const again = !await settledRuntime(last) && booting === last;
+  if (again) booting = undefined;
+  const runtime = getStudioRuntime();
+  // Whatever follows the runtime on this page follows the new one.
+  if (again) noteStudioBootedAgain();
+  return runtime;
+}
+
 /** Why there is no runtime, when there is none (undefined before the first boot settles). */
 export function studioStorageStatus(): WebLocalFirstStorageStatus | undefined {
   return storage;
@@ -116,7 +138,7 @@ export function studioStorageStatus(): WebLocalFirstStorageStatus | undefined {
 
 /** Test seam: forget the booted runtime so the next call boots a fresh one. */
 export async function resetStudioRuntime(): Promise<void> {
-  const runtime = await booting?.catch(() => undefined);
+  const runtime = await settledRuntime(booting);
   runtime?.driver.stop();
   runtime?.store.close();
   runtime?.blobs.close();

@@ -3,7 +3,7 @@ import type { Edge } from '@/domains/canvas/domain/boardGraph';
 import { useLocale } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
-import type { CreationConnectionKind } from '@builderforce/creation-canvas-contract';
+import { UNNAMED_SESSION, type CreationConnectionKind } from '@builderforce/creation-canvas-contract';
 import { canvasLayoutViewport } from '@/lib/canvasGridFit';
 import type { ChatModelSelection } from '@/components/ChatInput';
 import { DEFAULT_BOARD_CAMERA } from '@/domains/canvas/infrastructure/localFirst/boardCamera';
@@ -133,7 +133,7 @@ function useBoardState({ sessionId, persistence, initialShareOpen, initialPresen
    * Changing it restyles the connections BETWEEN the selected objects as well as arming the next draw. See `lib/canvasConnectionStyle.ts`.
    */
   const [connectionStyle, setConnectionStyleState] = useState<ConnectionStyle>(DEFAULT_CONNECTION_STYLE);
-  const [title, setTitle] = useState('Untitled session');
+  const [title, setTitle] = useState<string>(UNNAMED_SESSION);
   /** The board opened with a camera of its own (`pendingViewportRef` holds it). STATE: a World already on show takes it up on it. */
   const [cameraStored, setCameraStored] = useState(false);
   const surfaceState = useCanvasSurfaceState({ initialModelComparisonIds, initialSurface, sessionId, nodes });

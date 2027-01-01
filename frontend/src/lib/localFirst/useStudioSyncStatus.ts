@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import type { LocalFirstChange } from '@builderforce/local-first';
 import { CANVAS_CHILD_TYPES } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
-import { boardOwed, isBoardAccepted, isBoardChangeRefused, isBoardOnDevice, type BoardOwed } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
+import { boardOwed, boardRefusal, isBoardAccepted, isBoardOnDevice, type BoardOwed } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { isBrowserOnline } from '@/hooks/useBrowserOnline';
 import { reportLocalFirstFailure } from './reportLocalFirstFailure';
 import { getStudioRuntime, studioDestination, type StudioRuntime } from './studioRuntime';
 import { devicePushScope } from './syncPushRole';
+import { useStudioBoots } from './useStudioBoots';
 import type { WebSyncStatus } from './webSyncDriver';
 
 const NOTHING_OWED: BoardOwed = { events: 0, heldBack: 0 };
@@ -64,8 +65,11 @@ async function statusForBoard(runtime: StudioRuntime, status: WebSyncStatus, boa
     if (!boardId) return { status: await owedOrSaved(runtime, status, boardId, NOTHING_OWED), heldBack: 0 };
     const owed = await boardOwed(runtime.store, boardId, studioDestination());
     const shown = await owedOrSaved(runtime, status, boardId, owed);
-    const refused = !shown.heldFor && SETTLED.has(shown.state) && await isBoardChangeRefused(runtime.store, boardId, studioDestination());
-    return { status: withHeldBack(refused ? { ...shown, state: 'unbound', heldFor: 'refusal' } : shown, owed.heldBack), heldBack: owed.heldBack };
+    const refusal = shown.heldFor ? undefined : await boardRefusal(runtime.store, boardId, studioDestination());
+    // Nothing more of a board that was deleted in the workspace is ever taken: what is here stays here, and is not waiting.
+    if (refusal === 'deleted') return { status: { ...shown, state: 'unbound', heldFor: refusal, pending: 0 }, heldBack: owed.heldBack };
+    const refused = refusal !== undefined && SETTLED.has(shown.state);
+    return { status: withHeldBack(refused ? { ...shown, state: 'unbound', heldFor: refusal } : shown, owed.heldBack), heldBack: owed.heldBack };
   } catch (error) {
     reportLocalFirstFailure('useStudioSyncStatus.board', error);
     return { status, heldBack: 0 };
@@ -93,6 +97,7 @@ async function heldBackMoved({ store }: StudioRuntime, boardId: string, shown: n
  */
 export function useStudioSyncStatus(boardId?: string): WebSyncStatus | undefined {
   const [status, setStatus] = useState<WebSyncStatus | undefined>(undefined);
+  const boots = useStudioBoots();
   useEffect(() => {
     const unsubscribe: (() => void)[] = [];
     let settling: ReturnType<typeof setTimeout> | undefined;
@@ -126,6 +131,6 @@ export function useStudioSyncStatus(boardId?: string): WebSyncStatus | undefined
       clearTimeout(settling);
       for (const stop of unsubscribe) stop();
     };
-  }, [boardId]);
+  }, [boardId, boots]);
   return status;
 }

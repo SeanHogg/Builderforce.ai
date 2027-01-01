@@ -5,6 +5,7 @@
  */
 import { isFailedToolResult, runAbortSignal } from "@seanhogg/builderforce-brain-embedded";
 import { argsRecord, createNativeRunTool, toolLabel } from "../native/nativeRunTool";
+import { callObjects } from "../shared/callObjects";
 import type { ToolDef } from "../tools/fileTools";
 import type { BrainRunHostPorts, ToolRunInfo } from "./brainRunHostContract";
 import type { RunHostMessage } from "./brainRunHostProtocol";
@@ -30,7 +31,7 @@ export function createHostRunTool(input: {
     const info: ToolRunInfo = { chatId, name, args: record, mutating: def.mutating, remote: !!def.remote, ok };
     ports.onToolRun?.(info);
     const path = def.mutating && typeof record.path === "string" && record.path ? record.path : undefined;
-    broadcast({ type: "run.tool", chatId, name, mutating: def.mutating, remote: !!def.remote, ok, label: toolLabel(defs as ToolDef[], name, record), ...(path ? { path } : {}) });
+    broadcast({ type: "run.tool", chatId, name, mutating: def.mutating, remote: !!def.remote, ok, label: toolLabel(defs as ToolDef[], name, record), ...(path ? { path } : {}), ...callObjects(record) });
   };
   // `signal` is the call's Stop (the run's, or the step's when a steer may interrupt it).
   return async (name: string, args: unknown, signal?: AbortSignal): Promise<unknown> => {

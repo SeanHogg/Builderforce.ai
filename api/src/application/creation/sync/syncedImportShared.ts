@@ -39,17 +39,23 @@ export function replayExistingCreate(
   return conflict(mapping, 'entity_already_imported');
 }
 
-/** {@link replayExistingCreate} for a caller who may write the board the mapped record is on; the refusal for one who may not. */
+/**
+ * {@link replayExistingCreate} for a caller who may write the board the mapped record is on; the refusal for one who may not.
+ * `repeated`: what this entity says itself of a repeated create, asked first; null leaves it to the rule above.
+ */
 export async function gateReplayedCreate(
   tx: Tx,
   ctx: SyncImportContext,
   mapping: SyncEntityMappingRow | null,
   place: RecordPlace,
   stored: unknown,
+  repeated?: (current: SyncEntityMappingRow, session: SessionAccess['session']) => Promise<BoundedImportOutcome | null>,
 ): Promise<BoundedImportOutcome | null> {
   if (mapping?.destinationKey === ctx.destinationKey) {
     const board = await resolveRecordBoard(tx, ctx, place);
     if (board.kind === 'outcome') return board.outcome;
+    const answer = await repeated?.(mapping, board.access.session);
+    if (answer) return answer;
   }
   return replayExistingCreate(ctx, mapping, stored);
 }

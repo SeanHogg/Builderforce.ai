@@ -1,37 +1,40 @@
 /**
  * THE CHECKS BEFORE ANY GEOMETRY IS BUILT. A glTF document says in its JSON how many nodes, triangles and pictures it has and where
  * they live, so everything the limits ask is answered from the JSON and the picture headers; a mesh format is counted from its text.
- * Nothing here decodes a vertex, loads a picture or follows an address.
+ * Nothing here decodes a vertex, loads a picture or follows an address. What is counted is the work a loader will do, not the size of
+ * the file: a list is loaded whole however little of it is used.
  */
 
-import { imageHeader, type ImageSize } from './imageSize';
-import { dataUriBytes } from './mesh/glbContainer';
 import {
-  accessorNumbers, bufferViewBytes, cornersOf, drawnPrimitives, gltfEntry, gltfList, gltfSource, isObject, primitivesOf, triangleCountOf, TRIANGLES,
-  type GltfObject, type GltfSource,
+  accessorNumbers, gltfEntry, gltfList, gltfSource, isObject, pointsOf, primitivesOf, triangleCountOf, type GltfObject, type GltfSource,
 } from './mesh/gltfDocument';
 import { nodeChildren, sceneRoots } from './mesh/gltfTriangles';
-import type { Steps } from './mesh/steps';
+import { STEP_ITEMS, type Steps } from './mesh/steps';
 import { asciiStlCountSteps, binaryStlCount, objCountSteps } from './mesh/triangles';
-import { ModelRefused, withinModelLimit, withinPictureLimit, type ModelWarning } from './modelLimits';
-import { twinSceneIn } from './twin/twinFile';
+import { containersOf, countMeshes, countScene, targetsOf, usedNodes, type UsedNode } from './modelCounts';
+import { isOverLimit, ModelRefused, withinFileTotals, withinModelLimit, type FileKind, type ModelWarning } from './modelLimits';
+import { checkImages } from './modelPictures';
+import { checkSkins, refuseMoving } from './modelSkins';
+import { numbersRead } from './twin/officeLoads';
+import { modelIdsIn, twinSceneIn } from './twin/twinFile';
 
 export interface GltfFacts {
   triangles: number;
   nodes: number;
   /** Its parts when it stands as one model: `nodes` without the containers around all of it. */
   partsAsOne: number;
+  /** Why an office may not stand as one piece; null for one that may, and for any other file. */
+  overAsPiece: ModelRefused | null;
   textures: number;
+  /** Pixels its pictures keep in memory together (`checkImages`). */
+  pixels: number;
   warnings: ModelWarning[];
 }
-
-/** What a file's nodes are held to: one model's limit, or that of a whole arrangement of ours. */
-type NodeLimit = 'nodes' | 'fileNodes';
 
 /** Compressed data three reads only with a separate decoder, which this engine does not ship. Refused even as an option. */
 const COMPRESSED = new Set(['KHR_draco_mesh_compression', 'EXT_meshopt_compression', 'KHR_meshopt_compression', 'KHR_texture_basisu']);
 /** What a file may REQUIRE: the extensions `GLTFLoader` reads on its own. */
-const READABLE = new Set([
+export const READABLE: ReadonlySet<string> = new Set([
   'KHR_lights_punctual', 'KHR_materials_anisotropy', 'KHR_materials_clearcoat', 'KHR_materials_dispersion', 'KHR_materials_emissive_strength',
   'KHR_materials_ior', 'KHR_materials_iridescence', 'KHR_materials_sheen', 'KHR_materials_specular', 'KHR_materials_transmission',
   'KHR_materials_unlit', 'KHR_materials_volume', 'KHR_mesh_quantization', 'KHR_texture_transform', 'EXT_materials_bump',
@@ -41,15 +44,21 @@ const READABLE = new Set([
 const names = (value: unknown): string[] => (Array.isArray(value) ? (value as unknown[]).filter((name): name is string => typeof name === 'string') : []);
 
 /** Refuse a document that asks for anything outside itself. Extensions may carry addresses too, so the whole tree is searched. */
-function refuseExternal(document: GltfObject): void {
+function* refuseExternal(document: GltfObject): Steps<void> {
   const pending: unknown[] = [document];
+  let looked = 0;
   for (let value = pending.pop(); value !== undefined; value = pending.pop()) {
+    looked += 1;
+    if (looked % STEP_ITEMS === 0) yield;
     if (Array.isArray(value)) {
       for (const entry of value as unknown[]) if (typeof entry === 'object' && entry) pending.push(entry);
     } else if (isObject(value)) {
       if (typeof value.uri === 'string' && value.uri && !/^data:/i.test(value.uri)) throw new ModelRefused('external-reference');
-      // `extras` is the author's own notes: nothing reads an address from there.
-      for (const [key, entry] of Object.entries(value)) if (key !== 'extras' && typeof entry === 'object' && entry) pending.push(entry);
+      for (const key in value) {
+        const entry = value[key];
+        // `extras` is the author's own notes: nothing reads an address from there.
+        if (key !== 'extras' && typeof entry === 'object' && entry) pending.push(entry);
+      }
     }
   }
 }
@@ -62,7 +71,7 @@ function refuseUnreadable(document: GltfObject): void {
 }
 
 /** Every node has one parent at most and no node is above itself: the only shape glTF allows, and the only one a loader survives. */
-function refuseTangledNodes(nodes: readonly GltfObject[], roots: readonly number[]): void {
+export function refuseTangledNodes(nodes: readonly GltfObject[], roots: readonly number[]): void {
   const parents = new Uint8Array(nodes.length);
   for (const index of [...nodes.flatMap(nodeChildren), ...roots]) {
     if (!nodes[index] || parents[index]) throw new ModelRefused('malformed');
@@ -70,163 +79,141 @@ function refuseTangledNodes(nodes: readonly GltfObject[], roots: readonly number
   }
 }
 
-/** The nodes the scene really uses. With one parent each, a walk from the roots ends. */
-function usedNodes(nodes: readonly GltfObject[], roots: readonly number[]): GltfObject[] {
-  const used: GltfObject[] = [];
-  const pending = [...roots];
-  for (let index = pending.pop(); index !== undefined; index = pending.pop()) {
-    used.push(nodes[index]!);
-    pending.push(...nodeChildren(nodes[index]!));
-  }
-  return used;
-}
-
-/** The lists that say where each copy of a node's mesh stands, or null for a node without GPU instancing. */
-export function instancingOf(node: GltfObject): GltfObject | null {
-  const instancing = isObject(node.extensions) ? node.extensions.EXT_mesh_gpu_instancing : undefined;
-  return isObject(instancing) && isObject(instancing.attributes) ? instancing.attributes : null;
-}
-
-/** How many copies of its mesh GPU instancing has a node draw, or null for a node that draws it itself. Each list must say as many. */
-export function copiesOf(source: GltfSource, node: GltfObject): number | null {
-  const counts = Object.values(instancingOf(node) ?? {}).map((accessor) => Number(gltfEntry(source.accessors, accessor)?.count) || 0);
-  const first = counts[0];
-  if (first === undefined) return null;
-  if (counts.some((count) => count !== first)) throw new ModelRefused('malformed');
-  return first;
-}
-
 /**
- * How many containers stand alone around all the rest, from a lone root inward. Storing, placing and exporting a model each put some
- * around it, so they are not parts of it.
+ * The accessors of morph targets: the only ones an exporter leaves without data, for a target that moves nothing. A new model's targets
+ * are counted before they are looked at. What a stored one shows of them is held to `MODEL_LIMITS.vertices`.
  */
-export function containersAround<Node>(roots: readonly Node[], childrenOf: (node: Node) => readonly Node[], draws: (node: Node) => boolean): number {
-  let count = 0;
-  for (let level = roots; level.length === 1 && !draws(level[0]!); level = childrenOf(level[0]!)) count += 1;
-  return count;
-}
-
-/**
- * How many parts a node's mesh adds to the node itself, for an import and for an export alike: each copy has every primitive as a part
- * of its own; without copies the first primitive is the node's own shape.
- */
-export const partsBeside = (primitives: number, copies: number | null): number => (copies === null ? Math.max(0, primitives - 1) : primitives * copies);
-
-const targetsOf = (primitive: GltfObject): unknown[] => (Array.isArray(primitive.targets) ? primitive.targets as unknown[] : []);
-
-/** The vertices one use of a primitive places: its own, and as many again for each morph target. */
-function verticesOf(source: GltfSource, primitive: GltfObject): number {
-  const position = isObject(primitive.attributes) ? gltfEntry(source.accessors, primitive.attributes.POSITION) : undefined;
-  return (Number(position?.count) || 0) * (1 + targetsOf(primitive).length);
-}
-
-/**
- * Count what the used nodes draw, with every copy a part. A primitive without a triangle is no part, but what the file lists is held to
- * `most` too, as soon as it is reached.
- */
-function countGeometry(source: GltfSource, used: readonly GltfObject[], most: NodeLimit): Pick<GltfFacts, 'triangles' | 'nodes'> & { vertices: number; skipped: boolean } {
-  const meshes = gltfList(source.document, 'meshes').map((mesh) => ({ primitives: primitivesOf(mesh), drawn: drawnPrimitives(source, mesh).length }));
-  let triangles = 0;
-  let vertices = 0;
-  let written = used.length;
-  let nodes = used.length;
-  let skipped = false;
-  for (const node of used) {
-    const { primitives, drawn } = (typeof node.mesh === 'number' ? meshes[node.mesh] : undefined) ?? { primitives: [], drawn: 0 };
-    const copies = copiesOf(source, node);
-    const instances = Math.max(1, copies ?? 1);
-    written += partsBeside(primitives.length, null);
-    withinModelLimit(most, written);
-    nodes += partsBeside(drawn, copies);
-    for (const primitive of primitives) {
-      const corners = cornersOf(source, primitive);
-      triangles += triangleCountOf(primitive.mode, corners) * instances;
-      vertices += verticesOf(source, primitive) * instances;
-      skipped ||= typeof primitive.mode === 'number' && primitive.mode < TRIANGLES;
+function* morphAccessors({ meshes }: GltfSource, kind: FileKind): Steps<ReadonlySet<unknown>> {
+  const named = new Set<unknown>();
+  let looked = 0;
+  for (const mesh of meshes) {
+    for (const primitive of primitivesOf(mesh)) {
+      const targets = targetsOf(primitive);
+      if (kind === 'model') withinModelLimit('targets', targets.length);
+      for (const target of targets) {
+        looked += 1;
+        if (looked % STEP_ITEMS === 0) yield;
+        if (isObject(target)) for (const name in target) named.add(target[name]);
+      }
     }
   }
-  return { triangles, vertices, nodes, skipped };
-}
-
-/** The accessors of morph targets: the only ones an exporter leaves without data, for a target that moves nothing. */
-function morphAccessors(document: GltfObject): ReadonlySet<unknown> {
-  const primitives = gltfList(document, 'meshes').flatMap(primitivesOf);
-  return new Set(primitives.flatMap(targetsOf).filter(isObject).flatMap((target) => Object.values(target)));
+  return named;
 }
 
 /** Every accessor has a whole count and data behind it, and neither one nor all of them ask for more memory than a model may. */
-function checkAccessors(source: GltfSource): void {
-  const mayBeEmpty = morphAccessors(source.document);
+function* checkAccessors(source: GltfSource, kind: FileKind): Steps<void> {
+  const mayBeEmpty = yield* morphAccessors(source, kind);
   let total = 0;
-  source.accessors.forEach((accessor, index) => {
+  for (const [index, accessor] of source.accessors.entries()) {
+    if (index % STEP_ITEMS === STEP_ITEMS - 1) yield;
     const asked = accessorNumbers(accessor);
-    if (asked === null || (accessor.bufferView === undefined && !isObject(accessor.sparse) && !mayBeEmpty.has(index))) throw new ModelRefused('malformed');
+    const hasData = asked === 0 || accessor.bufferView !== undefined || isObject(accessor.sparse) || mayBeEmpty.has(index);
+    if (asked === null || !hasData) throw new ModelRefused('malformed');
     withinModelLimit('points', Number(accessor.count));
+    // It changes some of the list's own entries, each once.
+    if (isObject(accessor.sparse) && !(Number(accessor.sparse.count) <= Number(accessor.count))) throw new ModelRefused('malformed');
     total += asked;
-  });
+  }
   withinModelLimit('numbers', total);
 }
 
-/** The bytes of an image the file embeds, or null when it has none. */
-export function embeddedImage(source: GltfSource, image: GltfObject): Uint8Array | null {
-  return typeof image.uri === 'string' && image.uri ? dataUriBytes(image.uri)?.bytes ?? null : bufferViewBytes(source, image.bufferView);
+/** Every shape that lists triangles has points to take them from. */
+function checkPoints(source: GltfSource): void {
+  const empty = source.meshes.flatMap(primitivesOf).some((primitive) =>
+    pointsOf(source, primitive) <= 0 && triangleCountOf(primitive.mode, Number(gltfEntry(source.accessors, primitive.indices)?.count) || 0) > 0);
+  if (empty) throw new ModelRefused('malformed');
 }
 
-function* checkImages(source: GltfSource): Steps<number> {
-  const images = gltfList(source.document, 'images');
-  withinModelLimit('images', images.length);
-  /** By buffer view: a picture listed again is not looked at again. */
-  const known = new Map<unknown, ImageSize>();
-  const sizes: ImageSize[] = [];
-  for (const image of images) {
-    const stored = typeof image.uri === 'string' && image.uri ? null : image.bufferView;
-    let size = stored === null ? undefined : known.get(stored);
-    if (!size) {
-      const bytes = embeddedImage(source, image);
-      const header = bytes && imageHeader(bytes);
-      if (!header) throw new ModelRefused('unreadable-texture');
-      withinModelLimit('texture', Math.max(header.width, header.height));
-      size = header;
-      if (stored !== null) known.set(stored, header);
-      yield;
-    }
-    sizes.push(size);
+/** How a file is to be judged. Both are the caller's word: nothing in a file says it of itself. */
+export interface JudgedAs {
+  /** It was accepted before, so it is held to the limits it was accepted under, not to those for a new one. */
+  stored?: boolean;
+  /** It is to stand as one piece, so it is held to the limits of one model also when it says it holds many. */
+  asPiece?: boolean;
+}
+
+/** Containers an export puts around one model that do not count as its depth: eight nested pieces' own, and the ones at rest. */
+const AROUND = 10;
+
+/** The refusal of a check, or null when it passes. */
+function* refusalIn(check: () => Steps<unknown>): Steps<ModelRefused | null> {
+  try {
+    yield* check();
+    return null;
+  } catch (error) {
+    if (error instanceof ModelRefused) return error;
+    throw error;
   }
-  withinPictureLimit(sizes);
-  return sizes.length;
 }
 
 /** Judge a glTF document, stopping between the checks. Throws `ModelRefused`; what it returns is what the file really holds. */
-export function* checkGltf(document: GltfObject, bin: Uint8Array | null): Steps<{ source: GltfSource; roots: number[]; facts: GltfFacts }> {
-  refuseExternal(document);
+export function* checkGltf(document: GltfObject, bin: Uint8Array | null, as: JudgedAs = {}): Steps<CheckedGltf> {
+  const twin = twinSceneIn(document);
+  try {
+    return yield* judged(document, bin, twin, as);
+  } catch (error) {
+    // Too much for one model is no fault of a file that is an office to a newer version.
+    if (twin && !twin.readable && isOverLimit(error)) throw new ModelRefused('newer-twin', {}, { cause: error });
+    throw error;
+  }
+}
+
+export interface CheckedGltf {
+  source: GltfSource;
+  roots: readonly number[];
+  facts: GltfFacts;
+}
+
+function* judged(document: GltfObject, bin: Uint8Array | null, twin: ReturnType<typeof twinSceneIn>, { stored = false, asPiece = false }: JudgedAs): Steps<CheckedGltf> {
+  yield* refuseExternal(document);
   refuseUnreadable(document);
   yield;
+  // An arrangement of ours holds many models: the file is judged as a whole, and each model in it as one.
+  const ours = twin?.readable ?? false;
+  const one: FileKind = stored ? 'stored' : 'model';
+  const kind: FileKind = ours && !asPiece ? 'file' : one;
+  // Our own containers come on top of the parts a model may have, so those of a file of ours are only known when all is counted.
+  const judge = (nodes: number): void => withinFileTotals({ nodes }, ours ? 'file' : kind);
   const nodes = gltfList(document, 'nodes');
-  // An arrangement of ours holds many models: the file is judged as a whole here, and each model where it is read (`readModelParts`).
-  const most: NodeLimit = twinSceneIn(document)?.readable ? 'fileNodes' : 'nodes';
-  withinModelLimit(most, nodes.length);
+  judge(nodes.length);
   const roots = sceneRoots(document);
   refuseTangledNodes(nodes, roots);
   yield;
   const source = gltfSource(document, bin);
   if (source.buffers.includes(null)) throw new ModelRefused('malformed');
   yield;
-  checkAccessors(source);
+  yield* checkAccessors(source, kind);
+  if (kind === 'model') checkPoints(source);
   yield;
-  const { triangles, vertices, nodes: parts, skipped } = countGeometry(source, usedNodes(nodes, roots), most);
-  withinModelLimit('triangles', triangles);
-  withinModelLimit('vertices', vertices);
-  withinModelLimit(most, parts);
+  const used = usedNodes(nodes, roots, twin && kind === 'file' ? modelIdsIn(twin.raw) : new Set());
+  const meshes = yield* countMeshes(source);
+  if (kind === 'file') refuseMoving(used, meshes);
+  yield;
+  const { triangles, vertices, nodes: parts, depth, skipped } = yield* countScene(source, used, judge, meshes);
+  withinFileTotals({ triangles, vertices }, kind);
+  judge(parts);
+  // Told now, so the office opens without the models that are too much, and not when its models are read.
+  if (kind === 'file') withinModelLimit('numbers', yield* numbersRead(source, used));
   if (triangles === 0) throw new ModelRefused('no-geometry');
   yield;
+  const around = containersOf(source, roots);
+  const asOne = { nodes: parts - around, depth: depth - (ours ? Math.min(around, AROUND) : 0) };
+  const textures = yield* checkWhole(source, used, ours && asPiece ? asOne : { depth }, kind);
+  const overAsPiece = kind === 'file' ? yield* refusalIn(() => checkWhole(source, used, asOne, one)) : null;
   const warnings: ModelWarning[] = [
     ...(gltfList(document, 'animations').length ? ['animation-ignored' as const] : []),
     ...(names(document.extensionsUsed).includes('KHR_lights_punctual') ? ['lights-ignored' as const] : []),
     ...(skipped ? ['primitive-skipped' as const] : []),
   ];
-  const around = containersAround(roots, (index) => nodeChildren(nodes[index]!), (index) => nodes[index]!.mesh !== undefined);
-  const textures = yield* checkImages(source);
-  return { source, roots, facts: { triangles, nodes: parts, partsAsOne: parts - around, textures, warnings } };
+  return { source, roots, facts: { triangles, nodes: parts, partsAsOne: asOne.nodes, overAsPiece, textures: textures.listed, pixels: textures.kept, warnings } };
+}
+
+/** What is asked of everything together, by the limits of one kind of file. */
+function* checkWhole(source: GltfSource, used: readonly UsedNode[], totals: { nodes?: number; depth: number }, kind: FileKind): ReturnType<typeof checkImages> {
+  withinFileTotals(totals, kind);
+  checkSkins(source, used, kind);
+  yield;
+  return yield* checkImages(source, kind);
 }
 
 /** Refuse an STL with too many facets before reading one. `text`: null for a binary file. */

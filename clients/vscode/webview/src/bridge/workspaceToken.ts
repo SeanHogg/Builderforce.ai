@@ -1,6 +1,7 @@
-/** Waiting for the workspace's token: the one answer to "may this screen read account data yet?". */
+/** Waiting for the workspace's token: the one answer to "may this screen read account data yet?", and "is it this workspace's?". */
 import { useSyncExternalStore } from 'react';
-import { getToken, onTokenChange, refreshToken } from './vscodeBridge';
+import { tenantIdFromToken } from '@/lib/tokenClaims';
+import { getToken, onTokenChange } from './vscodeBridge';
 
 const hasToken = (): boolean => !!getToken();
 
@@ -9,9 +10,16 @@ export function useTokenReady(): boolean {
   return useSyncExternalStore(onTokenChange, hasToken, hasToken);
 }
 
-/** Resolves once there is a token, asking the host for one when there is none. Rejects when the host has none to give, so no request is ever sent without it. */
-export async function requireToken(): Promise<void> {
-  if (hasToken()) return;
-  await refreshToken();
-  if (!hasToken()) throw new Error('The workspace token is not available.');
+/**
+ * Whether a token acts in another workspace than the one the host's frame is for: for a moment while a workspace switch is under
+ * way, and for longer only when something is wrong. One side that names no workspace contradicts nothing.
+ */
+export function tokenIsElsewhere(token: string | null, tenantId: number | undefined): boolean {
+  const named = tenantIdFromToken(token);
+  return named !== null && tenantId !== undefined && named !== String(tenantId);
+}
+
+export function useTokenElsewhere(tenantId: number | undefined): boolean {
+  const read = () => tokenIsElsewhere(getToken(), tenantId);
+  return useSyncExternalStore(onTokenChange, read, read);
 }

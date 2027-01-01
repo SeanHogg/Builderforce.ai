@@ -7,7 +7,7 @@
  * function once more is there, so the shell folds again.
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { standAtBindings, worldAt, withAsks, type ProtocolEvent, type ReplayLog, type WorldBinding, type WorldState } from '@builderforce/agent-world';
+import { placeCalls, standAtBindings, worldAt, withAsks, type CallPlace, type ProtocolEvent, type ReplayLog, type WorldBinding, type WorldState } from '@builderforce/agent-world';
 import type { RecordedReplay } from '@builderforce/knowledge-graph-view';
 import { worldReplayApi, type WorldReplayTarget } from '../worldReplayApi';
 import { recordedRange } from './recordedRange';
@@ -18,10 +18,12 @@ export interface WorldRewindInput {
   /** Whose recorded activity is replayed; null, only what this page saw happen. */
   target: WorldReplayTarget | null;
   /** The live runs' log (`useWorldRun`). */
-  log: WorldRunLog;
+  log: Pick<WorldRunLog, 'get' | 'subscribe'>;
   /** Who is in the World whether or not they did anything: the roster the live view starts from. */
   roster: WorldState;
   bindings?: readonly WorldBinding[];
+  /** Places the calls of a log that does not know the board (`placeCalls`). Absent: its events name their places. */
+  placeOf?: CallPlace | undefined;
 }
 
 export interface WorldRewind {
@@ -39,7 +41,7 @@ const NO_EVENTS: readonly ProtocolEvent[] = [];
 /** The roster before anything happened: who they are, and nothing of what they are doing now. */
 export function atRest(roster: WorldState): WorldState {
   const agents = roster.agents.map((agent) => {
-    const { task: _task, tool: _tool, focus: _focus, said: _said, saidAt: _saidAt, work: _work, paused: _paused, output: _output, sentTo: _sentTo, ...who } = agent;
+    const { task: _task, tool: _tool, focus: _focus, objects: _objects, said: _said, saidAt: _saidAt, work: _work, paused: _paused, output: _output, sentTo: _sentTo, ...who } = agent;
     return { ...who, state: 'idle' as const };
   });
   return { ...withAsks(roster, []), agents, files: [], messages: [], said: [], feed: [], pauses: undefined, streams: {} };
@@ -60,7 +62,7 @@ export function mergeByTime(recorded: readonly ProtocolEvent[], live: readonly P
   return [...recorded, ...live].sort((a, b) => a.ts - b.ts);
 }
 
-export function useWorldRewind({ target, log, roster, bindings = NO_BINDINGS }: WorldRewindInput): WorldRewind {
+export function useWorldRewind({ target, log, roster, bindings = NO_BINDINGS, placeOf }: WorldRewindInput): WorldRewind {
   // The target by value: a host may write it inline.
   const targetKey = target && JSON.stringify(target.kind === 'project' ? { kind: target.kind, projectId: target.projectId } : { kind: target.kind, sessionId: target.sessionId });
   const store = useMemo(() => {
@@ -81,9 +83,10 @@ export function useWorldRewind({ target, log, roster, bindings = NO_BINDINGS }: 
     return (at: number): WorldState => {
       const recorded = store?.day(at).events ?? NO_EVENTS;
       if (merged?.recorded !== recorded) merged = { recorded, events: mergeByTime(recorded, live.history) };
-      return standAtBindings(worldAt(merged!.events, at, startAt(rest, live, at)), bindings);
+      const past = worldAt(merged!.events, at, startAt(rest, live, at));
+      return standAtBindings(placeOf ? placeCalls(past, placeOf) : past, bindings);
     };
-  }, [store, version, live, rest, bindings]);
+  }, [store, version, live, rest, bindings, placeOf]);
 
   const coverage = useMemo(() => (at: number) => {
     if (!store) return null;

@@ -7,8 +7,8 @@ import type { RoomPalette } from '@builderforce/stage3d';
 import { PictureAddressField } from './PictureAddressField';
 import { PieceBindingField } from './PieceBindingField';
 import { PiecePlacementFields } from './PiecePlacementFields';
-import { RailActions, type RailAction } from './railParts';
-import { roomPieceNames } from './roomWords';
+import { RailActions, RailAnswer, type RailAction } from './railParts';
+import { roomPieceNames, uploadFailureText } from './roomWords';
 import type { RoomView } from './roomView';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
 import type { RoomDesignerLabels, RoomDesignerPorts } from './roomDesignerTypes';
@@ -34,13 +34,15 @@ function PieceLooks({ item, designer, labels, palette, upload }: PieceProps & { 
         const pieceId = item.id;
         setBusy(true);
         setError(null);
-        const url = await upload(file).catch((reason: unknown) => {
+        try {
+            const url = await upload(file);
+            if (url) designer.patchPiece(pieceId, { imageUrl: url });
+            else setError(labels.uploadFailed);
+        } catch (reason) {
             console.error('[room] the picture could not be stored', reason);
-            return null;
-        });
+            setError(uploadFailureText(reason, labels));
+        }
         setBusy(false);
-        if (url) designer.patchPiece(pieceId, { imageUrl: url });
-        else setError(labels.uploadFailed);
     };
     return <>
         <label className="aw-rd-field">
@@ -58,7 +60,7 @@ function PieceLooks({ item, designer, labels, palette, upload }: PieceProps & { 
             </div>
             <input ref={imageInput} className="aw-rd-file" type="file" accept="image/*" aria-label={labels.uploadImage}
                 onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void uploadImage(file); }} />
-            {error && <p className="aw-rd-error" role="alert">{error}</p>}
+            {error && <RailAnswer failed>{error}</RailAnswer>}
         </>}
     </>;
 }

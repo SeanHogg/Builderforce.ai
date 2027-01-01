@@ -1,24 +1,20 @@
 /** Nothing in a model file is read twice, read for nothing, or read on past what a model may have; and a long read stops on the way. */
 import { BufferGeometry } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { openModel, readTwinModel } from './__fixtures__/atOnce';
+import { limitTo } from './__fixtures__/limitTo.test-util';
 import { objFile, pngBytes, refusalOf, stepFile, stlFile, textFile, TRIANGLE_BYTES, triangleDocument, triangleGlb, UNEVEN } from './__fixtures__/modelFiles';
 import { imageHeader } from './imageSize';
-import { readTwinModel, readTwinModelInSlices } from './importModel';
+import { readTwinModelInSlices } from './importModel';
 import { writeGlb } from './mesh/glbContainer';
 import { gltfSource, readFloats, type GltfObject } from './mesh/gltfDocument';
 import { parseGlb, parseStepTriangles, TRIANGLE_READERS } from './mesh/index';
 import { finishInSlices, type Steps } from './mesh/steps';
-import { MODEL_LIMITS, type ModelLimits } from './modelLimits';
-import { openModel, openModelSteps } from './openModel';
+import type { ModelLimits } from './modelLimits';
+import { openModelSteps } from './openModel';
 import { readModelParts } from './twin/twinModelRead';
 
-const LIMITS: ModelLimits = { ...MODEL_LIMITS };
-/** Lower limits for one test, so that no large file is needed to reach them. */
-const limitTo = (limits: Partial<ModelLimits>): void => { Object.assign(MODEL_LIMITS, limits); };
-afterEach(() => {
-  limitTo(LIMITS);
-  vi.restoreAllMocks();
-});
+afterEach(() => { vi.restoreAllMocks(); });
 
 function stopsIn(steps: Steps<unknown>): number {
   let stops = 0;

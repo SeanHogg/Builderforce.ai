@@ -128,6 +128,7 @@ describe("WorkflowTelemetryService — local JSONL audit trail", () => {
 
     svc.emitWorkflowEnd("wf-1", false);
     expect(svc.getActiveTraceId()).toBeNull();
+    await spansSettle(2); // both writes land before the folder is removed
   });
 
   it("is inert before init (no projectRoot ⇒ no writes, no throw)", async () => {

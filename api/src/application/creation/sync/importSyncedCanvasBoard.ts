@@ -14,17 +14,24 @@
  * - update (`title`, `mode`, `folder` by name, found or created): editor or above. delete: owner only, a soft delete exactly
  *   like `DELETE /:id` (status `deleted`, recoverable).
  *
+ * A payload says what somebody SET. A title, mode or folder that is not in it, and a title nobody gave (`givenBoardName`), takes its
+ * default in a create and is left as it is by an update. The stored record always carries the whole title and mode.
+ * A create or an update that gives no name and no folder never conflicts: it is made over the board as it is now.
+ * A name says which one it takes the place of (`titleWas`, never stored). One its writer never saw is not replaced (`replacesUnseenName`),
+ * whatever version the change is made over. A create never replaces a name.
+ *
  * Accepted in the payload and NOT persisted here: `initialPrompt`,
  * `branchParentId` (the opening prompt and branch lineage have their own routes
  * and are not part of the journal contract) and `viewport` beyond the new board's initial
  * camera — a viewport is the device's own and is never merged.
  */
 
+import { UNNAMED_SESSION, givenBoardName, replacesUnseenName } from '@builderforce/creation-canvas-contract';
 import { inSavepoint, type Db, type Tx } from '../../../infrastructure/database/connection';
 import { isUniqueViolation } from '../../../infrastructure/database/uniqueViolation';
 import { normalizeChatMode, type ChatMode } from '../../brain/chatMode';
 import { creationSessionQuotaError } from '../../../domain/tenant/creationSessionQuota';
-import { appliedExisting, appliedNew, rejected, sameCanonical } from '../../sync/importers/importOutcomes';
+import { appliedExisting, appliedNew, conflict, rejected, sameCanonical } from '../../sync/importers/importOutcomes';
 import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
 import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedImportOutcome } from '../../sync/syncPorts';
 import { newCreationSessionStatements } from '../creationGraphWriter';
@@ -36,14 +43,17 @@ import { roleReaches, type RecordPlace } from './canvasSyncAccess';
 import { canvasWriteFailure } from './canvasSyncOutcome';
 import type { CanvasSyncPorts } from './canvasSyncPorts';
 import { boundedText, canvasRowId, payloadRecord, type Parsed } from './canvasSyncPayload';
-import { DELETE_GUARD, commitBoardEntityEdit, gateBoardRecord, gateReplayedCreate } from './syncedImportShared';
+import { DELETE_GUARD, commitBoardEntityEdit, gateBoardRecord, gateReplayedCreate, type BoardRecordTarget } from './syncedImportShared';
 import { tombstonePayload } from '../../sync/tombstone';
 
 const SOURCE = 'importSyncedCanvasBoard.ts';
 
+/** What a payload sets; a field it does not set is absent. */
 interface BoardFields {
-  title: string;
-  mode: ChatMode;
+  title?: string;
+  /** About the write, not the board: the name `title` takes the place of, null for none; absent from an older client. */
+  titleWas?: string | null;
+  mode?: ChatMode;
   viewport: { x: number; y: number; zoom: number };
   /** The folder's NAME; null takes the board out of its folder, absent leaves it where it is. */
   folder?: string | null;
@@ -63,17 +73,38 @@ function readViewport(raw: unknown): BoardFields['viewport'] {
 function readBoard(payload: unknown): Parsed<BoardFields> {
   const raw = payloadRecord(payload);
   if (!raw) return { ok: false, detail: 'payload_invalid' };
-  const title = boundedText(raw.title, 255);
-  if (!title) return { ok: false, detail: 'canvas_board_title_invalid' };
-  const mode = raw.mode === undefined ? 'chat' : normalizeChatMode(raw.mode);
-  if (!mode) return { ok: false, detail: 'payload_invalid' };
-  const folder = raw.folder === undefined ? {} : { folder: cleanFolderName(raw.folder) };
-  return { ok: true, value: { title, mode, viewport: readViewport(raw.viewport), ...folder } };
+  const { titleWas } = raw;
+  if ([raw.title, titleWas ?? undefined].some((name) => name !== undefined && !boundedText(name, 255))) return { ok: false, detail: 'canvas_board_title_invalid' };
+  const title = givenBoardName(raw.title);
+  const mode = raw.mode === undefined ? undefined : normalizeChatMode(raw.mode);
+  if (mode === null) return { ok: false, detail: 'payload_invalid' };
+  return {
+    ok: true,
+    value: {
+      viewport: readViewport(raw.viewport),
+      ...(title === undefined ? {} : { title }),
+      ...(titleWas === undefined ? {} : { titleWas: givenBoardName(titleWas) ?? null }),
+      ...(mode === undefined ? {} : { mode }),
+      ...(raw.folder === undefined ? {} : { folder: cleanFolderName(raw.folder) }),
+    },
+  };
 }
 
+/** What a board has that nobody set anything on: what a create fills in. */
+const DEFAULT_FIELDS: Base = { title: UNNAMED_SESSION, mode: 'chat' };
+
+/** The title and mode a payload is read over: those of the board, or the defaults of a new one. */
+interface Base { title: string; mode: string }
+
 /** What the mapping's hash is taken over: the fields this importer persists, nothing device-local. */
-function canonical(fields: Pick<BoardFields, 'title' | 'mode' | 'folder'>): { title: string; mode: string; folder?: string | null } {
-  return { title: fields.title, mode: fields.mode, ...(fields.folder === undefined ? {} : { folder: fields.folder }) };
+function canonical(base: Base, { title, mode, folder }: Omit<BoardFields, 'viewport'> = {}): Base & { folder?: string | null } {
+  return { title: title ?? base.title, mode: mode ?? base.mode, ...(folder === undefined ? {} : { folder }) };
+}
+
+/** The folder the stored record names, for a write that says nothing about it. */
+function storedFolder(record: unknown): { folder?: string | null } {
+  const folder = payloadRecord(record)?.folder;
+  return typeof folder === 'string' || folder === null ? { folder } : {};
 }
 
 /** The `folderId` column a folder name stands for; nothing when the payload names none, or the caller has no segment. */
@@ -106,8 +137,9 @@ async function createBoard(
   const parsed = readBoard(event.payload);
   if (!parsed.ok) return rejected(parsed.detail);
   const fields = parsed.value;
-  const stored = canonical(fields);
-  const replay = await gateReplayedCreate(tx, ctx, mapping, placeOf(mapping), stored);
+  const stored = canonical(DEFAULT_FIELDS, fields);
+  const replay = await gateReplayedCreate(tx, ctx, mapping, placeOf(mapping), stored, (current, session) =>
+    createOverBoard(event, ctx, tx, { current, id: session.id, session }, fields));
   if (replay) return replay;
   const db = tx as unknown as Db;
   const { tenantId, userId, segmentId } = ctx.auth;
@@ -123,7 +155,7 @@ async function createBoard(
         sessionId: id,
         tenantId,
         segmentId,
-        title: fields.title,
+        title: stored.title,
         objects: [],
         authorUserId: userId,
         eventType: 'session.synced',
@@ -131,7 +163,7 @@ async function createBoard(
         idempotencyKey: `sync:${event.eventId}`,
         viewport: fields.viewport,
         memberViewport: fields.viewport,
-        columns: { mode: fields.mode, ...filed },
+        columns: { mode: stored.mode, ...filed },
       });
       for (const write of writes) await (write.statement as PromiseLike<unknown>);
       // The storage cap `POST /creation-sessions` meets. Last, inside the savepoint, as in `applyBoardEdit`: a refusal rolls the board back.
@@ -158,7 +190,25 @@ async function adoptExistingBoard(db: Db, ctx: SyncImportContext, id: string): P
   if (!access) return null;
   if (!roleReaches(access.role, 'editor')) return rejected('canvas_board_forbidden');
   if (access.session.status === 'deleted') return rejected('canvas_board_deleted');
-  return appliedNew(id, 1, ctx.destinationKey, canonical({ title: access.session.title, mode: access.session.mode as ChatMode }));
+  return appliedNew(id, 1, ctx.destinationKey, canonical(access.session));
+}
+
+/** The board a write is made over: its stored record, its id and its session. */
+type HeldBoard = Omit<Extract<BoardRecordTarget, { kind: 'target' }>, 'kind'>;
+
+/** Nobody gave a name or a folder: at most a mode is set. That takes nothing from another writer's change, so nobody is asked. */
+const namesNothing = ({ title, folder }: BoardFields): boolean => title === undefined && !folder;
+
+/**
+ * A create of a board the server has already: another device, or another window on the same draft, made it first. Null leaves it to the
+ * rule of every repeated create. A deleted board is answered as deleted, so the device never takes its work for saved there.
+ */
+async function createOverBoard(event: SyncEventInput, ctx: SyncImportContext, tx: Tx, held: HeldBoard, fields: BoardFields): Promise<BoundedImportOutcome | null> {
+  if (held.current.deletedAt || held.session.status === 'deleted') return rejected('canvas_board_deleted');
+  if (!namesNothing(fields)) return null;
+  // The default mode is what an older client sends where nobody chose one.
+  const mode = fields.mode === DEFAULT_FIELDS.mode ? undefined : fields.mode;
+  return writeHeader(event, ctx, tx, held, { viewport: fields.viewport, ...(mode === undefined ? {} : { mode }) });
 }
 
 async function updateBoard(
@@ -167,15 +217,27 @@ async function updateBoard(
   tx: Tx,
   mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
-  const target = await gateBoardRecord(event, ctx, tx, mapping, placeOf(mapping));
-  if (target.kind === 'outcome') return target.outcome;
-  const { current, id, session } = target;
   const parsed = readBoard(event.payload);
+  // A mode alone is set on the board as it is now, whatever version the device knew.
+  const overNow = parsed.ok && mapping && event.baseVersion !== undefined && event.baseVersion < mapping.serverVersion
+    && namesNothing(parsed.value) && parsed.value.folder === undefined;
+  const target = await gateBoardRecord(overNow ? { ...event, baseVersion: mapping.serverVersion } : event, ctx, tx, mapping, placeOf(mapping));
+  // Access is settled by now. A board has no copy to restore an edit to, as a card has: it is answered as deleted, like a create over it.
+  if (target.kind === 'outcome') return target.outcome.detail === 'entity_deleted' ? rejected('canvas_board_deleted') : target.outcome;
   if (!parsed.ok) return rejected(parsed.detail);
-  const stored = canonical(parsed.value);
+  if (target.session.status !== 'deleted' && replacesUnseenName(target.session.title, parsed.value)) return conflict(target.current, 'base_version_conflict');
+  return writeHeader(event, ctx, tx, target, parsed.value);
+}
+
+/** Write what `fields` sets over the board. A write that changes nothing is accepted as the board stands, and makes no version. */
+async function writeHeader(event: SyncEventInput, ctx: SyncImportContext, tx: Tx, held: HeldBoard, fields: BoardFields): Promise<BoundedImportOutcome> {
+  const { current, id, session } = held;
+  const { title, mode, folder } = fields;
+  const stored = canonical(session, { ...storedFolder(current.payload), ...fields });
   if (sameCanonical(current, stored)) return appliedExisting(current, stored);
   if (session.status === 'deleted') return rejected('canvas_board_deleted');
-  const filed = await folderColumn(tx as unknown as Db, ctx, session, parsed.value.folder);
+  const filed = await folderColumn(tx as unknown as Db, ctx, session, folder);
+  const set = { ...(title === undefined ? {} : { title }), ...(mode === undefined ? {} : { mode }) };
   return commitBoardEntityEdit(
     tx,
     ctx,
@@ -183,12 +245,12 @@ async function updateBoard(
     { id, tenantId: session.tenantId },
     {
       eventType: 'session.updated',
-      eventPayload: { fields: ['title', 'mode', ...('folderId' in filed ? ['folder'] : [])] },
-      sessionSet: { title: parsed.value.title, mode: parsed.value.mode, ...filed },
+      eventPayload: { fields: [...Object.keys(set), ...('folderId' in filed ? ['folder'] : [])] },
+      sessionSet: { ...set, ...filed },
       content: () => [],
     },
     { serverId: id, stored, mapping: current },
-    { source: SOURCE, operation: 'updateBoard' },
+    { source: SOURCE, operation: 'writeHeader' },
     null,
   );
 }

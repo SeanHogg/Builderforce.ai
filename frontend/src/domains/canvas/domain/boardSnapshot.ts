@@ -13,7 +13,7 @@
  */
 
 import type { Edge } from './boardGraph';
-import { formatResourceRef } from '@builderforce/creation-canvas-contract';
+import { formatResourceRef, UNNAMED_SESSION } from '@builderforce/creation-canvas-contract';
 import { NEW_CHAT_MODE, normalizeChatMode, type ChatMode } from '@/lib/brain';
 import { STICKY_COLORS } from './authoredColors';
 import type { CanvasObject } from './canvasObject';
@@ -64,7 +64,7 @@ export function parseLocalCreationSnapshot(raw: string): LocalCreationSnapshot |
     if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) return null;
     return {
       version: 1,
-      title: typeof parsed.title === 'string' ? parsed.title : 'Untitled session',
+      title: typeof parsed.title === 'string' ? parsed.title : UNNAMED_SESSION,
       folder: typeof parsed.folder === 'string' && parsed.folder.trim() ? parsed.folder.trim().slice(0, 120) : undefined,
       initialPrompt: typeof parsed.initialPrompt === 'string' ? parsed.initialPrompt : undefined,
       mode: normalizeChatMode(parsed.mode),
@@ -90,7 +90,7 @@ export function parseLocalCreationSnapshot(raw: string): LocalCreationSnapshot |
 export function newLocalCreationBoardSnapshot(input: { title?: string; text?: string; stickies: readonly string[] }): { sessionId: string; snapshot: LocalCreationSnapshot } {
   const sessionId = `${LOCAL_CREATION_PREFIX}${crypto.randomUUID()}`;
   const now = new Date().toISOString();
-  const title = (input.title ?? '').trim().slice(0, 80) || 'Untitled session';
+  const title = (input.title ?? '').trim().slice(0, 80) || UNNAMED_SESSION;
   const nodes: CanvasObject[] = [];
   let top = 140;
   const intro = (input.text ?? '').trim();
@@ -141,7 +141,7 @@ export function newLocalCreationSessionSnapshot(prompt: string, mode: ChatMode =
   const sessionId = `${LOCAL_CREATION_PREFIX}${crypto.randomUUID()}`;
   const now = new Date().toISOString();
   const nodeId = crypto.randomUUID();
-  const title = prompt.trim().slice(0, 80) || 'Untitled session';
+  const title = prompt.trim().slice(0, 80) || UNNAMED_SESSION;
   const nodes: CanvasObject[] = [{
     id: nodeId,
     type: 'creation',

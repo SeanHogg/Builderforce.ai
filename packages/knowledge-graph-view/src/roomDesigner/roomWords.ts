@@ -19,9 +19,28 @@ export function roomPieceNames(design: Pick<CanvasRoomDesign, 'furniture'>, labe
     }));
 }
 
+/** The longest name a person can give something in the designer. */
+export const MAX_NAME = 80;
+
+/** What a room from this file is called: the file's name without its ending. Empty ⇒ the file says nothing of it. */
+export const roomTitleOf = (fileName: string): string => fileName.replace(/(\.room)?\.[^.]*$/i, '').trim().slice(0, MAX_NAME);
+
 const MEGABYTE = 1024 * 1024;
 export const megabytes = (bytes: number): string => (bytes / MEGABYTE).toLocaleString(undefined, { maximumFractionDigits: 1 });
 export const metres = (value: number): string => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+/** What a host's `upload` rejects with when there is no workspace to keep the file in: nobody is signed in. Nothing was sent. */
+export class UploadNeedsAccount extends Error {
+    constructor() {
+        super('there is no workspace to keep this file in');
+        this.name = 'UploadNeedsAccount';
+    }
+}
+
+/** Why a file was not stored, in the reader's words. */
+export function uploadFailureText(reason: unknown, labels: Pick<RoomDesignerLabels, 'refusal' | 'uploadFailed' | 'uploadNeedsAccount'>): string {
+    return reason instanceof UploadNeedsAccount ? labels.uploadNeedsAccount : refusalText(reason, labels) ?? labels.uploadFailed;
+}
 
 /** The refusal in the reader's words, or null for an error that is no refusal. Told by its code: the engine is not loaded for this. */
 export function refusalText(error: unknown, labels: Pick<RoomDesignerLabels, 'refusal'>): string | null {

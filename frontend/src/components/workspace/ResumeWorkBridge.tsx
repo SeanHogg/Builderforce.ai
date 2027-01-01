@@ -31,6 +31,7 @@ import { CANVAS_LENSES, canvasLensSessionPath } from '@/lib/canvasLens';
  */
 export function ResumeWorkBridge() {
   const t = useTranslations('resumeWork');
+  const tCanvas = useTranslations('creationCanvas');
   const router = useRouter();
   const pathname = usePathname() || '';
   const { isAuthenticated, hasTenant } = useAuth();
@@ -71,13 +72,14 @@ export function ResumeWorkBridge() {
   }, [newest, router]);
 
   if (!visible || !newest) return null;
+  const title = newest.title || tCanvas('untitledSession');
 
   return (
     <AppToast slot={slot}>
       <AppToastText>
         {claimed.length > 1
-          ? t('savedMany', { title: newest.title, count: claimed.length - 1 })
-          : t('savedOne', { title: newest.title })}
+          ? t('savedMany', { title, count: claimed.length - 1 })
+          : t('savedOne', { title })}
       </AppToastText>
       <AppToastPrimaryButton onClick={open}>{t('open')}</AppToastPrimaryButton>
       <AppToastDismissButton onClick={() => setDismissed(true)} />

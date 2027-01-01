@@ -4,6 +4,7 @@ import type { CanvasObject, CanvasObjectData, CreationObjectKind } from '@/domai
 import type { RoomOccupant } from '@builderforce/stage3d/pure';
 import type { CardActBoardBinding } from './cardActRunner';
 import type { ManifestAgentNode } from '@/lib/canvas/manifestAgents';
+import type { AwaitingServer } from '@/lib/canvas/awaitingServer';
 
 /**
  * THE BOARD, AS A SURFACE THAT IS NOT THE BOARD READS AND EDITS IT.
@@ -42,6 +43,8 @@ export interface CanvasBoardBridge {
   /** `'local'` is a draft on this device — nothing a server resolves (a widget) can mount. */
   persistence: 'local' | 'server';
   objects: readonly CanvasObject[];
+  /** `objects` is the session's whole board: it was read, and with a server behind it, reconciled with that. Only then does "none there" mean none. */
+  settled: boolean;
   /**
    * The session app's manifest text when its files live in a workspace rather than on code cards (a starter kit's
    * app), else null. Its declared agents are projected once, as `agentNodes`.
@@ -59,6 +62,16 @@ export interface CanvasBoardBridge {
   edits: CanvasBoardEdits | null;
   /** The canvas's one notice line. */
   notice: (message: string) => void;
+  /** Why the server cannot be asked about this session, when it cannot. A read takes its id from `serverSessionOf`. */
+  awaitingServer?: AwaitingServer | null;
+}
+
+/**
+ * The session to ask the server about, or null when it holds none: a draft on this device, or one it does not hold
+ * (`AwaitingServer`), which it answers "not found". EVERY read and poll keyed by the board's session takes its id from here.
+ */
+export function serverSessionOf(board: Pick<CanvasBoardBridge, 'sessionId' | 'persistence' | 'awaitingServer'> | null): string | null {
+  return board?.persistence === 'server' && !board.awaitingServer ? board.sessionId : null;
 }
 
 export interface CanvasBoardBridgeInput {
@@ -66,6 +79,7 @@ export interface CanvasBoardBridgeInput {
   title: string;
   persistence: 'local' | 'server';
   objects: readonly CanvasObject[];
+  settled: boolean;
   appManifest: string | null;
   agentNodes: readonly ManifestAgentNode[];
   openWorldAgent?: (agentId: string) => void;
@@ -77,11 +91,13 @@ export interface CanvasBoardBridgeInput {
   /** Which roster row is the viewer, and the roster it is a row of. */
   selfId: string | null;
   occupants: readonly RoomOccupant[];
+  awaitingServer?: AwaitingServer | null;
 }
 
 /** Build the bridge for one board. The board mounts it once and publishes it. */
 export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBoardBridge {
-  const { sessionId, title, persistence, objects, appManifest, agentNodes, openWorldAgent, act, patch, remove, selfId, occupants } = input;
+  const { sessionId, title, persistence, objects, settled, appManifest, agentNodes, openWorldAgent, act, patch, remove, selfId, occupants } = input;
+  const { awaitingServer = null } = input;
   const viewer = useMemo<CanvasBoardViewer | null>(() => {
     const row = selfId ? occupants.find((occupant) => occupant.userId === selfId) : undefined;
     // An occupant with no kind is a person (`RoomOccupant`); an agent is never the viewer.
@@ -99,8 +115,9 @@ export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBo
     },
   } : null), [act, patch, remove]);
   return useMemo(() => ({
-    sessionId, title, persistence, objects, appManifest, agentNodes, openWorldAgent, viewer, edits, notice: act.setNotice,
-  }), [act.setNotice, agentNodes, openWorldAgent, appManifest, edits, objects, persistence, sessionId, title, viewer]);
+    sessionId, title, persistence, objects, settled, appManifest, agentNodes, openWorldAgent, viewer, edits, notice: act.setNotice,
+    awaitingServer,
+  }), [act.setNotice, agentNodes, openWorldAgent, appManifest, awaitingServer, edits, objects, persistence, sessionId, settled, title, viewer]);
 }
 
 /** The board's provider, and its read: null outside one (a preview, an embed, a test) — a consumer renders nothing then. */

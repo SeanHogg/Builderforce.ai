@@ -1,0 +1,5 @@
+/* The session's controls in the World's own header (`WorldSessionControls`). Its menus open downwards, inside the World's box. */
+.controls { position:relative; display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px; min-width:0; --canvas-bar-control:28px; }
+.controls > [role='dialog'], .controls [data-placement] {
+  top:calc(100% + 8px); bottom:auto; z-index:60; box-sizing:border-box; max-height:min(70vh, calc(100dvh - 120px)); overflow-y:auto; overscroll-behavior:contain;
+}

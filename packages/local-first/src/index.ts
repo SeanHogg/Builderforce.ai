@@ -166,6 +166,7 @@ export {
   journalWrite,
   queueImport,
   type JournalWriteOptions,
+  type RefusedCreate,
 } from './journalRules.js';
 export { bindWorkForSync, ticketWaitsOn } from './workBinding.js';
 export {

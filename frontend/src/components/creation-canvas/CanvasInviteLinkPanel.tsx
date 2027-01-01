@@ -36,8 +36,10 @@ import { useUnsavedBoardText } from './hooks/useUnsavedBoardText';
  * never re-read. The list therefore says what each link grants and how often it has been
  * used, and the only action on it is revoke.
  */
-export function CanvasInviteLinkPanel({ sessionId, role }: {
+export function CanvasInviteLinkPanel({ sessionId, role, serverHolds = true }: {
   sessionId: string;
+  /** Whether the server holds the session: its links are asked for once it does. */
+  serverHolds?: boolean;
   /** The CALLER's role on this board. */
   role: CreationSessionSummary['role'];
 }) {
@@ -58,9 +60,9 @@ export function CanvasInviteLinkPanel({ sessionId, role }: {
   }, [sessionId]);
 
   useEffect(() => {
-    if (!isOwner) return;
+    if (!isOwner || !serverHolds) return;
     refresh();
-  }, [isOwner, refresh]);
+  }, [isOwner, refresh, serverHolds]);
 
   if (!isOwner) return null;
 

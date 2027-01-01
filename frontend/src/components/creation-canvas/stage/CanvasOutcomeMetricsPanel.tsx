@@ -14,8 +14,10 @@ import {
 } from '@/lib/outcomeMetrics';
 import { CanvasAttributedOutcomes } from '../CanvasAttributedOutcomes';
 import { useCanvasActionGroup } from '../canvasActionsContext';
+import { serverSessionOf, useCanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionMetricsSlice } from '../chrome/canvasSessionSlices';
+import { useAwaitingServerText, useLoadOnceHeld } from '../hooks/useAwaitingServer';
 import styles from '../styles/stage.module.css';
 import shellStyles from '../CreationCanvas.module.css';
 
@@ -54,14 +56,18 @@ function OutcomeMetricList({ metrics }: { metrics: CreationOutcomeMetrics }) {
 
 export function CanvasOutcomeMetricsPanel() {
   const t = useTranslations('creationCanvas');
-  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
+  const { persistence, requireAccount } = useCanvasSessionFacts();
+  const board = useCanvasBoardBridge();
+  const sessionId = serverSessionOf(board);
+  const awaitingText = useAwaitingServerText(board?.awaitingServer);
   const { outcomeMetricsOpen: open, setOutcomeMetricsOpen: setOpen, outcomeMetrics: metrics, outcomeMetricsLoading: loading, outcomeMetricsError: error } = useSessionMetricsSlice();
   /** Fetch again — the panel's Retry. */
   const { openOutcomeMetrics: onRetry, buildProofJourneyDiagnostics } = useCanvasActionGroup('diagnostics');
+  useLoadOnceHeld(open, awaitingText !== null, onRetry);
   if (!open) return null;
   return <aside className={`${styles.historyPanel} ${styles.outcomeMetricsPanel}`} aria-label={t('sessionOutcomeMetrics')}>
-          <header><div><strong>{t('ideaToDelivery')}</strong><small>{metrics ? t('sessionVsTenant', { count: metrics.sampleSize }) : t('valueGenerated')}</small></div><span className={styles.panelHeaderActions}>{persistence === 'server' && <CopyButton compact label={t('copyProofJourney')} ariaLabel={t('copyProofJourneyDiagnostics')} getText={buildProofJourneyDiagnostics} />}<button onClick={() => setOpen(false)} aria-label={t('closeOutcomeMetrics')}>×</button></span></header>
-          {persistence === 'local' ? <div className={styles.outcomeEmpty}><span aria-hidden><Icon source="↗" size="1em" /></span><strong>{t('saveForBaseline')}</strong><p>{t('saveForBaselineHint')}</p><button className={styles.primaryButton} onClick={() => requireAccount('metrics', t('gateMetricsTitle'), t('gateMetricsBody'))}>{t('saveAndMeasure')}</button></div> : loading ? <p role="status">{t('calculatingValue')}</p> : error ? <div className={styles.outcomeEmpty}><strong>{t('metricsUnavailable')}</strong><p>{error}</p><button className={shellStyles.secondaryButton} onClick={onRetry}>{t('retry')}</button></div> : metrics ? <OutcomeMetricList metrics={metrics} /> : null}
+          <header><div><strong>{t('ideaToDelivery')}</strong><small>{metrics ? t('sessionVsTenant', { count: metrics.sampleSize }) : t('valueGenerated')}</small></div><span className={styles.panelHeaderActions}>{persistence === 'server' && !awaitingText && <CopyButton compact label={t('copyProofJourney')} ariaLabel={t('copyProofJourneyDiagnostics')} getText={buildProofJourneyDiagnostics} />}<button onClick={() => setOpen(false)} aria-label={t('closeOutcomeMetrics')}>×</button></span></header>
+          {persistence === 'local' ? <div className={styles.outcomeEmpty}><span aria-hidden><Icon source="↗" size="1em" /></span><strong>{t('saveForBaseline')}</strong><p>{t('saveForBaselineHint')}</p><button className={styles.primaryButton} onClick={() => requireAccount('metrics', t('gateMetricsTitle'), t('gateMetricsBody'))}>{t('saveAndMeasure')}</button></div> : awaitingText ? <p role="status">{awaitingText}</p> : loading ? <p role="status">{t('calculatingValue')}</p> : error ? <div className={styles.outcomeEmpty}><strong>{t('metricsUnavailable')}</strong><p>{error}</p><button className={shellStyles.secondaryButton} onClick={onRetry}>{t('retry')}</button></div> : metrics ? <OutcomeMetricList metrics={metrics} /> : null}
           {/* The OTHER half. Everything above measures the PROCESS — how fast and
               how reliably this board produced something — which on its own is a
               productivity report. This reads the ATTRIBUTED facts beside it (the

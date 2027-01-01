@@ -21,6 +21,7 @@ import { useCanvasTourRuntime } from './canvasRuntimeContext';
 import { useCanvasActionGroup } from './canvasActionsContext';
 import { useCanvasSessionControls } from './chrome/canvasSessionContext';
 import { useSessionDockSlice, useSessionPanelsSlice } from './chrome/canvasSessionSlices';
+import { useHostWorldPorts } from './hostWorld/hostWorldContext';
 
 /**
  * THE BOARD MENU'S BODY — the board's own errands, in ONE place and TWO hosts.
@@ -75,6 +76,8 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
   const { dockPanel: open, toggleDockPanel: toggle } = useSessionDockSlice();
   const { setConversationOpen } = useSessionPanelsSlice();
   const { sectionTour } = useCanvasTourRuntime();
+  // A host that draws the World keeps its conversations beside it, and the tour shows a page header it does not have.
+  const inHostWorld = useHostWorldPorts() !== null;
   const interaction = useCanvasActionGroup('interaction');
   const intake = useCanvasActionGroup('intake');
   const files = useCanvasActionGroup('files');
@@ -106,7 +109,7 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
 
     <span className={commandBarStyles.moreMenuHeading}>{t('createAndView')}</span>
     <button onClick={() => { setTemplateOpen(true); onDismiss(); }}><span aria-hidden><Icon source="▦" size="1em" /></span>{t('templates')}</button>
-    <button onClick={() => { setConversationOpen((value) => !value); onDismiss(); }}><span aria-hidden><Icon source="◌" size="1em" /></span>{t('conversation')}</button>
+    {!inHostWorld && <button onClick={() => { setConversationOpen((value) => !value); onDismiss(); }}><span aria-hidden><Icon source="◌" size="1em" /></span>{t('conversation')}</button>}
     {canvasDocksIn('create').map(({ id, icon }) => <button key={id} aria-pressed={open === id} onClick={() => { openCanvasDock(id, dockTitle(id), allow, toggle); onDismiss(); }}><span aria-hidden><Icon {...icon} size="1em" /></span>{dockTitle(id)}</button>)}
 
     {/* Errands against a connected account, kept off the rail. Each one opens the SAME
@@ -117,7 +120,7 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
 
     <span className={commandBarStyles.moreMenuHeading}>{t('sessionTools')}</span>
     <button onClick={() => { files.openHistory(); onDismiss(); }}><span aria-hidden>↶</span>{t('history')}</button>
-    <button onClick={() => { sectionTour.openOffer(); onDismiss(); }}><span aria-hidden>?</span>{t('tutorial')}</button>
+    {!inHostWorld && <button onClick={() => { sectionTour.openOffer(); onDismiss(); }}><span aria-hidden>?</span>{t('tutorial')}</button>}
     <button onClick={() => { setShowHidden((value) => !value); onDismiss(); }}><span aria-hidden>◉</span>{showHidden ? t('hideHidden') : t('showHidden')}</button>
     <button onClick={() => { intake.createBranch(); onDismiss(); }}><span aria-hidden>⑂</span>{t('branch')}</button>
     {branchParentId && <button onClick={() => { intake.prepareMerge(); onDismiss(); }}><span aria-hidden>⇄</span>{t('merge')}</button>}

@@ -10,11 +10,11 @@
  * that is measured is the loop that ships.
  */
 
+import { transferablesOf } from '@builderforce/code/schedule';
 import type { WorkerIn, WorkerOut } from './protocol';
 import type { IdleTask } from '../useIdleSteps';
 import { ComputeStore } from './store';
 import { HANDLERS } from './tasks';
-import { transferablesOf } from './transfer';
 
 export interface WorkerHostDeps {
     /** Sends a reply to the main thread (the worker's postMessage). */

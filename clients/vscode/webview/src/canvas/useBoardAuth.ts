@@ -13,18 +13,22 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { getToken, refreshToken, type InitData } from '../bridge/vscodeBridge';
-import { useTokenReady } from '../bridge/workspaceToken';
+import { tokenIsElsewhere, useTokenElsewhere, useTokenReady } from '../bridge/workspaceToken';
 
-/** `none`: no session, so no board. Otherwise why a server board is not drawn yet. */
-export type BoardAuthState = 'ready' | 'none' | 'connecting' | 'failed' | 'signedOut';
+/**
+ * `none`: no session, so no board. Otherwise why a server board is not drawn yet. `otherWorkspace`: the token the host gives acts in
+ * another workspace than the one selected, also after a new one was asked for, so the board would be read from, and saved to, the wrong one.
+ */
+export type BoardAuthState = 'ready' | 'none' | 'connecting' | 'failed' | 'signedOut' | 'otherWorkspace';
 
 export interface BoardAuth {
   state: BoardAuthState;
   retry: () => Promise<void>;
 }
 
-export function useBoardAuth(session: InitData['session'], signedIn: boolean): BoardAuth {
+export function useBoardAuth(session: InitData['session'], signedIn: boolean, tenantId?: number): BoardAuth {
   const tokenReady = useTokenReady();
+  const elsewhere = useTokenElsewhere(tenantId);
   const [failed, setFailed] = useState(false);
 
   const needsToken = !!session && session.durable !== false;
@@ -33,21 +37,21 @@ export function useBoardAuth(session: InitData['session'], signedIn: boolean): B
   const retry = useCallback(async () => {
     setFailed(false);
     await refreshToken();
-    if (!getToken()) setFailed(true);
-  }, []);
+    if (!getToken() || tokenIsElsewhere(getToken(), tenantId)) setFailed(true);
+  }, [tenantId]);
 
   useEffect(() => {
-    if (needsToken && signedIn && !getToken()) void retry();
-  }, [needsToken, signedIn, retry]);
+    if (needsToken && signedIn && (elsewhere || !getToken())) void retry();
+  }, [needsToken, signedIn, elsewhere, retry]);
 
   const state: BoardAuthState = !session
     ? 'none'
-    : !needsToken || tokenReady
+    : !needsToken || (tokenReady && !elsewhere)
       ? 'ready'
       : !signedIn
         ? 'signedOut'
-        : failed
-          ? 'failed'
-          : 'connecting';
+        : !failed
+          ? 'connecting'
+          : elsewhere ? 'otherWorkspace' : 'failed';
   return { state, retry };
 }

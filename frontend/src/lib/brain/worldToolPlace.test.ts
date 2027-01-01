@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { idsKey, idsOfKey, worldToolPlace } from './worldToolPlace';
+import { callPlaceOn, idsKey, idsOfKey, worldToolPlace } from './worldToolPlace';
 
 describe('idsKey / idsOfKey', () => {
   it('round-trips a list of ids, and the same ids make the same key', () => {
@@ -50,6 +50,21 @@ describe('worldToolPlace', () => {
     expect(worldToolPlace('canvas_update_object', { objectId: 'gone' }, board)).toBeUndefined();
     expect(worldToolPlace('canvas_add_object', { kind: 'note' }, board)).toBeUndefined();
     expect(worldToolPlace('canvas_update_object', { objectId: 'prd' }, one)).toBeUndefined();
+  });
+
+  it('regression: the editor\'s tools stand where the canvas\'s do: its shell at the Terminal, any tool at the board object it names', () => {
+    const board = { ...one, objectIds: ['prd'] };
+    expect(worldToolPlace('run_command', { command: 'npm test' }, board)).toBe('canvas:terminal');
+    expect(worldToolPlace('run_command', {}, two)).toBeUndefined();
+    expect(worldToolPlace('update_document', { objectId: 'prd' }, board)).toBe('object:prd');
+  });
+
+  it('regression: a call known only by the objects it names stands at the first one on the board', () => {
+    const placeOf = callPlaceOn({ ...one, objectIds: ['prd'] });
+    expect(placeOf('canvas_connect_objects', ['gone', 'prd'])).toBe('object:prd');
+    expect(placeOf('canvas_update_object', ['gone'])).toBeUndefined();
+    expect(placeOf('run_command', [])).toBe('canvas:terminal');
+    expect(placeOf('read_file', [])).toBeUndefined();
   });
 
   it('arguments that are not an object pick as no objectId', () => {

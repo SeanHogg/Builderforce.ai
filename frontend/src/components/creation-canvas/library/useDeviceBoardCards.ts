@@ -1,6 +1,7 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary (the `domainExtras.tsx` rule).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useBrowserOnline } from '@/hooks/useBrowserOnline';
 import { useViewerSession } from '@/lib/viewerSession';
 import { listPendingDrafts, listWorkspaceBoards, readHeldBoardNodes, subscribeDraftBound, type LocalCreationEntry } from '@/lib/pendingWork';
@@ -58,6 +59,7 @@ const EMPTY: DeviceBoards = { cards: [], pending: [] };
  * the server. It follows the replica: a rename the rail finishes after this list was read shows here too.
  */
 export function useDeviceBoards(scope: BoardScope = 'device'): DeviceBoards & { refresh: () => void; failed: boolean } {
+  const t = useTranslations('creationCanvas');
   // The canvas tree has no AuthProvider in every host: the viewer session answers either way.
   const { ready: authReady, tenantId } = useViewerSession();
   const [result, setResult] = useState<{ tenantId: typeof tenantId; boards: DeviceBoards } | null>(null);
@@ -102,8 +104,9 @@ export function useDeviceBoards(scope: BoardScope = 'device'): DeviceBoards & { 
   }, [authReady, tenantId, revision, scope]);
 
   // A board held on this device opens from its replica while offline (the device shell), its server page otherwise.
-  const cards = useMemo(() => boards.cards.map((card) => ({ ...card, href: canvasBoardHref(card.key, online) })), [boards.cards, online]);
-  return { cards, pending: boards.pending, refresh, failed };
+  const cards = useMemo(() => boards.cards.map((card) => ({ ...card, title: card.title || t('untitledSession'), href: canvasBoardHref(card.key, online) })), [boards.cards, online, t]);
+  const pending = useMemo(() => boards.pending.map((draft) => ({ ...draft, title: draft.title || t('untitledSession') })), [boards.pending, t]);
+  return { cards, pending, refresh, failed };
 }
 
 /** Just the cards of {@link useDeviceBoards}. */

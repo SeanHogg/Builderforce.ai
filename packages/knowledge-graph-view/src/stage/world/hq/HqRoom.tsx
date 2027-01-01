@@ -14,7 +14,7 @@
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { visibleRoomFurniture } from '@builderforce/creation-canvas-contract';
-import { RoomFurnitureLayer, furnitureDims, uploadedModelRenderer, type RoomPalette } from '@builderforce/stage3d';
+import { RoomFurnitureLayer, furnitureDims, type RoomPalette } from '@builderforce/stage3d';
 import type { ThemeColors } from '../../../scene/themeTokens';
 import type { AgentWorldCopy, WorldRoom } from '../../../viewSpec/agentWorldTypes';
 import { Part } from '../landmarks/parts';
@@ -23,6 +23,7 @@ import { hqShell } from './hqShell';
 import { designInView, groundInView, levelsInView } from '../../../roomDesigner/roomView';
 import { useRoomFurnitureTags } from './hqFurniture';
 import { HqLevels } from './hqLevels';
+import { roomModelRenderer } from './RoomModel';
 import { HQ_BASE, hqDesignOf } from './hqLayout';
 
 const WALL_SURFACE = { transparent: true, opacity: 0.92 } as const;
@@ -51,7 +52,8 @@ export interface HqRoomProps {
 export function HqRoom({ colors, palette, room, designing, picked = null, furnitureCopy, modelCopy, tableTop, wrapShell }: HqRoomProps) {
     const readModel = room?.readModel;
     const { modelLoading: loading, modelFailed: failed } = modelCopy;
-    const renderModel = useMemo(() => readModel && uploadedModelRenderer(readModel, { loading, failed }), [readModel, loading, failed]);
+    const problem = room?.modelProblem;
+    const renderModel = useMemo(() => readModel && roomModelRenderer(readModel, { loading, failed }, problem), [readModel, loading, failed, problem]);
     const given = room?.design;
     const stored = useMemo(() => hqDesignOf(given), [given]);
     const pieces = useRoomFurnitureTags(stored, room, furnitureCopy, designing, picked);

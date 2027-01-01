@@ -21,9 +21,9 @@ import { CITY_VIEW, replayCommits, WorldGraphContext, WorldRigContext, type Grap
 import { railFlat, railRig, railSetFlat } from './worldRail';
 import { createHeadingStore, WorldHeadingContext } from './worldHeading';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS } from '../labels';
-import type { AgentWorldCopy, AgentWorldRow, AgentWorldSurfaceProps, ReplaySelection, SiteSignState } from './agentWorldTypes';
+import { isPlaceTab, type AgentWorldCopy, type AgentWorldRow, type AgentWorldSurfaceProps, type ReplaySelection, type SiteSignState } from './agentWorldTypes';
 import { PLACE_COPY } from './placeTitle';
-import { isPlaceTab } from './agentWorldTypes';
+import { WorldNotices } from './worldNotices';
 import { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
 import { CONNECT_HOSTS } from './connectHosts';
 import { CONSOLIDATION_ROWS } from './consolidationMap';
@@ -95,7 +95,7 @@ export function AgentWorldSurface({
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, workspacePicker, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
     budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind, recorded, editing, interior,
-    header = 'shell', hostNeedsCount = 0,
+    header = 'shell', hostNeedsCount = 0, notices = [], controls, absent,
 }: AgentWorldSurfaceProps) {
     // A host with its own page header: no header row here, and the tools go into the host's mount.
     const hostTools = header === 'shell' ? undefined : header.tools;
@@ -299,7 +299,7 @@ export function AgentWorldSurface({
     const railShown = (!!graph || stage != null || lotShown) && graph?.view !== 'list';
     const siteSign = <SiteSign siteName={siteName} site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />;
     const headerTools: WorldHeaderToolsProps = { copy, graph, scene: graph ? scene : null, labels: stageLabels ?? DEFAULT_KNOWLEDGE_GRAPH_LABELS, stages, onStage: pickStage, places, query, onQuery: search,
-        onPickPlace: openPlace, setViews, setDiagrams, menu, onPinpoint: pinpoint, onOpenViews: () => openMenu('views'), searchRef };
+        onPickPlace: openPlace, setViews, setDiagrams, menu, onPinpoint: pinpoint, onOpenViews: () => openMenu('views'), searchRef, controls, absent: absent?.more };
 
     return (
         <ToastContext.Provider value={toast.api}>
@@ -328,7 +328,7 @@ export function AgentWorldSurface({
                 {graph?.noWebgl || rig?.noWebgl ? <p className="hud aw-nogl" role="status" data-testid="agent-world-nogl">{copy.noWebgl}</p> : null}
                 {railShown ? <WorldNavRail copy={copy} rig={navRig} flat={railFlat(rig, graph)} onFlat={railSetFlat(rig, graph)} onHelp={worldDraws ? () => setCoachOpen(true) : undefined} /> : null}
                 {coachOpen ? <WorldCoach copy={copy} onClose={closeCoach} /> : null}
-                {toast.node}
+                {toast.node}<WorldNotices notices={notices} />
                 <WorldSidePanel copy={copy} open={open || hasObject} wide={hasObject || !!override || tab === 'selected' && !!(widePanel || selected)}
                     onToggle={shell.toggleDrawer}>
                     {panelObject ? <div className="aw-drawer__panel"><ObjectPanel copy={copy} view={panelObject} /></div> : <LeftDrawer
@@ -347,7 +347,7 @@ export function AgentWorldSurface({
             </div>
             </WorldHeadingContext.Provider></WorldModeContext.Provider>
             <WorldTimeline activity={worldState?.files} waits={worldState?.asks} pauses={worldState?.pauses} reviews={graph?.reviewMarks} onScrub={setScrubAt} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}
-                onChange={changeReplay} branch={branch} budget={budget} recorded={rewind && recorded} />
+                onChange={changeReplay} branch={branch} budget={budget} recorded={rewind && recorded} recordedAbsent={absent?.timeline} />
             {prompt ? <div className="aw-prompt">{prompt}</div> : null}
         </section>
         </ToastContext.Provider>

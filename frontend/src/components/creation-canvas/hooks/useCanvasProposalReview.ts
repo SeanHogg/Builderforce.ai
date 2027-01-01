@@ -17,6 +17,9 @@ import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
+import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
+import { useLatestCallback } from '@/hooks/useLatestCallback';
+import { useOneWindowPrompt } from './useOneWindowPrompt';
 
 /** The board, the session, the host and the proposal queue are read from context; only the turn starter (`evaluateCanvas`, a sibling hook's result) is carried. */
 export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (promptOverride?: string) => void }) {
@@ -38,8 +41,12 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
   const { layoutViewportRef } = useCanvasFlowRefs();
   const camera = useBoardCamera();
   const { sessionId, persistence } = useCanvasSessionFacts();
+  // A World its host draws has no chat to show a turn in: it starts none by itself. The session's chat does.
+  const inHostWorld = useHostWorldPorts() !== null;
+  const sendOnce = useOneWindowPrompt(sessionId);
+  const evaluate = useLatestCallback(evaluateCanvas);
   useEffect(() => {
-    if (!hydratedRef.current || modelComparisonStartedRef.current || comparisonModelIds.length < 2) return;
+    if (inHostWorld || !hydratedRef.current || modelComparisonStartedRef.current || comparisonModelIds.length < 2) return;
     const initial = timeline.find((message) => message.clientMessageId.startsWith('initial:') || message.clientMessageId.startsWith('claim:'));
     if (!initial?.body.trim()) return;
     const completed = nodes.filter((node) => node.data.comparisonPrompt === initial.body && node.data.comparisonState === 'completed');
@@ -117,10 +124,10 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
     })).then(() => {
       setNotice(t('comparison.finished'));
     });
-  }, [comparisonModelIds, describeTurnError, hydratedRef, initialPromptSubmittedRef, modelComparisonStartedRef, nodes, persistence, sessionId, setEdges, setNodes, setNotice, t, timeline]);
+  }, [comparisonModelIds, describeTurnError, hydratedRef, inHostWorld, initialPromptSubmittedRef, modelComparisonStartedRef, nodes, persistence, sessionId, setEdges, setNodes, setNotice, t, timeline]);
 
   useEffect(() => {
-    if (comparisonModelIds.length >= 2) return;
+    if (inHostWorld || comparisonModelIds.length >= 2) return;
     if (!hydratedRef.current || initialPromptSubmittedRef.current || thinking || entryAppPending) return;
     const initial = timeline.find((message) => message.clientMessageId.startsWith('initial:') || message.clientMessageId.startsWith('claim:'));
     if (!initial || timeline.some((message) => message.messageRole === 'assistant')) return;
@@ -128,17 +135,17 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
     // Sent as an override and NOT copied into the composer: the turn lands in the
     // transcript as the first message, and a box still holding the same sentence read
     // as a prompt nobody had sent (the override path never clears the composer).
-    evaluateCanvas(initial.body);
-  }, [comparisonModelIds.length, entryAppPending, thinking, timeline, evaluateCanvas, hydratedRef, initialPromptSubmittedRef]);
+    sendOnce(initial.clientMessageId, () => evaluate(initial.body));
+  }, [comparisonModelIds.length, entryAppPending, thinking, timeline, evaluate, hydratedRef, inHostWorld, initialPromptSubmittedRef, sendOnce]);
 
   useEffect(() => {
     const request = initialPrompt?.trim();
-    if (!request || !hydratedRef.current || initialPromptSubmittedRef.current || thinking || entryAppPending) return;
+    if (inHostWorld || !request || !hydratedRef.current || initialPromptSubmittedRef.current || thinking || entryAppPending) return;
     if (initialFocusId && selectedId !== initialFocusId) return;
     initialPromptSubmittedRef.current = true;
     // Same as above: the entry prompt is sent, not left standing in the composer.
-    evaluateCanvas(request);
-  }, [entryAppPending, evaluateCanvas, hydratedRef, initialFocusId, initialPrompt, initialPromptSubmittedRef, selectedId, thinking]);
+    sendOnce(`entry:${request}`, () => evaluate(request));
+  }, [entryAppPending, evaluate, hydratedRef, inHostWorld, sendOnce, initialFocusId, initialPrompt, initialPromptSubmittedRef, selectedId, thinking]);
 
   const applyProposedChanges = useCallback(async () => {
     const selected = proposedChanges.filter((change) => acceptedProposalIds.has(change.id));

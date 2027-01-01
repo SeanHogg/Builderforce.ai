@@ -9,6 +9,7 @@ import { canvasJoinApi, type CanvasInviteLinkRole, type CanvasJoinTarget } from 
 import { useAuth } from '@/lib/AuthContext';
 import { registerHref, signInHref } from '@/lib/auth';
 import { faultText } from '@/lib/apiClient';
+import { useSessionName } from '@/lib/useSessionName';
 
 const replaceLocation = (path: string) => window.location.replace(path);
 
@@ -40,6 +41,7 @@ export default function JoinCanvasClient({ token, navigate = replaceLocation }: 
   navigate?: (path: string) => void;
 }) {
   const t = useTranslations('canvasJoin');
+  const sessionName = useSessionName();
   const { authReady, isAuthenticated, user, adoptIssuedSession, fetchTenants, selectTenant } = useAuth();
   const [target, setTarget] = useState<CanvasJoinTarget | null>(null);
   const [displayName, setDisplayName] = useState('');
@@ -124,7 +126,7 @@ export default function JoinCanvasClient({ token, navigate = replaceLocation }: 
             and tracking together, so this heading is the SAME page title the rest of
             the product uses rather than a fourth hand-typed approximation of one. */}
         <h1 className="ui-text-page-title" style={{ margin: 0, color: 'var(--text-primary)' }}>
-          {target ? t('invitedTo', { title: target.title }) : t('title')}
+          {target ? t('invitedTo', { title: sessionName(target.title) }) : t('title')}
         </h1>
 
         {target && <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{accessLine(target.role)}</p>}

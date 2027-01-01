@@ -7,6 +7,7 @@ import { DiagramDrawingStage } from '../stage/DiagramDrawingStage';
 import { useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 
 /**
  * The frame every other region sits in: the context providers the chrome and panels read, the shell (phase bar, fullscreen,
@@ -15,6 +16,7 @@ import { useCanvasActionGroup } from '../canvasActionsContext';
 export function CanvasShellRegion({ children }: { children: ReactNode }) {
   const { surface } = useCanvasSurfaceSlice();
   const { lensDef } = useCanvasLensScope();
+  const inHostWorld = useHostWorldPorts() !== null;
   const brain = useCanvasActionGroup('brain');
   const files = useCanvasActionGroup('files');
   const interaction = useCanvasActionGroup('interaction');
@@ -26,7 +28,8 @@ export function CanvasShellRegion({ children }: { children: ReactNode }) {
     <CanvasProviders surface={surface} runner={files.runCardActOnObject} boardBridge={brain.boardBridge} spacePresence={brain.spacePresence} diagnostics={diagnostics} openBrainDock={interaction.openBrainDock} startCanvasTurn={turns.startCanvasTurn}>
       <CanvasShell>
         <WorldHeaderToolsProvider>{children}</WorldHeaderToolsProvider>
-        {lensDef.tours && <CanvasTours />}
+        {/* The tours show the canvas's own header and prompt, which a host that draws the World does not have. */}
+        {lensDef.tours && !inHostWorld && <CanvasTours />}
         <DiagramDrawingStage />
       </CanvasShell>
     </CanvasProviders>

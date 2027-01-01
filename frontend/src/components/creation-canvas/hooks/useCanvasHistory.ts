@@ -9,13 +9,18 @@ import { downloadJson } from '@/lib/download';
 import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useBoardCamera } from '../boardCamera';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useShownBoardName } from '../useShownBoardName';
 import { useSessionPanelsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 
-/** Everything is read from context: the board, the session, the history panel's state and the translator. */
-export function useCanvasHistory() {
+/**
+ * Everything is read from context: the board, the session, the history panel's state and the translator. `awaitingText` says why the
+ * server cannot be asked about the session, when it cannot (`useAwaitingServerText`): said instead of asking.
+ */
+export function useCanvasHistory(awaitingText: string | null = null) {
   const { checkpointName, setCheckpointName, setHistory, setHistoryOpen, setLocalCheckpoints } = useSessionPanelsSlice();
   const { timeline } = useSessionTimelineSlice();
   const { title } = useCanvasViewSlice();
+  const shownName = useShownBoardName();
   const { viewportRef } = useCanvasRefsSlice();
   const { t } = useCanvasI18nSlice();
   const { nodes, edges, setNodes, setEdges } = useCanvasGraph();
@@ -27,9 +32,11 @@ export function useCanvasHistory() {
     // A LOCAL board has a history too, now. It used to be told to sign in — on the one
     // surface where an agent is most likely to have just rewritten half the board.
     if (persistence !== 'server') { setLocalCheckpoints(localCheckpointSummaries(sessionId)); return; }
+    // The panel says why, and opens it again once there is something to ask.
+    if (awaitingText) return;
     void creationSessionsApi.history.list(sessionId).then((result) => setHistory(result.snapshots))
       .catch((error) => setNotice(faultText(error, t('noticeLoadHistoryFailed'))));
-  }, [persistence, sessionId, setHistory, setHistoryOpen, setLocalCheckpoints, setNotice, t]);
+  }, [awaitingText, persistence, sessionId, setHistory, setHistoryOpen, setLocalCheckpoints, setNotice, t]);
 
   const restoreLocalCheckpoint = useCallback((checkpointId: string) => {
     if (!canEdit) return;
@@ -45,6 +52,7 @@ export function useCanvasHistory() {
 
   const restoreRevision = useCallback((targetRevision: number) => {
     if (!canEdit || persistence !== 'server') return;
+    if (awaitingText) { setNotice(awaitingText); return; }
     setNotice(t('noticeRestoringRevision', { revision: targetRevision }));
     void creationSessionsApi.history.get(sessionId, targetRevision).then((snapshot) => {
       const restored = flowFromSnapshotGraph(snapshot.graph);
@@ -53,7 +61,7 @@ export function useCanvasHistory() {
       setHistoryOpen(false);
       setNotice(t('noticeRevisionRestored', { revision: targetRevision }));
     }).catch((error) => setNotice(faultText(error, t('noticeRestoreRevisionFailed'))));
-  }, [canEdit, persistence, sessionId, setEdges, setHistoryOpen, setNodes, setNotice, t]);
+  }, [awaitingText, canEdit, persistence, sessionId, setEdges, setHistoryOpen, setNodes, setNotice, t]);
 
   /**
    * Name a checkpoint.
@@ -80,17 +88,19 @@ export function useCanvasHistory() {
       setNotice(t('noticeCheckpointSaved', { label }));
       return;
     }
+    if (awaitingText) { setNotice(awaitingText); return; }
     void creationSessionsApi.history.checkpoint(sessionId, label).then(() => {
       setCheckpointName('');
       setNotice(t('noticeCheckpointSaved', { label }));
       return creationSessionsApi.history.list(sessionId);
     }).then((result) => setHistory(result.snapshots)).catch((error) => setNotice(faultText(error, t('noticeSaveCheckpointFailed'))));
-  }, [canEdit, checkpointName, edges, nodes, persistence, sessionId, setCheckpointName, setHistory, setLocalCheckpoints, setNotice, t]);
+  }, [awaitingText, canEdit, checkpointName, edges, nodes, persistence, sessionId, setCheckpointName, setHistory, setLocalCheckpoints, setNotice, t]);
 
   const exportSession = useCallback(() => {
-    const filename = `${safeDownloadName(title)}.builderforce-canvas.json`;
+    const filename = `${safeDownloadName(shownName)}.builderforce-canvas.json`;
     setNotice(t('noticePreparingExport'));
-    if (persistence === 'local') {
+    // What the server does not hold is exported as it is on this device.
+    if (persistence === 'local' || awaitingText) {
       downloadJson({
         format: 'builderforce.creation-session.v1', exportedAt: new Date().toISOString(),
         session: { id: sessionId, title, persistence: 'local' }, nodes, edges, timeline,
@@ -103,6 +113,6 @@ export function useCanvasHistory() {
       downloadJson(payload, filename);
       setNotice(t('noticeExportDownloaded'));
     }).catch((error) => setNotice(faultText(error, t('noticeExportFailed'))));
-  }, [edges, camera, nodes, persistence, sessionId, setNotice, t, timeline, title, viewportRef]);
+  }, [awaitingText, edges, camera, nodes, persistence, sessionId, setNotice, shownName, t, timeline, title, viewportRef]);
   return { exportSession, openHistory, createCheckpoint, restoreRevision, restoreLocalCheckpoint };
 }

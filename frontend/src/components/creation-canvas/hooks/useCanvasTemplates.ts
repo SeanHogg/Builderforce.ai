@@ -18,8 +18,11 @@ import { useBoardCamera } from '../boardCamera';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionObjectsSlice } from '../chrome/canvasSessionSlices';
 
-/** Everything is read from context: the board, the session, the revision and the template state. */
-export function useCanvasTemplates() {
+/**
+ * Everything is read from context: the board, the session, the revision and the template state. `awaitingText` says why the server
+ * cannot be asked about the session, when it cannot (`useAwaitingServerText`).
+ */
+export function useCanvasTemplates(awaitingText: string | null = null) {
   const { commitRevision, revisionRef } = useCanvasRefsSlice();
   const { canvasText, locale, t, templateText } = useCanvasI18nSlice();
   const { setFramePresets, setServerTemplates, setTemplateOpen } = useCanvasTemplatesSlice();
@@ -95,6 +98,7 @@ export function useCanvasTemplates() {
 
   const applyServerTemplate = useCallback((template: ServerCreationTemplate) => {
     if (persistence !== 'server' || !canEdit) return;
+    if (awaitingText) { setNotice(awaitingText); return; }
     setNotice(t('noticeAddingTemplate', { name: template.name }));
     void creationSessionsApi.templates.apply(sessionId, template.id, revisionRef.current).then(async (result) => {
       commitRevision(result.revision);
@@ -103,6 +107,6 @@ export function useCanvasTemplates() {
       setNodes(flow.nodes); setEdges(flow.edges); setPersistedObjectIds(new Set(flow.nodes.map((node) => node.id))); setTemplateOpen(false); setNotice(t('noticeTemplateAdded', { name: template.name }));
       frameCanvasCards(camera, result.objectIds);
     }).catch((error) => setNotice(faultText(error, t('noticeTemplateFailed'))));
-  }, [canEdit, commitRevision, camera, persistence, revisionRef, sessionId, setEdges, setNodes, setNotice, setPersistedObjectIds, setTemplateOpen, t]);
+  }, [awaitingText, canEdit, commitRevision, camera, persistence, revisionRef, sessionId, setEdges, setNodes, setNotice, setPersistedObjectIds, setTemplateOpen, t]);
   return { applyTemplate, applyServerTemplate, addFramePreset, saveFramePreset };
 }
