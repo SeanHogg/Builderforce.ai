@@ -3,6 +3,7 @@
 // each state at the top of themselves.
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
+import { ThemeToggleButton } from '@/components/ThemeToggleButton';
 import {
   CONNECTION_ENDS,
   CONNECTION_LINES,
@@ -99,6 +100,8 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
           the SESSION, not about which way it is being read. On a phone this menu fills the
           screen, so it leaves when it opens one: it would hide the panel it just opened. */}
       {canvasDocksIn('view').map(({ id, icon }) => <button key={id} type="button" className={styles.sessionActionButton} onClick={() => { toggle(id); if (phoneViewport) onDismiss(); }} aria-pressed={open === id} aria-label={dockTitle(id)} title={dockTitle(id)}><Icon {...icon} size={null} /></button>)}
+      {/* A phone's session page draws no site header, which is where a guest's theme switch is. */}
+      {phoneViewport && <ThemeToggleButton className={styles.sessionActionButton} />}
     </div>
 
     <span className={commandBarStyles.moreMenuHeading}>{t('createAndView')}</span>

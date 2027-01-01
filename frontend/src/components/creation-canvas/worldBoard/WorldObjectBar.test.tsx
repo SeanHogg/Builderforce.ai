@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
@@ -41,11 +41,30 @@ describe('the bar over the World\'s ground', () => {
     expect(camera.fit).toHaveBeenCalledTimes(2);
   });
 
+  it('regression: it is one row with one Tab stop, and the arrow keys reach every icon, Map from above too', () => {
+    bar();
+    const icons = within(screen.getByRole('toolbar')).getAllByRole('button');
+    expect(icons).toHaveLength(5);
+    expect(icons.filter((icon) => icon.tabIndex === 0)).toEqual([icons[0]]);
+    icons[0]!.focus();
+    for (const next of icons.slice(1)) {
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+      expect(next).toHaveFocus();
+      expect(next).toHaveAttribute('tabindex', '0');
+    }
+    expect(screen.getByRole('button', { name: 'Map from above' })).toHaveFocus();
+  });
+
   it('regression: Select several stays pressed while the picker that Add opened is open too', () => {
     bar({ objectPickerOpen: true, canvasGesture: 'select' });
     expect(screen.getByRole('button', { name: 'Add object' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Select several' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Draw' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('regression: what acts once is not announced as a switch that is off, and the row\'s name covers arranging and looking', () => {
+    bar();
+    for (const name of ['Draw', 'See everything', 'Map from above']) expect(screen.getByRole('button', { name })).not.toHaveAttribute('aria-pressed');
+    expect(screen.getByRole('toolbar', { name: 'Arrange and view the ground' })).toBeInTheDocument();
   });
 
   it('regression: on a phone one icon brings out the questions and the timeline, and puts them away again', () => {

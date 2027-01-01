@@ -1,5 +1,5 @@
 /** The world HUD, to the mockup (596-614): breadcrumb, the knowledge view's question / Colour by / Height slot, the Look / Walk / Design switch, and the chips. */
-import { useContext, useEffect } from 'react';
+import { useContext, useEffect, type ReactNode } from 'react';
 import { useCopyText } from '../copyText';
 import { fillTemplate } from '../template';
 import type { AgentWorldCopy } from './agentWorldTypes';
@@ -39,9 +39,11 @@ export interface WorldHudProps {
     onBackToLive: () => void;
     onOpenOnGithub: (() => void) | undefined;
     focus: { name: string; clear(): void } | null;
+    /** The elevators (a code building's, the HQ's): last in the bar's own flow, so they never stand on its controls. */
+    elevator?: ReactNode;
 }
 
-export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, needsCount, onNeeds, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus }: WorldHudProps) {
+export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, needsCount, onNeeds, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus, elevator }: WorldHudProps) {
     const { mode, setMode } = useContext(WorldModeContext);
     const toast = useContext(ToastContext);
     const copier = useCopyText();
@@ -79,6 +81,7 @@ export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, n
                     <span>{fillTemplate(copy.focusedOn, { name: focus.name })}</span>
                     <NoteActions label={focus.name} items={[{ id: 'clear', label: copy.clearFocus, icon: 'close', run: focus.clear }]} /></div> : null}
             </div>
+            {elevator}
         </div>
     );
 }

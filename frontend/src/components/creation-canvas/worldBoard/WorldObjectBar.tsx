@@ -60,25 +60,25 @@ export function WorldObjectBar() {
   };
   /** Marks are drawn true from straight above. */
   const draw = () => { camera()?.fromAbove?.(); setDrawing(readDrawingPreferences()); };
-  const tools: Record<string, () => void> = {
+  const acts: Record<string, () => void> = {
     add, draw,
     select: () => setCanvasGesture((current) => (current === 'select' ? 'pan' : 'select')),
     tools: () => setToolsOut((out) => !out),
-  };
-  const looks: Record<string, () => void> = {
     fit: () => camera()?.fit(),
     map: () => { camera()?.fromAbove?.(); camera()?.fit(); },
   };
   return <div ref={row} className={styles.bar} data-tools={phoneViewport ? (toolsOut ? 'open' : 'folded') : undefined} data-testid="world-object-bar" data-tour="creation-object-palette">
+    {/* ONE row, so one Tab stop and the arrow keys reach every icon in it. */}
     <IconBar
-      label={t('label')} mode="toggle" value={null} onPick={(id) => tools[id]?.()}
+      label={t('label')} mode="actions" value={null} onPick={(id) => acts[id]?.()}
       items={[
         ...(cardsEditable ? [{ id: 'add', label: t('add'), icon: 'add-object', pressed: objectPickerOpen, data: { 'data-testid': 'canvas-quick-add' } }] : []),
         { id: 'select', label: t('select'), icon: 'marquee-select', pressed: canvasGesture === 'select' },
         ...(cardsEditable ? [{ id: 'draw', label: t('draw'), icon: 'draw' }] : []),
         ...(phoneViewport ? [{ id: 'tools', label: t('tools'), icon: 'menu', pressed: toolsOut, data: { 'data-testid': 'world-tools' } }] : []),
+        { id: 'fit', label: t('fit'), icon: 'fit-view', data: { 'data-testid': 'canvas-view-fit' } },
+        { id: 'map', label: t('map'), icon: 'minimap' },
       ]}
     />
-    <IconBar label={t('look')} mode="actions" value={null} onPick={(id) => looks[id]?.()} items={[{ id: 'fit', label: t('fit'), icon: 'fit-view', data: { 'data-testid': 'canvas-view-fit' } }, { id: 'map', label: t('map'), icon: 'minimap' }]} />
   </div>;
 }

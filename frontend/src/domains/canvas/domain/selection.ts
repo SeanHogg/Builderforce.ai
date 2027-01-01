@@ -47,6 +47,14 @@ export function selectionWithoutRemoved<S extends Selection>(selection: S, befor
   return removed.size ? selection.filter((id) => !removed.has(id)) : selection;
 }
 
+interface Marked { selected?: boolean }
+
+/** The board without the `selected` marks its objects and connections carry: what two states are compared by, as a selection is no change of the board. */
+export function withoutSelection<G extends { nodes: readonly Marked[]; edges: readonly Marked[] }>(graph: G): G {
+  const plain = ({ selected: _selected, ...item }: Marked) => item;
+  return { ...graph, nodes: graph.nodes.map(plain), edges: graph.edges.map(plain) };
+}
+
 /** Whether a selection already satisfies the invariant, for a test or an assert. */
 export function selectionViolations(selection: Selection, nodes: readonly CanvasObject[]): string[] {
   const present = new Set(nodes.map((node) => node.id));

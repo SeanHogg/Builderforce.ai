@@ -31241,14 +31241,13 @@
       "moved": "{title} 已移至第 {position} 项，共 {count} 项"
     },
     "worldBar": {
-      "label": "整理此处的对象",
-      "look": "查看四周",
+      "label": "整理和查看地面",
       "add": "添加对象",
       "select": "选择多个",
       "draw": "绘图",
       "fit": "查看全部",
       "map": "俯视地图",
-    "tools": "问题和时间线"
+      "tools": "问题和时间线"
     },
     "outlineAct": {
       "add": "添加对象",

@@ -31247,14 +31247,13 @@
       "moved": "{title} : maintenant en position {position} sur {count}"
     },
     "worldBar": {
-      "label": "Organiser ce qui se trouve ici",
-      "look": "Regarder autour",
+      "label": "Organiser et voir le sol",
       "add": "Ajouter un objet",
       "select": "En sélectionner plusieurs",
       "draw": "Dessiner",
       "fit": "Tout voir",
       "map": "Carte vue du dessus",
-    "tools": "Questions et chronologie"
+      "tools": "Questions et chronologie"
     },
     "outlineAct": {
       "add": "Ajouter un objet",

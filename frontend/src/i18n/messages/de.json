@@ -31247,14 +31247,13 @@
       "moved": "{title} an Position {position} von {count} verschoben"
     },
     "worldBar": {
-      "label": "Anordnen, was hier steht",
-      "look": "Umsehen",
+      "label": "Boden anordnen und ansehen",
       "add": "Objekt hinzufügen",
       "select": "Mehrere auswählen",
       "draw": "Zeichnen",
       "fit": "Alles zeigen",
       "map": "Karte von oben",
-    "tools": "Fragen und Zeitleiste"
+      "tools": "Fragen und Zeitleiste"
     },
     "outlineAct": {
       "add": "Objekt hinzufügen",

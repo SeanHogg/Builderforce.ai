@@ -15,6 +15,7 @@ import { creationObjectName } from '../creationObjectRegistry';
 import { canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
 import { useCanvasFocusSlice, useCanvasI18nSlice, useCanvasPanelsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSync } from '../canvasRuntimeContext';
+import { useCanvasHistorySteps } from './useCanvasHistoryCheckpoint';
 
 export function useCanvasEditing() {
   const { cardsEditable, nodesRef, framedBoardRef, updateNodeData } = useCanvasSync();
@@ -27,28 +28,19 @@ export function useCanvasEditing() {
   const { setNotice } = useCanvasNoticeWriters();
   const { placeAppendedRef } = useCanvasFlowRefs();
   const camera = useBoardCamera();
-  const { journalRef, undoStackRef, redoStackRef, historyBaselineRef, historyApplyingRef } = useCanvasActionHistory();
+  const { journalRef, historyApplyingRef } = useCanvasActionHistory();
+  const { stepBack, stepForward } = useCanvasHistorySteps();
   const { canEdit } = useCanvasSessionFacts();
   /** The copied objects live here alone: only copy and paste ever touch them. */
   const canvasClipboardRef = useRef<{ nodes: CreationFlowNode[]; edges: Edge[] } | null>(null);
-  const restoreGraphState = useCallback((serialized: string) => {
-    const graph = JSON.parse(serialized) as { nodes: CreationFlowNode[]; edges: Edge[] };
-    historyApplyingRef.current = true;
-    historyBaselineRef.current = serialized;
-    setNodes(graph.nodes); setEdges(graph.edges);
-    window.setTimeout(() => { historyApplyingRef.current = false; }, 0);
-  }, [historyApplyingRef, historyBaselineRef, setEdges, setNodes]);
-
   const undo = useCallback(() => {
-    const prior = undoStackRef.current.pop(); if (!prior) { journalRef.current.record({ kind: 'user', label: 'undo', ok: false, detail: 'nothing to undo' }); setNotice(t('noticeNothingToUndo')); return; }
-    journalRef.current.record({ kind: 'user', label: 'undo' });
-    redoStackRef.current.push(JSON.stringify({ nodes, edges })); restoreGraphState(prior); setNotice(t('noticeChangeUndone'));
-  }, [edges, journalRef, nodes, redoStackRef, restoreGraphState, setNotice, t, undoStackRef]);
+    if (!stepBack()) { journalRef.current.record({ kind: 'user', label: 'undo', ok: false, detail: 'nothing to undo' }); setNotice(t('noticeNothingToUndo')); return; }
+    journalRef.current.record({ kind: 'user', label: 'undo' }); setNotice(t('noticeChangeUndone'));
+  }, [journalRef, setNotice, stepBack, t]);
   const redo = useCallback(() => {
-    const next = redoStackRef.current.pop(); if (!next) { journalRef.current.record({ kind: 'user', label: 'redo', ok: false, detail: 'nothing to redo' }); setNotice(t('noticeNothingToRedo')); return; }
-    journalRef.current.record({ kind: 'user', label: 'redo' });
-    undoStackRef.current.push(JSON.stringify({ nodes, edges })); restoreGraphState(next); setNotice(t('noticeChangeRedone'));
-  }, [edges, journalRef, nodes, redoStackRef, restoreGraphState, setNotice, t, undoStackRef]);
+    if (!stepForward()) { journalRef.current.record({ kind: 'user', label: 'redo', ok: false, detail: 'nothing to redo' }); setNotice(t('noticeNothingToRedo')); return; }
+    journalRef.current.record({ kind: 'user', label: 'redo' }); setNotice(t('noticeChangeRedone'));
+  }, [journalRef, setNotice, stepForward, t]);
 
   // Operator decision 2026-09-12: anything placed into a COLLAPSED frame — dropped,
   // dragged, pasted, imported, applied from Brain, adopted from a collaborator — opens

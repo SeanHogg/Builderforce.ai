@@ -30505,14 +30505,13 @@
       "moved": "{title} moved to {position} of {count}"
     },
     "worldBar": {
-      "label": "Arrange what stands here",
-      "look": "Look around",
+      "label": "Arrange and view the ground",
       "add": "Add object",
       "select": "Select several",
       "draw": "Draw",
       "fit": "See everything",
       "map": "Map from above",
-    "tools": "Questions and timeline"
+      "tools": "Questions and timeline"
     },
     "outlineAct": {
       "add": "Add object",

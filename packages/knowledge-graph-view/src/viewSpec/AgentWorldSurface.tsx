@@ -323,11 +323,10 @@ export function AgentWorldSurface({
                 {signAnchor && effectiveSite.status !== 'loading' ? createPortal(siteSign, signAnchor) : siteSign}
                 <WorldHud copy={copy} scene={hq.scene} view={inside.scene ? null : viewCrumb} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} pending={graph ? null : headerTools.labels} needsCount={needsCount} onNeeds={() => choose('needsYou')}
                     notInView={notInView} onNotInView={graph ? () => { if (!graph.showView('list')) notWired(copy.views); } : undefined}
-                    live={live} onBackToLive={backToLive} onOpenOnGithub={replaying && onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus} />
+                    live={live} onBackToLive={backToLive} onOpenOnGithub={replaying && onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus}
+                    elevator={<>{graph ? <div ref={setElevator} className="hud aw-elevator" data-testid="agent-world-elevator" /> : null}{hq.elevator}</>} />
                 {graph?.noWebgl || rig?.noWebgl ? <p className="hud aw-nogl" role="status" data-testid="agent-world-nogl">{copy.noWebgl}</p> : null}
                 {railShown ? <WorldNavRail copy={copy} rig={navRig} flat={railFlat(rig, graph)} onFlat={railSetFlat(rig, graph)} onHelp={worldDraws ? () => setCoachOpen(true) : undefined} /> : null}
-                {graph ? <div ref={setElevator} className="hud aw-elevator" data-testid="agent-world-elevator" /> : null}
-                {hq.elevator}
                 {coachOpen ? <WorldCoach copy={copy} onClose={closeCoach} /> : null}
                 {toast.node}
                 <WorldSidePanel copy={copy} open={open || hasObject} wide={hasObject || !!override || tab === 'selected' && !!(widePanel || selected)}

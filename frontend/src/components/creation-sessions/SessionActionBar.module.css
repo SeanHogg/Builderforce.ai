@@ -24,10 +24,6 @@
   color: var(--text-primary);
 }
 
-.danger {
-  color: var(--danger-text);
-}
-
 .label {
   display: none;
   white-space: nowrap;

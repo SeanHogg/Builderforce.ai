@@ -43,7 +43,8 @@
 /* Before the stage publishes: the column stands, its knob a placeholder. */
 .aw-zoomrail[data-pending] .aw-zoomrail__knob { background:var(--bf-border); }
 
-.aw-elevator { position:absolute; z-index:3; right:calc(var(--bf-ctl-size,32px) + 38px); top:12px; box-sizing:border-box; width:min(210px,calc(100% - 140px)); padding:8px; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
+/* Last in the top bar's own rows: at its right end, or on a row of its own there when the row is full. */
+.aw-elevator { flex:none; margin-inline-start:auto; box-sizing:border-box; width:min(210px,100%); padding:8px; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
 .aw-elevator:empty, .aw-elevator[hidden] { display:none; }
 .aw-nogl { position:absolute; z-index:3; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; color:var(--bf-text-muted); }
 

@@ -66,6 +66,7 @@ export function CanvasTestValues({ board, boardState, session, sessionState, con
   const historyValue = {
     journalRef: { current: { record: noop, begin: () => noop, entries: () => [] } }, recentJournalEvidence: () => [],
     undoStackRef: { current: [] }, redoStackRef: { current: [] }, historyBaselineRef: { current: null }, historyApplyingRef: { current: false },
+    storePendingStepRef: { current: null }, readHistory: () => ({ undoDepth: 0, actions: [] }),
     ...history,
   } as unknown as CanvasHistoryValue;
   // Each region-level context wraps `children` only when named, innermost first: sites, chat, handlers, actions, runtime, host.

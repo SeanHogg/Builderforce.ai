@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 /** Inside the HQ's building: the path a person took into a piece, the way out of it one Esc at a time, and the elevator between its levels. */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { building } from '../roomDesigner/buildingFixture';
 import { useRoomView, type RoomView } from '../roomDesigner/roomView';
+import { baseDeclarations } from '../testCss';
 import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
 import { AgentWorldSurface } from './AgentWorldSurface';
 import { useRoomInside } from './useRoomInside';
@@ -107,6 +111,18 @@ describe('the elevator', () => {
         openWorld();
         expect(elevator().getAllByRole('button').map((button) => button.textContent)).toEqual(['Floor 2 · Upstairs', `Floor 1 · ${copy.roomGround}`, 'Floor -1 · Cellar']);
         expect(pressed()).toEqual([]);
+    });
+
+    it('regression: it stands in the top bar\'s own rows after Look / Walk / Design, so it can never lie on them', () => {
+        openWorld();
+        const panel = screen.getByTestId('agent-world-room-elevator'), modes = screen.getByTestId('agent-world-modes');
+        expect(panel.parentElement).toBe(screen.getByTestId('agent-world-topbar'));
+        expect(modes.parentElement).toBe(panel.parentElement);
+        expect(modes.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'worldHud.css'), 'utf8');
+        expect(baseDeclarations(css, '.aw-topbar')).toContain('flex-wrap:wrap');
+        expect(baseDeclarations(css, '.aw-elevator')).toContain('margin-inline-start:auto');
+        expect(baseDeclarations(css, '.aw-elevator')).not.toMatch(/position:|top:|(?:^|;)right:/);
     });
 
     it('shows the floor that is pressed, and the whole building again', () => {

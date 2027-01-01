@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateAddUpdateTarget, selectionViolations, selectionWithinBoard, selectionWithoutRemoved, shouldAcquireCanvasObjectLock } from './selection';
+import { duplicateAddUpdateTarget, selectionViolations, selectionWithinBoard, selectionWithoutRemoved, shouldAcquireCanvasObjectLock, withoutSelection } from './selection';
 import type { CanvasObject, CreationObjectKind } from './canvasObject';
 
 function object(id: string, kind: string): CanvasObject {
@@ -35,6 +35,30 @@ describe('selectionWithinBoard', () => {
     const [violation] = selectionViolations(['ghost'], [object('a', 'website')]);
     expect(violation).toContain('ghost');
     expect(violation).toContain('selection only ever names objects');
+  });
+});
+
+describe('withoutSelection', () => {
+  const board = (mark: { selected?: boolean }) => ({
+    name: 'plan',
+    nodes: [{ ...object('a', 'website'), width: 40, ...mark }, { ...object('b', 'note'), data: { kind: 'note', title: 'b', selected: true } }],
+    edges: [{ id: 'e', source: 'a', target: 'b', label: 'feeds', ...mark }],
+  });
+
+  it('takes the mark off objects and connections and keeps everything else, a field of the same name in the data too', () => {
+    const marked = board({ selected: true });
+    expect(withoutSelection(marked)).toStrictEqual(board({}));
+    // The board it was given is left as it was.
+    expect(marked).toStrictEqual(board({ selected: true }));
+  });
+
+  it('regression: a selected, a let-go and a never selected copy of one board come out the same, and a real difference stays', () => {
+    const plain = JSON.stringify(withoutSelection(board({})));
+    expect(JSON.stringify(withoutSelection(board({ selected: true })))).toBe(plain);
+    expect(JSON.stringify(withoutSelection(board({ selected: false })))).toBe(plain);
+    const moved = board({ selected: true });
+    moved.nodes[0]!.position = { x: 5, y: 0 };
+    expect(JSON.stringify(withoutSelection(moved))).not.toBe(plain);
   });
 });
 

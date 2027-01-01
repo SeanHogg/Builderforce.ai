@@ -57,7 +57,7 @@ describe('regression: the World\'s rows on a phone', () => {
   });
 
   it('a desktop and the editor\'s World read none of it', () => {
-    const own = new Set(['.bar', '.bar > * + *']);
+    const own = new Set(['.bar', ".bar :global([data-iconbar-item='fit'])"]);
     for (const rule of cssRules(BAR)) {
       for (const selector of rule.selectors.filter((one) => !own.has(one))) {
         expect(rule.within, selector).toEqual([PHONE]);

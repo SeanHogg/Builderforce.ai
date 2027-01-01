@@ -32,7 +32,7 @@ import { useTranslations } from 'next-intl';
 /** `canvasActions` is the Brain vocabulary hook's result; everything else is read from the providers. */
 export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAction<unknown, unknown>[] }) {
   const { nodes, edges } = useCanvasGraph();
-  const { journalRef, undoStackRef } = useCanvasActionHistory();
+  const { readHistory } = useCanvasActionHistory();
   const { sessionId, persistence, role: sessionRole } = useCanvasSessionFacts();
   const { allMembers, pendingInvitations, realtimeState } = useCanvasRoom();
   const { effectiveSelectedIds, resolvedScopeMode, scopedNodes } = useCanvasLensScope();
@@ -91,10 +91,9 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
       pendingInvitationCount: pendingInvitations.length,
       unsavedChanges: currentGraphRef.current !== lastSavedGraphRef.current,
       saveInFlight: saveInFlightRef.current,
-      undoDepth: undoStackRef.current.length,
+      // The undo depth, and what the person and the agent DID, with durations.
+      ...readHistory(),
       brain: { scope: resolvedScopeMode, thinking, proposedChangeCount: proposedChanges.length, actionCount: canvasActions.length },
-      // What the person and the agent DID, with durations.
-      actions: journalRef.current.entries(),
       // How much of the board the last turn could actually see.
       scopedObjectCount: scopedNodes.length,
       buildEvidence: readCanvasBuildEvidence(),
@@ -112,7 +111,7 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
       trace: conv.trace, messages: conv.messages, running: conv.sending,
     });
     return `${report}\n\n${block}`;
-  }, [allMembers.length, canvasActions, conv, currentGraphRef, edges.length, effectiveSelectedIds, evidenceText, failoverPolicy, journalRef, lastSavedGraphRef, modelSurface, nodes, pendingInvitations.length, persistence, proposedChanges.length, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes.length, sessionId, sessionMode, sessionRole, thinking, title, undoStackRef]);
+  }, [allMembers.length, canvasActions, conv, currentGraphRef, edges.length, effectiveSelectedIds, evidenceText, failoverPolicy, lastSavedGraphRef, modelSurface, nodes, pendingInvitations.length, persistence, proposedChanges.length, readHistory, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes.length, sessionId, sessionMode, sessionRole, thinking, title]);
 
   /**
    * Unlike `buildDiagnostics` above (all in-memory canvas state), this reads

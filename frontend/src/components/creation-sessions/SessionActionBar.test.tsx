@@ -49,6 +49,15 @@ describe('SessionActionBar', () => {
     expect(screen.getByRole('option', { name: 'sessionManagement.folderNew' })).toBeInTheDocument();
   });
 
+  it('regression: Delete waits in the closed danger fold after the other actions, never as an icon of the row', () => {
+    renderBar();
+    const fold = screen.getByText('agentWorldShell.dangerZone').closest('details')!;
+    expect(fold.open).toBe(false);
+    const inFold = (name: string) => fold.contains(screen.getByRole('button', { name }));
+    expect(inFold('sessionManagement.delete')).toBe(true);
+    expect(['rename', 'move', 'merge'].map((id) => inFold(`sessionManagement.${id}`))).toEqual([false, false, false]);
+  });
+
   it('routes deletion through the canonical confirm dialog', async () => {
     confirmSpy.mockClear();
     const nativeConfirm = vi.spyOn(window, 'confirm');

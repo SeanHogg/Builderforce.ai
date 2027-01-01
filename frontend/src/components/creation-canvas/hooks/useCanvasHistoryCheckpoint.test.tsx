@@ -42,6 +42,19 @@ describe('useCanvasHistoryCheckpoint', () => {
     expect(historyBaselineRef.current).toBe(JSON.stringify({ nodes: [NODE], edges: [] }));
   });
 
+  it('regression: selecting objects is no undo step, so Undo reverts the last edit and Redo keeps what it had', () => {
+    const { undoStackRef, redoStackRef, historyBaselineRef, record } = mount(JSON.stringify({ nodes: [{ ...NODE, selected: true }], edges: [] }));
+    expect(undoStackRef.current).toEqual([]);
+    expect(redoStackRef.current).toEqual(['stale']);
+    expect(record).not.toHaveBeenCalled();
+    expect(historyBaselineRef.current).toBe(JSON.stringify({ nodes: [NODE], edges: [] }));
+  });
+
+  it('a move made together with a selection is a step', () => {
+    const before = JSON.stringify({ nodes: [{ ...NODE, selected: true, position: { x: 9, y: 0 } }], edges: [] });
+    expect(mount(before).undoStackRef.current).toEqual([before]);
+  });
+
   it('records the first settled graph as the baseline without reporting anything', () => {
     const { historyBaselineRef, undoStackRef } = mount(null);
     expect(report).not.toHaveBeenCalled();
