@@ -118,6 +118,25 @@ describe("handleWorldRoomMessage", () => {
     expect(files.size).toBe(0);
   });
 
+  it("regression: never writes over a room a newer version saved, and says so", async () => {
+    const newer = new TextEncoder().encode(JSON.stringify({ ...design, schemaVersion: 99, rooftops: ["garden"] }));
+    files.set("/ws/.builderforce/hq.room.json", newer);
+    await call({ type: "agentWorld.room.write", design }).done;
+    expect(files.get("/ws/.builderforce/hq.room.json")).toBe(newer);
+    expect(messages.warn).toHaveBeenCalledWith(expect.stringContaining("saved by a newer version"));
+  });
+
+  it("regression: never writes a newer room it was handed, which it only read in part", async () => {
+    await call({ type: "agentWorld.room.write", design: { ...design, schemaVersion: 99 } }).done;
+    expect(files.size).toBe(0);
+  });
+
+  it("saves over a stored file nobody can read", async () => {
+    files.set("/ws/.builderforce/hq.room.json", new TextEncoder().encode("{ broken"));
+    await call({ type: "agentWorld.room.write", design }).done;
+    expect(JSON.parse(text(files.get("/ws/.builderforce/hq.room.json")))).toEqual(design);
+  });
+
   it("reports a stored file it cannot parse instead of treating it as empty", async () => {
     files.set("/ws/.builderforce/hq.room.json", new TextEncoder().encode("{ broken"));
     const { respond, done } = call({ type: "agentWorld.room.read", id: "r3" });

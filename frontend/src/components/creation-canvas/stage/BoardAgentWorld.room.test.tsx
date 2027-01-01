@@ -11,6 +11,7 @@ import type { WorldRoom } from '@builderforce/knowledge-graph-view';
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { CanvasBoardBridgeProvider } from '../canvasBoardBridge';
 import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
+import { readCanvasMediaBytes } from '@/lib/canvasMediaStore';
 import { BoardAgentWorld } from './BoardAgentWorld';
 
 const seen = vi.hoisted(() => ({ room: undefined as WorldRoom | undefined }));
@@ -52,5 +53,10 @@ describe('regression: the World\'s room is the board\'s room, written through th
     renderWorld(null);
     expect(seen.room?.design.furniture.some((item) => item.id === desk.id)).toBe(true);
     expect(seen.room?.onChange).toBeUndefined();
+  });
+
+  it('regression: the World can read uploaded models through the signed-in reader, so they are drawn and not shown as boxes', () => {
+    renderWorld(null);
+    expect(seen.room?.readModel).toBe(readCanvasMediaBytes);
   });
 });

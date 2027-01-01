@@ -88,6 +88,26 @@ describe('useWorldRoom', () => {
     expect(writes()).toHaveLength(1);
   });
 
+  it('regression: a room a newer version saved is shown and never written, not even by an edit made while it was being read', async () => {
+    host.answer = () => ({ design: { ...kitchen, schemaVersion: 99 } });
+    const { result, unmount } = renderHook(() => useWorldRoom(pieceName));
+    act(() => { result.current.change(roomLayoutDesign('boardroom')); });
+    await act(async () => {});
+    expect(result.current.design).toMatchObject({ schemaVersion: 99, layout: 'kitchen' });
+    expect(result.current.room.onChange).toBeUndefined();
+    act(() => { result.current.applyPreset('openPlan'); });
+    expect(result.current.design.layout).toBe('kitchen');
+    unmount();
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('hands the World the reader its uploaded models are drawn with', async () => {
+    const readModel = vi.fn(async () => new ArrayBuffer(0));
+    const { result } = renderHook(() => useWorldRoom(pieceName, readModel));
+    await act(async () => {});
+    expect(result.current.room.readModel).toBe(readModel);
+  });
+
   it('shares ONE picked piece between the stage and the tab', async () => {
     const { result } = renderHook(() => useWorldRoom(pieceName));
     await act(async () => {});

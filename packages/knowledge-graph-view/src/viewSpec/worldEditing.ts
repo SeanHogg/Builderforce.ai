@@ -24,7 +24,8 @@ export interface GroundStroke {
 export interface WorldObjectPlacement extends GroundRect {
     /** It can be selected, copied and unlocked, but not moved, resized or deleted. */
     locked?: boolean;
-    resizable?: boolean;
+    /** It can be resized, down to this size. */
+    resizable?: { width: number; depth: number };
     /** The named ways out of a step that decides: one connect handle each. Absent ⇒ one unnamed handle. */
     outlets?: readonly { id: string; name: string }[];
     /** Landmark `ink`: its marks. */

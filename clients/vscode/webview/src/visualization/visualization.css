@@ -150,6 +150,47 @@
 }
 
 
+/* ── The host's lists in the World (Needs you, Chats, Changes, Insights) ───────────
+   One column that wraps, so a narrow drawer never cuts off a row's actions. */
+.bf-ws { display: grid; gap: 12px; font-size: 12px; color: var(--vscode-foreground); }
+.bf-ws h3 { margin: 0; font-size: 12px; font-weight: 600; }
+.bf-ws small { color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+.bf-ws__head, .bf-ws__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.bf-ws__head { padding-block-end: 4px; border-block-end: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent)); }
+.bf-ws__head > h3 { flex: 1 1 auto; }
+.bf-ws__rows { margin: 0; padding: 0; list-style: none; }
+.bf-ws__rows .bf-ws__rows { padding-inline-start: 14px; }
+.bf-ws__row { padding: 3px 2px; border: 1px solid transparent; border-radius: 4px; }
+.bf-ws__row:hover { background: var(--vscode-list-hoverBackground); border-color: var(--vscode-contrastActiveBorder, transparent); }
+.bf-ws__head h3 > button, .bf-ws__name, .bf-ws__toggle { border: 0; padding: 2px; background: none; color: inherit; font: inherit; text-align: start; }
+.bf-ws__head h3 > button, button.bf-ws__name, .bf-ws__toggle { cursor: pointer; }
+.bf-ws__name { flex: 1 1 8rem; min-width: 0; }
+.bf-ws__label { overflow-wrap: anywhere; margin-inline-end: 6px; }
+.bf-ws button:focus-visible, .bf-ws summary:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.bf-ws__chevron { display: inline-block; width: 1em; }
+[aria-expanded='true'] > .bf-ws__chevron { transform: rotate(90deg); }
+.bf-ws__mark { flex: 0 0 auto; width: 1.1em; text-align: center; font-weight: 700; color: var(--vscode-descriptionForeground); }
+.bf-ws__mark[data-tone='running'] { color: var(--vscode-charts-blue, var(--vscode-foreground)); }
+.bf-ws__mark[data-tone='waiting'] { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
+.bf-ws__mark[data-tone='failed'] { color: var(--vscode-errorForeground, var(--vscode-foreground)); }
+.bf-ws__mark[data-tone='done'] { color: var(--vscode-testing-iconPassed, var(--vscode-foreground)); }
+.bf-ws__people { flex: 0 0 auto; height: 16px; }
+.bf-ws__actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.bf-ws__more { flex: 0 0 auto; }
+.bf-ws__more[open] { flex: 1 1 100%; }
+.bf-ws__more > summary { width: 24px; margin-inline-start: auto; border-radius: 4px; text-align: center; line-height: 20px; list-style: none; cursor: pointer; }
+.bf-ws__more > summary::-webkit-details-marker { display: none; }
+.bf-ws__more > summary:hover { background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground)); }
+
+/* A page that was a screen of its own scrolls with the place that holds it. */
+.bf-world-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.bf-world-page .bf-scroll-screen { height: auto; overflow: visible; }
+.bf-world-page__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bf-world-page__bar .ds-tab { padding: 4px 10px; border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent)); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.bf-world-page__bar .ds-tab[aria-pressed='true'] { background: var(--vscode-button-secondaryBackground, transparent); color: var(--vscode-button-secondaryForeground, inherit); border-color: var(--vscode-focusBorder); }
+.bf-world-page__bar .ds-tab:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.bf-agent-world .bf-notice { flex-wrap: wrap; margin: 0 0 8px; }
+
 .bf-world-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(11rem, 1fr); gap: .5rem; overflow-x: auto; }
 .bf-world-board > section { padding: .5rem; background: var(--vscode-sideBar-background); }
 .bf-world-board article > .ds-btn:first-child { white-space: normal; overflow-wrap: anywhere; height: auto; text-align: start; }

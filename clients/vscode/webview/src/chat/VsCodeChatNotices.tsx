@@ -25,6 +25,7 @@ import { invalidatePlanSnapshot } from '../auth/planSnapshot';
 import { post, refreshToken, type InitData, type LabelBundle } from '../bridge/vscodeBridge';
 import { chatErrorLabels, makeT } from './chatLabels';
 import { modelRemedies } from './inferenceModeOption';
+import { NoFolderNotice } from './NoFolderNotice';
 import { SignedOutBanner } from './SignedOutBanner';
 
 export function VsCodeChatNotices({ conv, chatsError, onDismissChatsError, bundle, init, composerId }: {
@@ -57,6 +58,7 @@ export function VsCodeChatNotices({ conv, chatsError, onDismissChatsError, bundl
   return (
     <>
       {init && <SignedOutBanner init={init} />}
+      {init && <NoFolderNotice init={init} />}
       {byo.show && (
         <ChatErrorBanner
           className="bf-notice"

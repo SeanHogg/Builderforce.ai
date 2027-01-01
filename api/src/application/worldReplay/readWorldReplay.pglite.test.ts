@@ -150,6 +150,7 @@ describe('where detail ends', () => {
       { day, source: 'tools', agentId: 'agent-7', name: 'Bob', tool: 'read_file', calls: 12, firstAt: FROM + 2 * 60_000, lastAt: FROM + 8 * 60_000 },
     ]);
     // Within full detail there is nothing to summarise.
+    __clearL1CacheForTests();
     expect((await read()).days).toEqual([]);
   });
 });
@@ -157,19 +158,11 @@ describe('where detail ends', () => {
 describe('the page cache', () => {
   it('a closed range is read once, and never for another person', async () => {
     await store.insert('executions', run(1, 11, 1, 9));
-    const values = new Map<string, string>();
-    const kv = {
-      get: async (key: string) => values.get(key) ?? null,
-      put: async (key: string, value: string) => { values.set(key, value); },
-      delete: async (key: string) => { values.delete(key); },
-    };
-    const cached = { AUTH_CACHE_KV: kv } as unknown as Env;
-    const ask = (who: typeof boss) => readWorldReplay(cached, store.db, who, { kind: 'project', projectId: PROJECT }, { from: String(FROM), to: String(TO) }, NOW);
-    const first = await ask(boss);
-    expect(first?.events).not.toEqual([]);
-    await store.client.exec('DELETE FROM executions');
-    expect(await ask(boss)).toEqual(first);
+    const first = await read();
+    expect(first.events).not.toEqual([]);
     // The security ticket's run is in the manager's page and must not reach somebody who may not see that ticket.
-    expect((await ask(ann))?.events).toEqual([]);
+    expect((await read({}, NOW, ann)).events).toEqual([]);
+    await store.client.exec('DELETE FROM executions');
+    expect(await read()).toEqual(first);
   });
 });

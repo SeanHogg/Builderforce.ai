@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import type { ReactNode } from 'react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { Mesh } from 'three';
+import type { CanvasRoomDesign, RoomFurniture } from '@builderforce/creation-canvas-contract';
+
+// Outside a scene drei's DOM overlay cannot mount: its words are drawn in place.
+vi.mock('@react-three/drei', () => ({ Html: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+
+import { triangleGlb } from '../models/__fixtures__/modelFiles';
+import { holdModel, type ReadModelFile } from './modelCache';
+import { RoomFurnitureLayer } from './RoomFurnitureLayer';
+import { ROOM_TOKENS, composeRoomPalette, type RoomColorRole } from './roomSeating';
+import { uploadedModelRenderer } from './UploadedModel';
+
+const palette = composeRoomPalette(Object.fromEntries(Object.keys(ROOM_TOKENS).map((role) => [role, '#808080'])) as Record<RoomColorRole, string>, 'dark');
+const words = { loading: 'Loading model', failed: 'Model not readable' };
+const url = 'https://files.example/tower.glb';
+const model = { url, format: 'glb' } as const;
+const piece = (id: string, extra: Partial<RoomFurniture> = {}): RoomFurniture => ({ id, kind: 'model', position: [0, 0, 0], yaw: 0, scale: [1, 1, 1], ...extra });
+const room = (furniture: RoomFurniture[], extra: Partial<CanvasRoomDesign> = {}): CanvasRoomDesign =>
+  ({ schemaVersion: 1, layout: 'custom', floor: { width: 12, depth: 10 }, wall: { height: 3 }, furniture, ...extra });
+
+const draw = (design: CanvasRoomDesign, readFile: ReadModelFile) =>
+  render(<RoomFurnitureLayer design={design} palette={palette} renderModel={uploadedModelRenderer(readFile, words)} />);
+/** With no WebGL root the three.js elements land in jsdom as plain tags. */
+const all = (container: HTMLElement, tag: string, attribute: string) => [...container.querySelectorAll(tag.toLowerCase())].map((element) => element.getAttribute(attribute));
+
+let errors: MockInstance<typeof console.error>;
+beforeEach(() => { errors = vi.spyOn(console, 'error').mockImplementation(() => undefined); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+describe('an uploaded model in the room', () => {
+  it('regression: is drawn from its own file at its own size, not as a box', async () => {
+    const { container } = draw(room([piece('tower', { model })]), async () => triangleGlb());
+    expect(screen.getByTestId('uploaded-model-loading').textContent).toBe(words.loading);
+    await waitFor(() => expect(container.querySelector('primitive')).not.toBeNull());
+    expect(screen.queryByTestId('uploaded-model-loading')).toBeNull();
+    // The only box left is the unseen one a pointer hits, as big as the model really is.
+    expect(all(container, 'boxGeometry', 'args')).toEqual(['1,2,0.5']);
+  });
+
+  it('says that a file cannot be drawn, keeps the box to pick it by, and reports why', async () => {
+    const { container } = draw(room([piece('broken', { model: { url: 'https://files.example/broken.glb', format: 'glb' } })]), async () => { throw new Error('HTTP 404'); });
+    expect((await screen.findByTestId('uploaded-model-failed')).textContent).toBe(words.failed);
+    expect(container.querySelector('primitive')).toBeNull();
+    expect(container.querySelectorAll('boxgeometry').length).toBeGreaterThan(0);
+    expect(errors.mock.calls.some((call: unknown[]) => call.some((part) => part instanceof Error && part.message === 'HTTP 404'))).toBe(true);
+  });
+
+  it('reads a file once for every piece that shows it', async () => {
+    const readFile = vi.fn(async () => triangleGlb());
+    const { container } = draw(room([piece('a', { model }), piece('b', { model, position: [2, 0, 0] })]), readFile);
+    await waitFor(() => expect(container.querySelectorAll('primitive')).toHaveLength(2));
+    expect(readFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the shared models', () => {
+  it('frees the geometry a while after the last piece is gone, and not before', async () => {
+    const readFile = vi.fn(async () => triangleGlb());
+    const first = holdModel(readFile, model);
+    const second = holdModel(readFile, model);
+    const loaded = await first.model;
+    expect(await second.model).toBe(loaded);
+    const freed = vi.fn();
+    loaded.object.traverse((object) => { if (object instanceof Mesh) object.geometry.addEventListener('dispose', freed); });
+
+    vi.useFakeTimers();
+    first.release();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(freed).not.toHaveBeenCalled();
+    second.release();
+    await vi.advanceTimersByTimeAsync(1_000);
+    // A piece dropped and put back at once keeps the same model.
+    const again = holdModel(readFile, model);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(freed).not.toHaveBeenCalled();
+    again.release();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(freed).toHaveBeenCalledTimes(1);
+    expect(readFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('never hands one account\'s model to another account\'s reader', () => {
+    const [mine, theirs] = [vi.fn(async () => triangleGlb()), vi.fn(async () => triangleGlb())];
+    const held = [holdModel(mine, model), holdModel(theirs, model)];
+    expect(held[0]!.model).not.toBe(held[1]!.model);
+    held.forEach(({ release }) => release());
+  });
+});
+
+it('draws a nested piece where it really stands, and nothing of a hidden layer', () => {
+  const { container } = draw(room([
+    piece('desk', { kind: 'rug', levelId: 'up', position: [1, 0, 1] }),
+    piece('lamp', { kind: 'rug', parentId: 'desk', position: [0, 1, 0] }),
+    piece('cable', { kind: 'rug', layerId: 'net', position: [3, 0, 3] }),
+  ], {
+    schemaVersion: 3, levels: [{ id: 'up', name: 'Upstairs', elevation: 4, height: 3 }], layers: [{ id: 'net', name: 'Network', visible: false, locked: false }],
+  }), async () => triangleGlb());
+  expect(all(container, 'group', 'position')).toEqual(['1,4,1', '1,5,1']);
+});

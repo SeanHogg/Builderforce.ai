@@ -179,6 +179,25 @@ describe('RoomDesignerRail — files and the floor', () => {
     });
 });
 
+describe('RoomDesignerRail — a room a newer version saved', () => {
+    const newer: CanvasRoomDesign = { ...roomLayoutDesign('kitchen'), schemaVersion: 99 };
+
+    it('regression: is shown with nothing that could change it', () => {
+        render(<Harness initial={newer} hostPorts={ports()} />);
+        expect(screen.getByTestId('room-designer-newer').textContent).toBe(labels.newerVersion);
+        expect(screen.queryByTestId('room-add-sofa')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'HOST download' })).toBeNull();
+    });
+
+    it('regression: is not taken over this room by an upload', async () => {
+        const onChange = vi.fn();
+        render(<Harness initial={roomLayoutDesign('standup')} hostPorts={ports({ openDesign: async () => newer })} onChange={onChange} />);
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'HOST upload' })); });
+        expect(screen.getByRole('alert').textContent).toBe(labels.newerVersion);
+        expect(onChange).not.toHaveBeenCalled();
+    });
+});
+
 function deferred<T>() {
     let resolve!: (value: T) => void;
     const promise = new Promise<T>((done) => { resolve = done; });

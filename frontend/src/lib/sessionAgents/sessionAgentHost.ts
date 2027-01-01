@@ -38,9 +38,11 @@ const listeners = new Set<() => void>();
 
 const keyOf = (sessionId: string, agentRef: string) => `${sessionId}|${agentRef}`;
 
+const notify = () => { for (const listener of listeners) listener(); };
+
 function setStart(key: string, next: RunStart): void {
   starts.set(key, next);
-  for (const listener of listeners) listener();
+  notify();
 }
 
 const subscribe = (listener: () => void) => {
@@ -51,6 +53,11 @@ const subscribe = (listener: () => void) => {
 /** The start in progress, or the one that failed. */
 export function useRunStart(sessionId: string, agentRef: string): RunStart {
   return useSyncExternalStore(subscribe, () => starts.get(keyOf(sessionId, agentRef)) ?? IDLE, () => IDLE);
+}
+
+/** Whether this tab is still at the run: working, or finishing and checking it. */
+export function useIsHosted(runId: number | null): boolean {
+  return useSyncExternalStore(subscribe, () => runId !== null && hosted.has(runId), () => false);
 }
 
 async function completeChat(body: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
@@ -94,6 +101,7 @@ async function begin(sessionId: string, agentRef: string, app: SessionAppRuntime
   const over = work.over.finally(() => {
     hosted.delete(run.id);
     release();
+    notify();
     refreshSessionRuns(sessionId);
   });
   return { runId: run.id, over };
