@@ -75,6 +75,30 @@ describe('runAgentInRuntime', () => {
     await run.over;
     expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'failed', error: RUNTIME_STOPPED }));
   });
+
+  it('regression: an app that was stopped before the agent began ends the run, though it says nothing more', async () => {
+    const app = fakeAppSession();
+    app.stop();
+    complete.mockImplementation((_body, signal) => new Promise((_resolve, reject) => {
+      if (signal?.aborted) reject(new Error('aborted'));
+      signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    }));
+    await host(app).over;
+    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'failed', error: RUNTIME_STOPPED }));
+  });
+
+  it('regression: a message that comes after the agent finished is noted as unread, not given to it or lost', async () => {
+    complete.mockResolvedValue(says('Done.'));
+    report.mockImplementation(async (_session, _run, sent, delivered) => {
+      events.push(...sent);
+      const finished = events.some(({ title }) => title === 'Done.');
+      return { ...RUNNING, controls: finished && !delivered.includes(3) ? [{ id: 3, message: 'In euros' }] : [] };
+    });
+    await host().over;
+    expect(events).toContainEqual(expect.objectContaining({ type: 'note', tool: 'person.message_unread', title: 'In euros' }));
+    expect(events).not.toContainEqual(expect.objectContaining({ tool: 'person.message' }));
+    expect(finish).toHaveBeenCalledWith('s1', 7, expect.objectContaining({ outcome: 'succeeded' }));
+  });
 });
 
 describe('regression: a completed run is not lost to a failed request', () => {

@@ -9,12 +9,15 @@ import { createSharedPoll, useSharedPoll } from '@/hooks/usePolledResource';
 import { sessionAgentRunsApi, type SessionAgentRun, type SessionAgentRunDetail } from '@/lib/sessionAgentsApi';
 import { forgetRun, wasLeftBehind } from './hostedRunMark';
 import { isOpenRun, latestRun } from './runSteps';
-import { forgetUnsaved } from './tabRuns';
+import { forgetUnsaved, settleFailures } from './tabRuns';
 
 const OPEN_LIST_MS = 5_000;
 const IDLE_LIST_MS = 30_000;
 const OPEN_RUN_MS = 2_500;
 const IDLE_RUN_MS = 60_000;
+/** Somebody may answer a finished run's changes at any time. */
+const WAITING_MS = 10_000;
+const hasWaiting = ({ waiting }: SessionAgentRun) => (waiting ?? 0) > 0;
 
 async function asHosted<R extends SessionAgentRun>(run: R): Promise<R> {
   if (!isOpenRun(run)) { forgetRun(run.id); forgetUnsaved(run.id); return run; }
@@ -35,13 +38,14 @@ const runsPoll = createSharedPoll<string, SessionRunsReading>({
     try {
       const runs = await Promise.all((await sessionAgentRunsApi.list(sessionId)).map(asHosted));
       lastRuns.set(sessionId, runs);
+      settleFailures(sessionId, (agentRef) => latestRun(runs, agentRef)?.id ?? 0);
       return { runs, failed: false };
     } catch {
       // error-logging: the API client has reported the failed read; the panel says it could not be loaded.
       return { runs: lastRuns.get(sessionId) ?? null, failed: true };
     }
   },
-  nextDelayMs: ({ runs }) => (runs?.some(isOpenRun) ? OPEN_LIST_MS : IDLE_LIST_MS),
+  nextDelayMs: ({ runs }) => (runs?.some(isOpenRun) ? OPEN_LIST_MS : runs?.some(hasWaiting) ? WAITING_MS : IDLE_LIST_MS),
 });
 
 /** One run is one key: the poll's parameter is a primitive. */
@@ -53,11 +57,14 @@ const runPoll = createSharedPoll<string, SessionAgentRunDetail | null>({
     const [sessionId, runId] = key.split('|') as [string, string];
     return asHosted(await sessionAgentRunsApi.get(sessionId, Number(runId)));
   },
-  nextDelayMs: (run) => (run === null || isOpenRun(run) ? OPEN_RUN_MS : IDLE_RUN_MS),
+  nextDelayMs: (run) => (run === null || isOpenRun(run) ? OPEN_RUN_MS : hasWaiting(run) ? WAITING_MS : IDLE_RUN_MS),
 });
 
-/** The agent's newest run at the last read; undefined: none was seen. */
-export const lastKnownRunId = (sessionId: string, agentRef: string): number | undefined => latestRun(lastRuns.get(sessionId) ?? [], agentRef)?.id;
+/** The agent's newest run at the last read, 0 for none; undefined: the runs were not read yet. */
+export function lastKnownRunId(sessionId: string, agentRef: string): number | undefined {
+  const runs = lastRuns.get(sessionId);
+  return runs && (latestRun(runs, agentRef)?.id ?? 0);
+}
 
 export const refreshSessionRuns = (sessionId: string): void => runsPoll.refresh(sessionId);
 export const refreshSessionRun = (sessionId: string, runId: number): void => runPoll.refresh(runKey(sessionId, runId));

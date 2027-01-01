@@ -42,6 +42,7 @@ import type { BfiThreadsSource } from './bfiLoader';
 import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, withPeerBackends } from './bfiSupport';
 import { reportPageEngineFailure } from './engineFailure';
 import type { HfModelStore } from './hfModelStore';
+import { bfiPrewarmRequest } from './prewarm';
 import { createPageEngineClient } from './remote/client';
 import { createEngineWorker, type EngineWorkerHandle } from './remote/engineWorker';
 import { PageEngineError, abortReason, errorMessage, type ChatCompletionChunk, type ChatCompletionsRequest } from './types';
@@ -285,7 +286,7 @@ export function createBfiWorkerEngine(options: BfiWorkerEngineOptions): BfiWorke
         throw new PageEngineError(503, 'model_not_downloaded');
       }
       // A model-only control request uses the same worker lifetime, abort and retry as a turn.
-      const body = { model: row.model, bfi_prewarm: true, primeGpu: warmOptions?.primeGpu === true };
+      const body = bfiPrewarmRequest(row.model, warmOptions?.primeGpu === true);
       for await (const _ of retried(body, signal)) {
         throw new Error('BFI unexpectedly generated during prewarm');
       }

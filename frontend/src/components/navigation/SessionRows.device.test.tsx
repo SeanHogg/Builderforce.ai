@@ -11,7 +11,7 @@ const world = vi.hoisted(() => ({
   push: vi.fn(),
   hasTenant: true,
   project: null as null | { currentProjectId: number },
-  stage: null as null | { active?: { sessionId: string }; busy?: boolean; closeBoard?: (board: unknown) => void },
+  stage: null as null | { active?: { sessionId: string }; works?: (sessionId?: string) => boolean; closeBoard?: (board: unknown) => void },
   newCanvas: vi.fn(() => true),
   confirm: vi.fn(async (_question: unknown) => true),
 }));
@@ -121,17 +121,12 @@ describe('the sessions of the device and of the server', () => {
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
-  it('regression: All sessions asks once before it leaves a board that is still building, and goes once the person agrees', async () => {
-    Object.assign(world, { pathname: '/create/held', stage: { active: { sessionId: 'held' }, busy: true } });
+  it('regression: All sessions opens without a question while a board works: the stage keeps it, so nothing stops', async () => {
+    Object.assign(world, { pathname: '/create/held', stage: { active: { sessionId: 'held' }, works: () => true } });
     const onNavigate = vi.fn();
     render(<SessionRows onNavigate={onNavigate} />);
-    const library = await screen.findByRole('link', { name: 'nav.rail.allSessions' });
-    // False: the link itself was held.
-    expect(fireEvent.click(library)).toBe(false);
-    expect(world.confirm).toHaveBeenCalledTimes(1);
-    expect(world.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'nav.rail.leaveTitle' }));
-    await waitFor(() => expect(world.push).toHaveBeenCalledTimes(1));
-    expect(world.push).toHaveBeenCalledWith('/create');
+    fireEvent.click(await screen.findByRole('link', { name: 'nav.rail.allSessions' }));
+    expect(world.confirm).not.toHaveBeenCalled();
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
@@ -182,11 +177,26 @@ describe('the open session\'s row', () => {
     world.hasTenant = hasTenant;
     world.workspace = [entry('held', 'Held')];
     const closeBoard = vi.fn();
-    world.stage = { closeBoard };
+    world.stage = { closeBoard, works: () => false };
     const row = await open();
     fireEvent.click(within(row).getByRole('button', { name: 'sessions.closeAria' }));
     expect(world.push).toHaveBeenCalledWith('/create');
     expect(closeBoard).toHaveBeenCalledWith({ sessionId: 'held', persistence });
+    expect(world.confirm).not.toHaveBeenCalled();
+  });
+
+  it('regression: putting away a session an agent or Brain works in asks first, and stays when the person declines', async () => {
+    world.workspace = [entry('held', 'Held')];
+    const closeBoard = vi.fn();
+    world.stage = { closeBoard, works: (sessionId) => sessionId === 'held' };
+    world.confirm.mockResolvedValueOnce(false);
+    const close = within(await open()).getByRole('button', { name: 'sessions.closeAria' });
+    await act(async () => { fireEvent.click(close); });
+    expect(world.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'sessions.stopWork.title' }));
+    expect(closeBoard).not.toHaveBeenCalled();
+    expect(world.push).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(close); });
+    expect(closeBoard).toHaveBeenCalledOnce();
   });
 
   it('offers no way to put it away where there is no stage', async () => {

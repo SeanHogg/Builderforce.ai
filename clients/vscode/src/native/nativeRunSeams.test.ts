@@ -10,7 +10,8 @@ import { shipPolicyOf } from "@builderforce/agent-tools/run-guards";
 import type { ToolDef } from "../tools/fileTools";
 import { nativeNeedsConfirm, parseToolOutput, toolLabel } from "./nativeRunTool";
 import { createStreamRelay, exhaustedToolBudget, transientRunPersistence } from "./nativeRunStream";
-import { createNativeStream, SURFACE_HEADER, SURFACE_VALUE } from "./nativeGatewayStream";
+import { createFreeAutoStream } from "@seanhogg/builderforce-brain-embedded";
+import { createNativeStream, nativeTransport, SURFACE_HEADER, SURFACE_VALUE } from "./nativeGatewayStream";
 
 function toolDef(name: string, opts: { mutating?: boolean; remote?: boolean } = {}): ToolDef {
   return {
@@ -142,6 +143,25 @@ describe("exhaustedToolBudget", () => {
 });
 
 describe("createNativeStream", () => {
+  it("keeps editor authentication and workspace scope on the shared Free stream", async () => {
+    const send = vi.fn(async (_url: string, _init: RequestInit) => new Response("data: [DONE]\n\n", {
+      headers: { "content-type": "text/event-stream", "x-builderforce-funding": "free-only" },
+    }));
+    const stream = createFreeAutoStream({
+      transport: nativeTransport("https://gateway.test", "key-123", send, () => ({ "x-builderforce-workspace": "17" })),
+      probes: async () => [], fetch: vi.fn(), allowed: () => true, onSend: vi.fn(),
+    });
+    await stream({ messages: [{ role: "user", content: "Inspect the project" }], model: "paid/suggestion" });
+    expect(send).toHaveBeenCalledOnce();
+    const [url, init] = send.mock.calls[0]!;
+    expect(url).toBe("https://gateway.test/llm/v1/free/chat/completions");
+    expect(init.redirect).toBe("error");
+    expect(init.headers).toMatchObject({
+      [SURFACE_HEADER]: SURFACE_VALUE, Authorization: "Bearer key-123", "x-builderforce-workspace": "17",
+    });
+    expect(JSON.parse(String(init.body))).not.toHaveProperty("model");
+  });
+
   it("tags every completion with the vsix surface header so metering attributes it", async () => {
     const seen: Array<Record<string, string>> = [];
     const stream = createNativeStream("https://gateway.test", "key-123", async (_input, init) => {

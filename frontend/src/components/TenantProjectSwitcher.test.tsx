@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
-const state = { live: false };
+const state = { live: false, working: false };
 const push = vi.fn();
 const setProject = vi.fn();
 const closeCanvas = vi.fn();
@@ -18,7 +18,7 @@ vi.mock('@/lib/ProjectScopeContext', () => ({
     projects: [{ id: 7, name: 'Bakery' }], currentProjectId: null, currentProject: null, setProject, loading: false, reload: vi.fn(), adoptProject: vi.fn(),
   }),
 }));
-vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => ({ close: closeCanvas }) }));
+vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => ({ close: closeCanvas, works: () => state.working }) }));
 vi.mock('@/lib/live/LiveSessionContext', () => ({ useOptionalLiveSession: () => ({ live: state.live, leave: leaveRoom }) }));
 vi.mock('@/components/ConfirmProvider', () => ({ useConfirm: () => confirm }));
 
@@ -33,6 +33,7 @@ import { TenantProjectSwitcher } from './TenantProjectSwitcher';
 describe('TenantProjectSwitcher', () => {
   beforeEach(() => {
     state.live = false;
+    state.working = false;
     vi.clearAllMocks();
     confirm.mockResolvedValue(true);
   });
@@ -75,6 +76,20 @@ describe('TenantProjectSwitcher', () => {
     }));
     expect(closeCanvas).toHaveBeenCalledTimes(1);
     expect(leaveRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: asks before a workspace switch ends the work of an agent in any opened board', async () => {
+    state.working = true;
+    confirm.mockResolvedValueOnce(false);
+    render(<TenantProjectSwitcher />);
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Switch workspace…' }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Stop the work in progress?' })));
+    expect(closeCanvas).not.toHaveBeenCalled();
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Switch workspace…' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/tenants'));
+    expect(closeCanvas).toHaveBeenCalledTimes(1);
   });
 
   it('keeps everything when the person declines', async () => {

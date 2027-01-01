@@ -38,14 +38,24 @@ export function createNativeStream(
    *  module stays free of editor session state. */
   extraHeaders: () => Record<string, string> | Promise<Record<string, string>> = () => ({}),
 ): BrainStreamFn {
+  const transport = nativeTransport(baseUrl, apiKey, fetchImpl, extraHeaders);
+  return (opts, handlers) => streamChatCompletion({ ...opts, transport }, handlers);
+}
+
+/** Preserve the editor's workspace, usage surface and auth handling on every gateway route. */
+export function nativeTransport(
+  baseUrl: string,
+  apiKey: string,
+  fetchImpl: (input: string, init: RequestInit) => Promise<Response>,
+  extraHeaders: () => Record<string, string> | Promise<Record<string, string>>,
+): BrainTransport {
   const withExtra = async (input: string, init: RequestInit) => {
     const headers = { ...((init.headers as Record<string, string> | undefined) ?? {}), ...(await extraHeaders()) };
     return observeGatewayResponse(await fetchImpl(input, { ...init, headers }), headers);
   };
-  const transport: BrainTransport = {
+  return {
     baseUrl,
     getToken: () => apiKey,
     fetch: withUsageSurface(withExtra, SURFACE_VALUE),
   };
-  return (opts, handlers) => streamChatCompletion({ ...opts, transport }, handlers);
 }

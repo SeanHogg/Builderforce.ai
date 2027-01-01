@@ -21,7 +21,7 @@ import { createBfiEngine, forgetBfiWeb, loadBfiWeb, serveEngineWorker, type BfiM
 import { createExpertSizeReader, createFileModelStore, createHubLfsLookup, loadNativeBfi, storedTenantRowsReader } from "@builderforce/agent-tools/node-bfi-host";
 import { localCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { loadBfiNode } from "@seanhogg/bfi-node";
-import { HOST_BFI_GPU_REFUSED_FRAME, type HostBfiGpuRefusedFrame, type HostBfiWorkerData } from "./protocol";
+import { HOST_BFI_GPU_REFUSED_FRAME, HOST_BFI_PREWARM_ID, type HostBfiGpuRefusedFrame, type HostBfiWorkerData } from "./protocol";
 import { createWorkerActivity } from "./workerActivity";
 import { createWorkerSpans } from "./workerSpans";
 
@@ -30,16 +30,28 @@ if (!port) throw new Error("bfiHostWorker must run in a worker thread");
 const data = workerData as HostBfiWorkerData;
 const spans = createWorkerSpans(data, (frame) => port.postMessage(frame));
 
+const native = loadNativeBfi<BfiModule>({ loadBfiNode }, data.nativePath, (error) =>
+  console.error("[bfi] the native engine did not load here; the wasm serves instead:", error),
+);
+
+// Handle host-specific messages once, before the protocol and lifecycle listeners.
+const listeners = new Set<(message: unknown) => void>();
+port.on("message", (message: unknown) => {
+  if (spans.receive(message)) return;
+  // The addon can fail to open here even when the extension host loaded it.
+  if (!native && (message as { id?: unknown } | null)?.id === HOST_BFI_PREWARM_ID) {
+    port.postMessage({ type: "pageEngine.end", id: HOST_BFI_PREWARM_ID });
+    return;
+  }
+  for (const listener of listeners) listener(message);
+});
+
 const served = serveEngineWorker(
   {
     post: (message) => port.postMessage(message),
     listen: (onMessage) => {
-      // The traces frame is this worker's own; every other frame is the engine protocol's.
-      const listener = (message: unknown) => {
-        if (!spans.receive(message)) onMessage(message);
-      };
-      port.on("message", listener);
-      return () => port.off("message", listener);
+      listeners.add(onMessage);
+      return () => listeners.delete(onMessage);
     },
     onUncaught: (listener) => void process.on("unhandledRejection", (reason) => void listener(reason)),
   },
@@ -47,10 +59,6 @@ const served = serveEngineWorker(
   () => [engine],
   undefined,
   { onFatal: forgetBfiWeb },
-);
-
-const native = loadNativeBfi<BfiModule>({ loadBfiNode }, data.nativePath, (error) =>
-  console.error("[bfi] the native engine did not load here; the wasm serves instead:", error),
 );
 
 // The tenant models already in the shared store (`tenant/<artifactId>/` and its manifest.json):

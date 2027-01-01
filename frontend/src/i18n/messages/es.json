@@ -1181,10 +1181,7 @@
       "objects": "Objetos",
       "objectCount": "{count, plural, one {# objeto} other {# objetos}}",
       "needsYou": "{count, plural, one {# te necesita} other {# te necesitan}}",
-      "placeCount": "{count, plural, one {# lugar} other {# lugares}}",
-      "leaveTitle": "¿Salir mientras Studio está construyendo?",
-      "leaveMessage": "Studio sigue trabajando en tu solicitud. Ir al inicio de Studio la detiene; tu app y todo lo construido hasta ahora se quedan en esta sesión.",
-      "leaveConfirm": "Salir de todos modos"
+      "placeCount": "{count, plural, one {# lugar} other {# lugares}}"
     },
     "bottom": {
       "signIn": "Iniciar sesión"
@@ -24278,6 +24275,8 @@
     "changes": {
       "some": "Cambió {count, plural, one {# objeto} other {# objetos}}: {objects}",
       "waiting": "{count, plural, one {# cambio espera tu respuesta} other {# cambios esperan tu respuesta}}",
+      "waitingOthers": "{count, plural, one {# cambio espera una respuesta} other {# cambios esperan una respuesta}}",
+      "unknown": "Aún no se sabe si hay cambios que esperan una respuesta.",
       "none": "No cambió nada en el tablero."
     },
     "draft": {
@@ -24426,6 +24425,7 @@
       "serviceUp": "{name} está en marcha en la app",
       "serviceDown": "{name} falló en la app",
       "message": "Una persona dijo: {text}",
+      "messageUnread": "Llegó tarde, el agente ya había terminado: {text}",
       "refused": "(no realizado)"
     },
     "validate": {
@@ -34194,6 +34194,11 @@
     "moreSeats": "{count} puestos más"
   },
   "sessions": {
+    "stopWork": {
+      "title": "¿Detener el trabajo en curso?",
+      "message": "Un agente o Brain sigue trabajando. Si continúas, ese trabajo se detiene. Lo que ha hecho hasta ahora se conserva.",
+      "confirm": "Detener y continuar"
+    },
     "renameAria": "Cambiar el nombre de esta sesión",
     "nameKept": "«{title}» es como se llama una sesión sin nombre, así que el nombre no ha cambiado.",
     "closeAria": "Cerrar esta sesión (sigue en Todas las sesiones)",

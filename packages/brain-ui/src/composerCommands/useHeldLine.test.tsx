@@ -73,7 +73,7 @@ it('regression: where the names could not be read the line runs as the command, 
   await show(LOADING);
   await send('Assign tasks to Bob');
   await show(helpOf([], { ok: false, reason: 'not loaded' }));
-  expect(input).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: '/assign tasks to Bob' }));
+  await vi.waitFor(() => expect(input).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: '/assign tasks to Bob' })));
   expect(submit).not.toHaveBeenCalled();
 });
 

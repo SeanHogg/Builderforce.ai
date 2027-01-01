@@ -285,6 +285,10 @@ export class WorkspaceSurface implements vscode.Disposable {
       case "pageEngine.alive":
         hostPageEngines.receive(msg);
         break;
+      case "modelFile.prewarm":
+        // A failed or absent host cannot grant permission to start a second engine.
+        this.respond(msg.id, true, await hooks.prewarmModel?.().catch(() => true) ?? true);
+        break;
       // The webview's bfi model store, backed by the host's file cache (hostBfi/modelFileServer.ts).
       case "modelFile.status":
       case "modelFile.open":

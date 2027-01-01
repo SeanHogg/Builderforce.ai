@@ -1181,10 +1181,7 @@
       "objects": "Objets",
       "objectCount": "{count, plural, one {# objet} other {# objets}}",
       "needsYou": "{count, plural, one {# a besoin de vous} other {# ont besoin de vous}}",
-      "placeCount": "{count, plural, one {# lieu} other {# lieux}}",
-      "leaveTitle": "Quitter pendant que Studio construit ?",
-      "leaveMessage": "Studio travaille encore sur votre demande. Aller à l’accueil de Studio l’interrompt ; votre app et tout ce qui a été construit restent dans cette session.",
-      "leaveConfirm": "Quitter quand même"
+      "placeCount": "{count, plural, one {# lieu} other {# lieux}}"
     },
     "bottom": {
       "signIn": "Se connecter"
@@ -24278,6 +24275,8 @@
     "changes": {
       "some": "{count, plural, one {# objet modifié} other {# objets modifiés}} : {objects}",
       "waiting": "{count, plural, one {# modification vous attend} other {# modifications vous attendent}}",
+      "waitingOthers": "{count, plural, one {# modification attend une réponse} other {# modifications attendent une réponse}}",
+      "unknown": "On ne sait pas encore si des modifications attendent une réponse.",
       "none": "Rien n’a été modifié sur le tableau."
     },
     "draft": {
@@ -24426,6 +24425,7 @@
       "serviceUp": "{name} est en marche dans l’app",
       "serviceDown": "{name} a échoué dans l’app",
       "message": "Une personne a dit : {text}",
+      "messageUnread": "Arrivé trop tard, l’agent avait terminé : {text}",
       "refused": "(non fait)"
     },
     "validate": {
@@ -34194,6 +34194,11 @@
     "moreSeats": "{count} sièges de plus"
   },
   "sessions": {
+    "stopWork": {
+      "title": "Arrêter le travail en cours ?",
+      "message": "Un agent ou Brain travaille encore. Si vous continuez, ce travail s’arrête. Ce qui a été fait jusqu’ici est conservé.",
+      "confirm": "Arrêter et continuer"
+    },
     "renameAria": "Renommer cette session",
     "nameKept": "« {title} » désigne une session sans nom, le nom n’a donc pas changé.",
     "closeAria": "Fermer cette session (elle reste dans Toutes les sessions)",

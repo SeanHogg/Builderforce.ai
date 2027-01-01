@@ -6,6 +6,7 @@ import { getActiveCanvasSync, subscribeActiveCanvasSync, type CanvasSyncState } 
 import { useAuth } from '@/lib/AuthContext';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
+import { useLeaveBoardGuard } from './useLeaveBoardGuard';
 import { useTypedName, type BoardNames } from './useTypedName';
 
 const SYNC_LABEL: Record<CanvasSyncState, string> = {
@@ -23,19 +24,21 @@ function SessionSync({ sessionId }: { sessionId: string }) {
   return <span className="nav-session__sync" role="status" aria-live="polite" data-state={state}>{t(SYNC_LABEL[state])}</span>;
 }
 
-/** Puts the session away: what it runs is released and All sessions opens. Nothing is deleted. Absent where there is no stage. */
+/** Puts the session away: what it runs is released and All sessions opens. Nothing is deleted. Work going on in it would end, so that is asked first. Absent where there is no stage. */
 function CloseSession({ sessionId, onNavigate }: { sessionId: string; onNavigate?: (() => void) | undefined }) {
   const t = useTranslations('sessions');
   const router = useRouter();
   const { hasTenant } = useAuth();
-  const closeBoard = useOptionalActiveCanvas()?.closeBoard;
-  if (!closeBoard) return null;
-  const close = () => {
+  const canvas = useOptionalActiveCanvas();
+  const mayStop = useLeaveBoardGuard();
+  if (!canvas?.closeBoard) return null;
+  const close = async () => {
+    if (canvas.works(sessionId) && !(await mayStop(true))) return;
     onNavigate?.();
     router.push(CANVAS_ROUTE);
-    closeBoard({ sessionId, persistence: hasTenant ? 'server' : 'local' });
+    canvas.closeBoard({ sessionId, persistence: hasTenant ? 'server' : 'local' });
   };
-  return <button type="button" className="nav-session__close" onClick={close} aria-label={t('closeAria')} title={t('closeAria')}><Icon name="close" size={12} /></button>;
+  return <button type="button" className="nav-session__close" onClick={() => void close()} aria-label={t('closeAria')} title={t('closeAria')}><Icon name="close" size={12} /></button>;
 }
 
 /**

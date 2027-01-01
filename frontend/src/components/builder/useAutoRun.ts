@@ -8,6 +8,8 @@ import type { RunPhase } from './useWorkspaceRun';
 
 /** Long enough to let a burst of agent writes land as one run, short enough to feel immediate. */
 const AUTO_RUN_DEBOUNCE_MS = 600;
+/** How often a start that waits for the runtime looks again. */
+const HELD_RETRY_MS = 5_000;
 
 /**
  * Files a preview can start from. A project without any has nothing to show yet. An
@@ -28,13 +30,16 @@ export function hasRunnableEntry(files: readonly FileEntry[]): boolean {
  * change while no preview is live (the agent's first build lands, a fix lands
  * after a failure). A live preview is not restarted: edits reach it through the
  * runtime's hot reload. After a failed or blocked run it waits for the files to
- * change rather than retrying the same broken input in a loop.
+ * change rather than retrying the same broken input in a loop. While `held` says
+ * the runtime is used for work that starting would end, it waits for that to be over.
  */
-export function useAutoRun({ enabled, files, phase, run }: {
+export function useAutoRun({ enabled, files, phase, run, held }: {
   enabled: boolean;
   files: FileEntry[];
   phase: RunPhase;
   run: () => Promise<void>;
+  /** Stable: a function of a module. */
+  held?: () => boolean;
 }): void {
   // The files a run was last attempted with. Read after the run settles, because
   // a run can itself add files (fetched or restored scaffold) and that must not
@@ -52,12 +57,14 @@ export function useAutoRun({ enabled, files, phase, run }: {
   useEffect(() => {
     if (!enabled || phase === 'starting' || phase === 'live') return undefined;
     if (attemptedRef.current === files || !hasRunnableEntry(files)) return undefined;
-    const timer = window.setTimeout(() => {
+    const start = () => {
+      if (held?.()) { timer = window.setTimeout(start, HELD_RETRY_MS); return; }
       attemptedRef.current = files;
       void runRef.current().finally(() => { attemptedRef.current = filesRef.current; });
-    }, AUTO_RUN_DEBOUNCE_MS);
+    };
+    let timer = window.setTimeout(start, AUTO_RUN_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [enabled, files, phase]);
+  }, [enabled, files, phase, held]);
 }
 
 /**
@@ -73,8 +80,4 @@ export function useRunOnCommand({ address, runnable, phase, run }: {
   run: () => Promise<void>;
 }): void {
   useWorkspaceCommands(address, (command) => {
-    if (command.type !== 'run' || phase === 'starting' || phase === 'live') return;
-    if (runnable) void run();
-    else command.nothingToRun?.();
-  });
-}
+    if (command.type !== 'run' || phase === 'start

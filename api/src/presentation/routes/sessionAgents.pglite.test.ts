@@ -6,10 +6,10 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../middleware/authMiddleware', async () => (await import('./sessionAgents.mocks')).authMiddlewareMock);
-vi.mock('../../application/storage/tenantStorageCap', async (original) => ({ ...(await original<Record<string, unknown>>()), ...(await import('./sessionAgents.mocks')).storageCapMock }));
-vi.mock('../../application/schedule/armObjectSchedules', async () => (await import('./sessionAgents.mocks')).armSchedulesMock);
-vi.mock('../../application/approval/approvalNotifier', async () => (await import('./sessionAgents.mocks')).approvalNotifierMock);
+vi.mock('../middleware/authMiddleware', async () => (await import('./sessionAgents.mocks.test-util')).authMiddlewareMock);
+vi.mock('../../application/storage/tenantStorageCap', async (original) => ({ ...(await original<Record<string, unknown>>()), ...(await import('./sessionAgents.mocks.test-util')).storageCapMock }));
+vi.mock('../../application/schedule/armObjectSchedules', async () => (await import('./sessionAgents.mocks.test-util')).armSchedulesMock);
+vi.mock('../../application/approval/approvalNotifier', async () => (await import('./sessionAgents.mocks.test-util')).approvalNotifierMock);
 vi.setConfig({ hookTimeout: 300_000, testTimeout: 60_000 });
 
 import {
@@ -24,7 +24,7 @@ import { canvasEditsWaitingByRun } from '../../application/approval/canvasEditRe
 import { listSessionApprovals } from '../../application/approval/sessionApprovals';
 import { readCanvasEditRequest } from '../../domain/approval/canvasEditApproval';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
-import { CARD, OTHER, SEAT, SESSION, allowAll, attempts, db, env, inRun, makeRunner, n, save, send, statusOf, stored, tenantId, tool, who } from './sessionAgents.testkit';
+import { CARD, OTHER, SEAT, SESSION, allowAll, attempts, db, env, inRun, makeRunner, n, save, send, statusOf, stored, tenantId, tool, who } from './sessionAgents.test-util';
 
 describe('the session\'s agents', () => {
   it('saves one assignment per agent, and a later save replaces only what it names', async () => {

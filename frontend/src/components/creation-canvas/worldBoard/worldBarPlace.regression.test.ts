@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { cssRules, mediaDeclarations } from '../../../../../packages/knowledge-graph-view/src/testCss';
+import { baseDeclarations, cssRules, mediaDeclarations } from '../../../../../packages/knowledge-graph-view/src/testCss';
 
 /* regression: the World's bar went with any open panel, and with it the Stop of what was still running. */
 const LOOK = readFileSync(resolve(__dirname, 'worldBarLook.module.css'), 'utf8');
@@ -10,6 +10,20 @@ const NARROW = '@media (max-width:1149px)';
 it('regression: under 1150 px an open panel puts the bar away, and only there; from 1150 px the bar stands beside it', () => {
   expect(mediaDeclarations(LOOK, NARROW, ':global([data-canvas-shell]:has(.aw-shell[data-open])) .web')).toBe('visibility:hidden;');
   expect(cssRules(LOOK).filter((rule) => rule.body.includes('visibility:hidden')).map((rule) => rule.within)).toEqual([[NARROW]]);
+});
+
+/* regression: only a wide panel moved the bar, and by a fixed width, so a narrow, a dragged and a docked one lay under it. */
+it('regression: from 1150 px it stands in the middle of what the open panel and the chat dock leave, and is never wider', () => {
+  const bar = baseDeclarations(readFileSync(resolve(__dirname, 'worldObjectBar.module.css'), 'utf8'), '.bar');
+  expect(bar).toContain('left:calc(50% + (var(--brain-dock-left,0px) - var(--brain-dock-right,0px) + var(--aw-panel,0px)) / 2)');
+  expect(bar).toContain('max-width:calc(100% - var(--brain-dock-left,0px) - var(--brain-dock-right,0px) - var(--aw-panel,0px) - 16px)');
+  expect(LOOK).not.toContain('data-wide');
+});
+
+it('regression: in a World its host draws the same holds, and under 1150 px the bar\'s box goes, so there is one Stop', () => {
+  const hud = readFileSync(resolve(__dirname, '../../../../../packages/knowledge-graph-view/src/viewSpec/worldHud.css'), 'utf8');
+  expect(baseDeclarations(hud, '.aw-tools')).toContain('left:calc(50% + var(--aw-panel,0px) / 2)');
+  expect(mediaDeclarations(hud, NARROW, '.aw-shell[data-open] .aw-tools.aw-tools')).toBe('display:none;');
 });
 
 it('regression: the Stop stands in for the bar exactly where the bar is put away', () => {

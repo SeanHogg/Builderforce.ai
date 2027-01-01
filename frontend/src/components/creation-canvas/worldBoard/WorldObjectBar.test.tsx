@@ -129,6 +129,15 @@ describe('the bar over the World\'s ground', () => {
     expect(screen.getByTestId('world-can-open')).toHaveTextContent('false');
   });
 
+  it('regression: Tab out of the World\'s views closes them', () => {
+    bar();
+    fireEvent.click(inBar().getByRole('button', { name: 'Views' }));
+    const city = screen.getByRole('button', { name: 'City' });
+    city.focus();
+    fireEvent.keyDown(city, { key: 'Tab' });
+    expect(screen.queryByTestId('world-views-menu')).toBeNull();
+  });
+
   it('regression: Tools puts the board\'s own menu away, which hangs on the same button', () => {
     bar();
     openTools();

@@ -5,17 +5,10 @@
  * shape — what is available on this machine and the window a chunk must fit.
  */
 
-import { completionOnDeviceTasks, type OnDeviceObserver } from "@seanhogg/builderforce-brain-embedded";
+import { completionOnDeviceTasks, type OnDeviceCompletion, type OnDeviceObserver } from "@seanhogg/builderforce-brain-embedded";
 import { isServableLocalModel } from "@seanhogg/builderforce-local-inference";
-import { getLocalModelsConfig, type ChatMessage } from "../gateway/gateway";
+import { getLocalModelsConfig } from "../gateway/gateway";
 import { probeAutomaticRuntimes } from "../models/localModels";
-
-/** A completion on THIS machine only (`modelRouting.ts` `completeOnDevice`). */
-export type OnDeviceComplete = (
-  messages: readonly ChatMessage[],
-  signal?: AbortSignal,
-  onServed?: (modelRef: string) => void,
-) => Promise<string>;
 
 /** Whether anything on this machine could serve an on-device completion right now. */
 export async function onDeviceModelAvailable(): Promise<boolean> {
@@ -38,7 +31,7 @@ export async function onDeviceWindow(): Promise<number | undefined> {
  * goes through its `json` / `summarize` / `complete`. `translate` is `null` here;
  * `detectLanguage` is the deterministic heuristic.
  */
-export function createOnDeviceTasks(complete: OnDeviceComplete, observe?: OnDeviceObserver) {
+export function createOnDeviceTasks(complete: OnDeviceCompletion, observe?: OnDeviceObserver) {
   return completionOnDeviceTasks({
     complete,
     available: onDeviceModelAvailable,

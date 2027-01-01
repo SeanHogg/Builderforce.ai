@@ -2,7 +2,7 @@
   "name": "builderforce-ai",
   "displayName": "BuilderForce.ai",
   "description": "%extension.description%",
-  "version": "2026.11.364",
+  "version": "2026.11.365",
   "publisher": "builderforce",
   "license": "MIT",
   "author": "Sean Hogg",
@@ -1115,6 +1115,12 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "%config.localModels.localFirst.desc%"
+        },
+        "builderforce.localModels.freeOnlyFallback": {
+          "scope": "application",
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.localModels.freeOnlyFallback.desc%"
         },
         "builderforce.localModels.skipConfidence": {
           "type": "number",

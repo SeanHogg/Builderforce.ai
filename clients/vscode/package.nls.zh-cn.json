@@ -109,6 +109,7 @@
   "config.localModels.bfiServeUrl.desc": "BuilderForce Desktop 本地引擎（`bfi serve`）的地址。留空则自动发现：BuilderForce Desktop 会发布该地址，独立运行的 `bfi serve` 会在 `~/.builderforce/bfi.json` 中公布其端口。`http://127.0.0.1:11434` 和 `http://127.0.0.1:11434/v1` 均可使用。",
   "config.localModels.synapseUrl.deprecated": "已弃用：请改用 `builderforce.localModels.bfiServeUrl`。在新设置为空时，仍会读取此值。",
   "config.localModels.synapseUrl.desc":"BuilderForce Desktop 原生引擎（`bfi serve`）的基础 URL。留空则自动发现：BuilderForce Desktop 会发布该地址，独立运行的 `bfi serve` 会在 `~/.builderforce/bfi.json` 中公布其端口（从 11434 开始，若该端口被 Ollama 占用则向上顺延）。其 API 密钥也通过同一发现机制获取。`http://127.0.0.1:11434` 和 `http://127.0.0.1:11434/v1` 均可使用。",
+  "config.localModels.freeOnlyFallback.desc": "混合自动模式优先使用本机。必要时仅允许将提示和工具记录发送给 BuilderForce Free。需要启用本地模型、本地优先和网关推理。不会回退到付费模型或已连接的账户。明确选择的模型和仅本地模式不受影响。",
   "config.localModels.localFirst.desc": "优先使用本机上的兼容模型：先使用内置引擎（WebGPU 上的 WebLLM 和 Builderforce 引擎，其次是 BuilderForce Desktop），最后才是 Ollama 和 FreeToken。回退到网关需要单独的网关推理权限；明确固定的本地模型始终优先。",
   "config.localModels.skipConfidence.desc": "仅混合模式：当本机学习到的预测器至少有此把握认为本地模型会失败时（0–1），该轮跳过本地模型。数值越高越常尝试本地；预测器仅在训练完成且优于随机猜测后才生效。",
   "config.localModels.explore.desc": "仅混合模式：在预测器本会跳过的轮次中，仍在本地模型上尝试的比例（0–1），让变好的模型能赢回它的轮次。0 表示被跳过的轮次永不再在本地尝试。",

@@ -81,6 +81,50 @@ it('regression: cancelling after only the assignment failed says the agent is ke
   expect(calls.create).toHaveBeenCalledOnce();
 });
 
+const OTHER = { kind: 'workforce' as const, ref: 'w-1', name: 'Ada', role: null, area: null };
+const picker = (sessionId: string) => render(<SessionAgentPicker sessionId={sessionId} options={[OTHER]} assigned={[]} canCreate onPick={onDone} />);
+function makeIn(sessionId: string) {
+  const view = picker(sessionId);
+  fireEvent.click(screen.getByRole('button', { name: 'New agent' }));
+  type();
+  fireEvent.click(submit());
+  return view;
+}
+
+it('regression: no other agent can be opened while a new one is being made', async () => {
+  let refuse!: (reason: Error) => void;
+  calls.create.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+  makeIn('s-busy');
+  const row = screen.getByRole('button', { name: /Ada/ });
+  expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled();
+  expect(row).toBeDisabled();
+  fireEvent.click(row);
+  expect(onDone).not.toHaveBeenCalled();
+  refuse(new Error('offline'));
+  await waitFor(() => expect(row).toBeEnabled());
+});
+
+it('regression: an agent still without its job when the picker closed is gone on with in that session, not made again', async () => {
+  let refuse!: (reason: Error) => void;
+  calls.assign.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+  const view = makeIn('s-closed');
+  await waitFor(() => expect(calls.assign).toHaveBeenCalledOnce());
+  view.unmount();
+  refuse(new Error('offline'));
+
+  const elsewhere = picker('s-elsewhere');
+  expect(screen.queryByText(/without a job here yet/)).toBeNull();
+  elsewhere.unmount();
+
+  picker('s-closed');
+  expect(screen.getByText('Pricing analyst is in your workspace, without a job here yet.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'New agent' }));
+  expect(screen.getByLabelText('Name')).toHaveValue('Pricing analyst');
+  fireEvent.click(submit());
+  await waitFor(() => expect(onDone).toHaveBeenCalledExactlyOnceWith('w-9'));
+  expect(calls.create).toHaveBeenCalledOnce();
+});
+
 it('says why an agent was not made, and keeps what was typed', async () => {
   calls.create.mockRejectedValue(new Error('No seats left'));
   fill();

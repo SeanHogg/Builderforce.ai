@@ -82,9 +82,12 @@ it('regression: a name two agents share assigns nobody and is answered with the 
   roster.members = [{ ...member('w-1', 'Ada', null), area: 'idea' }, { ...member('w-2', 'Ada', null), area: 'reach' }];
   const result = show();
   await waitFor(() => expect(result.current.menu).toBeDefined());
-  expect(result.current.commands.agents).toEqual([{ value: 'Ada (Idea)' }, { value: 'Ada (Reach)' }, { value: 'Ada', hidden: true }]);
+  expect(result.current.commands.agents!.filter(({ hidden }) => !hidden)).toEqual([{ value: 'Ada (Idea)' }, { value: 'Ada (Reach)' }]);
+  expect(result.current.commands.agents).toEqual(expect.arrayContaining([{ value: 'Ada', hidden: true }, { value: 'Ada (2)', hidden: true }]));
   const assign = (agent: string) => act(() => result.current.commands.executors.assign!({ agent }));
   expect(await assign('Ada')).toEqual({ kind: 'text', tone: 'error', lines: ['More than one agent is called Ada. Nobody was assigned. Choose one:', '/assign Ada (Idea)', '/assign Ada (Reach)'] });
+  // A numbered name from the history does not say who was meant: the same answer.
+  expect(await assign('Ada (2)')).toEqual(await assign('Ada'));
   expect(api.save).not.toHaveBeenCalled();
 
   expect(result.current.menu!.others).toMatchObject([{ ref: 'w-1', label: 'Ada (Idea)' }, { ref: 'w-2', label: 'Ada (Reach)' }]);

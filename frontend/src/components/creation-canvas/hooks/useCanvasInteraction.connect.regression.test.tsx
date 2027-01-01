@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { Edge } from '@/domains/canvas/domain/boardGraph';
 
 vi.mock('@/lib/activity/tracker', () => ({ trackActivity: vi.fn() }));
 
+import { trackActivity } from '@/lib/activity/tracker';
 import { DEFAULT_CONNECTION_STYLE } from '@/lib/canvasConnectionStyle';
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { useCanvasInteraction } from './useCanvasInteraction';
@@ -19,16 +20,18 @@ const nodes = [
   { id: 'note', type: 'creation', position: { x: 0, y: 0 }, data: { kind: 'note', title: 'Brief' } },
 ];
 
+afterEach(() => { vi.clearAllMocks(); });
+
 /** The interaction of a board with these objects selected, and what its next connection write makes of some connections. */
-function interaction(selectedIds: string[] = []) {
-  const setEdges = vi.fn(), setConnectionStyleState = vi.fn();
+function interaction(selectedIds: string[] = [], edges: Edge[] = []) {
+  const setEdges = vi.fn(), setConnectionStyleState = vi.fn(), setNotice = vi.fn();
   const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestValues
-    board={{ nodes, setEdges, selectedIds } as never}
-    boardState={{ connectionKind: 'reference', connectionStyle: DEFAULT_CONNECTION_STYLE, setConnectionStyleState, canvasGesture: 'pan', drawing: null, drawingMode: false } as never}
+    board={{ nodes, edges, setEdges, selectedIds, setNotice } as never}
+    boardState={{ t: (key: string, values?: object) => `${key} ${JSON.stringify(values)}`, connectionKind: 'reference', connectionStyle: DEFAULT_CONNECTION_STYLE, setConnectionStyleState, canvasGesture: 'pan', drawing: null, drawingMode: false } as never}
     sessionState={{}} runtime={{}}
   >{children}</CanvasTestValues>;
   const { result } = renderHook(useCanvasInteraction, { wrapper });
-  return { act: result.current, setConnectionStyleState, written: (edges: Edge[]) => (setEdges.mock.calls[0]![0] as (edges: Edge[]) => Edge[])(edges) };
+  return { act: result.current, setEdges, setNotice, setConnectionStyleState, written: (edges: Edge[]) => (setEdges.mock.calls[0]![0] as (edges: Edge[]) => Edge[])(edges) };
 }
 
 it.each([
@@ -45,6 +48,16 @@ it.each([
 });
 
 const EDGES: Edge[] = [{ id: 'e1', source: 'branch', target: 'note', data: { connectionKind: 'blocks' } }, { id: 'e2', source: 'note', target: 'other' }];
+
+it('regression: two objects already connected say so, and nothing is recorded; by another way out they still connect', () => {
+  const { act, setEdges, setNotice } = interaction([], EDGES);
+  act.onConnect({ source: 'branch', target: 'note', sourceHandle: null, targetHandle: null });
+  expect(setNotice).toHaveBeenCalledExactlyOnceWith('worldBar.connected {"from":"Decide","to":"Brief"}');
+  expect(setEdges).not.toHaveBeenCalled();
+  expect(trackActivity).not.toHaveBeenCalled();
+  act.onConnect({ source: 'branch', target: 'note', sourceHandle: 'outlet:false', targetHandle: null });
+  expect(setEdges).toHaveBeenCalledTimes(1);
+});
 
 it('regression: a style restyles the connections between the selected objects, and keeps what they mean', () => {
   const { act, written, setConnectionStyleState } = interaction(['branch', 'note']);

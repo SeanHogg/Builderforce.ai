@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { BUILTIN_AGENTS, BUILTIN_AGENT_CATALOGUE } from './provisionBuiltinAgents';
 import { listBuiltinTools } from '../llm/builtinMcpService';
-import { builtinAgentInSeat } from '@builderforce/agent-world/identity';
+import { BUILTIN_AGENT_AREAS, builtinAgentInSeat } from '@builderforce/agent-world/identity';
 import { seatRoster } from '../kernel/TeamRoster';
 
 /**
@@ -127,10 +127,11 @@ describe('seat personas · seed ⇄ migration 0436 parity', () => {
    *  roster's map and this seed list are two halves of one fact. */
   it('covers every seat the roster maps to a built-in kind', () => {
     const seeded = new Set(BUILTIN_AGENTS.map((a) => a.kind));
-    for (const { seat } of seatRoster()) {
-      const kind = builtinAgentInSeat(seat)?.kind;
-      expect(seeded, `roster maps seat '${seat}' to unseeded kind '${kind}'`).toContain(kind);
+    for (const { kind, seat } of BUILTIN_AGENT_AREAS.filter((agent) => agent.seat)) {
+      expect(seeded, `seat '${seat}' maps to unseeded kind '${kind}'`).toContain(kind);
     }
+    // Seats nobody has a built-in agent for.
+    expect(seatRoster().map(({ seat }) => seat).filter((seat) => !builtinAgentInSeat(seat)).sort()).toEqual(['Counsel', 'Operations']);
   });
 });
 

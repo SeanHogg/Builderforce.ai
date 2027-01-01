@@ -137,6 +137,8 @@ export interface WorkspaceSurfaceHooks {
   onSelectProject?: (projectId: number | null) => void;
   /** The host's model file cache, which the webview's `bfi` model store is a view of. */
   modelFiles?: ModelFileServer;
+  /** Only a false reply permits the webview to prepare its own GPU worker. */
+  prewarmModel?: () => Promise<boolean>;
   /** Open a board in the editor (a canvas link followed from any surface). */
   openBoard?: (sessionId: string) => void;
 }

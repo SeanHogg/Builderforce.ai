@@ -11,7 +11,7 @@ export interface StartFailure {
   code: string | null;
   /** What was thrown: whoever shows it words it in the reader's language. */
   error: unknown;
-  /** The agent's newest run when it failed: a later one makes this old news. */
+  /** The agent's newest run when it failed, 0 for none: a later one makes this old news. Undefined: its runs were not read yet. */
   afterRun?: number;
 }
 
@@ -28,17 +28,23 @@ export interface UnsavedResult {
   saving: boolean;
 }
 
+interface HeldResult extends UnsavedResult {
+  /** Tries again to store it. */
+  save: () => Promise<boolean>;
+}
+
 const IDLE: RunStart = { phase: null, failure: null };
 const starts = new Map<string, RunStart>();
 const waits = new Map<string, AbortController>();
 const hosted = new Map<number, HostedRun>();
 const hostedByAgent = new Map<string, number>();
-const unsaved = new Map<string, UnsavedResult & { save: () => Promise<boolean> }>();
+const unsaved = new Map<string, HeldResult>();
 const listeners = new Set<() => void>();
 
 const keyOf = (sessionId: string, agentRef: string) => `${sessionId}|${agentRef}`;
-/** Closing the tab would end a run, or lose its result. */
-const hostsRuns = () => hosted.size > 0 || unsaved.size > 0;
+const isStarting = ({ phase }: RunStart) => phase !== null;
+/** Closing the tab would end a run or a start, or lose a result. */
+const hostsRuns = () => hosted.size > 0 || unsaved.size > 0 || [...starts.values()].some(isStarting);
 const warnBeforeClosing = (event: BeforeUnloadEvent) => event.preventDefault();
 
 function changed(): void {
@@ -101,6 +107,18 @@ export function forgetStartFailure(sessionId: string, agentRef: string): void {
   if (startFailureOf(sessionId, agentRef)) endStart(sessionId, agentRef);
 }
 
+/** The session's runs are known now: a failure noted before that is older than any run opened from here on. */
+export function settleFailures(sessionId: string, newestRun: (agentRef: string) => number): void {
+  const prefix = keyOf(sessionId, '');
+  let settled = false;
+  for (const [key, { phase, failure }] of [...starts]) {
+    if (!key.startsWith(prefix) || !failure || failure.afterRun !== undefined) continue;
+    starts.set(key, { phase, failure: { ...failure, afterRun: newestRun(key.slice(prefix.length)) } });
+    settled = true;
+  }
+  if (settled) changed();
+}
+
 // ── Hosting ─────────────────────────────────────────────────────────────────
 
 export const hostedRun = (runId: number): HostedRun | undefined => hosted.get(runId);
@@ -127,11 +145,22 @@ export function useHostedRunId(sessionId: string, agentRef: string): number | nu
   return useSyncExternalStore(subscribe, () => hostedByAgent.get(keyOf(sessionId, agentRef)) ?? null, () => null);
 }
 
-/** Leaving this session's board would end a run, or lose its result. */
+/** Closing this session's board would end a run or a start, or lose a result. */
 export function useHostsRuns(sessionId: string): boolean {
   const ofSession = (key: string) => key.startsWith(keyOf(sessionId, ''));
-  return useSyncExternalStore(subscribe, () => [...hostedByAgent.keys(), ...unsaved.keys()].some(ofSession), () => false);
+  return useSyncExternalStore(
+    subscribe,
+    () => [...hostedByAgent.keys(), ...unsaved.keys()].some(ofSession) || [...starts].some(([key, start]) => ofSession(key) && isStarting(start)),
+    () => false,
+  );
 }
+
+/**
+ * Taking the page's runtime away would end an agent's work. A run that only finishes or is checked needs no runtime, and a start
+ * that waits for its app is the one asking for it.
+ */
+export const tabNeedsRuntime = (): boolean =>
+  [...hosted.values()].some((run) => run.working()) || [...starts.values()].some(({ phase }) => phase === 'run');
 
 /** The agent's result that is not stored. */
 export function useUnsavedResult(sessionId: string, agentRef: string): UnsavedResult | null {

@@ -122,8 +122,45 @@ async function revoke(previous: PreviewRuntimeOwner): Promise<boolean> {
   }
 }
 
+/** Taking the runtime would end work somebody waits for, and nobody agreed to that. */
+export class RuntimeInUse extends Error {
+  constructor() {
+    super('The browser runtime is in use by a running agent.');
+    this.name = 'RuntimeInUse';
+  }
+}
+
+let inUse: () => boolean = () => false;
+
+/** Who knows when taking the runtime from its holder would end work says so here (a session's agents). One rule for the page. */
+export function guardSharedRuntime(rule: () => boolean): void {
+  inUse = rule;
+}
+
+/** Taking the runtime now would end work: an automatic start leaves it, and a person is asked first. */
+export const sharedRuntimeInUse = (): boolean => inUse();
+
+async function disposeRuntime(): Promise<void> {
+  if (!booting) return;
+  const old = await booting;
+  old.dispose();
+  booting = null;
+  runtimeId = null;
+}
+
+/** A person agreed to end what the runtime is used for: its holder lets go, so the next claim finds it free. */
+export function yieldSharedPreviewRuntime(): Promise<void> {
+  const yielded = claims.then(async () => {
+    const previous = owner;
+    owner = null;
+    if (previous && !(await revoke(previous))) await disposeRuntime();
+  });
+  claims = yielded.catch(recordedFailure('Yielding the preview runtime', undefined));
+  return yielded;
+}
+
 /**
- * Acquire the page's runtime. An explicit project change starts a fresh runtime,
+ * Acquire the page's runtime, unless its holder's work would end ({@link RuntimeInUse}). An explicit project change starts a fresh runtime,
  * including its worker, relay, origin bindings and VFS. Requests are ordered so
  * delayed boots cannot publish a runtime that a different project now holds.
  */
@@ -134,15 +171,11 @@ export function bootSharedPreviewRuntime(claimant: PreviewRuntimeOwner = WORKSPA
     const previous = owner;
     let retired = true;
     if (previous && (switchProject || previous.id !== claimant.id)) {
+      if (inUse()) throw new RuntimeInUse();
       owner = null;
       retired = await revoke(previous);
     }
-    if ((switchProject || !retired) && booting) {
-      const old = await booting;
-      old.dispose();
-      booting = null;
-      runtimeId = null;
-    }
+    if (switchProject || !retired) await disposeRuntime();
     currentProjectId = nextProject;
     const runtime = await bootRuntime(nextProject);
     owner = claimant;

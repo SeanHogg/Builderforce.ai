@@ -159,6 +159,7 @@ export function getLocalModelsConfig(): LocalModelsConfig {
     // Default ON once local inference is enabled: "local first, failover to cloud" is
     // the product behaviour, and an explicit model pick still wins over it.
     localFirst: cfg.get<boolean>("localModels.localFirst") !== false,
+    freeOnlyFallback: cfg.get<boolean>("localModels.freeOnlyFallback") === true,
     endpoints: {
       ...localApiKeyEndpoints(),
       ...(llamacpp ? { llamacpp: { baseUrl: llamacpp } } : {}),

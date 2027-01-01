@@ -1181,10 +1181,7 @@
       "objects": "Objekte",
       "objectCount": "{count, plural, one {# Objekt} other {# Objekte}}",
       "needsYou": "{count, plural, one {# braucht dich} other {# brauchen dich}}",
-      "placeCount": "{count, plural, one {# Ort} other {# Orte}}",
-      "leaveTitle": "Verlassen, während Studio baut?",
-      "leaveMessage": "Studio arbeitet noch an deiner Anfrage. Der Wechsel zur Studio-Startseite bricht sie ab; deine App und alles bisher Gebaute bleiben in dieser Sitzung.",
-      "leaveConfirm": "Trotzdem verlassen"
+      "placeCount": "{count, plural, one {# Ort} other {# Orte}}"
     },
     "bottom": {
       "signIn": "Anmelden"
@@ -24278,6 +24275,8 @@
     "changes": {
       "some": "{count, plural, one {# Objekt} other {# Objekte}} geändert: {objects}",
       "waiting": "{count, plural, one {# Änderung wartet auf dich} other {# Änderungen warten auf dich}}",
+      "waitingOthers": "{count, plural, one {# Änderung wartet auf eine Antwort} other {# Änderungen warten auf eine Antwort}}",
+      "unknown": "Ob Änderungen auf eine Antwort warten, ist noch nicht bekannt.",
       "none": "Auf dem Board wurde nichts geändert."
     },
     "draft": {
@@ -24426,6 +24425,7 @@
       "serviceUp": "{name} läuft in der App",
       "serviceDown": "{name} ist in der App fehlgeschlagen",
       "message": "Eine Person schrieb: {text}",
+      "messageUnread": "Kam zu spät, der Agent war schon fertig: {text}",
       "refused": "(nicht ausgeführt)"
     },
     "validate": {
@@ -34194,6 +34194,11 @@
     "moreSeats": "{count} weitere Sitze"
   },
   "sessions": {
+    "stopWork": {
+      "title": "Laufende Arbeit beenden?",
+      "message": "Ein Agent oder Brain arbeitet noch. Wenn du weitermachst, endet diese Arbeit. Was bisher entstanden ist, bleibt erhalten.",
+      "confirm": "Beenden und weitermachen"
+    },
     "renameAria": "Diese Sitzung umbenennen",
     "nameKept": "„{title}“ heißt eine Sitzung ohne Namen, daher wurde der Name nicht geändert.",
     "closeAria": "Diese Sitzung schließen (sie bleibt unter „Alle Sitzungen“)",

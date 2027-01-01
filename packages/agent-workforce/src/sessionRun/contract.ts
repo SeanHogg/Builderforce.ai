@@ -55,7 +55,7 @@ export const RUN_STEP_TOOLS = {
   said: "agent.said",
   /** A person's message reached the agent. */
   message: "person.message",
-  /** A person's message the agent never read: it had finished. The API says it too, of one still queued when the run ended. */
+  /** A person's message the agent never read: it had finished. */
   unread: "person.message_unread",
   /** The state of one of the app's services. */
   service: "runtime.service",

@@ -46,6 +46,8 @@ describe('buildWebComposerRegistry', () => {
     expect(buildWebComposerRegistry({ registered: {}, environments: [], text, reasons, choices }).get('assign')).toBeUndefined();
     expect(available(buildWebComposerRegistry({ ...input, registered: { assign: run } }), 'assign')).toEqual({ ok: true });
     expect(available(buildWebComposerRegistry({ ...input, registered: {}, contributed: { assign: 'A draft' } }), 'assign')).toEqual({ ok: false, reason: 'A draft' });
+    expect(available(buildWebComposerRegistry({ ...input, registered: {}, contributed: { assign: 'Loading' }, settling: ['assign'] }), 'assign'))
+      .toEqual({ ok: false, reason: 'Loading', settling: true });
   });
 
   it('the built-in /help is always listed and available', () => {

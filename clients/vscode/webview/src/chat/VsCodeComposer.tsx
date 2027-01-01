@@ -50,6 +50,7 @@ import { useHostAttachmentDownload } from './attachmentDownload';
 import type { useComposerModels } from './useComposerModels';
 import { useFailoverControl } from './useFailoverControl';
 import { useComposerAgents } from './useComposerAgents';
+import { useEditorPrewarm } from './useEditorPrewarm';
 import type { useRunShaping } from './useRunShaping';
 import type { TypeaheadTicket } from './useTicketRail';
 
@@ -184,6 +185,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
   }, [onAttach]);
 
   const { composerModels, modelSelection, chooseModel, catalogLoaded } = models;
+  const onFocusCapture = useEditorPrewarm(init, modelSelection, !running && !recipient);
   // PRD 51 D3: the failover preference, one value shared with the web chat.
   const failover = useFailoverControl(init.labels);
   // "Pick a model" (the error banner beside this composer) opens this menu's Agents tab, on its model.
@@ -284,7 +286,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
     />
   ), [queue, onRemoveQueued, running, chatId, queuedLabels]);
 
-  return (
+  const composer = (
     <BrainComposer
       suggestions={suggestions}
       className="bf-composer"
@@ -317,6 +319,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
       labels={labels}
     />
   );
+  return <div style={{ display: 'contents' }} onFocusCapture={onFocusCapture}>{composer}</div>;
 }
 
 /**

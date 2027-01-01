@@ -73,11 +73,16 @@ export function useWorkspaceRun({ store, siteId, modality, files, setFiles, file
   const tReason = useTranslations('livePreview.reason');
   const toast = useToast();
   const { mountFiles, runCommandAndWait, writeFile: writeRuntimeFile, startShell, startDevServer } = useProjectRuntime(String(store.id));
-  const { start: startInstantPreview, write: writeInstantPreview } = useInstantPreview(String(store.id));
 
   const [phase, setPhase] = useState<RunPhase>('idle');
   const [step, setStep] = useState<RunStep | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | undefined>();
+  // The app is not up any more. Leaving `live` also ends the run of an agent that works in it (`sessionRuntime`).
+  const previewTaken = useCallback(() => {
+    setPreviewUrl(undefined);
+    setPhase((current) => (current === 'live' ? 'idle' : current));
+  }, []);
+  const { start: startInstantPreview, write: writeInstantPreview } = useInstantPreview(String(store.id), previewTaken);
   const [manifestPreview, setManifestPreview] = useState<ApplicationPreviewPhase | null>(null);
   const [hasAgents, setHasAgents] = useState(false);
   // The session callback is built once per store; the terminal narration is the current `log`'s (the effect below).

@@ -15,6 +15,7 @@ export const MODEL_FILE_HOST_MESSAGES = [
   'modelFile.remove',
   'modelFile.download',
   'modelFile.support',
+  'modelFile.prewarm',
   'modelFile.close',
   'modelFile.cancel',
 ] as const;

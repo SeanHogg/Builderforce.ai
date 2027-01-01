@@ -123,6 +123,7 @@ import { createProjectDataSnapshots } from "./localFirst/projectDataSnapshots";
 import { bindProjectDataSnapshots } from "./bfApi/projectSnapshotScope";
 import { createPolicyGatesPersistence } from "./platform/policySnapshots";
 import { installOwnModelHost, refreshTenantModelsForPicker } from "./hostBfi/installOwnModelHost";
+import { prepareEditorModel } from "./models/prepareEditorModel";
 import { createHostLocalEvaluator } from "./hostBfi/localEvaluatorHost";
 import { tenantModelRefused } from "./models/tenantModelRefusal";
 import { downloadableTenantRow } from "./models/tenantModelRows";
@@ -449,6 +450,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     localAgentRuns: (localAgentRuns = createVsCodeLocalAgentRuns(context, runHost, { onChatsChanged, onUpdate: agentWorld.acp.update, onTurnEnd: agentWorld.acp.end })),
     // The webview's bfi model store is a view of the host's file cache — one download.
     modelFiles: hostBfi.files,
+    prewarmModel: () => prepareEditorModel(hostBfi),
     onChatsChanged,
     onPlatformWrite,
     onSelectProject: (projectId) => void selectProjectById(context, projects, projectId),

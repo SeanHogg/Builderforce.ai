@@ -6,20 +6,18 @@
 /* THE WORLD ON A PHONE (the web canvas; the editor's World keeps its own layout). The stage gets every row it can: the questions
    and the timeline fold behind this bar's tools icon, and the site card is its one line of guidance until then. They fold only
    while the bar is there to bring them back (`data-tools='folded'`): with no bar (the pen, a presentation) they stay out.
-   From the bottom up: the prompt, the timeline while it is out (`--world-foot`), the Brain pill while no prompt carries it
-   (`--world-pill`), this bar, the site card. `!important` wins over the longer selectors of the World's and the Brain's sheets. */
+   From the bottom up: the prompt, the timeline while it is out (`--world-foot`), this bar, the site card. `!important` wins over
+   the longer selectors of the World's sheets. */
 @media (max-width:767px) {
-  /* Every row's height, named here once; what stands over them is worked out from these. The pill is as tall as `brain.module.css`
-     makes it, this bar as its icons. The timeline's is measured while it is out (`useTimelineHeight`, inline, so it wins over this 0).
-     `--aw-foot` is what this bar and the pill cover of the stage: the World keeps an object's handles over it. */
-  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) { --world-gap:8px; --world-launcher:44px; --world-ctl:44px; --world-bar:calc(var(--world-ctl) + 10px); --world-foot:0px; --world-pill:0px; --aw-foot:calc(var(--world-pill) + var(--world-gap) + var(--world-bar)); }
-  :global([data-canvas-shell]:not([data-host='editor']):has([data-testid='canvas-brain-launcher']:not([data-prompt='float']))):has(.bar) { --world-pill:calc(var(--world-launcher) + var(--world-gap)); }
-  :global([data-canvas-shell]:not([data-host='editor'])) .bar { --bf-ctl-size:var(--world-ctl); bottom:calc(var(--composer-space, 0px) + var(--world-foot) + var(--world-pill) + var(--world-gap)); }
+  /* Every row's height, named here once; what stands over them is worked out from these. This bar is as tall as its icons. The
+     timeline's is measured while it is out (`useTimelineHeight`, inline, so it wins over this 0).
+     `--aw-foot` is what this bar covers of the stage: the World keeps an object's handles over it. */
+  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) { --world-gap:8px; --world-ctl:44px; --world-bar:calc(var(--world-ctl) + 10px); --world-foot:0px; --aw-foot:calc(var(--world-gap) + var(--world-bar)); }
+  :global([data-canvas-shell]:not([data-host='editor'])) .bar { --bf-ctl-size:var(--world-ctl); bottom:calc(var(--composer-space, 0px) + var(--world-foot) + var(--world-gap)); }
   /* The World's own side panel takes the whole phone, its last buttons where this bar stands. The bar keeps its place in the page,
      or the questions and the timeline would come out behind the panel. */
   :global([data-canvas-shell]:not([data-host='editor']):has(.aw-shell[data-open])) .bar { visibility:hidden; }
   :global([data-canvas-shell]:not([data-host='editor'])) .bar > * { flex:none; }
-  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global([data-testid='canvas-brain-launcher']:not([data-prompt='float'])) { bottom:calc(var(--composer-space, 0px) + var(--world-foot) + var(--world-gap)) !important; }
 
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(:is(.aw-hud-slot, .aw-timeline)) { display:none; }
   /* Fingers: 44px where a row has the width, 40px in the column down the side, which has to stand on a short stage. */
@@ -27,7 +25,7 @@
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-viewtools), :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-zoomrail) { --bf-ctl-size:40px; --aw-rail-ctl:40px; }
 
   /* The site card stands over the bar. Folded it is one line: the header already names the session. */
-  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-stage > .aw-sign[data-guidance]) { --aw-rail-ctl:40px; bottom:calc(var(--world-pill) + var(--world-gap) + var(--world-bar) + var(--world-gap)) !important; }
+  :global([data-canvas-shell]:not([data-host='editor'])):has(.bar) :global(.aw-stage > .aw-sign[data-guidance]) { --aw-rail-ctl:40px; bottom:calc(var(--world-gap) + var(--world-bar) + var(--world-gap)) !important; }
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(.aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__hd) { display:none; }
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(.aw-stage > .aw-sign[data-guidance][data-named]) { padding-block:10px !important; }
   :global([data-canvas-shell]:not([data-host='editor'])):has(.bar[data-tools='folded']) :global(.aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__toggle) { inset:-13px -8px -10px !important; padding:13px 8px 10px !important; }

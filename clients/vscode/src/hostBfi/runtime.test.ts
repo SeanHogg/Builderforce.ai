@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHostPageEngineBridge } from "../panels/pageEngineBridge";
 import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
-import { HOST_BFI_GPU_REFUSED_FRAME } from "./protocol";
+import { HOST_BFI_GPU_REFUSED_FRAME, HOST_BFI_PREWARM_ID } from "./protocol";
 import { installHostBfiRuntime } from "./runtime";
 
 /**
@@ -196,6 +196,78 @@ describe("installHostBfiRuntime", () => {
   describe("with the native engine shipped", () => {
     const NATIVE_SUPPORT = { supported: true, f16: true, maxBufferBytes: 2 ** 31, backends: { cpu: { supported: true, simd: false, threads: 16, kvBudgetBytes: 2 ** 31, maxMemoryBytes: 2 ** 34, deviceMemoryBytes: 2 ** 35 } } };
     const nativeModule = { BfiEngine: { create: vi.fn(), support: vi.fn(async () => NATIVE_SUPPORT), contextFor: vi.fn(() => 0) } };
+
+    it("prewarms cached Bonsai once through the same native worker without waiting for an answer", async () => {
+      const { spawn, workers } = fakeSpawn();
+      const store = fakeStore([BONSAI]);
+      const o = options(store, spawn);
+      const receive = vi.spyOn(o.bridge, "receive");
+      const runtime = installHostBfiRuntime({ ...o, nativePath: "/addon.node", loadNative: () => nativeModule });
+      await Promise.all([runtime.prewarm!(), runtime.prewarm!()]);
+      await flush();
+      expect(workers[0]!.posted).toEqual([{
+        type: "pageEngine.chat", id: HOST_BFI_PREWARM_ID, runtime: "bfi",
+        body: { model: "bonsai-1.7b-q1_0", bfi_prewarm: true, primeGpu: true },
+      }]);
+      workers[0]!.say({ type: "pageEngine.end", id: HOST_BFI_PREWARM_ID });
+      expect(receive).not.toHaveBeenCalled();
+      void o.bridge.probe({ fresh: true });
+      await flush();
+      expect(spawn).toHaveBeenCalledTimes(1);
+      expect(workers[0]!.posted).toContainEqual(expect.objectContaining({ type: "pageEngine.probe" }));
+      expect(store.download).not.toHaveBeenCalled();
+      runtime.dispose();
+    });
+
+    it("skips host WASM and uncached Bonsai even if another pack is ready", async () => {
+      for (const native of [true, false]) {
+        const { spawn } = fakeSpawn();
+        const store = fakeStore([native ? "local/bfi/bonsai-4b-q1_0" : BONSAI]);
+        const runtime = installHostBfiRuntime({ ...options(store, spawn), nativePath: "/addon.node", loadNative: () => native ? nativeModule : null });
+        await runtime.prewarm!();
+        expect(spawn).not.toHaveBeenCalled();
+        expect(store.download).not.toHaveBeenCalled();
+        runtime.dispose();
+      }
+    });
+
+    it("leaves Auto undecided with two cached models but honors an explicit Bonsai pin", async () => {
+      const { spawn } = fakeSpawn();
+      const store = fakeStore([BONSAI, "local/bfi/bonsai-4b-q1_0"]);
+      const runtime = installHostBfiRuntime({ ...options(store, spawn), nativePath: "/addon.node", loadNative: () => nativeModule });
+      await runtime.prewarm!();
+      expect(spawn).not.toHaveBeenCalled();
+      await runtime.prewarm!(true);
+      await flush();
+      expect(spawn).toHaveBeenCalledTimes(1);
+      runtime.dispose();
+    });
+
+    it("gives a real turn priority if it starts while checking the cache", async () => {
+      const { spawn, workers } = fakeSpawn();
+      const store = fakeStore([BONSAI]);
+      const o = options(store, spawn);
+      const attach = vi.spyOn(o.bridge, "attach");
+      const runtime = installHostBfiRuntime({ ...o, nativePath: "/addon.node", loadNative: () => nativeModule });
+      await flush();
+      const [port] = attach.mock.calls[0]!;
+      const turn = { type: "pageEngine.chat", runtime: "bfi", id: "real", body: { model: "bonsai-4b-q1_0" } } as const;
+      store.status = vi.fn(async () => { port.post(turn); return "ready" as const; });
+      await runtime.prewarm!();
+      await flush();
+      expect(workers[0]!.posted).toEqual([turn]);
+      runtime.dispose();
+    });
+
+    it("does not start a worker if disposed during a cache check", async () => {
+      const { spawn } = fakeSpawn();
+      const store = fakeStore([BONSAI]);
+      const runtime = installHostBfiRuntime({ ...options(store, spawn), nativePath: "/addon.node", loadNative: () => nativeModule });
+      store.status = vi.fn(async () => { runtime.dispose(); return "ready" as const; });
+      await runtime.prewarm!();
+      expect(store.status).toHaveBeenCalledWith(BONSAI);
+      expect(spawn).not.toHaveBeenCalled();
+    });
 
     it("hands the worker the addon, PREFERS its port over a webview, and answers the picker from the native record", async () => {
       const { spawn } = fakeSpawn();

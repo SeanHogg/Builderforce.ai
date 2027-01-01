@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -29,6 +29,23 @@ it('regression: a press beside it, and Escape, close the menu and its templates'
   expect(setTemplateOpen).toHaveBeenCalledExactlyOnceWith(false);
   fireEvent.keyDown(document.body, { key: 'Escape' });
   expect(closeMoreMenu).toHaveBeenCalledTimes(2);
+});
+
+it('regression: Tab past its last control closes it', () => {
+  open();
+  screen.getByText('row').focus();
+  fireEvent.keyDown(screen.getByText('row'), { key: 'Tab' });
+  expect(closeMoreMenu).toHaveBeenCalledTimes(1);
+  expect(setTemplateOpen).toHaveBeenCalledExactlyOnceWith(false);
+});
+
+it('regression: when it changes to Templates the keyboard goes to the first control of that view', async () => {
+  const sheet = (templateOpen: boolean) => <CanvasTestValues boardState={{ moreOpen: !templateOpen, templateOpen, closeMoreMenu, setTemplateOpen } as never}><Menu /></CanvasTestValues>;
+  const { rerender } = render(sheet(false));
+  await waitFor(() => expect(screen.getByText('row')).toHaveFocus());
+  screen.getByText('elsewhere').focus();
+  rerender(sheet(true));
+  await waitFor(() => expect(screen.getByText('row')).toHaveFocus());
 });
 
 it('regression: a press in the menu, or in a slide-out it opened, leaves it open, and the next one beside it still closes it', () => {

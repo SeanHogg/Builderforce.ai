@@ -1167,10 +1167,7 @@
       "objects": "Objects",
       "objectCount": "{count, plural, one {# object} other {# objects}}",
       "needsYou": "{count, plural, one {# needs you} other {# need you}}",
-      "placeCount": "{count, plural, one {# place} other {# places}}",
-      "leaveTitle": "Leave while Studio is building?",
-      "leaveMessage": "Studio is still working on your request. Going to the Studio home stops it; your app and everything built so far stay in this session.",
-      "leaveConfirm": "Leave anyway"
+      "placeCount": "{count, plural, one {# place} other {# places}}"
     },
     "bottom": {
       "signIn": "Sign In"
@@ -24253,6 +24250,8 @@
     "changes": {
       "some": "It changed {count, plural, one {# object} other {# objects}}: {objects}",
       "waiting": "{count, plural, one {# change waits for you} other {# changes wait for you}}",
+      "waitingOthers": "{count, plural, one {# change waits for an answer} other {# changes wait for an answer}}",
+      "unknown": "Whether changes wait for an answer is not known yet.",
       "none": "It changed nothing on the board."
     },
     "draft": {
@@ -24401,6 +24400,7 @@
       "serviceUp": "{name} is up in the app",
       "serviceDown": "{name} failed in the app",
       "message": "A person said: {text}",
+      "messageUnread": "Came too late, the agent had finished: {text}",
       "refused": "(not done)"
     },
     "validate": {
@@ -33452,6 +33452,11 @@
     "moreSeats": "{count} more seats"
   },
   "sessions": {
+    "stopWork": {
+      "title": "Stop the work in progress?",
+      "message": "An agent or Brain is still working. If you go on, that work stops. What it has made so far stays.",
+      "confirm": "Stop it and go on"
+    },
     "renameAria": "Rename this session",
     "nameKept": "“{title}” is what a session without a name is called, so the name did not change.",
     "closeAria": "Close this session (it stays in All sessions)",

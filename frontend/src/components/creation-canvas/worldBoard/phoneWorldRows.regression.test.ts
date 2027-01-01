@@ -33,12 +33,12 @@ describe('regression: the World\'s rows on a phone', () => {
   it('regression: the object bar stands over the timeline while it is out, never on it', () => {
     // The timeline's height is measured (`WorldObjectBar`), so the stylesheet names none but the folded 0.
     expect(cssRules(BAR).flatMap((rule) => rule.body.match(/--world-foot:[^;]+/g) ?? [])).toEqual(['--world-foot:0px']);
-    expect(on(`${SHELL} .bar`)).toContain('bottom:calc(var(--composer-space,0px) + var(--world-foot) + var(--world-pill) + var(--world-gap))');
+    expect(on(`${SHELL} .bar`)).toContain('bottom:calc(var(--composer-space,0px) + var(--world-foot) + var(--world-gap))');
   });
 
   it('regression: the site card clears the object bar, and folded it is one line', () => {
     expect(on(WITH_BAR)).toContain('--world-bar:calc(var(--world-ctl) + 10px)'); // its padding and border
-    expect(on(`${WITH_BAR} :global(.aw-stage > .aw-sign[data-guidance])`)).toContain('bottom:calc(var(--world-pill) + var(--world-gap) + var(--world-bar) + var(--world-gap))');
+    expect(on(`${WITH_BAR} :global(.aw-stage > .aw-sign[data-guidance])`)).toContain('bottom:calc(var(--world-gap) + var(--world-bar) + var(--world-gap))');
     expect(on(`${FOLDED} :global(.aw-stage > .aw-sign[data-guidance][data-named] .aw-sign__hd)`)).toContain('display:none');
   });
 
@@ -56,8 +56,8 @@ describe('regression: the World\'s rows on a phone', () => {
     expect(on(":global([data-canvas-shell]:not([data-host='editor']):has(.aw-shell[data-open])) .bar")).toBe('visibility:hidden;');
   });
 
-  it('regression: the World is told how much of its foot the bar and the pill cover', () => {
-    expect(on(WITH_BAR)).toContain('--aw-foot:calc(var(--world-pill) + var(--world-gap) + var(--world-bar))');
+  it('regression: the World is told how much of its foot the bar covers', () => {
+    expect(on(WITH_BAR)).toContain('--aw-foot:calc(var(--world-gap) + var(--world-bar))');
   });
 
   it('regression: an empty prompt is one line', () => {

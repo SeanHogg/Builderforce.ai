@@ -1,7 +1,7 @@
 /**
  * The workspace every `sessionAgents*.pglite.test.ts` works in: the real routes over the whole schema on PGlite, one board of two
  * connected cards made anew before each test, and the calls the cases are written in. Importing it registers its hooks. The
- * mocked boundaries are in `sessionAgents.mocks.ts`: `vi.mock` has to stand in the test file itself.
+ * mocked boundaries are in `sessionAgents.mocks.test-util.ts`: `vi.mock` has to stand in the test file itself.
  */
 import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';

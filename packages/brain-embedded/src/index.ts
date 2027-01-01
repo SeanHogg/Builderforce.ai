@@ -68,7 +68,9 @@ export {
 export type { LocalAttemptFit, LocalChatMessage, LocalFetch, LocalFirstStreamInput, LocalStreamRoute } from './localFirstTransport';
 // The ONE host routing step over those two streams — pin, gateway pin, or local first —
 // that the web app, Rovr and the editor each supply only their pin, probes and cloud to.
+export { createFreeAutoStream, type FreeHandoffReason } from './freeAutoStream';
 export { createHostModelStream } from './hostModelStream';
+export { BFI_PREWARM_REF, bfiPrewarmRequest, createBfiPrewarmer } from './pageEngines/prewarm';
 export { isFallbackFailure } from './hostModelStream';
 export { inferenceModeForModelPick } from './inferenceModeForModelPick';
 export { createModelFallbackChannel, recordSilentFailover, modelFallbackText, DEFAULT_MODEL_FALLBACK_TEMPLATE, DEFAULT_MODEL_FAILOVER_TEMPLATE, DEFAULT_MODEL_REMAPPED_TEMPLATE } from './modelFallback';

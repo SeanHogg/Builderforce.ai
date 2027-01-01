@@ -55,6 +55,8 @@ export interface ActiveCanvasValue {
   stageHosted: boolean;
   /** A Brain turn or an agent's run is in flight on the board on stage (what `publishBusy` reported); false with none on stage. */
   busy: boolean;
+  /** The same for one opened board, on stage or not; without an id, for any of them. Closing such a board ends its work. */
+  works: (sessionId?: string) => boolean;
   /** Canonical project ids referenced by the board, published by the canvas. */
   projectIds: number[];
   /**
@@ -168,8 +170,14 @@ export function ActiveCanvasProvider({
     const key = boardKey(board);
     setActive((current) => (current && boardKey(current) === key ? null : current));
     setOpened((current) => (current.some((item) => boardKey(item) === key) ? current.filter((item) => boardKey(item) !== key) : current));
+    setBusyBySession((current) => (current[board.sessionId] ? { ...current, [board.sessionId]: false } : current));
     leftAtRef.current.delete(key);
   }, []);
+
+  const works = useCallback(
+    (sessionId?: string) => opened.some((board) => (sessionId === undefined || board.sessionId === sessionId) && busyBySession[board.sessionId] === true),
+    [busyBySession, opened],
+  );
 
   const publishBusy = useCallback((sessionId: string, busy: boolean) => {
     setBusyBySession((current) => (Boolean(current[sessionId]) === busy ? current : { ...current, [sessionId]: busy }));
@@ -230,8 +238,8 @@ export function ActiveCanvasProvider({
   const hosted = stageHosted || active != null;
 
   const value = useMemo<ActiveCanvasValue>(
-    () => ({ active, opened, stageHosted: hosted, busy, projectIds, assessmentMode, open, close, closeBoard, publishBusy, publishProjectIds, publishAssessmentMode }),
-    [active, assessmentMode, busy, close, closeBoard, hosted, open, opened, projectIds, publishAssessmentMode, publishBusy, publishProjectIds],
+    () => ({ active, opened, stageHosted: hosted, busy, works, projectIds, assessmentMode, open, close, closeBoard, publishBusy, publishProjectIds, publishAssessmentMode }),
+    [active, assessmentMode, busy, close, closeBoard, hosted, open, opened, projectIds, publishAssessmentMode, publishBusy, publishProjectIds, works],
   );
 
   return <ActiveCanvasContext.Provider value={value}>{children}</ActiveCanvasContext.Provider>;

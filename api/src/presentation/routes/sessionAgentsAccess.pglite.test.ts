@@ -2,16 +2,16 @@
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../middleware/authMiddleware', async () => (await import('./sessionAgents.mocks')).authMiddlewareMock);
-vi.mock('../../application/storage/tenantStorageCap', async (original) => ({ ...(await original<Record<string, unknown>>()), ...(await import('./sessionAgents.mocks')).storageCapMock }));
-vi.mock('../../application/schedule/armObjectSchedules', async () => (await import('./sessionAgents.mocks')).armSchedulesMock);
-vi.mock('../../application/approval/approvalNotifier', async () => (await import('./sessionAgents.mocks')).approvalNotifierMock);
+vi.mock('../middleware/authMiddleware', async () => (await import('./sessionAgents.mocks.test-util')).authMiddlewareMock);
+vi.mock('../../application/storage/tenantStorageCap', async (original) => ({ ...(await original<Record<string, unknown>>()), ...(await import('./sessionAgents.mocks.test-util')).storageCapMock }));
+vi.mock('../../application/schedule/armObjectSchedules', async () => (await import('./sessionAgents.mocks.test-util')).armSchedulesMock);
+vi.mock('../../application/approval/approvalNotifier', async () => (await import('./sessionAgents.mocks.test-util')).approvalNotifierMock);
 vi.setConfig({ hookTimeout: 300_000, testTimeout: 60_000 });
 
 import { RUN_SILENT_AFTER_MS } from '../../application/canvas/agents/runs/sessionAgentRunModel';
 import { invalidateTeamCaches } from '../../application/kernel/TeamRoster';
 import { agentAssignments, ideAgents, runs } from '../../infrastructure/database/schema';
-import { CARD, OTHER, SEAT, SESSION, allowAll, attempts, db, env, inRun, save, send, stored, tenantId, tool } from './sessionAgents.testkit';
+import { CARD, OTHER, SEAT, SESSION, allowAll, attempts, db, env, inRun, save, send, stored, tenantId, tool } from './sessionAgents.test-util';
 
 const agents = async () => (await send('victor', 'GET', `/sessions/${SESSION}/agents`)).body.agents;
 

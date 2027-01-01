@@ -51,13 +51,13 @@ import {
   type LocalCatalogModel,
   type LocalDeviceSupport,
 } from "@seanhogg/builderforce-local-inference";
-import { createEngineWorker, type EngineWorkerHandle } from "@seanhogg/builderforce-brain-embedded";
+import { BFI_PREWARM_REF, bfiPrewarmRequest, createEngineWorker, type EngineWorkerHandle } from "@seanhogg/builderforce-brain-embedded";
 import { bfiSupportWithoutWasm, createBfiEmbedder, withExpertPaging, withGpuRefused, type BfiEmbedder, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
 import type { HostPageEngineBridge, PageEnginePort } from "../panels/pageEngineBridge";
 import { createModelFileServer, type ModelFileServer } from "./modelFileServer";
 import { createFitReportReader, withFitReports } from "./fitReports";
 import { nativeFailureLine } from "./nativeFailure";
-import { isHostBfiActivity, type HostBfiActivity, HOST_BFI_TRACES_FRAME, isHostBfiGpuRefusedFrame, isHostBfiReportFrame, isHostBfiSpanFrame, type HostBfiTracesFrame, type HostBfiWorkerData } from "./protocol";
+import { HOST_BFI_PREWARM_ID, isHostBfiActivity, type HostBfiActivity, HOST_BFI_TRACES_FRAME, isHostBfiGpuRefusedFrame, isHostBfiReportFrame, isHostBfiSpanFrame, type HostBfiTracesFrame, type HostBfiWorkerData } from "./protocol";
 import { tenantTracesOf, withTenantServeSpans } from "./tenantServeSpans";
 
 export interface HostBfiRuntimeOptions {
@@ -107,6 +107,8 @@ export function legacyModelDir(storagePath: string): string {
 }
 
 export interface HostBfiRuntime {
+  /** Best effort. Resolves on dispatch or skip, without waiting for the model load. */
+  prewarm?(pinned?: boolean): Promise<void>;
   /** Re-read the cache and attach / detach the port to match. Serialized: a call while
    *  one runs queues exactly one follow-up. */
   refresh(): Promise<void>;
@@ -202,6 +204,8 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   const spawnWorker = options.spawn ?? ((script, workerData) => new Worker(script, { workerData }));
   let detach: (() => void) | undefined;
   let disposed = false;
+  // One opportunity per worker generation, before any real turn. Probes don't consume it.
+  let used = false;
   /** The running worker, the experts' memory it was started with, and the tenant traces and workspace it last received (spawn data or a traces frame). */
   let live: { worker: Pick<Worker, "postMessage">; expertMemory: string | undefined; traces: string } | undefined;
   /** The models the running worker's GPU refused; a fresh worker tries them again. */
@@ -254,9 +258,12 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       });
       return { post: (message) => w.postMessage(message), terminate: () => void w.terminate() };
     },
-    onMessage: (message) => options.bridge.receive(message),
+    onMessage: (message) => {
+      if ((message as { id?: unknown } | null)?.id !== HOST_BFI_PREWARM_ID) options.bridge.receive(message);
+    },
     // The bridge keyed what was in flight by the stable port below.
     onStopped: () => {
+      used = false;
       gpuRefused.clear();
       options.bridge.fail(port);
     },
@@ -267,6 +274,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     post(message) {
       // Ahead of each request: the workspace can become known (the first token) with no session change.
       pushTenantTraces();
+      if (message.type === "pageEngine.chat") used = true;
       worker.port().post(message);
     },
   };
@@ -326,6 +334,27 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   });
 
   const runtime: HostBfiRuntime = {
+    async prewarm(pinned = false) {
+      try {
+        await (queued ?? inflight);
+        // An attached native port wins over the webview. Host WASM is only a fallback.
+        if (disposed || used || !detach || !nativePath()) return;
+        const row = localCatalogModel(BFI_PREWARM_REF);
+        if (!row || (await store.status(row.ref)) !== "ready") return;
+        // Auto does not know the workload yet. Check for other cached choices without
+        // probing or starting the native worker. An explicit Bonsai pin is unambiguous.
+        if (!pinned && await store.anyReady(servedRows().map((m) => m.ref).filter((ref) => ref !== row.ref))) return;
+        if (disposed || used || !detach) return;
+        used = true;
+        // The shared BFI worker skips busy/resident engines and cancels GPU priming on chat.
+        worker.port().post({
+          type: "pageEngine.chat", id: HOST_BFI_PREWARM_ID, runtime: "bfi",
+          body: bfiPrewarmRequest(row.model, true),
+        });
+      } catch (e) {
+        report(`[bfi] prewarm skipped: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
     files: createModelFileServer(store, () => void runtime.refresh(), support),
     store,
     embedder: () => embedding.embedder(),

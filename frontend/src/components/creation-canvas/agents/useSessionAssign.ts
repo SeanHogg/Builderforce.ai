@@ -41,7 +41,7 @@ export function useSessionAssign(run: (line: string) => void): PromptOptionsSess
     // None while the team is not known: an "Assign …" line then waits for it, or is answered with the reason it could not be read.
     const agents = team !== 'ready' ? [] : [
       ...names.agents.map(({ called }) => ({ value: called })),
-      ...[...names.shared.keys()].map((name) => ({ value: name, hidden: true })),
+      ...[...names.shared.keys(), ...names.numbered.keys()].map((name) => ({ value: name, hidden: true })),
     ];
     if (reason !== undefined || sessionId === null) {
       return { executors: {}, agents, unavailable: { [ASSIGN_COMMAND_ID]: reason ?? '' }, ...(team === 'loading' ? { settling: [ASSIGN_COMMAND_ID] } : {}) };
@@ -50,7 +50,7 @@ export function useSessionAssign(run: (line: string) => void): PromptOptionsSess
       agents,
       executors: {
         [ASSIGN_COMMAND_ID]: async ({ agent }) => {
-          const name = String(agent);
+          const name = names.numbered.get(String(agent)) ?? String(agent);
           const choices = names.shared.get(name);
           if (choices) return { kind: 'text', tone: 'error', lines: [t('assign.which', { name }), ...choices.map((choice) => `/${ASSIGN_COMMAND_ID} ${choice}`)] };
           const option = names.agents.find(({ called }) => called === name)?.option;

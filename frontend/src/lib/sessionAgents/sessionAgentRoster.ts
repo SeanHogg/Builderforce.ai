@@ -38,18 +38,22 @@ export function sessionAgentOptions(
   assigned: readonly SessionAgent[],
 ): SessionAgentOption[] {
   const options = new Map<string, SessionAgentOption>();
+  /** The workspace's own built-in agents, by kind. */
+  const own = new Map<string, SessionAgentOption>();
   for (const member of members) {
     if (member.kind !== 'agent') continue;
     const known = builtinOf(member);
     // Hired from another workspace it is a teammate here, and leads nothing: this workspace has its own.
     const builtin = member.hired ? undefined : known;
-    options.set(member.id, {
+    const option: SessionAgentOption = {
       kind: member.id.startsWith(SEAT_REF_PREFIX) ? 'builtin' : 'workforce',
       ref: member.id, name: member.name, role: member.role === member.name ? null : member.role,
       area: member.area ?? known?.area ?? null,
       ...(builtin ? { builtin: true as const } : {}),
       ...(builtin?.lead ? { lead: true as const } : {}),
-    });
+    };
+    options.set(member.id, option);
+    if (builtin) own.set(builtin.kind, option);
   }
   for (const agent of manifestAgents) {
     const ref = manifestAgentRef(agent.id);
@@ -88,4 +92,3 @@ export const memberNames = (members: readonly TeamRosterMember[]): ReadonlyMap<s
 
 /** The areas the workspace gave its own agents, by agent id: what the colour rule cannot know by itself. */
 export const memberAreas = (members: readonly TeamRosterMember[]): ReadonlyMap<string, AgentArea> =>
-  new Map(members.flatMap(({ id, area }) => (area ? [[id, area] as const] : [])));

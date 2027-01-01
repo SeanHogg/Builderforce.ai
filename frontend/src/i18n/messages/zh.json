@@ -1167,10 +1167,7 @@
       "objects": "对象",
       "objectCount": "{count, plural, other {# 个对象}}",
       "needsYou": "{count, plural, other {# 项需要你处理}}",
-      "placeCount": "{count, plural, other {# 个地点}}",
-      "leaveTitle": "在 Studio 构建时离开？",
-      "leaveMessage": "Studio 仍在处理你的请求。前往 Studio 首页会停止它；你的应用和已构建的内容都会保留在这个会话中。",
-      "leaveConfirm": "仍然离开"
+      "placeCount": "{count, plural, other {# 个地点}}"
     },
     "bottom": {
       "signIn": "登录"
@@ -24278,6 +24275,8 @@
     "changes": {
       "some": "更改了 {count} 个对象：{objects}",
       "waiting": "{count} 项更改等待你处理",
+      "waitingOthers": "{count} 项更改等待答复",
+      "unknown": "尚不清楚是否有更改在等待答复。",
       "none": "没有更改画板上的任何内容。"
     },
     "draft": {
@@ -24426,6 +24425,7 @@
       "serviceUp": "{name} 已在应用中运行",
       "serviceDown": "{name} 在应用中失败",
       "message": "有人说：{text}",
+      "messageUnread": "来得太晚，智能体已经结束：{text}",
       "refused": "（未执行）"
     },
     "validate": {
@@ -34194,6 +34194,11 @@
     "moreSeats": "另外 {count} 个席位"
   },
   "sessions": {
+    "stopWork": {
+      "title": "停止正在进行的工作？",
+      "message": "有智能体或 Brain 仍在工作。如果继续，这项工作会停止。已完成的内容会保留。",
+      "confirm": "停止并继续"
+    },
     "renameAria": "重命名此会话",
     "nameKept": "“{title}”是未命名会话的默认名称，因此名称没有更改。",
     "closeAria": "关闭此会话（仍保留在“所有会话”中）",

@@ -59,6 +59,7 @@ export interface LocalModelsConfig {
   /** Serve an UNPINNED turn from a capable on-device model first and fail over to the
    *  gateway. Only meaningful while `enabled`; absent = off. */
   localFirst?: boolean;
+  freeOnlyFallback?: boolean;
   /** Endpoint per runtime. `kimi-code` appears only when a signed-in install was found;
    *  `bfi-serve` (labelled Synapse) only when one was configured or discovered. An unreachable engine simply
    *  contributes no models — the normal case for a developer running none. */

@@ -39,6 +39,7 @@ import { StageVeil } from './StageVeil';
 import { narrowViewport } from './WorldViewsMenu';
 import { useShellState } from './useShellState';
 import { usePanelFocus } from './usePanelFocus';
+import { usePanelFront } from './usePanelFront';
 import { useWorldKeys } from './useWorldKeys';
 import { useRoomInside } from './useRoomInside';
 import { useStageWatchdog } from './useStageWatchdog';
@@ -161,13 +162,13 @@ export function AgentWorldSurface({
         const root = surface.current;
         return panelShareOf(root?.querySelector<HTMLElement>('.aw-drawer')?.offsetWidth ?? 0, root?.querySelector<HTMLElement>('.aw-stage')?.clientWidth ?? 0);
     }, []);
-    const graphReview = !inside.view && !details.view && !localPlace && hostObject?.graphReview === true;
+    const reviewOpen = !inside.view && !details.view && !localPlace && hostObject?.graphReview === true, graphReview = reviewOpen && !front;
     // A panel lays a diagram out through the scene the stage last published (read at call time: no re-render per scene).
     const sceneNow = useRef(scene);
     sceneNow.current = scene;
     const showDiagram = useCallback((id: string) => sceneNow.current?.showDiagram(id) ?? false, []);
-    const graphShell = useMemo(() => ({ copy, tab: graphReview ? 'reviews' as const : localPlace ? 'object' as const : tab, open: tabVisible || !!localPlace || graphReview, placeTab: localPlace, panel: localPlace || graphReview ? placePanel : panel, views, diagrams, hud: hudSlot, elevator, editor: editorMount, choose, place: setPlaceTab, replay, publish, publishScene, publishRig, publishSiteSign, panelShare, showDiagram }),
-        [copy, tab, graphReview, tabVisible, localPlace, placePanel, panel, views, diagrams, hudSlot, elevator, editorMount, choose, setPlaceTab, replay, panelShare, showDiagram]);
+    const graphShell = useMemo(() => ({ copy, tab: graphReview ? 'reviews' as const : shownPlace ? 'object' as const : tab, open: tabVisible || !!shownPlace || graphReview, placeTab: shownPlace, panel: shownPlace || graphReview ? placePanel : panel, views, diagrams, hud: hudSlot, elevator, editor: editorMount, choose, place: setPlaceTab, replay, publish, publishScene, publishRig, publishSiteSign, panelShare, showDiagram }),
+        [copy, tab, graphReview, tabVisible, shownPlace, placePanel, panel, views, diagrams, hudSlot, elevator, editorMount, choose, setPlaceTab, replay, panelShare, showDiagram]);
     const watchdog = useStageWatchdog({ hasStage: stage != null, published: graph != null });
     const effectiveSite: SiteSignState = graph?.site ?? site ?? watchdog;
     // A published stage that is loading keeps the world visible (a run is live); only an unpublished stage is veiled while loading.
@@ -221,7 +222,7 @@ export function AgentWorldSurface({
     const panelFocus = hasObject ? objectFocus : drawerFocus;
     useWorldKeys(interactive, {
         panelOpened: panelFocus.opened,
-        find, coachOpen, closeCoach, leaveObject: inside.leave, leavePiece: hq.leave, closeDiagram: scene?.diagram ? scene.diagram.close : undefined,
+        find, coachOpen, closeCoach, leaveObject: front && inside.leave ? drop : inside.leave, leavePiece: hq.leave, closeDiagram: scene?.diagram ? scene.diagram.close : undefined,
         leaveView: atView ? () => graph!.showView(CITY_VIEW) : undefined, fullView: !!fullView, closeFull, drawerOpen: open || hasObject, closeDrawer: () => { panelFocus.leave(); (objectView?.onClose ?? shell.toggleDrawer)(); },
         walking: () => shell.modeRef.current === 'walk', stopWalking: () => shell.setMode('look'), foldAsk: workforce.foldAsk, focus: workforce.focus, toggleDrawer: objectView?.onClose ?? shell.toggleDrawer, showSelected: () => choose('selected'),
     });
@@ -230,6 +231,7 @@ export function AgentWorldSurface({
     const hostChats = live ? tabPanels?.chats : undefined;
     const hostNeeds = live ? tabPanels?.needsYou : undefined;
     const openShellPlace = (id: string) => {
+        drop();
         inside.yieldPanel();
         details.close();
         if (id === 'room') setMode('design');
@@ -294,8 +296,8 @@ export function AgentWorldSurface({
     const needsCount = (worldState ? activityState?.asks.length ?? 0 : asks.length) + (live ? hostNeedsCount : 0);
     const hostLine = [graph && hud?.breadcrumb, hud?.question, hud?.colourBy, hud?.height].filter(Boolean).join(' · ');
     const fullCtx: FullViewContext = { copy, board, connectHosts, onConnect, consolidation, onGo: target => { if (goTo(target, go)) closeFull(); else notWired(target); } };
-    const opened = objectView && enterOpen ? { ...objectView, onEnter: enterOpen } : objectView;
-    const panelObject = graphReview && opened ? {
+    const opened = openedView && enterOpen ? { ...openedView, onEnter: enterOpen } : openedView;
+    const panelObject = reviewOpen && opened ? {
         ...opened, body: <>{opened.body}<div ref={setPlacePanel} data-world-graph-panel="" /></>,
     } : opened;
     const override = fullView ? <FullViews view={fullView} ctx={fullCtx} onBack={closeFull} /> : undefined;
@@ -312,14 +314,14 @@ export function AgentWorldSurface({
     const labels = stageLabels ?? DEFAULT_KNOWLEDGE_GRAPH_LABELS;
     // A host that keeps where the person is flies out over the whole World, its towns with it; else the camera goes to its resting view.
     const backToWorld = () => {
-        objectView?.onClose();
+        openedView?.onClose();
         comeOut();
         if (onVisit) { clearSelection(); onVisit(null); } else navRig?.nav('reset');
     };
     const inHeader = {
-        place: <HeaderCrumbs label={copy.location} crumbs={worldCrumbs({ copy, onWorld: backToWorld, trail: town.trail, climb: town.climb, session: session && { name: session.name, onDetails: details.toggle }, opened: details.view ? undefined : objectView?.title })} />,
+        place: <HeaderCrumbs label={copy.location} crumbs={worldCrumbs({ copy, onWorld: backToWorld, trail: town.trail, climb: town.climb, session: session && { name: session.name, onDetails: front && details.view ? drop : details.toggle }, opened: details.view ? undefined : objectView?.title })} />,
         search: <HeaderSearch copy={copy} onSearch={focusSearch} />,
-        needs: <HeaderNeeds copy={copy} needs={needsCount} onNeeds={() => { details.close(); choose('needsYou'); }} />,
+        needs: <HeaderNeeds copy={copy} needs={needsCount} onNeeds={() => { details.close(); bring(); choose('needsYou'); }} />,
     };
     const library = (action: LibraryAction, label: string) => (onLibrary ? onLibrary(action) : notWired(label));
 
@@ -357,7 +359,7 @@ export function AgentWorldSurface({
                 {toast.node}<WorldNotices notices={notices} />
                 <WorldSidePanel copy={copy} open={open || hasObject} wide={hasObject || !!override || tab === 'selected' && !!(widePanel || selected)}
                     onToggle={shell.toggleDrawer}>
-                    {panelObject ? <div className="aw-drawer__panel"><ObjectPanel copy={copy} view={panelObject} /></div> : <LeftDrawer
+                    {hasObject ? null : <LeftDrawer
                         copy={copy} tab={tab} onClose={shell.toggleDrawer} onTab={choose}
                         selected={drawerSelection}
                         needsCount={needsCount}
@@ -369,6 +371,8 @@ export function AgentWorldSurface({
                         graphMount={graph && (tab === 'reviews' || tab === 'changes' && graph.hasChanges) ? setPanel : undefined}
                         rows={{ needsYou: worldState ? [] : asks, chats, agents: crewState?.agents.map(agent => ({ id: agent.id, title: agent.name ?? agent.role, ...(agent.task && { detail: agent.task }) })) ?? agents, selected: [], reviews, changes, editor: [], sessions: [] }}
                     />}
+                    {/* Behind a tab it stays mounted, with what is under way in it. A page the host lays over its slot goes: it would cover the tab. */}
+                    {panelObject && (hasObject || !panelObject.bodySlot) ? <div className="aw-drawer__panel" hidden={!hasObject}><ObjectPanel copy={copy} view={panelObject} /></div> : null}
                 </WorldSidePanel>
             </div>
             </WorldHeadingContext.Provider></WorldModeContext.Provider>
@@ -382,4 +386,5 @@ export function AgentWorldSurface({
 
 export type { AgentWorldSurfaceProps, WorldStage, SiteSignState, AgentWorldCopy, AgentWorldTab, PlaceTab, ReplaySelection, ObjectViewModel, ConnectHost, WorldBudget, LibraryAction, WorldHeaderHost } from './agentWorldTypes';
 export { focusFromViewSpec } from './agentWorldTypes';
-ex
+export { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
+export { StageVeil } from './StageVeil';

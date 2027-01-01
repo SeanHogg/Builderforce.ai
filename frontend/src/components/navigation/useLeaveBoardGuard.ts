@@ -1,35 +1,19 @@
-import { useCallback, type MouseEvent } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/ConfirmProvider';
-import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
-import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 
 /**
- * The guard on leaving the board for the composer home, the canvas library (the rail's Home link).
+ * THE question before something a person does ends work in progress: an agent's run, or a turn of Brain. Everything that can end
+ * one asks it: closing a session, switching workspace, starting another app in the runtime an agent works in. Going to another
+ * page ends nothing, because the stage keeps every opened board mounted, so no link asks.
  *
- * The library is outside the stage, so going there ends a Brain turn that
- * is still building, and an agent's run the board hosts. While the board on stage says so, the click is held and the person
- * is asked first; otherwise (or off a board, or already on the home) the link behaves as a
- * plain link. Returns the link's `onClick`; `onLeave` runs whenever the person does leave
- * (e.g. closing the mobile drawer).
+ * `stops` says whether it would end any; then the person is asked, otherwise the answer is yes at once.
  */
-export function useLeaveBoardGuard(onLeave?: () => void): (event: MouseEvent<HTMLElement>) => void {
-  const t = useTranslations('nav.rail');
-  const router = useRouter();
-  const pathname = usePathname() || '';
+export function useLeaveBoardGuard(): (stops: boolean) => Promise<boolean> {
+  const t = useTranslations('sessions.stopWork');
   const confirm = useConfirm();
-  const busy = useOptionalActiveCanvas()?.busy ?? false;
-  const leavingForHome = pathname !== CANVAS_ROUTE;
-
-  return useCallback((event) => {
-    if (!busy || !leavingForHome) { onLeave?.(); return; }
-    event.preventDefault();
-    void confirm({ title: t('leaveTitle'), message: t('leaveMessage'), confirmLabel: t('leaveConfirm') })
-      .then((leave) => {
-        if (!leave) return;
-        onLeave?.();
-        router.push(CANVAS_ROUTE);
-      });
-  }, [busy, confirm, leavingForHome, onLeave, router, t]);
+  return useCallback(
+    async (stops) => !stops || confirm({ title: t('title'), message: t('message'), confirmLabel: t('confirm') }),
+    [confirm, t],
+  );
 }

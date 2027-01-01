@@ -31,6 +31,21 @@ describe('ActiveCanvasProvider board retention', () => {
     expect(result.current!.active).toBeNull();
   });
 
+  it('regression: says which opened board works, on stage or not, and a closed one no longer does', () => {
+    const { result } = renderHook(() => useOptionalActiveCanvas(), { wrapper });
+    act(() => { result.current!.open(board('a')); });
+    act(() => { result.current!.publishBusy('a', true); });
+    act(() => { result.current!.open(board('b')); });
+    expect(result.current!.busy).toBe(false);
+    expect(result.current!.works('a')).toBe(true);
+    expect(result.current!.works('b')).toBe(false);
+    expect(result.current!.works()).toBe(true);
+    act(() => { result.current!.closeBoard({ sessionId: 'a', persistence: 'server' }); });
+    expect(result.current!.works()).toBe(false);
+    act(() => { result.current!.open(board('a')); });
+    expect(result.current!.works('a')).toBe(false);
+  });
+
   it('releases the least recently used idle board once past the cap, never a busy or browser-held one', () => {
     const { result } = renderHook(() => useOptionalActiveCanvas(), { wrapper });
     act(() => { result.current!.open(board('guest', 'local')); });

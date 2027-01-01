@@ -35,6 +35,7 @@ import {
   completeLocalFirst,
   type OnDeviceObserver,
   createHostModelStream,
+  createFreeAutoStream,
   localFirstApplies,
   NO_LOCAL_MODEL,
   NO_SPECIFIC_MODEL,
@@ -66,7 +67,7 @@ import { editorAccounts } from "../auth/providerConnect";
 import { logLine } from "../diagnostics/errorReporter";
 import { allowsAutomaticEngine, declaredLocalModels, lastProbedLocalModels, probeAutomaticRuntimes, probeLocalFirstRuntimes, probeOnDeviceRuntimes, type LocalModelsConfig } from "./localModels";
 import { resolveEffectiveModelChoice } from "./modelState";
-import { createNativeStream } from "../native/nativeGatewayStream";
+import { createNativeStream, nativeTransport } from "../native/nativeGatewayStream";
 import { gatewayWorkspaceHeaders } from "../auth/gatewayAuth";
 import { hostModelProvisioner } from "../hostBfi/provision";
 import { hostPageEngines } from "../panels/pageEngineBridge";
@@ -277,6 +278,7 @@ export function routeStream(
   if (!apiKey && routeRequiresSignIn(route)) throw new Error(NOT_SIGNED_IN);
   // The pick cannot run here and another model answers: say so once, like a pick that failed mid-call.
   if (route.pickUnavailable) onFallback?.({ from: route.pickUnavailable.model, reason: route.pickUnavailable.detail });
+  if (freeAutoRoute(route)) return editorFreeStream(route, apiKey, gatewayOnly);
   const cloud = gatewayStreamForRoute(route, apiKey);
   const local = route.local;
   const pinnedRef = local ? formatLocalModelRef(local.provider, local.model) : null;
@@ -306,6 +308,41 @@ export function routeStream(
     ...(onFallback ? { onFallback } : {}),
     // Who may answer when a pick fails (PRD 51 D3) — the same seam the web passes `webFailoverPolicy` to.
     ...(failoverPolicy ? { failoverPolicy } : {}),
+  });
+}
+
+function freeAutoRoute(route: ModelRoute): boolean {
+  return (route.inferenceMode ?? currentInferenceMode()) === "hybrid" && (!route.model || route.model === "auto") && !route.modelStrict && !route.local
+    && !route.pickUnavailable && !route.routingMode && getLocalModelsConfig().freeOnlyFallback === true;
+}
+
+/** A user-configurable runtime URL may point off-device. Page engines are handled
+ * by the bridge before this fallback. Never follow a loopback redirect. */
+async function loopbackInference(input: string, init: RequestInit): Promise<Response> {
+  const { hostname, protocol } = new URL(input);
+  if (!["http:", "https:"].includes(protocol) || !["localhost", "127.0.0.1", "[::1]"].includes(hostname)) {
+    throw new Error(NO_LOCAL_MODEL);
+  }
+  return fetch(input, { ...init, redirect: "error" });
+}
+
+function editorFreeStream(route: ModelRoute, apiKey: string | undefined, gatewayOnly: boolean): BrainStreamFn {
+  // The optional transfer covers text only. An image must never be dropped or sent to another gateway.
+  if (gatewayOnly) throw new Error(IMAGE_NEEDS_GATEWAY);
+  const baseUrl = getBaseUrl();
+  return createFreeAutoStream({
+    transport: nativeTransport(baseUrl, apiKey ?? "", (input, init) => platformFetch(input, init, "gateway-inference"), gatewayWorkspaceHeaders),
+    probes: async () => route.localFirst?.probes ?? localFirstCandidates(),
+    fetch: hostPageEngines.fetch(loopbackInference),
+    localSuccess: localSuccessStore,
+    localSuccessTuning,
+    onAttempt: logLocalFirstAttempt,
+    onSend: reason => logLine(`[route] BuilderForce Free handoff (${reason})`),
+    allowed: () => {
+      const config = getLocalModelsConfig();
+      return !!apiKey && config.freeOnlyFallback === true && config.enabled && !!config.localFirst
+        && currentInferenceMode() === "hybrid" && baseUrl === getBaseUrl() && platformPolicy().allows("gateway-inference");
+    },
   });
 }
 
@@ -363,10 +400,12 @@ async function completeOnDevice(
   signal?: AbortSignal,
   /** Told the local model ref that served the completion (a review records which model judged). */
   onServed?: (modelRef: string) => void,
+  jsonObject?: boolean,
 ): Promise<string> {
   return completeLocalFirst({
     probes: await probeAutomaticRuntimes(getLocalModelsConfig()),
     messages: textOnly(messages),
+    ...(jsonObject ? { jsonObject } : {}),
     cloud: null,
     noModel: NO_LOCAL_MODEL,
     fetch: hostPageEngines.fetch(),

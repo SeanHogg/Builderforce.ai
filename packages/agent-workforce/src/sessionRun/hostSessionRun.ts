@@ -72,6 +72,9 @@ const REVIEW_MS = 300_000;
 const MODEL_CALL_MS = 300_000;
 const NOBODY_ANSWERS = "Nobody can answer during this run. Decide within your instructions, or finish and say what you need from a person.";
 
+/** A message came after the agent had finished. */
+class AgentEnded extends Error {}
+
 const textOf = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
 
 /** The models an answer says served it. */

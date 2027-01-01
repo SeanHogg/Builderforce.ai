@@ -25,13 +25,20 @@ export type InstantPreviewResult =
  * anything else (a Node server, say) `start` declines with a reason and the
  * caller runs the project's own `npm run dev` on the same runtime instead. Until
  * the next `start`, `write` keeps the preview in step with edits; it reports
- * `false` when the instant preview is not the one showing.
+ * `false` when the instant preview is not the one showing. `onRevoked` hears that
+ * the preview showing was taken down: something else has the runtime now.
  */
-export function useInstantPreview(projectId: string = 'workspace') {
+export function useInstantPreview(projectId: string = 'workspace', onRevoked?: () => void) {
   const activeRef = useRef<PreviewRuntime | null>(null);
+  const onRevokedRef = useRef(onRevoked);
+  useEffect(() => { onRevokedRef.current = onRevoked; }, [onRevoked]);
 
-  // A browser run took the runtime: its files are no longer ours to write.
-  useEffect(() => onWorkspaceRevoked(() => { activeRef.current = null; }), []);
+  // Another owner took the runtime: its files are no longer ours to write, and its address shows theirs.
+  useEffect(() => onWorkspaceRevoked(() => {
+    if (!activeRef.current) return;
+    activeRef.current = null;
+    onRevokedRef.current?.();
+  }), []);
 
   const start = useCallback(async (files: Record<string, string>): Promise<InstantPreviewResult> => {
     activeRef.current = null;

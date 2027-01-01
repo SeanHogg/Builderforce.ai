@@ -7,6 +7,7 @@
  */
 import { createCanvasToolHttpClient } from '@builderforce/agent-workforce';
 import { ApiRequestError, apiRequestStream } from '@/lib/apiClient';
+import { guardSharedRuntime } from '@/lib/browserRuntime/previewRuntime';
 import { parseLlmError } from '@/lib/builderforceApi';
 import { recordedFailure } from '@/lib/reportError';
 import { CHAT_COMPLETIONS_PATH } from '@/lib/runTarget/webHostRelay';
@@ -16,9 +17,12 @@ import { forgetRun, markHosted, wasLeftBehind } from './hostedRunMark';
 import { isOpenRun, latestRun } from './runSteps';
 import { lastKnownRunId, refreshSessionRun, refreshSessionRuns } from './sessionRuns';
 import { ensureRuntime, runningRuntime, RuntimeNotStarted, type SessionAppRuntime } from './sessionRuntime';
-import { addHosted, endStart, hostedRun, removeHosted, saveUnsaved, setStarting, startOf, type StartFailure } from './tabRuns';
+import { addHosted, endStart, hostedRun, removeHosted, saveUnsaved, setStarting, startOf, tabNeedsRuntime, type StartFailure } from './tabRuns';
 
 export { startFailureOf, useHostedRunId, useRunStart, type RunStart, type StartFailure } from './tabRuns';
+
+// The runtime module knows nothing of agents: it is told when taking it would end one's work. Only this module starts any.
+guardSharedRuntime(tabNeedsRuntime);
 
 async function completeChat(body: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
   const answer = await apiRequestStream(CHAT_COMPLETIONS_PATH, {
@@ -52,7 +56,16 @@ async function begin(sessionId: string, agentRef: string, app: SessionAppRuntime
   // Loaded before the run opens: a chunk that cannot load must not leave an open run behind.
   const { runAgentInRuntime } = await import('./runAgentInRuntime');
   await endLeftBehind(sessionId, agentRef);
+  // All of that took time: the board may have closed, and the app stopped.
+  if (waiting.aborted) throw new RuntimeNotStarted('cancelled');
+  if (runtime.session.stopped?.()) throw new RuntimeNotStarted('app_failed');
   const { run, brief } = await sessionAgentRunsApi.start(sessionId, agentRef, { id: runtime.id });
+  if (waiting.aborted) {
+    // The API has opened it and nobody will work on it: it must not stay open.
+    await sessionAgentRunsApi.cancel(sessionId, run.id).catch(recordedFailure('Ending a session agent run that was given up', undefined));
+    refreshSessionRuns(sessionId);
+    throw new RuntimeNotStarted('cancelled');
+  }
   const release = markHosted(run.id);
   let save: (() => Promise<boolean>) | null = null;
   const work = runAgentInRuntime({
@@ -124,7 +137,11 @@ export async function stopSessionRun(sessionId: string, runId: number): Promise<
 
 /** Check the run against its "done when" list (again). Rejects with the API's reason. */
 export async function reviewSessionRun(sessionId: string, runId: number): Promise<void> {
-  await sessionAgentRunsApi.review(sessionId, runId);
-  refreshSessionRun(sessionId, runId);
-  refreshSessionRuns(sessionId);
+  try {
+    await sessionAgentRunsApi.review(sessionId, runId);
+  } finally {
+    // Refused, because changes wait, say: what is shown is then out of date as well.
+    refreshSessionRun(sessionId, runId);
+    refreshSessionRuns(sessionId);
+  }
 }

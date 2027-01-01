@@ -9,6 +9,9 @@
 import type { SpanWorkspace } from "@builderforce/agent-tools/node-bfi-host";
 import type { BfiExpertsInfo } from "@seanhogg/builderforce-brain-embedded";
 
+/** Private worker request, outside the webview bridge's request namespace. */
+export const HOST_BFI_PREWARM_ID = "hostBfi.prewarm";
+
 export interface HostBfiWorkerData {
   /** Absolute path of the vendored `bfi_web_bg.wasm` copied beside the bundle. */
   wasmPath: string;

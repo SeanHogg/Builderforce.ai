@@ -7,6 +7,7 @@ import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { useOptionalLiveSession } from '@/lib/live/LiveSessionContext';
 import { applyScopeChangeEffect, scopeChangeEffect } from '@/lib/canvasScopePolicy';
 import { useConfirm } from '@/components/ConfirmProvider';
+import { useLeaveBoardGuard } from '@/components/navigation/useLeaveBoardGuard';
 import { useDismissable } from '@/lib/useDismissable';
 import { MenuDivider, MenuScroll, MenuSectionLabel, MenuSurface, menuItemStyle } from '@/components/workspace/MenuSurface';
 
@@ -48,6 +49,7 @@ export function TenantProjectSwitcher({ align = 'end' }: { align?: 'start' | 'en
   const canvas = useOptionalActiveCanvas();
   const live = useOptionalLiveSession();
   const confirm = useConfirm();
+  const mayStop = useLeaveBoardGuard();
   const router = useRouter();
   const { open, toggle, close, ref } = useDismissable<HTMLDivElement>();
   const roomLive = live?.live ?? false;
@@ -95,6 +97,8 @@ export function TenantProjectSwitcher({ align = 'end' }: { align?: 'start' | 'en
       });
       if (!confirmed) return;
     }
+    // It closes every opened board, and ends what an agent or Brain is doing in one.
+    if (canvas?.works() && !(await mayStop(true))) return;
     applyScopeChangeEffect(effect, { closeCanvas: canvas?.close, leaveRoom: live?.leave });
     router.push('/tenants');
   };

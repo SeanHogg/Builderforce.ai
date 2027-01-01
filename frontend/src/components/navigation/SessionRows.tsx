@@ -10,7 +10,6 @@ import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { NavRow } from './NavRow';
 import { OpenSessionRow } from './OpenSessionRow';
 import { useBoardRenames } from './useBoardRenames';
-import { useLeaveBoardGuard } from './useLeaveBoardGuard';
 import { useNewCanvas } from './useNewCanvas';
 import { useRecentBoards } from './useRecentBoards';
 
@@ -50,8 +49,6 @@ export function SessionRows({ onNavigate }: { onNavigate?: (() => void) | undefi
   const boards = useRecentBoards(projectId, currentId ?? pathname);
   const names = useBoardRenames(boards);
   const { entries, recent } = boards;
-  // The library is outside the stage: going there while a turn is building asks first.
-  const leaveForLibrary = useLeaveBoardGuard(onNavigate);
   const { newCanvas } = useNewCanvas(onNavigate);
   const objects = useMemo(() => new Map(recent.map((session) => [session.id, session.preview?.objectCount])), [recent]);
 
@@ -59,7 +56,7 @@ export function SessionRows({ onNavigate }: { onNavigate?: (() => void) | undefi
     <>
       {IDEA_ROWS.map(({ id, labelKey, icon, href }) => {
         const label = tn(labelKey);
-        return href !== null ? <NavRow key={id} href={href} icon={icon} label={label} active={pathname === href} onNavigate={leaveForLibrary} /> : (
+        return href !== null ? <NavRow key={id} href={href} icon={icon} label={label} active={pathname === href} onNavigate={onNavigate} /> : (
           <button key={id} type="button" className="nav-item flex items-center" onClick={newCanvas} title={label} data-label={label}>
             <span className="nav-item-icon"><Icon source={icon} /></span>
             <span className="nav-item-label">{label}</span>
