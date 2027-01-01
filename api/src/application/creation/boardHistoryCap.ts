@@ -20,7 +20,8 @@ export async function pruneBoardHistory(db: Db, env: Env | undefined, board: { t
   const { tenantId, sessionId } = board;
   try {
     const { maxCreationSessionHistory: limit } = await resolveTenantPlanLimits(env, tenantId, db);
-    if (limit === -1) return;
+    // Unlimited (-1), or no number at all: an offset that is not one is left out of the query, which would trim every snapshot.
+    if (!Number.isFinite(limit) || limit < 0) return;
     const ofBoard = eq(creationSessionSnapshots.sessionId, sessionId);
     // The newest one over the cap, by the primary key: only the rows at or below it are looked at. A removed room is still
     // searched for in the newest snapshots, so those stay whatever the plan says.

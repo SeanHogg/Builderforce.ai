@@ -33,16 +33,21 @@ const loses = (kept: ReadonlyArray<{ id: string }> = [], next: ReadonlyArray<{ i
   return kept.some((entry) => !left.has(entry.id));
 };
 
-type Linked = Pick<RoomFurniture, 'id' | 'parentId' | 'binding'>;
+type Linked = Pick<RoomFurniture, 'id' | 'levelId' | 'layerId' | 'parentId' | 'modelId' | 'binding'>;
 
-/** Whether a piece in both lists lost its binding, or its parent while that parent is still there. Taking a piece out is no such loss. */
+/**
+ * Whether a piece in both lists lost one of its links: its binding, layer or model, its parent while that parent is still there, or
+ * its level while it is not nested (a nested piece is on its root's level). Taking a piece out is no such loss.
+ */
 const unlinks = (kept: readonly Linked[], next: readonly Linked[]): boolean => {
   const now = new Map(next.map((piece) => [piece.id, piece]));
-  return kept.some(({ id, parentId, binding }) => {
-    const piece = now.get(id);
+  return kept.some((was) => {
+    const piece = now.get(was.id);
     if (!piece) return false;
-    return (binding !== undefined && piece.binding === undefined)
-      || (parentId !== undefined && piece.parentId === undefined && now.has(parentId));
+    const lost = (link: Exclude<keyof Linked, 'id'>): boolean => was[link] !== undefined && piece[link] === undefined;
+    return lost('binding') || lost('layerId') || lost('modelId')
+      || (lost('parentId') && now.has(was.parentId!))
+      || (lost('levelId') && piece.parentId === undefined);
   });
 };
 

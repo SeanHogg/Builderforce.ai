@@ -36,7 +36,7 @@ import {
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/relay/broadcastRoom';
 import { commitBoardGraph } from './commitBoardGraph';
-import { guardStoredRooms, type RefusedRoom } from '../creation/storedRoomGuard';
+import { guardStoredRooms, type KeptRooms, type RefusedRoom } from '../creation/storedRoomGuard';
 import {
   isCreationEventWriteConflict,
   type GraphConnectionInput,
@@ -135,12 +135,24 @@ export async function rewriteBoardGraph<T>(
   if ('unchanged' in decision) return { status: 'unchanged', revision: session.revision, result: decision.unchanged };
 
   const stored = before.objects.map((object) => ({ id: object.id, content: object.content }));
-  const kept = await guardStoredRooms(db, session.id, stored, decision.graph.objects, 'automation');
+  const notWritten = (error: unknown): RewriteBoardGraphOutcome<T> => {
+    if (!isCreationEventWriteConflict(error)) {
+      reportCaughtError(error, { source: 'application/canvas/rewriteBoardGraph.ts', operation: input.operation });
+    }
+    return { status: 'conflict', revision: session.revision, result: decision.result };
+  };
+  let kept: KeptRooms;
+  try {
+    kept = await guardStoredRooms(db, session.id, stored, decision.graph.objects, 'automation');
+  } catch (error) {
+    // The board's history could not be read, so a room in it cannot be kept: nothing is written.
+    return notWritten(error);
+  }
   const { refused } = kept;
   if (input.allOrNothing && refused.length) return { status: 'refused', revision: session.revision, result: decision.result, refused };
 
   // The board history grows by one event and a snapshot per write: refuse at the storage cap (402),
-  // outside the try below so the refusal is never swallowed as a "conflict".
+  // outside both tries so the refusal is never swallowed as a "conflict".
   await assertTenantStorageAvailable(db, input.tenantId, { env, ...input.guard });
 
   const revision = session.revision + 1;
@@ -165,10 +177,7 @@ export async function rewriteBoardGraph<T>(
       snapshotOnConflictDoNothing: false,
     }, { before: stored, kept });
   } catch (error) {
-    if (!isCreationEventWriteConflict(error)) {
-      reportCaughtError(error, { source: 'application/canvas/rewriteBoardGraph.ts', operation: input.operation });
-    }
-    return { status: 'conflict', revision: session.revision, result: decision.result };
+    return notWritten(error);
   }
 
   // The open board hears about it through the same door a collaborator's edit

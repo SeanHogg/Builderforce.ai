@@ -57,6 +57,29 @@ describe('contentKeepingStoredRoom', () => {
     expect(keeping([lamp])).toBeNull();
   });
 
+  describe('a write that drops the level, layer or model of a piece it keeps', () => {
+    const at = { position: [0, 0, 0], yaw: 0, scale: [1, 1, 1] };
+    const desk = { id: 'desk', kind: 'desk', ...at };
+    const lamp = { id: 'lamp', kind: 'lamp', ...at };
+    const placed = { ...desk, levelId: 'up', layerId: 'walls', modelId: 'cad-1' };
+    const room = (...furniture: unknown[]) => ({ ...building, layers: [{ id: 'walls' }], furniture });
+    const before = room(placed, lamp);
+    const keeping = (roomDesign: unknown, roomSchema?: number) =>
+      contentKeepingStoredRoom({ roomDesign: before }, { kind: 'room', content: { roomDesign }, ...(roomSchema ? { roomSchema } : {}) });
+
+    it.each(['levelId', 'layerId', 'modelId'])('regression: keeps the stored room without its %s, unless the write declares version 3', (link) => {
+      const without = room({ ...placed, [link]: undefined }, lamp);
+      expect(keeping(without)).toEqual({ roomDesign: before });
+      expect(keeping(without, 3)).toBeNull();
+    });
+
+    it('regression: a piece that is nested lets go of its level, and one that moves to another level or layer keeps a link', () => {
+      expect(keeping(room({ ...placed, levelId: undefined, parentId: 'lamp' }, lamp))).toBeNull();
+      const wider = { ...room({ ...placed, levelId: 'attic', layerId: 'roof' }, lamp), levels: [{ id: 'up' }, { id: 'attic' }], layers: [{ id: 'walls' }, { id: 'roof' }] };
+      expect(keeping(wider)).toBeNull();
+    });
+  });
+
   it('does not protect a stored design that only carries the number 3', () => {
     expect(contentKeepingStoredRoom({ roomDesign: { ...flat, schemaVersion: 3 } }, { kind: 'room', content: { roomDesign: flat } })).toBeNull();
   });

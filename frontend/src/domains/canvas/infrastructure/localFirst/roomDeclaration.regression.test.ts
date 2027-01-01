@@ -62,6 +62,21 @@ describe('the declaration of a room follows whoever made its design', () => {
     }
   });
 
+  it('regression: a second edit does not declare it either, when the first gave the lowered room levels, until the server\'s copy is read', async () => {
+    const { store, edit, sent, stored } = await roomWrittenBy(older);
+    const levels = { ...flat, schemaVersion: 3, levels: [{ id: 'new' }] };
+    for (const roomDesign of [levels, { ...levels, sky: '#112233' }, flat]) {
+      await edit({ roomDesign });
+      expect(await sent()).toMatchObject({ content: { roomDesign } });
+      expect(await sent()).not.toHaveProperty('roomSchema');
+      expect((await stored()).provenance).toMatchObject({ roomSchema: 2 });
+    }
+    const row = await stored();
+    await store.transact((tx) => tx.put({ ...row, version: row.version + 1, baseVersion: row.version, provenance: serverProvenance() }, row.version));
+    await edit({ roomDesign: levels });
+    expect(await sent()).toMatchObject({ roomSchema: 3 });
+  });
+
   it('taking the levels out of a room that has them declares it, whoever wrote it', async () => {
     const { edit, sent } = await roomWrittenBy(older, { ...flat, schemaVersion: 3, levels: [{ id: 'up' }] });
     await edit({ roomDesign: flat });

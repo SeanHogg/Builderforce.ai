@@ -174,8 +174,9 @@ export interface LocalRecord<T = unknown> {
      */
     evidence?: 'client-reported' | 'server-observed';
     /**
-     * A canvas room only: the newest room design version that the code which made this record's design reads. Absent on
-     * records of other kinds, on server read-ins, and on what an app without it wrote.
+     * A canvas room only: the newest room design version that the code which made this record's design reads, or the older
+     * app's version while the design is made over a room that app may have lowered. Absent on records of other kinds, on
+     * server read-ins, and on what an app without it wrote.
      */
     roomSchema?: number;
     policyVersion?: string;

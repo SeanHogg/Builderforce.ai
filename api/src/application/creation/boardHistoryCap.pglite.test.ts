@@ -67,6 +67,15 @@ describe('pruneBoardHistory', () => {
     }
   });
 
+  it('regression: a cap that is not a number, or is negative, removes nothing', async () => {
+    for (const maxCreationSessionHistory of [Number.NaN, undefined, Number.POSITIVE_INFINITY, -2]) {
+      limits.read.mockResolvedValue({ maxCreationSessionHistory });
+      await pruneBoardHistory(db, undefined, { tenantId: 7, sessionId: BOARD });
+      expect(await revisions()).toHaveLength(40);
+    }
+    expect(reported).not.toHaveBeenCalled();
+  });
+
   it('regression: the snapshots a removed room is searched for in stay, however small the cap', async () => {
     limits.read.mockResolvedValue({ maxCreationSessionHistory: 1 });
     await pruneBoardHistory(db, undefined, { tenantId: 7, sessionId: BOARD });

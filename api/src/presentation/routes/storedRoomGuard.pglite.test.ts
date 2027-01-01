@@ -6,18 +6,19 @@ import { Hono } from 'hono';
 import { and, desc, eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+/** The workspace of the running test, as the signed-in session and the API key resolve it. */
+const workspace = vi.hoisted(() => ({ tenantId: 0, segmentId: '' }));
 vi.mock('../middleware/authMiddleware', () => ({
   authMiddleware: async (c: { req: { header(name: string): string | undefined }; set(key: string, value: unknown): void }, next: () => Promise<void>) => {
     c.set('tenantId', Number(c.req.header('x-tenant')));
-    c.set('segmentId', null);
+    c.set('segmentId', workspace.segmentId);
     c.set('userId', c.req.header('x-user'));
     await next();
   },
   requireRole: () => async (_c: unknown, next: () => Promise<void>) => next(),
 }));
-const key = vi.hoisted(() => ({ tenantId: 0 }));
 vi.mock('../../application/publicApi/publicApiAuth', async (original) => ({
-  ...(await original<Record<string, unknown>>()), requirePublicApiKey: async () => ({ ok: true, keyId: 'key-1', tenantId: key.tenantId }),
+  ...(await original<Record<string, unknown>>()), requirePublicApiKey: async () => ({ ok: true, keyId: 'key-1', tenantId: workspace.tenantId }),
 }));
 vi.mock('../../application/llm/tenantApiKeyService', async (original) => ({
   ...(await original<Record<string, unknown>>()), touchTenantApiKey: async () => undefined,
@@ -30,7 +31,7 @@ import { REMOVED_ROOM_SNAPSHOTS, ROOM_KEPT_CODE } from '../../application/creati
 import { SESSION_MEMBER_KIND, SESSION_OBJECT_KIND } from '../../application/creation/sessionMembers';
 import type { Db } from '../../infrastructure/database/connection';
 import {
-  creationSessionEvents, creationSessionObjects, creationSessions, creationSessionSnapshots, memberships, objects, tenants, users,
+  creationSessionEvents, creationSessionObjects, creationSessions, creationSessionSnapshots, memberships, objects, segments, tenants, users,
 } from '../../infrastructure/database/schema';
 import { fullSchemaDatabase } from '../../test/pgliteSchema';
 import { createCreationSessionRoutes } from './creationSessionRoutes';
@@ -45,6 +46,8 @@ let tenantId: number;
 let USER: string;
 let SESSION: string;
 let ROOM: string;
+/** What an answer says about the room it kept. */
+let refusal: { objectId: string; code: string };
 let n = 0;
 
 beforeAll(async () => {
@@ -57,10 +60,13 @@ beforeAll(async () => {
 beforeEach(async () => {
   n += 1;
   [USER, SESSION, ROOM] = [`room-owner-${n}`, crypto.randomUUID(), crypto.randomUUID()];
+  refusal = { objectId: ROOM, code: ROOM_KEPT_CODE };
   const [tenant] = await db.insert(tenants).values({ name: 'Rooms', slug: `stored-rooms-${n}` }).returning({ id: tenants.id });
-  tenantId = key.tenantId = tenant!.id;
+  tenantId = workspace.tenantId = tenant!.id;
+  const [segment] = await db.insert(segments).values({ tenantId, displayName: 'Rooms', slug: 'default', isDefault: true }).returning({ id: segments.id });
+  workspace.segmentId = segment!.id;
   await db.insert(users).values({ id: USER, email: `${USER}@example.test` });
-  await db.insert(creationSessions).values({ id: SESSION, tenantId, title: 'HQ' });
+  await db.insert(creationSessions).values({ id: SESSION, tenantId, segmentId: workspace.segmentId, title: 'HQ' });
   await db.insert(creationSessionObjects).values({ id: ROOM, sessionId: SESSION, kind: 'room', canvasData: {}, content: { title: 'HQ', roomDesign: building } });
   const [object] = await db.insert(objects).values({ tenantId, kind: SESSION_OBJECT_KIND, refId: SESSION, domain: 'canvas' }).returning({ id: objects.id });
   await db.insert(memberships).values({ tenantId, objectId: object!.id, memberKind: SESSION_MEMBER_KIND, memberRef: USER, role: 'owner', state: 'active' });
@@ -83,7 +89,6 @@ const room = (roomDesign: unknown, title = 'Renamed') => ({ id: ROOM, kind: 'roo
 const stored = async () => (await db.select({ content: creationSessionObjects.content }).from(creationSessionObjects)
   .where(and(eq(creationSessionObjects.sessionId, SESSION), eq(creationSessionObjects.id, ROOM))))[0]?.content;
 const kept = { title: 'Renamed', roomDesign: building };
-const refusal = { objectId: ROOM, code: ROOM_KEPT_CODE };
 
 describe('a version 3 room written by a client that does not declare it', () => {
   it('regression: PUT /graph keeps the room and answers what it refused', async () => {
