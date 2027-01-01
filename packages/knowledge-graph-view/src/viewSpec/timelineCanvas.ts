@@ -8,6 +8,8 @@ const TICK_PX = 2;
 const FLAG_W = 7;
 const FLAG_H = 5;
 const MAX_DPR = 2;
+/** The part whose detail is gone: hatched, so it never reads as a quiet time. */
+const HATCH_PX = 6;
 
 /** Empty history still has a grid. Only real activity gets spans, ticks and flags. */
 function drawGuides(ctx: CanvasRenderingContext2D, width: number, height: number, token: (name: string) => string) {
@@ -17,6 +19,16 @@ function drawGuides(ctx: CanvasRenderingContext2D, width: number, height: number
         ctx.fillStyle = token('--stage-agent-' + (i + 1));
         ctx.fillRect(0, Math.round(guides.y(i) + guides.bar / 2), width, 1);
     }
+    ctx.globalAlpha = 1;
+}
+
+function drawWithoutDetail(ctx: CanvasRenderingContext2D, until: number, height: number, token: (name: string) => string) {
+    if (until <= 0) return;
+    ctx.fillStyle = token('--bf-border');
+    ctx.globalAlpha = LANE_PAST_ALPHA;
+    for (let x = 0; x < until; x += HATCH_PX) ctx.fillRect(x, 0, 1, height);
+    ctx.fillStyle = token('--bf-text-muted');
+    ctx.fillRect(until - 1, 0, 2, height);
     ctx.globalAlpha = 1;
 }
 
@@ -38,6 +50,7 @@ export function drawTimeline(el: HTMLCanvasElement, model: TimelineModel, cursor
     ctx.fillStyle = token('--bf-surface-2');
     ctx.fillRect(0, 0, width, height);
     if (model.empty) drawGuides(ctx, width, height, token);
+    if (model.detailFrom !== undefined) drawWithoutDetail(ctx, Math.min(width, x(model.detailFrom)), height, token);
     model.lanes.forEach((lane, i) => {
         const y = rows.y(i);
         laneY.set(lane.agentId, y);

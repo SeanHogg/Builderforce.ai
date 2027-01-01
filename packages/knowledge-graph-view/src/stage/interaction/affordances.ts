@@ -16,7 +16,7 @@ import type { AgentPausePort } from '../../viewSpec/worldActivity';
 import { OBJECT_ACTIONS, type ObjectAction } from '../../viewSpec/worldEditing';
 
 export const INTERACT_KINDS = [
-    'building', 'room', 'site', 'app', 'game', 'creation', 'card', 'kiosk', 'door', 'elevator', 'agent', 'ask', 'furniture', 'frame',
+    'building', 'room', 'site', 'app', 'game', 'creation', 'card', 'kiosk', 'door', 'elevator', 'agent', 'ask', 'furniture', 'nested', 'frame',
 ] as const;
 export type InteractKind = (typeof INTERACT_KINDS)[number];
 
@@ -184,7 +184,9 @@ export const AFFORD: Readonly<Record<InteractKind, Affordance>> = {
     elevator: { icon: 'arrow-up', verb: 'enter', bar: ['enter'] },
     agent: { icon: 'bot', verb: 'chat', bar: ['chat', 'follow', 'pause'] },
     ask: { icon: 'alert', verb: 'answer', bar: ['answer', 'chat', 'follow', 'pause'] },
-    furniture: { icon: 'move', verb: 'turnRight', bar: ['turnLeft', 'turnRight', 'remove'] },
+    furniture: { icon: 'move', verb: 'turnRight', bar: ['enter', 'turnLeft', 'turnRight', 'remove'] },
+    // A piece with others nested in it, outside Design mode: it can be gone into, nothing else.
+    nested: { icon: 'enter', verb: 'enter', bar: ['enter'] },
     frame: { icon: 'maximize', verb: 'open', bar: ['open'] },
 };
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Edge } from '@xyflow/react';
 import styles from './styles/panels.module.css';
@@ -52,7 +52,7 @@ function loadSavedViews(): SavedOutlineView[] {
  * this renders what they return.
  */
 export function CanvasOutlinePanel({
-  nodes, edges, onFocus, onClose, onVisibleChange,
+  nodes, edges, onFocus, onClose, onVisibleChange, onAdd, renderActions,
 }: {
   nodes: CreationFlowNode[];
   edges: Edge[];
@@ -68,6 +68,10 @@ export function CanvasOutlinePanel({
    * see `outlineHighlightIds` in `CreationCanvas.tsx`.
    */
   onVisibleChange?: (ids: ReadonlySet<string> | null) => void;
+  /** Puts a new object on the board. Absent ⇒ no Add button (a reader who cannot edit). */
+  onAdd?: () => void;
+  /** What can be done to one object, drawn in its row. Absent ⇒ the list only reads and focuses. */
+  renderActions?: (node: CreationFlowNode) => ReactNode;
 }) {
   const t = useTranslations('creationCanvas');
   const agentStatusLabel = useAgentStatusLabel();
@@ -110,6 +114,7 @@ export function CanvasOutlinePanel({
         <strong data-surface-chrome="">{t('canvasOutline')}</strong>
         <button type="button" aria-label={t('closeCanvasOutline')} title={t('closeCanvasOutline')} onClick={onClose} data-surface-chrome="">×</button>
       </header>
+      {onAdd && <button type="button" className={styles.outlineAdd} onClick={onAdd}>{t('outlineAct.add')}</button>}
       {nodes.length > 0 && <CanvasPanelFilters
         search={search}
         onSearchChange={setSearch}
@@ -159,6 +164,7 @@ export function CanvasOutlinePanel({
                   target: titleById.get(edge.target) || t('genericObject'),
                 })}{edge.label ? `: ${String(edge.label)}` : ''}
               </li>)}</ul>
+              {renderActions?.(node)}
             </li>)}</ol>
           </>}
     </aside>

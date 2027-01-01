@@ -15,7 +15,12 @@ registerKindSettings({ kinds: ['socialPost'], marketplace: { sellable: () => fal
 registerKindSettings({
   kinds: ['emailCampaign'],
   marketplace: { sellable: () => false },
-  fields: [{ name: 'subject', control: 'text', section: 'basic', labelKey: 'subject', surface: 'full' }],
+  fields: [
+    { name: 'subject', control: 'text', section: 'basic', labelKey: 'subject', surface: 'full' },
+    { name: 'offer', control: 'text', section: 'basic', labelKey: 'campaignOffer', surface: 'full' },
+    { name: 'bodyHtml', control: 'textarea', section: 'basic', labelKey: 'campaignBody', surface: 'full' },
+    { name: 'fromName', control: 'text', section: 'basic', labelKey: 'campaignFromName', surface: 'full' },
+  ],
   actions: [],
 });
 

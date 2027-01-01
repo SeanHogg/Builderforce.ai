@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import type { Edge } from '@xyflow/react';
+import { GROUND_PER_PX, boardToGround, groundCentreToBoard } from '@builderforce/knowledge-graph-view';
+import type { CreationFlowNode } from '../CreationNode';
+import { groundEdges, groundObjectOf, stepOutletsOf } from './worldObjects';
+
+const node = (data: Record<string, unknown>, at = { x: 120, y: -40 }, size = { width: 300, height: 200 }) =>
+  ({ id: 'n1', type: 'creation', position: at, ...size, data: { title: 'One', ...data } }) as unknown as CreationFlowNode;
+const same = (colour: string) => colour;
+
+describe('a board object on the World\'s ground', () => {
+  it('regression: stands where the board has it, and its place leads back to the same stored pixels', () => {
+    const { object } = groundObjectOf(node({ kind: 'note' }), same)!;
+    expect(object).toMatchObject({ ...boardToGround({ x: 270, y: 60 }), width: 300 * GROUND_PER_PX, depth: 200 * GROUND_PER_PX });
+    expect(groundCentreToBoard(object, { width: 300, height: 200 })).toEqual({ x: 120, y: -40 });
+  });
+
+  it('has no placement without a position, so the World gives it a slot of its own', () => {
+    expect(groundObjectOf({ id: 'n1', data: { kind: 'note', title: 'One' } } as unknown as CreationFlowNode, same)).toBeNull();
+  });
+
+  it('says what may be changed: a locked object, a frame, and a put-away frame that keeps its size', () => {
+    expect(groundObjectOf(node({ kind: 'note', placementLocked: true }), same)!.object.locked).toBe(true);
+    expect(groundObjectOf(node({ kind: 'frame' }), same)).toMatchObject({ landmark: 'frame', object: { resizable: expect.any(Object) } });
+    expect(groundObjectOf(node({ kind: 'frame', frameCollapsed: true }), same)!.object.resizable).toBeUndefined();
+  });
+
+  it('lays a drawing down as its marks, measured from its centre', () => {
+    const drawn = node({ kind: 'drawing', strokes: [{ id: 's', tool: 'pen', points: [{ x: 0, y: 0 }, { x: 300, y: 200 }], stroke: '#ff0000', strokeWidth: 10 }] });
+    const { object, landmark } = groundObjectOf(drawn, same)!;
+    expect(landmark).toBe('ink');
+    expect(object.ink).toHaveLength(1);
+    expect(object.ink![0]).toMatchObject({ colour: '#ff0000', opacity: 1 });
+    expect(object.ink![0]!.points[0]!.x).toBeCloseTo(-150 * GROUND_PER_PX);
+    expect(object.ink![0]!.points[1]!.z).toBeCloseTo(100 * GROUND_PER_PX);
+  });
+
+  it('offers each way out of a step that decides, and one unnamed way out of every other object', () => {
+    expect(stepOutletsOf(node({ kind: 'flowStep', stepKind: 'branch' }))).toEqual([{ id: 'outlet:true', name: 'true' }, { id: 'outlet:false', name: 'false' }]);
+    expect(stepOutletsOf(node({ kind: 'flowStep', stepKind: 'agent' }))).toBeNull();
+    expect(stepOutletsOf(node({ kind: 'note' }))).toBeNull();
+  });
+
+  it('regression: a connection shows the label that is stored, which a workflow run reads', () => {
+    const edges = [
+      { id: 'e1', source: 'a', target: 'b', label: 'false', style: { strokeWidth: 3.5 } },
+      { id: 'e2', source: 'b', target: 'c' },
+    ] as unknown as Edge[];
+    expect(groundEdges(edges)).toEqual([
+      { id: 'e1', from: 'object:a', to: 'object:b', label: 'false', strong: true },
+      { id: 'e2', from: 'object:b', to: 'object:c', label: '' },
+    ]);
+  });
+});

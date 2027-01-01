@@ -331,8 +331,9 @@ const BY_ID = new Map<CanvasSessionActionId, CanvasSessionActionDef>(
 export function canvasSessionActionsFor(surface: CanvasSurfaceId = DEFAULT_CANVAS_SURFACE): readonly CanvasSessionActionDef[] {
   const def = canvasSurfaceDefinition(surface);
   return CANVAS_SESSION_ACTIONS.filter((action) => {
-    if (action.needs === 'objects') return def.showsObjects;
-    if (action.needs === 'board') return def.showsBoard;
+    // The World's ground shows the objects and takes the pen, whichever reading of it is up.
+    if (action.needs === 'objects') return def.showsObjects || def.worldReading !== undefined;
+    if (action.needs === 'board') return def.showsBoard || def.worldReading !== undefined;
     return true;
   }).sort((a, b) => a.order - b.order);
 }

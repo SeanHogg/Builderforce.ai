@@ -422,7 +422,6 @@
 ["guard","literal-promise-catch","agent-runtime/src/web/auto-reply/monitor/process-message.ts",91]
 ["guard","literal-promise-catch","agent-runtime/src/web/inbound/access-control.ts",43]
 ["guard","literal-promise-catch","agent-runtime/src/wizard/onboarding.finalize.ts",277]
-["guard","literal-promise-catch","api/src/application/approval/approvalDecisionHandlers.ts",104]
 ["guard","literal-promise-catch","api/src/application/audit/ticketAuditService.ts",359]
 ["guard","literal-promise-catch","api/src/application/auth/enterpriseSso.ts",553]
 ["guard","literal-promise-catch","api/src/application/auth/enterpriseSso.ts",749]

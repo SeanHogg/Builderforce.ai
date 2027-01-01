@@ -22,6 +22,9 @@ export const BROADCAST_CONSOLE_CACHE_KEY = 'broadcast:console:v1';
  *  every broadcast delivery, so it is the hottest key of the four. */
 export const visitorStandingCacheKey = (visitorId: string): string => `guest:standing:v1:${visitorId}`;
 
+/** One tenant campaign. The tenant is part of the key, so one workspace's entry can never answer another's read. */
+export const campaignCacheKey = (tenantId: number, campaignId: number): string => `marketing:campaign:v1:${tenantId}:${campaignId}`;
+
 /** The flow graph over a trailing window. Keyed BY the window, because a graph
  *  for 7 days and one for 30 are different answers to the same question. */
 export const visitorFlowCacheKey = (days: number): string => `admin:visitor-flow:v1:${days}`;

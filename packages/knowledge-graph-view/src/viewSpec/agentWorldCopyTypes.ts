@@ -280,6 +280,25 @@ export interface AgentWorldCopy {
     liveBehind: string;
     liveJumpBack: string;
     replaySpeed: string;
+    /** Replaying a recorded time (`RecordedReplayBar.tsx`). */
+    replayPeriod: string;
+    replayToday: string;
+    replayYesterday: string;
+    replayWeek: string;
+    replayDay: string;
+    replayDate: string;
+    replayTime: string;
+    replayActions: string;
+    replayNext: string;
+    replayLoading: string;
+    replayEmpty: string;
+    replayFailed: string;
+    replayRetry: string;
+    replayPartial: string;
+    replayDetailFrom: string;
+    replayNoDetail: string;
+    replayTotals: string;
+    replayTotalRow: string;
     appPreview: string;
     appFiles: string;
     appMedia: string;

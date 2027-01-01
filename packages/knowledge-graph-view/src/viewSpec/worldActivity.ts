@@ -45,7 +45,7 @@ export const WorldActivityContext = createContext<WorldActivity | null>(null);
 
 /** A person in the room as a figure on the stage: a dotted plate, "you" for the viewer, and what they last sent. */
 export function personAgent(row: AgentWorldRow): LayerAgent & { person: true; you?: true; said?: string } {
-    return { id: row.id, name: row.title, role: row.title, person: true, ...(row.you ? { you: true as const } : {}), ...(row.said ? { said: row.said } : {}) };
+    return { id: row.id, name: row.title, role: row.title, person: true, ...(row.you ? { you: true as const } : {}), ...(row.said ? { said: row.said } : {}), ...(row.at ? { focus: row.at } : {}) };
 }
 
 export function activityAgents(world: WorldActivityState): LayerAgent[] {

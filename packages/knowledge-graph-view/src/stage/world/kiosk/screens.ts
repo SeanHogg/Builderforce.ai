@@ -6,7 +6,7 @@
  * painter and which crowd feed a screen uses is DATA (`SCREEN_PAINTERS`, `SCREEN_FEEDS`), keyed by its `ScreenKind`.
  */
 
-import type { LayerAgent } from '@builderforce/agent-world/stage';
+import { focusText, type LayerAgent } from '@builderforce/agent-world/stage';
 import type { ThemeColors, WorldColors } from '../../../scene/themeTokens';
 import { fitText, type Paint2D } from '../board/canvasTexture';
 import type { PlaceRun } from '../hq/siteContext';
@@ -132,7 +132,7 @@ export function drawInsights(ctx: Paint2D, w: number, h: number, title: string, 
 /** The Terminal's lines: one `$` line per agent that is running something, naming it and the file in hand. */
 export function terminalLines(agents: readonly Pick<LayerAgent, 'name' | 'role' | 'work' | 'focus'>[]): string[] {
     return agents.filter((agent) => agent.work === 'running')
-        .map((agent) => `$ ${agent.name ?? agent.role}${agent.focus ? ` · ${agent.focus}` : ''}`);
+        .map((agent) => `$ ${[agent.name ?? agent.role, focusText(agent.focus)].filter(Boolean).join(' · ')}`);
 }
 
 export function drawTerminal(ctx: Paint2D, w: number, h: number, lines: readonly string[], cursor: boolean, t: ScreenTones): void {

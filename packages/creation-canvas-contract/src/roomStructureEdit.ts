@@ -3,10 +3,13 @@
  * (`roomDesign.ts`), and each returns a design at the version it now needs (`settleRoomDesignVersion`).
  */
 
+import { updateRoomFurniture } from './roomDesign.js';
 import type { CanvasRoomDesign, RoomFurniture } from './roomDocument.js';
+import { nextKindId } from './nextKindId.js';
 import { roomLayersFrom, roomLevelsFrom } from './roomStructureRead.js';
 import {
-  roomNestingProblems, roomPieceRoot, roomPieceWorldTransform, roomPointInto, type RoomNestingProblem, type RoomPieceTransform,
+  MAX_ROOM_LAYERS, ROOM_STRUCTURE_LIMITS, lockedRoomPieces, roomNestingProblems, roomPieceFamily, roomPieceRoot, roomPieceWorldTransform, roomPointInto,
+  type RoomNestingProblem, type RoomPieceTransform,
 } from './roomStructure.js';
 import type { RoomLayer, RoomLevel } from './roomStructureTypes.js';
 import { settleRoomDesignVersion } from './roomWorldPlacement.js';
@@ -35,6 +38,53 @@ export function setRoomLayers(design: CanvasRoomDesign, next: readonly RoomLayer
   const layers = roomLayersFrom(next);
   const { layers: _was, ...bare } = design;
   return settleRoomDesignVersion({ ...bare, furniture: freedOf(design.furniture, 'layerId', layers), ...(layers.length ? { layers } : {}) });
+}
+
+/** Add a layer, shown and unlocked. Null when the room has as many as it may. */
+export function addRoomLayer(design: CanvasRoomDesign, name: string): { design: CanvasRoomDesign; layer: RoomLayer } | null {
+  const layers = design.layers ?? [];
+  if (layers.length >= MAX_ROOM_LAYERS) return null;
+  const layer: RoomLayer = { id: nextKindId(layers, 'layer'), name, visible: true, locked: false };
+  return { design: setRoomLayers(design, [...layers, layer]), layer };
+}
+
+/** Rename, show, hide, lock or unlock a layer. An empty name keeps the one it has. */
+export function updateRoomLayer(design: CanvasRoomDesign, id: string, patch: Partial<Omit<RoomLayer, 'id'>>): CanvasRoomDesign {
+  return setRoomLayers(design, (design.layers ?? []).map((layer) => (layer.id === id ? { ...layer, ...patch, name: patch.name?.trim() || layer.name } : layer)));
+}
+
+/** Delete a layer; its pieces stay where they are, on no layer. A locked one stays. */
+export function removeRoomLayer(design: CanvasRoomDesign, id: string): CanvasRoomDesign {
+  return setRoomLayers(design, (design.layers ?? []).filter((layer) => layer.id !== id || layer.locked));
+}
+
+/** Whether a piece must stay as it is: it, a piece it is nested in, or a piece nested in it is on a locked layer. */
+export function isRoomPieceLocked(design: Pick<CanvasRoomDesign, 'furniture' | 'layers'>, id: string): boolean {
+  const locked = lockedRoomPieces(design);
+  return locked.size > 0 && [...roomPieceFamily(design, id)].some((member) => locked.has(member));
+}
+
+/** The height of what a piece's position is measured from, above the floor of the level it is on. */
+function baseAboveLevel(design: CanvasRoomDesign, item: RoomFurniture): number {
+  if (item.parentId === undefined) return 0;
+  const level = roomPieceRoot(design, item.id)?.levelId;
+  const floor = design.levels?.find((entry) => entry.id === level)?.elevation ?? 0;
+  return (roomPieceWorldTransform(design, item.parentId)?.position[1] ?? floor) - floor;
+}
+
+/** How high a piece stands above the floor of its level, its parents counted. */
+export function roomPieceElevation(design: CanvasRoomDesign, id: string): number {
+  const item = design.furniture.find((candidate) => candidate.id === id);
+  return item ? baseAboveLevel(design, item) + item.position[1] : 0;
+}
+
+/** Stand a piece `metres` above the floor of its level, where it is. */
+export function setRoomPieceElevation(design: CanvasRoomDesign, id: string, metres: number): CanvasRoomDesign {
+  const item = design.furniture.find((candidate) => candidate.id === id);
+  if (!item || !Number.isFinite(metres)) return design;
+  const { minElevation, maxElevation } = ROOM_STRUCTURE_LIMITS;
+  const height = Math.min(maxElevation, Math.max(minElevation, metres)) - baseAboveLevel(design, item);
+  return settleRoomDesignVersion(updateRoomFurniture(design, id, { position: [item.position[0], height, item.position[2]] }));
 }
 
 /**

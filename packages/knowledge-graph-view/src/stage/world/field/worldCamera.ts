@@ -15,10 +15,10 @@ const FILL = 0.8;
 const NEAREST = 6;
 
 export function worldCameraOf(bus: StageBus): WorldCamera {
-    const fly = (x: number, z: number, pxPerUnit: number) => {
+    const fly = (x: number, z: number, pxPerUnit: number, y = 0) => {
         const rig = rigOf(bus);
         if (!rig || !(pxPerUnit > 0)) return;
-        rig.flyTo(x * U, z * U, pxPerUnit / U, now(), rig.motionMs);
+        rig.flyTo(x * U, z * U, pxPerUnit / U, now(), rig.motionMs, y * U);
         bus.invalidate();
     };
     return {
@@ -26,9 +26,9 @@ export function worldCameraOf(bus: StageBus): WorldCamera {
             const at = stagePickOf(bus)?.groundAt(clientX, clientY);
             return at ? { x: at[0] / U, z: at[1] / U } : null;
         },
-        focus: ({ x, z, width, depth }) => {
+        focus: ({ x, z, width, depth, y }) => {
             const rig = rigOf(bus);
-            if (rig) fly(x, z, Math.min(rig.width / Math.max(NEAREST, width), rig.height / Math.max(NEAREST, depth)) * FILL);
+            if (rig) fly(x, z, Math.min(rig.width / Math.max(NEAREST, width), rig.height / Math.max(NEAREST, depth)) * FILL, y);
         },
         view: () => {
             const rig = rigOf(bus);

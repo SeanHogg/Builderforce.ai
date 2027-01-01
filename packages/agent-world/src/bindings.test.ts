@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundPlace, standAtBindings, type WorldBinding } from "./bindings.js";
+import { boundPlace, focusText, isPiecePlace, roomBindings, standAtBindings, worldPiecePlace, type WorldBinding } from "./bindings.js";
 import { foldProtocol } from "./reduceAgents.js";
 import { replayPlaceRef, worldMeetingPlace, worldObjectPlace, worldPersonId, worldSessionPlace } from "./replayPage.js";
 import { initialWorld } from "./worldModel.js";
@@ -10,6 +10,32 @@ const bindings: WorldBinding[] = [
   { pieceId: "room-1", kind: "meeting", refId: "m1" },
   { pieceId: "room-2", kind: "session", refId: "s1" },
 ];
+
+describe("a room design's bindings", () => {
+  const design = { furniture: [{ id: "desk-1", binding: { kind: "person" as const, id: "u1" } }, { id: "plant-1" }, { id: "room-1", binding: { kind: "meeting" as const, id: "m1" } }] };
+
+  it("are its bound pieces, each as a place on the stage", () => {
+    expect(roomBindings(design)).toEqual([
+      { pieceId: worldPiecePlace("desk-1"), kind: "person", refId: "u1" },
+      { pieceId: worldPiecePlace("room-1"), kind: "meeting", refId: "m1" },
+    ]);
+    expect(roomBindings(undefined)).toEqual([]);
+    expect(roomBindings({ furniture: [{ id: "plant-1" }] })).toEqual([]);
+  });
+
+  it("stand people and a meeting's guests at their pieces", () => {
+    const bound = roomBindings(design);
+    expect(boundPlace({ agentId: worldPersonId("u1") }, bound)).toBe("piece:desk-1");
+    expect(boundPlace({ agentId: "agent-7", place: worldMeetingPlace("m1") }, bound)).toBe("piece:room-1");
+  });
+
+  it("a piece is a place and not a word to read", () => {
+    expect(isPiecePlace(worldPiecePlace("a"))).toBe(true);
+    expect(focusText(worldPiecePlace("a"))).toBeUndefined();
+    expect(focusText("src/a.ts")).toBe("src/a.ts");
+    expect(focusText(undefined)).toBeUndefined();
+  });
+});
 
 describe("boundPlace", () => {
   it("stands a person and an agent at the piece bound to them", () => {

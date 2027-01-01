@@ -2,7 +2,6 @@ import { useCallback, useRef, useState } from 'react';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection } from '../canvasBoardSlices';
 import { useBoardCamera } from '../boardCamera';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import { useCanvasTourRuntime } from '../canvasRuntimeContext';
 import { teammateFromDrag } from '@/lib/team/teammate';
 import { normalizeWebPageUrl, webPageHost } from '@/lib/canvasWebPage';
 import { newNode } from '../canvasNodeHelpers';
@@ -15,12 +14,11 @@ import type { useCanvasFileIntake } from './useCanvasFileIntake';
 export const CANVAS_DND_MIME = 'application/x-builderforce-creation-object';
 
 /** Everything that can be dropped on the board — files, a teammate, a palette row, a link. Read from context; only how a drop becomes an object (sibling hooks' results) is carried. */
-export function useCanvasBoardDrop({ addFilesToCanvas, seatTeammate, choiceSeed }: {
+export function useCanvasBoardDrop({ addFilesToCanvas, seatTeammate, placeChoiceAt }: {
   addFilesToCanvas: ReturnType<typeof useCanvasFileIntake>['addFilesToCanvas'];
   seatTeammate: ReturnType<typeof useCanvasTeammates>['seatTeammate'];
-  choiceSeed: ReturnType<typeof useCanvasObjectPlacement>['choiceSeed'];
+  placeChoiceAt: ReturnType<typeof useCanvasObjectPlacement>['placeChoiceAt'];
 }) {
-  const { localizedTourDefaults } = useCanvasTourRuntime();
   const { openNodeInspector } = useCanvasPanelsSlice();
   const { t } = useCanvasI18nSlice();
   const { placeAppendedRef } = useCanvasFlowRefs();
@@ -50,7 +48,7 @@ export function useCanvasBoardDrop({ addFilesToCanvas, seatTeammate, choiceSeed 
     if (teammate) { seatTeammate(teammate, point); return; }
     // The palette rail and the picker both drag a palette CHOICE, not a bare kind:
     // a step and a stencil are as droppable as an object, and decoding them here
-    // through the same `choiceSeed` the click path uses is what stops "dropped" and
+    // through the same path a click in the picker uses is what stops "dropped" and
     // "clicked" producing different objects from the same row.
     const choice = event.dataTransfer.getData(CANVAS_DND_MIME);
     // A link dragged from a browser tab or another app carries no object kind —
@@ -66,14 +64,8 @@ export function useCanvasBoardDrop({ addFilesToCanvas, seatTeammate, choiceSeed 
       }
     }
     if (!choice || !point) return;
-    const { kind, seed, size } = choiceSeed(choice);
-    const node = newNode(kind, point);
-    if (kind === 'guidedTour') node.data = { ...node.data, ...localizedTourDefaults() };
-    if (seed) node.data = { ...node.data, ...seed };
-    if (size) node.style = { ...node.style, ...size };
-    setNodes((current) => [...current, ...placeAppendedRef.current(current, [node])]);
-    setSelectedId(node.id); setSelectedIds([node.id]); openNodeInspector(node.id);
-  }, [addFilesToCanvas, canEdit, choiceSeed, camera, localizedTourDefaults, openNodeInspector, placeAppendedRef, seatTeammate, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
+    placeChoiceAt(choice, point);
+  }, [addFilesToCanvas, camera, canEdit, openNodeInspector, placeAppendedRef, placeChoiceAt, seatTeammate, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
 
   /** Drag events fire again for every child element the pointer crosses, so the
    * overlay is held by a depth count rather than by the last event seen. */

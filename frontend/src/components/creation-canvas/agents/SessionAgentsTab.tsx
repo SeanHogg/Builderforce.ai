@@ -4,7 +4,7 @@ import { useTeamRoster } from '@/lib/team/useTeamRoster';
 import { figureIdOf, sessionAgentOptions } from '@/lib/sessionAgents/sessionAgentRoster';
 import { useSessionAgents } from '@/lib/sessionAgents/sessionAssignments';
 import type { SessionAppRuntime } from '@/lib/sessionAgents/sessionRuntime';
-import { useCanvasBoardBridge, type CanvasBoardBridge } from '../canvasBoardBridge';
+import type { CanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { creationObjectName } from '../creationObjectRegistry';
 import { SessionAgentPanel } from './SessionAgentPanel';
@@ -12,6 +12,7 @@ import { SessionAgentPicker } from './SessionAgentPicker';
 import styles from './sessionAgents.module.css';
 
 interface SessionAgentsTabProps {
+  board: CanvasBoardBridge;
   /** The agent somebody asked for; a new `nonce` asks again. */
   focus?: { agentId?: string; nonce: number } | undefined;
   canRun: boolean;
@@ -19,11 +20,9 @@ interface SessionAgentsTabProps {
   workforce?: ReactNode;
 }
 
-/** The World's Agents tab in a session: pick an agent, give it work, and follow it. Outside a session, the app's workforce alone. */
-export function SessionAgentsTab({ focus, canRun, workforce }: SessionAgentsTabProps) {
+/** The World's Agents tab in a session: pick an agent, give it work, and follow it. */
+export function SessionAgentsTab({ board, focus, canRun, workforce }: SessionAgentsTabProps) {
   const t = useTranslations('sessionAgents');
-  const board = useCanvasBoardBridge();
-  if (!board) return <>{workforce}</>;
   return (
     <div className={styles.tab}>
       {board.persistence === 'server'
@@ -39,7 +38,7 @@ export function SessionAgentsTab({ focus, canRun, workforce }: SessionAgentsTabP
   );
 }
 
-function SessionAgents({ board, focus, canRun }: Pick<SessionAgentsTabProps, 'focus' | 'canRun'> & { board: CanvasBoardBridge }) {
+function SessionAgents({ board, focus, canRun }: Omit<SessionAgentsTabProps, 'workforce'>) {
   const t = useTranslations('sessionAgents');
   const { sessionId, agentNodes } = board;
   const { agents, failed } = useSessionAgents(sessionId);

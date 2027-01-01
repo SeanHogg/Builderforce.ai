@@ -11,12 +11,14 @@ import { toFrameBox } from '../useFramedBoard';
 import { alignCanvasNodesLeft, canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvasLayout';
 import { CANVAS_FIT_MIN_ZOOM } from '@/components/canvas/CanvasCommands';
 import { newNode } from '../canvasNodeHelpers';
+import { moveNodesIntoFrame } from '../canvasIntoFrame';
+import { creationObjectName } from '../creationObjectRegistry';
 import { canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
 import { useCanvasFocusSlice, useCanvasI18nSlice, useCanvasPanelsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSync } from '../canvasRuntimeContext';
 
 export function useCanvasEditing() {
-  const { cardsEditable, nodesRef } = useCanvasSync();
+  const { cardsEditable, nodesRef, framedBoardRef } = useCanvasSync();
   const { setFrameFocus } = useCanvasFocusSlice();
   const { setNodePanel } = useCanvasPanelsSlice();
   const { setScopeMode } = useCanvasViewSlice();
@@ -93,9 +95,9 @@ export function useCanvasEditing() {
   const deleteNodeFromCard = useCallback((nodeId: string) => deleteObjects([nodeId]), [deleteObjects]);
   const deleteSelection = useCallback(() => deleteObjects(selectionIds()), [deleteObjects, selectionIds]);
 
-  const duplicateSelection = useCallback(() => {
+  const duplicateObjects = useCallback((requested: readonly string[]) => {
     if (!canEdit) return;
-    const ids = new Set(selectionIds());
+    const ids = new Set(requested);
     if (!ids.size) { setNotice(t('noticeSelectToDuplicate')); return; }
     const idMap = new Map<string, string>();
     const copies = nodes.filter((node) => ids.has(node.id)).map((node) => {
@@ -107,17 +109,19 @@ export function useCanvasEditing() {
     setEdges((current) => [...current, ...copiedEdges]);
     const nextIds = copies.map((node) => node.id); setSelectedIds(nextIds); setSelectedId(nextIds.length === 1 ? nextIds[0] : null);
     setNotice(t('noticeObjectsDuplicated', { count: copies.length }));
-  }, [canEdit, edges, nodes, placeAppendedRef, selectionIds, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
+  }, [canEdit, edges, nodes, placeAppendedRef, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
+  const duplicateSelection = useCallback(() => duplicateObjects(selectionIds()), [duplicateObjects, selectionIds]);
 
-  const copySelection = useCallback(() => {
-    const ids = new Set(selectionIds());
+  const copyObjects = useCallback((requested: readonly string[]) => {
+    const ids = new Set(requested);
     if (!ids.size) { setNotice(t('noticeSelectToCopy')); return; }
     canvasClipboardRef.current = {
       nodes: nodes.filter((node) => ids.has(node.id)).map((node) => ({ ...node, data: { ...node.data } })),
       edges: edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)).map((edge) => ({ ...edge })),
     };
     setNotice(t('noticeObjectsCopied', { count: ids.size }));
-  }, [canvasClipboardRef, edges, nodes, selectionIds, setNotice, t]);
+  }, [canvasClipboardRef, edges, nodes, setNotice, t]);
+  const copySelection = useCallback(() => copyObjects(selectionIds()), [copyObjects, selectionIds]);
 
   const pasteSelection = useCallback(() => {
     if (!canEdit || !canvasClipboardRef.current) return;
@@ -177,19 +181,29 @@ export function useCanvasEditing() {
     setNodes((current) => [frame, ...current.map((node) => ({ ...node, selected: false }))]); setSelectedIds([frame.id]); setSelectedId(frame.id); setScopeMode('frame'); setNotice(t('noticeObjectsFramed', { count: chosen.length }));
   }, [canEdit, nodes, selectionIds, setNodes, setNotice, setScopeMode, setSelectedId, setSelectedIds, t]);
 
-  const togglePlacementLock = useCallback(() => {
-    const ids = new Set(selectionIds()); if (!canEdit || !ids.size) return;
+  const toggleObjectsLock = useCallback((requested: readonly string[]) => {
+    const ids = new Set(requested); if (!canEdit || !ids.size) return;
     const shouldLock = nodes.some((node) => ids.has(node.id) && canvasPlacementUnlocked(node));
     setNodes((current) => current.map((node) => ids.has(node.id) ? { ...node, ...canvasPlacementFlags(shouldLock), data: { ...node.data, placementLocked: shouldLock } } : node));
     setNotice(t(shouldLock ? 'noticePlacementLocked' : 'noticePlacementUnlocked'));
-  }, [canEdit, nodes, selectionIds, setNodes, setNotice, t]);
+  }, [canEdit, nodes, setNodes, setNotice, t]);
+  const togglePlacementLock = useCallback(() => toggleObjectsLock(selectionIds()), [selectionIds, toggleObjectsLock]);
 
-  const toggleHidden = useCallback(() => {
-    const ids = new Set(selectionIds()); if (!canEdit || !ids.size) return;
+  const toggleObjectsHidden = useCallback((requested: readonly string[]) => {
+    const ids = new Set(requested); if (!canEdit || !ids.size) return;
     const shouldHide = nodes.some((node) => ids.has(node.id) && node.data.placementHidden !== true);
     setNodes((current) => current.map((node) => ids.has(node.id) ? { ...node, hidden: shouldHide, data: { ...node.data, placementHidden: shouldHide } } : node));
     if (shouldHide) { setSelectedId(null); setSelectedIds([]); }
     setNotice(t(shouldHide ? 'noticeObjectsHidden' : 'noticeObjectsShown'));
-  }, [canEdit, nodes, selectionIds, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
-  return { selectionIds, redo, undo, deleteObjects, duplicateSelection, copySelection, pasteSelection, openFrame, deleteNodeFromCard, alignSelection, frameSelection, togglePlacementLock, toggleHidden, deleteSelection, exitFrame };
+  }, [canEdit, nodes, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
+  const toggleHidden = useCallback(() => toggleObjectsHidden(selectionIds()), [selectionIds, toggleObjectsHidden]);
+
+  const moveIntoFrame = useCallback((ids: readonly string[], frameId: string) => {
+    if (!canEdit) return;
+    const into = moveNodesIntoFrame(nodes, ids, frameId, framedBoardRef.current.memberIdsOf);
+    if (!into.moved.length) return;
+    setNodes(into.nodes);
+    setNotice(t('noticeMovedIntoFrame', { count: into.moved.length, title: creationObjectName(nodes.find((node) => node.id === frameId)!.data) }));
+  }, [canEdit, framedBoardRef, nodes, setNodes, setNotice, t]);
+  return { selectionIds, duplicateObjects, copyObjects, toggleObjectsLock, toggleObjectsHidden, moveIntoFrame, redo, undo, deleteObjects, duplicateSelection, copySelection, pasteSelection, openFrame, deleteNodeFromCard, alignSelection, frameSelection, togglePlacementLock, toggleHidden, deleteSelection, exitFrame };
 }

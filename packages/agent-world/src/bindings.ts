@@ -5,14 +5,9 @@
  */
 import { replayPlaceRef, worldPersonId } from "./replayPage.js";
 import type { WorldState } from "./worldModel.js";
+import type { WorldBinding } from "./piecePlace.js";
 
-export interface WorldBinding {
-  /** The bound piece or room's id on the stage. */
-  pieceId: string;
-  kind: "person" | "agent" | "meeting" | "session";
-  /** A user's id, an agent's id in the World, a meeting's id or a session's id. */
-  refId: string;
-}
+export * from "./piecePlace.js";
 
 /** Who a desk is bound to, as the World spells them. */
 const actorOf = (binding: WorldBinding): string | undefined =>

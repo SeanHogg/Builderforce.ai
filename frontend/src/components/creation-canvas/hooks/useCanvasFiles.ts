@@ -7,6 +7,7 @@ import { navigableArtifactUrl } from '@/lib/creationDeliverables';
 import { type CanvasExportAction, defaultExportAction } from '@/lib/canvasExports';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useRevealCard } from './useRevealCard';
+import { useRevealOnGround } from './useRevealOnGround';
 import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 
 /** The board, the reveal ref and the surface/inspector doors are read from context; carried are the export seam (`exportArtifact`, a sibling hook's result) and whether the World draws the destination board. */
@@ -19,6 +20,7 @@ export function useCanvasFiles({ exportArtifact, worldOnStage }: { exportArtifac
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
   const { revealCard, endReveal } = useRevealCard();
+  const revealOnGround = useRevealOnGround();
   const { clearOpenPanel } = useSessionDockSlice();
   /** Every file this session holds, derived from the objects themselves so a new
    * document, deck, diagram, or sheet appears in the library the moment Brain
@@ -32,17 +34,19 @@ export function useCanvasFiles({ exportArtifact, worldOnStage }: { exportArtifac
    * calls spelled out inline by the Files library; the app surface's "open the card"
    * needs the identical four, plus the one the library did not need — HANDING THE BOARD
    * BACK. A surface that has taken the centre is the one place where selecting a node
-   * changes nothing you can see, so "reveal" has to include leaving.
+   * changes nothing you can see, so "reveal" has to include leaving. On the World's
+   * ground the object stands there itself, so that is where it is shown.
    */
   const revealObject = useCallback((nodeId: string) => {
     // In the World the board is drawn in the side panel, under any card or dock open there. Beside a flat board a dock covers nothing.
     if (worldOnStage) clearOpenPanel();
-    setSurface('graph');
     setInspectorFocus(null);
     setSelectedId(nodeId);
     setSelectedIds([nodeId]);
+    if (revealOnGround(nodeId)) return;
+    setSurface('graph');
     revealCard(nodeId);
-  }, [clearOpenPanel, revealCard, worldOnStage, setInspectorFocus, setSelectedId, setSelectedIds, setSurface]);
+  }, [clearOpenPanel, revealCard, revealOnGround, worldOnStage, setInspectorFocus, setSelectedId, setSelectedIds, setSurface]);
   // Mirrored after commit (the `useLatestRef` timing); only handlers read it.
   useInsertionEffect(() => { revealObjectRef.current = revealObject; });
 

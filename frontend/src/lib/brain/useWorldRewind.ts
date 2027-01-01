@@ -8,7 +8,9 @@
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { standAtBindings, worldAt, withAsks, type ProtocolEvent, type ReplayLog, type WorldBinding, type WorldState } from '@builderforce/agent-world';
+import type { RecordedReplay } from '@builderforce/knowledge-graph-view';
 import { worldReplayApi, type WorldReplayTarget } from '../worldReplayApi';
+import { recordedRange } from './recordedRange';
 import type { WorldRunLog } from './worldRunLog';
 import { createWorldReplayStore, type ReplayDayWindow } from './worldReplayStore';
 
@@ -27,6 +29,8 @@ export interface WorldRewind {
   rewind: (at: number) => WorldState;
   /** What is known of the day `at` is in: where each source's full detail begins, the summaries before it, and whether it is still being read. Null with no target. */
   coverage: (at: number) => Omit<ReplayDayWindow, 'events'> | null;
+  /** The recorded days for the shell's timeline, a new object whenever more of them is there. Undefined with no target. */
+  recorded: RecordedReplay | undefined;
 }
 
 const NO_BINDINGS: readonly WorldBinding[] = [];
@@ -87,5 +91,7 @@ export function useWorldRewind({ target, log, roster, bindings = NO_BINDINGS }: 
     return { from, through, sources, days, loading, error };
   }, [store, version]);
 
-  return { rewind, coverage };
+  const recorded = useMemo(() => (store ? { read: (range) => recordedRange(store.range(range.from, range.to), range), retry: () => store.retry() } satisfies RecordedReplay : undefined), [store, version]);
+
+  return { rewind, coverage, recorded };
 }

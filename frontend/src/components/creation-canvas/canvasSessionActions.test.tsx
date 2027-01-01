@@ -99,11 +99,10 @@ describe('canvas session action registry', () => {
     const on = (surface: Parameters<typeof canvasSessionActionsFor>[0]) =>
       canvasSessionActionsFor(surface).map((def) => def.id);
 
-    // The board draws objects, so the outcome scorecard belongs on it. The room does
-    // not — its session is a diorama until it is opened, and a scorecard floating over
-    // a standup would be a control for something nobody in the room can act on.
+    // The board draws objects, so the outcome scorecard belongs on it. So does the World,
+    // in either reading: its ground is where the objects stand, are moved, drawn beside and run.
     expect(on('graph')).toContain('outcomes');
-    expect(on('room')).not.toContain('outcomes');
+    for (const world of ['room', 'knowledge'] as const) expect(on(world)).toEqual(expect.arrayContaining(['outcomes', 'run', 'prove', 'walkthrough', 'draw']));
 
     // Chat is the zero-object surface, and the app surface draws a running app rather
     // than the board's objects. Neither has deliverables to score.
@@ -135,8 +134,8 @@ describe('canvas session action registry', () => {
     for (const surface of CANVAS_SURFACES) {
       const def = canvasSurfaceDefinition(surface.id);
       for (const action of canvasSessionActionsFor(surface.id)) {
-        if (action.needs === 'objects') expect(def.showsObjects).toBe(true);
-        if (action.needs === 'board') expect(def.showsBoard).toBe(true);
+        if (action.needs === 'objects') expect(def.showsObjects || def.worldReading !== undefined).toBe(true);
+        if (action.needs === 'board') expect(def.showsBoard || def.worldReading !== undefined).toBe(true);
       }
     }
   });

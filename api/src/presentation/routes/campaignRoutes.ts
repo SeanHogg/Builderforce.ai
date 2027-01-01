@@ -25,6 +25,8 @@ import {
   createAudience,
   createCampaign,
   createSender,
+  forgetCampaign,
+  getCampaign,
   listAudiences,
   listCampaigns,
   listSenders,
@@ -240,6 +242,14 @@ export function createGrowthRoutes(db: Db): Hono<HonoEnv> {
   router.get('/campaigns', async (c) =>
     c.json({ campaigns: await listCampaigns(db, c.get('tenantId') as number) }));
 
+  // Readable by whoever may read the list: any member of the workspace that owns it.
+  router.get('/campaigns/:id', async (c) => {
+    const campaignId = Number(c.req.param('id'));
+    if (!Number.isInteger(campaignId)) return c.json({ error: 'Invalid campaign id.' }, 400);
+    const campaign = await getCampaign(c.env as Env, db, c.get('tenantId') as number, campaignId);
+    return campaign ? c.json({ campaign }) : c.json({ error: 'Campaign not found.' }, 404);
+  });
+
   router.post('/campaigns', manager, async (c) => {
     const body = await parseOptionalBody(c, CampaignCreateBody);
     if (!body.name?.trim()) return c.json({ error: 'Name the campaign.' }, 400);
@@ -308,6 +318,7 @@ export function createGrowthRoutes(db: Db): Hono<HonoEnv> {
       ...(scheduledAt !== undefined ? { scheduledAt } : {}),
     });
     if (!result.ok) return c.json({ error: result.error }, result.status);
+    await forgetCampaign(c.env as Env, c.get('tenantId') as number, campaignId);
     if (scheduledAt) await signalPendingWork(c.env as Env);
     return c.json(result.campaign);
   });
@@ -519,6 +530,7 @@ export function createGrowthRoutes(db: Db): Hono<HonoEnv> {
       await signalPendingWork(c.env as Env);
       batch = { sent: 0, failed: 0, remaining: started.queued, status: started.campaign.status };
     }
+    await forgetCampaign(c.env as Env, tenantId, campaignId);
     return c.json({ campaign: started.campaign, queued: started.queued, suppressed: started.suppressed, batch });
   });
 

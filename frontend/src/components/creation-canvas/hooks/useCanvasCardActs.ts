@@ -1,6 +1,6 @@
 /** Acting on a card — release gates, card acts and polls. */
 import { useCallback, useMemo } from 'react';
-import { releaseGateEvidence } from '../canvasReleaseEvidence';
+import { releaseGateEvidence } from '@/lib/releaseGateEvidence';
 import { normalizeExitCriteria, planGateVerdict } from '@/lib/canvasQa';
 import { type CardActBoardBinding, useCardActRunnerFor } from '../cardActRunner';
 import { newNode } from '../canvasNodeHelpers';

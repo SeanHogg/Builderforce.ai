@@ -15,6 +15,7 @@ import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailur
 import { activeBoardSession } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { writeBrainDockPreferences } from '../brainDockPreferences';
 import type { CreationFlowNode } from '../CreationNode';
+import { carriedNodeIds } from '../canvasCarriedNodes';
 import { useCanvasDrawingSlice, useCanvasGraph, useCanvasPanelsSlice, useCanvasRefsSlice, useCanvasSelection, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasRoom, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
@@ -156,10 +157,9 @@ export function useCanvasInteraction() {
       // inside it. Both are "this moved, so did that", which is why they are resolved
       // in one pass — a frame full of annotated cards must not move its members and
       // leave their marks behind.
-      const carried = source.data.kind === 'frame' ? new Set(framedBoardRef.current.memberIdsOf(move.id)) : null;
+      const carried = new Set(carriedNodeIds(nodes, move.id, framedBoardRef.current.memberIdsOf));
       return nodes
-        .filter((node) => !alreadyMoving.has(node.id)
-          && ((node.data.kind === 'drawing' && node.data.annotatesId === move.id) || carried?.has(node.id)))
+        .filter((node) => !alreadyMoving.has(node.id) && carried.has(node.id))
         .map((node) => ({ id: node.id, type: 'position' as const, position: { x: node.position.x + dx, y: node.position.y + dy } }));
     });
     onNodesChange(followers.length ? [...changes, ...followers] : changes);

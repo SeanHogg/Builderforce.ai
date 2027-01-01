@@ -3,6 +3,7 @@ import { useCanvasGraph, useCanvasLiveSlice } from '../canvasBoardSlices';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useGroundOnStage } from './useGroundOnStage';
 import { useWorldOnStage } from './useWorldOnStage';
 import styles from '../styles/stage.module.css';
 
@@ -14,6 +15,7 @@ import styles from '../styles/stage.module.css';
  *
  * In the World the objects are the Board's, laid over the side panel: the toolbar is drawn in that frame (`inBoardPanel`), under
  * the panel's own title and buttons, and goes with it when a card or a dock takes the panel. Over a flat board it is the stage's.
+ * On the World's own ground one object has its bar beside it, so only a selection of several is the stage's, above the bottom bar.
  */
 export function CanvasSelectionToolbar({ inBoardPanel = false }: { inBoardPanel?: boolean }) {
   const t = useTranslations('creationCanvas');
@@ -24,8 +26,9 @@ export function CanvasSelectionToolbar({ inBoardPanel = false }: { inBoardPanel?
   const { objectsOnScreen } = useCanvasActionGroup('view');
   const { focusSelection: onFocus, duplicateSelection: onDuplicate, alignSelection: onAlign, frameSelection: onFrame, togglePlacementLock: onTogglePlacementLock, toggleHidden: onToggleHidden, deleteSelection: onDelete } = useCanvasActionGroup('editing');
   const worldOnStage = useWorldOnStage();
-  if (worldOnStage !== inBoardPanel || presentMode || !objectsOnScreen || selectedIds.length === 0) return null;
-  return <div className={styles.selectionToolbar} aria-label={t('selectionActions')}>
+  const onGround = useGroundOnStage() && !inBoardPanel;
+  if ((onGround ? selectedIds.length < 2 : worldOnStage !== inBoardPanel) || presentMode || !objectsOnScreen || selectedIds.length === 0) return null;
+  return <div className={styles.selectionToolbar} data-on-ground={onGround || undefined} aria-label={t('selectionActions')}>
           <span>{t('selectedCount', { count: selectedIds.length })}</span>
           <button onClick={onFocus}>{t('focus')}</button>
           <button onClick={onDuplicate} disabled={!canEdit}>{t('duplicate')}</button>

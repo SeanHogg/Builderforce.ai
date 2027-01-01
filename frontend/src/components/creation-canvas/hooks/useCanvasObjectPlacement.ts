@@ -13,7 +13,8 @@ import { showAddedCanvasCards } from '../frameCanvasCards';
 import { addEdge } from '@xyflow/react';
 import { isCommandTimelineRow } from '@/lib/canvasCommandRows';
 import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasPromptSlice, useCanvasSelection } from '../canvasBoardSlices';
-import { useBoardCamera } from '../boardCamera';
+import { useBoardCamera, type BoardPoint } from '../boardCamera';
+import { useCanvasPlacing } from './useCanvasPlacing';
 import { useCanvasSync, useCanvasTourRuntime } from '../canvasRuntimeContext';
 import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
@@ -29,20 +30,15 @@ export function useCanvasObjectPlacement() {
   const { nodes, setNodes, setEdges } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { placeAppendedRef } = useCanvasFlowRefs();
+  const { placeAppendedRef, worldCameraRef } = useCanvasFlowRefs();
   const camera = useBoardCamera();
+  const { placing, armPlacing, cancelPlacing } = useCanvasPlacing();
   const { sessionId, canEdit } = useCanvasSessionFacts();
-  /** Place a new object at the middle of the viewport. `data` lets a caller that
-   *  already HAS the object's content (an editor capture) seed it in one step
-   *  rather than adding an empty object and patching it afterwards. */
   /**
-   * Create one object at the centre of the viewport and append it to the board — and
-   * nothing else. The half of `addAtCenter` a SURFACE needs: the Ideas scratchpad adds a
-   * card per captured line and must not select it or open its inspector, because the
-   * reader is still typing into the list. Callers gate on edit rights themselves.
+   * THE one way a new object is made and appended, wherever it goes. `data` lets a caller that already HAS the object's
+   * content (an editor capture, a stencil, a step) seed it in one step rather than adding an empty object and patching it.
    */
-  const appendAtCenter = useCallback((kind: CreationObjectKind, data?: Partial<CreationNodeData>, size?: { width: number; height: number }) => {
-    const position = camera()?.centre() ?? { x: 500, y: 300 };
+  const appendAt = useCallback((kind: CreationObjectKind, position: BoardPoint, data?: Partial<CreationNodeData>, size?: { width: number; height: number }) => {
     const node = newNode(kind, position);
     if (kind === 'guidedTour') node.data = { ...node.data, ...localizedTourDefaults() };
     if (kind === 'chat') node.data = { ...node.data, messages: timeline.filter((message) => !isCommandTimelineRow(message)).map((message) => ({ role: message.messageRole, content: message.body, createdAt: message.createdAt })) };
@@ -55,7 +51,17 @@ export function useCanvasObjectPlacement() {
     setNodes((current) => [...current, ...placeAppendedRef.current(current, [node])]);
     trackActivity('creation_object_added', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds: [kind] } });
     return node;
-  }, [camera, localizedTourDefaults, placeAppendedRef, sessionId, setNodes, timeline]);
+  }, [localizedTourDefaults, placeAppendedRef, sessionId, setNodes, timeline]);
+
+  /**
+   * Create one object at the centre of the viewport and append it to the board — and
+   * nothing else. The half of `addAtCenter` a SURFACE needs: the Ideas scratchpad adds a
+   * card per captured line and must not select it or open its inspector, because the
+   * reader is still typing into the list. Callers gate on edit rights themselves.
+   */
+  const appendAtCenter = useCallback((kind: CreationObjectKind, data?: Partial<CreationNodeData>, size?: { width: number; height: number }) => {
+    return appendAt(kind, camera()?.centre() ?? { x: 500, y: 300 }, data, size);
+  }, [appendAt, camera]);
 
   /**
    * WHAT ENTER MEANS ON THE SCRATCHPAD — the `captureIdea` composer intent, wired to the
@@ -112,9 +118,19 @@ export function useCanvasObjectPlacement() {
     return { kind: choice as CreationObjectKind };
   }, [tStep]);
 
+  /** A palette choice put down at a point somebody gave: a drop, or the spot pressed on the World's ground. */
+  const placeChoiceAt = useCallback((choice: PaletteChoice, point: BoardPoint) => {
+    if (!canEdit) { setNotice(t('roleCannotEdit')); return; }
+    const { kind, seed, size } = choiceSeed(choice);
+    const node = appendAt(kind, point, seed, size);
+    setSelectedId(node.id); setSelectedIds([node.id]); openNodeInspector(node.id);
+  }, [appendAt, canEdit, choiceSeed, openNodeInspector, setNotice, setSelectedId, setSelectedIds, t]);
+
   const pickObject = useCallback((choice: PaletteChoice, fromNodeId?: string) => {
     setObjectPicker(null);
     const { kind, seed, size } = choiceSeed(choice);
+    // Over the World's ground a plain add waits for the spot to be pressed; on the flat board it goes to the middle.
+    if (!fromNodeId && canEdit && worldCameraRef?.current) { armPlacing({ choice, kind, size, ...(seed?.title && { title: seed.title }) }); return; }
     if (!fromNodeId) { addAtCenter(kind, seed, size); return; }
     if (!canEdit) { setNotice(t('roleCannotEdit')); return; }
     const source = nodes.find((node) => node.id === fromNodeId);
@@ -131,6 +147,6 @@ export function useCanvasObjectPlacement() {
     if (node.data.kind !== 'chat') openNodeInspector(node.id);
     setNotice(t('objectAdded', { title: node.data.title }));
     trackActivity('creation_object_added', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds: [kind] } });
-  }, [addAtCenter, canEdit, choiceSeed, connectionKind, camera, nodes, openNodeInspector, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setObjectPicker, setSelectedId, setSelectedIds, t]);
-  return { addAtCenter, choiceSeed, captureIdeaFromComposer, pickObject, appendAtCenter };
+  }, [addAtCenter, armPlacing, canEdit, choiceSeed, connectionKind, camera, nodes, openNodeInspector, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setObjectPicker, setSelectedId, setSelectedIds, t, worldCameraRef]);
+  return { addAtCenter, placeChoiceAt, placing, cancelPlacing, captureIdeaFromComposer, pickObject, appendAtCenter };
 }

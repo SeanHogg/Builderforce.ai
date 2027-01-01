@@ -20,7 +20,13 @@ import { useBoardCovered } from '@/lib/canvas/BoardOnScreenContext';
 import styles from './styles/surfaces.module.css';
 
 import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
+import { SessionAgentsTab } from './agents/SessionAgentsTab';
+import { useSessionAgentWorld } from './agents/useSessionAgentWorld';
+import { useCanvasBoardBridge } from './canvasBoardBridge';
 import { useWorldApprovalInbox } from './useWorldApprovalInbox';
+import { useWorldBindings } from './useWorldBindings';
+import { useWorldReplay } from './useWorldReplay';
+import { useWorldAreas } from './worldBoard/worldAreas';
 import { useWorldRun } from '@/lib/brain/useWorldRun';
 import { worldToolPlace, type WorldToolPlaces } from '@/lib/brain/worldToolPlace';
 import { useWorldWorkforce } from '../workforce/useWorldWorkforce';
@@ -52,6 +58,8 @@ export interface CanvasWorldSurfaceProps {
   selfId?: string | null;
   userSaid?: string;
   places?: AgentWorldSurfaceProps['places'];
+  /** The board's editing on the World's ground (`useWorldEditing`). Absent ⇒ the World shows its places and opens them. */
+  editing?: AgentWorldSurfaceProps['editing'];
   onPlace?: AgentWorldSurfaceProps['onPlace'];
   prompt?: ReactNode;
   /** The board's app kiosks and Terminal: where a build tool's call stands the agent. Absent ⇒ agents go by file only. */
@@ -61,7 +69,7 @@ export interface CanvasWorldSurfaceProps {
 const LIVE_REPLAY = { mode: 'live' } as const;
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt, toolPlaces }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, editing, onPlace, prompt, toolPlaces }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
@@ -79,10 +87,18 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   }, [workforce.world, occupants]);
   // A build tool's call stands the chat agent at its build's kiosk, a shell command at the Terminal (`worldToolPlace`).
   const placeOf = useMemo(() => toolPlaces && ((tool: string, args: unknown) => worldToolPlace(tool, args, toolPlaces)), [toolPlaces]);
-  const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, roster, workforce.onAnswer, placeOf);
+  const board = useCanvasBoardBridge();
+  // The session's assigned agents, each at the object its run is working on.
+  const assigned = useSessionAgentWorld(roster);
+  // Agents and people stand at what the active room design binds to them, now and in the past.
+  const { bindings, crew, people: present } = useWorldBindings(room?.design, assigned, people, sessionId);
+  const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, crew, workforce.onAnswer, placeOf);
   const activity = useWorldApprovalInbox(runs);
+  const replay = useWorldReplay({ projectId, log: runs.log, roster: crew, bindings });
   const copy = useAgentWorldCopy();
   const covered = useBoardCovered();
+  // The header's areas: the SAME ones the rail and the top bar read.
+  const areas = useWorldAreas();
   // With no project there is no stage: the World draws its empty lot, and its ONE site sign says what to do first.
   const t = useTranslations('creationCanvas.surface.knowledge');
   const noProject = projectId === null;
@@ -109,7 +125,10 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       siteName={siteName}
       replayHistory={replayWorldHistory}
       places={places}
-      people={people}
+      {...(editing && { editing })}
+      {...areas}
+      people={present}
+      {...replay}
       onPlace={onPlace}
       prompt={prompt}
       {...activity}
@@ -121,7 +140,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       header={header}
       {...(objectView && { objectView })}
       {...(room && { room })}
-      tabPanels={{ agents: workforce.controls }}
+      tabPanels={{ agents: board ? <SessionAgentsTab board={board} focus={roomRequest} canRun={canRun !== false} workforce={workforce.controls} /> : workforce.controls }}
       chats={focus.chats}
       agents={focus.agents}
       replay={focus.replay ?? LIVE_REPLAY}

@@ -5,6 +5,7 @@ import { CanvasWalkthrough } from '../CanvasWalkthrough';
 import { useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasRoom, useCanvasTourRuntime } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useGroundOnStage } from '../stage/useGroundOnStage';
 import { useCanvasSessionFacts } from './canvasSessionContext';
 
 /** What each of the six steps points at, in order. */
@@ -33,6 +34,7 @@ export function CanvasTours() {
   const { sessionId: boardId, persistence } = useCanvasSessionFacts();
   const { currentUserId } = useCanvasRoom();
   const { thinking: busy } = useCanvasTurnSlice();
+  const onGround = useGroundOnStage();
   /** Whose "already seen" history applies — the signed-in user, a guest, or nobody yet. */
   const audienceId = currentUserId || (persistence === 'local' ? 'guest' : null);
   const tourSteps = useMemo<SectionTourStep[]>(() => TOUR_TARGETS.map((target, index) => ({
@@ -47,6 +49,7 @@ export function CanvasTours() {
         audienceId={audienceId}
         stops={stops}
         busy={busy}
+        onGround={onGround}
         onReveal={onReveal}
         onEnd={endReveal}
       />

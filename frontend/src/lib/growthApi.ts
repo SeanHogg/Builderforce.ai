@@ -302,6 +302,8 @@ export const growthApi = {
 
   listCampaigns: (): Promise<{ campaigns: Campaign[] }> => apiRequest(`${GROWTH}/campaigns`),
 
+  getCampaign: (campaignId: number): Promise<{ campaign: Campaign }> => apiRequest(`${GROWTH}/campaigns/${campaignId}`),
+
   createCampaign: (body: {
     channel?: 'email' | 'sms'; fromNumber?: string | null; scheduledAt?: string | null; bodyText?: string;
     name: string; audienceId: number; subject?: string; bodyHtml?: string;

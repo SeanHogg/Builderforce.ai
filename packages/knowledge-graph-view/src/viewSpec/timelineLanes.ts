@@ -29,6 +29,8 @@ export interface TimelineModel {
     empty: boolean;
     /** The live session has something to play: a lane, a wait or a review. */
     session: boolean;
+    /** Before this moment only daily totals are left (a recorded time): that part of the strip is shaded. */
+    detailFrom?: number;
 }
 
 const NONE: readonly never[] = [];

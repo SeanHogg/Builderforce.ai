@@ -6,6 +6,8 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../../infrastructure/database/connection';
 import { marketingAudiences, marketingCampaigns } from '../../../infrastructure/database/schema';
+import { getOrSetCachedWhen, invalidateCached, type CacheEnv } from '../../../infrastructure/cache/readThroughCache';
+import { campaignCacheKey } from '../marketingCacheKeys';
 import {
   DEFAULT_TRANSPORT,
   isCampaignChannel,
@@ -87,6 +89,29 @@ export async function listCampaigns(db: Db, tenantId: number): Promise<CampaignV
     .where(eq(marketingCampaigns.tenantId, tenantId))
     .orderBy(sql`${marketingCampaigns.updatedAt} DESC`);
 }
+
+/**
+ * How long one campaign may be served without asking the database. A person's own edit and send drop the entry at once
+ * ({@link forgetCampaign}). A recipient's open or click does not: each one would be a cache write, so those two counters may
+ * be this far behind.
+ */
+const CAMPAIGN_TTL_SECONDS = 60;
+
+/** One campaign of this workspace, or null when the workspace has none with that id. An absent campaign is never remembered. */
+export async function getCampaign(env: CacheEnv, db: Db, tenantId: number, campaignId: number): Promise<CampaignView | null> {
+  return getOrSetCachedWhen(env, campaignCacheKey(tenantId, campaignId), async () => {
+    const [row] = await db
+      .select(CAMPAIGN_COLUMNS)
+      .from(marketingCampaigns)
+      .where(and(eq(marketingCampaigns.id, campaignId), eq(marketingCampaigns.tenantId, tenantId)))
+      .limit(1);
+    return row ?? null;
+  }, (campaign) => campaign !== null, { kvTtlSeconds: CAMPAIGN_TTL_SECONDS, l1TtlMs: CAMPAIGN_TTL_SECONDS * 1_000 });
+}
+
+/** Called after a write a person made, so their next read shows it. */
+export const forgetCampaign = (env: CacheEnv, tenantId: number, campaignId: number): Promise<void> =>
+  invalidateCached(env, campaignCacheKey(tenantId, campaignId));
 
 export type CampaignResult =
   | { ok: true; campaign: CampaignView }

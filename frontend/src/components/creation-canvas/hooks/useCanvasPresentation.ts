@@ -6,14 +6,15 @@ import { isTypingTarget } from '@/lib/keyboardTarget';
 import type { Canvas3DControls } from '@/components/canvas/canvas3dControls';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasLiveSlice, useCanvasSelection } from '../canvasBoardSlices';
 import { useBoardCamera } from '../boardCamera';
+import { useSelectionInReach } from './useSelectionInReach';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 
 /** The board, the session and the presentation state are read from context; what is carried is the editing commands the keys drive and the 3D controls. */
-export function useCanvasPresentation({ copySelection, deleteObjects, duplicateSelection, pasteSelection, redo, selectionIds, threeDControls, undo }: {
-  copySelection: () => void;
+export function useCanvasPresentation({ copyObjects, deleteObjects, duplicateObjects, pasteSelection, redo, selectionIds, threeDControls, undo }: {
+  copyObjects: (ids: readonly string[]) => void;
   deleteObjects: (ids: readonly string[]) => void;
-  duplicateSelection: () => void;
+  duplicateObjects: (ids: readonly string[]) => void;
   pasteSelection: () => void;
   redo: () => void;
   selectionIds: () => string[];
@@ -99,18 +100,25 @@ export function useCanvasPresentation({ copySelection, deleteObjects, duplicateS
     camera()?.focusObjects(ids, { padding: 0.28, duration: 350 });
   }, [camera, selectionIds, threeDControls]);
 
+  const reach = useSelectionInReach(selectionIds, threeDControls !== null);
+
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? redo() : undo(); return; }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); return; }
-      const ids = new Set(selectionIds());
+      // The keys below act on objects: only on a selection that is on show, and only when the key was pressed there.
+      const reached = reach(event);
+      const ids = new Set(reached);
       if ((event.key === 'Delete' || event.key === 'Backspace') && ids.size && canEdit) {
         event.preventDefault(); deleteObjects([...ids]);
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') { event.preventDefault(); duplicateSelection(); return; }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') { event.preventDefault(); copySelection(); return; }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') { event.preventDefault(); pasteSelection(); return; }
+      if (reached && (event.ctrlKey || event.metaKey)) {
+        const key = event.key.toLowerCase();
+        if (key === 'd') { event.preventDefault(); duplicateObjects(reached); return; }
+        if (key === 'c') { event.preventDefault(); copyObjects(reached); return; }
+        if (key === 'v') { event.preventDefault(); pasteSelection(); return; }
+      }
       // PRESENTING TAKES THE ARROW KEYS. Nudging a selected object one pixel is the
       // right binding on a board being edited and the wrong one in front of a room,
       // where → means "next". Escape leaves the mode rather than clearing a selection,
@@ -129,6 +137,6 @@ export function useCanvasPresentation({ copySelection, deleteObjects, duplicateS
       }
     };
     window.addEventListener('keydown', keyboard); return () => window.removeEventListener('keydown', keyboard);
-  }, [canEdit, copySelection, deleteObjects, duplicateSelection, goToPresentationStep, movePresentation, pasteSelection, presentModeRef, presentationSteps.length, redo, selectionIds, setNodes, setPresentMode, setSelectedId, setSelectedIds, undo]);
+  }, [canEdit, copyObjects, deleteObjects, duplicateObjects, goToPresentationStep, movePresentation, pasteSelection, presentModeRef, presentationSteps.length, reach, redo, setNodes, setPresentMode, setSelectedId, setSelectedIds, undo]);
   return { presentationSteps, movePresentation, focusSelection };
 }

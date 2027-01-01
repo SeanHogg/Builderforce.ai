@@ -12,6 +12,7 @@
  */
 import { z } from 'zod';
 import { CANVAS_AGENT_TOOLS, type CanvasAgentToolKey } from '@builderforce/creation-canvas-contract';
+import { isUuid } from '../../../domain/shared/uuid';
 
 /** What an agent may do with one object. `ask`: it reads freely, and every edit waits for a person. */
 export const OBJECT_ACCESS_LEVELS = ['read', 'edit', 'ask'] as const;
@@ -29,7 +30,7 @@ export const ACCEPTANCE_MAX = 30;
 export const ACCEPTANCE_TEXT_MAX = 500;
 
 /** A stored object id exactly as Postgres returns it: a mixed-case key would name no object and read as a grant that is not there. */
-const OBJECT_ID = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, 'object ids are lowercase uuids');
+const OBJECT_ID = z.string().refine((id) => isUuid(id) && id === id.toLowerCase(), 'object ids are lowercase uuids');
 
 const AcceptanceCriterionSchema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'a criterion id is 1-64 letters, digits, _ or -'),

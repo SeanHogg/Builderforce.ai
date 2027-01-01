@@ -43,6 +43,7 @@ export { planViewSpec, type ViewSpecContext, type ViewSpecPlan, type ViewSpecRep
 export { AgentWorldSurface, focusFromViewSpec, StageVeil } from './viewSpec/AgentWorldSurface';
 export { AGENT_WORLD_COPY_EN } from './viewSpec/agentWorldCopy';
 export type { AgentWorldRow, ObjectReadings, WorldRoom } from './viewSpec/agentWorldTypes';
+export type { RecordedMoment, RecordedRange, RecordedReplay, RecordedTotal, ReplayRange } from './viewSpec/recordedReplay';
 export type { GroundRect, GroundStroke, ObjectAction, WorldCamera, WorldEditing, WorldObjectEdge, WorldObjectPlacement, WorldPen, WorldPlacing } from './viewSpec/worldEditing';
 export { FIELD_ORIGIN, FIELD_WEST, GROUND_PER_PX, boardRectToGround, boardToGround, groundCentreToBoard, groundToBoard, groundToBoardLength, type BoardPoint, type BoardRect } from './stage/world/field/boardGround';
 export { boundsOf } from './stage/world/field/placedSlots';

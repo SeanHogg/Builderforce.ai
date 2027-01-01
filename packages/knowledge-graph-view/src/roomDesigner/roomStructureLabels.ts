@@ -1,0 +1,148 @@
+/**
+ * The Room designer's English words for 3D models and the building's structure: importing and exporting files, levels, layers,
+ * nesting and who a piece belongs to. Part of `ROOM_DESIGNER_LABELS_EN`, in a file of their own. `{name}` marks a value filled in by
+ * the designer (`fillTemplate`), in every language. The groups are keyed by the codes the engine and the contract answer with, so a
+ * new code without a sentence does not compile.
+ */
+
+import type { RoomBindingKind, RoomNestingProblem } from '@builderforce/creation-canvas-contract';
+import type { ModelRefusal, ModelWarning, TwinPiecePrivate } from '@builderforce/stage3d/models';
+
+const REFUSAL = {
+    'too-large': 'This file is {actual} MB. A model may be at most {limit} MB.',
+    'too-many-triangles': 'This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.',
+    'too-many-nodes': 'This model has {actual} parts. A model may have at most {limit}. Join some of them in your 3D tool and export it again.',
+    'texture-too-large': 'A picture in this model is {actual} pixels wide or high. The most is {limit}.',
+    'external-reference': 'This file points to other files. Export it as one file (GLB) and try again.',
+    'unsupported-extension': 'This file uses {subject}, which cannot be read here. Export it without compression and try again.',
+    'unsupported-format': 'That file is not a 3D model the room can show. Use STL, OBJ, glTF, GLB or STEP.',
+    'unreadable-texture': 'A picture in this model cannot be read. Save it as PNG or JPEG in your 3D tool and export it again.',
+    malformed: 'This file is damaged or is not what its name says.',
+    'no-geometry': 'There is no shape in this file to show.',
+} as const satisfies Record<ModelRefusal, string>;
+
+const WARNING = {
+    'axis-assumed': 'The file does not say which way is up, so the usual way for its format was taken.',
+    'no-units': 'The file does not say how big it is, so it is drawn 1 m along its longest side. Set its size after you place it.',
+    'animation-ignored': 'Its animation does not play.',
+    'skin-ignored': 'Its moving figure stands still.',
+    'lights-ignored': 'Its lights are left out.',
+    'primitive-skipped': 'Loose points and lines are not drawn.',
+    'material-simplified': 'Some surfaces look simpler than in the tool that made them.',
+    'newer-twin': 'A newer version exported this file, so its levels and pieces cannot be read. It can be placed as one piece.',
+} as const satisfies Record<ModelWarning, string>;
+
+const NESTING = {
+    'unknown-parent': 'The piece to put it inside is gone.',
+    cycle: 'A piece cannot go inside itself, or inside something that is already in it.',
+    'too-deep': 'That would be too many pieces inside one another.',
+} as const satisfies Record<RoomNestingProblem, string>;
+
+const BINDING_KIND = { person: 'People', agent: 'Agents', meeting: 'Meetings', session: 'Sessions' } as const satisfies Record<RoomBindingKind, string>;
+
+const TWIN_FIELD = {
+    name: 'name', imageUrl: 'picture', modelId: 'what it opens', binding: 'who it belongs to', mesh: '3D model',
+} as const satisfies Record<TwinPiecePrivate, string>;
+
+export const ROOM_STRUCTURE_LABELS_EN = {
+    cancel: 'Cancel',
+    back: 'Back',
+    undo: 'Undo',
+    models: '3D models',
+    metres: '{name} (m)',
+    pieceName: '{kind} {n}',
+
+    importDrop: 'Choose a file, or drop one here',
+    importAnother: 'Choose another file',
+    importReading: 'Reading the file…',
+    importPreview: 'Preview of {name}',
+    importSize: 'Real size',
+    importSizeValue: '{width} × {height} × {depth} m',
+    importTriangles: 'Triangles',
+    importNotes: 'Good to know',
+    importPlace: 'Place as a piece',
+    importOffice: 'Open as the office',
+    importOfficeHolds: 'This file holds an office. Levels: {levels}. Layers: {layers}. Pieces: {pieces}.',
+    importReplace: 'This replaces the furniture, levels and layers of this room. You can undo it.',
+    importReplaceConfirm: 'Replace this room',
+    importOpened: 'The office from the file is open.',
+    importDropped: 'Left out, because their models could not be stored: {n}.',
+    refusal: REFUSAL,
+    warning: WARNING,
+
+    exportModel: 'Export a 3D model',
+    exportHint: 'You get a GLB file. Other 3D tools can show it, and it opens here again as it is now.',
+    exportWhat: 'What to export',
+    exportOffice: 'The whole office',
+    exportWorld: 'The whole World',
+    exportWorldHint: 'The office, and the objects and buildings around it as simple boxes with their names.',
+    exportLevel: 'One level',
+    exportPiece: 'One piece',
+    exportWhich: 'Which one',
+    exportPrepare: 'Prepare the file',
+    exportReading: 'Reading models: {n} of {total}',
+    exportWriting: 'Writing the file…',
+    exportReady: 'Ready. Size: {size} MB. Triangles: {triangles}.',
+    exportSave: 'Save the file',
+    exportStop: 'Stop',
+    exportFailed: 'The file could not be written. Try again.',
+    exportOmitted: 'Left out of the file',
+    exportNothingOmitted: 'Nothing is left out.',
+    exportOmittedField: '{name}: {field}, because it is private',
+    exportOmittedModel: '{name}: its 3D model could not be read, so it is a plain box',
+    exportOmittedNames: 'Names of private objects around the office: {n}',
+    twinField: TWIN_FIELD,
+
+    levels: 'Levels',
+    wholeBuilding: 'Whole building',
+    ground: 'Ground floor',
+    addLevel: 'Add a level on top',
+    addBasement: 'Add a level below',
+    levelName: 'Level {n}',
+    basementName: 'Basement {n}',
+    levelHeight: 'Height (m)',
+    showLevel: 'Show {name}',
+    moveUp: 'Move {name} up',
+    moveDown: 'Move {name} down',
+    levelNotEmpty: 'Pieces still on this level: {n}. Move them to another level first.',
+    noMore: 'There is no room for more.',
+
+    layers: 'Layers',
+    layersHint: 'Put pieces on a layer to hide or lock them together.',
+    addLayer: 'Add a layer',
+    layerName: 'Layer {n}',
+    nameOf: 'Name of {name}',
+    layerVisible: 'Show {name}',
+    layerLocked: 'Lock {name}',
+    layerIsLocked: 'Unlock this layer to delete it.',
+    deleteThis: 'Delete {name}',
+    danger: 'Danger zone',
+    presetsLocked: 'Some pieces are on a locked layer. Unlock it to start from a layout.',
+
+    pieceActions: 'What to do with this piece',
+    elevation: 'Height above its floor (m)',
+    rotation: 'Turn (°)',
+    scale: 'Scale (%)',
+    level: 'Level',
+    levelOfParent: 'It is on the level of the piece it is inside.',
+    layer: 'Layer',
+    noLayer: 'No layer',
+    inside: 'Inside',
+    notInside: 'Nothing',
+    belongsTo: 'Belongs to',
+    belongsToNobody: 'Nobody',
+    belongsToUnknown: 'Somebody who is not in your lists',
+    bindingsLoading: 'Loading your lists…',
+    bindingsFailed: 'Some of your lists could not be loaded.',
+    bindingKind: BINDING_KIND,
+    enter: 'Enter',
+    putInside: 'Put inside',
+    takeOut: 'Take out',
+    nesting: NESTING,
+    pieceLocked: 'This piece, or one it is joined to, is on a locked layer. Unlock the layer to change it.',
+} as const;
+
+type Words<T> = { -readonly [Key in keyof T]: T[Key] extends string ? string : { [Code in keyof T[Key]]: string } };
+
+/** Every word of {@link ROOM_STRUCTURE_LABELS_EN}, in the host's language. */
+export type RoomStructureLabels = Words<typeof ROOM_STRUCTURE_LABELS_EN>;

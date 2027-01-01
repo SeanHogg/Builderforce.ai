@@ -18,6 +18,12 @@ describe("Skills page (the one bundled webview)", () => {
   it("regression: the page is part of the World's bundle, with no shell or stylesheet of its own", () => {
     const provider = read("src", "experience", "skillsPlace.ts");
     expect(provider).not.toMatch(/<!DOCTYPE|<style|<script|SKILLS_CSS/i);
+    // The World draws the page, and the World's document is the one shared shell.
+    expect(read("webview", "src", "visualization", "KnowledgePlace.tsx")).toContain("<SkillsScreen />");
+    const world = read("src", "panels", "visualizationPanel.ts");
+    expect(world).toContain("extends WebviewPanelBase<");
+    expect(world).not.toMatch(/renderHtml\(|<!DOCTYPE/i);
+    expect(read("src", "panels", "webviewShared.ts")).toContain("return renderWebviewHtml(webview, this.ctx");
     expect(readdirSync(path.join(root, "src", "experience")).filter((f) => /^skills(Client|ViewHtml|ViewStyles)/.test(f))).toEqual([]);
   });
 

@@ -12,7 +12,8 @@ import { markdownHtmlDocument, printCanvasObject } from '@/lib/printDocument';
 import { exportCsv, exportDocx, exportPdf, exportPptx, exportXlsx, OfficeExportUnavailableError } from '@/lib/exportApi';
 import { diagramNotation } from '@/lib/diagramNotations';
 import { canvasObjectSvg } from '@/lib/renderedSvg';
-import { canvasSpecSource, releaseGateEvidence } from '../canvasReleaseEvidence';
+import { canvasSpecSource } from '../canvasReleaseEvidence';
+import { releaseGateEvidence } from '@/lib/releaseGateEvidence';
 import { normalizeExitCriteria, releaseEvidence } from '@/lib/canvasQa';
 import { buildScormPackage, courseFromNode } from '@/lib/courseLms';
 import { type CreationDeliverable, withCreationDeliverable } from '@/lib/creationDeliverables';
@@ -86,8 +87,8 @@ export function useCanvasArtifactExport() {
         downloadText(diagram.source, fileName, notation.mimeType);
       }
       if (action === 'svg') {
-        // The drawing that is ON the board, not a second rendering of its source.
-        const svg = canvasObjectSvg(target.data, nodeId);
+        // The drawing its card shows, drawn by the same body; the card need not be on screen.
+        const svg = await canvasObjectSvg(target.data);
         if (!svg) throw new Error(t('noRenderedDrawing'));
         downloadText(svg, fileName, 'image/svg+xml');
       }
@@ -129,7 +130,7 @@ export function useCanvasArtifactExport() {
         // the bytes: a print dialog is not an export, because it needs a human at
         // a keyboard and gives each browser a different file.
         if (pdfExportStrategy(target.data.kind) === 'print') {
-          if (!printCanvasObject(target.data, canvasObjectSvg(target.data, nodeId))) throw new Error(t('printUnavailable'));
+          if (!printCanvasObject(target.data, await canvasObjectSvg(target.data))) throw new Error(t('printUnavailable'));
           printed = true;
         } else {
           try {
@@ -139,7 +140,7 @@ export function useCanvasArtifactExport() {
             // refusal degrades — and here the degrade is the print pipeline,
             // which still puts a PDF in the visitor's hands.
             if (!(error instanceof OfficeExportUnavailableError)) throw error;
-            if (!printCanvasObject(target.data, canvasObjectSvg(target.data, nodeId))) throw new Error(t('printUnavailable'));
+            if (!printCanvasObject(target.data, await canvasObjectSvg(target.data))) throw new Error(t('printUnavailable'));
             printed = true;
           }
         }

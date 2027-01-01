@@ -8,6 +8,7 @@ import { CanvasVisitorsSurface } from '../CanvasVisitorsSurface';
 import { CanvasOperateSurface } from '../CanvasOperateSurface';
 import { CanvasLaunchSurface, type CanvasPlaceDoors } from '../CanvasLaunchSurface';
 import { BoardAgentWorld } from './BoardAgentWorld';
+import { WorldObjectBar } from '../worldBoard/WorldObjectBar';
 import { CanvasIdeasSurface } from '../CanvasIdeasSurface';
 import { CanvasPageSurface } from '../CanvasPageSurface';
 import { CanvasPlaySurface } from '../CanvasPlaySurface';
@@ -225,7 +226,7 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const panelView = useSurfacePanelView({ surface, body: panelBody, bodySlot: boardFrame, object: surfaceNode?.data, onRename: renameSurfaceObject, onClose: exitToBoard });
   // `!worldReading` only narrows the `reading` prop: `worldOnStage` already implies a reading.
   if (!onScreen || !worldOnStage || !worldReading) return routed;
-  return <BoardAgentWorld
+  return <><BoardAgentWorld
       reading={worldReading}
       objectView={objectView ?? panelView}
       roomDesigner={<WorldRoomDesignTab />}
@@ -239,5 +240,5 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
       userSaid={userSaid}
       onExit={exitToBoard}
       composeDraft={composeDraft}
-    />;
+    /><WorldObjectBar /></>;
 }

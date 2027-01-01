@@ -7,7 +7,7 @@ const bridge = vi.hoisted(() => ({ request: vi.fn(), refresh: () => {} }));
 vi.mock('../bridge/bridgeTransport', () => ({ request: bridge.request }));
 vi.mock('../bridge/bridgeState', () => ({ onRefresh: (run: () => void) => { bridge.refresh = run; return () => {}; } }));
 
-const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 const agents = [{ id: 'chat:7' }, { id: 'chat:8', name: 'Claude Code' }, { id: 'child:-2', name: 'Reviewer' }, { id: 'agent:native' }];
 
 describe('the chats the World lists', () => {

@@ -11,7 +11,7 @@
  */
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
-import { meetings, meetingAttendees } from '../../infrastructure/database/schema';
+import { meetings, meetingAttendees, teamMembers, teamProjects, teams } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { TenantRole, hasMinRole } from '../../domain/shared/types';
 import { loadProjectTeamMembers } from '../metrics/assigneeRecommender';
@@ -50,6 +50,22 @@ export function ownMeetingSql(caller: Pick<MeetingCaller, 'tenantId' | 'userId'>
   return sql`(${meetings.createdBy} = ${caller.userId} OR EXISTS (
     SELECT 1 FROM ${meetingAttendees} listed
     WHERE listed.meeting_id = ${meetings.id} AND listed.tenant_id = ${caller.tenantId} AND listed.member_ref = ${caller.userId}))`;
+}
+
+/**
+ * {@link canAccessMeeting} for a read that LISTS or counts meetings, as one predicate inside the query, so a limit, a page
+ * and a count are of the rows the caller gets. Undefined means every row (a manager).
+ *
+ * A meeting with no project opens to a member who holds its link. A list is what hands out links, so there it shows only to
+ * the people it names (and to managers).
+ */
+export function listableMeetingSql(caller: MeetingCaller): SQL | undefined {
+  if (hasMinRole(caller.role as TenantRole, TenantRole.MANAGER)) return undefined;
+  return sql`(${ownMeetingSql(caller)} OR EXISTS (
+    SELECT 1 FROM ${teamProjects} project_team
+    JOIN ${teams} team ON team.id = project_team.team_id AND team.tenant_id = ${caller.tenantId}
+    JOIN ${teamMembers} teammate ON teammate.team_id = project_team.team_id AND teammate.member_ref = ${caller.userId}
+    WHERE project_team.project_id = ${meetings.projectId}))`;
 }
 
 /** The meeting whose media room key this is, in the caller's tenant, or null. */

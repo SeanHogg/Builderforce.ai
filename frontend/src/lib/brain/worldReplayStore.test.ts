@@ -84,6 +84,32 @@ describe('the recorded days', () => {
     expect(store.day(MORNING).events).toHaveLength(1);
   });
 
+  it('reads a range a day at a time, says it is loading until all of it is there, and keeps all of it', async () => {
+    const read = vi.fn(async ({ from, to }: WorldReplayQuery) => ({ ...page(to, false), from, to }));
+    const store = createWorldReplayStore(read, () => MORNING + 50 * DAY);
+    const range = () => store.range(MORNING + DAY / 2, MORNING + 7.5 * DAY);
+    expect(range().map(({ from, loading }) => [from, loading])).toEqual(Array.from({ length: 8 }, (_, i) => [MORNING + i * DAY, true]));
+    expect(range()).toHaveLength(8);
+    await settle();
+    expect(read).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 8; i++) { range(); await settle(); }
+    expect(range().every(({ loading }) => !loading)).toBe(true);
+    expect(read).toHaveBeenCalledTimes(8);
+  });
+
+  it('a day of a range that failed does not stop the others, and is read again when asked', async () => {
+    const read = vi.fn<(query: WorldReplayQuery) => Promise<WorldReplayPage>>(async ({ to }) => page(to, false)).mockRejectedValueOnce(new Error('down'));
+    const store = createWorldReplayStore(read, () => MORNING + 50 * DAY);
+    const range = () => store.range(MORNING, MORNING + 2 * DAY);
+    for (let i = 0; i < 3; i++) { range(); await settle(); }
+    expect(range().map(({ error, loading }) => [!!error, loading])).toEqual([[true, false], [false, false]]);
+    store.retry();
+    range();
+    await settle();
+    expect(range().some(({ error }) => error)).toBe(false);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
   it('keeps the days looked at last', async () => {
     const read = vi.fn(async ({ from, to }: WorldReplayQuery) => ({ ...page(to, false), from, to }));
     const store = createWorldReplayStore(read, () => MORNING + 50 * DAY);

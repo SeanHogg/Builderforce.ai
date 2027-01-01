@@ -56,7 +56,8 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
   }, [workforce, facts, pauses]);
   // The run's log, for scrubbing back (`useWorldRewind`): recorded after commit, so a render that was thrown away leaves no event.
   const log = useMemo(() => createWorldRunLog(`run:${runKey}`), [runKey]);
-  useLayoutEffect(() => { log.observe(facts); }, [log, facts]);
+  const runId = snapshot.turn ? String(snapshot.turn.startedAt) : undefined;
+  useLayoutEffect(() => { log.observe(facts, undefined, inRun ? { agentId, ...(runId ? { id: runId } : {}) } : undefined); }, [log, facts, inRun, agentId, runId]);
   const context = { worldState, runKey, askId, pending, workforce, onWorkforceAnswer };
   const live = useRef(context);
   useLayoutEffect(() => { live.current = context; });

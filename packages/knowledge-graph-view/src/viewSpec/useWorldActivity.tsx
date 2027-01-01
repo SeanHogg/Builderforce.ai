@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { askCards, chatEyes, setChatVisible, type AskDecision, type WorldActivityState } from '@builderforce/agent-world/stage';
+import { askCards, chatEyes, focusText, setChatVisible, type AskDecision, type WorldActivityState } from '@builderforce/agent-world/stage';
 import { activityAgents, agentPausePort, type WorldActivity } from './worldActivity';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab } from './agentWorldTypes';
 import { WorldAskCard } from './WorldAskCard';
@@ -96,7 +96,7 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
         })}{focus && <button type="button" className="aw-btn" onClick={() => setFocus(undefined)}>{copy.backToAllChats}</button>}</div> } : {}),
         ...(roster.length ? { agents: <ul className="aw-rows">{roster.map(agent => <li key={agent.id}>
             <button type="button" className="aw-btn" aria-pressed={selected === agent.id} onClick={() => setSelected(agent.id)}>{agent.name ?? agent.role}</button>
-            {selected === agent.id && <small>{[agent.task, agent.tool, agent.focus].filter(Boolean).join(' · ')}</small>}
+            {selected === agent.id && <small>{[agent.task, agent.tool, focusText(agent.focus)].filter(Boolean).join(' · ')}</small>}
         </li>)}</ul> } : {}),
     } : {};
     const overlay = cards.find(card => card.presentation === 'overlay');

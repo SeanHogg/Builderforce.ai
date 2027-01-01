@@ -4,6 +4,7 @@ import type { CanvasRoomDesign, RoomFurniture } from '@builderforce/creation-can
 import type { ReadModelFile } from '@builderforce/stage3d';
 import type { ObjectViewModel } from './objectViewModel';
 import type { AgentWorldCopy } from './agentWorldCopyTypes';
+import type { RecordedReplay } from './recordedReplay';
 import type { WorldEditing, WorldObjectPlacement } from './worldEditing';
 
 export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
@@ -88,6 +89,8 @@ export interface AgentWorldRow {
     you?: boolean;
     /** What this person last sent: a new line shows as a brief bubble over them. */
     said?: string;
+    /** The place or piece this person stands at (an agent's `focus`). Absent ⇒ a seat, or the crowd. */
+    at?: string;
 }
 
 /** Structural ViewSpec focus. Hosts pass the agent-tools spec; this package does not import it. */
@@ -137,6 +140,8 @@ export interface AgentWorldSurfaceProps {
     replayHistory?: (commits: readonly import('../sourceTypes').Commit[]) => import('@builderforce/agent-world/stage').WorldActivityState;
     /** The live world as it was at `at` (ms): scrubbing the timeline rebuilds it. Absent ⇒ a scrub only moves the cursor. */
     rewind?: (at: number) => import('@builderforce/agent-world/stage').WorldActivityState & { files?: readonly { ts: number; seq: number; agentId: string; path: string }[] };
+    /** What was recorded, replayed by date beside Live and the commits (needs `rewind`). Absent ⇒ the timeline offers no dates. */
+    recorded?: RecordedReplay;
     onAnswer?: (decision: import('@builderforce/agent-world/stage').AskDecision) => Promise<void>;
     /**
      * Pause (`paused: true`) or resume an agent's run at its next step boundary: the host maps the agent to its run key and calls the
@@ -263,6 +268,8 @@ export interface WorldRoom {
     onPick?: (id: string | null) => void;
     /** Reads an uploaded model's file with the host's credentials. Keep it between renders. Absent ⇒ a model is its box. */
     readModel?: ReadModelFile;
+    /** The level on show and the piece a person is inside of (`useRoomView`), shared with the Room design tab. Absent ⇒ the whole building. */
+    view?: RoomView;
 }
 
 export interface WorldStage {

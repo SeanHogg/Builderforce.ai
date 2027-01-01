@@ -16,8 +16,6 @@
  * replaces `data` only when the object changes, so dragging, selecting or editing a
  * neighbour no longer re-renders the inside of every card.
  */
-import dynamic from 'next/dynamic';
-import { requiredSurface } from '@/components/recoverableSurface';
 import { memo, type ComponentType } from 'react';
 import { WEB_PAGE_KINDS } from '@/lib/canvasWebPage';
 import type { CreationObjectKind } from '../types';
@@ -63,6 +61,7 @@ import { GameBody } from './GameBody';
 import { GuidedTourBody } from './GuidedTourBody';
 import { InboxBody } from './InboxBody';
 import { KpiBody } from './KpiBody';
+import { DiagramBody } from './LazyDiagramBody';
 import { MapBody } from './MapBody';
 import { MockupBody } from './MockupBody';
 import { FundingRoundBody, PipelineBoardBody } from './PipelineBoardBody';
@@ -85,15 +84,13 @@ import { WorkflowBody } from './WorkflowBody';
 
 type CreationBody = ComponentType<CreationBodyProps>;
 
-/**
- * Loaded on first draw rather than with the board: most boards never hold a diagram,
- * and its SVG renderer is code no other card needs. (The diagnostics tool runner is
- * deferred the same way, in `adapters.tsx`.) Bodies whose libraries `CreationCanvas`
+/*
+ * The diagram (`LazyDiagramBody`) and the diagnostics tool runner (`adapters.tsx`) load
+ * on first draw rather than with the board. Bodies whose libraries `CreationCanvas`
  * already imports for its own tools — the map, the sheet, the game, the drawing, the
  * dashboard, the document — would save almost nothing by being deferred and would pop
  * in a frame late, so they stay static.
  */
-const DiagramBody = requiredSurface(() => dynamic(() => import('./DiagramBody').then((module) => module.DiagramBody), { ssr: false }));
 
 /** Object kinds whose body IS a document. Registry kinds, so a new document-like
  * object is a one-line addition rather than three separate lists. */

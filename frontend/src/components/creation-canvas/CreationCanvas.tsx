@@ -34,6 +34,7 @@ import { CanvasStageRegion } from './regions/CanvasStageRegion';
 import { CanvasPanelsRegion } from './regions/CanvasPanelsRegion';
 import { CanvasBrainRegion } from './regions/CanvasBrainRegion';
 import { CanvasComposerRegion } from './regions/CanvasComposerRegion';
+import { WorldAreasProvider } from './worldBoard/worldAreas';
 export { CREATION_CANVAS_TOUR } from './canvasSeed';
 
 /**
@@ -42,7 +43,7 @@ export { CREATION_CANVAS_TOUR } from './canvasSeed';
  */
 function CanvasInner() {
   return (
-    <CanvasRuntimeProvider><CanvasActionsProvider><CanvasHandlersProvider><CanvasInspectorBoard><CanvasChatProvider>
+    <WorldAreasProvider><CanvasRuntimeProvider><CanvasActionsProvider><CanvasHandlersProvider><CanvasInspectorBoard><CanvasChatProvider>
       <CanvasShellRegion>
         <CanvasHeaderRegion />
         <CanvasInspectorRegion />
@@ -53,7 +54,7 @@ function CanvasInner() {
           <CanvasComposerRegion />
         </CanvasStageRegion>
       </CanvasShellRegion>
-    </CanvasChatProvider></CanvasInspectorBoard></CanvasHandlersProvider></CanvasActionsProvider></CanvasRuntimeProvider>
+    </CanvasChatProvider></CanvasInspectorBoard></CanvasHandlersProvider></CanvasActionsProvider></CanvasRuntimeProvider></WorldAreasProvider>
   );
 }
 

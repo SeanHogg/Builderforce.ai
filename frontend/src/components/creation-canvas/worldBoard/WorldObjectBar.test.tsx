@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
+  .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
+
+const { CanvasTestValues } = await import('../testing/CanvasTestValues');
+const { WorldObjectBar } = await import('./WorldObjectBar');
+
+const setObjectPicker = vi.fn();
+const setDrawing = vi.fn();
+const setCanvasGesture = vi.fn();
+const camera = { fit: vi.fn(), fromAbove: vi.fn() };
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+function bar({ surface = 'room', editable = true, drawing = null as object | null, phone = false, openCardId = null as string | null } = {}) {
+  render(<CanvasTestValues
+    board={{ worldCameraRef: { current: camera } } as never}
+    boardState={{ surface, surfaceOrigin: null, phoneViewport: phone, presentMode: false, objectPickerOpen: false, setObjectPicker, setNodePanel: vi.fn(), drawing, setDrawing, canvasGesture: 'pan', setCanvasGesture } as never}
+    sessionState={{ dockPanel: null, openCardId } as never}
+    runtime={{ cardsEditable: editable } as never}
+    host={{}}
+  ><WorldObjectBar /></CanvasTestValues>);
+}
+
+describe('the bar over the World\'s ground', () => {
+  it('adds, selects several, draws from above, and shows it all', () => {
+    bar();
+    fireEvent.click(screen.getByRole('button', { name: 'Add object' }));
+    expect(setObjectPicker).toHaveBeenCalledWith({ anchor: { x: expect.any(Number), y: expect.any(Number) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Select several' }));
+    expect(setCanvasGesture.mock.calls[0]![0]('pan')).toBe('select');
+    fireEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    expect(camera.fromAbove).toHaveBeenCalledTimes(1);
+    expect(setDrawing).toHaveBeenCalledWith(expect.objectContaining({ tool: expect.any(String) }));
+    fireEvent.click(screen.getByRole('button', { name: 'See everything' }));
+    expect(camera.fit).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Map from above' }));
+    expect(camera.fromAbove).toHaveBeenCalledTimes(2);
+    expect(camera.fit).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers a reader who cannot edit only looking and selecting', () => {
+    bar({ editable: false });
+    expect(screen.queryByRole('button', { name: 'Add object' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Draw' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Select several' })).toBeInTheDocument();
+  });
+
+  it.each<[string, Parameters<typeof bar>[0]]>([
+    ['the Board is open in the panel', { surface: 'graph' }],
+    ['the pen is in hand', { drawing: { tool: 'pen' } }],
+    ['a card covers the phone', { phone: true, openCardId: 'n1' }],
+  ])('steps aside while %s', (_when, state) => {
+    bar(state);
+    expect(screen.queryByTestId('world-object-bar')).toBeNull();
+  });
+});

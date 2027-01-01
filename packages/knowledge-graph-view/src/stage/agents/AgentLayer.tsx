@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ANCHOR_OFFSET, CROWD_COLUMNS, CROWD_SPACING, PLATE_LIMIT, agentLayerFrame, firstWord, packPlates, visibleAgents,
+import { ANCHOR_OFFSET, CROWD_COLUMNS, CROWD_SPACING, PLATE_LIMIT, agentLayerFrame, firstWord, focusText, packPlates, visibleAgents,
     type AskCard, type LayerAgent, type PackItem, type PackMemory, type ScreenBox, type SlotPosition, type WorldAgent } from '@builderforce/agent-world/stage';
 import type { WorldActivity } from '../../viewSpec/worldActivity';
 import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
@@ -59,6 +59,8 @@ export function agentLayout(activity: WorldActivity, keys: readonly string[], pl
     const ground = Math.max(0, placement.bounds.min[1]);
     // A focus no mark stands for may be a world place (a build's kiosk, the terminal): its agents stand at that place's door.
     if (worldLevel && places && focused.size) slots.push(...placeSlots(places.spots, focused, unit, ground));
+    // Or a piece of the HQ room bound to somebody: they stand at it.
+    if (worldLevel && focused.size) for (const stand of places?.pieces ?? []) if (focused.has(stand.id)) slots.push(stand);
     const slotIds = new Set(slots.map(slot => slot.id));
     const count = shown.filter(a => !a.focus || !slotIds.has(a.focus)).length;
     const crowd = { origin: { x: (worldLevel ? 0 : target[0]) - (Math.max(1, Math.min(CROWD_COLUMNS, count)) - 1) * unit * CROWD_SPACING / 2,
@@ -95,7 +97,7 @@ export function plateLines(agent: PlateAgent, copy: AgentWorldCopy, ask: AskCard
     // An agent whose ask is on show says nothing more on its plate: the question is not repeated.
     // Held by a Pause: the plate says so (a waiting ask still comes first: a person is needed before anything resumes).
     const paused = agent.paused === true && !agent.waiting;
-    const action = ask ? undefined : agent.waiting ? copy.tabNeedsYou : paused ? copy.platePaused : [agent.tool, agent.focus].filter(Boolean).join(' ') || undefined;
+    const action = ask ? undefined : agent.waiting ? copy.tabNeedsYou : paused ? copy.platePaused : [agent.tool, focusText(agent.focus)].filter(Boolean).join(' ') || undefined;
     return { name, chip, lead, action, state: agent.waiting ? 'waiting' : paused ? 'paused' : agent.state ?? 'idle' };
 }
 

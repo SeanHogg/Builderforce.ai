@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreationObjectKind } from '@builderforce/creation-canvas-contract';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
+import { ApiRequestError } from '@/lib/apiClient';
 import { hasLiveAnatomy, loadAnatomyLive, readCanvasAnatomy } from '.';
 
 const api = vi.hoisted(() => ({
-  listCampaigns: vi.fn(), listSenders: vi.fn(), listAudiences: vi.fn(), listConnections: vi.fn(),
+  getEmailCampaign: vi.fn(), listSenders: vi.fn(), listAudiences: vi.fn(), listConnections: vi.fn(),
   getCampaign: vi.fn(), getDefinition: vi.fn(), readPipeline: vi.fn(), fetchRuns: vi.fn(),
 }));
 
 vi.mock('@/lib/growthApi', async (original) => {
   const actual = await original<typeof import('@/lib/growthApi')>();
-  return { ...actual, growthApi: { ...actual.growthApi, listCampaigns: api.listCampaigns, listSenders: api.listSenders, listAudiences: api.listAudiences } };
+  return { ...actual, growthApi: { ...actual.growthApi, getCampaign: api.getEmailCampaign, listSenders: api.listSenders, listAudiences: api.listAudiences } };
 });
 vi.mock('@/lib/mailboxApi', async (original) => ({ ...await original<typeof import('@/lib/mailboxApi')>(), mailboxApi: { listConnections: api.listConnections } }));
 vi.mock('@/lib/socialApi', async (original) => ({ ...await original<typeof import('@/lib/socialApi')>(), socialApi: { getCampaign: api.getCampaign } }));
@@ -41,7 +42,7 @@ describe('loading the server half of an anatomy', () => {
     const campaign = {
       id: 4, subject: 'Hi', status: 'draft', transport: 'platform', senderIdentityId: 1, audienceId: 2, startedAt: null, sent: 0, failed: 0, opened: 0, clicked: 0,
     };
-    api.listCampaigns.mockResolvedValue({ campaigns: [campaign] });
+    api.getEmailCampaign.mockResolvedValue({ campaign });
     api.listSenders.mockResolvedValue({ senders: [] });
     api.listAudiences.mockResolvedValue({ audiences: [{ id: 2, memberCount: 9 }] });
     api.listConnections.mockResolvedValue({ connections: [] });
@@ -50,8 +51,11 @@ describe('loading the server half of an anatomy', () => {
     // Regression: the stored zeros of a draft never become a measured zero.
     const reading = readCanvasAnatomy({ nodes: [node('emailCampaign', { campaignId: '4' })], edges: [] }, 'it', live)!;
     expect(reading.flow.edges.every(({ measure }) => measure.state === 'not_measured')).toBe(true);
-    // A campaign that was deleted is a card bound to nothing.
+    expect(api.getEmailCampaign).toHaveBeenCalledWith(4);
+    // A campaign that was deleted is a card bound to nothing. Any other refusal is a failure.
+    api.getEmailCampaign.mockRejectedValueOnce(new ApiRequestError('gone', 404)).mockRejectedValueOnce(new ApiRequestError('down', 503));
     expect(await load(node('emailCampaign', { campaignId: 99 }))).toBeNull();
+    await expect(load(node('emailCampaign', { campaignId: 99 }))).rejects.toThrow('down');
   });
 
   it('reads each social post’s status', async () => {

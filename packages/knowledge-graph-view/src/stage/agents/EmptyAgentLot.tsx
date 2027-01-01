@@ -1,38 +1,22 @@
-import { useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { useContext, useMemo } from 'react';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS, type KnowledgeGraphLabels } from '../../labels';
-import { useContainerSize, prefersReducedMotion } from '../../environment';
-import { useThemeColors } from '../../scene/themeColors';
-import { WorldRigContext, type RigChrome } from '../../viewSpec/worldGraph';
-import { StageFactoryContext } from '../host/StageFactoryContext';
-import { createNoopStage } from '../renderer';
+import { WorldRigContext } from '../../viewSpec/worldGraph';
 import { Stage } from '../Stage';
-import { useStageRenderer } from '../stageHooks';
 import { emptyLotScene } from './emptyLotScene';
+import { useOwnStage } from './useOwnStage';
 
 /**
  * A host with no graph yet uses the same World placement, rig, and crowd as a reviewed repository. Its controls are the
  * shell's ONE rail: the lot publishes its rig (with its own Flat / 3D switch) through the shell's rig context, and draws no
- * nav column or Flat button of its own.
+ * nav column or Flat button of its own. `inert`: a person is inside an object, and the lot waits behind it.
  */
-export function EmptyAgentLot({ labels = DEFAULT_KNOWLEDGE_GRAPH_LABELS }: { labels?: KnowledgeGraphLabels | undefined }) {
-    const [flat, setFlat] = useState(false);
-    const factory = useContext(StageFactoryContext);
-    const shellPublish = useContext(WorldRigContext);
-    // The stage hosts' ONE renderer lifecycle: made in an effect and disposed by that effect's cleanup, so a remount
-    // (StrictMode, a re-shown lot) never draws with a renderer its own cleanup disposed. A host without WebGL gets the no-op stage.
-    const renderer = useStageRenderer(() => factory() ?? createNoopStage());
-    const box = useRef<HTMLDivElement>(null);
-    const [element, setElement] = useState<HTMLDivElement | null>(null);
-    const size = useContainerSize(box);
-    const colors = useThemeColors(element);
+export function EmptyAgentLot({ labels = DEFAULT_KNOWLEDGE_GRAPH_LABELS, inert = false }: { labels?: KnowledgeGraphLabels | undefined; inert?: boolean }) {
+    const { box, setThemed, renderer, publish, view } = useOwnStage(useContext(WorldRigContext));
     const scene = useMemo(() => emptyLotScene(), []);
-    // The lot's rig, with its Flat / 3D switch, goes to the shell's rail (the RigChrome's own flat / setFlat).
-    const noWebgl = !renderer || renderer.kind !== 'webgl';
-    const publish = useCallback((chrome: RigChrome | null) => shellPublish?.(chrome && { ...chrome, flat, setFlat, ...(noWebgl ? { noWebgl } : {}) }), [shellPublish, flat, noWebgl]);
-    return <div className="aw-empty-lot" ref={box}><div ref={setElement}>
-        {renderer ? <WorldRigContext.Provider value={shellPublish ? publish : null}>
-            <Stage emptyLot flat={flat} renderer={renderer} marks={scene.model.marks} placement={scene.placement} paint={null} colors={colors}
-                width={size.width} height={size.height} reducedMotion={prefersReducedMotion()} selected={null} onSelect={() => {}} description={labels.regionLabel} />
+    return <div className="aw-empty-lot" ref={box} inert={inert}><div ref={setThemed}>
+        {renderer ? <WorldRigContext.Provider value={publish}>
+            <Stage emptyLot {...view} renderer={renderer} marks={scene.model.marks} placement={scene.placement} paint={null}
+                selected={null} onSelect={() => {}} description={labels.regionLabel} />
         </WorldRigContext.Provider> : null}
     </div></div>;
 }

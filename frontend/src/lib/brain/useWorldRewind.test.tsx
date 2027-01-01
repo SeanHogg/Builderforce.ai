@@ -66,6 +66,15 @@ it('says where the detail of the day looked at begins', async () => {
   expect(mount({ target: null }).result.current.coverage(MORNING)).toBeNull();
 });
 
+it('tells the timeline what a range holds, as it is read', async () => {
+  read.mockResolvedValue(pageOf(event(1, 100, { type: 'agent.tool', agentId: 'agent-7', tool: 'write_file', phase: 'end', path: 'then.ts' })));
+  const { result } = mount({});
+  const range = { from: MORNING, to: MORNING + DAY };
+  expect(result.current.recorded?.read(range)).toMatchObject({ moments: [], loading: true, failed: false });
+  await waitFor(() => expect(result.current.recorded?.read(range)).toMatchObject({ moments: [{ agentId: 'agent-7', ts: MORNING + 100 }], loading: false }));
+  expect(mount({ target: null }).result.current.recorded).toBeUndefined();
+});
+
 it('regression: scrubbing the live run back rebuilds the World as it was, and the live view stays as it is', () => {
   const step = (ms: number, path: string) => ({ category: 'tool' as const, label: 'write_file', ts: new Date(MORNING + ms).toISOString(), args: { path } });
   applyRemoteRun(key, { ...idle, running: true, trace: [step(1000, 'a.ts'), step(2000, 'b.ts')], activity: { phase: 'thinking', step: 3, startedAt: MORNING + 2100 } });

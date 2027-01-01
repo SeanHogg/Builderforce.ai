@@ -20,7 +20,11 @@ export interface DiagramNode {
     /** Optional enclosing pool, trust boundary, context or layer. */
     group?: string;
 }
-export interface DiagramEdge { from: string; to: string; kind: string; label?: string; count?: number; time?: number }
+export interface DiagramEdge {
+    from: string; to: string; kind: string; label?: string; count?: number; time?: number;
+    /** False when nobody counts this step: it is drawn dashed. Absent ⇒ the diagram does not count its edges. */
+    measured?: boolean;
+}
 export interface Diagram { nodes: DiagramNode[]; edges: DiagramEdge[] }
 export const EMPTY_DIAGRAM: Diagram = { nodes: [], edges: [] };
 const MAX_NODES = 100;

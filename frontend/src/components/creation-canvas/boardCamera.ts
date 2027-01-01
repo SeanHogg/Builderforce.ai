@@ -26,6 +26,8 @@ export interface BoardCamera {
   zoomLevel(): number | undefined;
   viewport(): BoardViewport | undefined;
   show(viewport: BoardViewport, options?: { duration: number }): void;
+  /** Looks straight down. Absent ⇒ it always does (the flat board). */
+  fromAbove?(): void;
 }
 
 /** What the port asks of a React Flow instance: each only when it is called, so a partial one answers what it can. */

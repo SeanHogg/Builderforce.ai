@@ -2,6 +2,7 @@ import { CanvasFilesPanel } from '../CanvasFilesPanel';
 import { CanvasMiroPanel } from '../CanvasMiroPanel';
 import { CanvasSocialPanel } from '../CanvasSocialPanel';
 import { CanvasAdsPanel } from '../CanvasAdsPanel';
+import { CanvasOutlineActions } from '../CanvasOutlineActions';
 import { CanvasOutlinePanel } from '../CanvasOutlinePanel';
 import { EnvironmentsPanel } from '../canvasLazyPanels';
 import { useCanvasGraph, useCanvasPanelsSlice } from '../canvasBoardSlices';
@@ -12,13 +13,15 @@ import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 
 /** The same six board tools mount in the World drawer or beside the flat board. */
 export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
-  const { boardPath } = useCanvasSessionFacts();
+  const { boardPath, canEdit } = useCanvasSessionFacts();
   const { connectedAccountGate } = useCanvasSessionControls();
   const { nodes, edges } = useCanvasGraph();
-  const { openNodePanel } = useCanvasPanelsSlice();
+  const { openNodePanel, openObjectPicker } = useCanvasPanelsSlice();
   const { dockPanel, closeDockPanel, setOutlineHighlightIds } = useSessionDockSlice();
   const files = useCanvasActionGroup('files');
   const intake = useCanvasActionGroup('intake');
+  const editing = useCanvasActionGroup('editing');
+  const interaction = useCanvasActionGroup('interaction');
   const phase = useCanvasPhase();
   return <>
         {dockPanel === 'files' && <CanvasFilesPanel
@@ -56,6 +59,15 @@ export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
           onFocus={(nodeId, rect) => { files.revealObject(nodeId); if (!files.worldOnStage) openNodePanel(nodeId, 'config', rect); }}
           onClose={closeDockPanel}
           onVisibleChange={setOutlineHighlightIds}
+          // The picker, and the spot on the ground it then asks for, would be under this panel.
+          {...(canEdit && { onAdd: () => { closeDockPanel(); openObjectPicker(); }, renderActions: (node) => <CanvasOutlineActions
+            node={node}
+            nodes={nodes}
+            onConnect={(source, target, sourceHandle) => interaction.onConnect({ source, target, sourceHandle, targetHandle: null })}
+            onMoveIntoFrame={(id, frameId) => editing.moveIntoFrame([id], frameId)}
+            onDuplicate={(id) => editing.duplicateObjects([id])}
+            onDelete={(id) => editing.deleteObjects([id])}
+          /> })}
         />}
   </>;
 }

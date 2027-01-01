@@ -8,6 +8,7 @@ export * from './roomDesignRead.js';
 export * from './roomWorldPlacement.js';
 export * from './roomStructureRead.js';
 export * from './roomStructureEdit.js';
+export * from './roomLevelEdit.js';
 export * from './meshFormat.js';
 export * from './accountUploadPath.js';
 export * from './roomGeometryDefault.js';

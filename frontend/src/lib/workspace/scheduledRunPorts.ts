@@ -1,7 +1,9 @@
 /**
- * The two ports a scheduled run's board hands `runScheduledPlay` beyond Play itself: the owner's pre-approved grants
- * (WC-G020) and the due objects' run (WC-G023). Both read through the app's own clients, signed in as the schedule's owner.
+ * The ports a scheduled run's board hands `runScheduledPlay` beyond Play itself: the owner's pre-approved grants (WC-G020),
+ * the session's assigned agents, and the due objects' run (WC-G023). All go through the app's own clients, signed in as the
+ * schedule's owner.
  */
+import { runScheduledAgents } from '@/lib/sessionAgents/scheduledSessionAgents';
 import type { GrantApproval } from '@builderforce/agent-workforce/grant-approval';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { creationSessionScheduleApi } from '@/lib/creationSessionScheduleApi';
@@ -11,9 +13,11 @@ import type { ScheduledObjectsOutcome } from './scheduledPlay';
 
 export function scheduledRunPorts(sessionId: string, projectId: string): {
   loadApproval: () => Promise<GrantApproval | null>;
+  runAgents: () => Promise<ScheduledObjectsOutcome>;
   runObjects: (objectIds: string[]) => Promise<ScheduledObjectsOutcome>;
 } {
   return {
+    runAgents: () => runScheduledAgents(sessionId, projectId),
     loadApproval: async () => (await creationSessionScheduleApi.get(sessionId)).grantApproval,
     async runObjects(objectIds) {
       const launched = workforceFor(projectId);

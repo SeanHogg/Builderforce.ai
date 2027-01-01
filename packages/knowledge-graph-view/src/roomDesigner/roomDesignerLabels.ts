@@ -5,10 +5,12 @@
  */
 
 import type { RoomDesignerLabels } from './roomDesignerTypes';
+import { ROOM_STRUCTURE_LABELS_EN } from './roomStructureLabels';
 
 const plural = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
 
 export const ROOM_DESIGNER_LABELS_EN: RoomDesignerLabels = {
+    ...ROOM_STRUCTURE_LABELS_EN,
     rail: 'Room designer',
     rooms: 'This room',
     summary: ({ seats, pieces, area }) => `${seats === 0 ? 'No seats' : plural(seats, 'seat', 'seats')} · ${plural(pieces, 'piece', 'pieces')} · ${area} m²`,
@@ -26,7 +28,6 @@ export const ROOM_DESIGNER_LABELS_EN: RoomDesignerLabels = {
     },
     uploadModel: 'Upload a 3D model',
     uploadModelHint: 'STL, OBJ, glTF, GLB or STEP. Pieces can stand anywhere in the world: drag them out of HQ.',
-    modelFormat: 'That file is not a 3D model the room can show. Use STL, OBJ, glTF, GLB or STEP.',
     uploading: 'Uploading…',
     uploadFailed: 'The upload did not go through. Try again.',
     selected: 'Selected piece',
@@ -61,21 +62,16 @@ export const ROOM_DESIGNER_LABELS_EN: RoomDesignerLabels = {
     saveFirst: 'Change anything in the room and it becomes a design you can sell.',
 };
 
-/** The labels through a host's flat lookup (`lookup(key, englishFallback)`), keyed `<prefix>.<name>`. */
-export function roomDesignerLabelsFrom(lookup: (key: string, fallback: string) => string, prefix: string): RoomDesignerLabels {
-    const en = ROOM_DESIGNER_LABELS_EN;
-    const out: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(en)) {
-        if (typeof value === 'string') out[key] = lookup(`${prefix}.${key}`, value);
-    }
-    const map = <K extends string>(group: 'layout' | 'kind', words: Record<K, string>) =>
-        Object.fromEntries(Object.entries<string>(words).map(([id, word]) => [id, lookup(`${prefix}.${group}.${id}`, word)])) as Record<K, string>;
-    return {
-        ...(out as Omit<RoomDesignerLabels, 'summary' | 'layout' | 'kind'>),
-        summary: summaryFrom(lookup, prefix),
-        layout: map('layout', en.layout),
-        kind: map('kind', en.kind),
-    };
+/**
+ * The labels through a host's flat lookup (`lookup(key, englishFallback)`), keyed `<prefix>.<name>` and, for a group of words (the
+ * layouts, the kinds, the refusals), `<prefix>.<group>.<id>`. A host whose catalog knows plurals gives its own `summary`.
+ */
+export function roomDesignerLabelsFrom(
+    lookup: (key: string, fallback: string) => string, prefix: string, summary: RoomDesignerLabels['summary'] = summaryFrom(lookup, prefix),
+): RoomDesignerLabels {
+    const words = (group: object, at: string): Record<string, unknown> => Object.fromEntries(Object.entries(group).flatMap(([id, word]: [string, unknown]) =>
+        typeof word === 'string' ? [[id, lookup(`${at}.${id}`, word)]] : typeof word === 'object' && word ? [[id, words(word, `${at}.${id}`)]] : []));
+    return { ...words(ROOM_DESIGNER_LABELS_EN, prefix), summary } as RoomDesignerLabels;
 }
 
 /** The summary's words, keyed `<prefix>.summary.<form>`: a flat bundle has no plural rules, so it carries none / one / many forms. */

@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { SectionTour, type SectionTourStep } from '@/components/onboarding/SectionTour';
 import { useSectionTour } from '@/components/onboarding/useSectionTour';
 import type { CanvasWalkthroughStop } from '@/lib/canvasWalkthrough';
+import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 
 /** `CSS.escape`, or a conservative stand-in where the environment has none. */
 function escapeSelectorValue(value: string): string {
@@ -33,9 +34,9 @@ function escapeSelectorValue(value: string): string {
  * Because a second coach-mark implementation is a second set of answers to focus
  * trapping, escape, spotlight geometry, the reduced-motion rule and the phone
  * layout — and the existing one already has all of them, tested. What is
- * different here is only WHAT is pointed at: React Flow stamps `data-id` on
- * every node wrapper, so a board object is addressable by exactly the CSS
- * selector `SectionTour` already takes. The one thing a DOM selector cannot do
+ * different here is only WHAT is pointed at: the World stamps `data-handle` on
+ * every object's handle and React Flow `data-id` on every node wrapper, so an
+ * object is addressable by exactly the CSS selector `SectionTour` already takes. The one thing a DOM selector cannot do
  * is bring an off-screen card into view — the board is a transform, not a scroll
  * container — so `onReveal` moves the viewport as each step opens.
  *
@@ -74,6 +75,8 @@ export interface CanvasWalkthroughProps {
    * because that is somebody asking.
    */
   busy?: boolean;
+  /** The World's ground is what is on show: each stop marks the object's handle there, not its card on the board under it. */
+  onGround?: boolean;
   /** Bring an object into view and select it. The board owns its viewport. */
   onReveal: (objectId: string) => void;
   /** The walk is over, finished or left: the board stops keeping the last stop in view. */
@@ -87,7 +90,7 @@ export interface CanvasWalkthroughProps {
 const WALKTHROUGH_VERSION = 1;
 
 export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkthroughProps>(
-  function CanvasWalkthrough({ boardId, audienceId, stops, onReveal, onEnd, busy = false }, ref) {
+  function CanvasWalkthrough({ boardId, audienceId, stops, onReveal, onEnd, busy = false, onGround = false }, ref) {
     const t = useTranslations('creationCanvas.walkthrough');
     const tCanvas = useTranslations('creationCanvas');
     const objectT = useTranslations('creationCanvas.object');
@@ -109,15 +112,17 @@ export const CanvasWalkthrough = forwardRef<CanvasWalkthroughHandle, CanvasWalkt
             : (stop.summary || t('stopBodyOne', { kind })),
           stop.overflowKinds > 0 ? t('stopOverflow', { count: stop.overflowKinds }) : '',
         ].filter(Boolean).join(' '),
-        // React Flow's own node attribute — see the header for why this is the
+        // The handle's or the node's own attribute — see the header for why this is the
         // whole integration rather than a bespoke highlighter. Object ids are
         // UUIDs and need no escaping, but they are not guaranteed to be, and a
         // selector built from unescaped data is how a tour silently points at
         // nothing; `CSS.escape` is absent in some test environments, so the
         // fallback keeps the id usable rather than throwing on render.
-        target: `.react-flow__node[data-id="${escapeSelectorValue(stop.focusObjectId)}"]`,
+        target: onGround
+          ? `[data-handle="${escapeSelectorValue(objectPlaceId(stop.focusObjectId))}"]`
+          : `.react-flow__node[data-id="${escapeSelectorValue(stop.focusObjectId)}"]`,
       };
-    }), [objectT, stops, t]);
+    }), [objectT, onGround, stops, t]);
 
     const tour = useSectionTour({
       sectionId: `creation-canvas-artifacts:${boardId}`,

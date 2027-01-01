@@ -3,6 +3,7 @@ import { CanvasProviders } from '../CanvasProviders';
 import { CanvasTours } from '../chrome/CanvasTours';
 import { WorldHeaderToolsProvider } from '../chrome/worldHeaderTools';
 import { CanvasShell } from '../stage/CanvasShell';
+import { DiagramDrawingStage } from '../stage/DiagramDrawingStage';
 import { useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
@@ -26,6 +27,7 @@ export function CanvasShellRegion({ children }: { children: ReactNode }) {
       <CanvasShell>
         <WorldHeaderToolsProvider>{children}</WorldHeaderToolsProvider>
         {lensDef.tours && <CanvasTours />}
+        <DiagramDrawingStage />
       </CanvasShell>
     </CanvasProviders>
   );

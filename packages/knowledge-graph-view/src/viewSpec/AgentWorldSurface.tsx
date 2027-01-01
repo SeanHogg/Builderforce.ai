@@ -91,7 +91,7 @@ export function AgentWorldSurface({
     initialTab = 'needsYou', initiallyOpen, widePanel, stageLabels, onTab, focusTab, interactive = true, covered = false,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, workspacePicker, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
-    budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind, editing,
+    budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind, recorded, editing,
     header = 'shell', hostNeedsCount = 0,
 }: AgentWorldSurfaceProps) {
     // A host with its own page header: no header row here, and the tools go into the host's mount.
@@ -336,7 +336,7 @@ export function AgentWorldSurface({
             </div>
             </WorldHeadingContext.Provider></WorldModeContext.Provider>
             <WorldTimeline activity={worldState?.files} waits={worldState?.asks} pauses={worldState?.pauses} reviews={graph?.reviewMarks} onScrub={setScrubAt} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}
-                onChange={changeReplay} branch={branch} budget={budget} />
+                onChange={changeReplay} branch={branch} budget={budget} recorded={rewind && recorded} />
             {prompt ? <div className="aw-prompt">{prompt}</div> : null}
         </section>
         </ToastContext.Provider>

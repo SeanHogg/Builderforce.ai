@@ -1,6 +1,7 @@
 /** The board model — live refs, the proposal stage, and the primitive writes every surface goes through. */
 import { type RefObject, useCallback, useRef, useState } from 'react';
 import type { CreationFlowNode } from '../CreationNode';
+import type { FramedBoard } from '../useFramedBoard';
 import type { Edge } from '@xyflow/react';
 import { CanvasProposalStage } from '@/domains/canvas/application/CanvasProposalStage';
 import { createDefaultCreationData } from '../creationObjectRegistry';
@@ -92,7 +93,7 @@ export function useCanvasBoardModel() {
    * dependency instead of a ref would either reorder the whole component or hand React
    * Flow a new handler on every board edit.
    */
-  const framedBoardRef = useRef<{ memberIdsOf: (frameId: string) => string[] }>({ memberIdsOf: () => [] });
+  const framedBoardRef = useRef<Pick<FramedBoard, 'memberIdsOf'> & Partial<Pick<FramedBoard, 'nodes'>>>({ memberIdsOf: () => [] });
   /** The connections, on the same terms as `nodesRef` — what a compile reads. */
   const edgesRef = useLatestRef<Edge[]>(edges);
 

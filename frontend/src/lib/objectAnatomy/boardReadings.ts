@@ -5,7 +5,6 @@
  * asked, and their answers are handed over in the shape the anatomy reads.
  */
 import type { AnatomyKind, AnatomyReadingsByKind, SalesPipelineReadings } from '@builderforce/creation-canvas-contract';
-import { releaseGateEvidence } from '@/components/creation-canvas/canvasReleaseEvidence';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import { boardMetricReadings } from '@/lib/canvas/boardMetrics';
 import { readDashboardWidgets } from '@/lib/canvasDashboard';
@@ -15,6 +14,7 @@ import { metricSlug } from '@/lib/canvasMetrics';
 import { normalizeExitCriteria, planGateVerdict } from '@/lib/canvasQa';
 import { readPipelineModel, stageTotals } from '@/lib/canvasSalesPipeline';
 import { tabularFromObject } from '@/lib/canvasTabularData';
+import { releaseGateEvidence } from '@/lib/releaseGateEvidence';
 import type { CanvasGraph } from './board';
 
 type BoardReader<K extends AnatomyKind> = (node: CanvasObject, graph: CanvasGraph) => AnatomyReadingsByKind[K];

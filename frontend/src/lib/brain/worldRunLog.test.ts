@@ -75,6 +75,36 @@ describe('the log of a run', () => {
     expect(rewindReplay(log.get(), 3000).agents[0]?.state).toBe('thinking');
   });
 
+  it("regression: a second run's scrubbed World does not list the files of the run before it", () => {
+    const log = createWorldRunLog('run:7201');
+    const run = { agentId };
+    const first = [wrote(1000, 'a.ts')];
+    log.observe(factsOf({ ...thinking, trace: first }), 1100, run);
+    log.observe(factsOf({ running: false, trace: first }), 1200);
+    // The chat's trace goes on over its runs; an engine's starts empty. Both start the World's files afresh.
+    log.observe(factsOf({ ...thinking, trace: first }), 2000, run);
+    log.observe(factsOf({ ...thinking, trace: [...first, wrote(2100, 'b.ts')] }), 2200, run);
+    log.observe(factsOf({ running: false, trace: [...first, wrote(2100, 'b.ts')] }), 2300);
+    log.observe(factsOf({ ...thinking, trace: [] }), 3000, run);
+    const files = (at: number) => rewindReplay(log.get(), at).files.map((file) => file.path);
+    expect(files(1150)).toEqual(['a.ts']);
+    expect(files(1900)).toEqual(['a.ts']);
+    expect(files(2000)).toEqual([]);
+    expect(files(2200)).toEqual(['b.ts']);
+    expect(files(3000)).toEqual([]);
+    expect(rewindReplay(log.get(), 2200).agents.map((agent) => agent.state)).toEqual(['thinking']);
+  });
+
+  it('two named runs with nothing seen between them are two runs; one still being named is one', () => {
+    const log = createWorldRunLog('run:7201');
+    const facts = factsOf({ ...thinking, trace: [wrote(1000, 'a.ts')] });
+    log.observe(facts, 1100, { agentId });
+    log.observe(facts, 1200, { agentId, id: 'one' });
+    expect(rewindReplay(log.get(), 1200).files).toHaveLength(1);
+    log.observe(factsOf(thinking), 1300, { agentId, id: 'two' });
+    expect(rewindReplay(log.get(), 1300).files).toEqual([]);
+  });
+
   it('keeps who was there when its oldest events are let go', () => {
     const log = createWorldRunLog('run:7201', 3);
     log.observe(factsOf({ ...thinking, trace: [1, 2, 3, 4].map((n) => wrote(1000 * n, `${n}.ts`)) }), 5000);

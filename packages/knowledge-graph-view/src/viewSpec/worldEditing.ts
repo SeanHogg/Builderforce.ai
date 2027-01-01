@@ -69,8 +69,8 @@ export interface WorldPen {
 export interface WorldCamera {
     /** The ground point under a screen point (client px); null off the stage or over the sky. */
     groundAt(clientX: number, clientY: number): { x: number; z: number } | null;
-    /** Flies so the rectangle fits. `width` and `depth` also bound how near it comes. */
-    focus(rect: GroundRect): void;
+    /** Flies so the rectangle fits. `width` and `depth` also bound how near it comes; `y` is the height looked at (absent ⇒ the ground). */
+    focus(rect: GroundRect & { y?: number }): void;
     /** What is in view: the centre and the ground width across the middle of the stage. */
     view(): { x: number; z: number; width: number };
     /** Flies to a centre and a ground width. */

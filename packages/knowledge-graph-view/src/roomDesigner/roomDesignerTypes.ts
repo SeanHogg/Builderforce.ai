@@ -5,10 +5,14 @@
  * (storing a file, saving a download, selling) is a port the host implements in its own way.
  */
 
-import type { CanvasRoomDesign, RoomFurnitureKind, RoomLayoutId } from '@builderforce/creation-canvas-contract';
+import type { CanvasRoomDesign, RoomBindingKind, RoomFurnitureKind, RoomLayoutId } from '@builderforce/creation-canvas-contract';
+import type { ReadModelFile } from '@builderforce/stage3d';
+import type { AgentWorldRow } from '../viewSpec/agentWorldTypes';
+import type { RoomStructureLabels } from './roomStructureLabels';
+import type { RoomView } from './roomView';
 
 /** Every word the rail and its Selected section show. The host's catalog (web) or label bundle (VS Code) fills them. */
-export interface RoomDesignerLabels {
+export interface RoomDesignerLabels extends RoomStructureLabels {
     rail: string;
     rooms: string;
     /** "{seats} seats · {pieces} pieces · {area} m²", in the host's plural rules. */
@@ -23,7 +27,6 @@ export interface RoomDesignerLabels {
     kind: Record<RoomFurnitureKind, string>;
     uploadModel: string;
     uploadModelHint: string;
-    modelFormat: string;
     uploading: string;
     uploadFailed: string;
     selected: string;
@@ -60,8 +63,31 @@ export interface RoomDesignerLabels {
     saveFirst: string;
 }
 
+/** Somebody or something a piece can belong to. */
+export interface RoomBindingChoice { id: string; name: string }
+
+/** The host's real people, agents, meetings and sessions. */
+export interface RoomBindingLists {
+    choices: Partial<Record<RoomBindingKind, readonly RoomBindingChoice[]>>;
+    /** One of the lists could not be loaded. */
+    incomplete?: boolean;
+}
+
+/** What stands around the office, for an export of the whole World: the same rows the World draws. */
+export interface RoomSurroundings {
+    places: readonly AgentWorldRow[];
+    /** Rows whose title is confidential or restricted: their box goes into the file without a name. */
+    privateIds?: ReadonlySet<string> | undefined;
+}
+
 /** What leaves the page: each host does it its own way (the web's storage and browser download; VS Code's dialogs and account). */
 export interface RoomDesignerPorts {
+    /** An uploaded model's bytes, for the export. Absent ⇒ uploaded models are exported as plain boxes, and listed. */
+    readModel?: ReadModelFile;
+    /** Save an exported 3D model as `fileName` (a `.glb`). Absent ⇒ no export. */
+    saveFile?(data: ArrayBuffer, fileName: string): void;
+    /** Whom a piece can belong to; asked once, when the first piece is picked. Absent ⇒ no such field. */
+    bindings?(): Promise<RoomBindingLists>;
     /** Store a file the person chose (an uploaded model or a picture) and answer its URL; null when it could not be stored. */
     upload(file: File): Promise<string | null>;
     /** Save the design as `fileName` (a `.room.json`). */
@@ -93,4 +119,6 @@ export interface RoomDesignerRooms {
 export interface RoomPieceSelection {
     id: string | null;
     select(id: string | null): void;
+    /** The level and piece the World shows (`WorldRoom.view`), the same one. Absent ⇒ no Show and no Enter. */
+    view?: RoomView | undefined;
 }

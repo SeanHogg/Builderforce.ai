@@ -18,6 +18,7 @@
       "@builderforce/agent-world/stage": ["../../agent-world/src/stage.ts"],
       "@builderforce/agent-world/placement": ["../../agent-world/src/worldPlacement/index.ts"],
       "@builderforce/stage3d/kit": ["../../stage3d/src/kit/index.ts"],
+      "@builderforce/stage3d/models": ["../../stage3d/src/models/index.ts"],
       "@builderforce/creation-canvas-contract": ["../../creation-canvas-contract/src/index.ts"],
       "@seanhogg/builderforce-memory/*": ["../../../frontend/node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "react": ["../../../frontend/node_modules/@types/react"],

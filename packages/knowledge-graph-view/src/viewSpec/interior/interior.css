@@ -1,0 +1,40 @@
+/* Inside an object: the three lists in the panel, and the World dimmed behind what stands there. Theme tokens only. */
+.aw-inside { display: grid; gap: 8px; min-width: 0; padding-block: 8px; font-size: 13px; }
+.aw-inside .aw-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.aw-inside .aw-btn > span { min-width: 0; overflow-wrap: anywhere; text-align: start; }
+.aw-inside__live { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--bf-text-muted); }
+.aw-inside__live[data-failed] { color: var(--bf-text); padding: 6px 8px; border: 1px solid var(--bf-danger); border-radius: 8px; }
+.aw-inside__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.aw-inside__note { margin: 8px 0 0; color: var(--bf-text-muted); font-size: 12px; }
+
+.aw-inside__list { display: grid; margin: 0; padding: 0; list-style: none; }
+.aw-inside__list > li { min-width: 0; border-block-end: 1px solid var(--bf-border); }
+.aw-inside__row { display: flex; align-items: center; gap: 4px; }
+.aw-inside__pick { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; min-height: 40px; padding: 6px 4px;
+  border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.aw-inside__pick:hover { background: var(--bf-surface-2); }
+.aw-inside__pick:focus-visible { outline: 2px solid var(--stage-focus, var(--bf-accent)); outline-offset: -2px; }
+.aw-inside__pick > svg, .aw-inside__number { flex: none; color: var(--bf-text-muted); }
+.aw-inside__number { min-width: 16px; text-align: end; font-variant-numeric: tabular-nums; }
+.aw-inside__name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.aw-inside__list small { flex-basis: 100%; padding-inline-start: 24px; color: var(--bf-text-muted); font-size: 12px; overflow-wrap: anywhere; }
+li[data-filled='false'] .aw-inside__name { font-weight: 400; color: var(--bf-text-muted); }
+.aw-inside__list > li[aria-current] { background: color-mix(in srgb, var(--bf-accent) 10%, transparent); }
+.aw-inside__detail { display: grid; gap: 8px; min-width: 0; padding: 4px 4px 12px 28px; }
+.aw-inside__value { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.aw-inside__check { display: grid; gap: 4px; padding-block: 8px; }
+.aw-inside__check small { padding-inline-start: 0; }
+.aw-inside__verdict { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--bf-text-muted); }
+.aw-inside__check[data-verdict='fail'] .aw-inside__verdict { color: var(--bf-danger); }
+.aw-inside__check[data-verdict='pass'] .aw-inside__verdict { color: var(--bf-success); }
+.aw-inside__check[data-verdict='advice'] .aw-inside__verdict { color: var(--bf-warning); }
+
+/* The World stays where it was, dimmed and out of reach, and the object's inside stands over it. */
+.aw-inside-stage { position: absolute; z-index: 2; inset: 0 0 0 28px; min-width: 0; overflow: hidden; }
+.aw-stage > :is(.aw-stage__content, .aw-empty-lot) { transition: opacity .25s ease; }
+.aw-stage[data-inside] > :is(.aw-stage__content, .aw-empty-lot) { opacity: .2; }
+/* What speaks for the World outside (its sign, its questions, its floors, its waiting agents) waits with it. */
+.aw-stage[data-inside] :is(.aw-sign, .aw-hud-slot, .aw-modes, .aw-elevator, .aw-ask-overlay) { display: none; }
+@media (prefers-reduced-motion: reduce) { .aw-stage > :is(.aw-stage__content, .aw-empty-lot) { transition: none; } }
+@media (pointer: coarse) { .aw-inside__pick, .aw-inside .aw-btn { min-height: 44px; } .aw-inside .aw-btn { min-width: 44px; } }

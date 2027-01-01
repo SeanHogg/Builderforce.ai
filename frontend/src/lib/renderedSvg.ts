@@ -1,7 +1,7 @@
 /**
- * Take the diagram that is ON the board and turn it into a standalone .svg.
+ * Take the diagram a card draws and turn it into a standalone .svg.
  *
- * Both diagram notations already render to SVG in the card — Draw.io through
+ * Both diagram notations already render to SVG in the card's body — Draw.io through
  * `DrawioCanvas`, Mermaid through the Mermaid renderer — so reading the rendered
  * element is the only way to export both from ONE implementation. Re-deriving
  * shapes from the source would mean a second renderer per notation, kept in step
@@ -19,6 +19,7 @@
  * ~340 declarations per node, which would balloon the file and drag inherited
  * document defaults into a standalone drawing. */
 import { canvasStrokes, strokesSvg } from './canvasDrawing';
+import { drawDiagram } from './diagramDrawing';
 import { creativePreviewImageUrl } from './creationDeliverables';
 import type { CanvasObjectData as CreationNodeData } from '@/domains/canvas/domain/canvasObject';
 
@@ -78,18 +79,6 @@ export function serializeRenderedSvg(source: SVGSVGElement | null | undefined): 
   return `<?xml version="1.0" encoding="UTF-8"?>\n${markup}`;
 }
 
-/**
- * The `<svg>` a canvas object is currently rendering, found through React Flow's
- * own `data-id` on the node wrapper. The board is the only place this element
- * exists, so the lookup belongs with the serializer that needs it rather than
- * being threaded as a ref through every card body that might one day export.
- */
-export function renderedNodeSvg(nodeId: string): SVGSVGElement | null {
-  if (typeof document === 'undefined') return null;
-  const wrapper = document.querySelector(`.react-flow__node[data-id="${CSS.escape(nodeId)}"]`);
-  return wrapper?.querySelector('svg') ?? null;
-}
-
 /** The SVG a creative artifact was DRAWN as, decoded from the preview data URL
  * the generator recorded. A CAD profile is a DXF file plus a drawing of it; the
  * drawing is the thing a person wants as a picture or on a page. */
@@ -109,13 +98,13 @@ function creativePreviewSvg(data: CreationNodeData): string | null {
 /**
  * The vector drawing this object currently has, whichever way it got one.
  *
- * A diagram is rendered live in the card, so it is read off the DOM; a CAD
- * profile was drawn once by the generator and stored as a preview data URL. One
+ * A diagram is drawn by its card's body, off screen, so it can be taken whether
+ * or not its card is on show (`drawDiagram`); a CAD profile was drawn once by the generator and stored as a preview data URL. One
  * question, one answer, so the SVG download and the PDF print agree about what
  * the picture is.
  */
-export function canvasObjectSvg(data: CreationNodeData, nodeId: string): string | null {
-  if (data.kind === 'diagram') return serializeRenderedSvg(renderedNodeSvg(nodeId));
+export async function canvasObjectSvg(data: CreationNodeData): Promise<string | null> {
+  if (data.kind === 'diagram') return drawDiagram(data);
   // A hand-made drawing IS vector data — it does not need to be read back off
   // the DOM or decoded from a generator's preview. It was serialized from its
   // strokes here rather than from the rendered node so that a sketch drawn in a

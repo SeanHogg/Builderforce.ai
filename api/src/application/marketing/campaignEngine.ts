@@ -62,6 +62,8 @@ export {
 } from './campaign/render';
 export {
   createCampaign,
+  forgetCampaign,
+  getCampaign,
   listCampaigns,
   updateCampaign,
   type CampaignResult,

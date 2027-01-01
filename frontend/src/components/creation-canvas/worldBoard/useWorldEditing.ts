@@ -1,0 +1,147 @@
+/*
+ * No `'use client'`: a hook, imported only from inside the `CreationCanvas` client boundary.
+ */
+import { useCallback, useEffect, useMemo } from 'react';
+import type { NodeChange } from '@xyflow/react';
+import { GROUND_PER_PX, groundCentreToBoard, groundToBoard, groundToBoardLength, type WorldEditing } from '@builderforce/knowledge-graph-view';
+import { beginStrokePath, endStrokePath, eraserRadius, extendStrokePath, STROKE_MIN_POINT_DISTANCE } from '@/lib/canvasDrawing';
+import { nodeIdOfPlace, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
+import { resolveExportColor } from '@/lib/creation/exportColors';
+import { isSelfConnection } from '@/lib/flowConnection';
+import { useTheme } from '@/lib/useTheme';
+import { useCanvasActionGroup, type CanvasActions } from '../canvasActionsContext';
+import { useCanvasDrawingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { carriedNodeIds } from '../canvasCarriedNodes';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvasLayout';
+import type { CreationFlowNode } from '../CreationNode';
+import { useLatestRef } from '../hooks/useLatestRef';
+import { useWorldCamera } from './useWorldCamera';
+import { groundEdges, inkOf, LEAST_CARD } from './worldObjects';
+
+const NO_MEMBERS = () => [];
+const nodeIds = (placeIds: readonly string[]) => placeIds.flatMap((id) => nodeIdOfPlace(id) ?? []);
+
+/** What an armed placing and the pen in hand are to the World: the board's own state and writers, in ground units. */
+function useWorldTools(): Pick<WorldEditing, 'placing' | 'pen' | 'gesture'> {
+  const interaction = useCanvasActionGroup('interaction') as CanvasActions['interaction'] | undefined;
+  const intake = useCanvasActionGroup('intake') as CanvasActions['intake'] | undefined;
+  const { drawing, canvasGesture } = useCanvasDrawingSlice();
+  const { t } = useCanvasI18nSlice();
+  const { canEdit } = useCanvasSessionFacts();
+  const { theme } = useTheme();
+  const { placing: waiting, placeChoiceAt, cancelPlacing } = intake ?? {};
+  const commitStroke = interaction?.commitStroke;
+  const placing = useMemo<WorldEditing['placing']>(() => (waiting && placeChoiceAt && cancelPlacing ? {
+    name: waiting.title ?? t(`object.${waiting.kind}`), width: waiting.size.width * GROUND_PER_PX, depth: waiting.size.height * GROUND_PER_PX,
+    at: (x, z) => { cancelPlacing(); placeChoiceAt(waiting.choice, groundCentreToBoard({ x, z }, waiting.size)); },
+    cancel: cancelPlacing,
+  } : null), [cancelPlacing, placeChoiceAt, t, waiting]);
+  // An object still waiting when the World is left is not waiting when it is back.
+  useEffect(() => cancelPlacing, [cancelPlacing]);
+  const pen = useMemo<WorldEditing['pen']>(() => {
+    if (!drawing || !canEdit || !commitStroke) return null;
+    const ink = drawing.tool === 'eraser' ? { width: eraserRadius(drawing.width) * 2, opacity: 0.35 } : inkOf(drawing);
+    return {
+      colour: resolveExportColor(drawing.color), width: ink.width * GROUND_PER_PX, opacity: ink.opacity,
+      stroke: ([first, ...rest]) => {
+        if (!first) return;
+        const path = { current: [] as { x: number; y: number }[] };
+        beginStrokePath(path, groundToBoard(first));
+        for (const point of rest) extendStrokePath(path, groundToBoard(point), STROKE_MIN_POINT_DISTANCE);
+        commitStroke(endStrokePath(path));
+      },
+    };
+    // The pen's colour is a theme token: it is read again in the other theme.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canEdit, commitStroke, drawing, theme]);
+  return { placing, pen, gesture: canvasGesture === 'select' ? 'select' : 'pan' };
+}
+
+/**
+ * The board's editing, as the World's port (`WorldEditing`): the SAME selection, the SAME change path React Flow's drags go
+ * through (so undo, offline and collaboration keep working) and the SAME connection rule. Undefined where the board publishes no
+ * actions: the World then only shows and opens its places.
+ */
+export function useWorldEditing(nodes: readonly CreationFlowNode[]): WorldEditing | undefined {
+  const interaction = useCanvasActionGroup('interaction') as CanvasActions['interaction'] | undefined;
+  const editing = useCanvasActionGroup('editing') as CanvasActions['editing'] | undefined;
+  const view = useCanvasActionGroup('view') as CanvasActions['view'] | undefined;
+  const { nodes: all } = useCanvasGraph();
+  const { selectedIds, selectedId, setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { canEdit } = useCanvasSessionFacts();
+  const tools = useWorldTools();
+  const onCamera = useWorldCamera(nodes);
+  const memberIdsOf = view?.framedBoard?.memberIdsOf ?? NO_MEMBERS;
+  const edges = useMemo(() => groundEdges(view?.framedBoard?.edges ?? []), [view?.framedBoard?.edges]);
+  const chosen = useMemo(() => (selectedIds.length ? selectedIds : selectedId ? [selectedId] : []), [selectedId, selectedIds]);
+  const selected = useMemo(() => chosen.map(objectPlaceId), [chosen]);
+  const latest = useLatestRef({ all, chosen });
+  const change = interaction?.onCanvasNodesChange;
+
+  const select = useCallback<WorldEditing['select']>((places, how) => {
+    const { all: now, chosen: before } = latest.current;
+    const ids = nodeIds(places);
+    const next = how === 'only' ? ids : how === 'add' ? [...new Set([...before, ...ids])]
+      : [...before.filter((id) => !ids.includes(id)), ...ids.filter((id) => !before.includes(id))];
+    setSelectedIds(next);
+    setSelectedId(next.length === 1 ? next[0]! : null);
+    // React Flow keeps its own flag on each node and reports it back: the two must say the same.
+    const on = new Set(next);
+    const changes = now.filter((node) => (node.selected === true) !== on.has(node.id)).map<NodeChange<CreationFlowNode>>((node) => ({ type: 'select', id: node.id, selected: on.has(node.id) }));
+    if (changes.length) change?.(changes);
+  }, [change, latest, setSelectedId, setSelectedIds]);
+
+  const arrange = useMemo<Pick<WorldEditing, 'move' | 'resize' | 'carried'>>(() => {
+    const nodeOf = (place: string) => latest.current.all.find((node) => objectPlaceId(node.id) === place);
+    return {
+      move: (moves) => {
+        const changes = moves.flatMap<NodeChange<CreationFlowNode>>(({ id, x, z }) => {
+          const node = nodeOf(id);
+          return node && canEdit && canvasPlacementUnlocked(node) ? [{ type: 'position', id: node.id, position: groundCentreToBoard({ x, z }, canvasNodeDimensions(node)), dragging: false }] : [];
+        });
+        if (changes.length) change?.(changes);
+      },
+      resize: (id, size) => {
+        const node = nodeOf(id);
+        if (!node || !canEdit || !canvasPlacementUnlocked(node)) return;
+        const dimensions = { width: Math.max(LEAST_CARD.width, groundToBoardLength(size.width)), height: Math.max(LEAST_CARD.height, groundToBoardLength(size.depth)) };
+        change?.([{ type: 'dimensions', id: node.id, dimensions, setAttributes: true, resizing: false }]);
+      },
+      carried: (ids) => [...new Set(nodeIds(ids).flatMap((id) => carriedNodeIds(latest.current.all, id, memberIdsOf)))].map(objectPlaceId),
+    };
+  }, [canEdit, change, latest, memberIdsOf]);
+
+  const connections = useMemo<Pick<WorldEditing, 'canConnect' | 'connect'>>(() => {
+    const between = (from: string, to: string, outlet?: string) => {
+      const source = nodeIdOfPlace(from), target = nodeIdOfPlace(to);
+      const connection = source && target ? { source, target, sourceHandle: outlet ?? null, targetHandle: null } : null;
+      return connection && canEdit && !isSelfConnection(connection) ? connection : null;
+    };
+    return {
+      canConnect: (from, to) => between(from, to) !== null,
+      connect: (from, to, outlet) => { const connection = between(from, to, outlet); if (connection) interaction?.onConnect(connection); },
+    };
+  }, [canEdit, interaction]);
+
+  const actions = useCallback<WorldEditing['actions']>((place) => {
+    const id = nodeIdOfPlace(place);
+    const node = id && latest.current.all.find((one) => one.id === id);
+    if (!node || !editing?.copyObjects) return {};
+    const ids = latest.current.chosen.includes(node.id) ? latest.current.chosen : [node.id];
+    const copy = () => editing.copyObjects(ids);
+    if (!canEdit) return { copy };
+    return {
+      lock: () => editing.toggleObjectsLock(ids),
+      hide: () => editing.toggleObjectsHidden(ids),
+      duplicate: () => editing.duplicateObjects(ids),
+      copy,
+      ...(canvasPlacementUnlocked(node) && { delete: () => editing.deleteObjects(ids) }),
+    };
+  }, [canEdit, editing, latest]);
+
+  return useMemo(() => (change ? { editable: canEdit, selected, select, edges, ...arrange, ...connections, actions, ...tools, onCamera } : undefined),
+    // `tools` is rebuilt each render: its three values are what it is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [actions, arrange, canEdit, change, connections, edges, onCamera, select, selected, tools.gesture, tools.pen, tools.placing]);
+}

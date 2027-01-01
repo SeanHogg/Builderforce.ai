@@ -3,9 +3,8 @@
  */
 import { useCallback, useMemo } from 'react';
 import type { NodeTypes } from '@xyflow/react';
-import { useCanvasCleanLayout } from '@/components/canvas/CanvasCommands';
 import {
-  useCanvasFlowRefs, useCanvasFocusSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection, useCanvasSurfaceSlice,
+  useCanvasFocusSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection, useCanvasSurfaceSlice,
 } from '../canvasBoardSlices';
 import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionMetricsSlice, useSessionPanelsSlice, useSessionProposalsSlice } from '../chrome/canvasSessionSlices';
@@ -46,12 +45,14 @@ import { useCanvasDatasetImport } from './useCanvasDatasetImport';
 import { boardMediaSink } from '../canvasFileDrop';
 import { useCanvasHistoryCheckpoint } from './useCanvasHistoryCheckpoint';
 import { useBrainObjectMirror } from './useBrainObjectMirror';
+import { useCanvasArrange } from './useCanvasArrange';
 import { useCanvasEditing } from './useCanvasEditing';
 import { useCanvasPresentation } from './useCanvasPresentation';
 import { useCanvasDatasetViews } from './useCanvasDatasetViews';
 import { useCanvasInteraction } from './useCanvasInteraction';
 import { useCanvasFiles } from './useCanvasFiles';
 import { useLatestRef } from './useLatestRef';
+import { useGroundOnStage } from '../stage/useGroundOnStage';
 import { useCanvasCardActs } from './useCanvasCardActs';
 import { useCanvasTurnQueue } from './useCanvasTurnQueue';
 import { useCanvasResumeShares } from './useCanvasResumeShares';
@@ -71,10 +72,9 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   const { boardLoaded, cardsEditable, stage, updateNodeData, moveDealFromNode } = useCanvasSync();
   const { lensDef } = useCanvasLensScope();
   // The board, the session and the state both own are read, not carried (`canvasBoardSlices`, `canvasSessionContext`).
-  const { nodes, setNodes, edges } = useCanvasGraph();
+  const { nodes } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { flowRef, flowWrapRef } = useCanvasFlowRefs();
   const { sessionId, persistence } = useCanvasSessionFacts();
   const { canRun } = useCanvasSessionControls();
   const { t, router } = useCanvasI18nSlice();
@@ -91,7 +91,7 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   const datasetImport = useCanvasDatasetImport({ mediaSink });
   useCanvasHistoryCheckpoint();
   const editing = useCanvasEditing();
-  const { selectionIds, redo, undo, deleteObjects, duplicateSelection, copySelection, pasteSelection, openFrame, deleteNodeFromCard } = editing;
+  const { selectionIds, redo, undo, deleteObjects, duplicateObjects, copyObjects, pasteSelection, openFrame, deleteNodeFromCard } = editing;
 
   /**
    * The commands the 3D scene publishes while it is on screen, and `null` in the
@@ -101,20 +101,21 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
    * the other one.
    */
   const threeDControls = useCanvas3DControls();
+  const groundOnStage = useGroundOnStage();
   /**
    * Whether this canvas's objects are on screen and workable. The registry answers
    * for every surface but one: the room, whose session is a read-only diorama until
    * it is opened at full size — and the projection says it is up by publishing its
-   * controls. Read once here, so the selection toolbar and the large-session notice
+   * controls. The World's own ground shows them too (`useGroundOnStage`). Read once here, so the selection toolbar and the large-session notice
    * cannot disagree about it.
    */
-  const objectsOnScreen = surfaceDef.showsObjects || threeDControls !== null;
-  const presentation = useCanvasPresentation({ copySelection, deleteObjects, duplicateSelection, pasteSelection, redo, selectionIds, threeDControls, undo });
+  const objectsOnScreen = surfaceDef.showsObjects || threeDControls !== null || groundOnStage;
+  const presentation = useCanvasPresentation({ copyObjects, deleteObjects, duplicateObjects, pasteSelection, redo, selectionIds, threeDControls, undo });
   const datasetViews = useCanvasDatasetViews();
   const interaction = useCanvasInteraction();
   const { openBrainDock } = interaction;
   const placement = useCanvasObjectPlacement();
-  const { addAtCenter, choiceSeed, appendAtCenter } = placement;
+  const { addAtCenter, placeChoiceAt, appendAtCenter } = placement;
   useCanvasEntryObject({ entry: lensDef.entryObject, boardLoaded, openObject: (surfaceId, id) => setSurface(surfaceId, id), createObject: (kind) => appendAtCenter(kind, { title: t('surface.media.defaultVideoTitle'), status: 'Draft' }).id });
   const connectedSources = useCanvasConnectedSources();
   const { seatTeammate } = useCanvasTeammates({ addAtCenter });
@@ -126,7 +127,7 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   const mockupActions = useCanvasMockupActions();
   const evermindActions = useCanvasEvermindActions();
   const standup = useCanvasStandup();
-  const boardDrop = useCanvasBoardDrop({ addFilesToCanvas: fileIntake.addFilesToCanvas, seatTeammate, choiceSeed });
+  const boardDrop = useCanvasBoardDrop({ addFilesToCanvas: fileIntake.addFilesToCanvas, seatTeammate, placeChoiceAt });
   const { convertObjectToDiagram } = useCanvasDiagramConversion();
 
   const { canvasActions } = useCanvasBrainVocabulary({ buildSocialFeedNode: connectedSources.buildSocialFeedNode, convertObjectToDiagram, socialAccountGate: connectedSources.socialAccountGate });
@@ -158,7 +159,7 @@ export function useCanvasSessionActions({ worldOnStage }: { worldOnStage: boolea
   });
   const history = useCanvasHistory();
 
-  const cleanLayout = useCanvasCleanLayout({ boardRef: flowWrapRef, instanceRef: flowRef, setNodes, edges, padding: .16, maxZoom: .9 });
+  const cleanLayout = useCanvasArrange();
   const renderedBoard = useCanvasRenderedBoard();
   const turnQueue = useCanvasTurnQueue({ evaluateCanvas, exportArtifact });
   const { startCanvasTurnRef, exportFromNode } = turnQueue;

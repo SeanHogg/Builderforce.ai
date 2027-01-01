@@ -4,6 +4,7 @@
  * The app's own surface starts it (its auto-run is the run's one starter); this module finds it, asks for it, and waits.
  */
 import { useMemo, useSyncExternalStore } from 'react';
+import { startPollLoop } from '@/hooks/usePolledResource';
 import { activeRunFor, subscribeActiveRuns } from '@/lib/runTarget/activeRun';
 import type { RunSession } from '@/lib/runTarget/runTarget';
 import { siteRunPhase } from '@/lib/workspace/siteRunRegistry';
@@ -48,7 +49,7 @@ export function runningRuntime(projectKey: string | null): SessionRuntime | null
 const CHECK_MS = 1_000;
 /** An app that says "failed" this many checks in a row did not start: one that is being started again says so sooner. */
 const FAILED_CHECKS = 3;
-export const RUNTIME_WAIT_MS = 300_000;
+const RUNTIME_WAIT_MS = 300_000;
 
 /** The app's runtime, started when there is none. Rejects with {@link RuntimeNotStarted}. */
 export async function ensureRuntime(app: SessionAppRuntime, waitMs = RUNTIME_WAIT_MS): Promise<SessionRuntime> {
@@ -58,18 +59,19 @@ export async function ensureRuntime(app: SessionAppRuntime, waitMs = RUNTIME_WAI
   return new Promise((resolve, reject) => {
     const deadline = Date.now() + waitMs;
     let failed = 0;
-    const end = (settle: () => void) => { clearInterval(timer); off(); settle(); };
+    const end = (settle: () => void) => { watch.stop(); off(); settle(); };
     const check = () => {
       const started = runningRuntime(app.projectKey);
       if (started) end(() => resolve(started));
     };
     const off = subscribeActiveRuns(check);
-    const timer = setInterval(() => {
+    // The app goes on starting while its tab is in the background, so the wait does too.
+    const watch = startPollLoop(() => {
       const phase = app.siteId ? siteRunPhase(app.siteId) : 'idle';
       failed = phase === 'failed' || phase === 'blocked' ? failed + 1 : 0;
       if (failed >= FAILED_CHECKS) end(() => reject(new RuntimeNotStarted('app_failed')));
       else if (Date.now() >= deadline) end(() => reject(new RuntimeNotStarted('timed_out')));
-    }, CHECK_MS);
+    }, { intervalMs: CHECK_MS, immediate: false, pauseWhenHidden: false });
   });
 }
 

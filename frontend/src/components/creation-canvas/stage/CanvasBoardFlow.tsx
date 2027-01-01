@@ -67,7 +67,7 @@ export const CanvasBoardFlow = memo(function CanvasBoardFlow() {
           nodesDraggable={canEdit && !drawingMode}
           nodesConnectable={canEdit && !drawingMode}
           elementsSelectable
-          deleteKeyCode={canEdit ? DELETE_KEYS : null}
+          deleteKeyCode={canEdit && surfaceDef.showsBoard ? DELETE_KEYS : null}
           // Pan/marquee, drag threshold and pinch behaviour come from ONE pure decision
           // (`canvasPointerMode.ts`) rather than being spelled out here, so they can be
           // asserted without mounting the board.

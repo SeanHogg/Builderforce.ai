@@ -124,7 +124,7 @@ const DECLARED_CONTEXT_FIELDS = [
   // Campaign counters are what "how did that send do?" is answered from; the
   // body is deliberately absent — it is KB of table markup, and the model edits
   // it through the template tools rather than reading it out of the snapshot.
-  'audienceId', 'audienceName', 'transport', 'recipients', 'failed', 'opened', 'clicked', 'blockers',
+  'offer', 'audienceId', 'audienceName', 'transport', 'recipients', 'failed', 'opened', 'clicked', 'blockers',
   'mergeFields', 'assetId', 'logoUrl',
   // A social object's substance IS the posts and their engagement — Brain cannot say
   // which message worked, or write the next one, from a title alone. `posts` carries

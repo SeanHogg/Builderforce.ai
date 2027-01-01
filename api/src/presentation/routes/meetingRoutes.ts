@@ -15,7 +15,7 @@ import { reportCaughtError } from '../../application/observability/caughtErrorRe
  * manager.
  */
 import { Hono, type Context } from 'hono';
-import { and, desc, eq, inArray, gte, lte, or, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { resolveAppBaseUrl, type Env, type HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { authMiddleware, isManager } from '../middleware/authMiddleware';
@@ -41,6 +41,7 @@ import { applyMediaPrivacyMode } from '../../domain/meetings/mediaPrivacy';
 import { iceServers } from '../../application/meetings/iceServers';
 import { canJoinMediaRoom } from '../../application/meetings/mediaRoomAccess';
 import { canAccessMeeting, type MeetingCaller } from '../../application/meetings/meetingAccess';
+import { listMeetings } from '../../application/meetings/listMeetings';
 import { boundedIntParam } from './queryParams';
 import { parseBody, z, zNonEmptyString, zOptionalString, zPositiveInt } from './requestBody';
 import { admitBodyClientResult } from './clientResultHttp';
@@ -156,37 +157,19 @@ export function createMeetingRoutes(db: Db): Hono<HonoEnv> {
   // ── List ─────────────────────────────────────────────────────────────────────
   // GET /?projectId=&scope=upcoming|all
   r.get('/', async (c) => {
-    const { tenantId, segmentId } = scope(c);
-    const projectId = c.req.query('projectId');
-    const view = c.req.query('scope') ?? 'upcoming';
-
-    const conds = [eq(meetings.tenantId, tenantId), eq(meetings.segmentId, segmentId)];
-    if (projectId) conds.push(eq(meetings.projectId, Number(projectId)));
-    // Gig Marketplace (0293): a review/interview meeting is tracked against the exact
-    // work item, posting, or engagement — filter the agenda to one of them.
-    const ticketId = c.req.query('ticketId');
-    const jobId = c.req.query('jobId');
-    const engagementId = c.req.query('engagementId');
-    if (ticketId) conds.push(eq(meetings.ticketId, Number(ticketId)));
-    if (jobId) conds.push(eq(meetings.jobId, jobId));
-    if (engagementId) conds.push(eq(meetings.engagementId, engagementId));
-    if (view === 'upcoming') {
-      // Upcoming or live: not ended/cancelled, and (no schedule OR scheduled in the
-      // future OR still live).
-      // Keep every live meeting, plus scheduled ones that are undated or still in
-      // the future / within the last hour (grace for a just-started standup).
-      const cutoff = new Date(Date.now() - 60 * 60 * 1000);
-      conds.push(inArray(meetings.status, ['scheduled', 'live']));
-      conds.push(or(eq(meetings.status, 'live'), isNull(meetings.scheduledAt), gte(meetings.scheduledAt, cutoff))!);
-    }
-    const rows = await db.select().from(meetings).where(and(...conds)).orderBy(desc(meetings.scheduledAt), desc(meetings.createdAt)).limit(100);
-
-    // Attach attendees in one round-trip.
-    const ids = rows.map((m) => m.id);
-    const atts = ids.length ? await db.select().from(meetingAttendees).where(scopedToTenant(meetingAttendees, tenantId, inArray(meetingAttendees.meetingId, ids))) : [];
-    const byMeeting = new Map<string, typeof atts>();
-    for (const a of atts) { const list = byMeeting.get(a.meetingId) ?? []; list.push(a); byMeeting.set(a.meetingId, list); }
-    return c.json({ meetings: rows.map((m) => ({ meeting: m, attendees: byMeeting.get(m.id) ?? [] })) });
+    const numberQuery = (name: string) => { const value = c.req.query(name); return value ? Number(value) : undefined; };
+    return c.json({
+      meetings: await listMeetings(db, callerOf(c), {
+        segmentId: scope(c).segmentId,
+        projectId: numberQuery('projectId'),
+        // Gig Marketplace (0293): a review/interview meeting is tracked against the exact
+        // work item, posting, or engagement — filter the agenda to one of them.
+        ticketId: numberQuery('ticketId'),
+        jobId: c.req.query('jobId') || undefined,
+        engagementId: c.req.query('engagementId') || undefined,
+        upcoming: (c.req.query('scope') ?? 'upcoming') === 'upcoming',
+      }),
+    });
   });
 
   // ── Create / schedule ─────────────────────────────────────────────────────────

@@ -51,7 +51,7 @@ export function scheduledScopeFrom(search: string): { objectIds: string[]; sessi
   return { objectIds, sessionDue: params.get('session') !== '0' };
 }
 
-/** What the due objects' run answers. */
+/** What the run of the due objects, or of the session's agents, answers. */
 export interface ScheduledObjectsOutcome {
   ran: number;
   failures: string[];
@@ -87,6 +87,8 @@ export interface ScheduledPlayDeps {
    * (`reviewUnattended`) and fails with "needs re-approval" when the manifest now asks for more.
    */
   loadApproval?: () => Promise<GrantApproval | null>;
+  /** Run the session's assigned agents, when the session itself is due, after Play. Absent: the wake runs none. */
+  runAgents?: () => Promise<ScheduledObjectsOutcome>;
   /** Run the objects whose own schedule is due (WC-G023), after Play. Absent: the wake runs no objects. */
   runObjects?: (objectIds: string[]) => Promise<ScheduledObjectsOutcome>;
   /** Publish the answer (the window global in the app). */
@@ -144,15 +146,16 @@ async function withDueSchedule(played: ScheduledRunReport, runDue: () => Promise
   return { status: 'succeeded', detail: `${played.detail}; the schedule fired ${due.fired} due trigger${due.fired === 1 ? '' : 's'}` };
 }
 
-/** Fold the due objects' run into a Play that succeeded. */
-async function withDueObjects(played: ScheduledRunReport, objectIds: string[], runObjects: (ids: string[]) => Promise<ScheduledObjectsOutcome>): Promise<ScheduledRunReport> {
+/** Fold work this wake is for (its due objects, the session's agents) into a Play that succeeded. */
+async function withDueWork(played: ScheduledRunReport, noun: 'object' | 'agent', run: () => Promise<ScheduledObjectsOutcome>, asked?: number): Promise<ScheduledRunReport> {
   let outcome: ScheduledObjectsOutcome;
   try {
-    outcome = await runObjects(objectIds);
+    outcome = await run();
   } catch (error) {
-    return { status: 'failed', detail: `${played.detail}; the due objects could not run: ${message(error)}` };
+    return { status: 'failed', detail: `${played.detail}; the due ${noun}s could not run: ${message(error)}` };
   }
-  return foldDueWork(played, { ran: outcome.ran, total: objectIds.length, failures: outcome.failures, noun: 'object', verb: 'ran', always: true });
+  const { ran, failures } = outcome;
+  return foldDueWork(played, { ran, total: asked ?? ran + failures.length, failures, noun, verb: 'ran', always: asked !== undefined });
 }
 
 /**
@@ -203,9 +206,13 @@ export async function runScheduledPlay(deps: ScheduledPlayDeps): Promise<Schedul
     const scope = scheduledScopeFrom(deps.search);
     // A wake for objects only (`session=0`) does not fire the app's due schedule; the session-level wake does.
     const afterSchedule = deps.runDue && scope.sessionDue ? await withDueSchedule(report, deps.runDue) : report;
-    return afterSchedule.status === 'succeeded' && deps.runObjects && scope.objectIds.length > 0
-      ? withDueObjects(afterSchedule, scope.objectIds, deps.runObjects)
+    const { runAgents, runObjects } = deps;
+    const afterAgents = afterSchedule.status === 'succeeded' && runAgents && scope.sessionDue
+      ? await withDueWork(afterSchedule, 'agent', runAgents)
       : afterSchedule;
+    return afterAgents.status === 'succeeded' && runObjects && scope.objectIds.length > 0
+      ? withDueWork(afterAgents, 'object', () => runObjects(scope.objectIds), scope.objectIds.length)
+      : afterAgents;
   })().catch((error: unknown): ScheduledRunReport => ({ status: 'failed', detail: `the run failed: ${message(error)}` }));
 
   try {

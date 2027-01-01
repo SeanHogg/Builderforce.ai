@@ -35,6 +35,10 @@ interface DayState extends ReplayDayWindow {
 export interface WorldReplayStore {
   /** The day `at` is in, as far as it has been read. Safe to call during a render: reading on starts after it. */
   day(at: number): ReplayDayWindow;
+  /** Every day `from` up to `to` touches, as far as it has been read. The first one not read yet is read on; the rest wait for it. */
+  range(from: number, to: number): readonly ReplayDayWindow[];
+  /** Let a day that failed be read again at the next look. */
+  retry(): void;
   subscribe(listener: () => void): () => void;
   /** Changes whenever a day does. */
   version(): number;
@@ -59,13 +63,13 @@ export function createWorldReplayStore(read: (query: WorldReplayQuery) => Promis
   const days = new Map<number, DayState>();
   const listeners = new Set<() => void>();
   let version = 0;
+  let kept = DAYS_KEPT;
 
   const put = (state: DayState) => {
     // A day dropped while it was being read stays dropped.
     if (!days.has(state.from)) return;
     days.set(state.from, state);
-    version += 1;
-    for (const listener of [...listeners]) listener();
+    changed();
   };
 
   async function load(from: number, at: number): Promise<void> {
@@ -85,19 +89,52 @@ export function createWorldReplayStore(read: (query: WorldReplayQuery) => Promis
     }
   }
 
+  const changed = () => {
+    version += 1;
+    for (const listener of [...listeners]) listener();
+  };
+
+  /** The day `at` is in, now the one looked at last: to the end of the order days are dropped in. */
+  const look = (at: number): DayState => {
+    const from = Math.floor(at / DAY_MS) * DAY_MS;
+    const state = days.get(from) ?? freshDay(from);
+    days.delete(from);
+    days.set(from, state);
+    for (const oldest of days.keys()) {
+      if (days.size <= kept) break;
+      days.delete(oldest);
+    }
+    return state;
+  };
+  const readOn = (state: DayState, at: number) => { queueMicrotask(() => { void load(state.from, at); }); };
+
   return {
     day(at) {
-      const from = Math.floor(at / DAY_MS) * DAY_MS;
-      const state = days.get(from) ?? freshDay(from);
-      // Looked at last: to the end of the order days are dropped in.
-      days.delete(from);
-      days.set(from, state);
-      for (const oldest of days.keys()) {
-        if (days.size <= DAYS_KEPT) break;
-        days.delete(oldest);
-      }
-      if (wanted(state, at, clock())) queueMicrotask(() => { void load(from, at); });
+      const state = look(at);
+      if (wanted(state, at, clock())) readOn(state, at);
       return state;
+    },
+    range(from, to) {
+      const now = clock();
+      // All of the range is kept, however many days it is (a week where the viewer is touches eight).
+      kept = Math.max(DAYS_KEPT, Math.ceil((to - from) / DAY_MS) + 1);
+      const list: DayState[] = [];
+      let busy = false;
+      for (let at = from; at < to; at = Math.floor(at / DAY_MS) * DAY_MS + DAY_MS) {
+        const state = look(at);
+        const last = Math.min(to, state.from + DAY_MS) - 1;
+        const wants = wanted(state, last, now);
+        if (wants && !busy) readOn(state, last);
+        busy ||= wants || state.loading;
+        // Said as loading from the first look, before anything has been asked.
+        list.push(wants ? { ...state, loading: true } : state);
+      }
+      return list;
+    },
+    retry() {
+      let any = false;
+      for (const [from, state] of days) if (state.error) { days.set(from, { ...state, error: undefined, readAt: -Infinity }); any = true; }
+      if (any) changed();
     },
     subscribe(listener) {
       listeners.add(listener);

@@ -77,7 +77,7 @@ describe('the Knowledge place', () => {
 
   it('shows the models with the caller\'s own rights, and refreshes them', async () => {
     render(<KnowledgePlace init={initOf(true)} place={place('evermind')} />);
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(screen.getByTestId('models').textContent).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(bridge.post).toHaveBeenCalledWith('evermind.refresh');
