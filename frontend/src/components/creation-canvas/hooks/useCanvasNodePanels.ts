@@ -68,10 +68,8 @@ export function useCanvasNodePanels({ boardRef, selectedId, setInspectorFocus }:
    * found through the card itself.
    *
    * The board actions that open an object's inspector — visualize a dataset, compare
-   * projects, expand a pipeline — have a node id and no event. A node's FLOW position
-   * would have to be projected through the viewport transform to become a screen box,
-   * which is a second copy of React Flow's own maths; its rendered element (inside the
-   * board's element) already is one.
+   * projects, expand a pipeline — have a node id and no event. The card's
+   * rendered element (inside the board's element) already is a screen box.
    *
    * A LAYOUT effect and not a read during render: the card is often created in the same
    * tick as the panel that describes it, so the element does not exist yet when the panel
@@ -116,8 +114,7 @@ export function useCanvasNodePanels({ boardRef, selectedId, setInspectorFocus }:
    * the wide reading exists for. Requiring every one of those call sites to remember to
    * retarget the panel is the kind of thing one of them eventually forgets; this is the
    * single place that keeps the rule instead. It does nothing while the panel is COMPACT:
-   * a plain click on a different card opens that card's own short panel, which
-   * `onNodeClick` has already done by the time this runs.
+   * that one belongs to the card it was opened from.
    */
   // Adjusted while rendering, on the render the selection changed in — not an effect that
   // commits the stale panel first and then renders again to move it.

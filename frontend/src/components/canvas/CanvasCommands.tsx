@@ -5,7 +5,6 @@ import { CanvasMiniMapPanel } from './commands/CanvasMiniMapPanel';
 import { CanvasRailToggle } from './commands/CanvasRailToggle';
 import { Icon } from '@/components/ui/Icon';
 import { ThreeDRailCommands } from './commands/ThreeDRailCommands';
-import styles from './CanvasCommands.module.css';
 
 /*
  * THE path every canvas imports its commands from. The pieces live in `./commands/`
@@ -39,20 +38,6 @@ type CanvasCommandsProps = {
    */
   onToggleThreeD?: () => void;
   threeDActive?: boolean;
-  /**
-   * Stand the rail down entirely: this host has a command bar of its own, and every
-   * command the rail carries is contributed to that bar instead.
-   *
-   * It used to be `hideOnFlatBoard`, which stood the rail down on the flat board ONLY —
-   * so the Creation Canvas showed one bar on the board and TWO toolbars on every other
-   * surface, with Files and the accessible outline living in the bar on one surface and
-   * in the bottom-left corner on the next. A canvas either has a bar of its own or it
-   * does not; which surface it happens to be drawing does not change the answer.
-   *
-   * The mini map thumbnail is unaffected — it is a READING of the board rather than a
-   * command, and it is gated by `threeDActive` exactly as it always was.
-   */
-  hideRail?: boolean;
 };
 
 /**
@@ -64,12 +49,6 @@ type CanvasCommandsProps = {
  * at. For the same reason the flat zoom, fit and lock commands hand over to the
  * scene's own depth, zoom and reset while 3D is on. This is the ONLY command bar
  * a canvas has in either view, so a mode never has to grow a toolbar of its own.
- *
- * Both are pinned to the bottom corners of the board, so a canvas that lets a
- * full-height panel claim an edge (the Brain dock) must say so by setting
- * `--canvas-reserved-left` / `--canvas-reserved-right` to that panel's width —
- * see `.boardChrome` in the stylesheet. Without it the rail is painted over and
- * the board loses every control it has.
  */
 export function CanvasCommands({
   minimapOpen,
@@ -82,14 +61,12 @@ export function CanvasCommands({
   extraControls,
   onToggleThreeD,
   threeDActive = false,
-  hideRail = false,
 }: CanvasCommandsProps) {
   const t = useTranslations('canvasCommands');
   const toggleMinimap = useCallback(() => setMinimapOpen((open) => !open), [setMinimapOpen]);
   return <>
-    {!hideRail && <Controls
+    <Controls
       position="bottom-left"
-      className={styles.boardChrome}
       showZoom={!threeDActive}
       showFitView={!threeDActive}
       showInteractive={showInteractive && !threeDActive}
@@ -117,7 +94,7 @@ export function CanvasCommands({
         <Icon name="minimap" size={null} />
       </CanvasRailToggle>}
       {extraControls}
-    </Controls>}
+    </Controls>
     <CanvasMiniMapPanel
       minimapOpen={minimapOpen}
       setMinimapOpen={setMinimapOpen}

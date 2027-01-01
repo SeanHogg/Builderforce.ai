@@ -46,9 +46,7 @@
 .brainEmpty { margin:0; padding:9px; border:1px dashed var(--bf-border); border-radius:var(--radius-md); color:var(--canvas-ink-soft); font-size:11px; line-height:1.45; }
 
 /* The conversation AS the canvas — the zero-object surface.
-   z-index 7 puts it exactly where the 3D scene sits: under the React Flow root, which
-   the rule above raises to 9 with pointer events off so the command rail inside it
-   (and therefore the surface switcher that gets you back) stays on top and clickable.
+   z-index 7 puts it exactly where the World sits, under every layer of the canvas chrome.
    The bottom band is the composer's, read from the same measured `--composer-space`
    every other low-sitting panel clears, so the transcript can never scroll underneath
    the prompt. Colours are the Brain surface tokens the board declares for BOTH themes

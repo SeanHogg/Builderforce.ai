@@ -33,7 +33,7 @@ test.describe('Canvas offline and outage acceptance', () => {
     const boardId = await createBoard(page);
     await visitOnline(page, `/create/${boardId}`);
     // The board itself is on screen before the network goes: a page still loading is not a board being worked on.
-    const stage = page.locator('[data-cursor-mode]').filter({ visible: true }).first();
+    const stage = page.locator('[data-tour="creation-board"]').filter({ visible: true }).first();
     await expect(stage).toBeVisible({ timeout: PAGE_LOAD });
     await context.setOffline(true);
 

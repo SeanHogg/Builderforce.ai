@@ -9,7 +9,7 @@ import type { CreationFlowNode } from '../CreationNode';
 import panelStyles from '../styles/worldPanel.module.css';
 import { surfacePanelView } from './useSurfacePanelView';
 
-/** The card's own face, drawn by the SAME component the board draws it with (`renderThreeDCard`: the board's `nodeTypes`). */
+/** The card's own face (`renderThreeDCard`: `CreationNode` with the session's handlers). */
 function BoardCardFace({ card }: { card: CreationFlowNode }) {
   return useCanvasActionGroup('view').renderThreeDCard(card);
 }

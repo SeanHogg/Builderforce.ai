@@ -17,38 +17,11 @@
   background: color-mix(in srgb, var(--accent) 74%, black) !important;
 }
 
-/*
- * Board chrome steps aside for a docked side panel.
- *
- * The rail and the mini map are pinned to the bottom corners of the board. When
- * a canvas lets a full-height panel claim an edge — the Brain dock on the
- * creation canvas — anything pinned to that edge is simply painted over, and
- * the board loses zoom, fit, arrange and the mini map with no way to get them
- * back. The canvas publishes the claimed width as --canvas-reserved-left /
- * --canvas-reserved-right and the chrome moves to the far side of that panel,
- * so it always lands on the open part of the board instead of underneath it.
- *
- * --canvas-minimap-lift is the same for the bottom edge: how far a host's own
- * bottom-centre chrome (the creation canvas's prompt) pushes the corners up.
- *
- * React Flow gives every panel `margin: 15px`, so the offset is added to the
- * margin rather than replacing it. The doubled class beats React Flow's own
- * rule on specificity, which keeps stylesheet import order irrelevant.
- */
-:global(.react-flow__panel).boardChrome.boardChrome {
-  margin-left: calc(15px + var(--canvas-reserved-left, 0px));
-  margin-right: calc(15px + var(--canvas-reserved-right, 0px));
-  margin-bottom: calc(15px + var(--canvas-minimap-lift, 0px));
-}
-
 .minimapClose {
   position: absolute;
   z-index: 13;
-  /* Rides with the mini map it closes. */
-  right: calc(20px + var(--canvas-reserved-right, 0px));
+  right: 20px;
   bottom: 136px;
-  /* A margin, not part of `bottom`: the lift's percentage is of the board's WIDTH, as it is for the mini map. */
-  margin-bottom: var(--canvas-minimap-lift, 0px);
   display: grid;
   width: 24px;
   height: 24px;

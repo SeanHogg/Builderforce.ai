@@ -2,7 +2,7 @@ import type { CreationFlowNode } from './CreationNode';
 
 /**
  * What moves along with an object: the marks drawn on it, and everything a FRAME holds, in the board's order. THE one rule, asked
- * by the board's drag, the World's drag and its preview. The board is indexed once, so asking about many objects never searches it
+ * by the World's drag and its preview. The board is indexed once, so asking about many objects never searches it
  * again. An object nobody has is carrying nothing.
  */
 export function carriedNodesOf(nodes: readonly CreationFlowNode[], memberIdsOf: (frameId: string) => readonly string[]): (id: string) => string[] {
@@ -23,7 +23,3 @@ export function carriedNodesOf(nodes: readonly CreationFlowNode[], memberIdsOf: 
     return [...carried].sort((a, b) => order.get(a)! - order.get(b)!);
   };
 }
-
-/** {@link carriedNodesOf} for one object. */
-export const carriedNodeIds = (nodes: readonly CreationFlowNode[], id: string, memberIdsOf: (frameId: string) => readonly string[]): string[] =>
-  carriedNodesOf(nodes, memberIdsOf)(id);

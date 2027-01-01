@@ -66,18 +66,12 @@ export function useCanvasBoardModel() {
   /**
    * The board, read WITHOUT depending on it.
    *
-   * `updateNodeData` is handed to every card through the `nodeTypes` memo, and `nodes`
-   * changes identity on every board event — a selection, a drag, a re-measure, each
-   * streamed Brain token writing the transcript back onto the chat Object. Listing it
-   * as a dependency therefore gave React Flow a new `nodeTypes` object continuously and
-   * REMOUNTED every Object on the board, destroying the local state a card holds: the
-   * dashboard's open editor, a document's caret, a data grid's edited cell.
-   *
-   * Reported as "Edit dashboard does nothing", and that is precisely what it did: the
-   * remount lands between the mousedown that SELECTS a card and the click on a control
-   * inside it, so the first press hit an element that no longer existed and never
-   * reached a handler. Locked by `CreationCanvas.realFlow.test.tsx`, which needs the
-   * real store — a mocked XYFlow cannot see a remount.
+   * `updateNodeData` is handed to every open card, and `nodes` changes identity on every
+   * board event — a selection, a drag, each streamed Brain token writing the transcript
+   * back onto the chat Object. Listing it as a dependency would give every card a new
+   * callback each time, and a card that is replaced instead of re-rendered loses the local
+   * state it holds: the dashboard's open editor, a document's caret, a data grid's edited
+   * cell. Locked by `CreationCanvas.realFlow.test.tsx`.
    *
    * Same ref treatment, for the same reason, as `exportFromNode` and
    * `runWorkflowFromNode` below: stable identity, newest closure. `nodesRef` is the ONE
@@ -90,8 +84,8 @@ export function useCanvasBoardModel() {
    * Same treatment, for the same reason, as `nodesRef` above: the drag handler needs
    * the newest containment and must keep a stable identity, and the containment is
    * derived far below it (`useFramedBoard`, which reads the fully decorated nodes). A
-   * dependency instead of a ref would either reorder the whole component or hand React
-   * Flow a new handler on every board edit.
+   * dependency instead of a ref would either reorder the whole component or make a
+   * new handler on every board edit.
    */
   const framedBoardRef = useRef<Pick<FramedBoard, 'memberIdsOf'> & Partial<Pick<FramedBoard, 'nodes'>>>({ memberIdsOf: () => [] });
   /** The connections, on the same terms as `nodesRef` — what a compile reads. */

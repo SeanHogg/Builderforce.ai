@@ -1,19 +1,9 @@
 // @vitest-environment jsdom
 /** One header per host: the shell's own row where the host has none (the VS Code webview), only its tools where the host has one (the web Canvas). And Selected keeps its sub-tabs (a host's opened object is the ONE ObjectPanel). */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentWorldSurface } from './AgentWorldSurface';
 import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
-
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'agentWorldSurface.css'), 'utf8');
-/** The declarations of the one rule whose selector is exactly `selector`. */
-const rule = (selector: string) => {
-    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`(?:^|\\n|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
-};
 
 const mounts: HTMLElement[] = [];
 afterEach(() => { sessionStorage.clear(); mounts.splice(0).forEach(node => node.remove()); });

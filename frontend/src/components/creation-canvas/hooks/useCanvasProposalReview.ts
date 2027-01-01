@@ -4,7 +4,7 @@ import type { CreationFlowNode } from '../CreationNode';
 import { executeModelComparison } from '@/lib/modelComparison';
 import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
 import { persistCanonicalProjectPrd } from '../canvasProjectSync';
-import { type CanvasObject, canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
+import { canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
 import { associateBrainWithArtifacts } from '@/domains/canvas/domain/canvasBoard';
 import { provenanceTargets } from '@/domains/canvas/domain/canvasProvenance';
 import { selectionWithinBoard } from '@/domains/canvas/domain/selection';

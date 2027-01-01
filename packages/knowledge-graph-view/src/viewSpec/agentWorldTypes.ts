@@ -6,7 +6,6 @@ import type { RoomView } from '../roomDesigner/roomView';
 import type { ObjectViewModel } from './objectViewModel';
 import type { AgentWorldCopy } from './agentWorldCopyTypes';
 import type { RecordedReplay } from './recordedReplay';
-import type { RoomView } from '../roomDesigner/roomView';
 import type { WorldEditing, WorldObjectPlacement } from './worldEditing';
 import type { InteriorSource } from './interior/interiorSource';
 

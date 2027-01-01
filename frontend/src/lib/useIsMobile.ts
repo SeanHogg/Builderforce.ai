@@ -6,7 +6,7 @@ import { useMediaQuery } from './useMediaQuery';
  * CSS breakpoint (`@media (max-width: 640px)`) by default so JS-driven and CSS-driven
  * responsiveness agree.
  *
- * Width only — for "can the user hit a 9px target", ask `useCoarsePointer` instead.
+ * Width only: it says nothing about how precise the pointer is.
  * SSR/first-paint behaviour and the missing-`matchMedia` guard come from
  * {@link useMediaQuery}.
  */

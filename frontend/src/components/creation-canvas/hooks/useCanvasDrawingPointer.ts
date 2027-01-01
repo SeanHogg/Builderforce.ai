@@ -88,10 +88,9 @@ export function useCanvasDrawingPointer() {
       ...node.data,
       title: target ? t('annotationTitle', { title: target.data.title }) : t('sketchTitle'),
       ...patch,
-      // An annotation names what it is ON. `annotatesId` is node DATA rather
-      // than React Flow's `parentId` because only `data` survives the graph
-      // round trip (see `persistedGraphFromBoard`) — a parent id would be
-      // silently dropped on save and the mark would come back detached.
+      // An annotation names what it is ON. `annotatesId` is node DATA because only
+      // `data` survives the graph round trip (see `persistedGraphFromBoard`) — on the
+      // node itself it would be dropped on save and the mark would come back detached.
       ...(target ? { annotatesId: target.id, status: '' } : {}),
     };
     if (target) node.zIndex = 6;

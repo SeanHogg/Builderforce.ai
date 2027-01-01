@@ -18,7 +18,7 @@ export const useCanvasSelection = () => board.useGroup('selection');
 export const useCanvasNoticeText = () => board.useGroup('noticeText');
 /** The pill's writers (`setNotice`, `noteSaveState`) — never re-render their reader. */
 export const useCanvasNoticeWriters = () => board.useGroup('noticeWriters');
-/** The React Flow instance, the element it is measured through, and the placement helpers. */
+/** The World's camera, the element it is measured through, and the placement helpers. */
 export const useCanvasFlowRefs = () => board.useGroup('flow');
 /** The refs async readers share (and `commitRevision`) — never change identity. */
 export const useCanvasRefsSlice = () => board.useGroup('refs');
@@ -38,7 +38,7 @@ export const useCanvasFocusSlice = () => board.useGroup('focus');
 export const useCanvasLiveSlice = () => board.useGroup('live');
 /** The pen in hand, the pointer gesture and the connector's kind and style. */
 export const useCanvasDrawingSlice = () => board.useGroup('drawing');
-/** The minimap, hidden objects, the phone viewport, the title and the scope mode. */
+/** The stored camera, hidden objects, the phone viewport, the title and the scope mode. */
 export const useCanvasViewSlice = () => board.useGroup('view');
 /** The branch parent, the merge under review and the build in progress. */
 export const useCanvasBranchingSlice = () => board.useGroup('branching');

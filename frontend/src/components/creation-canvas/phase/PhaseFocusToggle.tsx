@@ -14,7 +14,7 @@ function PhaseFocusIcon() {
 /**
  * "Phase focus" — whether the board brings the phase's kinds forward and dims the rest.
  *
- * A row in the ••• menu's view trough, beside the mini map and the marquee: it changes
+ * A row in the ••• menu's view trough, beside the other view commands: it changes
  * how the board is LOOKED at, which is exactly what that trough holds. Never a floating
  * pill. Self-contained: it reads and writes the preference through `CanvasPhaseContext`
  * and draws nothing outside a canvas.

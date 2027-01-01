@@ -47,19 +47,6 @@ describe('regression: the floating prompt keeps a usable width', () => {
 });
 
 describe('regression: the wider prompt covers nothing', () => {
-  it('regression: the mini map and its close button rise above the prompt where the stage cannot hold them side by side', () => {
-    const lift = /--canvas-minimap-lift:clamp\(0px,\(var\(--prompt-width\) \+ (\d+)px - \(100% - var\(--brain-dock-left,0px\) - var\(--brain-dock-right,0px\)\)\) \* \d+,var\(--composer-space\)\)/.exec(WIDE);
-    // The mini map: 200px and its 15px margin, on each side of a centred prompt.
-    expect(Number(lift?.[1])).toBeGreaterThanOrEqual(2 * 215);
-    const chrome = read('../canvas/CanvasCommands.module.css');
-    expect(base(chrome, ':global(.react-flow__panel).boardChrome.boardChrome')).toContain('margin-bottom:calc(15px + var(--canvas-minimap-lift,0px))');
-    expect(base(chrome, '.minimapClose')).toContain('margin-bottom:var(--canvas-minimap-lift,0px)');
-  });
-
-  it('regression: the board in the World panel, which already ends above the prompt, lifts nothing', () => {
-    expect(base(read('stage/objectHost.module.css'), '.boardFrame[data-in-panel]')).toContain('--canvas-minimap-lift:0px');
-  });
-
   it('regression: the Brain launcher and the outline stand above the prompt\'s measured edge, whatever its width', () => {
     expect(base(read('styles/brain.module.css'), '.brainDockLauncher')).toContain('bottom:calc(var(--composer-space) + 8px)');
     expect(base(read('styles/panels.module.css'), '.canvasOutline')).toContain('bottom:calc(var(--composer-space) + 8px)');

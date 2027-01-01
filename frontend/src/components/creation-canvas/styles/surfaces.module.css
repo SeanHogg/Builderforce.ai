@@ -100,9 +100,8 @@
    canvas that reserves nothing. Either way the user drags it to any width, which
    arrives as an inline --brain-dock-size. */
 /* ── OBJECT-SCOPED SURFACES ──────────────────────────────────────────────────────
-   One object, given the canvas. z-index 7 is the surface layer, the same place the 3D
-   scene and the conversation sit: under the React Flow root (raised to 9 with pointer
-   events off) so the command rail inside it stays reachable. It is full bleed, so it owes
+   One object, given the canvas. z-index 7 is the surface layer, the same place the
+   World and the conversation sit, under the canvas chrome. It is full bleed, so it owes
    BOTH bands: the bottom is the composer's, from the measured `--composer-space` every low
    panel clears, and the top is the floating chrome's, from `--canvas-top-chrome-space` —
    without it this surface drew its own header underneath the session pill.

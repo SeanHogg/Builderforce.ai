@@ -166,38 +166,3 @@ export function isProjectedAgentNode(node: { data: Readonly<Record<string, unkno
 export function projectedManifestAgent(node: { data: Readonly<Record<string, unknown>> }): ManifestAgent | null {
   return isProjectedAgentNode(node) && isRecord(node.data.manifestAgent) ? node.data.manifestAgent as unknown as ManifestAgent : null;
 }
-
-/** Board spacing for projected agent cards — a column to the right of everything on the board. */
-export const MANIFEST_AGENT_CARD_GAP = 120;
-export const MANIFEST_AGENT_CARD_STEP = 160;
-
-/** A projected agent node as the BOARD renders it: a card that stands where it is put and cannot be dragged, wired or deleted. */
-export interface ManifestAgentCard extends ManifestAgentNode {
-  type: 'creation';
-  position: { x: number; y: number };
-  draggable: false;
-  deletable: false;
-  connectable: false;
-}
-
-/**
- * The projected agents as board cards: one column right of the board's visible objects, top-aligned with them (at the
- * origin on an empty board). Derived every render — a projection has no stored position, and nothing a person does to
- * the board writes one.
- */
-export function manifestAgentCards(
-  board: ReadonlyArray<{ position: { x: number; y: number }; width?: number | null; measured?: { width?: number }; hidden?: boolean }>,
-  agentNodes: readonly ManifestAgentNode[],
-): ManifestAgentCard[] {
-  const shown = board.filter((node) => node.hidden !== true);
-  const right = shown.length ? Math.max(...shown.map((node) => node.position.x + (node.measured?.width ?? node.width ?? 0))) + MANIFEST_AGENT_CARD_GAP : 0;
-  const top = shown.length ? Math.min(...shown.map((node) => node.position.y)) : 0;
-  return agentNodes.map((node, index) => ({
-    ...node,
-    type: 'creation',
-    position: { x: right, y: top + index * MANIFEST_AGENT_CARD_STEP },
-    draggable: false,
-    deletable: false,
-    connectable: false,
-  }));
-}

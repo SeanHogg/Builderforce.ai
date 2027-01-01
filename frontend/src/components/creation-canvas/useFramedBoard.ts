@@ -24,7 +24,7 @@ import type { CreationFlowNode } from './CreationNode';
  *    workflow editor, which was a SECOND canvas with its own palette, node renderer
  *    and selection model, drawn over a board that already had all three.
  *
- * Hidden rather than filtered out: React Flow keeps a hidden node's identity, so a
+ * Hidden rather than filtered out: a hidden node keeps its identity, so a
  * selection, an in-flight edit and the undo stack survive a collapse. Dropping the
  * nodes from the array would make collapsing a frame indistinguishable from deleting
  * its contents as far as everything downstream is concerned.
@@ -96,7 +96,7 @@ export function useFramedBoard(
   const framedEdges = useMemo(() => {
     // Two steps inside one put-away section that both feed the same downstream step
     // collapse to the SAME chip-to-step connection. Drawn twice they are two identical
-    // arrows stacked on each other, and clicking one selects whichever React Flow put
+    // arrows stacked on each other, and clicking one selects whichever is
     // on top — so the second is dropped rather than rendered invisibly.
     const drawn = new Set<string>();
     return edges.flatMap((edge) => {

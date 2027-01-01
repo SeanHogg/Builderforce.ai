@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carriedNodeIds } from './canvasCarriedNodes';
+import { carriedNodesOf } from './canvasCarriedNodes';
 import { moveNodesIntoFrame } from './canvasIntoFrame';
 import { canvasNodeDimensions } from './creationCanvasLayout';
 import type { CreationFlowNode } from './CreationNode';
@@ -43,7 +43,8 @@ describe('moving objects into a frame', () => {
 
 it('a frame carries what it holds, and an object the marks drawn on it', () => {
   const nodes = [node('frame', 'frame', 0, 0), node('a', 'note', 10, 10), node('ink', 'drawing', 0, 0, 5, 5, { annotatesId: 'a' })];
-  expect(carriedNodeIds(nodes, 'frame', () => ['a'])).toEqual(['a']);
-  expect(carriedNodeIds(nodes, 'a', () => [])).toEqual(['ink']);
-  expect(carriedNodeIds(nodes, 'gone', () => [])).toEqual([]);
+  const carriedBy = carriedNodesOf(nodes, () => ['a']);
+  expect(carriedBy('frame')).toEqual(['a']);
+  expect(carriedBy('a')).toEqual(['ink']);
+  expect(carriedBy('gone')).toEqual([]);
 });

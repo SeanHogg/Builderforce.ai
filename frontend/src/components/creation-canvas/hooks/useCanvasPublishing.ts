@@ -9,7 +9,7 @@ import { publishSite } from '@/lib/siteApi';
 import { deleteIdeProject } from '@/lib/ideProjectsApi';
 import { embeddedAppsApi } from '@/lib/embeddedApps';
 import { newNode } from '../canvasNodeHelpers';
-import { addEdge, type Edge } from '@/domains/canvas/domain/boardGraph';
+import { addEdge } from '@/domains/canvas/domain/boardGraph';
 import { canvasBuildBinding, canvasBuildModality, canvasBuildPatch } from '@/lib/canvasBuild';
 import { canvasAppLocalKey, LOCAL_APP_KEY_FIELD, sessionApps } from '@/lib/canvasSessionApp';
 import { discardLocalWorkspace } from '@/lib/workspace/localFileStore';

@@ -81,8 +81,6 @@
      redefines `--bf-*`, so a Brain looks the same here as on every other surface. A Brain
      header is the soft accent half-mixed into the surface:
      `color-mix(in srgb, var(--bf-accent-soft) 50%, var(--bf-surface))`. */
-  --creation-dot: #d4dce8;
-  --creation-minimap-mask: color-mix(in srgb, var(--canvas-board) 76%, transparent);
 
   /* ---------------------------------------------------------------------
      The board's OWN categorical palette (PRD 21 §2.6 rule 9: "the board
@@ -97,7 +95,7 @@
 
      Declared once, on the light selector, so they carry into dark as well: a
      saturated identity hue reads on the paper board and on the slate one, and
-     the three that do NOT are overridden in the dark block near the end. What
+     the one that does NOT is overridden in the dark block near the end. What
      must never happen is a board hue inheriting the SHELL's tokens — that is
      the flattening this file's header warns about.
 
@@ -119,16 +117,12 @@
      tile so one trend does not read green on one card and grey on the other. */
   --canvas-trend-up: #1bab75;
 
-  /* Live collaborators. Four hues, assigned round-robin by join order. */
+  /* Live collaborators. Four hues, one per person by their id (`lib/canvas/presenceColor`). */
   --canvas-presence-1: #d946ef;
   --canvas-presence-2: #f97316;
   --canvas-presence-3: #059669;
   --canvas-presence-4: #2563eb;
 
-  /* A frame is a labelled region drawn UNDER objects, so it is a tint rather
-     than a surface — pale enough that a white card still reads as raised. */
-  --canvas-frame-fill: #f8f6ff;
-  --canvas-frame-border: #9d8bea;
   --canvas-edge: #7b8aa0;
 
   /* The two inks a widget picks between when its fill is chosen at RUNTIME (a
@@ -236,79 +230,10 @@
    from this ONE number instead of each guessing its own offset. */
 .flowWrap {
   height:100%; position:relative; background:var(--canvas-board-background); --composer-space:112px;
-  /* The dock's footprint, restated under the name the shared canvas chrome reads
-     (see CanvasCommands.module.css). One source, so the command rail and the mini
-     map move out from under a docked Brain exactly like every panel above. */
-  --canvas-reserved-left:var(--brain-dock-left, 0px);
-  --canvas-reserved-right:var(--brain-dock-right, 0px);
   /* The floating prompt's widest, and the most it leaves free at each side (`.composerDock`). */
   --prompt-width:700px; --prompt-corner:300px;
-  /* The mini map needs 230px beside the prompt. On a stage too narrow for that it stands above the prompt: the
-     clamp is 0 while there is room and the whole prompt band as soon as there is not. */
-  --canvas-minimap-lift:clamp(0px, (var(--prompt-width) + 460px - (100% - var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px))) * 999, var(--composer-space));
 }
 @media (max-width:1100px) { .flowWrap { --prompt-width:520px; --prompt-corner:260px; } }
-/* Do not rely on the OS grab cursor:some Windows/Chrome combinations render it as
-   an almost solid white shape on this board. The outlined SVG stays legible on both
-   the canvas and cards while retaining the familiar whiteboard hand affordance. */
-.flowWrap[data-cursor-mode='pan'] :global(.react-flow__pane),
-.flowWrap[data-cursor-mode='pan'] :global(.react-flow__node.draggable) {
-  cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M10 14V7a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-5a2 2 0 0 1 4 0v6-3a2 2 0 0 1 4 0v8c0 6-4 10-10 10h-1c-4 0-6-2-8-5l-3-5a2.2 2.2 0 0 1 3.5-2.6L10 18z' fill='%23ffffff' stroke='%230f172a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 12 8, grab;
-}
-.flowWrap[data-cursor-mode='pan'] :global(.react-flow__pane.dragging),
-.flowWrap[data-cursor-mode='pan'] :global(.react-flow__pane:active),
-.flowWrap[data-cursor-mode='pan'] :global(.react-flow__node.dragging) {
-  cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M10 14V7a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-5a2 2 0 0 1 4 0v6-3a2 2 0 0 1 4 0v8c0 6-4 10-10 10h-1c-4 0-6-2-8-5l-3-5a2.2 2.2 0 0 1 3.5-2.6L10 18z' fill='%23dbeafe' stroke='%230b1220' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 12 8, grabbing;
-}
-.flowWrap[data-cursor-mode='draw'] :global(.react-flow__pane) { cursor:crosshair; }
-
-/* 3D view:the board hands the surface over to the 3D scene.
-   React Flow writes `position:relative; z-index:0` as an INLINE style on its
-   own root (`{...style, ...wrapperStyle}` — its own values win, so even the
-   `style` prop cannot change them). That inline pair makes the root a stacking
-   context, which traps the command rail at its z-index 5 INSIDE it:the scene
-   at z-index 7 painted over the whole subtree and the board lost every control
-   it had the moment 3D opened. `!important` is the only thing that outranks an
-   inline declaration, and it is what actually keeps the rail on screen — a
-   plain `z-index:9` here is silently dead. The flat graph is hidden and the
-   root is raised ABOVE the scene with pointer events off, leaving only the rail
-   (and the mini map close) clickable. Remote cursors are hidden too:they are
-   projected from the 2D viewport and would float over the scene pointing at
-   nothing. */
-.flowWrap:not([data-view='graph']) :global(.react-flow) { z-index:9 !important; pointer-events:none; background:transparent; }
-.flowWrap:not([data-view='graph']) :global(.react-flow__viewport),
-.flowWrap:not([data-view='graph']) :global(.react-flow__background),
-.flowWrap:not([data-view='graph']) .remoteCursor { display:none; }
-.flowWrap:not([data-view='graph']) :global(.react-flow__controls) { pointer-events:auto; }
-/* ── `.flowWrap :global(...)`, WITH THE SPACE ──────────────────────────────────────
-   Thirteen rules in this file were written `.flowWrap:global(.react-flow__…)`, which
-   compiles to a COMPOUND selector — one element carrying both classes. React Flow puts
-   every one of these classes on a DESCENDANT of `.flowWrap`, never on `.flowWrap`
-   itself, so none of the thirteen had ever matched anything. The rule below used to
-   read `.flowWrap:global(.react-flow__controls), .flowWrap :global(.react-flow__minimap)`
-   — the two halves of one declaration written both ways — which is what gives the typo
-   away.
-
-   What that cost, in the order it was noticed: the phone's `display:none` for the
-   desktop zoom rail never fired, so React Flow's own vertical control column kept
-   drawing at the left edge UNDERNEATH the phone's board rail. Two floating toolbars
-   down the same edge of a 360px screen, one of them the desktop's. The rest of the
-   family went with it — the edge/label colours, the control-button and mini-map chrome
-   (including both dark-theme overrides), and the phone rule that keeps the interactive
-   viewport clear of the prompt. */
-.flowWrap :global(.react-flow__edge-path) { stroke:var(--canvas-line); stroke-width:1.6; }
-.flowWrap :global(.react-flow__edge-text) { fill:var(--canvas-muted); font-size:10px; }
-.flowWrap :global(.react-flow__edge-textbg) { fill:#f7faff; }
-.flowWrap :global(.react-flow__controls), .flowWrap :global(.react-flow__minimap) { border:1px solid var(--canvas-line); box-shadow:0 7px 20px rgba(60,48,36,.1); border-radius:var(--radius-md); overflow:hidden; }
-.flowWrap :global(.react-flow__controls-button) { background:#fff; border-color:var(--canvas-line); color:var(--canvas-muted); }
-/* One cursor, positioned in FLOW coordinates inside React Flow's own viewport
-   (see `RemoteCursors.tsx`). The pane's transform carries it during a pan, so
-   there is no absolutely-positioned overlay to keep in step with the board and
-   nothing to clip. The counter-scale is applied inline from the live zoom, which
-   is why the transform is not declared here. */
-.remoteCursor { position:absolute; top:0; left:0; z-index:12; transform-origin:0 0; display:grid; grid-template-columns:13px auto; align-items:start; pointer-events:none; filter:drop-shadow(0 2px 3px var(--canvas-shadow)); }
-.remoteCursor i { font-size:17px; line-height:1; font-style:normal; }
-.remoteCursor b { margin:12px 0 0 2px; padding:3px 6px; border-radius:var(--radius-sm); background:currentColor; color:var(--text-on-accent); font-size:8px; white-space:nowrap; }
 
 /* The embedded workspace. Its regions are drawn in the app shell's tokens (they are also
    Studio's); here those tokens are re-pointed at the canvas palette, so the workspace is
@@ -356,12 +281,6 @@
   /* With no floating prompt the Brain pill (44px, 8px above the timeline) stands at the bottom of the
        World: the site card, which must be read in full, stands above it. */
   .flowWrap:has([data-testid='canvas-brain-launcher']:not([data-prompt='float'])) :global(.aw-stage > .aw-sign[data-guidance]) { bottom:60px; }
-  /* The composer is a dock on phones, so the interactive viewport must end
-       above it. Nodes and React Flow controls can no longer settle underneath
-       the prompt. */
-  .flowWrap :global(.react-flow) { height:calc(100% - var(--composer-space)); }
-  .flowWrap :global(.react-flow__minimap) { display:none; }
-  .flowWrap :global(.react-flow__controls) { display:none; }
   /* BRAIN NEVER COVERS THE SURFACE UNINVITED, and on a phone that means a SHEET with a
        declared top and bottom rather than a card with a height.
 
@@ -374,20 +293,12 @@
        this is, and the box they type in — are never underneath it. `[data-size]` goes with
        the height: a sheet between two measured edges has one size. */
   .brainDock { top:calc(var(--canvas-top-chrome-space) + 8px); left:0; right:0; bottom:var(--composer-space); width:auto; height:auto; max-height:none; border-radius:var(--radius-lg) var(--radius-lg) 0 0; border-left:0; border-right:0; border-bottom:0; box-shadow:0 -10px 34px var(--canvas-shadow); }
-  /* The bottom sheet claims no side (the side insets zero out with the dock width
-       above), so a surface that has taken the centre gives up the bottom edge instead. */
-  .flowWrap:not([data-view='graph']) { --canvas-reserved-bottom:var(--composer-space, 0px); }
   }
   /* Capture actions in a narrow editor still scroll rather than pushing the title. */
   .canvasShell[data-host='editor'] .hostActions { max-width:34vw; overflow-x:auto; scrollbar-width:none; }
   .canvasShell[data-host='editor'] .hostActions::-webkit-scrollbar { display:none; }
   .canvasShell[data-host='editor'] .hostActions .secondaryButton { display:grid; min-width:36px; }
 }
-.flowWrap :global(.react-flow__controls-button),
-.flowWrap :global(.react-flow__minimap) { background:var(--canvas-panel); border-color:var(--canvas-line); color:var(--canvas-ink); }
-.flowWrap :global(.react-flow__controls-button:hover) { background:var(--canvas-hover); }
-.flowWrap :global(.react-flow__edge-textbg) { fill:var(--canvas-board); }
-.flowWrap :global(.react-flow__edge-text) { fill:var(--canvas-muted); }
 
 /* The Canvas is a workspace, so its dark theme uses layered ink surfaces instead
    of the marketing site's near-black background. This keeps hierarchy visible
@@ -422,21 +333,9 @@
   --canvas-widget-border:rgba(148,163,184,.26);
   --canvas-widget-icon-bg:#1b2c46;
   --canvas-widget-icon:#9dbbe4;
-  --creation-dot:rgba(116,145,184,.24);
-  --creation-minimap-mask:rgba(7,14,25,.76);
-  /* The three board hues that do NOT survive the move to slate: a frame's pale
-     tint and its border become a dark tint, and the edge lifts so it stays
-     visible against the board's near-black. */
-  --canvas-frame-fill:#1b1a33;
-  --canvas-frame-border:#6f5fc0;
+  /* The one board hue that does NOT survive the move to slate: the edge lifts so it
+     stays visible against the board's near-black. */
   --canvas-edge:#5a6b83;
-}
-:global(html:not([data-theme='light'])) .flowWrap :global(.react-flow__controls-button),
-:global(html:not([data-theme='light'])) .flowWrap :global(.react-flow__minimap) {
-  background:#111d2f;
-}
-:global(html:not([data-theme='light'])) .flowWrap :global(.react-flow__controls-button svg) {
-  fill:#c6d4e8;
 }
 
 /* ── THE PHASE LENS (PRD 32) ────────────────────────────────────────────────────────

@@ -52,10 +52,8 @@ export function VideoBody({ data }: CreationBodyProps) {
 
 /**
  * variant="card": the document only. Version, privacy, template, page setup and
- * the AI tools all moved to the inspector's résumé section (opened by clicking
- * this card — see `onNodeClick` and `ResumeInspectorSection` in
- * CreationCanvas.tsx), so this no longer needs the tailor/detach/share
- * callbacks that section uses instead.
+ * the AI tools are in the inspector's résumé section (`ResumeInspectorSection`),
+ * so this does not need the tailor/detach/share callbacks that section uses.
  */
 export function ResumeBody({ data }: CreationBodyProps) {
   const { edit } = useCreationNodeActions();

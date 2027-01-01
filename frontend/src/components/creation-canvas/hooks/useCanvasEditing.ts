@@ -68,8 +68,8 @@ export function useCanvasEditing() {
    * nudge keys, all of which skip a locked object.
    *
    * It reads `nodesRef` rather than `nodes` deliberately: this callback is handed to
-   * every card through `canvasNodeTypes`, and a dependency on the board itself would
-   * give React Flow a new `nodeTypes` object on every edit and remount the whole board.
+   * every open card (`renderThreeDCard`), and a dependency on the board itself would
+   * give the cards a new callback, and a new render, on every edit.
    */
   const deleteObjects = useCallback((ids: readonly string[]) => {
     if (!canEdit) return;
@@ -90,7 +90,7 @@ export function useCanvasEditing() {
     setSelectedId((current) => (current && removable.has(current) ? null : current));
     setNotice(t('noticeObjectsDeleted', { count: removable.size }));
   }, [canEdit, nodesRef, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
-  /** Stable across renders so `canvasNodeTypes` keeps its identity — see above. */
+  /** Stable across renders — see above. */
   const deleteNodeFromCard = useCallback((nodeId: string) => deleteObjects([nodeId]), [deleteObjects]);
   const deleteSelection = useCallback(() => deleteObjects(selectionIds()), [deleteObjects, selectionIds]);
 

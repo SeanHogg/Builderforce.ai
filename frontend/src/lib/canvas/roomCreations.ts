@@ -1,6 +1,4 @@
 import { DEFAULT_ROOM_GEOMETRY, type RoomGeometry } from '@builderforce/creation-canvas-contract';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import type { MeshFormat } from '@/lib/creativeGeometry';
 import type { CreationObjectKind } from '@/domains/canvas/domain/canvasObject';
 import { placeSessionInRoom, type RoomSessionPlacement } from './roomSession';
 import type { RoomSpot } from './roomSpots';
@@ -47,30 +45,6 @@ export function isRoomCreationKind(kind: CreationObjectKind): boolean {
  */
 export function leadsToRoom(kind: CreationObjectKind): boolean {
   return kind === 'room' || isRoomCreationKind(kind);
-}
-
-/** One creation as the room reads it. Built from a board object by `roomCreationsOf`. */
-export interface RoomCreation {
-  id: string;
-  kind: CreationObjectKind;
-  /** The object's own title; empty when it has none (the room names it "Untitled"). */
-  title: string;
-  /** A picture of what it produced, when it has one. */
-  preview?: string | undefined;
-  /** The mesh it exported, when it exported one — drawn as geometry, not a picture. */
-  geometry?: { url: string; format: MeshFormat } | undefined;
-  accent?: string | undefined;
-  /** The surface it opens into at full size, or null when the room IS its view. */
-  surface: CanvasSurfaceId | null;
-  /**
-   * The artifact URL of a Roblox place — present only for a game whose runtime is the
-   * walkable world. It is what the room plays IN the room: Play on such a game drops
-   * the walker into its level without leaving the surface (`RoomLevelStage`). A web
-   * game has none and opens the play surface. Kept as the URL, not the parsed level,
-   * because this list is rebuilt on every board change and a level is read once, by
-   * the stand and the stage that actually show it.
-   */
-  placeUrl?: string | undefined;
 }
 
 /**

@@ -14,7 +14,7 @@ import {
     approach, blendOrbit, clamp, coupledPitch, DOLLY_MAX, DOLLY_MIN, FLAT_PITCH, flyEase, followSettled, followStep, lerp,
     MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR, ORBIT_DEG_PER_PX, WALK_DISTANCE, WALK_PITCH, type CameraModel, type FollowOptions,
 } from './rigMath';
-import { RigState, type FollowTarget } from './rigState';
+import { RigState, type FollowTarget, type GroundExtent } from './rigState';
 
 export { CAMERA_DISTANCE, DEFAULT_FOV, FLAT_PITCH, MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR, ORBIT_DEG_PER_PX, ORBIT_KEY_DEG } from './rigMath';
 export { approach, coupledPitch, flyEase, followSettled, followStep, WALK_PITCH, WHEEL_ZOOM, type CameraModel, type FollowOptions, type FollowPose } from './rigMath';

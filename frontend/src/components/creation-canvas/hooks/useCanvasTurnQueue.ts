@@ -21,11 +21,10 @@ export function useCanvasTurnQueue({ evaluateCanvas, exportArtifact }: {
   const { prompt, setPrompt } = useCanvasPromptSlice();
   const { t } = useCanvasI18nSlice();
   /**
-   * Export from a card, at the identity React Flow needs.
+   * Export from a card, at a stable identity.
    *
    * `exportArtifact` closes over `nodes`, so a card holding it directly would
-   * either export a stale document or force `nodeTypes` to change on every board
-   * edit — remounting every Object. The ref keeps the callback stable while
+   * either export a stale document or render again on every board edit. The ref keeps the callback stable while
    * always running the newest closure, so a paragraph typed a moment ago is in
    * the file.
    */

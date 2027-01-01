@@ -42,7 +42,7 @@ export function useKeepAliveSlot(hostClassName: string, slot: HTMLElement | null
   }, [host]);
 
   // Panel / full screen / closed — CSS on the host only (`useFollowSlot`); with no slot it is hidden, its document kept alive.
-  useFollowSlot(host, slot, 'hide');
+  useFollowSlot(host, slot);
 
   return { host, parkRef };
 }

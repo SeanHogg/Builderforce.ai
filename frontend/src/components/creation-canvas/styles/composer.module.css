@@ -20,8 +20,7 @@
    It shifts by exactly the width a docked Brain reserved, so it stays centred on
    whatever board is left — and it never moves when Brain floats, docks, or closes.
    Its side margins (`--prompt-corner` at most) shrink with the stage, never under 16px, so the prompt keeps its full
-   width (`--prompt-width`) for as long as the stage has it. Both are set on `.flowWrap` (CreationCanvas.module.css),
-   which also lifts the mini map above the prompt where the margin no longer clears it. */
+   width (`--prompt-width`) for as long as the stage has it. Both are set on `.flowWrap` (CreationCanvas.module.css). */
 /* z-index ABOVE the floating chrome (`.floatCard`, 20): the prompt is the board's primary
    input, and its own popovers — the model menu, the starting-point picker, the attachment
    list — open upward out of it. Below the chrome, any of those that reached a card's band

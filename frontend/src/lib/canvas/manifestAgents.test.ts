@@ -5,7 +5,6 @@ import { boardAgentOccupants, boardAgents } from './boardAgents';
 import {
   appManifestAgentNodes,
   isProjectedAgentNode,
-  manifestAgentCards,
   manifestAgentIdOf,
   manifestAgents,
   projectedManifestAgent,
@@ -48,13 +47,6 @@ describe('appManifestAgentNodes — the projection', () => {
 describe('every surface derives from the projection', () => {
   const nodes = appManifestAgentNodes(EMPTY_BOARD, appManifest);
   const nodeIds = nodes.map((node) => node.id);
-
-  it('the board: one fixed card per node, with no code card on it', () => {
-    const cards = manifestAgentCards(EMPTY_BOARD.map((node) => ({ ...node, position: { x: 0, y: 0 } })), nodes);
-    expect(cards.map((card) => card.id)).toEqual(nodeIds);
-    expect(cards.every((card) => card.type === 'creation' && !card.draggable && !card.deletable && !card.connectable)).toBe(true);
-    expect(EMPTY_BOARD.some((node) => node.data.kind === 'code')).toBe(false);
-  });
 
   it('the room: one agents desk per node, keyed by the node and its declaration', () => {
     const desks = roomStationInstances(EMPTY_BOARD, undefined, { appManifest }).filter((instance) => instance.station === 'agents');

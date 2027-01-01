@@ -21,7 +21,6 @@ export function CanvasMiniMapPanel({ minimapOpen, setMinimapOpen, threeDActive, 
   return <>
     <MiniMap
       position="bottom-right"
-      className={styles.boardChrome}
       pannable
       zoomable
       nodeColor={nodeColor}
