@@ -191,13 +191,9 @@ describe('AgentWorldSurface shell parity', () => {
         expect(screen.getByTestId('agent-world-tab-editor')).toBeTruthy();
     });
 
-    it('renders the methodology strip only when stages are passed', () => {
-        const onStage = vi.fn();
-        render(<AgentWorldSurface stages={[{ id: 's1', title: 'Plan', current: true }]} onStage={onStage} />);
-        const button = screen.getByRole('button', { name: 'Plan' });
-        expect(button.getAttribute('aria-current')).toBe('step');
-        fireEvent.click(button);
-        expect(onStage).toHaveBeenCalledWith('s1');
+    it('lists no methodology stages in its header: the menu\'s towns show them', () => {
+        render(<AgentWorldSurface stages={[{ id: 's1', title: 'Plan', current: true }]} onStage={vi.fn()} />);
+        expect(screen.queryByRole('button', { name: 'Plan' })).toBeNull();
     });
 });
 

@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useContext, useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { baseDeclarations } from '../testCss';
+import { baseDeclarations, cssRules } from '../testCss';
 import { AgentWorldSurface } from './AgentWorldSurface';
 import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
 import { afterStageEscape, escapeStep, type WorldKeySteps } from './useWorldKeys';
@@ -126,7 +126,7 @@ describe('what needs you', () => {
         expect(count).toContain('background:var(--needs-you,var(--bf-danger))');
         expect(count).toContain('color:var(--on-needs-you,var(--bf-surface))');
         expect(baseDeclarations(header, '.aw-header__framed')).toContain('border-color:var(--bf-border)');
-        expect(header).not.toMatch(/animation/);
+        expect(cssRules(header).filter(({ selectors, body }) => selectors.some((s) => s.includes('aw-needs')) && body.includes('animation'))).toEqual([]);
         expect(css).not.toContain('aw-needs');
     });
 

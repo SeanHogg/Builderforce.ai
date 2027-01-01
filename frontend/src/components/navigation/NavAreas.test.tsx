@@ -11,6 +11,11 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: state.signedIn }) }));
 vi.mock('@/lib/destinations/useDestinations', () => ({ useNavGroups: () => NAV_GROUPS.filter((group) => !group.superadminOnly) }));
+// What a guest may open is the routing's to decide (`destinationReachable`): here one place is closed to them.
+vi.mock('@/lib/destinations/useNavPlaces', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/destinations/useNavPlaces')>()),
+  hrefReachable: (href: string, signedIn: boolean) => signedIn || !href.startsWith('/insights'),
+}));
 // Idea's own rows are `SessionRows*.test.tsx`'s.
 vi.mock('./SessionRows', () => ({ SessionRows: () => null }));
 vi.mock('./InstalledAppsNav', () => ({ InstalledAppsNav: () => null }));
@@ -82,7 +87,7 @@ describe('the towns of the menu', () => {
     });
     expect(drawn).toHaveLength(13);
     expect(new Map(drawn).get('nav.group.marketplace')).toBe(true);
-    expect(drawn.some(([, open]) => !open)).toBe(true);
+    expect(new Map(drawn).get('nav.group.insights')).toBe(false);
   });
 
   it('closes the open menu when a place is followed, and not when a town is chosen', () => {

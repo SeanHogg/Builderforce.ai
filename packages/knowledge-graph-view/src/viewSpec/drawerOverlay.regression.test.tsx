@@ -38,7 +38,8 @@ describe('the left panel overlays a full-bleed stage', () => {
                 for (const selector of selectors) {
                     // The drawer's open state may style the drawer and what is inside it, never its siblings or the stage.
                     expect(selector, selector).not.toMatch(/:has\(\s*\.aw-drawer/);
-                    expect(selector, selector).not.toMatch(/\.aw-shell\[data-open/);
+                    // The session's tools stand over the stage, not in it: a narrow window puts them away for the panel.
+                    if (!selector.includes('.aw-tools')) expect(selector, selector).not.toMatch(/\.aw-shell\[data-open/);
                     expect(selector, selector).not.toMatch(/\.aw-drawer\[data-open[^\]]*\]\s*[~+]/);
                 }
             }

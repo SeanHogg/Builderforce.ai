@@ -78,7 +78,8 @@ describe('going in and out', () => {
         fireEvent.click(screen.getByTestId('agent-world-object-enter'));
         expect(inside()).toBeTruthy();
         escape();
-        expect(screen.getByText('panel of object:mail')).toBeTruthy();
+        // In the panel: the header names the open object too.
+        expect(screen.getByText('panel of object:mail', { selector: 'b' })).toBeTruthy();
     });
 
     it('an object deleted while a person is inside it leaves them in the World', () => {
@@ -144,7 +145,8 @@ describe('the checks', () => {
         press(/Subject/);
         press('Open Spring mail');
         expect(onPlace).toHaveBeenCalledWith('object:mail');
-        expect(screen.getByText('panel of object:mail')).toBeTruthy();
+        // In the panel: the header names the open object too.
+        expect(screen.getByText('panel of object:mail', { selector: 'b' })).toBeTruthy();
         escape();
         expect(inside()).toBeTruthy();
     });

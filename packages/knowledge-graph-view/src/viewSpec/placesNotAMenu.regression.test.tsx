@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentWorldSurface } from './AgentWorldSurface';
 import { SHELL_KEYS } from './shellStorage';
 
 afterEach(() => sessionStorage.clear());
 
-const search = (value: string) => fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value } });
+/** The World's search opens from More. */
+const search = (value: string) => {
+    const more = screen.getByTestId('agent-world-more') as HTMLDetailsElement;
+    act(() => { more.open = true; more.dispatchEvent(new Event('toggle')); });
+    fireEvent.click(within(more).getByTestId('agent-world-more-search'));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value } });
+};
 
 describe('there is ONLY the world: no Places menu', () => {
     it('regression: the drawer lists no places, even with places and a host that opens them', () => {

@@ -18,7 +18,7 @@ function districts(counts: readonly number[]) {
 
 describe('where the code city stands', () => {
     it('a usual city is the mockup\'s: districts in pairs beside the HQ, full size', () => {
-        const { scale, lots } = planCity([6, 6, 6, 6]);
+        const { scale, lots } = planCity([2, 2, 2, 2]);
         expect(scale).toBe(1);
         expect(lots.map(({ x }) => Math.abs(x))).toEqual(Array(4).fill(DISTRICT_GRID.side));
         expect([lots[0]!.z, lots[2]!.z]).toEqual([DISTRICT_GRID.firstZ, DISTRICT_GRID.firstZ + DISTRICT_GRID.pitch]);

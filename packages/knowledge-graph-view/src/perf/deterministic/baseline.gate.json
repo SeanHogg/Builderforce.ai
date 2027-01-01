@@ -131,7 +131,7 @@
   "wire:out:done:partitionMatrix:bytes": 1418,
   "wire:out:done:partitionMatrix:maxBytes": 1418,
   "wire:out:done:partitionMatrix:messages": 1,
-  "wire:out:done:placement:bytes": 241493,
+  "wire:out:done:placement:bytes": 241507,
   "wire:out:done:placement:maxBytes": 131801,
   "wire:out:done:placement:messages": 10,
   "wire:out:done:stageIncident:bytes": 208,

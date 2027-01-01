@@ -40,5 +40,6 @@ export function usePanelFront({ focusTab, open, opened }: { focusTab: FocusTab |
         seen.current = focusTab;
         if (!focusTab.quiet) bring();
     }, [focusTab, bring]);
-    return { front, bring, drop };
+    // A closed panel has no tab in front, from that very render: one render without either would drop what is open behind it.
+    return { front: front && open, bring, drop };
 }
