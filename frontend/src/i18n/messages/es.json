@@ -15065,7 +15065,7 @@
       "pickerAria": "Modo de conversación",
       "chat": {
         "label": "Chat",
-        "hint": "Pregunta, explora, obtén una respuesta. No se añade nada al tablero."
+        "hint": "Pregunta, explora, obtén una respuesta. No se añade nada a la sesión."
       },
       "work": {
         "label": "Trabajo",
@@ -24736,7 +24736,7 @@
     "promptPlacement": {
       "label": "Ubicación del prompt",
       "docked": "Acoplar el prompt en Brain",
-      "float": "Hacer flotar el prompt sobre el tablero",
+      "float": "Hacer flotar el prompt sobre el mundo",
       "closed": "Cerrar el prompt",
       "floatingNote": "El prompt está flotando.",
       "dockHere": "Acoplar aquí"
@@ -26133,8 +26133,8 @@
       "agentChoice": {
         "label": "Qué tipo de agente",
         "teammateOnBoard": {
-          "label": "Un compañero en el tablero",
-          "title": "Brain sienta a un agente en este tablero para trabajar contigo"
+          "label": "Un compañero en la sesión",
+          "title": "Brain sienta a un agente en esta sesión para trabajar contigo"
         },
         "featureInApp": {
           "label": "Una función de la app",
@@ -26980,9 +26980,9 @@
     "sharedStart": "Compartir este lienzo",
     "sharedStarting": "Creando…",
     "sharedStarted": "Compartido: envía el enlace para invitar a alguien",
-    "sharedInviteHint": "Comparte este lienzo con quien quieras, sin necesidad de cuenta. Editaréis el mismo tablero y compartiréis la misma cuota de mensajes gratis.",
+    "sharedInviteHint": "Comparte este lienzo con quien quieras, sin necesidad de cuenta. Editaréis la misma sesión y compartiréis la misma cuota de mensajes gratis.",
     "sharedLiveHint": "Cualquiera con este enlace puede abrir y editar este lienzo. Los mensajes gratis se comparten entre todos los presentes.",
-    "sharedJoinBlurb": "Únete para construir en este lienzo en equipo. Editaréis el mismo tablero, sin necesidad de cuenta.",
+    "sharedJoinBlurb": "Únete para construir en este lienzo en equipo. Editaréis la misma sesión, sin necesidad de cuenta.",
     "sharedPeopleHere": "{count, plural, =0 {Todavía no hay nadie} one {# persona aquí} other {# personas aquí}}",
     "sharedHostTag": "(anfitrión)",
     "sharedStopSharing": "Dejar de compartir",
@@ -30654,7 +30654,7 @@
         "buyBody": "Instala Insights para grabar las visitas a esta app, encontrar lo que falla y obtener correcciones priorizadas. Empezar es gratis.",
         "buyAction": "Conseguir Insights",
         "noAppTitle": "Aún no hay app",
-        "noAppBody": "Los visitantes aparecen aquí cuando este tablero tiene una app que otros pueden abrir.",
+        "noAppBody": "Los visitantes aparecen aquí cuando esta sesión tiene una app que otros pueden abrir.",
         "offTitle": "La grabación está desactivada",
         "offBody": "Activa la grabación para esta app. No hay nada que pegar: el cargador se añade por ti a la app alojada.",
         "enable": "Grabar esta app",
@@ -31123,7 +31123,7 @@
         "regionLabel": "Grafo de conocimiento",
         "workspaceTitle": "Archivos del espacio de trabajo",
         "noProjectTitle": "Vincula primero un proyecto",
-        "noProjectBody": "El conocimiento se guarda por proyecto. Añade o vincula un proyecto en este tablero y revisa una carpeta para ver lo que sabe."
+        "noProjectBody": "El conocimiento se guarda por proyecto. Añade o vincula un proyecto en esta sesión y revisa una carpeta para ver lo que sabe."
       }
     },
     "scene": {
@@ -31253,7 +31253,8 @@
       "select": "Seleccionar varios",
       "draw": "Dibujar",
       "fit": "Ver todo",
-      "map": "Mapa desde arriba"
+      "map": "Mapa desde arriba",
+    "tools": "Preguntas y línea de tiempo"
     },
     "outlineAct": {
       "add": "Añadir objeto",
@@ -31290,7 +31291,7 @@
     "templateCategoryPrompt": "Indicaciones",
     "commandBar": "Comandos del lienzo",
     "runCanvas": "Ejecutar",
-    "runCanvasTitle": "Abre la aplicación que construye este tablero y ejecútala",
+    "runCanvasTitle": "Abre la aplicación que construye esta sesión y ejecútala",
     "quickAdd": "Añadir al tablero",
     "runCanvasLabel": "Ejecutar este lienzo",
     "nodePanel": {
@@ -31344,7 +31345,7 @@
       "addLabel": "Anadir al tablero"
     },
     "dockPrompt": "Acoplar el prompt en Brain",
-    "floatPrompt": "Flotar el prompt sobre el tablero",
+    "floatPrompt": "Flotar el prompt sobre el mundo",
     "hidePrompt": "Ocultar el prompt",
     "showPrompt": "Mostrar el prompt",
     "backToLibrary": "Volver a tus lienzos",
@@ -32233,7 +32234,7 @@
       "project": "Proyectos",
       "agent": "Agentes"
     },
-    "blankCanvasTagline": "Un tablero vacío. Di lo que quieres y toma forma.",
+    "blankCanvasTagline": "Un mundo vacío. Di lo que quieres y toma forma.",
     "startersLabel": "Formas de empezar",
     "starterKitLabel": "Kit inicial de aplicaciones",
     "starterKitAgentsLabel": "Equipos de agentes de IA",
@@ -32486,7 +32487,7 @@
     "phaseGate": {
       "make": {
         "title": "Escribe la idea antes de construirla",
-        "body": "Hacer parte de una idea de este tablero y aún no hay ninguna."
+        "body": "Hacer parte de una idea de esta sesión y aún no hay ninguna."
       },
       "run": {
         "title": "Construye la app antes de ejecutarla",
@@ -32494,7 +32495,7 @@
       },
       "measure": {
         "title": "Publica la app antes de medirla",
-        "body": "Medir lee lo que hace una app en producción y nada de este tablero está en producción todavía."
+        "body": "Medir lee lo que hace una app en producción y nada de esta sesión está en producción todavía."
       },
       "reach": {
         "title": "Publica la app antes de llevarla a la gente",
@@ -32648,9 +32649,9 @@
         "brainTitle": "El modelo que Brain usó en su último turno"
       },
       "topBar": {
-        "label": "Acciones del tablero",
+        "label": "Acciones de la sesión",
         "share": "Compartir",
-        "shareTitle": "Invitar a personas a este tablero"
+        "shareTitle": "Invitar a personas a esta sesión"
       }
     },
     "nextSteps": {
@@ -34018,7 +34019,7 @@
     "team": "Equipo",
     "invite": "+ Invitar",
     "roleTeammate": "compañero",
-    "chipJoin": "Añade a {name} ({role}) a este lienzo: arrástralo o pulsa Intro",
+    "chipJoin": "Añade a {name} ({role}) a esta sesión: arrástralo o pulsa Intro",
     "chipLocked": "{name} aún no está configurado en este espacio de trabajo",
     "chipOnBoard": "{name} ({role}) está en este lienzo: pulsa para mostrar su tarjeta",
     "inviteSignedOut": "Inicia sesión para invitar",
@@ -45358,7 +45359,7 @@
     "connectWorkforcesTag": "integrados",
     "connectWorkforcesDetail": "Los eventos de un equipo se integran en el mismo mundo: departamentos, mensajes, fuentes, aprobaciones y presupuesto.",
     "connect": "Conectar",
-    "board": "Tablero",
+    "board": "Suelo",
     "designDoc": "Documento de diseño",
     "theme": "Claro / oscuro",
     "review": "Revisar…",
@@ -45477,7 +45478,7 @@
     "hiddenInWorld": "Oculto en el mundo",
     "reviewerName": "Revisor {n}",
     "stageIdea": "Idear",
-    "stageIdeaDesc": "Idear: el tablero, con tarjetas e ideas en el suelo",
+    "stageIdeaDesc": "Idear: las tarjetas y las ideas están en el suelo",
     "stageMake": "Crear",
     "stageMakeDesc": "Crear: la ciudad del código y el quiosco de la app",
     "stageRun": "Operar",

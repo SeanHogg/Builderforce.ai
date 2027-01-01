@@ -80,7 +80,7 @@ function Canvas({ phone }: { phone: boolean }) {
 }
 
 const newBoard = (viewport?: typeof CAMERA) => createBoard(ctx, {
-  boardId, destination: ACCOUNT, header: { title: 'Board', ...(viewport ? { viewport } : {}) }, board: boardOf([sticky(uuid(), 4000)]),
+  boardId, destination: ACCOUNT, header: { title: 'Board', ...(viewport ? { viewport } : {}) }, board: boardOf([sticky(uuid(), 1000)]), // in view of CAMERA: a view that shows nothing is not kept (groundOnShow)
 });
 /** The server's answer about this person on the board, their camera in it. */
 const answerDetail = (personalViewport: typeof CAMERA) =>

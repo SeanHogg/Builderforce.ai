@@ -15036,7 +15036,7 @@
       "pickerAria": "Conversation mode",
       "chat": {
         "label": "Chat",
-        "hint": "Ask, explore, get an answer. Nothing is added to the board."
+        "hint": "Ask, explore, get an answer. Nothing is added to the session."
       },
       "work": {
         "label": "Work",
@@ -24711,7 +24711,7 @@
     "promptPlacement": {
       "label": "Prompt placement",
       "docked": "Dock the prompt in Brain",
-      "float": "Float the prompt over the board",
+      "float": "Float the prompt over the World",
       "closed": "Close the prompt",
       "floatingNote": "The prompt is floating.",
       "dockHere": "Dock here"
@@ -26108,8 +26108,8 @@
       "agentChoice": {
         "label": "What kind of agent",
         "teammateOnBoard": {
-          "label": "A teammate on the board",
-          "title": "Brain seats an agent on this board to work alongside you"
+          "label": "A teammate in the session",
+          "title": "Brain seats an agent in this session to work alongside you"
         },
         "featureInApp": {
           "label": "A feature in the app",
@@ -26473,7 +26473,7 @@
     },
     "canvasOutline": "Accessible canvas outline",
     "canvasGestureToggle": "Drag to select",
-    "canvasGesturePanActive": "Dragging pans the board — tap to drag-select instead",
+    "canvasGesturePanActive": "Dragging moves the World — tap to drag-select instead",
     "canvasGestureSelectActive": "Dragging selects objects — tap to pan instead",
     "closeCanvasOutline": "Close canvas outline",
     "canvasOutlineEmpty": "This canvas has no objects yet.",
@@ -26955,9 +26955,9 @@
     "sharedStart": "Share this canvas",
     "sharedStarting": "Starting…",
     "sharedStarted": "Shared — send the link to invite people",
-    "sharedInviteHint": "Share this canvas with anyone — no account needed. You will all edit the same board and share the same free message allowance.",
+    "sharedInviteHint": "Share this canvas with anyone — no account needed. You will all edit the same session and share the same free message allowance.",
     "sharedLiveHint": "Anyone with this link can open and edit this canvas. Free messages are shared by everyone here.",
-    "sharedJoinBlurb": "Join to build on this canvas together. You will both edit the same board — no account needed.",
+    "sharedJoinBlurb": "Join to build on this canvas together. You will both edit the same session — no account needed.",
     "sharedPeopleHere": "{count, plural, =0 {Nobody here yet} one {# person here} other {# people here}}",
     "sharedHostTag": "(host)",
     "sharedStopSharing": "Stop sharing",
@@ -27702,7 +27702,7 @@
       "gateBody": "The Luau and the .rbxlx are written on the server. A playable web game needs no account — ask for one and it is built on this board right now.",
       "proposal": "Built a playable game: {title}"
     },
-    "teammateSeated": "On this board",
+    "teammateSeated": "In this session",
     "launcherEyebrow": "Create",
     "comingSoon": "Coming soon",
     "createAction": "Create",
@@ -29912,7 +29912,7 @@
         "buyBody": "Install Insights to record visits to this app, find what goes wrong and get ranked fixes. It is free to start.",
         "buyAction": "Get Insights",
         "noAppTitle": "No app yet",
-        "noAppBody": "Visitors appear here once this board has an app that people can open.",
+        "noAppBody": "Visitors appear here once this session has an app that people can open.",
         "offTitle": "Recording is off",
         "offBody": "Switch recording on for this app. Nothing to paste: the loader is added to the hosted app for you.",
         "enable": "Record this app",
@@ -30381,7 +30381,7 @@
         "regionLabel": "Knowledge graph",
         "workspaceTitle": "Workspace files",
         "noProjectTitle": "Link a project first",
-        "noProjectBody": "Knowledge is kept per project. Add or link a project on this board, then review a folder to see what it knows."
+        "noProjectBody": "Knowledge is kept per project. Add or link a project in this session, then review a folder to see what it knows."
       }
     },
     "scene": {
@@ -30511,7 +30511,8 @@
       "select": "Select several",
       "draw": "Draw",
       "fit": "See everything",
-      "map": "Map from above"
+      "map": "Map from above",
+    "tools": "Questions and timeline"
     },
     "outlineAct": {
       "add": "Add object",
@@ -30548,7 +30549,7 @@
     "templateCategoryPrompt": "Prompts",
     "commandBar": "Canvas commands",
     "runCanvas": "Run",
-    "runCanvasTitle": "Open the app this board builds and run it",
+    "runCanvasTitle": "Open the app this session builds and run it",
     "quickAdd": "Add to the board",
     "runCanvasLabel": "Run this canvas",
     "nodePanel": {
@@ -30602,7 +30603,7 @@
       "addLabel": "Add to the board"
     },
     "dockPrompt": "Dock the prompt into Brain",
-    "floatPrompt": "Float the prompt over the board",
+    "floatPrompt": "Float the prompt over the World",
     "hidePrompt": "Hide the prompt",
     "showPrompt": "Show the prompt",
     "backToLibrary": "Back to your canvases",
@@ -31462,7 +31463,7 @@
     "guestNoticeCta": "Create an account",
     "walkthrough": {
       "label": "What you were given",
-      "action": "Walk me through this board",
+      "action": "Walk me through this session",
       "actionTitle": "Step through what was created, one group at a time",
       "offerTitle": "{count} objects are on this board",
       "offerBody": "Rather than reading them all at once, step through them in {count} short stops — what each group is, and which one to start with.",
@@ -31475,7 +31476,7 @@
       "stopBodyMany": "These {count} were researched together, starting with {title}. Read them as one set — the comparison is the point, not any single card.",
       "stopOverflow": "The rest of the board — {count} more kinds of object — sits around these; the outline panel lists every one of them."
     },
-    "teammateAlreadySeated": "{name} is already on this board — bringing them into view.",
+    "teammateAlreadySeated": "{name} is already in this session — bringing them into view.",
     "selectSession": "Select {title}",
     "filterByFolder": "Show only this folder",
     "clearFolderFilter": "Show every folder",
@@ -31495,7 +31496,7 @@
       "project": "Projects",
       "agent": "Agents"
     },
-    "blankCanvasTagline": "An empty board. Say what you want and it takes shape.",
+    "blankCanvasTagline": "An empty World. Say what you want and it takes shape.",
     "startersLabel": "Ways to start",
     "starterKitLabel": "App starter kit",
     "starterKitAgentsLabel": "AI agent teams",
@@ -31748,7 +31749,7 @@
     "phaseGate": {
       "make": {
         "title": "Write the idea down before you build it",
-        "body": "Make builds from an idea on this board, and there is none yet."
+        "body": "Make builds from an idea in this session, and there is none yet."
       },
       "run": {
         "title": "Build the app before you run it",
@@ -31756,7 +31757,7 @@
       },
       "measure": {
         "title": "Put the app live before you measure it",
-        "body": "Measure reads what a live app does, and nothing on this board is live yet."
+        "body": "Measure reads what a live app does, and nothing in this session is live yet."
       },
       "reach": {
         "title": "Put the app live before you take it to people",
@@ -31910,9 +31911,9 @@
         "brainTitle": "The model Brain used for its last turn"
       },
       "topBar": {
-        "label": "Board actions",
+        "label": "Session actions",
         "share": "Share",
-        "shareTitle": "Invite people to this board"
+        "shareTitle": "Invite people to this session"
       }
     },
     "nextSteps": {
@@ -33276,7 +33277,7 @@
     "team": "Team",
     "invite": "+ Invite",
     "roleTeammate": "teammate",
-    "chipJoin": "Add {name} ({role}) to this board — drag it on, or press Enter",
+    "chipJoin": "Add {name} ({role}) to this session — drag it on, or press Enter",
     "chipLocked": "{name} is not set up in this workspace yet",
     "chipOnBoard": "{name} ({role}) is on this board — press to bring its card into view",
     "inviteSignedOut": "Sign in to invite",
@@ -44413,7 +44414,7 @@
     "connectWorkforcesTag": "built in",
     "connectWorkforcesDetail": "A workforce's events fold into the same world: departments, messages, sources, approvals and budget.",
     "connect": "Connect",
-    "board": "Board",
+    "board": "Ground",
     "designDoc": "Design doc",
     "theme": "Light / dark",
     "review": "Review…",
@@ -44532,7 +44533,7 @@
     "hiddenInWorld": "hidden in the world",
     "reviewerName": "Reviewer {n}",
     "stageIdea": "Idea",
-    "stageIdeaDesc": "Idea: the Board. Cards and ideas lie on the ground",
+    "stageIdeaDesc": "Idea: cards and ideas lie on the ground",
     "stageMake": "Make",
     "stageMakeDesc": "Make: the code city and the App kiosk",
     "stageRun": "Run",

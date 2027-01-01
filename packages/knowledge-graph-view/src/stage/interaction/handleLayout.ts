@@ -4,7 +4,7 @@
  * up, then shrinks, then hides; one off the stage hides. Pure: the DOM writes what this returns.
  */
 
-import { cameraDistance, ZOOM_BANDS } from '../world/signs/keepOnStage';
+import { cameraDistance, RAIL_PX, ZOOM_BANDS } from '../world/signs/keepOnStage';
 
 export type HandleMode = 'verb' | 'icon' | 'dot';
 
@@ -90,7 +90,48 @@ function fitOne(s: HandleSpot, modes: readonly HandleMode[], view: HandleView, p
     return null;
 }
 
-/** Clamps an action bar's centre so the whole bar stays on the stage. */
-export function clampBar(x: number, halfWidth: number, width: number, margin = 8): number {
-    return Math.min(Math.max(x, margin + halfWidth), Math.max(margin + halfWidth, width - margin - halfWidth));
+const BAR_MARGIN = 8;
+/** The width an action bar never has: the zoom rail's and its own margins. `.aw-actbar` reads it as `--aw-bar-spare`. */
+export const BAR_SPARE_PX = RAIL_PX + 2 * BAR_MARGIN;
+
+/** Clamps an action bar's centre so the whole bar stays on the stage, right of what covers its `left`. */
+export function clampBar(x: number, halfWidth: number, width: number, margin = BAR_MARGIN, left = 0): number {
+    const first = left + margin + halfWidth;
+    return Math.min(Math.max(x, first), Math.max(first, width - margin - halfWidth));
+}
+
+/** The part of the stage nothing covers (px). */
+export interface FreeStage { left: number; top: number; right: number; bottom: number }
+
+interface Point { x: number; y: number }
+
+/** The bar stays this far from a grip, and from the top and bottom of the free stage. */
+const BAR_GAP = 6;
+
+/**
+ * Where an action bar goes (its centre, and its bottom edge): at `at`, over the object's top, unless it would cover a grip of the
+ * object. Then over all the grips, under them all, or between them, whichever first fits the free stage and covers none. Where
+ * nothing does, the place that covers the fewest. `grips` are centres of squares `size` a side.
+ */
+export function placeBar(at: Point, bar: { width: number; height: number }, free: FreeStage, grips: readonly Point[], size: number): { left: number; bottom: number } {
+    const left = clampBar(at.x, bar.width / 2, free.right, BAR_MARGIN, free.left);
+    const highest = free.top + bar.height + BAR_GAP, lowest = Math.max(highest, free.bottom - BAR_GAP);
+    const keep = (bottom: number) => Math.min(Math.max(bottom, highest), lowest);
+    const half = size / 2;
+    // Only a grip the bar reaches across to can be covered, whatever height the bar takes.
+    const near = grips.filter((g) => Math.abs(g.x - left) < bar.width / 2 + half);
+    const covers = (bottom: number) => near.reduce((n, g) => n + Number(g.y + half > bottom - bar.height && g.y - half < bottom), 0);
+    const first = keep(at.y);
+    if (!covers(first)) return { left, bottom: first };
+    const over = near.map((g) => g.y - half - BAR_GAP), under = near.map((g) => g.y + half + BAR_GAP + bar.height);
+    const between = [...over, ...under].sort((a, b) => Math.abs(a - at.y) - Math.abs(b - at.y));
+    let best = first, fewest = covers(first);
+    for (const wanted of [Math.min(...over), Math.max(...under), ...between]) {
+        const bottom = keep(wanted), covered = covers(bottom);
+        if (covered >= fewest) continue;
+        best = bottom;
+        fewest = covered;
+        if (!covered) break;
+    }
+    return { left, bottom: best };
 }

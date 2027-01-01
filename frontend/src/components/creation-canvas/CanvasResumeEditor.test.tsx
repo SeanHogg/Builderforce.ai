@@ -80,6 +80,17 @@ describe('CanvasResumeEditor', () => {
     expect(screen.getByText('Protected original')).toBeTruthy();
   });
 
+  it('regression: a render between press and release keeps the thumbnail under the pointer, so the click lands', () => {
+    const family = createResumeFamily({ title: 'Uploaded', markdown: '# Original', idFactory: () => 'original' });
+    const data = { kind: 'resume' as const, title: 'Uploaded', ...resumeNodePatch(family) };
+    const { rerender } = renderSection('Details', <CanvasResumeEditor data={data} onEdit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Browse templates' }));
+    const pressed = screen.getByRole('region', { name: 'Résumé template gallery' }).querySelector('button > span > span')!.firstChild;
+    expect(pressed).not.toBeNull();
+    rerender(<CanvasResumeEditor data={data} onEdit={vi.fn()} />);
+    expect(pressed!.isConnected).toBe(true);
+  });
+
   it('previews every template and persists default, page, orientation, and zoom settings', () => {
     const family = createResumeFamily({ title: 'Uploaded', markdown: '# Original', idFactory: () => 'original' });
     const onEdit = vi.fn();

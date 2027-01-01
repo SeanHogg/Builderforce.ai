@@ -23,8 +23,10 @@ export interface KeepOptions {
     bottom?: number;
 }
 
-const HUD_PX = 56;
-const RAIL_PX = 60;
+/** The HUD row's depth at the stage's top, its gap included. */
+export const HUD_PX = 56;
+/** The zoom rail's width on the stage's right, its gap included. */
+export const RAIL_PX = 60;
 const MARGIN = 8;
 /**
  * The World drawer's collapsed chevron strip, px: the `.aw-drawer` width in `agentWorldSurface.css`. It overlays the stage's

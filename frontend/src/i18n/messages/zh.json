@@ -15051,7 +15051,7 @@
       "pickerAria": "对话模式",
       "chat": {
         "label": "对话",
-        "hint": "提问、探索、获得答案。不会向看板添加任何内容。"
+        "hint": "提问、探索、获得答案。不会向会话添加任何内容。"
       },
       "work": {
         "label": "执行",
@@ -24736,7 +24736,7 @@
     "promptPlacement": {
       "label": "提示框位置",
       "docked": "将提示框停靠在 Brain 中",
-      "float": "让提示框浮在画板上",
+      "float": "让提示框浮在世界上方",
       "closed": "关闭提示框",
       "floatingNote": "提示框正在浮动。",
       "dockHere": "停靠到这里"
@@ -26980,9 +26980,9 @@
     "sharedStart": "分享此画布",
     "sharedStarting": "正在创建……",
     "sharedStarted": "已共享——发送链接即可邀请他人",
-    "sharedInviteHint": "无需账户即可与任何人共享此画布。你们将编辑同一块画板，并共享同一份免费消息额度。",
+    "sharedInviteHint": "无需账户即可与任何人共享此画布。你们将编辑同一个会话，并共享同一份免费消息额度。",
     "sharedLiveHint": "任何拥有此链接的人都可以打开并编辑此画布。免费消息由这里的所有人共享。",
-    "sharedJoinBlurb": "加入后即可一起在此画布上创作。你们将编辑同一块画板——无需账户。",
+    "sharedJoinBlurb": "加入后即可一起在此画布上创作。你们将编辑同一个会话——无需账户。",
     "sharedPeopleHere": "{count, plural, =0 {暂无他人} other {当前 # 人在线}}",
     "sharedHostTag": "（主持人）",
     "sharedStopSharing": "停止共享",
@@ -30648,7 +30648,7 @@
         "buyBody": "安装 Insights 以录制此应用的访问、找出问题并获得排序后的修复建议。免费即可开始。",
         "buyAction": "获取 Insights",
         "noAppTitle": "还没有应用",
-        "noAppBody": "当此看板有一个可供他人打开的应用后，访客会显示在这里。",
+        "noAppBody": "当此会话有一个可供他人打开的应用后，访客会显示在这里。",
         "offTitle": "录制已关闭",
         "offBody": "为此应用开启录制。无需粘贴任何内容：加载器会自动添加到托管的应用中。",
         "enable": "录制此应用",
@@ -31117,7 +31117,7 @@
         "regionLabel": "知识图谱",
         "workspaceTitle": "工作区文件",
         "noProjectTitle": "请先关联项目",
-        "noProjectBody": "知识按项目保存。请在此看板上添加或关联一个项目，然后审阅文件夹以查看其中的知识。"
+        "noProjectBody": "知识按项目保存。请在此会话中添加或关联一个项目，然后审阅文件夹以查看其中的知识。"
       }
     },
     "scene": {
@@ -31247,7 +31247,8 @@
       "select": "选择多个",
       "draw": "绘图",
       "fit": "查看全部",
-      "map": "俯视地图"
+      "map": "俯视地图",
+    "tools": "问题和时间线"
     },
     "outlineAct": {
       "add": "添加对象",
@@ -31284,7 +31285,7 @@
     "templateCategoryPrompt": "提示词",
     "commandBar": "画布命令",
     "runCanvas": "运行",
-    "runCanvasTitle": "打开此画板构建的应用并运行",
+    "runCanvasTitle": "打开此会话构建的应用并运行",
     "quickAdd": "添加到画板",
     "runCanvasLabel": "运行此画布",
     "nodePanel": {
@@ -31338,7 +31339,7 @@
       "addLabel": "添加到画板"
     },
     "dockPrompt": "将输入框停靠到 Brain",
-    "floatPrompt": "让输入框浮动在画板上",
+    "floatPrompt": "让输入框浮动在世界上方",
     "hidePrompt": "隐藏输入框",
     "showPrompt": "显示输入框",
     "backToLibrary": "返回你的画布",
@@ -32231,7 +32232,7 @@
       "project": "项目",
       "agent": "智能体"
     },
-    "blankCanvasTagline": "一块空白画板。说出你的需求，它便成形。",
+    "blankCanvasTagline": "一个空白的世界。说出你的需求，它便成形。",
     "startersLabel": "开始方式",
     "starterKitLabel": "应用入门套件",
     "starterKitAgentsLabel": "AI 智能体团队",
@@ -32484,7 +32485,7 @@
     "phaseGate": {
       "make": {
         "title": "先把想法写下来，再开始构建",
-        "body": "“构建”要基于看板上的想法，但目前还没有。"
+        "body": "“构建”要基于此会话中的想法，但目前还没有。"
       },
       "run": {
         "title": "先构建应用，再运行它",
@@ -32492,7 +32493,7 @@
       },
       "measure": {
         "title": "先让应用上线，再进行衡量",
-        "body": "“衡量”读取的是已上线应用的表现，但此看板上还没有任何内容上线。"
+        "body": "“衡量”读取的是已上线应用的表现，但此会话中还没有任何内容上线。"
       },
       "reach": {
         "title": "先让应用上线，再推向用户",
@@ -32648,7 +32649,7 @@
       "topBar": {
         "label": "画布操作",
         "share": "分享",
-        "shareTitle": "邀请他人加入此画布"
+        "shareTitle": "邀请他人加入此会话"
       }
     },
     "nextSteps": {
@@ -34018,7 +34019,7 @@
     "team": "团队",
     "invite": "+ 邀请",
     "roleTeammate": "队友",
-    "chipJoin": "把 {name}（{role}）加入此画布 —— 拖入或按 Enter",
+    "chipJoin": "把 {name}（{role}）加入此会话 —— 拖入或按 Enter",
     "chipLocked": "{name} 尚未在此工作区中配置",
     "chipOnBoard": "{name}（{role}）已在此画布上 —— 按下即可定位其卡片",
     "inviteSignedOut": "登录后邀请",
@@ -45358,7 +45359,7 @@
     "connectWorkforcesTag": "内置",
     "connectWorkforcesDetail": "团队事件也会汇入同一个世界，包括部门、消息、来源、审批和预算。",
     "connect": "连接",
-    "board": "看板",
+    "board": "地面",
     "designDoc": "设计文档",
     "theme": "浅色 / 深色",
     "review": "审查…",
@@ -45477,7 +45478,7 @@
     "hiddenInWorld": "在世界中隐藏",
     "reviewerName": "审查员 {n}",
     "stageIdea": "构思",
-    "stageIdeaDesc": "构思：看板，地上摆放着卡片和创意",
+    "stageIdeaDesc": "构思：卡片和创意摆放在地面上",
     "stageMake": "构建",
     "stageMakeDesc": "构建：代码城市和应用亭",
     "stageRun": "运营",

@@ -40,6 +40,7 @@ export type {
 export type { ViewSpec } from './types';
 export { planViewSpec, type ViewSpecContext, type ViewSpecPlan, type ViewSpecReport } from './viewSpec/applyViewSpec';
 export { AgentWorldSurface, focusFromViewSpec, StageVeil } from './viewSpec/AgentWorldSurface';
+export { HQ_YARD, groundMeets, groundOnShow } from './stage/world/field/groundOnShow';
 export { AGENT_WORLD_COPY_EN } from './viewSpec/agentWorldCopy';
 export { MenuItem, PopMenu } from './viewSpec/PopMenu';
 export type { AgentWorldRow, ObjectReadings, WorldRoom } from './viewSpec/agentWorldTypes';

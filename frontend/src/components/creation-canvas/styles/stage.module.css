@@ -61,7 +61,7 @@
    The count takes its own line there, so the icons have the width, and they scroll inside themselves. */
 .selectionToolbar > span { padding:0 7px; color:var(--bf-text-muted); font-size:var(--bf-font-ui-sm); white-space:nowrap; }
 @media (max-width:767px) {
-  .selectionToolbar { bottom:max(184px,calc(var(--composer-space, 0px) + 72px)); display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .selectionToolbar { bottom:max(184px,calc(var(--composer-space, 0px) + var(--world-foot, 0px) + 72px)); display:grid; grid-template-columns:minmax(0,1fr) auto; }
   .selectionToolbar > span { grid-column:1 / -1; }
 }
 /* The loading state is the board with its objects not yet drawn, so it is painted

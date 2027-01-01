@@ -65,6 +65,12 @@
 .aw-rd-choices legend { padding: 0 0 4px; font-size: 12px; color: var(--bf-text-muted); }
 .aw-rd-choices label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
 
+/* Designing a room is done while looking at it: the panel leaves most of the stage free. `max-width` also holds a width that was
+   dragged for another tab (it is inline), and `min-width: 0` lets the cap hold on a narrow stage in a wide window. A phone keeps
+   the whole width, and the full-size control is not in the drawer. */
+@media (min-width: 761px) {
+  .aw-drawer[data-open='true']:has(.aw-rd) { width: min(24rem, 40%); min-width: 0; max-width: 45%; }
+}
 @media (max-width: 420px) {
   .aw-rd-field { grid-template-columns: 1fr; gap: 4px; }
 }

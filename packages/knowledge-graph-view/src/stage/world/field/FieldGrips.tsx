@@ -5,16 +5,18 @@
  * arrow keys and Enter.
  */
 
-import { useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Icon, type IconName } from '@builderforce/design-system/react';
 import type { Projector } from '@builderforce/stage3d/kit';
 import { fillTemplate } from '../../../template';
 import type { AgentWorldCopy } from '../../../viewSpec/agentWorldTypes';
 import type { StageBus } from '../../anchor/stageBus';
 import { useFocusKept } from '../../interaction/badgeFocus';
+import { publishGripSpots, type GripSpots } from '../../interaction/gripSpots';
 import { useStageFrame } from '../../interaction/project';
 import type { FieldObject, FieldObjects } from './fieldObjects';
-import { previewRect, type FieldPreview } from './fieldPreview';
+import { SignSizes } from '../signs/signFrame';
+import { previewRect, type FieldPreview, type FieldPreviewState } from './fieldPreview';
 import { roomForGrips, screenBoxOf, sidePointsOf, type ScreenBox } from './fieldScreen';
 import { sidesOf, type ResizeSide } from './resizeSides';
 
@@ -37,6 +39,8 @@ export interface FieldGripPorts {
 
 /** An object narrower than this on the screen shows its Design grip only when it is selected. */
 const DESIGN_MIN_PX = 40;
+/** A grip's side until one has been measured. */
+const GRIP_PX = 32;
 const STEP = 0.3, BIG_STEP = 1.5;
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const ARROW_KEYS = Object.keys(ARROWS).join(' ');
@@ -65,6 +69,9 @@ export function gripsOf(objects: FieldObjects, selected: readonly string[], desi
     return grips;
 }
 
+/** The grips as last placed, and what they were placed from. */
+interface Placed { view: string; grips: readonly Grip[]; state: FieldPreviewState; spots: GripSpots }
+
 /** Where a grip stands on the screen; null while it has no place there. */
 function gripPoint(projector: Projector, grip: Grip, box: ScreenBox, size: number, rect: Parameters<typeof sidePointsOf>[1]): { x: number; y: number } | null {
     if (grip.object.at.resizable?.allSides) {
@@ -87,23 +94,42 @@ export function FieldGrips({ bus, copy, objects, selected, designing, hidden, ar
     const els = useRef(new Map<string, HTMLButtonElement>());
     const root = useRef<HTMLDivElement>(null);
     const kept = useFocusKept(root, hidden);
-    useStageFrame(bus, (projector) => {
+    // Measured once a commit, never per frame.
+    const [sizes] = useState(() => new SignSizes());
+    useLayoutEffect(() => sizes.refresh(els.current.values()));
+    // The action bar of the one selected object keeps clear of its grips. Its key is the stage's pick (`useFieldSelection`).
+    const only = grips.length && selected.length === 1 ? selected[0]! : null;
+    const placed = useRef<Placed | null>(null);
+    /** Puts the grips where they stand in this projection; worked out again only when the view, the grips or a gesture on them changed. */
+    const place = (projector: Projector): GripSpots => {
+        const was = placed.current, { state } = preview;
+        if (was?.view === projector.key && was.grips === grips && was.state === state) return was.spots;
+        const at: { x: number; y: number }[] = [];
+        let size = GRIP_PX;
         for (const grip of grips) {
-            const el = els.current.get(grip.key);
+            const el = els.current.get(grip.key), id = grip.object.row.id;
             if (!el) continue;
-            const id = grip.object.row.id;
-            const rect = previewRect(id, grip.object.at, preview.state);
-            const box = screenBoxOf(projector, rect);
-            const small = !!box && box.right - box.left < DESIGN_MIN_PX && !selected.includes(id);
-            el.hidden = !box || small;
-            if (!box || small) continue;
-            const point = gripPoint(projector, grip, box, el.offsetHeight, rect);
+            const rect = previewRect(id, grip.object.at, state), box = screenBoxOf(projector, rect);
+            const shown = box && (box.right - box.left >= DESIGN_MIN_PX || selected.includes(id)) ? box : null;
+            // Shown first: a hidden grip has no size to measure.
+            el.hidden = !shown;
+            const px = shown ? sizes.get(el).height : 0;
+            const point = shown && gripPoint(projector, grip, shown, px, rect);
             el.hidden = !point;
             if (!point) continue;
             el.style.left = `${Math.round(point.x)}px`;
             el.style.top = `${Math.round(point.y)}px`;
+            if (id !== only) continue;
+            at.push(point);
+            if (px) size = px;
         }
-    });
+        placed.current = { view: projector.key, grips, state, spots: { size, at } };
+        return placed.current.spots;
+    };
+    useStageFrame(bus, place);
+    const latest = useRef(place);
+    useLayoutEffect(() => { latest.current = place; });
+    useLayoutEffect(() => (only === null ? undefined : publishGripSpots(bus, only, (projector) => latest.current(projector))), [bus, only]);
 
     const press = (e: ReactPointerEvent<HTMLButtonElement>, grip: Grip) => {
         if (e.button !== 0) return;

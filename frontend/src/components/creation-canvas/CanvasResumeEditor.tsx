@@ -108,8 +108,9 @@ export function CanvasResumeEditor({ data, onEdit, onTailor, onDetach, shareActi
   const tools = useResumeTools(active);
   // Twelve full résumé renders. Gated on `galleryOpen` as well as memoised, so a closed
   // gallery costs nothing at all rather than costing twelve renders nobody can see.
+  // `inner` is kept whole: React writes the HTML again for a new object, and a thumbnail replaced mid-press loses the click.
   const thumbnails = useMemo(() => galleryOpen && active
-    ? RESUME_TEMPLATES.map((item) => ({ item, html: renderCanvasResumeRevision({ ...active, templateId: item.id }).html }))
+    ? RESUME_TEMPLATES.map((item) => ({ item, inner: { __html: renderCanvasResumeRevision({ ...active, templateId: item.id }).html } }))
     : [], [active, galleryOpen]);
 
   const commit = (next: CanvasResumeFamily) => onEdit?.({
@@ -237,10 +238,10 @@ export function CanvasResumeEditor({ data, onEdit, onTailor, onDetach, shareActi
         items={PAGE_MODES.map((mode) => ({ ...mode, label: t(`pageView_${mode.id}`), disabled: !onEdit, run: () => commit(updateResumeFamilySettings(family, { previewMode: mode.id })) }))} />
     </div>
     {galleryOpen && <section className={styles.resumeTemplateGallery} aria-label={t('templateGallery')}>
-      {thumbnails.map(({ item, html }) => {
+      {thumbnails.map(({ item, inner }) => {
         const selected = active.templateId === item.id;
         return <button key={item.id} type="button" aria-pressed={selected} disabled={!onEdit} onClick={() => changePresentation({ templateId: item.id })}>
-          <span className={styles.resumeTemplateThumbnail}><span dangerouslySetInnerHTML={{ __html: html }} /></span>
+          <span className={styles.resumeTemplateThumbnail}><span dangerouslySetInnerHTML={inner} /></span>
           <strong>{t(item.labelKey)}</strong><small>{item.industry} · {item.columns === 2 ? t('twoColumns') : t('oneColumn')}</small>
           <em>{item.firstParty ? t('firstPartyTemplate') : item.creator}</em>
           {family.defaultTemplateId === item.id && <i>{t('defaultTemplate')}</i>}

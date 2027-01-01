@@ -29,8 +29,10 @@
 
 .aw-actbar {
   position: absolute; transform: translate(-50%, -100%); pointer-events: auto;
-  /* One line: an action's words opening under the pointer never wrap it away. Too long for the stage, the icons scroll. */
-  display: flex; align-items: center; gap: 4px; justify-content: center; padding: 4px; width: max-content; max-width: calc(100% - 16px);
+  /* One line: an action's words opening under the pointer never wrap it away. Too long for the stage, the icons scroll. Its room is
+     what an open panel (`useDrawerCover`) and the zoom rail with the bar's margins (`BAR_SPARE_PX`) leave. */
+  display: flex; align-items: center; gap: 4px; justify-content: center; padding: 4px; width: max-content;
+  max-width: calc(100% - var(--aw-covered, 0px) - var(--aw-bar-spare));
   box-sizing: border-box; background: var(--stage-glass); border: 1px solid var(--stage-focus); border-radius: 10px; box-shadow: var(--stage-shadow);
 }
 /* A phone: the name takes its own line, so the icons have the whole width. */

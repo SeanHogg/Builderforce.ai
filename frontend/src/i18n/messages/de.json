@@ -15065,7 +15065,7 @@
       "pickerAria": "Unterhaltungsmodus",
       "chat": {
         "label": "Chat",
-        "hint": "Fragen, erkunden, eine Antwort bekommen. Dem Board wird nichts hinzugefügt."
+        "hint": "Fragen, erkunden, eine Antwort bekommen. Der Session wird nichts hinzugefügt."
       },
       "work": {
         "label": "Arbeit",
@@ -24736,7 +24736,7 @@
     "promptPlacement": {
       "label": "Position der Eingabe",
       "docked": "Eingabe im Brain andocken",
-      "float": "Eingabe über dem Board schweben lassen",
+      "float": "Eingabe über der Welt schweben lassen",
       "closed": "Eingabe schließen",
       "floatingNote": "Die Eingabe schwebt.",
       "dockHere": "Hier andocken"
@@ -26133,8 +26133,8 @@
       "agentChoice": {
         "label": "Welche Art von Agent",
         "teammateOnBoard": {
-          "label": "Ein Teammitglied auf dem Board",
-          "title": "Brain setzt einen Agenten auf dieses Board, der mit dir zusammenarbeitet"
+          "label": "Ein Teammitglied in der Session",
+          "title": "Brain setzt einen Agenten in diese Session, der mit dir zusammenarbeitet"
         },
         "featureInApp": {
           "label": "Eine Funktion der App",
@@ -26980,9 +26980,9 @@
     "sharedStart": "Diesen Canvas teilen",
     "sharedStarting": "Wird gestartet…",
     "sharedStarted": "Geteilt — sende den Link, um Personen einzuladen",
-    "sharedInviteHint": "Teile diesen Canvas mit wem du willst — ohne Konto. Ihr bearbeitet dasselbe Board und teilt euch dieselben kostenlosen Nachrichten.",
+    "sharedInviteHint": "Teile diesen Canvas mit wem du willst — ohne Konto. Ihr bearbeitet dieselbe Session und teilt euch dieselben kostenlosen Nachrichten.",
     "sharedLiveHint": "Alle mit diesem Link können diesen Canvas öffnen und bearbeiten. Die kostenlosen Nachrichten teilen sich alle hier.",
-    "sharedJoinBlurb": "Tritt bei, um gemeinsam auf diesem Canvas zu bauen. Ihr bearbeitet dasselbe Board — kein Konto nötig.",
+    "sharedJoinBlurb": "Tritt bei, um gemeinsam auf diesem Canvas zu bauen. Ihr bearbeitet dieselbe Session — kein Konto nötig.",
     "sharedPeopleHere": "{count, plural, =0 {Noch niemand hier} one {# Person hier} other {# Personen hier}}",
     "sharedHostTag": "(Gastgeber)",
     "sharedStopSharing": "Teilen beenden",
@@ -28444,7 +28444,7 @@
       "gateBody": "Das Luau und die .rbxlx werden auf dem Server geschrieben. Ein spielbares Web-Spiel braucht kein Konto — frag danach und es wird sofort auf dieser Leinwand gebaut.",
       "proposal": "Spielbares Spiel gebaut: {title}"
     },
-    "teammateSeated": "Auf diesem Board",
+    "teammateSeated": "In dieser Session",
     "launcherEyebrow": "Erstellen",
     "comingSoon": "Demnächst",
     "createAction": "Erstellen",
@@ -30654,7 +30654,7 @@
         "buyBody": "Installieren Sie Insights, um Besuche dieser App aufzuzeichnen, Probleme zu finden und priorisierte Korrekturen zu erhalten. Der Einstieg ist kostenlos.",
         "buyAction": "Insights holen",
         "noAppTitle": "Noch keine App",
-        "noAppBody": "Besucher erscheinen hier, sobald dieses Board eine App hat, die andere öffnen können.",
+        "noAppBody": "Besucher erscheinen hier, sobald diese Session eine App hat, die andere öffnen können.",
         "offTitle": "Aufzeichnung ist aus",
         "offBody": "Schalten Sie die Aufzeichnung für diese App ein. Nichts einzufügen: Der Loader wird der gehosteten App für Sie hinzugefügt.",
         "enable": "Diese App aufzeichnen",
@@ -31123,7 +31123,7 @@
         "regionLabel": "Wissensgraph",
         "workspaceTitle": "Workspace-Dateien",
         "noProjectTitle": "Verknüpfe zuerst ein Projekt",
-        "noProjectBody": "Wissen wird pro Projekt gespeichert. Füge diesem Board ein Projekt hinzu oder verknüpfe eines und prüfe dann einen Ordner, um zu sehen, was er weiß."
+        "noProjectBody": "Wissen wird pro Projekt gespeichert. Füge dieser Session ein Projekt hinzu oder verknüpfe eines und prüfe dann einen Ordner, um zu sehen, was er weiß."
       }
     },
     "scene": {
@@ -31253,7 +31253,8 @@
       "select": "Mehrere auswählen",
       "draw": "Zeichnen",
       "fit": "Alles zeigen",
-      "map": "Karte von oben"
+      "map": "Karte von oben",
+    "tools": "Fragen und Zeitleiste"
     },
     "outlineAct": {
       "add": "Objekt hinzufügen",
@@ -31290,7 +31291,7 @@
     "templateCategoryPrompt": "Prompts",
     "commandBar": "Canvas-Befehle",
     "runCanvas": "Ausführen",
-    "runCanvasTitle": "Die von diesem Board gebaute App öffnen und ausführen",
+    "runCanvasTitle": "Die von dieser Session gebaute App öffnen und ausführen",
     "quickAdd": "Zum Board hinzufügen",
     "runCanvasLabel": "Diesen Canvas ausführen",
     "nodePanel": {
@@ -31344,7 +31345,7 @@
       "addLabel": "Zum Board hinzufügen"
     },
     "dockPrompt": "Den Prompt an Brain andocken",
-    "floatPrompt": "Den Prompt über dem Board schweben lassen",
+    "floatPrompt": "Den Prompt über der Welt schweben lassen",
     "hidePrompt": "Den Prompt ausblenden",
     "showPrompt": "Den Prompt einblenden",
     "backToLibrary": "Zurück zu deinen Canvas",
@@ -32204,7 +32205,7 @@
     "guestNoticeCta": "Konto anlegen",
     "walkthrough": {
       "label": "Was erstellt wurde",
-      "action": "Durch dieses Board führen",
+      "action": "Durch diese Session führen",
       "actionTitle": "Gehen Sie Gruppe für Gruppe durch das Erstellte",
       "offerTitle": "Auf diesem Board liegen {count} Objekte",
       "offerBody": "Statt alles auf einmal zu lesen, gehen Sie sie in {count} kurzen Stationen durch: was jede Gruppe ist und womit Sie anfangen sollten.",
@@ -32217,7 +32218,7 @@
       "stopBodyMany": "Diese {count} wurden gemeinsam recherchiert, beginnend mit {title}. Lesen Sie sie als einen Satz — es kommt auf den Vergleich an, nicht auf eine einzelne Karte.",
       "stopOverflow": "Der Rest des Boards — {count} weitere Objektarten — liegt rundherum; das Gliederungs-Panel listet jedes einzelne auf."
     },
-    "teammateAlreadySeated": "{name} ist bereits auf diesem Board — wird angezeigt.",
+    "teammateAlreadySeated": "{name} ist bereits in dieser Session — wird angezeigt.",
     "selectSession": "{title} auswählen",
     "filterByFolder": "Nur diesen Ordner zeigen",
     "clearFolderFilter": "Alle Ordner zeigen",
@@ -32486,7 +32487,7 @@
     "phaseGate": {
       "make": {
         "title": "Halte die Idee fest, bevor du sie baust",
-        "body": "Bauen setzt auf einer Idee auf diesem Board auf – es gibt noch keine."
+        "body": "Bauen setzt auf einer Idee in dieser Session auf – es gibt noch keine."
       },
       "run": {
         "title": "Baue die App, bevor du sie betreibst",
@@ -32494,7 +32495,7 @@
       },
       "measure": {
         "title": "Bring die App live, bevor du sie misst",
-        "body": "Messen liest aus, was eine Live-App tut – auf diesem Board ist noch nichts live."
+        "body": "Messen liest aus, was eine Live-App tut – in dieser Session ist noch nichts live."
       },
       "reach": {
         "title": "Bring die App live, bevor du sie Menschen zeigst",
@@ -32648,9 +32649,9 @@
         "brainTitle": "Das Modell, das Brain im letzten Durchgang verwendet hat"
       },
       "topBar": {
-        "label": "Board-Aktionen",
+        "label": "Session-Aktionen",
         "share": "Teilen",
-        "shareTitle": "Personen zu diesem Board einladen"
+        "shareTitle": "Personen zu dieser Session einladen"
       }
     },
     "nextSteps": {
@@ -34018,7 +34019,7 @@
     "team": "Team",
     "invite": "+ Einladen",
     "roleTeammate": "Teammitglied",
-    "chipJoin": "{name} ({role}) zu diesem Board hinzufügen – ziehen oder Enter drücken",
+    "chipJoin": "{name} ({role}) zu dieser Session hinzufügen – ziehen oder Enter drücken",
     "chipLocked": "{name} ist in diesem Workspace noch nicht eingerichtet",
     "chipOnBoard": "{name} ({role}) ist auf diesem Board – drücken, um die Karte anzuzeigen",
     "inviteSignedOut": "Zum Einladen anmelden",
@@ -45358,7 +45359,7 @@
     "connectWorkforcesTag": "integriert",
     "connectWorkforcesDetail": "Die Ereignisse eines Teams fließen in dieselbe Welt ein: Abteilungen, Nachrichten, Quellen, Freigaben und Budget.",
     "connect": "Verbinden",
-    "board": "Board",
+    "board": "Boden",
     "designDoc": "Designdokument",
     "theme": "Hell / Dunkel",
     "review": "Prüfen…",
@@ -45477,7 +45478,7 @@
     "hiddenInWorld": "In der Welt ausgeblendet",
     "reviewerName": "Prüfer {n}",
     "stageIdea": "Idee",
-    "stageIdeaDesc": "Idee: Auf dem Board liegen Karten und Ideen auf dem Boden",
+    "stageIdeaDesc": "Idee: Karten und Ideen liegen auf dem Boden",
     "stageMake": "Erstellen",
     "stageMakeDesc": "Erstellen: Code-Stadt und App-Kiosk",
     "stageRun": "Betreiben",
