@@ -58,6 +58,18 @@ describe('useAutoRun', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it('regression: never takes the runtime an agent works in, and starts once it is free', async () => {
+    const run = vi.fn(async () => {});
+    let working = true;
+    const held = () => working;
+    renderHook(() => useAutoRun({ enabled: true, files: SITE, phase: 'idle', run, held }));
+    await act(async () => { vi.advanceTimersByTime(20_000); });
+    expect(run).not.toHaveBeenCalled();
+    working = false;
+    await act(async () => { vi.advanceTimersByTime(5_000); });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing for an empty project', async () => {
     const { run } = mount({ files: [], phase: 'idle' });
     await act(async () => { vi.advanceTimersByTime(1000); });

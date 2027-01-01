@@ -11,7 +11,7 @@ export const assignment = (patch: Partial<SessionAgent> = {}): SessionAgent => (
 
 export const agentRun = (patch: Partial<SessionAgentRunDetail> = {}): SessionAgentRunDetail => ({
   id: 7, sessionId: 's1', agentRef: 'manifest:content', agentName: 'Content', status: 'running', startedBy: 'u1',
-  startedAt: '2026-01-01T00:01:00.000Z', finishedAt: null, summary: null, error: null, models: [], review: null, checks: [], steps: [], ...patch,
+  startedAt: '2026-01-01T00:01:00.000Z', finishedAt: null, summary: null, error: null, models: [], review: null, checks: [], waiting: 0, steps: [], ...patch,
 });
 
 export const runStep = (patch: Partial<SessionAgentRunStep> = {}): SessionAgentRunStep => ({

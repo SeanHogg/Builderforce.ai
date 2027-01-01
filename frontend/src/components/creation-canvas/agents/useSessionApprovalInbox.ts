@@ -7,7 +7,7 @@ import { approvalsApi } from '@/lib/builderforceApi';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { toolLabelKey } from '@/lib/sessionAgents/agentDuty';
 import { refreshSessionApprovals, useSessionApprovals } from '@/lib/sessionAgents/sessionApprovals';
-import { refreshSessionRun } from '@/lib/sessionAgents/sessionRuns';
+import { refreshSessionRun, refreshSessionRuns } from '@/lib/sessionAgents/sessionRuns';
 import type { SessionApproval } from '@/lib/sessionAgentsApi';
 import { serverSessionOf, useCanvasBoardBridge } from '../canvasBoardBridge';
 import { creationObjectName } from '../creationObjectRegistry';
@@ -80,9 +80,12 @@ export function useSessionApprovalInbox(desk: WorldAskDesk): WorldAskDesk {
     } finally {
       // Decided here or by someone else meanwhile: either way the list has moved on.
       refreshSessionApprovals(board!.sessionId);
-      // An allowed change is a new step of its run, which its panel shows.
+      // An allowed change is a new step of its run, and one less waits: its panel shows both.
       const runId = approval.canvasEdit?.runId;
-      if (runId) refreshSessionRun(board!.sessionId, runId);
+      if (runId) {
+        refreshSessionRun(board!.sessionId, runId);
+        refreshSessionRuns(board!.sessionId);
+      }
     }
   };
   return { worldState, onAnswer };

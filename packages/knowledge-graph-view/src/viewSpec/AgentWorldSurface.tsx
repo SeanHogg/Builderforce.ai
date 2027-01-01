@@ -18,7 +18,7 @@ import { CITY_VIEW, replayCommits, WorldGraphContext, WorldRigContext, type Grap
 import { railFlat, railRig, railSetFlat } from './worldRail';
 import { createHeadingStore, WorldHeadingContext } from './worldHeading';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS } from '../labels';
-import { isPlaceTab, type AgentWorldRow, type AgentWorldSurfaceProps, type LibraryAction, type ReplaySelection, type SiteSignState } from './agentWorldTypes';
+import { isPlaceTab, type AgentWorldRow, type AgentWorldSurfaceProps, type LibraryAction, type ObjectViewModel, type ReplaySelection, type SiteSignState } from './agentWorldTypes';
 import { PLACE_COPY } from './placeTitle';
 import { useTownFlights } from './useTownFlights';
 import { useWorldTowns } from './useWorldTowns';
@@ -297,7 +297,7 @@ export function AgentWorldSurface({
     const hostLine = [graph && hud?.breadcrumb, hud?.question, hud?.colourBy, hud?.height].filter(Boolean).join(' · ');
     const fullCtx: FullViewContext = { copy, board, connectHosts, onConnect, consolidation, onGo: target => { if (goTo(target, go)) closeFull(); else notWired(target); } };
     const opened = openedView && enterOpen ? { ...openedView, onEnter: enterOpen } : openedView;
-    const panelObject = reviewOpen && opened ? {
+    const panelObject: ObjectViewModel | null | undefined = reviewOpen && opened ? {
         ...opened, body: <>{opened.body}<div ref={setPlacePanel} data-world-graph-panel="" /></>,
     } : opened;
     const override = fullView ? <FullViews view={fullView} ctx={fullCtx} onBack={closeFull} /> : undefined;

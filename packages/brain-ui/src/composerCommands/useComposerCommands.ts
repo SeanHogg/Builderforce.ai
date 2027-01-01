@@ -107,7 +107,7 @@ export function useComposerCommands({
     return runCommandLine(line, { record, ask, runs, newRunId: () => crypto.randomUUID() }, refused);
   }, [ask, runs, refused]);
 
-  const hold = useHeldLine({
+  const { hold, release } = useHeldLine({
     help, draftStore, activeChatId, setNotice: setFailure,
     again: (queueAfter) => (queueAfter ? latest.current.queueOr(queueAfter)() : latest.current.submitLine()),
   });
@@ -132,6 +132,7 @@ export function useComposerCommands({
     ...(labels ? { labels } : {}),
     ...(menuLabels ? { menuLabels } : {}),
   });
-  const dismissFailure = useCallback(() => setFailure(null), []);
+  // Closing the notice that a line waits also ends the wait: nothing is sent later without the person seeing it.
+  const dismissFailure = useCallback(() => { release(); setFailure(null); }, [release]);
   return { submit: submitLine, queueOr, run, commands, renderMessage, failure, dismissFailure };
 }

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** What only this tab knows of a session's agents: a wait that can be given up, and a run or a result that closing the tab would lose. */
 import { expect, it, vi } from 'vitest';
-import { addHosted, cancelStartsOf, endStart, forgetStartFailure, forgetUnsaved, removeHosted, saveUnsaved, setStarting, startFailureOf } from './tabRuns';
+import { addHosted, cancelStartsOf, endStart, forgetStartFailure, forgetUnsaved, removeHosted, saveUnsaved, setStarting, settleFailures, startFailureOf, tabNeedsRuntime } from './tabRuns';
 
-const RUN = { hear: async () => undefined, over: Promise.resolve() };
+const RUN = { hear: async () => undefined, working: () => true,over: Promise.resolve() };
 const closingIsHeld = () => {
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
@@ -47,6 +47,37 @@ it('regression: a board that closes gives up the waits of its own session only',
   expect(other.aborted).toBe(false);
   endStart('s1', 'a');
   endStart('s10', 'a');
+});
+
+it('regression: a start in progress counts as work, and needs the runtime only once its app is up', () => {
+  setStarting('s3', 'a', 'app');
+  expect(closingIsHeld()).toBe(true);
+  expect(tabNeedsRuntime()).toBe(false);
+  setStarting('s3', 'a', 'run');
+  expect(tabNeedsRuntime()).toBe(true);
+  endStart('s3', 'a');
+  expect(closingIsHeld()).toBe(false);
+  expect(tabNeedsRuntime()).toBe(false);
+});
+
+it('regression: a run that is only finishing does not hold the runtime', () => {
+  let working = true;
+  addHosted('s3', 'b', 11, { ...RUN, working: () => working });
+  expect(tabNeedsRuntime()).toBe(true);
+  working = false;
+  expect(tabNeedsRuntime()).toBe(false);
+  removeHosted('s3', 'b', 11, null);
+});
+
+it('regression: a failure from before the runs were read gets the newest run then known, once', () => {
+  endStart('s4', 'a', { code: null, error: new Error('offline') });
+  endStart('s40', 'a', { code: null, error: new Error('offline') });
+  settleFailures('s4', () => 5);
+  settleFailures('s4', () => 9);
+  expect(startFailureOf('s4', 'a')?.afterRun).toBe(5);
+  expect(startFailureOf('s40', 'a')?.afterRun).toBeUndefined();
+  endStart('s4', 'a');
+  endStart('s40', 'a');
 });
 
 it('a failed start stands until it is forgotten or another start begins', () => {

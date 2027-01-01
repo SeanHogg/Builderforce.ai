@@ -57,12 +57,13 @@ export function useAutoRun({ enabled, files, phase, run, held }: {
   useEffect(() => {
     if (!enabled || phase === 'starting' || phase === 'live') return undefined;
     if (attemptedRef.current === files || !hasRunnableEntry(files)) return undefined;
+    let timer = 0;
     const start = () => {
       if (held?.()) { timer = window.setTimeout(start, HELD_RETRY_MS); return; }
       attemptedRef.current = files;
       void runRef.current().finally(() => { attemptedRef.current = filesRef.current; });
     };
-    let timer = window.setTimeout(start, AUTO_RUN_DEBOUNCE_MS);
+    timer = window.setTimeout(start, AUTO_RUN_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [enabled, files, phase, held]);
 }
@@ -80,4 +81,8 @@ export function useRunOnCommand({ address, runnable, phase, run }: {
   run: () => Promise<void>;
 }): void {
   useWorkspaceCommands(address, (command) => {
-    if (command.type !== 'run' || phase === 'start
+    if (command.type !== 'run' || phase === 'starting' || phase === 'live') return;
+    if (runnable) void run();
+    else command.nothingToRun?.();
+  });
+}

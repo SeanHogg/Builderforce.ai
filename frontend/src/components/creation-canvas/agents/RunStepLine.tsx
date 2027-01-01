@@ -21,6 +21,7 @@ export function RunStepLine({ step, nameOf }: { step: SessionAgentRunStep; nameO
   const text = () => {
     if (step.tool === RUN_STEP_TOOLS.service) return t(step.ok ? 'serviceUp' : 'serviceDown', { name: serviceName(step.title) });
     if (step.tool === RUN_STEP_TOOLS.message) return t('message', { text: step.title });
+    if (step.tool === RUN_STEP_TOOLS.unread) return t('messageUnread', { text: step.title });
     if (step.type === 'canvas' && step.tool && isCanvasAgentToolKey(step.tool)) return tTool(toolLabelKey(step.tool) as 'objects_add');
     return step.title;
   };
@@ -32,7 +33,7 @@ export function RunStepLine({ step, nameOf }: { step: SessionAgentRunStep; nameO
       <span>
         <span>{text()}</span>
         {names.length > 0 && <strong> {names.join(', ')}</strong>}
-        {!step.ok && <span className={styles.bad}> {t('refused')}</span>}
+        {!step.ok && step.tool !== RUN_STEP_TOOLS.unread && <span className={styles.bad}> {t('refused')}</span>}
         {detail && detail !== step.title && <span className={styles.stepDetail}>{detail}</span>}
       </span>
     </li>

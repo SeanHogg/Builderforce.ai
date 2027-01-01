@@ -7,7 +7,7 @@ import { addHosted, removeHosted } from '@/lib/sessionAgents/tabRuns';
 import { ActiveCanvasProvider, useOptionalActiveCanvas, type ActiveCanvas } from './ActiveCanvasContext';
 import { usePublishBoardToShell } from './usePublishBoardToShell';
 
-const RUN = { hear: async () => undefined, over: Promise.resolve() };
+const RUN = { hear: async () => undefined, working: () => true,over: Promise.resolve() };
 const BOARD: ActiveCanvas = {
   sessionId: 's1', persistence: 'server', focusId: null, shareOpen: false, lens: 'canvas', surface: null,
   prompt: null, present: false, modelComparisonIds: [],

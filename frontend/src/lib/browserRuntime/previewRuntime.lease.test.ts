@@ -101,6 +101,24 @@ describe('the shared runtime lease', () => {
     expect(lease.sharedPreviewRuntimeId()).toBe('202');
   });
 
+  it('regression: leaves the runtime with a holder whose work would end, until a person agrees', async () => {
+    const holder = { id: 'agent-app', onRevoked: vi.fn() };
+    await lease.bootSharedPreviewRuntime(holder);
+    lease.guardSharedRuntime(() => true);
+    try {
+      expect(lease.sharedRuntimeInUse()).toBe(true);
+      await expect(lease.bootSharedPreviewRuntime({ id: 'other-app' })).rejects.toBeInstanceOf(lease.RuntimeInUse);
+      expect(holder.onRevoked).not.toHaveBeenCalled();
+      expect(lease.sharedPreviewRuntimeOwner()).toBe('agent-app');
+      await lease.yieldSharedPreviewRuntime();
+      expect(holder.onRevoked).toHaveBeenCalledOnce();
+      await lease.bootSharedPreviewRuntime({ id: 'other-app' });
+      expect(lease.sharedPreviewRuntimeOwner()).toBe('other-app');
+    } finally {
+      lease.guardSharedRuntime(() => false);
+    }
+  });
+
   it('release is a no-op for an owner that does not hold the runtime', async () => {
     await lease.bootSharedPreviewRuntime({ id: 'holder' });
     lease.releaseSharedPreviewRuntime('someone-else');

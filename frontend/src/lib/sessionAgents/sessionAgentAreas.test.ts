@@ -32,6 +32,18 @@ it('regression: a built-in agent hired from another workspace is a teammate and 
   expect(grouped(members, [], [])).toEqual({ leads: ['CFO measure'], own: ['Bought measure'] });
 });
 
+it('regression: a built-in agent is listed once, as its assignment names it, when the roster still has its other ref', () => {
+  const seat = member('seat:finance', 'CFO', { seat: 'CFO', locked: true }), row = member('cfo-t12', 'Fin', { seat: 'CFO' });
+  const bySeat = assignment({ agentKind: 'builtin', agentRef: 'seat:finance' }), byRow = assignment({ agentKind: 'workforce', agentRef: 'cfo-t12' });
+  const refs = (...input: Parameters<typeof sessionAgentOptions>) => sessionAgentOptions(...input).map(({ ref, kind, name }) => [ref, kind, name]);
+  expect(refs([seat], [], [byRow])).toEqual([['cfo-t12', 'workforce', 'CFO']]);
+  expect(refs([row], [], [bySeat])).toEqual([['seat:finance', 'builtin', 'Fin']]);
+  // A hired one is somebody else, whether or not the workspace's own has a job here.
+  const hired = member('cfo-t99', 'Bought', { hired: true }), forHired = assignment({ agentKind: 'workforce', agentRef: 'cfo-t99' });
+  expect(refs([seat, hired], [], [forHired]).map(([ref]) => ref).sort()).toEqual(['cfo-t99', 'seat:finance']);
+  expect(refs([hired], [], [bySeat]).map(([ref]) => ref).sort()).toEqual(['cfo-t99', 'seat:finance']);
+});
+
 it('a lead that has a job here is a lead before the team is known', () => {
   expect(grouped([], [], [assignment({ agentKind: 'builtin', agentRef: 'seat:finance', name: 'CFO' })])).toEqual({ leads: ['CFO measure'] });
 });

@@ -93,7 +93,8 @@ describe('regression: how the work is going, in one word', () => {
     ['a start that failed after a validated run', { run: done, startFailed: true }, 'notStarted'],
     ['a result that is not stored', { run: agentRun({ status: 'unresponsive' }), unsaved: 'failed' }, 'unsaved'],
     ['changes nobody answered yet', { run: done, waiting: 1 }, 'waiting'],
-    ['a change after the check', { run: done, changedSinceCheck: true }, 'unvalidated'],
+    ['not knowing whether changes wait', { run: done, waiting: null }, 'unvalidated'],
+    ['a change after the check',{ run: done, changedSinceCheck: true }, 'unvalidated'],
   ] as [string, Partial<AgentFacts>, ReturnType<typeof workStatus>][])('%s', (_case, patch, status) => {
     expect(workStatus(facts(patch))).toBe(status);
   });

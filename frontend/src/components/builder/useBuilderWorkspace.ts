@@ -1,8 +1,10 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary (the `domainExtras.tsx` rule).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLeaveBoardGuard } from '@/components/navigation/useLeaveBoardGuard';
 import { useCollaboration } from '@/hooks/useCollaboration';
 import { useLazyShell } from '@/hooks/useLazyShell';
+import { sharedRuntimeInUse, yieldSharedPreviewRuntime } from '@/lib/browserRuntime/previewRuntime';
 import { cardAddress, useWorkspaceCommands } from '@/lib/workspace/workspaceCommands';
 import { getModality, hasLivePreview, type RightTab } from '@/lib/modality';
 import { useModalityCopy } from '@/lib/useModalityCopy';
@@ -131,12 +133,23 @@ export function useBuilderWorkspace({ store, name, modality: requestedModality, 
   const voice = useVoiceStudio({ enabled: modality === 'voice', storageProjectId });
 
   const logs = useWorkspaceLogs();
-  const runner = useWorkspaceRun({
+  const appRun = useWorkspaceRun({
     store, modality, files, setFiles, fileContents, setFileContents,
     log: logs.log, ...(siteId !== undefined && { siteId }),
   });
+  const mayStop = useLeaveBoardGuard();
+  /** Asked for by a person: where that ends an agent's work in the one runtime of the page, they say whether it may. */
+  const runner = {
+    ...appRun,
+    run: async () => {
+      const inUse = sharedRuntimeInUse();
+      if (!(await mayStop(inUse))) return;
+      if (inUse) await yieldSharedPreviewRuntime();
+      await appRun.run();
+    },
+  };
   const runnable = hasRunnableEntry(files);
-  useAutoRun({ enabled: livePreview && autoRun, files, phase: runner.phase, run: runner.run });
+  useAutoRun({ enabled: livePreview && autoRun, files, phase: appRun.phase, run: appRun.run, held: sharedRuntimeInUse });
   useRunOnCommand({ address: siteId === undefined ? store.id : cardAddress(siteId), runnable: livePreview && runnable, phase: runner.phase, run: runner.run });
   const edit = usePointAndEdit({ store, appName: name, previewUrl: runner.previewUrl });
   // The preview's toolbar state lives here so the host can draw it where it wants (Studio: above the preview; the canvas: the object panel's header).

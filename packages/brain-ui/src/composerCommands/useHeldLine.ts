@@ -21,7 +21,11 @@ export function useHeldLine(input: {
   setNotice: Dispatch<SetStateAction<ComposerReply | null>>;
   /** Submit the box again; with `queueAfter`, as the queueing key did. */
   again: (queueAfter: (() => void) | undefined) => void;
-}): (line: string, queueAfter?: () => void) => boolean {
+}): {
+  hold: (line: string, queueAfter?: () => void) => boolean;
+  /** It waits no more: its text stays in the box, and is the person's to send. */
+  release: () => void;
+} {
   const { help } = input;
   const latest = useRef(input);
   latest.current = input;
@@ -45,7 +49,7 @@ export function useHeldLine(input: {
     again(waiting.queueAfter);
   }, [help, release]);
 
-  return useCallback((line, queueAfter) => {
+  const hold = useCallback((line: string, queueAfter?: () => void): boolean => {
     release();
     const command = heldCommand(line, latest.current.help);
     if (!command) return false;
@@ -54,4 +58,5 @@ export function useHeldLine(input: {
     latest.current.setNotice(notice);
     return true;
   }, [release]);
+  return { hold, release };
 }

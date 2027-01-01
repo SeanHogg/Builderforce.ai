@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { useRef } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -57,6 +59,13 @@ describe('CanvasBoardMenuBody on a phone', () => {
   it('keeps the desktop popover open, where the panel opens beside it', () => {
     expect(openOutline(false)).not.toHaveBeenCalled();
   });
+});
+
+it('regression: selecting several is in the World\'s Tools, and not in this menu as well', () => {
+  const { container } = render(menu(false));
+  expect(screen.getByRole('button', { name: /worldBar\.select$/ })).toBeInTheDocument();
+  expect(container.querySelector('[aria-label="canvasGestureToggle"]')).toBeNull();
+  expect(readFileSync(resolve(__dirname, 'CanvasBoardMenuBody.tsx'), 'utf8')).not.toContain('setCanvasGesture');
 });
 
 describe('the history of a surface drawn on its own', () => {

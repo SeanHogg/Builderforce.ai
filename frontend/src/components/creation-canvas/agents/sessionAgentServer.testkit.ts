@@ -55,6 +55,7 @@ export function createSessionAgentServer() {
   let hosting: { id: number; stored: () => void; unsaved: HostedRunDeps['onUnsaved']; done: () => void } | null = null;
   const host = ({ brief, onStored, onUnsaved }: HostedRunDeps): HostedRun => ({
     hear: async () => undefined,
+    working: () => hosting?.id === brief.runId,
     over: new Promise<void>((done) => { hosting = { id: brief.runId, stored: onStored, unsaved: onUnsaved, done }; }),
   });
   /** The run ends, and its work is checked. */
@@ -90,6 +91,7 @@ export function createSessionAgentServer() {
     },
     /** A change of the run waits for a person's answer. */
     ask(run: SessionAgentRunDetail) {
+      change(run.id, { waiting: (runOf(run.id).waiting ?? 0) + 1 });
       waiting.push({
         id: `p${waiting.length + 1}`, source: 'canvas', kind: 'approval', actionType: 'canvas.edit', description: 'Change an object', status: 'pending',
         agentRef: run.agentRef, agentName: run.agentName, createdAt: now(), expiresAt: null, executionId: null, taskId: null, projectId: null,

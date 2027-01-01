@@ -26,7 +26,7 @@ export interface SessionAgentOption {
 /** The id an agent's figure, its colour and its workforce know it by: a manifest agent's is its bare id. */
 export const figureIdOf = (agentRef: string): string => manifestAgentIdOf(agentRef) ?? agentRef;
 
-const SEAT_REF_PREFIX = 'seat:';
+const isSeat = (ref: string): boolean => ref.startsWith('seat:');
 
 /** The built-in agent a roster row is, by its seat or its id. Never by its name: anybody may call an agent "CTO". */
 const builtinOf = ({ id, seat }: Pick<TeamRosterMember, 'id' | 'seat'>) => builtinAgentInSeat(seat) ?? builtinAgentOf(id);
@@ -46,7 +46,7 @@ export function sessionAgentOptions(
     // Hired from another workspace it is a teammate here, and leads nothing: this workspace has its own.
     const builtin = member.hired ? undefined : known;
     const option: SessionAgentOption = {
-      kind: member.id.startsWith(SEAT_REF_PREFIX) ? 'builtin' : 'workforce',
+      kind: isSeat(member.id) ? 'builtin' : 'workforce',
       ref: member.id, name: member.name, role: member.role === member.name ? null : member.role,
       area: member.area ?? known?.area ?? null,
       ...(builtin ? { builtin: true as const } : {}),
@@ -63,6 +63,13 @@ export function sessionAgentOptions(
   for (const agent of assigned) {
     if (options.has(agent.agentRef)) continue;
     const known = builtinAgentOf(agent.agentRef);
+    // A roster read before or after its seat was filled names the same agent the other way: it is listed once, as the API names it.
+    const listed = known && own.get(known.kind);
+    if (listed && isSeat(listed.ref) !== isSeat(agent.agentRef) && !assigned.some(({ agentRef }) => agentRef === listed.ref)) {
+      options.delete(listed.ref);
+      options.set(agent.agentRef, { ...listed, kind: agent.agentKind, ref: agent.agentRef });
+      continue;
+    }
     options.set(agent.agentRef, {
       kind: agent.agentKind, ref: agent.agentRef, name: agent.name ?? figureIdOf(agent.agentRef), role: null, area: known?.area ?? null,
       // Only a seat is this workspace's for sure; a row's id may be one that was hired.
@@ -72,6 +79,13 @@ export function sessionAgentOptions(
   const rank = ({ area }: SessionAgentOption) => (area ? AGENT_AREAS.indexOf(area) : AGENT_AREAS.length);
   return [...options.values()].sort((a, b) => rank(a) - rank(b) || Number(!a.lead) - Number(!b.lead) || a.name.localeCompare(b.name));
 }
+
+/** What an option is known by for as long as it is listed: one of the workspace's built-in agents is the same one when its ref changes. */
+export const optionKey = ({ ref, builtin }: SessionAgentOption): string => (builtin && builtinAgentOf(ref)?.kind) || ref;
+
+/** The option a ref or a figure's id names, also by the other ref of a built-in agent. */
+export const optionNamed = (options: readonly SessionAgentOption[], id: string): SessionAgentOption | undefined =>
+  options.find(({ ref }) => figureIdOf(ref) === figureIdOf(id)) ?? options.find((option) => option.builtin && optionKey(option) === builtinAgentOf(id)?.kind);
 
 /** The picker's groups, in the order they stand. */
 export const PICKER_GROUPS = ['leads', 'own', 'specialists'] as const;
@@ -92,3 +106,4 @@ export const memberNames = (members: readonly TeamRosterMember[]): ReadonlyMap<s
 
 /** The areas the workspace gave its own agents, by agent id: what the colour rule cannot know by itself. */
 export const memberAreas = (members: readonly TeamRosterMember[]): ReadonlyMap<string, AgentArea> =>
+  new Map(members.flatMap(({ id, area }) => (area ? [[id, area] as const] : [])));

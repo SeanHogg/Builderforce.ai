@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { takesNoAssignments } from '@/lib/canvas/awaitingServer';
-import { figureIdOf } from '@/lib/sessionAgents/sessionAgentRoster';
+import { optionKey, optionNamed } from '@/lib/sessionAgents/sessionAgentRoster';
 import type { SessionAppRuntime } from '@/lib/sessionAgents/sessionRuntime';
 import { getModality, hasLivePreview } from '@/lib/modality';
 import { cardAddress, sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
@@ -89,11 +89,11 @@ function SessionAgents({ board, sessionId, focus, canRun }: Omit<SessionAgentsTa
 
   if (!agents) return <p role={failed ? 'alert' : 'status'} className={styles.hint}>{t(failed ? 'loadFailed' : 'loading')}</p>;
   // Asked for by its figure, which names a manifest agent by its bare id.
-  const option = selected === null ? undefined : options.find(({ ref }) => figureIdOf(ref) === figureIdOf(selected));
+  const option = selected === null ? undefined : optionNamed(options, selected);
   if (!option) return <SessionAgentPicker sessionId={sessionId} options={options} assigned={agents} canCreate={canEdit} onPick={setSelected} />;
   return (
     <SessionAgentPanel
-      key={option.ref} sessionId={sessionId} option={option} assigned={agents.find((agent) => agent.agentRef === option.ref)}
+      key={optionKey(option)} sessionId={sessionId} option={option} assigned={agents.find((agent) => agent.agentRef === option.ref)}
       objects={objects} app={app} canEdit={canEdit} canRun={mayRun} onBack={() => setSelected(null)}
       onShow={() => board.openWorldAgent?.(option.ref, { onlyFrom: 'app' })} onAnswer={() => board.openWorldAgent?.(option.ref, { tab: 'needsYou' })}
     />

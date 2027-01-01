@@ -34,8 +34,8 @@ export interface AgentFacts {
   hosted: boolean;
   /** How the run ended could not be stored, or is being tried again. */
   unsaved?: 'failed' | 'saving' | null;
-  /** Changes of this run that wait for a person's answer. */
-  waiting?: number;
+  /** Changes of this run that wait for a person's answer. Null: not known, so no verdict counts yet. */
+  waiting?: number | null;
   /** The run changed the board after its result was checked: an answer came later. */
   changedSinceCheck?: boolean;
   /** The session's app: none yet, of a kind that can never run an agent, there but not running, or running. */
@@ -111,7 +111,7 @@ export function workStatus(facts: AgentFacts): WorkStatus | null {
   if (run.status === 'failed' || run.status === 'cancelled') return run.status;
   // Judged before a person answered, the verdict says nothing about the work.
   if (facts.waiting) return 'waiting';
-  if (!run.review || facts.changedSinceCheck) return 'unvalidated';
+  if (facts.waiting === null || !run.review || facts.changedSinceCheck) return 'unvalidated';
   const verdicts = run.checks.map(shownVerdict);
   if (verdicts.includes('failed')) return 'rejected';
   return verdicts.length > 0 && verdicts.every((verdict) => verdict === 'passed') ? 'validated' : 'unvalidated';

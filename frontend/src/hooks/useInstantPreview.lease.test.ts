@@ -34,4 +34,15 @@ describe('useInstantPreview and the runtime lease', () => {
     expect(result.current.write('index.html', '<p>2</p>')).toBe(false);
     expect(files.get('index.html')).toBe('<p>1</p>');
   });
+
+  it('regression: says once that the preview it shows was taken down, and nothing when it shows none', async () => {
+    const taken = vi.fn();
+    const { result } = renderHook(() => useInstantPreview('workspace', taken));
+    await act(async () => { await result.current.start({ 'index.html': '<p/>' }); });
+    await act(async () => { await bootSharedPreviewRuntime({ id: 'run-target' }, 'workspace'); });
+    expect(taken).toHaveBeenCalledOnce();
+    await act(async () => { await bootSharedPreviewRuntime(undefined, 'workspace'); });
+    await act(async () => { await bootSharedPreviewRuntime({ id: 'run-target' }, 'workspace'); });
+    expect(taken).toHaveBeenCalledOnce();
+  });
 });

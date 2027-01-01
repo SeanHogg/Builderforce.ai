@@ -4,7 +4,7 @@ import type { TeamRosterMember } from '@/lib/kernel/kernelApi';
 import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
 import { fakeAppSession, OBJECT_ID, runStep } from '@/lib/sessionAgents/sessionAgentTestkit';
 import { reportSiteRun, resetSiteRuns } from '@/lib/workspace/siteRunRegistry';
-import { startFailureOf } from '@/lib/sessionAgents/tabRuns';
+import { endStart, startFailureOf } from '@/lib/sessionAgents/tabRuns';
 import { cardAddress, useWorkspaceCommands } from '@/lib/workspace/workspaceCommands';
 import type { CanvasBoardBridge } from '../canvasBoardBridge';
 import { createSessionAgentServer } from './sessionAgentServer.testkit';
@@ -118,6 +118,22 @@ describe('giving an agent work in a session', () => {
     await openCfo();
     fireEvent.click(screen.getByRole('tab', { name: 'Describe' }));
     expect(screen.getByRole('textbox', { name: 'What CFO does here' })).toHaveValue('Check the budget');
+  });
+
+  it('regression: an assignment stored under the agent\'s other ref is the one opened and saved, with its limits', async () => {
+    const access = { objects: { [OBJECT_ID]: 'none' as const }, default: 'read' as const, askFirst: [] };
+    await server().agentsApi.save('', { agentKind: 'workforce', agentRef: 'cfo-t12', name: 'CFO', instructions: 'Check the budget', access, acceptance: [] });
+    // The roster was read before the seat was filled; the figure somebody pressed has that ref too.
+    show({ agentId: 'seat:finance', nonce: 1 });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Describe' }));
+    const does = screen.getByRole('textbox', { name: 'What CFO does here' });
+    expect(does).toHaveValue('Check the budget');
+    fireEvent.change(does, { target: { value: 'Check it twice' } });
+    fireEvent.click(next());
+    await waitFor(() => expect(server().agents()).toEqual([expect.objectContaining({ agentRef: 'cfo-t12', instructions: 'Check it twice', access })]));
+    cleanup();
+    show();
+    expect(await screen.findAllByRole('button', { name: /CFO/ })).toHaveLength(1);
   });
 
   it('a save that fails says why and keeps what was typed', async () => {
@@ -323,6 +339,37 @@ describe('a run', () => {
     expect(next()).toHaveTextContent('Answer what CFO asks');
     fireEvent.click(screen.getByRole('button', { name: '1 change waits for you' }));
     expect(openWorldAgent).toHaveBeenCalledExactlyOnceWith('seat:finance', { tab: 'needsYou' });
+  });
+
+  it('regression: somebody who may only look sees that changes wait, without a verdict or a way to answer', async () => {
+    await saveDuty();
+    server().ask(server().addRun('seat:finance', judged('failed')));
+    render(<SessionAgentsTab board={board({ edits: null })} canRun={false} />);
+    fireEvent.click(await screen.findByRole('button', { name: /CFO/ }));
+    await waitFor(() => expect(screen.getAllByText('1 change waits for an answer')).toHaveLength(2));
+    expect(screen.queryByTestId('session-agent-waiting')).toBeNull();
+    expect(screen.queryByText('Waiting for your answer')).toBeNull();
+    expect(screen.getByText('Not checked')).toBeInTheDocument();
+  });
+
+  it('regression: while it is not known whether changes wait, no verdict shows', async () => {
+    publish();
+    await saveDuty();
+    server().addRun('seat:finance', { ...judged('passed'), waiting: undefined });
+    await openCfo();
+    expect(await screen.findByText(/is not known yet/)).toBeInTheDocument();
+    expect(screen.getByText('Finished, not validated')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText('Passed')).toBeNull();
+    expect(screen.queryByText('It changed nothing on the board.')).toBeNull();
+  });
+
+  it('regression: a start that failed before the runs were read is not hidden by an old run', async () => {
+    publish();
+    await saveDuty();
+    server().addRun('seat:finance', judged('passed'));
+    endStart(sessionId, 'seat:finance', { code: null, error: new Error('offline') });
+    await openCfo();
+    expect(screen.getByText('Did not start')).toHaveAttribute('role', 'status');
   });
 
   it('regression: a change allowed after the check asks for the check again', async () => {

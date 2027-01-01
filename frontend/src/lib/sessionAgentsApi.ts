@@ -81,6 +81,8 @@ export interface SessionAgentRun {
   models: string[];
   review: { at: string; model: string | null; problem: ReviewProblem | null } | null;
   checks: SessionAgentRunCheck[];
+  /** How many of its changes wait for a person's answer. Undefined: the API did not say. */
+  waiting?: number | undefined;
 }
 
 /** What the host of a run exchanges with the API is shared with the scheduled container run, which hosts runs too. */

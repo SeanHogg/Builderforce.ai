@@ -54,7 +54,7 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
   const confirm = useConfirm();
   const { name, ref } = option;
   const duty = useAgentDuty(sessionId, option, assigned);
-  const run = useAgentRunState(sessionId, ref, app, canEdit);
+  const run = useAgentRunState(sessionId, ref, app);
   /** The step a person chose to look at; null follows the work. */
   const [picked, setPicked] = useState<AgentStep | null>(null);
   const [reviewing, setReviewing] = useState(false);
@@ -127,7 +127,12 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
     if (await duty.remove()) onBack();
   };
 
-  const waiting = { count: facts.waiting ?? 0, onAnswer };
+  const waiting = { count: facts.waiting ?? null, onAnswer: canEdit ? onAnswer : null };
+  const statusText = () => {
+    if (!status) return t(`save.state.${duty.state}`);
+    // "Your answer" is said only to somebody who may give it.
+    return status === 'waiting' && !canEdit ? t('changes.waitingOthers', { count: waiting.count ?? 0 }) : t(`panel.status.${status}`);
+  };
   const unsaved = Boolean(facts.unsaved);
   const body: Record<AgentStep, () => ReactNode> = {
     describe: () => <AgentDutyForm name={name} duty={duty.duty} objects={objects} disabled={!canEdit || facts.saving} instructionsRef={instructions} onChange={(patch) => { setPicked('describe'); duty.change(patch); }} />,
@@ -147,7 +152,7 @@ export function SessionAgentPanel({ sessionId, option, assigned, objects, app, c
         <IconBar label={t('panel.navigation')} mode="actions" value={null} onPick={onBack} items={[{ id: 'back', label: t('panel.back'), icon: 'chevron-left' }]} />
         <AgentIcon agentRef={ref} name={name} />
         <h3>{name}{option.role && <small>{option.role}</small>}</h3>
-        <span role="status" className={styles.state} data-state={status ?? duty.state}>{status ? t(`panel.status.${status}`) : t(`save.state.${duty.state}`)}</span>
+        <span role="status" className={styles.state} data-state={status ?? duty.state}>{statusText()}</span>
       </header>
       <IconBar
         label={t('panel.steps')} mode="tabs" value={shown} onPick={(id) => setPicked(id as AgentStep)}

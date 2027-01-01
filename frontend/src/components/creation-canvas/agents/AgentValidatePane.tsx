@@ -33,7 +33,7 @@ export function AgentValidatePane({ name, run, checking, nameOf, waiting, unsave
   if (unsaved) return <div className={styles.pane}><AgentRunChanges steps={run.steps} nameOf={nameOf} ended={false} waiting={waiting} /></div>;
   if (isOpenRun(run)) return <p className={styles.hint}>{t('stillOpen', { name })}</p>;
   const worded = WORDED_ERRORS.find((code) => code === run.error);
-  // Checked before its changes were answered, the work was not there to be seen: no verdict of that check stands.
+  // Checked before its changes were answered, the work was not there to be seen: no verdict of that check stands. Nor while that is not known.
   const judged = waiting.count === 0;
   const verdicts = run.checks.map((check) => (judged ? shownVerdict(check) : 'not_checked' as const));
   const evidenceOf = evidenceReader(run.steps);

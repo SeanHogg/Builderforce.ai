@@ -1,4 +1,4 @@
-/** What waits for a person in a session: the ONE read of it, for the World's asks and an agent's panel. */
+/** What waits for a person in a session: the ONE read of it. How many changes of one run wait is the run's own `waiting`. */
 import { createSharedPoll, useSharedPoll } from '@/hooks/usePolledResource';
 import { sessionAgentsApi, type SessionApproval } from '@/lib/sessionAgentsApi';
 
@@ -17,7 +17,3 @@ export const refreshSessionApprovals = (sessionId: string): void => approvalsPol
 export function useSessionApprovals(sessionId: string | null): readonly SessionApproval[] {
   return useSharedPoll(approvalsPoll, sessionId ?? '', sessionId !== null).value;
 }
-
-/** How many changes of a run wait for an answer. */
-export const changesWaiting = (waiting: readonly SessionApproval[], runId: number): number =>
-  waiting.filter(({ canvasEdit }) => canvasEdit?.runId === runId).length;

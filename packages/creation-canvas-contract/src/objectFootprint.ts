@@ -45,10 +45,11 @@ export function boardExtentOf(boxes: readonly BoardBox[]): BoardExtent | null {
   let extent: BoardExtent | null = null;
   for (const { x, y, width, height } of boxes) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    extent = {
-      minX: Math.min(extent?.minX ?? Infinity, x), minY: Math.min(extent?.minY ?? Infinity, y),
-      maxX: Math.max(extent?.maxX ?? -Infinity, x + width), maxY: Math.max(extent?.maxY ?? -Infinity, y + height),
-    };
+    extent ??= { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    extent.minX = Math.min(extent.minX, x);
+    extent.minY = Math.min(extent.minY, y);
+    extent.maxX = Math.max(extent.maxX, x + width);
+    extent.maxY = Math.max(extent.maxY, y + height);
   }
   return extent;
 }

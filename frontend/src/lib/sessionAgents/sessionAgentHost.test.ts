@@ -19,7 +19,7 @@ vi.mock('./sessionRuntime', async (importOriginal) => ({
 import { wasLeftBehind } from './hostedRunMark';
 import { saveRunResult, startFailureOf, startSessionAgent, steerSessionRun, stopSessionRun, useHostedRunId, useRunStart } from './sessionAgentHost';
 import { ensureRuntime, RuntimeNotStarted } from './sessionRuntime';
-import { useUnsavedResult } from './tabRuns';
+import { cancelStart, useUnsavedResult } from './tabRuns';
 
 const APP = { projectKey: '3', siteId: null, open: () => undefined };
 const brief = { canvasTool: { path: '/api/workforce/canvas-tool', agent: { id: 'manifest:content', name: 'Content', runId: 7 } } };
@@ -32,7 +32,7 @@ beforeEach(() => {
   api.list.mockResolvedValue([]);
   api.start.mockResolvedValue({ run: agentRun(), brief });
   runtime.current = { id: 'web:1', session: fakeAppSession().session };
-  work.runAgentInRuntime.mockReset().mockImplementation((): HostedRun => ({ hear, over: new Promise<void>((resolve) => { finish = resolve; }) }));
+  work.runAgentInRuntime.mockReset().mockImplementation((): HostedRun => ({ hear, working: () => true, over: new Promise<void>((resolve) => { finish = resolve; }) }));
 });
 
 describe('sessionAgentHost', () => {
@@ -76,7 +76,7 @@ describe('sessionAgentHost', () => {
   it('regression: a result the API would not store is kept, and noted, until a later try stores it', async () => {
     const save = vi.fn(async () => false);
     api.start.mockResolvedValue({ run: agentRun({ id: 42 }), brief });
-    work.runAgentInRuntime.mockImplementation(({ onUnsaved }: HostedRunDeps): HostedRun => { onUnsaved!(save); return { hear, over: Promise.resolve() }; });
+    work.runAgentInRuntime.mockImplementation(({ onUnsaved }: HostedRunDeps): HostedRun => { onUnsaved!(save); return { hear, working: () => false, over: Promise.resolve() }; });
     const started = await startSessionAgent('s6', 'd', APP);
     await started!.over;
     const shown = renderHook(() => useUnsavedResult('s6', 'd'));
@@ -95,6 +95,29 @@ describe('sessionAgentHost', () => {
     expect(await startSessionAgent('s7', 'e', APP)).toBeNull();
     expect(startFailureOf('s7', 'e')).toBeNull();
     expect(api.start).not.toHaveBeenCalled();
+  });
+
+  it('regression: an app that stopped, or a start given up, while the start got ready opens no run', async () => {
+    const app = fakeAppSession();
+    runtime.current = { id: 'web:2', session: app.session };
+    api.list.mockImplementation(async () => { app.stop(); return []; });
+    expect(await startSessionAgent('s8', 'f', APP)).toBeNull();
+    expect(startFailureOf('s8', 'f')).toMatchObject({ code: 'app_failed' });
+
+    runtime.current = { id: 'web:3', session: fakeAppSession().session };
+    api.list.mockImplementation(async () => { cancelStart('s8', 'g'); return []; });
+    expect(await startSessionAgent('s8', 'g', APP)).toBeNull();
+    expect(startFailureOf('s8', 'g')).toBeNull();
+    expect(api.start).not.toHaveBeenCalled();
+  });
+
+  it('regression: a run the API opened while its start was given up is ended, and nobody works on it', async () => {
+    api.cancel.mockResolvedValue(agentRun({ id: 50, status: 'cancelled' }));
+    api.start.mockImplementation(async () => { cancelStart('s9', 'h'); return { run: agentRun({ id: 50 }), brief }; });
+    expect(await startSessionAgent('s9', 'h', APP)).toBeNull();
+    expect(api.cancel).toHaveBeenCalledWith('s9', 50);
+    expect(work.runAgentInRuntime).not.toHaveBeenCalled();
+    expect(startFailureOf('s9', 'h')).toBeNull();
   });
 
   it('a stop the API refuses rejects', async () => {
