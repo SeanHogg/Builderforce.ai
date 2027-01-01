@@ -11,6 +11,19 @@ export type IconProps = {
   size?: number | string | null;
 } & Omit<SVGProps<SVGSVGElement>, 'name'>;
 
+/**
+ * Each drawing's markup object, made once. React writes `innerHTML` again whenever this object is a new one, which replaces the
+ * drawing's nodes: a button that renders between press and release (its focus does that) lost the node the press began on, and
+ * the browser then sends no click.
+ */
+const MARKUP = new Map<string, { __html: string }>();
+
+function markupOf(body: string): { __html: string } {
+  const made = MARKUP.get(body) ?? { __html: body };
+  MARKUP.set(body, made);
+  return made;
+}
+
 /** The ONE `<Icon>`: draws any registry entry, theme-aware through `currentColor`. */
 export function Icon({ name, source, size = 20, ...props }: IconProps) {
   if (isValidElement(source)) return <span className="ui-icon ui-icon--custom" aria-hidden="true">{source}</span>;
@@ -28,7 +41,7 @@ export function Icon({ name, source, size = 20, ...props }: IconProps) {
       focusable="false"
       className="ui-icon"
       {...props}
-      dangerouslySetInnerHTML={{ __html: def.body }}
+      dangerouslySetInnerHTML={markupOf(def.body)}
     />
   );
 }
