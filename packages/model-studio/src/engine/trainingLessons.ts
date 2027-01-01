@@ -66,11 +66,23 @@ function fit(rows: Lesson[]) {
   return choices;
 }
 
-function nextEpochs(rows: Lesson[], initial: number) {
-  const choices = fit(rows);
-  const preferred = choices.filter(c => c.wins * 2 > c.attempts && c.gain > 0)
-    .sort((a, b) => b.wins * a.attempts - a.wins * b.attempts ||
-      b.gain * (a.attempts - 2) - a.gain * (b.attempts - 2) || a.epochs - b.epochs)[0];
+type Choice = ReturnType<typeof fit>[number];
+
+function qualifies(choice: Choice) {
+  return choice.wins * 2 > choice.attempts && choice.gain > 0;
+}
+
+function outranks(a: Choice, b: Choice) {
+  const probability = a.wins * b.attempts - b.wins * a.attempts;
+  const averageGain = a.gain * (b.attempts - 2) - b.gain * (a.attempts - 2);
+  return (probability || averageGain || b.epochs - a.epochs) > 0;
+}
+
+function nextEpochs(rows: Lesson[], initial: number, choices: Choice[]) {
+  let preferred: Choice | undefined;
+  for (const choice of choices) {
+    if (qualifies(choice) && (!preferred || outranks(choice, preferred))) preferred = choice;
+  }
   if (preferred) return preferred.epochs;
   const last = rows.at(-1);
   if (!last) return initial;
@@ -82,10 +94,10 @@ function nextEpochs(rows: Lesson[], initial: number) {
   return 0; // Exhausted. No recommendation, including from a provider.
 }
 
-export function coachingSummary(plan: LocalExperiment, { rows }: History) {
+export function coachingSummary(plan: LocalExperiment, { rows }: History, choices = fit(rows)) {
   const { train, eval: evaluation, epochs = 2 } = plan.request;
   const last = rows.at(-1);
-  const recommendedEpochs = nextEpochs(rows, epochs);
+  const recommendedEpochs = nextEpochs(rows, epochs, choices);
   return {
     trainRows: train.length, evalRows: evaluation.length, epochs, priorRuns: rows.length,
     lastEpochs: last?.epochs ?? 0, baselineBps: last?.baselineBps ?? 0,
@@ -95,7 +107,8 @@ export function coachingSummary(plan: LocalExperiment, { rows }: History) {
 
 export async function advise(coach: TrainingCoach, project: string | number, plan: LocalExperiment, signal: AbortSignal): Promise<Coaching> {
   const history = await historyFor(coach, project, plan);
-  const summary = coachingSummary(plan, history);
+  const choices = fit(history.rows);
+  const summary = coachingSummary(plan, history, choices);
   const fallback = { history, fallback: true, suggestion: summary.recommendedEpochs };
   if (signal.aborted || !summary.recommendedEpochs) return fallback;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -106,8 +119,8 @@ export async function advise(coach: TrainingCoach, project: string | number, pla
     ]);
     if (typeof response !== 'string' || !/^[1-8]$/.test(response.trim())) return fallback;
     const suggestion = Number(response.trim());
-    const choice = fit(history.rows)[suggestion - 1]!;
-    if (choice.attempts > 2 && (choice.wins * 2 <= choice.attempts || choice.gain <= 0)) return fallback;
+    const choice = choices[suggestion - 1]!;
+    if (choice.attempts > 2 && !qualifies(choice)) return fallback;
     return { history, fallback: false, suggestion };
   } catch { return fallback; }
   finally { clearTimeout(timer); }
@@ -124,6 +137,18 @@ function replace(history: History, rows: Lesson[]): History | undefined {
   } catch { return; }
 }
 
+function improved(row: Lesson) {
+  return !row.tradeoff && row.candidateBps > Math.max(row.baselineBps, row.retrievalBps);
+}
+
+function bestScore(rows: Lesson[]) {
+  let best = 0;
+  for (const row of rows) {
+    if (improved(row) && row.candidateBps > best) best = row.candidateBps;
+  }
+  return best;
+}
+
 export function remember(history: History, plan: LocalExperiment, report: ContainerReport) {
   const { training, baseline, retrieval, candidate } = report;
   if (report.version !== 1 || report.device !== 'cpu' || report.baseKind !== (plan.base ? 'imported' : 'seeded') ||
@@ -137,12 +162,12 @@ export function remember(history: History, plan: LocalExperiment, report: Contai
     tradeoff: localVerdict(report) === 'tradeoff',
   };
   if (!valid(row)) return;
-  const saved = replace(history, [...history.rows, row].slice(-maxRuns));
+  const rows = history.rows.slice(1 - maxRuns);
+  rows.push(row);
+  const saved = replace(history, rows);
   if (!saved) return;
-  const prior = Math.max(0, ...history.rows.filter(r => !r.tradeoff && r.candidateBps > Math.max(r.baselineBps, r.retrievalBps)).map(r => r.candidateBps));
   return {
-    regressed: row.tradeoff || row.candidateBps <= Math.max(row.baselineBps, row.retrievalBps) ||
-      row.candidateBps < prior,
+    regressed: !improved(row) || row.candidateBps < bestScore(history.rows),
     next: coachingSummary(plan, saved).recommendedEpochs,
     undo: () => !!replace(saved, history.rows),
   };

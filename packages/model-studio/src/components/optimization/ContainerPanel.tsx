@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DatasetRow } from '@builderforce/model-artifact';
 import type { StudioEngines } from '../../host/engines';
 import { useStudioHost, useStudioRoleGate, useStudioT } from '../../host/ModelStudioHost';
@@ -51,7 +51,7 @@ function Experiment({ projectId, run, coach }: Props) {
   const t = useStudioT('modelStudio.container');
   const evidence = useStudioT('modelStudio.evidence');
   const common = useStudioT('modelStudio.optimize');
-  const { ui: { Button }, format } = useStudioHost();
+  const { ui: { Button } } = useStudioHost();
   const gate = useStudioRoleGate('developer');
   const [phase, setPhase] = useState<Phase>('base');
   const [source, setSource] = useState<File | DatasetRow[]>();
@@ -77,9 +77,8 @@ function Experiment({ projectId, run, coach }: Props) {
     setFeedback(undefined);
     setUndone(false);
     setUseAdvice(false);
-    if (to !== 'plan') setAdvice(undefined);
     setReading(false);
-    if (to !== 'plan') setPlan(undefined);
+    if (to !== 'plan') { setAdvice(undefined); setPlan(undefined); }
     setPhase(to);
   }
 
@@ -123,8 +122,6 @@ function Experiment({ projectId, run, coach }: Props) {
     }
   }
 
-  const report = result?.report;
-  const decision = report && localVerdict(report);
   const picker = (label: string, accept: string, choose: (file?: File) => void, selected?: File) => (
     <div>
       <label style={{ display: 'grid', gap: 6 }}>{label}
@@ -171,17 +168,7 @@ function Experiment({ projectId, run, coach }: Props) {
       {phase === 'plan' && plan && <>
         <p>{model?.name ?? t('fresh')} · {common('rows', { train: plan.request.train.length, count: plan.request.eval.length })}</p>
         <p>{common('policy')}</p>
-        {advice && !advice.suggestion && <p role="status">{t('exhausted')}</p>}
-        {advice && advice.suggestion > 0 && <>
-          <p role="status">{t(advice.fallback ? 'fallback' : 'suggestion', {
-            epochs: advice.suggestion, runs: advice.history.rows.length,
-          })}</p>
-          <label>
-            <input type="checkbox" checked={useAdvice} onChange={e => setUseAdvice(e.target.checked)} />
-            {t('applySuggestion', { epochs: advice.suggestion })}
-          </label>
-          <p>{t('epochs')} · {useAdvice ? advice.suggestion : plan.request.epochs}</p>
-        </>}
+        {advice && <SuggestedEpochs advice={advice} epochs={plan.request.epochs} checked={useAdvice} onChange={setUseAdvice} />}
         <Button variant="ghost" size="sm" onClick={() => back('data')}>{common('back')}</Button>
         <Button size="sm" disabled={!gate.allowed} title={gate.hint} onClick={start}>{t('train')}</Button>
         {!gate.allowed && <p>{gate.hint}</p>}
@@ -190,22 +177,10 @@ function Experiment({ projectId, run, coach }: Props) {
         <p role="status">{t('running')}</p>
         <Button size="sm" onClick={() => { back('plan'); setError('stopped'); }}>{t('stop')}</Button>
       </>}
-      {result && report && plan && decision && <>
-        <p>{common('rows', { train: report.trainRows, count: report.evalRows })}</p>
-        <p>{t('steps', { count: report.training.steps, params: format.number(report.trainableParams) })}</p>
-        <ComparisonTable {...report} />
-        {coach && (undone ? <p role="status">{t('undone')}</p> : feedback ? <>
-          <p role="status">{feedback.next ? t(feedback.regressed ? 'regressed' : 'learned', { epochs: feedback.next }) : t('exhausted')}</p>
-          <Button size="sm" variant="ghost" onClick={() => {
-            setUndone(feedback.undo());
-            setFeedback(undefined);
-          }}>{t('undoLesson')}</Button>
-        </> : <p role="status">{t('notSaved')}</p>)}
-        {report.sampledPeakAgentBytes !== undefined && (
-          <p>{t('agentMemory', { bytes: format.number(report.sampledPeakAgentBytes) })}</p>
-        )}
-        <p role="status">{decision === 'incomplete' ? t('incomplete') : common(decision === 'qualityDrop' ? 'noGain' : decision)}</p>
-        {decision === 'qualityDrop' && !report.candidate.peakBytes && <p>{t('incomplete')}</p>}
+      {result && plan && <>
+        <ExperimentResult result={result}>
+          {coach && <LessonFeedback feedback={feedback} undone={undone} onUndo={setUndone} clear={setFeedback} />}
+        </ExperimentResult>
         {phase === 'compare' && <Button size="sm" onClick={() => setPhase('decision')}>{common('next')}</Button>}
         {phase === 'decision' && <Downloads plan={plan} result={result} />}
         <Button size="sm" variant="secondary" onClick={() => back('base')}>{common('repeat')}</Button>
@@ -213,4 +188,62 @@ function Experiment({ projectId, run, coach }: Props) {
       {error && <p role="alert">{t(error)}</p>}
     </section>
   );
+}
+
+function SuggestedEpochs({ advice, epochs, checked, onChange }: {
+  advice: Coaching;
+  epochs: number | undefined;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const t = useStudioT('modelStudio.container');
+  const { suggestion, fallback, history } = advice;
+  if (!suggestion) return <p role="status">{t('exhausted')}</p>;
+  if (suggestion < 0) return null;
+  return <>
+    <p role="status">{t(fallback ? 'fallback' : 'suggestion', { epochs: suggestion, runs: history.rows.length })}</p>
+    <label>
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
+      {t('applySuggestion', { epochs: suggestion })}
+    </label>
+    <p>{t('epochs')} · {checked ? suggestion : epochs}</p>
+  </>;
+}
+
+function LessonFeedback({ feedback, undone, onUndo, clear }: {
+  feedback: ReturnType<typeof remember>;
+  undone: boolean;
+  onUndo: (success: boolean) => void;
+  clear: (value: undefined) => void;
+}) {
+  const t = useStudioT('modelStudio.container');
+  const { ui: { Button } } = useStudioHost();
+  if (undone) return <p role="status">{t('undone')}</p>;
+  if (!feedback) return <p role="status">{t('notSaved')}</p>;
+  return <>
+    <p role="status">{feedback.next ? t(feedback.regressed ? 'regressed' : 'learned', { epochs: feedback.next }) : t('exhausted')}</p>
+    <Button size="sm" variant="ghost" onClick={() => {
+      onUndo(feedback.undo());
+      clear(undefined);
+    }}>{t('undoLesson')}</Button>
+  </>;
+}
+
+function ExperimentResult({ result, children }: { result: ContainerResult; children: ReactNode }) {
+  const t = useStudioT('modelStudio.container');
+  const common = useStudioT('modelStudio.optimize');
+  const { format } = useStudioHost();
+  const { report } = result;
+  const decision = localVerdict(report);
+  return <>
+    <p>{common('rows', { train: report.trainRows, count: report.evalRows })}</p>
+    <p>{t('steps', { count: report.training.steps, params: format.number(report.trainableParams) })}</p>
+    <ComparisonTable {...report} />
+    {children}
+    {report.sampledPeakAgentBytes !== undefined && (
+      <p>{t('agentMemory', { bytes: format.number(report.sampledPeakAgentBytes) })}</p>
+    )}
+    <p role="status">{decision === 'incomplete' ? t('incomplete') : common(decision === 'qualityDrop' ? 'noGain' : decision)}</p>
+    {decision === 'qualityDrop' && !report.candidate.peakBytes && <p>{t('incomplete')}</p>}
+  </>;
 }

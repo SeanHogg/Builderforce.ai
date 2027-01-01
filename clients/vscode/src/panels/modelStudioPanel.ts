@@ -115,6 +115,13 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
         if (this.coach) { this.respond(msg.id, true, []); return; }
         await this.answerTeachRows(msg.id);
         return;
+      default:
+        await this.onExport(msg);
+    }
+  }
+
+  private async onExport(msg: ModelStudioInbound): Promise<void> {
+    switch (msg.type) {
       case "modelStudio.saveFile":
         await this.saveFile(msg);
         return;
@@ -239,20 +246,26 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
     this.post(frame);
   }
 
-  private async sendInit(): Promise<void> {
-    const signedIn = !this.coach && !!(await this.ctx.secrets.get(SECRET_KEY));
+  private async session() {
+    if (this.coach) {
+      const { id, label } = this.coach;
+      return { signedIn: false, token: null, project: undefined, trainingCoach: { id, label } };
+    }
+    const signedIn = !!(await this.ctx.secrets.get(SECRET_KEY));
     const token = signedIn ? ((await getTenantJwt(this.ctx.secrets)) ?? null) : null;
+    return { signedIn, token, project: getSelectedProject() };
+  }
+
+  private async sendInit(): Promise<void> {
+    const session = await this.session();
     if (this.isDisposed) return;
     this.post({
       type: "init",
       view: "modelStudio",
       modelStudioTab: this.tab,
-      trainingCoach: this.coach && { id: this.coach.id, label: this.coach.label },
+      ...session,
       baseUrl: getBaseUrl(),
-      token,
-      signedIn,
       hasWorkspace: !!vscode.workspace.workspaceFolders?.[0],
-      project: this.coach ? undefined : getSelectedProject(),
       webOrigin: getWebBaseUrl(),
       extensionVersion: this.ctx.extension.packageJSON.version as string,
       colorTheme: isLightTheme() ? "light" : "dark",
@@ -271,6 +284,10 @@ export function registerModelStudio(context: vscode.ExtensionContext, teachRows:
   // A workspace switch (or a sign-out) moves the role: an open Studio re-reads it, so its gates follow.
   onSessionChange(() => ModelStudioPanel.refreshOpenRole());
   context.subscriptions.push(
+    vscode.commands.registerCommand("builderforce.trainingCoach", async (mode?: unknown) => {
+      const { trainingCoach } = await import("../trainingCoach");
+      await trainingCoach(context, mode);
+    }),
     vscode.commands.registerCommand("builderforce.openModelStudio", (args?: OpenModelStudioArgs) => {
       ModelStudioPanel.open(context, args);
     }),
