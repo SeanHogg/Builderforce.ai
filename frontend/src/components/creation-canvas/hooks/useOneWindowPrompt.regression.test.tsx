@@ -9,10 +9,12 @@ const report = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/localFirst/reportLocalFirstFailure', () => ({ reportLocalFirstFailure: report }));
 
 import { openTestLocks } from '@/domains/canvas/infrastructure/localFirst/boardTestkit';
+import { BRAIN_DOCK_STORAGE_KEY } from '../brainDockPreferences';
 import { HostWorldProvider } from '../hostWorld/hostWorldContext';
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { hostWorldPorts } from '../testing/hostWorldPorts';
 import { useCanvasProposalReview } from './useCanvasProposalReview';
+import { useCanvasTurnQueue } from './useCanvasTurnQueue';
 import { useOneWindowPrompt } from './useOneWindowPrompt';
 
 const withLocks = (locks: unknown) => Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
@@ -63,7 +65,7 @@ const asked = [{ id: 'm1', clientMessageId: 'initial:1', messageRole: 'user', bo
 async function openSession(hosted: boolean, { phoneViewport = false, setBrainDock = vi.fn() } = {}) {
   const evaluateCanvas = vi.fn();
   const boardState = {
-    phoneViewport,
+    phoneViewport, prompt: 'Another question', setPrompt: vi.fn(), canvasRun: { running: false },
     t: (key: string) => key, comparisonModelIds: [], setSurface: vi.fn(), describeTurnError: vi.fn(), thinking: false,
     hydratedRef: { current: true }, initialPromptSubmittedRef: { current: false }, modelComparisonStartedRef: { current: false },
   } as never;
@@ -72,17 +74,20 @@ async function openSession(hosted: boolean, { phoneViewport = false, setBrainDoc
       host={{ initialPrompt: 'Build a shop' }}
       boardState={boardState}
       sessionState={{ setBrainDock, timeline: asked, proposedChanges: [], acceptedProposalIds: new Set(), autoApplyPending: false, setAutoApplyPending: vi.fn(), setProposedChanges: vi.fn(), setAcceptedProposalIds: vi.fn(), setPendingBrainActions: vi.fn() } as never}
-      runtime={{ entryApp: { pending: false }, stage: {}, setAutoApplyMode: vi.fn() } as never}
+      runtime={{ assistantGate: { assistantAllowed: true }, entryApp: { pending: false }, stage: {}, setAutoApplyMode: vi.fn() } as never}
     >{hosted ? <HostWorldProvider ports={hostWorldPorts()} world={initialWorld()} log={emptyReplayLog()}>{children}</HostWorldProvider> : children}</CanvasTestValues>
   );
-  renderHook(() => useCanvasProposalReview({ evaluateCanvas }), { wrapper });
+  const { result } = renderHook(() => {
+    useCanvasProposalReview({ evaluateCanvas });
+    return useCanvasTurnQueue({ evaluateCanvas, exportArtifact: vi.fn() });
+  }, { wrapper });
   await act(async () => undefined);
-  return evaluateCanvas;
+  return { evaluateCanvas, send: result.current.startCanvasTurn };
 }
 
 it('regression: a World its host draws sends nothing by itself; the session\'s chat sends its first prompt', async () => {
-  expect(await openSession(true)).not.toHaveBeenCalled();
-  const chat = await openSession(false);
+  expect((await openSession(true)).evaluateCanvas).not.toHaveBeenCalled();
+  const { evaluateCanvas: chat } = await openSession(false);
   expect(chat).toHaveBeenCalledTimes(1);
   expect(chat).toHaveBeenCalledWith('Build a shop');
 });
@@ -97,3 +102,23 @@ it('regression: Brain starts shut, and the prompt a board was started with opens
   const shut = { side: 'left', size: 'slim', width: null, open: false };
   expect(setBrainDock.mock.calls[0]![0](shut)).toEqual({ ...shut, open: true });
 });
+
+it.each([[false, false, 2], [false, true, 0], [true, false, 0]] as const)(
+  'regression: typed sends reveal Brain only on a standalone desktop (hosted %s, phone %s)',
+  async (hosted, phoneViewport, opens) => {
+    const setBrainDock = vi.fn();
+    const saved = localStorage.getItem(BRAIN_DOCK_STORAGE_KEY);
+    const { send } = await openSession(hosted, { phoneViewport, setBrainDock });
+    setBrainDock.mockClear();
+    act(() => send('  '));
+    expect(setBrainDock).not.toHaveBeenCalled();
+    act(() => send());
+    act(() => send('One more'));
+    expect(setBrainDock).toHaveBeenCalledTimes(opens);
+    for (const [update] of setBrainDock.mock.calls) {
+      const shut = { side: 'right', size: 'expanded', width: 420, open: false };
+      expect(update(shut)).toEqual({ ...shut, open: true });
+    }
+    expect(localStorage.getItem(BRAIN_DOCK_STORAGE_KEY)).toBe(saved);
+  },
+);

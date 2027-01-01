@@ -20,7 +20,7 @@
  * Pure, so the buckets are a unit-testable table rather than emergent behaviour.
  */
 
-import { classifyShell, isReferenceSurface, rendersAppShell } from './shellRouting';
+import { classifyShell, isCanvasInvitationRoute, isReferenceSurface, rendersAppShell } from './shellRouting';
 import { CANVAS_ROUTE } from './canvas/canvasHost';
 import { lensChromeForRoute, lensForRoute } from './canvasLens';
 
@@ -80,6 +80,7 @@ export function isWorldRoute(pathname: string): boolean {
  * draws only its brand cell beside it, and no second bar.
  */
 export function hasWorldHeader(pathname: string): boolean {
+  if (isCanvasInvitationRoute(pathname)) return false;
   return isWorldRoute(pathname) || lensChromeForRoute(pathname)?.topChrome === true;
 }
 

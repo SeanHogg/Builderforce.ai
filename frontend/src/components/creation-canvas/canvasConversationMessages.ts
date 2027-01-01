@@ -18,6 +18,8 @@ import { composerCommandMetadata, STEP_MESSAGE_ROLE, stepRow, type BrainMessage 
 import { recordedFailure } from '@/lib/reportError';
 import type { CanvasTimelineMessage } from './canvasBoardTypes';
 
+export const CANVAS_TURN_ERROR_LABEL = 'canvas.turn';
+
 /** What a canvas reply's transcript metadata carries for filing and re-lighting a rating. */
 export interface CanvasRowMetadata {
   clientMessageId: string;
@@ -49,7 +51,7 @@ export function canvasTimelineAsBrainMessages(timeline: readonly CanvasTimelineM
     const step = message.metadata?.step;
     if (step) return { ...base, role: STEP_MESSAGE_ROLE, content: message.body, metadata: JSON.stringify(step) };
     if (message.metadata?.error) {
-      return { ...base, ...stepRow({ category: 'error', label: 'canvas.turn', result: message.body, isError: true, ts: message.createdAt }) };
+      return { ...base, ...stepRow({ category: 'error', label: CANVAS_TURN_ERROR_LABEL, result: message.body, isError: true, ts: message.createdAt }) };
     }
     // A `/` command's row (the typed line, the host's reply): drawn by the command rows, never rated or sent to a model.
     const command = message.metadata?.composerCommand;

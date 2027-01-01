@@ -43,7 +43,7 @@
 }
 .faces > i + i { margin-left:-8px; }
 .faces > * + span { margin-left:2px; }
-@container (max-width:860px) { .faces > :not(:first-child, b) { display:none; } }
+@container (max-width:784px) { .faces > :not(:first-child, b) { display:none; } }
 .faces > b { margin-left:4px; font-weight:700; }
 /* The shell's controls behind the button have something to say (`PeoplePopover`). */
 .peopleDot { flex:none; width:8px; height:8px; border-radius:var(--radius-full); background:var(--canvas-accent); }
@@ -66,6 +66,6 @@
 /* The workspace picker in that menu opens in place: the menu scrolls, so nothing in it may hang out of it. */
 .workspace { min-width:220px; margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid var(--canvas-line); font-size:12px; }
 .workspace :global([role='menu']) { position:static !important; max-width:none !important; margin-top:4px; box-shadow:none !important; }
-@container (max-width:700px) {
+@container (max-width:690px) {
   .project button { min-width:44px; min-height:44px; max-width:100%; }
 }

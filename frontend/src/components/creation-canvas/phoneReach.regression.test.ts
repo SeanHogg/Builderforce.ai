@@ -66,9 +66,9 @@ describe('a finger\'s size', () => {
   });
 
   it('regression: in a header as narrow as a phone every control is 44px, whatever the pointer', () => {
-    const narrow = '@container aw-header (max-width:700px)';
+    const narrow = '@container aw-header (max-width:690px)';
     expect(mediaDeclarations(WORLD_HEADER, narrow, '.aw-header__btn')).toMatch(/min-width:44px;height:44px/);
-    expect(mediaDeclarations(SESSION, '@container (max-width:700px)', '.project button')).toContain('min-height:44px');
+    expect(mediaDeclarations(SESSION, '@container (max-width:690px)', '.project button')).toContain('min-height:44px');
     // What the header folds are rows of the project menu, a thumb's too.
     expect(baseDeclarations(WORLD_HEADER, '.aw-header-fold .aw-header__crumb')).toContain('height:44px');
     expect(baseDeclarations(SESSION, ':global(.aw-header-fold) .part button')).toContain('min-height:44px');

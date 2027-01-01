@@ -3,7 +3,15 @@
  * boundary — the same reasoning `useChromeSpace` states in its own header.
  */
 import { useState } from 'react';
-import { isComposerCommandMessage, type BrainMessage } from '@seanhogg/builderforce-brain-embedded';
+import { isComposerCommandMessage, isStepMessage, parseStepMessage, type BrainMessage } from '@seanhogg/builderforce-brain-embedded';
+import { CANVAS_TURN_ERROR_LABEL } from './canvasConversationMessages';
+
+function isBrainReply(message: BrainMessage): boolean {
+  if (message.role === 'assistant') return !isComposerCommandMessage(message);
+  if (!isStepMessage(message)) return false;
+  const step = parseStepMessage(message.metadata)?.step;
+  return step?.category === 'error' && step.label === CANVAS_TURN_ERROR_LABEL;
+}
 
 /**
  * HOW MANY REPLIES LANDED WHILE YOU WERE NOT LOOKING.
@@ -16,17 +24,14 @@ import { isComposerCommandMessage, type BrainMessage } from '@seanhogg/builderfo
  * carries a count, and this is the count.
  *
  * ── WHAT "UNREAD" MEANS HERE ─────────────────────────────────────────────────────
- * Assistant messages appended SINCE the conversation was last on screen. The mark is
+ * Assistant replies and turn failures appended SINCE the conversation was last on screen. The mark is
  * taken while the surface is open and re-taken the moment it closes, so:
  *
  *   - with the sheet open, the count is always zero — you are reading it;
  *   - closing it zeroes the count, because you have just read everything in it;
  *   - a reply that streams in behind a closed sheet raises it by one.
  *
- * It counts ASSISTANT messages only. The reader's own line, a system notice and a
- * collaborator's turn are all things they either did or can see elsewhere; a pill
- * saying "1 reply from Brain" that turns out to be your own sentence is a pill that
- * gets ignored the second time.
+ * Ordinary system notices, execution steps and the reader’s own lines do not count.
  *
  * ── WHY IT IS COUNTED FROM A TOTAL AND NOT ACCUMULATED ───────────────────────────
  * The transcript is re-derived from the timeline on every change, and a turn can be
@@ -44,7 +49,7 @@ import { isComposerCommandMessage, type BrainMessage } from '@seanhogg/builderfo
  */
 export function useBrainUnreadReplies(messages: readonly BrainMessage[], open: boolean): number {
   // A `/` command's answer is the HOST talking, not Brain: it is never an unread reply.
-  const replies = messages.reduce((total, message) => total + (message.role === 'assistant' && !isComposerCommandMessage(message) ? 1 : 0), 0);
+  const replies = messages.reduce((total, message) => total + (isBrainReply(message) ? 1 : 0), 0);
   const [seen, setSeen] = useState(replies);
   // Open: you are reading it, so everything on screen is seen and stays seen as it
   // arrives. Closed: the mark stands still and the difference is the count — except

@@ -101,7 +101,7 @@ const pointAway = (page: Page) => page.mouse.move(640, 240);
 const EXPECT_TIMEOUT = 10_000;
 
 /** The widest header that puts where you are, saved and the people into the project menu (`headerFold.tsx`). */
-const HEADER_FOLDS_AT = 700;
+const HEADER_FOLDS_AT = 690;
 
 /** The open session's name among where you are: in the header's row, or on a phone in the open project menu (`openProjectMenu`). */
 export const sessionCrumb = (page: Page): Locator =>

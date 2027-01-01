@@ -33,7 +33,7 @@ export function useCanvasInteraction() {
   const { persistSnapshot, presenceLive, sendPresence } = useCanvasRoom();
   const { currentSnapshot, framedBoardRef, lockBlocked: connectLocked } = useCanvasSync();
   const { connectionKind, connectionStyle, setConnectionStyleState } = useCanvasDrawingSlice();
-  const { guestLimit } = useCanvasTurnSlice();
+  const { guestLimit, modelRefusal } = useCanvasTurnSlice();
   const { hydratedRef, viewportRef } = useCanvasRefsSlice();
   const { setBrainDock } = useSessionDockSlice();
 
@@ -92,12 +92,8 @@ export function useCanvasInteraction() {
   const askHost = useHostWorldPorts()?.askBrain;
   const openBrainDock = useCallback(() => { if (askHost) askHost(); else revealBrainDock(); }, [askHost, revealBrainDock]);
 
-  /**
-   * A guest wall is the answer to something they just asked, and the answer — the
-   * refusal and the account that clears it — lives on the Brain surface. Reveal it,
-   * or a visitor with Brain closed gets a one-line notice and no way forward.
-   */
-  useEffect(() => { if (guestLimit) revealBrainDock(); }, [guestLimit, revealBrainDock]);
+  // The actions to resolve a guest limit or model refusal live beside the conversation.
+  useEffect(() => { if (guestLimit || modelRefusal) revealBrainDock(); }, [guestLimit, modelRefusal, revealBrainDock]);
 
   /**
    * Node changes, plus the annotations that have to come along.

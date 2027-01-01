@@ -1,12 +1,12 @@
 /**
- * What the header puts away on a phone or a narrow panel (design: `@media (max-width:700px)`): where you are, saved and the people
+ * What the header puts away on a phone or a narrow panel (design: `@media (max-width:690px)`): where you are, saved and the people
  * move, as the same elements, into the menu the project's name opens. They live in ONE box that is always drawn into, so nothing of
  * the host's starts over when that menu opens or closes.
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 /** The widest header that folds (the design's phone rule; `worldHeader.css` measures the same width). */
-const FOLD_MAX = 700;
+const FOLD_MAX = 690;
 
 /** The box the folded parts stand in; null while they stand in the row. */
 export const HeaderFoldContext = createContext<HTMLElement | null>(null);

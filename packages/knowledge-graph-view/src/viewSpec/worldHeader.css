@@ -50,13 +50,13 @@ button.aw-header__crumb:hover { color:var(--bf-text); background:var(--bf-surfac
 
 .aw-header__share { display:contents; }
 
-@container aw-header (max-width:860px) {
+@container aw-header (max-width:784px) {
   .aw-header__label { display:none; }
   /* The project menu has Share too. */
   .aw-header__share { display:none; }
 }
 /* A phone or a narrow panel: the logo, the project, Search, New, what needs you and Brain. The rest is in the project menu. */
-@container aw-header (max-width:700px) {
+@container aw-header (max-width:690px) {
   .aw-header__project { flex:1 1 0; }
   .aw-header__phone { display:inline-flex; }
   .aw-header__btn { min-width:44px; height:44px; padding:0 8px; }

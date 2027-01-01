@@ -10,13 +10,14 @@ import { provenanceTargets } from '@/domains/canvas/domain/canvasProvenance';
 import { leadsToRoom } from '@/lib/canvas/roomCreations';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
-import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useBoardCamera } from '../boardCamera';
 import { frameCanvasCards } from '../frameCanvasCards';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import { useSessionDockSlice, useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import { useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
+import { useOpenBrainOnSend } from './useOpenBrainOnSend';
 import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 import { useLatestCallback } from '@/hooks/useLatestCallback';
 import { useOneWindowPrompt } from './useOneWindowPrompt';
@@ -44,12 +45,9 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
   // A World its host draws has no chat to show a turn in: it starts none by itself. The session's chat does.
   const inHostWorld = useHostWorldPorts() !== null;
   const sendOnce = useOneWindowPrompt(sessionId);
-  const { phoneViewport } = useCanvasViewSlice();
-  const { setBrainDock } = useSessionDockSlice();
-  /** The prompt a board was started with: its chat opens beside it to show the answer. Not stored, so the next board opens as the person
-   *  left it, and never on a phone, where the chat would cover the board. */
+  const openBrainOnSend = useOpenBrainOnSend();
   const sendFirstPrompt = useLatestCallback((request: string) => {
-    if (!phoneViewport) setBrainDock((current) => (current.open ? current : { ...current, open: true }));
+    openBrainOnSend();
     evaluateCanvas(request);
   });
   useEffect(() => {

@@ -25,6 +25,7 @@ import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 // tells the panel what to call it; the provider is the wire between them and has
 // to sit above BOTH the panel and the page it frames.
 import { ReferenceChromeProvider } from '@/lib/referenceChrome';
+import { isCanvasInvitationRoute } from '@/lib/shellRouting';
 import { hasWorldHeader, isStageRoute, isWorldRoute, panelOpen } from '@/lib/workbenchPolicy';
 import { lensChromeForRoute, lensForRoute } from '@/lib/canvasLens';
 
@@ -149,7 +150,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         // ON A PHONE A STAGE OR THE WORLD IS AN APP SCREEN: the page's own header is the only one, and the
         // shell draws none, not even the brand cell. Applied in `globals.css` under the SAME
         // `max-width: 767px` the bottom nav uses, which is the navigation there.
-        {...(onStage || mergeHeader ? { 'data-phone-chrome': 'stage' } : {})}
+        {...(mergeHeader || (onStage && !isCanvasInvitationRoute(pathname ?? '')) ? { 'data-phone-chrome': 'stage' } : {})}
         // A LENS THAT DRAWS NO RAIL. `globals.css` collapses the nav column and hides the
         // sidebar under this attribute, keeping the header row; the sidebar stays MOUNTED
         // so switching back to the canvas lens does not rebuild it.

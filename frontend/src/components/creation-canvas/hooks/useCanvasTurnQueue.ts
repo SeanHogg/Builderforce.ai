@@ -7,6 +7,7 @@ import { canvasRunKey } from '../brainTurn/canvasRunKey';
 import { useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPromptSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
+import { useOpenBrainOnSend } from './useOpenBrainOnSend';
 import { useHostWorldPorts } from '../hostWorld/hostWorldContext';
 
 /** The session, the pill, the prompt, the run, the scope and the translator are READ from their providers; only the two actions this turn door sits in front of are carried (they are built by sibling action hooks, not published). */
@@ -104,6 +105,7 @@ export function useCanvasTurnQueue({ evaluateCanvas, exportArtifact }: {
    * bypasses this door is silently ignored mid-run.
    */
   const { submit: holdTurn } = queuedTurns;
+  const openBrainOnSend = useOpenBrainOnSend();
   const askHost = useHostWorldPorts()?.askBrain;
   const startCanvasTurn = useCallback((text?: string) => {
     const value = (text ?? prompt).trim();
@@ -121,6 +123,7 @@ export function useCanvasTurnQueue({ evaluateCanvas, exportArtifact }: {
       stopCanvasRun();
       return;
     }
+    openBrainOnSend();
     // The raw hold-or-not step of the door, so an undefined `text` (the composer's own
     // prompt) reaches `evaluateCanvas` as undefined — it reads and clears the prompt itself.
     if (holdTurn(value)) {
@@ -128,7 +131,7 @@ export function useCanvasTurnQueue({ evaluateCanvas, exportArtifact }: {
       return;
     }
     evaluateCanvasRef.current(text);
-  }, [askHost, assistantGate.assistantAllowed, evaluateCanvasRef, holdTurn, prompt, setPrompt, stopCanvasRun]);
+  }, [askHost, assistantGate.assistantAllowed, evaluateCanvasRef, holdTurn, openBrainOnSend, prompt, setPrompt, stopCanvasRun]);
   // eslint-disable-next-line react-hooks/refs
   // Same timing as `useLatestRef`: after commit, before any layout effect.
   useInsertionEffect(() => { startCanvasTurnRef.current = startCanvasTurn; });

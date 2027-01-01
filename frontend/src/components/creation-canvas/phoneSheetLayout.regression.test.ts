@@ -45,7 +45,7 @@ describe('regression: a phone sheet is laid out in the screen, not in the button
   });
 
   it('regression: a header narrower than its controls keeps one row: the project\'s name has the room, and the location is cut where it stands', () => {
-    const narrow = WORLD_HEADER.slice(WORLD_HEADER.indexOf('@container aw-header (max-width:700px)')).replace(/\s+/g, '');
+    const narrow = WORLD_HEADER.slice(WORLD_HEADER.indexOf('@container aw-header (max-width:690px)')).replace(/\s+/g, '');
     expect(narrow).toContain('.aw-header__project{flex:110;}');
     expect(WORLD_HEADER).not.toContain('aw-header__more');
     const crumbs = /\.aw-header__crumbs\s*\{([^}]*)\}/.exec(WORLD_HEADER)![1]!.replace(/\s+/g, '');

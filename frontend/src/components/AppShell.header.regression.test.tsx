@@ -65,6 +65,15 @@ describe('the page that brings the World\'s header', () => {
 });
 
 describe('every other page', () => {
+  it.each(['/create/join/token', '/create/invitations/token'])('regression: %s keeps the guest header without a board band', (pathname) => {
+    state.pathname = pathname;
+    render(shell);
+    expect(screen.getByTestId('marketing-header')).toBeInTheDocument();
+    expect(screen.queryByTestId('world-header-ground')).toBeNull();
+    expect(frame()).not.toHaveAttribute('data-board-header');
+    expect(frame()).not.toHaveAttribute('data-phone-chrome');
+  });
+
   it.each([[false, 'marketing-header', 'top-bar'], [true, 'top-bar', 'marketing-header']] as const)('keeps its one bar over the page (signed in: %s)', (signedIn, drawn, absent) => {
     Object.assign(state, { pathname: '/projects', signedIn });
     render(shell);

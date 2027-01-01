@@ -3,18 +3,19 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { baseDeclarations, mediaDeclarations } from '../testCss';
 import { AgentWorldSurface } from './AgentWorldSurface';
 import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
+import { useHeaderFold } from './headerFold';
 import { worldCrumbs } from './WorldHeaderPlace';
 
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'worldHeader.css'), 'utf8');
-const PHONE = '@container aw-header (max-width:700px)';
+const PHONE = '@container aw-header (max-width:690px)';
 
 // jsdom lays nothing out, so the window answers for the header's width.
-beforeEach(() => vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: media.includes('700px'), addEventListener: () => {}, removeEventListener: () => {} })));
+beforeEach(() => vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: media.includes('690px'), addEventListener: () => {}, removeEventListener: () => {} })));
 afterEach(() => { vi.unstubAllGlobals(); sessionStorage.clear(); });
 
 const share = vi.fn();
@@ -29,6 +30,13 @@ const openProject = () => {
 };
 
 describe('regression: the header on a phone', () => {
+    it.each([[692, false], [690, true]] as const)('regression: at %i px folded is %s', (width, folded) => {
+        const row = { current: document.createElement('div') };
+        row.current.getBoundingClientRect = () => new DOMRect(0, 0, width, 48);
+        const { result } = renderHook(() => useHeaderFold(row));
+        expect(result.current !== null).toBe(folded);
+    });
+
     it('regression: holds the logo, the project by name, Search, New, what needs you and Brain, and there is no •••', () => {
         show();
         const row = screen.getByTestId('agent-world-header');
@@ -37,8 +45,8 @@ describe('regression: the header on a phone', () => {
         expect(within(row).getByText('Shop').classList.contains('lbl')).toBe(true);
         expect(css).not.toMatch(/\.lbl \{[^}]*clip-path/);
         expect(css).not.toContain('aw-header__more');
-        expect(mediaDeclarations(css, '@container aw-header (max-width:860px)', '.aw-header__share')).toContain('display:none');
-        expect(mediaDeclarations(css, '@container aw-header (max-width:860px)', '.aw-header__label')).toContain('display:none');
+        expect(mediaDeclarations(css, '@container aw-header (max-width:784px)', '.aw-header__share')).toContain('display:none');
+        expect(mediaDeclarations(css, '@container aw-header (max-width:784px)', '.aw-header__label')).toContain('display:none');
         expect(mediaDeclarations(css, PHONE, '.aw-header__phone')).toContain('display:inline-flex');
         expect(baseDeclarations(css, '.aw-header__phone')).toContain('display:none');
     });

@@ -4,7 +4,7 @@ import { classifyRoute, hasWorldHeader, isStageRoute, panelOpen, panelWidth, ren
 describe('hasWorldHeader', () => {
   it('regression: the whole World and every board bring the World\'s header, and no other page does', () => {
     for (const path of ['/create', '/create/', '/create/c_8fa2', '/create/local-1', '/media/c_8fa2']) expect(hasWorldHeader(path), path).toBe(true);
-    for (const path of ['', '/', '/projects', '/projects/7', '/dashboard', '/brainstorm', '/pricing']) expect(hasWorldHeader(path), path).toBe(false);
+    for (const path of ['', '/', '/projects', '/projects/7', '/dashboard', '/brainstorm', '/pricing', '/create/join/token', '/create/invitations/token']) expect(hasWorldHeader(path), path).toBe(false);
   });
 });
 

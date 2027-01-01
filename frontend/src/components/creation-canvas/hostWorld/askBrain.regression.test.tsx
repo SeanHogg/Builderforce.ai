@@ -14,13 +14,13 @@ import { HostWorldProvider } from './hostWorldContext';
 afterEach(cleanup);
 
 /** The board's ways to Brain, in a World its host draws or on the web's own canvas. */
-function openBoard({ hosted, allowed = true, prompt = '' }: { hosted: boolean; allowed?: boolean; prompt?: string }) {
+function openBoard({ hosted, allowed = true, prompt = '', refused = false }: { hosted: boolean; refused?: boolean; allowed?: boolean; prompt?: string }) {
   const ports = hostWorldPorts(), evaluateCanvas = vi.fn(), setBrainDock = vi.fn(), setPrompt = vi.fn();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <CanvasTestValues
       boardState={{
         t: (key: string) => key, prompt, setPrompt, setActiveAgentIds: vi.fn(), canvasRun: { running: false, turn: null, error: null, pendingTurn: null },
-        hydratedRef: { current: true }, viewportRef: { current: undefined }, guestLimit: null,
+        hydratedRef: { current: true }, viewportRef: { current: undefined }, guestLimit: null, modelRefusal: refused ? { request: prompt } : null,
       } as never}
       sessionState={{ setBrainDock } as never}
       runtime={{ appendTimeline: vi.fn(), assistantGate: { assistantAllowed: allowed }, resolvedScopeMode: 'canvas', scopedNodeIds: new Set(), presenceLive: false } as never}
@@ -53,10 +53,14 @@ it('regression: opening Brain in a hosted World opens the host\'s chat, not a do
   expect(setBrainDock).not.toHaveBeenCalled();
 });
 
+it('regression: a model refusal reveals the actions in the dock', () => {
+  const { setBrainDock } = openBoard({ hosted: false, refused: true });
+  expect(setBrainDock).toHaveBeenCalledTimes(1);
+});
+
 it('the web\'s own canvas runs the turn and opens its dock as before', () => {
   const { ports, evaluateCanvas, setBrainDock, board } = openBoard({ hosted: false });
   act(() => board.startCanvasTurn('Fix it for me'));
-  act(() => board.openBrainDock());
   expect(evaluateCanvas).toHaveBeenCalledWith('Fix it for me');
   expect(setBrainDock).toHaveBeenCalledTimes(1);
   expect(ports.askBrain).not.toHaveBeenCalled();
