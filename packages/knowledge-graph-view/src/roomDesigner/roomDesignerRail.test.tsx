@@ -90,6 +90,15 @@ describe('RoomDesignerRail', () => {
         expect(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.remove })).toBeTruthy();
     });
 
+    it('regression: an unsupported model shows the translated refusal before any upload', () => {
+        const hostPorts = ports();
+        render(<Harness initial={roomLayoutDesign('standup')} hostPorts={hostPorts} onChange={vi.fn()} />);
+        const input = screen.getByLabelText(ROOM_DESIGNER_LABELS_EN.uploadModel, { selector: 'input' });
+        fireEvent.change(input, { target: { files: [new File(['text'], 'chair.txt')] } });
+        expect(screen.getByRole('alert').textContent).toBe(ROOM_DESIGNER_LABELS_EN.refusal['unsupported-format']);
+        expect(hostPorts.upload).not.toHaveBeenCalled();
+    });
+
     it('stores an uploaded model through the host port and places it', async () => {
         const hostPorts = ports();
         const onChange = vi.fn();

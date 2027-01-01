@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import type { CanvasRoomDesign, RoomFurniture } from '@builderforce/creation-canvas-contract';
 import type { ReadModelFile } from '@builderforce/stage3d';
+import type { RoomView } from '../roomDesigner/roomView';
 import type { ObjectViewModel } from './objectViewModel';
 import type { AgentWorldCopy } from './agentWorldCopyTypes';
 import type { RecordedReplay } from './recordedReplay';

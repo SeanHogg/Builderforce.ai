@@ -68,7 +68,7 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
     const uploadModel = async (file: File) => {
         setError(null);
         const format = meshFormatFromFileName(file.name);
-        if (!format) { setError(labels.modelFormat); return; }
+        if (!format) { setError(labels.refusal['unsupported-format']); return; }
         setBusy(true);
         const url = await ports.upload(file);
         setBusy(false);

@@ -69,7 +69,7 @@ export const ROOM_DESIGNER_LABELS_EN: RoomDesignerLabels = {
 export function roomDesignerLabelsFrom(
     lookup: (key: string, fallback: string) => string, prefix: string, summary: RoomDesignerLabels['summary'] = summaryFrom(lookup, prefix),
 ): RoomDesignerLabels {
-    const words = (group: object, at: string): Record<string, unknown> => Object.fromEntries(Object.entries(group).flatMap(([id, word]: [string, unknown]) =>
+    const words = (group: object, at: string): Record<string, unknown> => Object.fromEntries(Object.entries(group).flatMap<[string, unknown]>(([id, word]: [string, unknown]) =>
         typeof word === 'string' ? [[id, lookup(`${at}.${id}`, word)]] : typeof word === 'object' && word ? [[id, words(word, `${at}.${id}`)]] : []));
     return { ...words(ROOM_DESIGNER_LABELS_EN, prefix), summary } as RoomDesignerLabels;
 }
