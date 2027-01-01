@@ -6,6 +6,18 @@ Implementation started • 1 January 2027 • Make and Platform • Companion to
 
 The [routing benchmark](../bench/world-routing-2027-01-01.md) records timing, quality and complexity against the starting revision. The no-regression gate remains open.
 
+### VS Code and Agent World
+
+Both surfaces use the [shared warmup coordinator](../../packages/brain-embedded/src/pageEngines/prewarm.ts) and [Free handoff](../../packages/brain-embedded/src/freeAutoStream.ts). Keep model selection, workload fit, output validation and retry rules in the shared runtime. The editor supplies its own settings, workspace identity, authenticated transport and model cache.
+
+On composer focus the editor gives its native worker first access to cached Bonsai 1.7B Q1_0. Auto skips speculative loading when more than one pack qualifies. An explicit Bonsai selection removes the ambiguity. WebGPU in the webview requires an explicit release from the host. Warmup never downloads weights or includes user input. Count remaining cold startup time against latency when the user submits immediately.
+
+For signed-in Hybrid Auto with local-first enabled, the application setting `builderforce.localModels.freeOnlyFallback` opts into a single eligible text handoff. It defaults to off. Local only, explicit picks and BYO retain their own routing. The Free route checks permission again before sending and requires confirmation of free-only funding. A deployment without that endpoint must fail closed. Disabling this option restores the existing Hybrid policy. Choose Local only to prohibit remote inference.
+
+Measure an installed build with [the worker benchmark](../../clients/vscode/scripts/bench-bfi-worker.mjs). Record cold, prewarm, first content and complete answer separately. The [installed VS Code results](../bench/vsix-bfi-2027-01-01.md) cover worker execution only. End-to-end measurements must also include dispatch, context assembly, tools and rendering.
+
+### Browser execution
+
 Agent World owns the information and components the agent works with. Its existing request builder retains its internal filename and protocol identifiers for compatibility. [World run routing](../../frontend/src/lib/brain/worldRunStream.ts) binds gateway permission at request construction and checks for revocation between calls. A device-only model step rejects strict remote picks, account pools and local HTTP servers. This guard covers the bound stream. Independent children, auxiliary calls, tool network access and workspace synchronization still need separate verification.
 
 The production [browser worker transport](../../frontend/src/lib/browserRuntime/transport.ts) uses the shared model stream for prose and code proposals. Unassigned work leaves model selection open to local routing.

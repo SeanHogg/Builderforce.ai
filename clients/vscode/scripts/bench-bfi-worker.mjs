@@ -2,14 +2,15 @@
 import { Worker } from 'node:worker_threads';
 import { resolve, join } from 'node:path';
 import { homedir, totalmem } from 'node:os';
-import { access } from 'node:fs/promises';
+import { addonFileName, loadBfiNode } from '@seanhogg/bfi-node';
 import { BFI_PREWARM_REF, bfiPrewarmRequest } from '@seanhogg/builderforce-brain-embedded';
 
 const out = resolve(process.argv[2] || 'out');
 const modelDir = resolve(process.env.BFI_MODELS_DIR || join(homedir(), '.builderforce', 'models'));
 const model = BFI_PREWARM_REF.split('/').at(-1);
-const nativePath = join(out, 'bfi_node.' + process.platform + '-' + process.arch + '.node');
-await access(nativePath);
+const nativePath = join(out, addonFileName());
+// Match hostBfi/runtime.ts. Windows needs the addon held by the parent while the worker exits.
+loadBfiNode(nativePath);
 const start = performance.now();
 const worker = new Worker(join(out, 'bfiHostWorker.js'), {
   workerData: { nativePath, modelDir, deviceMemoryBytes: totalmem(), wasmPath: join(out, 'bfi_web_bg.wasm') },
