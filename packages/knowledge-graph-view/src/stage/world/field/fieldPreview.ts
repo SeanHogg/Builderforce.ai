@@ -26,13 +26,15 @@ export class FieldPreview {
     private readonly fns = new Set<() => void>();
     constructor(private readonly repaint: () => void) {}
 
-    set(patch: Partial<FieldPreviewState>): void {
-        this.state = { ...this.state, ...patch };
+    set(patch: Partial<FieldPreviewState>): void { this.show({ ...this.state, ...patch }); }
+
+    clear(): void { if (this.state !== NONE) this.show(NONE); }
+
+    private show(state: FieldPreviewState): void {
+        this.state = state;
         for (const fn of this.fns) fn();
         this.repaint();
     }
-
-    clear(): void { if (this.state !== NONE) this.set(NONE); }
 
     subscribe(fn: () => void): () => void {
         this.fns.add(fn);

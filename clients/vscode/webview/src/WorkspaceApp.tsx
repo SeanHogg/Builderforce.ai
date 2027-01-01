@@ -13,10 +13,7 @@ import { gatewayOnlyView, rootGate } from './auth/signedOutGate';
 import { ConnectionStrip } from './auth/ConnectionStrip';
 import { ParkedWorkspaceNotice } from './auth/ParkedWorkspaceNotice';
 import { VsCodeChatSurface } from './chat/VsCodeChatSurface';
-import { EvermindScreen } from './screens/EvermindScreen';
-import { VoiceMarketplaceScreen } from './screens/VoiceMarketplaceScreen';
 import { ModelStudioScreen } from './screens/ModelStudioScreen';
-import { SkillsScreen } from './skills/SkillsScreen';
 import { codeAnalysisSource } from '@/lib/knowledge/codeAnalysisSource';
 import type { CodeAnalysisComparison, ViewSpec } from '@builderforce/agent-tools';
 import { worldPlacePorts } from './canvas/worldPlacePorts';
@@ -46,7 +43,7 @@ export function WorkspaceApp() {
   // Host said we are signed in but the tenant JWT has not landed yet (post-login
   // init race, or a refresh mid-flight). Ask for a mint instead of showing the
   // sign-in wall — that wall contradicted the host's "BuilderForce: signed in."
-  // toast and left Evermind looking logged out until a manual reload. A mint that
+  // toast and left the screen looking logged out until a manual reload. A mint that
   // comes back empty is a gateway we cannot reach (a REFUSED key signs the host out,
   // which arrives as a new init) — say so and offer Retry, never spin forever.
   const [tokenFailed, setTokenFailed] = useState(false);
@@ -58,8 +55,7 @@ export function WorkspaceApp() {
   // A pinned on-device model skips this gate's mint; a board that needs the gateway
   // mints for itself (`useBoardAuth`).
   useEffect(() => {
-    // The Skills view talks only to the host (its own `state` frames) and never needs a tenant token.
-    if (!init?.signedIn || init.localRoute || init.view === 'skills') return;
+    if (!init?.signedIn || init.localRoute) return;
     if (init.token || getToken()) {
       setTokenFailed(false);
       return;
@@ -96,10 +92,7 @@ export function WorkspaceApp() {
   // The destinations that are not a board. Same bundle, same transport, no Brain
   // providers — they fetch their own data, exactly as they did before the merge.
   if (init.view === 'visualization') return <VisualizationScreen init={init} connectionFailure={connectionFailure} />;
-  if (init.view === 'evermind') return <EvermindScreen init={init} />;
-  if (init.view === 'voiceMarketplace') return <VoiceMarketplaceScreen init={init} />;
   if (init.view === 'modelStudio') return <ModelStudioScreen init={init} />;
-  if (init.view === 'skills') return <SkillsScreen />;
 
   return <WorkspaceScreen init={init} connectionFailure={connectionFailure} />;
 }

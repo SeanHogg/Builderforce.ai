@@ -10,17 +10,15 @@ import type { StageBus } from '../../anchor/stageBus';
 import { setWorldSelected, watchWorldSelected, worldSelectedOf } from '../../interaction/worldSelection';
 import type { FieldObjects } from './fieldObjects';
 
-/** `take`: a pick another gesture is waiting for (a connection's other end); true ⇒ it was taken and selects nothing. */
-export function useFieldSelection(bus: StageBus, editing: WorldEditing, objects: FieldObjects, take: (id: string) => boolean): void {
-    const latest = useRef({ editing, objects, take });
-    latest.current = { editing, objects, take };
+export function useFieldSelection(bus: StageBus, editing: WorldEditing, objects: FieldObjects): void {
+    const latest = useRef({ editing, objects });
+    latest.current = { editing, objects };
     const applying = useRef(false);
 
     useEffect(() => watchWorldSelected(bus, (key) => {
         const now = latest.current;
         if (applying.current) return;
         if (key !== null && now.objects.has(key)) {
-            if (now.take(key)) return;
             if (now.editing.selected.length !== 1 || now.editing.selected[0] !== key) now.editing.select([key], 'only');
         } else if (now.editing.selected.length === 1) now.editing.select([], 'only');
     }), [bus]);

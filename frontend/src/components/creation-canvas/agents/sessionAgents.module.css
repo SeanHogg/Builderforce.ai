@@ -1,0 +1,64 @@
+/* The Agents tab of a session: the picker, and one agent's Describe / Save / Run / Watch / Validate. Theme tokens only; it
+   lives in a side panel, so it is laid out for its own width (a container), never the page's. */
+.tab { container-type: inline-size; display: grid; gap: var(--space-4); padding: var(--space-3); color: var(--text-primary); font-size: 13px; line-height: 1.45; }
+.panel, .pane { display: grid; gap: var(--space-3); min-width: 0; }
+.panel h3, .pane p, .panel p { margin: 0; overflow-wrap: anywhere; }
+
+.head { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.head h3 { flex: 1; min-width: 0; font-size: 15px; }
+.head h3 small { display: block; color: var(--text-secondary); font-size: 12px; font-weight: 400; }
+.next { white-space: normal; }
+
+.icon { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--agent); border-radius: 50%; background: color-mix(in srgb, var(--agent) 18%, transparent); color: var(--text-primary); font-size: 11px; font-weight: 700; }
+
+.state { flex: none; color: var(--text-secondary); font-size: 12px; }
+.state[data-state='unsaved'] { color: var(--warning-text); }
+.state[data-state='saved'] { color: var(--success-text); }
+.hint { color: var(--text-secondary); font-size: 12px; }
+.bad { color: var(--error-text); }
+.good { color: var(--success-text); }
+
+.form, .group { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: var(--space-3); }
+.group { gap: var(--space-2); }
+.group legend { padding: 0 0 var(--space-1); font-weight: 650; }
+.select { width: 100%; min-height: 44px; }
+
+.rows, .steps { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.addRow { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.addRow > :first-child { flex: 1; min-width: 0; min-height: 44px; }
+.objectRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, auto) auto; align-items: center; gap: var(--space-2); }
+.objectName { overflow-wrap: anywhere; }
+@container (max-width: 340px) {
+  .objectRow { grid-template-columns: minmax(0, 1fr) auto; }
+  .objectName { grid-column: 1 / -1; }
+}
+
+.more > summary, .danger > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text-secondary); }
+.more > summary::before, .danger > summary::before { content: '▸'; width: 1.2em; }
+.more[open] > summary::before, .danger[open] > summary::before { content: '▾'; }
+.more > summary:focus-visible, .danger > summary:focus-visible, .agentRow:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.check { min-height: 44px; display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.danger { border-top: 1px solid var(--border-default); }
+.danger > p { margin-bottom: var(--space-2); }
+
+.section { margin: var(--space-2) 0; color: var(--text-secondary); font-size: 12px; }
+.agentRow { width: 100%; min-height: 44px; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--surface-raised); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.agentRow:hover { background: var(--surface-interactive); }
+.agentName { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.agentName small { display: block; color: var(--text-secondary); font-size: 12px; }
+
+.facts { display: grid; gap: var(--space-2); margin: 0; }
+.facts dt { color: var(--text-secondary); font-size: 12px; }
+.facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.step { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.step > svg { flex: none; margin-top: 1px; color: var(--success-text); }
+.step[data-ok='false'] > svg { color: var(--warning-text); }
+.step > span { min-width: 0; overflow-wrap: anywhere; }
+.stepDetail { display: block; max-height: 9em; overflow: auto; color: var(--text-secondary); font-size: 12px; white-space: pre-wrap; }
+.summary { padding: var(--space-2); border-radius: var(--radius-md); background: var(--surface-interactive); white-space: pre-wrap; }
+.verdict { display: grid; gap: var(--space-1); padding: var(--space-2); border: 1px solid var(--border-default); border-radius: var(--radius-md); }
+.badge { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 650; }
+.verdict[data-verdict='passed'] .badge { color: var(--success-text); }
+.verdict[data-verdict='failed'] .badge { color: var(--error-text); }
+.verdict[data-verdict='not_checked'] .badge { color: var(--text-secondary); }

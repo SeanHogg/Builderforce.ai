@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { beginStrokePath, canvasStrokes, STROKE_MIN_POINT_DISTANCE, drawingPatch, endStrokePath, eraseStrokes, eraserRadius, extendStrokePath, strokeFromPath } from '@/lib/canvasDrawing';
 import { newNode, topmostNodeAt } from '../canvasNodeHelpers';
 import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasRoom } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
@@ -10,7 +11,8 @@ export function useCanvasDrawingPointer() {
   const { nodes, setNodes } = useCanvasGraph();
   const { setSelectedId } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
+  const { placeAppendedRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { cursorRef, drawingPointsRef } = useCanvasRefsSlice();
   const { drawing } = useCanvasDrawingSlice();
   const { t } = useCanvasI18nSlice();

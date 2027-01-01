@@ -24118,6 +24118,230 @@
     "loading": "Lebenslauf wird geladen…",
     "unavailable": "Dieser Lebenslauf-Link ist nicht verfügbar."
   },
+  "sessionAgents": {
+    "loading": "Die Agenten dieser Sitzung werden geladen…",
+    "loadFailed": "Die Agenten dieser Sitzung konnten nicht geladen werden. Neuer Versuch läuft.",
+    "draftSession": "Diese Sitzung ist ein Entwurf auf diesem Gerät. Speichere sie in deinem Arbeitsbereich, dann können Agenten darin arbeiten.",
+    "appTeam": "Die eigenen Agenten der App: Start, Prüfung und Ereignisse",
+    "picker": {
+      "title": "Agenten",
+      "intro": "Wähle einen Agenten, um festzulegen, was er in dieser Sitzung tut, ihn auszuführen und seine Arbeit zu prüfen.",
+      "search": "Agenten suchen",
+      "leads": "Vorgeschlagene Leitungen",
+      "others": "Alle anderen",
+      "assigned": "Hat hier eine Aufgabe",
+      "free": "Hier noch ohne Aufgabe",
+      "none": "Kein Agent passt dazu.",
+      "run": {
+        "running": "Arbeitet",
+        "unresponsive": "Meldet sich nicht mehr",
+        "succeeded": "Fertig",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Gestoppt"
+      },
+      "area": {
+        "idea": "Leitet Idee",
+        "make": "Leitet Umsetzung",
+        "run": "Leitet Betrieb",
+        "measure": "Leitet Messung",
+        "reach": "Leitet Reichweite"
+      }
+    },
+    "panel": {
+      "label": "{name} in dieser Sitzung",
+      "navigation": "Agenten",
+      "back": "Alle Agenten",
+      "steps": "Schritte",
+      "step": {
+        "describe": "Beschreiben",
+        "save": "Speichern",
+        "run": "Ausführen",
+        "watch": "Zusehen",
+        "validate": "Prüfen"
+      },
+      "viewOnly": "Du kannst diesen Agenten ansehen. Zum Ändern oder Ausführen brauchst du Bearbeitungsrechte für die Sitzung.",
+      "stale": "Der neueste Stand konnte nicht geladen werden. Neuer Versuch läuft."
+    },
+    "next": {
+      "describe": "Beschreiben, was {name} hier tut",
+      "save": "Speichern, was {name} hier tut",
+      "saving": "Wird gespeichert…",
+      "openApp": "Eine App erstellen, in der {name} laufen kann",
+      "startApp": "App starten und {name} ausführen",
+      "run": "{name} jetzt ausführen",
+      "runAgain": "{name} erneut ausführen",
+      "startingApp": "App wird gestartet…",
+      "starting": "{name} wird gestartet…",
+      "watch": "{name} bei der Arbeit zusehen",
+      "working": "{name} arbeitet. Das Ergebnis wird am Ende geprüft.",
+      "seeResult": "Ansehen, was {name} getan hat",
+      "checking": "Ergebnis wird geprüft…",
+      "check": "Ergebnis prüfen",
+      "addCriteria": "Festlegen, wann die Arbeit fertig ist, damit sie geprüft werden kann"
+    },
+    "describe": {
+      "label": "Was {name} hier tut",
+      "instructions": "Was {name} hier tut",
+      "placeholder": "Zum Beispiel: Mach aus den Kundennotizen einen einseitigen Plan und halte ihn aktuell.",
+      "readOnly": "Mit diesem Zugriff kann {name} das Board ansehen, aber nichts ändern. Die Antwort besteht dann nur aus Text.",
+      "model": "Modell",
+      "modelAuto": "Standard des Arbeitsbereichs"
+    },
+    "acceptance": {
+      "title": "Fertig, wenn",
+      "hint": "Jeder Lauf wird anhand dieser Liste geprüft. Das übernimmt ein anderes Modell, das Belege zeigen muss.",
+      "placeholder": "Zum Beispiel: Der Plan hat für jeden Schritt ein Datum",
+      "item": "Fertig, wenn, Nummer {number}",
+      "removeItem": "Nummer {number} entfernen",
+      "remove": "Entfernen",
+      "add": "Prüfpunkt hinzufügen"
+    },
+    "access": {
+      "title": "Worauf er zugreifen darf",
+      "default": "Alles auf dem Board",
+      "level": {
+        "none": "Nicht sichtbar",
+        "read": "Nur lesen",
+        "edit": "Lesen und bearbeiten",
+        "ask": "Mich vor jeder Änderung fragen"
+      },
+      "gone": "Ein Objekt, das nicht mehr auf dem Board ist",
+      "objectLevel": "Zugriff auf {object}",
+      "removeObject": "Eigene Regel für {object} entfernen",
+      "remove": "Entfernen",
+      "choose": "Objekt mit eigener Regel wählen",
+      "add": "Hinzufügen",
+      "askFirst": "{count, plural, =0 {Mich immer fragen vor…} one {Mich immer fragen vor… (# gewählt)} other {Mich immer fragen vor… (# gewählt)}}",
+      "tool": {
+        "board_read": "Board lesen",
+        "objects_read": "Objekt lesen",
+        "objects_add": "Objekt hinzufügen",
+        "objects_update": "Objekt ändern",
+        "objects_delete": "Objekt löschen",
+        "objects_arrange": "Objekte anordnen",
+        "objects_connect": "Objekte verbinden",
+        "objects_disconnect": "Objekte trennen",
+        "room_create": "Raum einrichten"
+      }
+    },
+    "save": {
+      "does": "Was er tut",
+      "doneWhen": "Fertig, wenn",
+      "empty": "Noch nichts beschrieben",
+      "criteria": "{count, plural, =0 {Keine Prüfpunkte} one {# Prüfpunkt} other {# Prüfpunkte}}",
+      "objects": "{count, plural, =0 {keine eigenen Regeln} one {# Objekt mit eigener Regel} other {# Objekte mit eigener Regel}}",
+      "model": "Modell",
+      "modelAuto": "Standard des Arbeitsbereichs",
+      "explain": {
+        "new": "Für {name} ist in dieser Sitzung noch nichts gespeichert.",
+        "unsaved": "Diese Änderungen sind noch nicht gespeichert. Ein Lauf verwendet den gespeicherten Stand.",
+        "saving": "Wird gespeichert…",
+        "saved": "Das ist gespeichert. Jeder Lauf von {name} verwendet es."
+      },
+      "state": {
+        "new": "Noch nicht gespeichert",
+        "unsaved": "Nicht gespeicherte Änderungen",
+        "saving": "Wird gespeichert…",
+        "saved": "Gespeichert"
+      },
+      "failed": "Das hat nicht geklappt: {reason}"
+    },
+    "run": {
+      "app": {
+        "none": "Agenten arbeiten in der App der Sitzung, und diese Sitzung hat noch keine App. Erstelle zuerst eine.",
+        "stopped": "{name} arbeitet in der App der Sitzung, die gerade nicht läuft. Beim Ausführen von {name} wird zuerst die App gestartet.",
+        "running": "Die App läuft. {name} wird darin arbeiten."
+      },
+      "phase": {
+        "app": "Die App wird gestartet. {name} beginnt, sobald sie läuft.",
+        "run": "{name} wird gestartet…"
+      },
+      "failure": {
+        "runtime_unavailable": "{name} wurde nicht gestartet: Die App läuft nicht. Starte sie und versuche es erneut.",
+        "already_running": "{name} arbeitet bereits in dieser Sitzung, vielleicht in einem anderen Fenster.",
+        "no_instructions": "{name} wurde nicht gestartet: Es ist nicht gespeichert, was hier zu tun ist.",
+        "access_unreadable": "{name} wurde nicht gestartet: Der gespeicherte Zugriff ist nicht lesbar. Speichere ihn erneut.",
+        "agent_not_declared": "{name} wurde nicht gestartet: Die App deklariert diesen Agenten nicht mehr.",
+        "not_yours": "Du kannst {name} in dieser Sitzung nicht ausführen.",
+        "app_failed": "{name} wurde nicht gestartet: Die App konnte nicht starten. Öffne die App, um den Grund zu sehen.",
+        "timed_out": "{name} wurde nicht gestartet: Der Start der App hat zu lange gedauert. Öffne die App, um den Grund zu sehen.",
+        "other": "Nicht gestartet: {reason}"
+      },
+      "schedule": "Nach Zeitplan ausführen",
+      "scheduleHint": "Der Zeitplan gehört zur Sitzung: Bei jedem Lauf werden auch {name} und die anderen Agenten der Sitzung ausgeführt."
+    },
+    "watch": {
+      "nothing": "{name} ist hier noch nicht gelaufen. Während der Arbeit erscheinen hier die Schritte.",
+      "status": {
+        "running": "{name} arbeitet.",
+        "unresponsive": "{name} meldet sich nicht mehr: Das Fenster, in dem der Lauf lief, wurde geschlossen oder neu geladen. Führe ihn erneut aus.",
+        "succeeded": "{name} ist fertig.",
+        "failed": "{name} ist fehlgeschlagen.",
+        "cancelled": "{name} wurde gestoppt."
+      },
+      "at": "Gerade bei {object}.",
+      "anObject": "einem Objekt",
+      "actions": "Lauf steuern",
+      "steer": "Lenken",
+      "stop": "Stoppen",
+      "steerLabel": "Nachricht an {name}",
+      "steerPlaceholder": "Was soll anders gemacht werden?",
+      "send": "Senden",
+      "steered": "Gesendet. {name} liest es vor dem nächsten Schritt.",
+      "stopped": "{name} wurde gestoppt.",
+      "refused": "Das hat nicht geklappt: {reason}",
+      "steps": "Schritte, neueste zuerst",
+      "noSteps": "Noch keine Schritte."
+    },
+    "step": {
+      "goneObject": "ein Objekt, das nicht mehr auf dem Board ist",
+      "serviceUp": "{name} läuft in der App",
+      "serviceDown": "{name} ist in der App fehlgeschlagen",
+      "message": "Eine Person schrieb: {text}",
+      "refused": "(nicht ausgeführt)"
+    },
+    "validate": {
+      "nothing": "{name} ist hier noch nicht gelaufen, es gibt also nichts zu prüfen.",
+      "stillOpen": "{name} ist noch nicht fertig. Das Ergebnis wird am Ende geprüft.",
+      "ended": {
+        "succeeded": "{name} ist fertig.",
+        "failed": "{name} ist fehlgeschlagen.",
+        "cancelled": "{name} wurde vor dem Ende gestoppt."
+      },
+      "checking": "Ergebnis wird geprüft…",
+      "totals": "{passed} bestanden, {failed} nicht bestanden, {unchecked} nicht geprüft.",
+      "error": {
+        "runtime_stopped": "Die App, in der {name} gearbeitet hat, wurde gestoppt.",
+        "step_limit": "{name} hat alle Schritte verbraucht, die ein Lauf haben darf."
+      },
+      "noCriteria": "Es gibt nichts, woran sich das prüfen lässt. Füge eine Liste „Fertig, wenn“ hinzu und führe den Agenten erneut aus.",
+      "verdict": {
+        "passed": "Bestanden",
+        "failed": "Nicht bestanden",
+        "not_checked": "Nicht geprüft"
+      },
+      "evidence": "{count, plural, one {Belege: # Schritt} other {Belege: # Schritte}}",
+      "problem": {
+        "worker_model_unknown": "Nicht geprüft: Der Lauf hat nicht angegeben, welches Modell gearbeitet hat. Deshalb konnte kein anderes für die Prüfung gewählt werden.",
+        "no_evidence": "Nicht geprüft: Der Lauf hat keine Belege hinterlassen.",
+        "same_model": "Nicht geprüft: Es war nur das Modell verfügbar, das die Arbeit gemacht hat.",
+        "reviewer_unavailable": "Nicht geprüft: Gerade konnte kein Modell die Prüfung übernehmen. Versuche es später erneut."
+      },
+      "models": "Arbeit von {worker}. Geprüft von {reviewer}.",
+      "failed": "Die Prüfung fand nicht statt: {reason}"
+    },
+    "danger": {
+      "title": "Gefahrenbereich",
+      "hint": "Entfernt {name} aus dieser Sitzung: die Aufgabe, den Zugriff und die Prüfpunkte. Was auf dem Board entstanden ist, bleibt.",
+      "running": "{name} arbeitet noch. Stoppe den Lauf, bevor du den Agenten aus dieser Sitzung entfernst.",
+      "remove": "Aus dieser Sitzung entfernen",
+      "confirm": "{name} aus dieser Sitzung entfernen? Aufgabe, Zugriff und Prüfpunkte werden gelöscht."
+    },
+    "ask": {
+      "change": "{action}: {objects}",
+      "failed": "Deine Antwort wurde nicht gespeichert: {reason}"
+    }
+  },
   "agentForm": {
     "title": "Einen Agenten in der App definieren",
     "intro": "Der Agent wird im Manifest der App (builderforce.json) deklariert. Gib eine Rolle oder eine Workload an; der Host wählt das Modell.",

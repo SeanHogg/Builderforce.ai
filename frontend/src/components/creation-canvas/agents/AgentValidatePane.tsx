@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import { Icon } from '@builderforce/design-system/react';
+import { Icon, type IconName } from '@builderforce/design-system/react';
 import { shownVerdict } from '@/lib/sessionAgents/agentSteps';
 import { isOpenRun } from '@/lib/sessionAgents/runSteps';
 import { RUNTIME_STOPPED, STEP_LIMIT } from '@/lib/sessionAgents/runEnds';
@@ -7,7 +7,7 @@ import type { RunVerdict, SessionAgentRunDetail } from '@/lib/sessionAgentsApi';
 import { RunStepLine, type ObjectNameOf } from './RunStepLine';
 import styles from './sessionAgents.module.css';
 
-const VERDICT_ICON: Record<RunVerdict, string> = { passed: 'check', failed: 'close', not_checked: 'help' };
+const VERDICT_ICON: Record<RunVerdict, IconName> = { passed: 'check', failed: 'close', not_checked: 'help' };
 /** The ends this tab reports by code; any other error is shown as it was given. */
 const WORDED_ERRORS = [RUNTIME_STOPPED, STEP_LIMIT] as const;
 

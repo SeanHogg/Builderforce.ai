@@ -18,6 +18,7 @@ import {
   svgDataUrl,
   type GeometryTriangle,
 } from './creativeGeometry';
+import { recordedFailure } from './reportError';
 
 /**
  * The most facets a preview tile is drawn from.
@@ -51,16 +52,10 @@ function sample(triangles: readonly GeometryTriangle[]): readonly GeometryTriang
 export function loadMeshTriangles(url: string, formatHint?: string): Promise<readonly GeometryTriangle[]> {
   const cached = meshes.get(url);
   if (cached) return cached;
-  const pending = (async () => {
-    try {
-      const buffer = await readCanvasMediaBytes(url);
-      const format = meshFormatFromHint(formatHint ?? '') ?? meshFormatFromHint(url);
-      return sample(parsePreviewTriangles(buffer, format));
-    } catch (error) {
-      console.warn('A 3D model could not be read for its card preview', error);
-      return [];
-    }
-  })();
+  const format = meshFormatFromHint(formatHint ?? '') ?? meshFormatFromHint(url);
+  const pending = readCanvasMediaBytes(url)
+    .then((buffer) => sample(parsePreviewTriangles(buffer, format)))
+    .catch(recordedFailure('Reading a 3D model for its card preview', [] as readonly GeometryTriangle[]));
   meshes.set(url, pending);
   return pending;
 }

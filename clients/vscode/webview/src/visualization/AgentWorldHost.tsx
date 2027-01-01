@@ -25,6 +25,10 @@ import { hostWorldCopy } from './hostWorldCopy';
 import './visualization.css';
 import { shouldFocusChanges } from './worldChangeFocus';
 import { ChangeTree } from './ChangeTree';
+import { chatKeyOf, chatKeys, chatRow, nameChatAgents, useChatTitles } from './worldChats';
+import { WorldSectionList, WorldSections, useWorldSections } from './WorldSections';
+import { NoFolderNotice } from '../chat/NoFolderNotice';
+import { SignedOutNotice } from '../chat/SignedOutBanner';
 import { runKeyOfAgent } from '../../../src/agentWorld/agentRunKey';
 import { canHoldRun } from '@seanhogg/builderforce-brain-embedded';
 import { roomDesignerLabelsFrom } from '@builderforce/knowledge-graph-view/room-designer';
@@ -129,19 +133,24 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   const watched = requested.chats.find(chat => chat.watching)?.id;
   const key = watched?.replace(/^(?:chat|child):/, '');
   const chatRecord = destinations.work?.kind === 'chat' ? destinations.work : null;
-  const chatId = chatRecord?.runKey ?? (key && /^-?\d+$/.test(key) ? Number(key) : null);
+  const chatId = chatRecord?.runKey ?? chatKeyOf(watched);
   const api = useMemo(() => authedFetch(init.baseUrl, getToken, refreshToken), [init.baseUrl]);
   const chatFiles = useChatChangedFiles(api, chatFileReader, chatRecord?.id ?? chatId ?? key ?? null, chatRecord ? false : chatId === null || chatId < 0,
     world.files.at(-1)?.seq ?? 0);
-  const activity = useMemo(() => scopedActivity(world, chatId), [world, chatId]);
-  const rewind = useCallback((at: number) => scopedActivity(rewindReplay(log, at), chatId), [log, chatId]);
+  const running = useMemo(() => runningKeys(world, chatId), [world, chatId]);
+  const shown = useMemo(() => scopedActivity(world, chatId), [world, chatId]);
+  const asked = requested.chats[0]?.id;
+  const keys = useMemo(() => chatKeys(shown.agents, chatId, chatKeyOf(asked)), [shown, chatId, asked]);
+  const untitled = t('world.untitledChat', 'Untitled chat');
+  const titleOf = useChatTitles(keys, world.agents, running.join(','), untitled);
+  const activity = useMemo(() => nameChatAgents(shown, titleOf), [shown, titleOf]);
+  const rewind = useCallback((at: number) => nameChatAgents(scopedActivity(rewindReplay(log, at), chatId), titleOf), [log, chatId, titleOf]);
   const onAnswer = async (decision: AskDecision) => {
     const pending = activity.asks.find(ask => ask.id === decision.askId);
     if (!pending) return;
     await request('run.confirm', { worldAsk: decision.askId, openedSeq: pending.openedSeq, ok: decision.approved, answer: decision.answer });
   };
   const toolCalls = useMemo(() => writtenCalls(world, chatId), [world, chatId]);
-  const running = useMemo(() => runningKeys(world, chatId), [world, chatId]);
 
   const pinned = useRef(false);
   const pinTab = useCallback(() => { pinned.current = true; }, []);
@@ -194,16 +203,20 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   );
 
   const chats = useMemo(() => {
-    const ids = new Set<number>();
-    if (chatId != null) ids.add(chatId);
-    for (const key of running) ids.add(key);
-    return [...ids].map((id) => ({ id: String(id), title: String(id), watching: id === chatId }));
-  }, [chatId, running]);
+    if (chatRecord) return [{ id: String(chatRecord.runKey ?? chatRecord.id), title: chatRecord.chat.title.trim() || untitled, watching: true }];
+    if (requested.chats.length === 0) return keys.map(key => chatRow(key, chatId, titleOf));
+    return requested.chats.map(row => {
+      const key = chatKeyOf(row.id);
+      return { ...row, title: key === null ? untitled : titleOf(key) };
+    });
+  }, [chatRecord, requested, keys, chatId, titleOf, untitled]);
+  // The requests list is read all along, for its count; the other lists only while their tab shows them.
+  const needs = useWorldSections('needsYou');
 
   return <section className="bf-agent-world" aria-label={t('viz.ariaLabel', 'Agent World')} data-view="world">
     <AgentWorldSurface {...(stageLabels && { stageLabels })} copy={copy} worldState={activity} onAnswer={onAnswer} stage={stage(destinations.audit)}
       replayHistory={replayWorldHistory} replay={requested.replay} agents={requested.agents}
-      chats={chatRecord ? [{ id: String(chatRecord.runKey ?? chatRecord.id), title: chatRecord.chat.title, watching: true }] : requested.chats.length ? requested.chats : chats} focusTab={focusTab} onTab={pinTab}
+      chats={chats} focusTab={focusTab} onTab={pinTab} hostNeedsCount={needs?.count ?? 0}
       selected={destinations.work?.kind === 'local' ? { id: destinations.work.node.key, title: destinations.work.node.label } :
         destinations.work?.kind === 'task' ? { id: String(destinations.work.task.id), title: destinations.work.task.title } : undefined}
       places={destinations.places} onPlace={destinations.onPlace}
@@ -214,9 +227,12 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
       {...(projects && { projects })} onProject={onProject} onLibrary={onLibrary} onConnect={onConnect} onPause={onPause} canPause={canPause} onGo={onGo} rewind={rewind}
       {...(destinations.board && { board: destinations.board })} {...(destinations.objectView && { objectView: destinations.objectView })}
       events={events} onOpenOnGithub={openOnGithub} {...(budget && { budget })} {...(changes?.repos[0]?.branch && { branch: changes.repos[0].branch })}
-      tabPanels={{ ...(chatRecord ? { chats: destinations.details } : {}),
+      tabPanels={{
+        needsYou: <>{!init.signedIn && <SignedOutNotice labels={labels} />}<NoFolderNotice init={init} />
+          <WorldSectionList group="needsYou" frame={needs} labels={labels} empty={init.signedIn && activity.asks.length === 0 ? copy.emptyNeedsYou : undefined} /></>,
+        chats: <>{chatRecord && destinations.details}<WorldSections group="chats" labels={labels} empty={chats.length === 0 ? copy.emptyChats : undefined} /></>,
         ...(destinations.work?.kind === 'task' || destinations.work?.kind === 'local' ? { selected: destinations.details } : {}),
         reviews: destinations.audit && <article><h3>{destinations.audit.current.source.scope}</h3><p>{destinations.audit.current.source.commit}</p>{destinations.audit.current.tools.map(tool => <p key={tool.name}>{tool.name} {tool.version} · {tool.status}{tool.error && <span> · {tool.error}</span>}</p>)}</article>,
-        changes: <ChangeTree focus={destinations.change} graph={visible} labels={labels} hasEverWritten={hasWritten} /> }} />
+        changes: <><WorldSections group="changes" labels={labels} /><ChangeTree focus={destinations.change} graph={visible} labels={labels} hasEverWritten={hasWritten} /></> }} />
   </section>;
 }

@@ -13,6 +13,7 @@ import { showAddedCanvasCards } from '../frameCanvasCards';
 import { addEdge } from '@xyflow/react';
 import { isCommandTimelineRow } from '@/lib/canvasCommandRows';
 import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasPromptSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasSync, useCanvasTourRuntime } from '../canvasRuntimeContext';
 import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
@@ -28,7 +29,8 @@ export function useCanvasObjectPlacement() {
   const { nodes, setNodes, setEdges } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
+  const { placeAppendedRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { sessionId, canEdit } = useCanvasSessionFacts();
   /** Place a new object at the middle of the viewport. `data` lets a caller that
    *  already HAS the object's content (an editor capture) seed it in one step
@@ -40,7 +42,7 @@ export function useCanvasObjectPlacement() {
    * reader is still typing into the list. Callers gate on edit rights themselves.
    */
   const appendAtCenter = useCallback((kind: CreationObjectKind, data?: Partial<CreationNodeData>, size?: { width: number; height: number }) => {
-    const position = flowRef.current?.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }) ?? { x: 500, y: 300 };
+    const position = camera()?.centre() ?? { x: 500, y: 300 };
     const node = newNode(kind, position);
     if (kind === 'guidedTour') node.data = { ...node.data, ...localizedTourDefaults() };
     if (kind === 'chat') node.data = { ...node.data, messages: timeline.filter((message) => !isCommandTimelineRow(message)).map((message) => ({ role: message.messageRole, content: message.body, createdAt: message.createdAt })) };
@@ -53,7 +55,7 @@ export function useCanvasObjectPlacement() {
     setNodes((current) => [...current, ...placeAppendedRef.current(current, [node])]);
     trackActivity('creation_object_added', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds: [kind] } });
     return node;
-  }, [flowRef, localizedTourDefaults, placeAppendedRef, sessionId, setNodes, timeline]);
+  }, [camera, localizedTourDefaults, placeAppendedRef, sessionId, setNodes, timeline]);
 
   /**
    * WHAT ENTER MEANS ON THE SCRATCHPAD — the `captureIdea` composer intent, wired to the
@@ -72,13 +74,13 @@ export function useCanvasObjectPlacement() {
     if (!canEdit) { setNotice(t('roleCannotEdit')); return; }
     const node = appendAtCenter(kind, data, size);
     setSelectedId(node.id); setSelectedIds([node.id]);
-    showAddedCanvasCards(flowRef, [node.id]);
+    showAddedCanvasCards(camera, [node.id]);
     // A deliberate "add a Project/Task/Website" from the palette is a request to
     // configure it, not a glance at an existing card — so the panel opens WIDE here,
     // where a click on an existing card opens the short one.
     if (node.data.kind !== 'chat') openNodeInspector(node.id);
     setNotice(t('objectAdded', { title: node.data.title }));
-  }, [appendAtCenter, canEdit, flowRef, openNodeInspector, setNotice, setSelectedId, setSelectedIds, t]);
+  }, [appendAtCenter, canEdit, camera, openNodeInspector, setNotice, setSelectedId, setSelectedIds, t]);
 
   /**
    * What choosing an object in the picker DOES.
@@ -125,10 +127,10 @@ export function useCanvasObjectPlacement() {
     setNodes((current) => [...current, ...placeAppendedRef.current(current, [node])]);
     setEdges((current) => addEdge({ id: crypto.randomUUID(), source: fromNodeId, target: node.id, type: connectionKind }, current));
     setSelectedId(node.id); setSelectedIds([node.id]);
-    showAddedCanvasCards(flowRef, [node.id]);
+    showAddedCanvasCards(camera, [node.id]);
     if (node.data.kind !== 'chat') openNodeInspector(node.id);
     setNotice(t('objectAdded', { title: node.data.title }));
     trackActivity('creation_object_added', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds: [kind] } });
-  }, [addAtCenter, canEdit, choiceSeed, connectionKind, flowRef, nodes, openNodeInspector, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setObjectPicker, setSelectedId, setSelectedIds, t]);
+  }, [addAtCenter, canEdit, choiceSeed, connectionKind, camera, nodes, openNodeInspector, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setObjectPicker, setSelectedId, setSelectedIds, t]);
   return { addAtCenter, choiceSeed, captureIdeaFromComposer, pickObject, appendAtCenter };
 }

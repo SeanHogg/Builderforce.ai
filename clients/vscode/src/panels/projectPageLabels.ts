@@ -27,6 +27,14 @@ export const worldPlaceLabels = webviewLabels({
   "world.startSession": "Start Session",
   "world.openSession": "Open Creation Session",
   "world.status": "Status",
+  "world.knowledge": "Knowledge",
+  "world.models": "BuilderForce Models",
+  "world.procedures": "Procedures",
+  "world.marketplace": "Marketplace",
+  "world.refresh": "Refresh",
+  "world.untitledChat": "Untitled chat",
+  "world.rowActions": "Actions for {name}",
+  "world.toggleRow": "Show or hide {name}",
 });
 
 /**

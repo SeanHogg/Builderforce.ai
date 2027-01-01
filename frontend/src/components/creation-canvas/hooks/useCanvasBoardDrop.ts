@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useCanvasTourRuntime } from '../canvasRuntimeContext';
 import { teammateFromDrag } from '@/lib/team/teammate';
@@ -22,7 +23,8 @@ export function useCanvasBoardDrop({ addFilesToCanvas, seatTeammate, choiceSeed 
   const { localizedTourDefaults } = useCanvasTourRuntime();
   const { openNodeInspector } = useCanvasPanelsSlice();
   const { t } = useCanvasI18nSlice();
-  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
+  const { placeAppendedRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { setNodes } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
@@ -36,7 +38,7 @@ export function useCanvasBoardDrop({ addFilesToCanvas, seatTeammate, choiceSeed 
     fileDragDepthRef.current = 0;
     setFileDragging(false);
     if (!canEdit) { setNotice(t('roleCannotEdit')); return; }
-    const point = flowRef.current?.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const point = camera()?.pointToBoard({ x: event.clientX, y: event.clientY }) ?? undefined;
     // A file dragged in from the desktop lands where it was dropped and becomes
     // a real object; a palette drag still carries only an object kind.
     const files = Array.from(event.dataTransfer.files ?? []);
@@ -71,7 +73,7 @@ export function useCanvasBoardDrop({ addFilesToCanvas, seatTeammate, choiceSeed 
     if (size) node.style = { ...node.style, ...size };
     setNodes((current) => [...current, ...placeAppendedRef.current(current, [node])]);
     setSelectedId(node.id); setSelectedIds([node.id]); openNodeInspector(node.id);
-  }, [addFilesToCanvas, canEdit, choiceSeed, flowRef, localizedTourDefaults, openNodeInspector, placeAppendedRef, seatTeammate, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
+  }, [addFilesToCanvas, canEdit, choiceSeed, camera, localizedTourDefaults, openNodeInspector, placeAppendedRef, seatTeammate, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
 
   /** Drag events fire again for every child element the pointer crosses, so the
    * overlay is held by a depth count rather than by the last event seen. */

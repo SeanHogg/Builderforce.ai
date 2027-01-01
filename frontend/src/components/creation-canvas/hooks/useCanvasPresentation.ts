@@ -5,6 +5,7 @@ import { canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvas
 import { isTypingTarget } from '@/lib/keyboardTarget';
 import type { Canvas3DControls } from '@/components/canvas/canvas3dControls';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasLiveSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 
@@ -21,7 +22,8 @@ export function useCanvasPresentation({ copySelection, deleteObjects, duplicateS
 }) {
   const { nodes, setNodes } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
-  const { flowRef, flowWrapRef } = useCanvasFlowRefs();
+  const { flowWrapRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { canEdit } = useCanvasSessionFacts();
   const { presentMode, presentModeRef, setPresentMode } = useCanvasLiveSlice();
   const { presentStep, setPresentStep } = useSessionTimelineSlice();
@@ -62,8 +64,8 @@ export function useCanvasPresentation({ copySelection, deleteObjects, duplicateS
     const screen = wrapper
       ? { width: wrapper.clientWidth, height: wrapper.clientHeight }
       : { width: typeof window === 'undefined' ? 1_280 : window.innerWidth, height: typeof window === 'undefined' ? 720 : window.innerHeight };
-    void flowRef.current?.setViewport(presentationViewport(step.bounds, screen), { duration: 420 });
-  }, [flowRef, flowWrapRef, presentationSteps, setPresentStep]);
+    camera()?.show(presentationViewport(step.bounds, screen), { duration: 420 });
+  }, [camera, flowWrapRef, presentationSteps, setPresentStep]);
 
   /**
    * Step relative, clamped. Wrapping past the last frame in front of a room reads as a
@@ -94,8 +96,8 @@ export function useCanvasPresentation({ copySelection, deleteObjects, duplicateS
   const focusSelection = useCallback(() => {
     const ids = selectionIds(); if (!ids.length) return;
     if (threeDControls) { threeDControls.focusObjects(ids); return; }
-    void flowRef.current?.fitView({ nodes: ids.map((id) => ({ id })), padding: 0.28, duration: 350 });
-  }, [flowRef, selectionIds, threeDControls]);
+    camera()?.focusObjects(ids, { padding: 0.28, duration: 350 });
+  }, [camera, selectionIds, threeDControls]);
 
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {

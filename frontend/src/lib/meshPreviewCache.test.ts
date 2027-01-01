@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const media = vi.hoisted(() => ({ read: vi.fn<(url: string) => Promise<ArrayBuffer>>() }));
 vi.mock('./canvasMediaStore', () => ({ readCanvasMediaBytes: media.read }));
+const reported = vi.hoisted(() => ({ why: vi.fn() }));
+vi.mock('./reportError', () => ({
+  recordedFailure: <T,>(what: string, fallback: T) => (caught: unknown) => { reported.why(what, caught); return fallback; },
+}));
 
 import { loadMeshTriangles } from './meshPreviewCache';
 
@@ -30,10 +34,9 @@ describe('loadMeshTriangles', () => {
   });
 
   it('keeps the card\'s own picture when the file cannot be read, and reports why', async () => {
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const gone = new Error('media fetch failed: 404');
     media.read.mockRejectedValue(gone);
     expect(await loadMeshTriangles('https://files.example/gone.glb')).toEqual([]);
-    expect(warned).toHaveBeenCalledWith(expect.any(String), gone);
+    expect(reported.why).toHaveBeenCalledWith('Reading a 3D model for its card preview', gone);
   });
 });

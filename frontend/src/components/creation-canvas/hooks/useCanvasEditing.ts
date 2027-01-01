@@ -3,6 +3,7 @@ import { useCallback, useRef } from 'react';
 import type { CreationFlowNode } from '../CreationNode';
 import type { Edge } from '@xyflow/react';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useExpandFramesOnPlacement } from '@/domains/canvas/presentation/useExpandFramesOnPlacement';
@@ -23,7 +24,8 @@ export function useCanvasEditing() {
   const { nodes, setNodes, edges, setEdges } = useCanvasGraph();
   const { selectedId, setSelectedId, selectedIds, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
+  const { placeAppendedRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { journalRef, undoStackRef, redoStackRef, historyBaselineRef, historyApplyingRef } = useCanvasActionHistory();
   const { canEdit } = useCanvasSessionFacts();
   /** The copied objects live here alone: only copy and paste ever touch them. */
@@ -155,12 +157,12 @@ export function useCanvasEditing() {
     setFrameFocus(frameId);
     setNodePanel(null);
     // After the hidden flags land, or the fit measures the whole board.
-    window.setTimeout(() => { void flowRef.current?.fitView({ padding: 0.14, minZoom: CANVAS_FIT_MIN_ZOOM }); }, 0);
-  }, [flowRef, setFrameFocus, setNodePanel]);
+    window.setTimeout(() => { camera()?.fit({ padding: 0.14, minZoom: CANVAS_FIT_MIN_ZOOM }); }, 0);
+  }, [camera, setFrameFocus, setNodePanel]);
   const exitFrame = useCallback(() => {
     setFrameFocus(null);
-    window.setTimeout(() => { void flowRef.current?.fitView({ padding: 0.12, minZoom: CANVAS_FIT_MIN_ZOOM }); }, 0);
-  }, [flowRef, setFrameFocus]);
+    window.setTimeout(() => { camera()?.fit({ padding: 0.12, minZoom: CANVAS_FIT_MIN_ZOOM }); }, 0);
+  }, [camera, setFrameFocus]);
 
   const frameSelection = useCallback(() => {
     const ids = new Set(selectionIds());

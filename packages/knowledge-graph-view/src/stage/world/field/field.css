@@ -1,0 +1,29 @@
+/* What stands on the field while it is edited: the connections' words, the grips, the selecting box and the notice of what the
+   field waits for. The grips take the interaction grammar's own handle (`../../interaction/interaction.css`). Tokens only. */
+
+.aw-edge-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.aw-edge-label {
+  position: absolute; left: 0; top: 0; max-width: 160px; padding: 2px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 500 11px/1.4 system-ui, sans-serif; color: var(--bf-text); background: var(--stage-glass); border: 1px solid var(--bf-border); border-radius: 8px;
+}
+.aw-edge-label[hidden] { display: none; }
+
+[data-field-grip='resize'] { cursor: nwse-resize; }
+[data-field-grip='connect'] { cursor: crosshair; }
+
+.aw-field-box { position: absolute; pointer-events: none; border: 1px dashed var(--stage-focus); border-radius: 4px; }
+.aw-field-box::before { content: ''; position: absolute; inset: 0; background: var(--stage-focus); opacity: 0.12; }
+.aw-field-box[hidden] { display: none; }
+
+.aw-field-notice {
+  position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); min-height: var(--bf-ctl-size);
+  display: flex; align-items: center; padding: 8px 14px; text-align: center; pointer-events: auto;
+  font: 500 13px/1.4 system-ui, sans-serif; color: var(--bf-text); background: var(--bf-surface);
+  border: 1px solid var(--stage-focus); border-radius: 10px; box-shadow: var(--stage-shadow);
+}
+button.aw-field-notice { cursor: pointer; }
+.aw-field-notice:focus-visible { outline: 2px solid var(--stage-focus); outline-offset: 2px; }
+
+@media (pointer: coarse) {
+  .aw-field-notice { min-height: 44px; }
+}

@@ -59,4 +59,3 @@ export function fieldSheet(bounds: { x: number; z: number; width: number; depth:
 export function FieldSheet({ bounds, colour }: { bounds: NonNullable<ReturnType<typeof fieldSheet>>; colour: string }) {
     return <Part shape={['box', bounds.width, 0.01, bounds.depth]} color={colour} at={[bounds.x, 0, bounds.z]} shadow="receive" />;
 }
-

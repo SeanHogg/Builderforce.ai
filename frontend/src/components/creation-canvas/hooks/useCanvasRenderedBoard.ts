@@ -2,7 +2,8 @@
 import { useCallback, useMemo } from 'react';
 import { analyzeDependencies, type DependencyAnalysis } from '@builderforce/creation-canvas-contract';
 import { useFramedBoard } from '../useFramedBoard';
-import { useCanvasFlowRefs, useCanvasGraph, useCanvasSelection } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasSelection } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasFocusSlice, useCanvasI18nSlice, useCanvasPanelsSlice, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
@@ -23,7 +24,7 @@ export function useCanvasRenderedBoard() {
   const threeDControls = useCanvas3DControls();
   const { nodes, edges, setNodes } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
-  const { flowRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { canEdit } = useCanvasSessionFacts();
   const { activeAgentIds } = useCanvasTurnSlice();
   const { comparisonModelIds, setSurface } = useCanvasSurfaceSlice();
@@ -179,13 +180,13 @@ export function useCanvasRenderedBoard() {
    * leaving three dead controls behind whenever 3D opens.
    */
   const zoomInAction = useCallback(() => {
-    if (threeDControls) threeDControls.zoomIn(); else void flowRef.current?.zoomIn({ duration: 180 });
-  }, [flowRef, threeDControls]);
+    if (threeDControls) threeDControls.zoomIn(); else camera()?.zoomIn({ duration: 180 });
+  }, [camera, threeDControls]);
   const zoomOutAction = useCallback(() => {
-    if (threeDControls) threeDControls.zoomOut(); else void flowRef.current?.zoomOut({ duration: 180 });
-  }, [flowRef, threeDControls]);
+    if (threeDControls) threeDControls.zoomOut(); else camera()?.zoomOut({ duration: 180 });
+  }, [camera, threeDControls]);
   const fitViewAction = useCallback(() => {
-    if (threeDControls) threeDControls.resetView(); else void flowRef.current?.fitView({ padding: .18, maxZoom: .9, duration: 260 });
-  }, [flowRef, threeDControls]);
+    if (threeDControls) threeDControls.resetView(); else camera()?.fit({ padding: .18, maxZoom: .9, duration: 260 });
+  }, [camera, threeDControls]);
   return { zoomInAction, zoomOutAction, fitViewAction, framedBoard, roomSceneInput, threeDNodes, describeThreeD, selectThreeDObject, moveThreeDObjects, roomCreations, openRoomCreation };
 }

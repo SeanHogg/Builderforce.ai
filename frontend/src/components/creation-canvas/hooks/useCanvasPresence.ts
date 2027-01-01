@@ -2,11 +2,12 @@
 import { useEffect, useMemo } from 'react';
 import { mergeLivePresence } from '@/lib/canvas/livePresence';
 import type { CreationSessionDetail } from '@/lib/builderforceApi';
-import { useCanvasFlowRefs, useCanvasLiveSlice } from '../canvasBoardSlices';
+import { useCanvasLiveSlice } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasRuntimeState } from '../canvasRuntimeState';
 
 export function useCanvasPresence() {
-  const { flowRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { followingUserId } = useCanvasLiveSlice();
   const { currentUserId, inRoom, livePresence, members, sharedRoom } = useCanvasRuntimeState();
   /**
@@ -17,8 +18,8 @@ export function useCanvasPresence() {
   const followedViewport = followingUserId ? livePresence[followingUserId]?.viewport : undefined;
   useEffect(() => {
     if (!followedViewport) return;
-    void flowRef.current?.setViewport(followedViewport, { duration: 120 });
-  }, [flowRef, followedViewport]);
+    camera()?.show(followedViewport, { duration: 120 });
+  }, [camera, followedViewport]);
 
   /**
    * Who "you" are in the live roster. A saved board keys the viewer by account; an

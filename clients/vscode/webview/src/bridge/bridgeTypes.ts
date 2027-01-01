@@ -91,9 +91,9 @@ export interface InitData {
   pendingChanges?: PendingChangeSet;
   /** Which screen this webview should render. The bundled React app is multi-screen:
    *  the host decides via `init` which surface this panel is — the Brain chat (default),
-   *  Project 360, a list-shaped project page (Backlog / PRDs), the Evermind console, or the
-   *  split-view Visualization board — same bundle, same transport, one code path. */
-  view?: 'workspace' | 'project360' | 'backlog' | 'prd' | 'roadmap' | 'retros' | 'poker' | 'evermind' | 'voiceMarketplace' | 'skills' | 'visualization' | 'audit-result' | 'modelStudio';
+   *  Project 360, a list-shaped project page (Backlog / PRDs), the Model Studio, or the
+   *  Agent World — same bundle, same transport, one code path. */
+  view?: 'workspace' | 'project360' | 'backlog' | 'prd' | 'roadmap' | 'retros' | 'poker' | 'visualization' | 'audit-result' | 'modelStudio';
   /** The Model Studio tab `builderforce.openModelStudio` asked for (`view: 'modelStudio'`); checked against the Studio's own tab list. */
   modelStudioTab?: string;
   /**

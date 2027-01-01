@@ -24118,6 +24118,230 @@
     "loading": "Cargando currículum…",
     "unavailable": "Este enlace de currículum no está disponible."
   },
+  "sessionAgents": {
+    "loading": "Cargando los agentes de esta sesión…",
+    "loadFailed": "No se pudieron cargar los agentes de esta sesión. Reintentando.",
+    "draftSession": "Esta sesión es un borrador en este dispositivo. Guárdala en tu espacio de trabajo y los agentes podrán trabajar en ella.",
+    "appTeam": "Los agentes propios de la app: inicio, revisión y eventos",
+    "picker": {
+      "title": "Agentes",
+      "intro": "Elige un agente para decir qué hace en esta sesión, ejecutarlo y comprobar su trabajo.",
+      "search": "Buscar un agente",
+      "leads": "Responsables sugeridos",
+      "others": "Todos los demás",
+      "assigned": "Tiene una tarea aquí",
+      "free": "Aún sin tarea aquí",
+      "none": "Ningún agente coincide.",
+      "run": {
+        "running": "Trabajando",
+        "unresponsive": "Dejó de informar",
+        "succeeded": "Terminado",
+        "failed": "Falló",
+        "cancelled": "Detenido"
+      },
+      "area": {
+        "idea": "Dirige Idea",
+        "make": "Dirige Crear",
+        "run": "Dirige Operar",
+        "measure": "Dirige Medir",
+        "reach": "Dirige Alcance"
+      }
+    },
+    "panel": {
+      "label": "{name} en esta sesión",
+      "navigation": "Agentes",
+      "back": "Todos los agentes",
+      "steps": "Pasos",
+      "step": {
+        "describe": "Describir",
+        "save": "Guardar",
+        "run": "Ejecutar",
+        "watch": "Observar",
+        "validate": "Validar"
+      },
+      "viewOnly": "Puedes ver este agente. Para cambiarlo o ejecutarlo necesitas permiso de edición en la sesión.",
+      "stale": "No se pudo cargar el estado más reciente. Reintentando."
+    },
+    "next": {
+      "describe": "Describe qué hace {name} aquí",
+      "save": "Guardar lo que hace {name} aquí",
+      "saving": "Guardando…",
+      "openApp": "Crear una app donde {name} pueda ejecutarse",
+      "startApp": "Iniciar la app y ejecutar a {name}",
+      "run": "Ejecutar a {name} ahora",
+      "runAgain": "Volver a ejecutar a {name}",
+      "startingApp": "Iniciando la app…",
+      "starting": "Iniciando a {name}…",
+      "watch": "Ver trabajar a {name}",
+      "working": "{name} está trabajando. El resultado se comprueba cuando termine.",
+      "seeResult": "Ver lo que hizo {name}",
+      "checking": "Comprobando el resultado…",
+      "check": "Comprobar el resultado",
+      "addCriteria": "Indica cuándo está terminado el trabajo para poder comprobarlo"
+    },
+    "describe": {
+      "label": "Qué hace {name} aquí",
+      "instructions": "Qué hace {name} aquí",
+      "placeholder": "Por ejemplo: convierte las notas de clientes en un plan de una página y mantenlo al día.",
+      "readOnly": "Con este acceso, {name} puede ver el tablero, pero no cambiar nada. Solo puede responder con palabras.",
+      "model": "Modelo",
+      "modelAuto": "Predeterminado del espacio de trabajo"
+    },
+    "acceptance": {
+      "title": "Terminado cuando",
+      "hint": "Cada ejecución se comprueba con esta lista. Lo hace un modelo distinto, que debe mostrar pruebas.",
+      "placeholder": "Por ejemplo: el plan tiene una fecha para cada paso",
+      "item": "Terminado cuando, número {number}",
+      "removeItem": "Quitar el número {number}",
+      "remove": "Quitar",
+      "add": "Añadir una comprobación"
+    },
+    "access": {
+      "title": "Qué puede tocar",
+      "default": "Todo lo que hay en el tablero",
+      "level": {
+        "none": "No puede verlo",
+        "read": "Solo leer",
+        "edit": "Leer y editar",
+        "ask": "Preguntarme antes de cada cambio"
+      },
+      "gone": "Un objeto que ya no está en el tablero",
+      "objectLevel": "Acceso a {object}",
+      "removeObject": "Quitar la regla propia de {object}",
+      "remove": "Quitar",
+      "choose": "Elige un objeto con regla propia",
+      "add": "Añadir",
+      "askFirst": "{count, plural, =0 {Preguntarme siempre antes de…} one {Preguntarme siempre antes de… (# elegida)} other {Preguntarme siempre antes de… (# elegidas)}}",
+      "tool": {
+        "board_read": "Leer el tablero",
+        "objects_read": "Leer un objeto",
+        "objects_add": "Añadir un objeto",
+        "objects_update": "Cambiar un objeto",
+        "objects_delete": "Eliminar un objeto",
+        "objects_arrange": "Ordenar objetos",
+        "objects_connect": "Conectar objetos",
+        "objects_disconnect": "Desconectar objetos",
+        "room_create": "Preparar una sala"
+      }
+    },
+    "save": {
+      "does": "Qué hace",
+      "doneWhen": "Terminado cuando",
+      "empty": "Aún no se ha descrito nada",
+      "criteria": "{count, plural, =0 {Sin comprobaciones} one {# comprobación} other {# comprobaciones}}",
+      "objects": "{count, plural, =0 {sin reglas propias} one {# objeto con regla propia} other {# objetos con regla propia}}",
+      "model": "Modelo",
+      "modelAuto": "Predeterminado del espacio de trabajo",
+      "explain": {
+        "new": "Aún no hay nada guardado para {name} en esta sesión.",
+        "unsaved": "Estos cambios aún no están guardados. Una ejecución usa lo que está guardado.",
+        "saving": "Guardando…",
+        "saved": "Está guardado. Cada ejecución de {name} lo usa."
+      },
+      "state": {
+        "new": "Aún sin guardar",
+        "unsaved": "Cambios sin guardar",
+        "saving": "Guardando…",
+        "saved": "Guardado"
+      },
+      "failed": "No funcionó: {reason}"
+    },
+    "run": {
+      "app": {
+        "none": "Los agentes trabajan dentro de la app de la sesión, y esta sesión aún no tiene ninguna. Crea una primero.",
+        "stopped": "{name} trabaja dentro de la app de la sesión, que no está en marcha. Al ejecutar a {name} se inicia primero la app.",
+        "running": "La app está en marcha. {name} trabajará dentro de ella."
+      },
+      "phase": {
+        "app": "Iniciando la app. {name} empieza en cuanto esté lista.",
+        "run": "Iniciando a {name}…"
+      },
+      "failure": {
+        "runtime_unavailable": "{name} no se inició: la app no está en marcha. Iníciala y vuelve a ejecutar.",
+        "already_running": "{name} ya está trabajando en esta sesión, quizá en otra ventana.",
+        "no_instructions": "{name} no se inició: no hay nada guardado sobre lo que hace aquí.",
+        "access_unreadable": "{name} no se inició: su acceso guardado no se puede leer. Guárdalo de nuevo.",
+        "agent_not_declared": "{name} no se inició: la app ya no declara este agente.",
+        "not_yours": "No puedes ejecutar a {name} en esta sesión.",
+        "app_failed": "{name} no se inició: la app no pudo arrancar. Abre la app para ver por qué.",
+        "timed_out": "{name} no se inició: la app tardó demasiado en arrancar. Abre la app para ver por qué.",
+        "other": "No se inició: {reason}"
+      },
+      "schedule": "Ejecutar según un horario",
+      "scheduleHint": "El horario es de la sesión: cada vez que se ejecuta, también se ejecutan {name} y los demás agentes de la sesión."
+    },
+    "watch": {
+      "nothing": "{name} aún no se ha ejecutado aquí. Sus pasos aparecen aquí mientras trabaja.",
+      "status": {
+        "running": "{name} está trabajando.",
+        "unresponsive": "{name} dejó de informar: la ventana donde se ejecutaba se cerró o se recargó. Ejecútalo de nuevo.",
+        "succeeded": "{name} terminó.",
+        "failed": "{name} falló.",
+        "cancelled": "Se detuvo a {name}."
+      },
+      "at": "Está en {object}.",
+      "anObject": "un objeto",
+      "actions": "Controlar la ejecución",
+      "steer": "Orientar",
+      "stop": "Detener",
+      "steerLabel": "Mensaje para {name}",
+      "steerPlaceholder": "¿Qué debería hacer de otra manera?",
+      "send": "Enviar",
+      "steered": "Enviado. {name} lo lee antes de su siguiente paso.",
+      "stopped": "Se detuvo a {name}.",
+      "refused": "No funcionó: {reason}",
+      "steps": "Pasos, los más recientes primero",
+      "noSteps": "Aún no hay pasos."
+    },
+    "step": {
+      "goneObject": "un objeto que ya no está en el tablero",
+      "serviceUp": "{name} está en marcha en la app",
+      "serviceDown": "{name} falló en la app",
+      "message": "Una persona dijo: {text}",
+      "refused": "(no realizado)"
+    },
+    "validate": {
+      "nothing": "{name} aún no se ha ejecutado aquí, así que no hay nada que comprobar.",
+      "stillOpen": "{name} no ha terminado. El resultado se comprueba cuando termine.",
+      "ended": {
+        "succeeded": "{name} terminó.",
+        "failed": "{name} falló.",
+        "cancelled": "Se detuvo a {name} antes de que terminara."
+      },
+      "checking": "Comprobando el resultado…",
+      "totals": "{passed} superadas, {failed} no superadas, {unchecked} sin comprobar.",
+      "error": {
+        "runtime_stopped": "Se detuvo la app en la que trabajaba {name}.",
+        "step_limit": "{name} usó todos los pasos que permite una ejecución."
+      },
+      "noCriteria": "No hay nada con lo que comprobarlo. Añade una lista «Terminado cuando» y ejecuta de nuevo.",
+      "verdict": {
+        "passed": "Superado",
+        "failed": "No superado",
+        "not_checked": "Sin comprobar"
+      },
+      "evidence": "{count, plural, one {Pruebas: # paso} other {Pruebas: # pasos}}",
+      "problem": {
+        "worker_model_unknown": "Sin comprobar: la ejecución no indicó qué modelo hizo el trabajo, así que no se pudo elegir otro distinto para comprobarlo.",
+        "no_evidence": "Sin comprobar: la ejecución no dejó pruebas que revisar.",
+        "same_model": "Sin comprobar: solo estaba disponible el mismo modelo que hizo el trabajo.",
+        "reviewer_unavailable": "Sin comprobar: ningún modelo pudo hacer la comprobación ahora. Inténtalo más tarde."
+      },
+      "models": "Trabajo de {worker}. Comprobado por {reviewer}.",
+      "failed": "La comprobación no se realizó: {reason}"
+    },
+    "danger": {
+      "title": "Zona de peligro",
+      "hint": "Quita a {name} de esta sesión: lo que hace aquí, su acceso y sus comprobaciones. Lo que creó en el tablero se queda.",
+      "running": "{name} sigue trabajando. Detenlo antes de quitarlo de esta sesión.",
+      "remove": "Quitar de esta sesión",
+      "confirm": "¿Quitar a {name} de esta sesión? Se eliminan lo que hace aquí, su acceso y sus comprobaciones."
+    },
+    "ask": {
+      "change": "{action}: {objects}",
+      "failed": "Tu respuesta no se registró: {reason}"
+    }
+  },
   "agentForm": {
     "title": "Definir un agente en la app",
     "intro": "El agente se declara en el manifiesto de la app (builderforce.json). Indica un rol o una carga de trabajo y el host elige el modelo.",

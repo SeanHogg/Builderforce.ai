@@ -13,6 +13,7 @@ import { createFlowStepData } from '@/domains/workflow/domain/flowStepObject';
 import { type Edge, MarkerType, type ReactFlowInstance } from '@xyflow/react';
 import { webModelStudioClient } from '@/lib/modelStudio/webModelStudioClient';
 import { useCanvasFlowRefs, useCanvasFocusSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
 /** Everything is read from context: the board, the session, the Evermind live patch, the training door and the inspector door. */
@@ -25,7 +26,8 @@ export function useCanvasEvermindActions() {
   const { nodes, setNodes, setEdges } = useCanvasGraph();
   const { selectedNode, setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
+  const { placeAppendedRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { sessionId, persistence } = useCanvasSessionFacts();
   const attachEvermindProject = useCallback(() => {
     if (!selectedNode || selectedNode.data.kind !== 'evermind') return;
@@ -47,7 +49,7 @@ export function useCanvasEvermindActions() {
     if (existing.length) {
       const start = existing.find((node) => node.data.pipelineStep === 1) ?? existing[0]!;
       setSelectedId(start.id); setSelectedIds([start.id]); openNodeInspector(start.id);
-      frameCanvasCards(flowRef, [selectedNode, ...existing].map((node) => node.id), { padding: .16, duration: 400 });
+      frameCanvasCards(camera, [selectedNode, ...existing].map((node) => node.id), { padding: .16, duration: 400 });
       setNotice(t('noticeDatasetStepOne'));
       return;
     }
@@ -87,9 +89,9 @@ export function useCanvasEvermindActions() {
     setNodes((current) => { const base = current.map((node) => node.id === selectedNode.id ? { ...node, data: { ...node.data, pipelineExpanded: true } } : node); return [...base, ...placeAppendedRef.current(base, [...created, ...stageSteps])]; });
     setEdges((current) => [...current, ...sequence.map((edge) => ({ ...edge, id: crypto.randomUUID(), type: 'smoothstep', animated: true, markerEnd: { type: MarkerType.ArrowClosed } }))]);
     setSelectedId(dataset!.id); setSelectedIds([dataset!.id]); openNodeInspector(dataset!.id);
-    frameCanvasCards(flowRef, [selectedNode, ...created, ...stageSteps].map((node) => node.id), { padding: .16, duration: 400 });
+    frameCanvasCards(camera, [selectedNode, ...created, ...stageSteps].map((node) => node.id), { padding: .16, duration: 400 });
     setNotice(t('noticeDatasetStepOne'));
-  }, [flowRef, nodes, openNodeInspector, placeAppendedRef, selectedNode, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
+  }, [camera, nodes, openNodeInspector, placeAppendedRef, selectedNode, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
 
   const openEvermindTraining = useCallback(() => {
     if (!selectedNode || selectedNode.data.kind !== 'evermind') return;

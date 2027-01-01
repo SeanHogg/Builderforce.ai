@@ -14,6 +14,7 @@ import { useCanvasImportTranslation } from './useCanvasImportTranslation';
 import type { AttachmentBytesStrategy, CanvasMediaSink } from '@/domains/canvas/application/ImportCanvasFile';
 import { trackActivity } from '@/lib/activity/tracker';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPromptSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useCanvasHost } from '../canvasHostContext';
 
@@ -32,7 +33,8 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
   const { setNodes } = useCanvasGraph();
   const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
+  const { placeAppendedRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { sessionId, canEdit } = useCanvasSessionFacts();
   const closedSignal = useBoardClosedSignal(sessionId);
   // The "Translate to <locale>" offer for each imported document (PRD 42 · E2).
@@ -68,7 +70,7 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
   const addFilesToCanvas = useCallback(async (files: File[], origin?: { x: number; y: number }, source = 'canvas_drop') => {
     if (!canEdit) { setNotice(t('roleCannotEdit')); return; }
     if (!files.length) return;
-    const start = origin ?? flowRef.current?.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }) ?? { x: 500, y: 300 };
+    const start = origin ?? camera()?.centre() ?? { x: 500, y: 300 };
     const accepted = files.slice(0, MAX_DROPPED_FILES);
 
     /**
@@ -108,7 +110,7 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
     });
     setSelectedId(stubs[0]!.id);
     setSelectedIds(stubs.map((node) => node.id));
-    showAddedCanvasCards(flowRef, stubs.map((node) => node.id));
+    showAddedCanvasCards(camera, stubs.map((node) => node.id));
     openBrainDock();
     await nextPaint();
 
@@ -130,7 +132,7 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
     // Never overwrite something the person is part-way through typing.
     if (suggestion) setPrompt((current) => current.trim() ? current : suggestion);
     trackActivity('creation_object_added', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds, source } });
-  }, [canEdit, closedSignal, flowRef, importCard, importLabel, openBrainDock, placeAppendedRef, sessionId, setNodes, setNotice, setPrompt, setSelectedId, setSelectedIds, t]);
+  }, [canEdit, closedSignal, camera, importCard, importLabel, openBrainDock, placeAppendedRef, sessionId, setNodes, setNotice, setPrompt, setSelectedId, setSelectedIds, t]);
 
   const attachCanvasArtifact = useCallback(
     (file: File) => addFilesToCanvas([file], undefined, 'composer_attachment'),

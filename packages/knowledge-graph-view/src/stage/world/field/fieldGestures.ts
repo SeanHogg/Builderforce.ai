@@ -56,6 +56,7 @@ export function bindFieldGestures(box: HTMLElement, canvas: HTMLElement, ports: 
     };
     const move = (e: PointerEvent) => {
         if (!live || e.pointerId !== live.id) return;
+        e.stopPropagation();
         live.dragged ||= moved(live, e);
         if (live.kind === 'box') { if (live.dragged) ports().onBox(boxOf(live, e)); return; }
         const at = ports().groundAt(e.clientX, e.clientY);
@@ -63,6 +64,7 @@ export function bindFieldGestures(box: HTMLElement, canvas: HTMLElement, ports: 
     };
     const up = (e: PointerEvent) => {
         if (!live || e.pointerId !== live.id) return;
+        e.stopPropagation();
         const done = live;
         end();
         if (done.kind === 'draw') ports().onMarkEnd(done.points);

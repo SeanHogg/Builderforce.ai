@@ -36,7 +36,6 @@ export const buildEvermindLabels = webviewLabels({
   "ev.pickModelLabel": "Base model",
   "ev.noModels": "No published BuilderForce models to start from yet. Train and publish one in Studio first.",
   "ev.notSetUp": "This project’s model isn’t set up yet. A project manager can enable it.",
-  "ev.noProject": "Select a project in the sidebar to inspect its model.",
   "ev.enableCta": "Enable",
   "ev.working": "Working…",
   "ev.versionLabel": "Version",

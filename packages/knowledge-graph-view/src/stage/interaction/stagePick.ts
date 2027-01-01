@@ -24,3 +24,16 @@ export function publishStagePick(bus: StageBus, pick: StagePick): () => void {
 export function stagePickOf(bus: StageBus): StagePick | null {
     return PICKS.get(bus) ?? null;
 }
+
+const CLAIMS = new WeakMap<StageBus, (t: Target) => boolean>();
+
+/** A gesture waiting for an object (a connection's other end) takes the next pick, so the pick neither selects nor opens it. */
+export function claimPicks(bus: StageBus, claim: (t: Target) => boolean): () => void {
+    CLAIMS.set(bus, claim);
+    return () => { if (CLAIMS.get(bus) === claim) CLAIMS.delete(bus); };
+}
+
+/** True when a waiting gesture took this pick. */
+export function pickClaimed(bus: StageBus, t: Target): boolean {
+    return CLAIMS.get(bus)?.(t) ?? false;
+}

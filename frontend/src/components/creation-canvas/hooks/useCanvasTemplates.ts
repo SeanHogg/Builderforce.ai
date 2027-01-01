@@ -14,6 +14,7 @@ import { creationSessionsApi, type CreationTemplate as ServerCreationTemplate } 
 import { faultText } from '@/lib/apiClient';
 import { flowFromSession } from '../canvasBoardLoad';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasTemplatesSlice } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionObjectsSlice } from '../chrome/canvasSessionSlices';
 
@@ -26,7 +27,8 @@ export function useCanvasTemplates() {
   const { setNodes, setEdges } = useCanvasGraph();
   const { selectedNode, setSelectedId } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
+  const { placeAppendedRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
   const applyTemplate = useCallback((pack: CreationTemplate) => {
     if (!canEdit) return;
@@ -41,7 +43,7 @@ export function useCanvasTemplates() {
       untitledStep: (position: number) => t('flowStep.untitledStep', { position }),
       framePurpose: t('flowStep.framePurpose'),
     });
-    const center = flowRef.current?.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }) ?? { x: 500, y: 260 };
+    const center = camera()?.centre() ?? { x: 500, y: 260 };
     const created = template.objects.map((item) => {
       const node = newNode(item.kind, { x: center.x + item.x - 520, y: center.y + item.y - 180 });
       node.data = { ...node.data, ...(item.data ?? {}), ...(item.title ? { title: item.title } : {}) };
@@ -65,16 +67,16 @@ export function useCanvasTemplates() {
     }
     setNodes((current) => [...current, ...placeAppendedRef.current(current, created)]); setEdges((current) => [...current, ...createdEdges]); setTemplateOpen(false); setNotice(t('noticeTemplateAddedMarketplace', { name: templateText(template, 'name') }));
     trackActivity('creation_object_pack_added', { sessionId, metadata: { clientSurface: canvasSurface(), templateId: template.id, objectKinds: template.objects.map((item) => item.kind) } });
-    frameCanvasCards(flowRef, created.map(({ id }) => id), { padding: .2, duration: 400 });
-  }, [canEdit, canvasText, flowRef, locale, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setTemplateOpen, t, templateText]);
+    frameCanvasCards(camera, created.map(({ id }) => id), { padding: .2, duration: 400 });
+  }, [canEdit, canvasText, camera, locale, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setTemplateOpen, t, templateText]);
 
   const addFramePreset = useCallback((preset: FramePreset) => {
     if (!canEdit) return;
-    const position = flowRef.current?.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }) ?? { x: 500, y: 260 };
+    const position = camera()?.centre() ?? { x: 500, y: 260 };
     const node = newNode('frame', position); node.data = { ...preset.data, title: preset.name };
     setNodes((current) => [...current, ...placeAppendedRef.current(current, [node])]); setSelectedId(node.id); setTemplateOpen(false); setNotice(t('noticeFramePresetAdded', { name: preset.name }));
-    showAddedCanvasCards(flowRef, [node.id]);
-  }, [canEdit, flowRef, placeAppendedRef, setNodes, setNotice, setSelectedId, setTemplateOpen, t]);
+    showAddedCanvasCards(camera, [node.id]);
+  }, [canEdit, camera, placeAppendedRef, setNodes, setNotice, setSelectedId, setTemplateOpen, t]);
 
   const saveFramePreset = useCallback(() => {
     if (selectedNode?.data.kind !== 'frame') return;
@@ -99,8 +101,8 @@ export function useCanvasTemplates() {
       const detail = await creationSessionsApi.get(sessionId);
       const flow = flowFromSession(detail);
       setNodes(flow.nodes); setEdges(flow.edges); setPersistedObjectIds(new Set(flow.nodes.map((node) => node.id))); setTemplateOpen(false); setNotice(t('noticeTemplateAdded', { name: template.name }));
-      frameCanvasCards(flowRef, result.objectIds, { padding: .2, duration: 400 });
+      frameCanvasCards(camera, result.objectIds, { padding: .2, duration: 400 });
     }).catch((error) => setNotice(faultText(error, t('noticeTemplateFailed'))));
-  }, [canEdit, commitRevision, flowRef, persistence, revisionRef, sessionId, setEdges, setNodes, setNotice, setPersistedObjectIds, setTemplateOpen, t]);
+  }, [canEdit, commitRevision, camera, persistence, revisionRef, sessionId, setEdges, setNodes, setNotice, setPersistedObjectIds, setTemplateOpen, t]);
   return { applyTemplate, applyServerTemplate, addFramePreset, saveFramePreset };
 }

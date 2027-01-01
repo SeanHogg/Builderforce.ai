@@ -9,7 +9,7 @@ describe('regression: offline never walls local views', () => {
     expect(gatewayOnlyView('')).toBe(false);
   });
   it('is true for each gateway destination', () => {
-    for (const view of ['project360', 'evermind', 'voiceMarketplace', 'backlog', 'prd', 'roadmap', 'retros', 'poker']) {
+    for (const view of ['project360', 'backlog', 'prd', 'roadmap', 'retros', 'poker']) {
       expect(gatewayOnlyView(view)).toBe(true);
     }
   });

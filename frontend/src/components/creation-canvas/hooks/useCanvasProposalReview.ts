@@ -12,6 +12,7 @@ import { leadsToRoom } from '@/lib/canvas/roomCreations';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHost } from '../canvasHostContext';
@@ -34,7 +35,8 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
   const { nodes, setNodes, setEdges } = useCanvasGraph();
   const { selectedId, setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
-  const { flowRef, layoutViewportRef } = useCanvasFlowRefs();
+  const { layoutViewportRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { sessionId, persistence } = useCanvasSessionFacts();
   useEffect(() => {
     if (!hydratedRef.current || modelComparisonStartedRef.current || comparisonModelIds.length < 2) return;
@@ -210,7 +212,7 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
       const brainId = nodes.find((node) => node.data.kind === 'chat')?.id;
       const focusIds = [brainId, ...materializedAdditions.map((change) => change.node.id)].filter((id): id is string => !!id);
       window.setTimeout(() => {
-        void flowRef.current?.fitView({ nodes: focusIds.map((id) => ({ id })), padding: .18, minZoom: .62, maxZoom: .9, duration: 350 });
+        camera()?.focusObjects(focusIds, { padding: .18, minZoom: .62, maxZoom: .9, duration: 350 });
       }, 0);
     }
     if (actions.length) setPendingBrainActions((current) => [...current, ...actions.filter((change) => !deletedObjectIds.has(change.objectId)).map(({ objectId, action }) => ({ objectId, action }))]);
@@ -218,7 +220,7 @@ export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (p
     setAcceptedProposalIds(new Set());
     setNotice(canonicalPrds.length ? t('noticePrdsSavedChangesApplied', { prds: canonicalPrds.length, count: selected.length }) : t('noticeReviewedChangesApplied', { count: selected.length }));
     trackActivity('creation_change_set_applied', { sessionId, metadata: { clientSurface: canvasSurface(), commandCount: selected.length } });
-  }, [acceptedProposalIds, flowRef, layoutViewportRef, nodes, proposedChanges, selectedId, sessionId, setAcceptedProposalIds, setEdges, setNodes, setNotice, setPendingBrainActions, setProposedChanges, setSelectedId, setSelectedIds, setSurface, t]);
+  }, [acceptedProposalIds, camera, layoutViewportRef, nodes, proposedChanges, selectedId, sessionId, setAcceptedProposalIds, setEdges, setNodes, setNotice, setPendingBrainActions, setProposedChanges, setSelectedId, setSelectedIds, setSurface, t]);
 
   useEffect(() => {
     if (!autoApplyPending || !proposedChanges.length || acceptedProposalIds.size !== proposedChanges.length) return;

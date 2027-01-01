@@ -6,7 +6,8 @@ import { faultText } from '@/lib/apiClient';
 import { flowFromSnapshotGraph } from '../canvasBoardLoad';
 import { safeDownloadName } from '../canvasArtifactExport';
 import { downloadJson } from '@/lib/download';
-import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useBoardCamera } from '../boardCamera';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionPanelsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 
@@ -19,7 +20,7 @@ export function useCanvasHistory() {
   const { t } = useCanvasI18nSlice();
   const { nodes, edges, setNodes, setEdges } = useCanvasGraph();
   const { setNotice } = useCanvasNoticeWriters();
-  const { flowRef } = useCanvasFlowRefs();
+  const camera = useBoardCamera();
   const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
   const openHistory = useCallback(() => {
     setHistoryOpen(true);
@@ -93,7 +94,7 @@ export function useCanvasHistory() {
       downloadJson({
         format: 'builderforce.creation-session.v1', exportedAt: new Date().toISOString(),
         session: { id: sessionId, title, persistence: 'local' }, nodes, edges, timeline,
-        viewport: flowRef.current?.getViewport() ?? viewportRef.current,
+        viewport: camera()?.viewport() ?? viewportRef.current,
       }, filename);
       setNotice(t('noticeExportDownloaded'));
       return;
@@ -102,6 +103,6 @@ export function useCanvasHistory() {
       downloadJson(payload, filename);
       setNotice(t('noticeExportDownloaded'));
     }).catch((error) => setNotice(faultText(error, t('noticeExportFailed'))));
-  }, [edges, flowRef, nodes, persistence, sessionId, setNotice, t, timeline, title, viewportRef]);
+  }, [edges, camera, nodes, persistence, sessionId, setNotice, t, timeline, title, viewportRef]);
   return { exportSession, openHistory, createCheckpoint, restoreRevision, restoreLocalCheckpoint };
 }

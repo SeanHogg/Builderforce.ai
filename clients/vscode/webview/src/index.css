@@ -120,7 +120,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* A non-board screen whose content can outgrow the view (the Evermind sidebar).
+/* A non-board screen whose content can outgrow the view (the Model Studio).
    The canvas stylesheet pins `html/body/#root` to the viewport with overflow hidden,
    so a screen that does not scroll itself is simply clipped. */
 .bf-scroll-screen {

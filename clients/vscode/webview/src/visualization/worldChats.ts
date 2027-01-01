@@ -15,9 +15,15 @@ function chatOfAgent({ id }: NamedAgent): number | undefined {
   return key !== undefined && key > 0 ? key : undefined;
 }
 
-/** The chats with an agent in the World, and the watched one first (which may be a sub-agent's own run). */
-export function chatKeys(agents: readonly NamedAgent[], watched: number | null): number[] {
-  const keys = new Set<number>(watched === null ? [] : [watched]);
+/** The run key in an id as a view names it (`chat:7`, `child:-2` or `7`); null when it names none. */
+export function chatKeyOf(id: string | undefined): number | null {
+  const bare = id?.replace(/^(?:chat|child):/, '');
+  return bare && /^-?\d+$/.test(bare) ? Number(bare) : null;
+}
+
+/** The chats to list: the ones the panel was asked to show (possibly a sub-agent's own run), then every chat with an agent here. */
+export function chatKeys(agents: readonly NamedAgent[], ...shown: (number | null)[]): number[] {
+  const keys = new Set<number>(shown.filter((key) => key !== null));
   for (const agent of agents) {
     const key = chatOfAgent(agent);
     if (key !== undefined) keys.add(key);

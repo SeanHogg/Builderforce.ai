@@ -39,7 +39,7 @@ import { hoverTargetOn } from './hoverPick';
 import { bindStagePointer, type StagePointerPorts } from './stagePointer';
 import { usePlaceAnchors } from '../world/placeAnchors';
 import { frameBeside } from './frameBeside';
-import { publishStagePick } from './stagePick';
+import { pickClaimed, publishStagePick } from './stagePick';
 import { setWorldSelected, watchWorldSelected } from './worldSelection';
 import { followTargetOf } from './followTarget';
 import { figureWalkers } from '../agents/figureMotion';
@@ -165,11 +165,12 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
 
     // A badge (or Enter on it) picks its object; on the picked object it runs the primary verb.
     const pick = useCallback((t: Target, how: PickHow) => {
+        if (pickClaimed(bus, t)) return;
         if (editing && t.source === 'place' && (how === 'toggle' || editing.gesture === 'select')) { editing.select([t.ref], 'toggle'); return; }
         if (picked?.key === t.key) { routeOf(AFFORD[t.kind].verb, t, ports)?.(); return; }
         select(t);
         setPicked({ key: t.key, how });
-    }, [picked, ports, select, editing]);
+    }, [bus, picked, ports, select, editing]);
 
     // The ONE ray under a screen point (the hover and a click on an object, and the ground point a Design drag reads).
     const rayAt = useMemo(() => {
@@ -195,7 +196,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         walking: () => mode === 'walk',
         onPoint: (at) => { pointer.current = at; },
         onHover: setObjectHover,
-        onPick: (t) => { select(t); setPicked({ key: t.key, how: 'pointer' }); },
+        onPick: (t) => { if (pickClaimed(bus, t)) return; select(t); setPicked({ key: t.key, how: 'pointer' }); },
         onLetGo: () => { setPicked(null); editing?.select([], 'only'); },
     };
     const onStageRef = useRef(onStage);

@@ -24093,6 +24093,230 @@
     "loading": "Loading résumé…",
     "unavailable": "This résumé link is unavailable."
   },
+  "sessionAgents": {
+    "loading": "Loading the agents of this session…",
+    "loadFailed": "The agents of this session could not be loaded. Trying again.",
+    "draftSession": "This session is a draft on this device. Save it to your workspace, and agents can work in it.",
+    "appTeam": "The app’s own agents: launch, review and events",
+    "picker": {
+      "title": "Agents",
+      "intro": "Pick an agent to say what it does in this session, run it and check its work.",
+      "search": "Find an agent",
+      "leads": "Suggested leads",
+      "others": "Everyone else",
+      "assigned": "Has a job here",
+      "free": "No job here yet",
+      "none": "No agent matches that.",
+      "run": {
+        "running": "Working",
+        "unresponsive": "Stopped reporting",
+        "succeeded": "Finished",
+        "failed": "Failed",
+        "cancelled": "Stopped"
+      },
+      "area": {
+        "idea": "Leads Idea",
+        "make": "Leads Make",
+        "run": "Leads Run",
+        "measure": "Leads Measure",
+        "reach": "Leads Reach"
+      }
+    },
+    "panel": {
+      "label": "{name} in this session",
+      "navigation": "Agents",
+      "back": "All agents",
+      "steps": "Steps",
+      "step": {
+        "describe": "Describe",
+        "save": "Save",
+        "run": "Run",
+        "watch": "Watch",
+        "validate": "Validate"
+      },
+      "viewOnly": "You can look at this agent. Changing or running it needs edit access to the session.",
+      "stale": "The latest state could not be loaded. Trying again."
+    },
+    "next": {
+      "describe": "Describe what {name} does here",
+      "save": "Save what {name} does here",
+      "saving": "Saving…",
+      "openApp": "Make an app for {name} to run in",
+      "startApp": "Start the app and run {name}",
+      "run": "Run {name} now",
+      "runAgain": "Run {name} again",
+      "startingApp": "Starting the app…",
+      "starting": "Starting {name}…",
+      "watch": "Watch {name} work",
+      "working": "{name} is working. Its result is checked when it finishes.",
+      "seeResult": "See what {name} did",
+      "checking": "Checking the result…",
+      "check": "Check the result",
+      "addCriteria": "Say when the work is done, to have it checked"
+    },
+    "describe": {
+      "label": "What {name} does here",
+      "instructions": "What {name} does here",
+      "placeholder": "For example: turn the customer notes into a one-page plan, and keep it up to date.",
+      "readOnly": "With this access {name} can look at the board but change nothing. It can only answer in words.",
+      "model": "Model",
+      "modelAuto": "Workspace default"
+    },
+    "acceptance": {
+      "title": "Done when",
+      "hint": "Each run is checked against these. A different model does the checking, and it must show evidence.",
+      "placeholder": "For example: the plan has a date for every step",
+      "item": "Done when, number {number}",
+      "removeItem": "Remove number {number}",
+      "remove": "Remove",
+      "add": "Add a check"
+    },
+    "access": {
+      "title": "What it may touch",
+      "default": "Everything on the board",
+      "level": {
+        "none": "Cannot see it",
+        "read": "Read only",
+        "edit": "Read and edit",
+        "ask": "Ask me before each change"
+      },
+      "gone": "An object no longer on the board",
+      "objectLevel": "Access to {object}",
+      "removeObject": "Remove the separate rule for {object}",
+      "remove": "Remove",
+      "choose": "Choose an object with its own rule",
+      "add": "Add",
+      "askFirst": "{count, plural, =0 {Always ask me first before…} one {Always ask me first before… (# chosen)} other {Always ask me first before… (# chosen)}}",
+      "tool": {
+        "board_read": "Read the board",
+        "objects_read": "Read an object",
+        "objects_add": "Add an object",
+        "objects_update": "Change an object",
+        "objects_delete": "Delete an object",
+        "objects_arrange": "Arrange objects",
+        "objects_connect": "Connect objects",
+        "objects_disconnect": "Disconnect objects",
+        "room_create": "Lay out a room"
+      }
+    },
+    "save": {
+      "does": "What it does",
+      "doneWhen": "Done when",
+      "empty": "Nothing described yet",
+      "criteria": "{count, plural, =0 {No checks} one {# check} other {# checks}}",
+      "objects": "{count, plural, =0 {no separate rules} one {# object with its own rule} other {# objects with their own rule}}",
+      "model": "Model",
+      "modelAuto": "Workspace default",
+      "explain": {
+        "new": "Nothing is saved for {name} in this session yet.",
+        "unsaved": "These changes are not saved yet. A run uses what is saved.",
+        "saving": "Saving…",
+        "saved": "This is saved. Each run of {name} uses it."
+      },
+      "state": {
+        "new": "Not saved yet",
+        "unsaved": "Unsaved changes",
+        "saving": "Saving…",
+        "saved": "Saved"
+      },
+      "failed": "That did not work: {reason}"
+    },
+    "run": {
+      "app": {
+        "none": "Agents work inside the session’s app, and this session has no app yet. Make one first.",
+        "stopped": "{name} works inside the session’s app, which is not running. Running {name} starts the app first.",
+        "running": "The app is running. {name} will work inside it."
+      },
+      "phase": {
+        "app": "Starting the app. {name} begins as soon as it is up.",
+        "run": "Starting {name}…"
+      },
+      "failure": {
+        "runtime_unavailable": "{name} did not start: the app is not running. Start it and run again.",
+        "already_running": "{name} is already working in this session, perhaps in another window.",
+        "no_instructions": "{name} did not start: nothing is saved about what it does here.",
+        "access_unreadable": "{name} did not start: its saved access cannot be read. Save it again.",
+        "agent_not_declared": "{name} did not start: the app no longer declares this agent.",
+        "not_yours": "You cannot run {name} in this session.",
+        "app_failed": "{name} did not start: the app failed to start. Open the app to see why.",
+        "timed_out": "{name} did not start: the app took too long to start. Open the app to see why.",
+        "other": "It did not start: {reason}"
+      },
+      "schedule": "Run on a schedule",
+      "scheduleHint": "The schedule belongs to the session: each time it runs, {name} and the session’s other agents run too."
+    },
+    "watch": {
+      "nothing": "{name} has not run here yet. Its steps appear here while it works.",
+      "status": {
+        "running": "{name} is working.",
+        "unresponsive": "{name} stopped reporting: the window it ran in was closed or reloaded. Run it again.",
+        "succeeded": "{name} finished.",
+        "failed": "{name} failed.",
+        "cancelled": "{name} was stopped."
+      },
+      "at": "It is at {object}.",
+      "anObject": "an object",
+      "actions": "Control the run",
+      "steer": "Steer",
+      "stop": "Stop",
+      "steerLabel": "Message for {name}",
+      "steerPlaceholder": "What should it do differently?",
+      "send": "Send",
+      "steered": "Sent. {name} reads it before its next step.",
+      "stopped": "{name} was stopped.",
+      "refused": "That did not work: {reason}",
+      "steps": "Steps, newest first",
+      "noSteps": "No steps yet."
+    },
+    "step": {
+      "goneObject": "an object no longer on the board",
+      "serviceUp": "{name} is up in the app",
+      "serviceDown": "{name} failed in the app",
+      "message": "A person said: {text}",
+      "refused": "(not done)"
+    },
+    "validate": {
+      "nothing": "{name} has not run here yet, so there is nothing to check.",
+      "stillOpen": "{name} has not finished. The result is checked when it does.",
+      "ended": {
+        "succeeded": "{name} finished.",
+        "failed": "{name} failed.",
+        "cancelled": "{name} was stopped before it finished."
+      },
+      "checking": "Checking the result…",
+      "totals": "{passed} passed, {failed} failed, {unchecked} not checked.",
+      "error": {
+        "runtime_stopped": "The app {name} worked in was stopped.",
+        "step_limit": "{name} used every step a run may take."
+      },
+      "noCriteria": "There is nothing to check this against. Add a “Done when” list and run again.",
+      "verdict": {
+        "passed": "Passed",
+        "failed": "Failed",
+        "not_checked": "Not checked"
+      },
+      "evidence": "{count, plural, one {Evidence: # step} other {Evidence: # steps}}",
+      "problem": {
+        "worker_model_unknown": "Not checked: the run did not say which model did the work, so no different one could be chosen to check it.",
+        "no_evidence": "Not checked: the run left no evidence to check.",
+        "same_model": "Not checked: only the model that did the work was available to check it.",
+        "reviewer_unavailable": "Not checked: no model could do the checking just now. Check again later."
+      },
+      "models": "Work by {worker}. Checked by {reviewer}.",
+      "failed": "The check did not run: {reason}"
+    },
+    "danger": {
+      "title": "Danger zone",
+      "hint": "Removes {name} from this session: what it does here, its access and its checks. What it made on the board stays.",
+      "running": "{name} is still working. Stop it before removing it from this session.",
+      "remove": "Remove from this session",
+      "confirm": "Remove {name} from this session? What it does here, its access and its checks are deleted."
+    },
+    "ask": {
+      "change": "{action}: {objects}",
+      "failed": "Your answer was not recorded: {reason}"
+    }
+  },
   "agentForm": {
     "title": "Define an agent in the app",
     "intro": "The agent is declared in the app's manifest (builderforce.json). Name a role or a workload and the host picks the model.",
