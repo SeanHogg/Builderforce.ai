@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(fileURLToPath(new URL('./iconBar.css', import.meta.url)), 'utf8');
+const css = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'iconBar.css'), 'utf8');
 const at = css.indexOf('@media (hover: none) {');
 const touch = css.slice(at, css.indexOf('\n}', at));
 const ROW = ".bf-iconbar[data-mode='actions']:not([data-orientation='vertical'])";
