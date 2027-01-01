@@ -33,6 +33,10 @@ function entrySurface(params: { get: (name: string) => string | null }): CanvasS
   return params.get('build') === '1' ? 'app' : null;
 }
 
+/** How many times this route was opened: the shell keeps the board, so a second visit to one object looks the same but for this. */
+let openings = 0;
+const nextOpening = (): number => { openings += 1; return openings; };
+
 /** Registers the workspace entry with the shell that retains the board. */
 export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { sessionId: string; lens?: CanvasLens }) {
   const router = useRouter();
@@ -52,6 +56,8 @@ export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { 
   const persistence = inWorkspace ? 'server' : 'local';
   const canvas = useOptionalActiveCanvas();
   const focusId = searchParams.get('focus');
+  const [opening] = useState(nextOpening);
+  const focusRequest = focusId ? opening : undefined;
   const shareOpen = searchParams.get('share') === '1';
   const surface = entrySurface(searchParams) ?? workspaceViewDefinition(canvasLensDefinition(lens).initialView).surface;
   const starter = searchParams.get('surface') === 'app' && searchParams.get('starter') === 'designer' ? 'designer' : undefined;
@@ -79,8 +85,8 @@ export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { 
   const registerCanvas = canvas?.open;
   useEffect(() => {
     if (!registerCanvas || !authReady || legacy) return;
-    registerCanvas({ sessionId, persistence, focusId, shareOpen, lens, surface, starter, reading, prompt, present, modelComparisonIds });
-  }, [authReady, focusId, legacy, lens, modelComparisonIds, persistence, present, prompt, reading, registerCanvas, sessionId, shareOpen, starter, surface]);
+    registerCanvas({ sessionId, persistence, focusId, focusRequest, shareOpen, lens, surface, starter, reading, prompt, present, modelComparisonIds });
+  }, [authReady, focusId, focusRequest, legacy, lens, modelComparisonIds, persistence, present, prompt, reading, registerCanvas, sessionId, shareOpen, starter, surface]);
 
   // Binding a board built before sign-in to the workspace lives in `lib/pendingWork` — this route and
   // the shell-level <ResumeWorkBridge> both call the same coalesced function, so whichever gets there

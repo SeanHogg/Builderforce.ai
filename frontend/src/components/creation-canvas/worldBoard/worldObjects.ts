@@ -2,6 +2,7 @@
 
 import type { Edge, NodeChange } from '@/domains/canvas/domain/boardGraph';
 import { GROUND_PER_PX, boardRectToGround, type AgentWorldLandmark, type GroundRect, type GroundStroke, type WorldObjectEdge, type WorldObjectPlacement } from '@builderforce/knowledge-graph-view';
+import { canvasPendingRemoval } from '@builderforce/creation-canvas-contract';
 import { readConnectionStyle } from '@/lib/canvasConnectionStyle';
 import { canvasStrokes, HIGHLIGHTER_OPACITY, HIGHLIGHTER_WIDTH_FACTOR, strokeRect, type CanvasStroke } from '@/lib/canvasDrawing';
 import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
@@ -106,17 +107,23 @@ export function cardResizeChange(node: CreationFlowNode, wanted: Size): NodeChan
   return { type: 'dimensions', id: node.id, dimensions, setAttributes: true, resizing: false };
 }
 
-/** Where a board object stands on the ground and how it may be changed; null for one without a position. */
-export function groundObjectOf(node: CreationFlowNode, colourOf: (colour: string) => string): GroundObject | null {
+/**
+ * Where a board object stands on the ground and how it may be changed; null for one without a position. `askedToRemove` words the
+ * question an object waits on when an agent asked to remove it: it is shown on the object until a person answers.
+ */
+export function groundObjectOf(node: CreationFlowNode, colourOf: (colour: string) => string, askedToRemove?: (agent: string) => string): GroundObject | null {
   if (!node.position) return null;
   const { kind } = node.data;
+  const removal = askedToRemove && canvasPendingRemoval(node.data);
   const ink = kind === 'drawing' ? inkStrokes(node, colourOf) : [];
   const outlets = stepOutletsOf(node);
   const least = leastSizeOf(node);
   const object: WorldObjectPlacement = {
     ...groundRectOf(node),
     ...(!canvasPlacementUnlocked(node) && { locked: true }),
-    ...(!sizeFixed(node) && { resizable: { width: least.width * GROUND_PER_PX, depth: least.height * GROUND_PER_PX } }),
+    ...(sizeFixed(node) ? { collapsed: true }
+      : { resizable: { width: least.width * GROUND_PER_PX, depth: least.height * GROUND_PER_PX, ...(kind === 'frame' && { allSides: true }) } }),
+    ...(removal && { waiting: askedToRemove(removal.name) }),
     ...(outlets && { outlets }),
     ...(ink.length > 0 && { ink }),
   };

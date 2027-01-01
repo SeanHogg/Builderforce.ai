@@ -17,7 +17,7 @@ import { useCanvasFocusSlice, useCanvasI18nSlice, useCanvasPanelsSlice, useCanva
 import { useCanvasSync } from '../canvasRuntimeContext';
 
 export function useCanvasEditing() {
-  const { cardsEditable, nodesRef, framedBoardRef } = useCanvasSync();
+  const { cardsEditable, nodesRef, framedBoardRef, updateNodeData } = useCanvasSync();
   const { setFrameFocus } = useCanvasFocusSlice();
   const { setNodePanel } = useCanvasPanelsSlice();
   const { setScopeMode } = useCanvasViewSlice();
@@ -162,6 +162,8 @@ export function useCanvasEditing() {
     // After the hidden flags land, or the fit measures the whole board.
     window.setTimeout(() => { camera()?.fit(); }, 0);
   }, [camera, setFrameFocus, setNodePanel]);
+  /** Opens a frame that is put away as a chip, at the size it had (`updateNodeData` restores it). */
+  const expandFrame = useCallback((frameId: string) => updateNodeData(frameId, { frameCollapsed: false }), [updateNodeData]);
   const exitFrame = useCallback(() => {
     setFrameFocus(null);
     window.setTimeout(() => { camera()?.fit(); }, 0);
@@ -204,5 +206,5 @@ export function useCanvasEditing() {
     setNodes(into.nodes);
     setNotice(t('noticeMovedIntoFrame', { count: into.moved.length, title: creationObjectName(nodes.find((node) => node.id === frameId)!.data) }));
   }, [canEdit, framedBoardRef, nodes, setNodes, setNotice, t]);
-  return { selectionIds, duplicateObjects, copyObjects, toggleObjectsLock, toggleObjectsHidden, moveIntoFrame, redo, undo, deleteObjects, duplicateSelection, copySelection, pasteSelection, openFrame, deleteNodeFromCard, alignSelection, frameSelection, togglePlacementLock, toggleHidden, deleteSelection, exitFrame };
+  return { selectionIds, duplicateObjects, copyObjects, toggleObjectsLock, toggleObjectsHidden, moveIntoFrame, redo, undo, deleteObjects, duplicateSelection, copySelection, pasteSelection, openFrame, expandFrame, deleteNodeFromCard, alignSelection, frameSelection, togglePlacementLock, toggleHidden, deleteSelection, exitFrame };
 }

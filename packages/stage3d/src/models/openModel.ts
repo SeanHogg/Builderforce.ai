@@ -43,7 +43,7 @@ const STEP_USUAL_UNIT = 0.001;
 const textOf = (data: ArrayBuffer): string => new TextDecoder().decode(data);
 
 /** The checks a format allows before it is read. */
-const COUNTED: Partial<Record<MeshFormat, (data: ArrayBuffer) => void>> = { stl: checkStl, obj: checkObj };
+const COUNTED: Partial<Record<MeshFormat, (data: ArrayBuffer) => Steps<void>>> = { stl: checkStl, obj: checkObj };
 
 /** A whole file that is one shape. */
 function meshParts(shape: ShapeWriter): TwinModelParts {
@@ -64,7 +64,8 @@ function openGltf(data: ArrayBuffer, format: 'glb' | 'gltf'): OpenedModel {
 }
 
 function* openMesh(data: ArrayBuffer, format: Exclude<MeshFormat, 'glb' | 'gltf'>): Steps<OpenedModel> {
-  COUNTED[format]?.(data);
+  const counting = COUNTED[format]?.(data);
+  if (counting) yield* counting;
   yield;
   const frame = MESH_FRAMES[format];
   const said = frame.metres === 'declared' ? stepUnitMetres(textOf(data)) : frame.metres;

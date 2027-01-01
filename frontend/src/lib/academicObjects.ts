@@ -52,6 +52,7 @@ import {
   deriveParticipantPoolConsentRate,
   deriveSubmissionLateBy,
 } from './academic/derivations';
+import { rubricLevelsEditable, rubricLevelsOf, rubricLevelsPatch } from './academic/marking';
 
 /** i18n namespace for every academic label, status, field and column. */
 export const ACADEMIC_NAMESPACE = 'creationCanvas.academic';
@@ -169,7 +170,7 @@ export const ACADEMIC_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'noCriteria',
     actions: ['validate', 'apply', 'export'],
     fields: [
-      { ...specFlags('academic', 'rubric', 'levels'), render: 'chips', label: 'levels', hint: 'The achievement levels, worst to best, e.g. ["Fail", "Pass", "Credit", "Distinction", "High Distinction"]. Order matters — the marking grid reads them left to right.' },
+      { ...specFlags('academic', 'rubric', 'levels'), render: 'chips', label: 'levels', editable: rubricLevelsEditable, readValue: rubricLevelsOf, toPatch: rubricLevelsPatch, hint: 'The achievement levels, worst to best, e.g. ["Fail", "Pass", "Credit", "Distinction", "High Distinction"]. Order matters — the marking grid reads them left to right.' },
       {
         ...specFlags('academic', 'rubric', 'criteria'), render: 'matrix', label: 'criteria',
         hint: 'The marking grid as {columns, rows}: `columns` are the level names, and each row is {label, weight, cells} where `label` is the criterion, `weight` is its share of the total marks, and `cells` are the DESCRIPTORS — one per level, saying what work at that level looks like. Descriptors are the entire value of a rubric: a grid of bare level names marks nothing and cannot be defended at an appeal.',

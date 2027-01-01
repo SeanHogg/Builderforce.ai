@@ -1,12 +1,13 @@
 /*
  * No `'use client'`: a hook, imported only from inside the `CreationCanvas` client boundary.
  */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import type { ObjectReadings, ObjectViewModel } from '@builderforce/knowledge-graph-view';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { useContributedSurfaceActions, type CanvasSurfaceContribution } from '../canvasSurfaceActions';
 import { useLatestRef } from '../hooks/useLatestRef';
 import { useObjectPanelTabs } from './useObjectPanelTabs';
+import { withTools } from './useSurfacePanelView';
 
 interface ObjectViewFrame {
   title: string;
@@ -16,6 +17,8 @@ interface ObjectViewFrame {
   readings?: ObjectReadings | undefined;
   /** Renames the open object (its card's title). Absent ⇒ the title is read-only. */
   onRename?: ((title: string) => void) | undefined;
+  /** The open object's own tools (`useObjectChrome`), in the panel's foot: the row above the page is its address. */
+  tools?: ReactNode;
 }
 
 /**
@@ -42,14 +45,15 @@ export function objectViewOf(contribution: CanvasSurfaceContribution, frame: Obj
     ...(frame.onRename ? { onRename: frame.onRename } : {}),
     ...(contribution.previewToolbar ? { toolbar: contribution.previewToolbar } : {}),
     ...(contribution.status ? { status: contribution.status } : {}),
-    foot: contribution.foot ?? contribution.controls,
+    foot: withTools(contribution.foot ?? contribution.controls, frame.tools),
   };
 }
 
 /** The open object's model while `open`, else undefined (the World shows no object panel). */
-export function useObjectView({ open, title, onRename, onClose, setSurface, bodySlot }: {
+export function useObjectView({ open, title, tools, onRename, onClose, setSurface, bodySlot }: {
   open: boolean;
   title: string;
+  tools?: ReactNode;
   onRename?: ((title: string) => void) | undefined;
   onClose: () => void;
   setSurface: (surface: CanvasSurfaceId) => void;
@@ -61,7 +65,7 @@ export function useObjectView({ open, title, onRename, onClose, setSurface, body
   const latestClose = useLatestRef(onClose);
   const close = useCallback(() => latestClose.current(), [latestClose]);
   return useMemo(
-    () => (open ? objectViewOf(contribution, { title, onClose: close, bodySlot, readings, onRename }) : undefined),
-    [open, contribution, title, close, bodySlot, readings, onRename],
+    () => (open ? objectViewOf(contribution, { title, onClose: close, bodySlot, readings, onRename, tools }) : undefined),
+    [open, contribution, title, close, bodySlot, readings, onRename, tools],
   );
 }

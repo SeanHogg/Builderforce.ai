@@ -10,7 +10,8 @@ import {
   accessorNumbers, bufferViewBytes, gltfEntry, gltfList, gltfSource, isObject, triangleCountOf, TRIANGLES, type GltfObject, type GltfSource,
 } from './mesh/gltfDocument';
 import { nodeChildren, sceneRoots } from './mesh/gltfTriangles';
-import { binaryStlCount, countAsciiStl, countObj, isBinaryStl } from './mesh/triangles';
+import type { Steps } from './mesh/steps';
+import { asciiStlCountSteps, binaryStlCount, isBinaryStl, objCountSteps } from './mesh/triangles';
 import { ModelRefused, withinModelLimit, withinPictureLimit, type ModelWarning } from './modelLimits';
 
 export interface GltfFacts {
@@ -79,10 +80,17 @@ export function instancingOf(node: GltfObject): GltfObject | null {
   return isObject(instancing) && isObject(instancing.attributes) ? instancing.attributes : null;
 }
 
-/** How often a node draws its mesh: once, or as often as GPU instancing says. */
-function instancesOf(source: GltfSource, node: GltfObject): number {
-  return Object.values(instancingOf(node) ?? {}).reduce<number>((most, accessor) => Math.max(most, Number(gltfEntry(source.accessors, accessor)?.count) || 0), 1);
+/** How many copies of its mesh GPU instancing has a node draw, or null for a node that draws it itself. */
+export function copiesOf(source: GltfSource, node: GltfObject): number | null {
+  const counts = Object.values(instancingOf(node) ?? {}).map((accessor) => Number(gltfEntry(source.accessors, accessor)?.count) || 0);
+  return counts.length ? Math.max(...counts) : null;
 }
+
+/**
+ * How many parts a node's mesh adds to the node itself, for an import and for an export alike: each copy has every primitive as a part
+ * of its own; without copies the first primitive is the node's own shape.
+ */
+export const partsBeside = (primitives: number, copies: number | null): number => (copies === null ? Math.max(0, primitives - 1) : primitives * copies);
 
 const primitivesOf = (mesh: GltfObject | undefined): GltfObject[] => (Array.isArray(mesh?.primitives) ? (mesh.primitives as unknown[]).filter(isObject) : []);
 
@@ -101,19 +109,21 @@ function verticesOf(source: GltfSource, primitive: GltfObject): number {
   return (Number(position?.count) || 0) * (1 + targetsOf(primitive).length);
 }
 
-/** Count what the used nodes draw. Refuses too many parts as soon as they are reached. */
+/** Count what the used nodes draw, with every copy a part. Refuses too many parts as soon as they are reached, but copies with the rest. */
 function countGeometry(source: GltfSource, used: readonly GltfObject[]): Pick<GltfFacts, 'triangles' | 'nodes'> & { vertices: number; skipped: boolean } {
   const meshes = gltfList(source.document, 'meshes').map(primitivesOf);
   let triangles = 0;
   let vertices = 0;
-  let objects = used.length;
+  let written = used.length;
+  let nodes = used.length;
   let skipped = false;
   for (const node of used) {
     const primitives = (typeof node.mesh === 'number' ? meshes[node.mesh] : undefined) ?? [];
-    const instances = instancesOf(source, node);
-    // Each primitive after the first becomes an object of its own.
-    objects += Math.max(0, primitives.length - 1);
-    withinModelLimit('nodes', objects);
+    const copies = copiesOf(source, node);
+    const instances = Math.max(1, copies ?? 1);
+    written += partsBeside(primitives.length, null);
+    withinModelLimit('nodes', written);
+    nodes += partsBeside(primitives.length, copies);
     for (const primitive of primitives) {
       const corners = cornersOf(source, primitive);
       triangles += triangleCountOf(primitive.mode, corners) * instances;
@@ -121,7 +131,7 @@ function countGeometry(source: GltfSource, used: readonly GltfObject[]): Pick<Gl
       skipped ||= typeof primitive.mode === 'number' && primitive.mode < TRIANGLES;
     }
   }
-  return { triangles, vertices, nodes: objects, skipped };
+  return { triangles, vertices, nodes, skipped };
 }
 
 /** The accessors of morph targets: the only ones an exporter leaves without data, for a target that moves nothing. */
@@ -171,24 +181,27 @@ export function checkGltf(document: GltfObject, bin: Uint8Array | null): { sourc
   const source = gltfSource(document, bin);
   if (source.buffers.includes(null)) throw new ModelRefused('malformed');
   checkAccessors(source);
-  const { triangles, vertices, nodes: objects, skipped } = countGeometry(source, usedNodes(nodes, roots));
+  const { triangles, vertices, nodes: parts, skipped } = countGeometry(source, usedNodes(nodes, roots));
   withinModelLimit('triangles', triangles);
   withinModelLimit('vertices', vertices);
+  withinModelLimit('nodes', parts);
   if (triangles === 0) throw new ModelRefused('no-geometry');
   const warnings: ModelWarning[] = [
     ...(gltfList(document, 'animations').length ? ['animation-ignored' as const] : []),
     ...(names(document.extensionsUsed).includes('KHR_lights_punctual') ? ['lights-ignored' as const] : []),
     ...(skipped ? ['primitive-skipped' as const] : []),
   ];
-  return { source, roots, facts: { triangles, nodes: objects, textures: checkImages(source), warnings } };
+  return { source, roots, facts: { triangles, nodes: parts, textures: checkImages(source), warnings } };
 }
 
 /** Refuse an STL with too many facets before reading one. */
-export function checkStl(data: ArrayBuffer): void {
-  withinModelLimit('triangles', isBinaryStl(data) ? binaryStlCount(data) : countAsciiStl(new TextDecoder().decode(data)));
+export function* checkStl(data: ArrayBuffer): Steps<void> {
+  const facets = isBinaryStl(data) ? binaryStlCount(data) : yield* asciiStlCountSteps(new TextDecoder().decode(data));
+  withinModelLimit('triangles', facets);
 }
 
 /** Refuse an OBJ whose faces fan into too many triangles before reading one. */
-export function checkObj(data: ArrayBuffer): void {
-  withinModelLimit('triangles', countObj(new TextDecoder().decode(data)));
+export function* checkObj(data: ArrayBuffer): Steps<void> {
+  const triangles = yield* objCountSteps(new TextDecoder().decode(data));
+  withinModelLimit('triangles', triangles);
 }

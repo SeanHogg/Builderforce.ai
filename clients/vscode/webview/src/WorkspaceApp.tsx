@@ -146,6 +146,7 @@ function BoardWithChat({ init }: { init: InitData }) {
           persistence={session!.durable === false ? 'local' : 'server'}
           initialSurface={sanitizeCanvasSurface(init.surface)}
           initialFocusId={session!.focusId}
+          focusRequest={session!.focusRequest}
           // WRAPPED, because where the conversation sits is the canvas's
           // business and not the chat's: the same component also renders
           // standalone when no board could be drawn, and it must not carry a

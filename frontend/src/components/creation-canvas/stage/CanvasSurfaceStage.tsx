@@ -28,6 +28,7 @@ import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import { useCanvasChatComposer, useCanvasChatConversation, useCanvasChatPlacement } from '../canvasChatContext';
 import { useCanvasSessionFacts, useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
+import { useObjectChrome } from '../objectTools/useObjectChrome';
 import { useExitToBoard } from '../regions/useExitToBoard';
 import { lastUserSaid } from './worldPeople';
 import { useObjectRename } from './useObjectRename';
@@ -86,7 +87,11 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const appNodeId = sessionApp?.app?.nodeId;
   const renameApp = useMemo(() => renameFor(appNodeId), [renameFor, appNodeId]);
   const renameSurfaceObject = useMemo(() => renameFor(surfaceNode?.id), [renameFor, surfaceNode?.id]);
-  const objectView = useObjectView({ open: surface === 'app' && objectSlot !== undefined, title: sessionApp?.app?.title ?? title,
+  // The object that is open, with what a card would put around it. The app is kept running, so it is never swapped for its card.
+  const appOpen = surface === 'app';
+  const appNode = useMemo(() => (appOpen ? nodes.find(({ id }) => id === appNodeId) ?? null : null), [appNodeId, appOpen, nodes]);
+  const chrome = useObjectChrome(appOpen ? appNode : surfaceDef.scope === 'object' ? surfaceNode : null, { folds: !appOpen });
+  const objectView = useObjectView({ open: appOpen && objectSlot !== undefined, title: sessionApp?.app?.title ?? title, tools: chrome.tools,
     onRename: renameApp, onClose: exitToBoard, setSurface, bodySlot: objectSlot ?? NO_SLOT });
   /** THE ONE composer while it is docked into the Chat lens (Brain IS the surface); null otherwise, when it floats over the board or sits in the edge dock. */
   const chatComposer = surfaceDef.brainIsSurface && promptInBrainPanel ? composer : null;
@@ -218,8 +223,8 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   // In the World every other surface is an object too: the World's ONE object panel draws it over the still-visible world.
   // What it is drawn as is the registry's ONE answer (`canvasWorldOpening`): a World reading is the 3D World itself, no panel.
   const inPanel = worldReading !== null && canvasWorldOpening(surface) === 'panel';
-  const panelBody = inPanel ? surfaces[surface] ?? null : null;
-  const panelView = useSurfacePanelView({ surface, body: panelBody, object: surfaceNode?.data, onRename: renameSurfaceObject, onClose: exitToBoard });
+  const panelBody = inPanel ? chrome.face ?? surfaces[surface] ?? null : null;
+  const panelView = useSurfacePanelView({ surface, body: panelBody, object: surfaceNode?.data, tools: chrome.tools, onRename: renameSurfaceObject, onClose: exitToBoard });
   // `!worldReading` only narrows the `reading` prop: `worldOnStage` already implies a reading.
   if (!onScreen || !worldOnStage || !worldReading) return routed;
   // The provider is how a Brain card drawn in the World's panel knows whether the conversation is open.

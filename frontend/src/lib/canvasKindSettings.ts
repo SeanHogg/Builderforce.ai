@@ -33,6 +33,7 @@
 
 import type { CanvasObjectData as CreationNodeData } from '@/domains/canvas/domain/canvasObject';
 
+/** `chips` is a list of words or titled entries, edited by the one `ListFieldEditor`. */
 export type SettingsControl =
   | 'text' | 'textarea' | 'select' | 'number' | 'switch' | 'color' | 'file' | 'checkbox' | 'chips';
 
@@ -68,7 +69,12 @@ export interface SettingsField {
    * the handful of fields worth editing without leaving the board are `both`.
    */
   surface: 'compact' | 'full' | 'both';
+  /** Whether a PERSON may change it on this object as it stands; absent means always. Not checked on an agent's write, on purpose:
+   *  an agent writes the whole object (a pipeline's stages and its cards together), a person one field at a time. */
   editable?: (data: CreationNodeData) => boolean;
+  /** The value a person edits, when the object draws one it does not store (a pipeline without `stages` draws the default ones). The
+   *  control starts from it, so a first edit changes what is on screen and does not replace it. Read only in `SettingsFieldControl`. */
+  readValue?: (data: CreationNodeData) => unknown;
   visible?: (data: CreationNodeData) => boolean;
   /** i18n key (under `creationCanvas`) for the control's placeholder, when it has one. */
   placeholderKey?: string;
@@ -88,9 +94,10 @@ export interface SettingsField {
    * the handful of fields that mirror one authored value into a second field a reader
    * (Brain, an export) already expects — a document's `markdown` into `content` — so
    * that mirroring is declared once beside the field rather than reinvented at each call
-   * site the way `onWebsiteChange`/creative-brief writers each did.
+   * site the way `onWebsiteChange`/creative-brief writers each did. `data` is the object as it stands, for a mirror kept inside
+   * another value (a rubric's levels and its grid's header).
    */
-  toPatch?: (value: unknown) => Record<string, unknown>;
+  toPatch?: (value: unknown, data: CreationNodeData) => Record<string, unknown>;
 }
 
 /**

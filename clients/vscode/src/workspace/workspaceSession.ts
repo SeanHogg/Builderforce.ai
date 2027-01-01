@@ -42,6 +42,8 @@ export interface WorkspaceCanvasSession {
   durable: boolean;
   /** The object this opening selects. */
   focusId?: string;
+  /** Which opening asked for `focusId`: the same object opened again is selected again. */
+  focusRequest?: number;
 }
 
 /** Where the remembered board id lives. Workspace-scoped: two projects open in two

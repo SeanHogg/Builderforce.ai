@@ -260,6 +260,8 @@ export const DATA_SCIENCE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         ...specFlags('dataScience', 'labelSet', 'options'),
         render: 'chips',
         label: 'options',
+        // A label stores the answer's own words, so the set is closed once somebody has answered.
+        editable: (data) => readLabelRecords(data).length === 0,
         hint: 'The allowed answers. A closed set, so agreement is computable; free text belongs in a `note` on the sample, not in the label.',
       },
       {

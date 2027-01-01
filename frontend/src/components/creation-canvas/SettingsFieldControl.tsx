@@ -10,6 +10,7 @@
 
 import type { SettingsField } from '@/lib/canvasKindSettings';
 import type { CreationNodeData } from './types';
+import { ListFieldEditor } from './listField/ListFieldEditor';
 import { AUTHORED_COLOR_FALLBACK } from '@/domains/canvas/domain/authoredColors';
 import styles from './styles/inspector.module.css';
 
@@ -41,11 +42,14 @@ export function SettingsFieldControl({
   const disabled = !editable || (field.editable ? !field.editable(data) : false);
   const label = t(field.labelKey as 'name');
   const placeholder = field.placeholderKey ? t(field.placeholderKey as 'name') : undefined;
-  const rawValue = data[field.name];
+  const rawValue = field.readValue ? field.readValue(data) : data[field.name];
   const value = typeof rawValue === 'string' && rawValue
     ? rawValue
     : field.fallbackKey ? t(field.fallbackKey as 'name') : field.fallbackField ? data[field.fallbackField] : rawValue;
-  const write = (next: unknown) => onChange(field.toPatch ? field.toPatch(next) : { [field.name]: next });
+  const write = (next: unknown) => onChange(field.toPatch ? field.toPatch(next, data) : { [field.name]: next });
+
+  // A list is several controls, so it is a group of its own and not one label round one control.
+  if (field.control === 'chips') return <ListFieldEditor label={label} value={rawValue} disabled={disabled} onChange={write} />;
 
   const control = (() => {
     switch (field.control) {

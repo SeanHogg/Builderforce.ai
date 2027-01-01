@@ -103,6 +103,7 @@ export function CanvasStage() {
                 sessionId={board.sessionId}
                 persistence={board.persistence}
                 initialFocusId={board.focusId}
+                focusRequest={board.focusRequest}
                 initialShareOpen={board.shareOpen}
                 lens={board.lens}
                 initialSurface={board.surface ?? undefined}

@@ -90,6 +90,19 @@ function numberOrNull(value: unknown): number | null {
 }
 
 /**
+ * Whether a person may rewrite the stages here. Never on a board read from the CRM (`syncedAt`), whose stages are the tenant's own;
+ * and only before it holds a card, because a card names its stage by its exact words and would be drawn in no column.
+ */
+export function pipelineStagesEditable(data: { readonly [key: string]: unknown }): boolean {
+  return !data.syncedAt && !(Array.isArray(data.cards) && data.cards.length > 0);
+}
+
+/** The stages as stored, or the seven the board draws for a pipeline that names none. */
+export function pipelineStagesOf(data: { readonly [key: string]: unknown }): readonly unknown[] {
+  return Array.isArray(data.stages) && data.stages.length > 0 ? data.stages : DEFAULT_PIPELINE_STAGES;
+}
+
+/**
  * Read the model off an authored object.
  *
  * Every fallback is deliberate: a pipeline with no `stages` gets the seven the
@@ -98,8 +111,7 @@ function numberOrNull(value: unknown): number | null {
  * when what it actually is is a pipeline nobody has segmented yet.
  */
 export function readPipelineModel(data: Record<string, unknown>): PipelineModel {
-  const stages = (Array.isArray(data.stages) ? data.stages.map((stage) => text(stage, 32)).filter(Boolean) : [])
-    .slice(0, PIPELINE_MAX_STAGES);
+  const stages = pipelineStagesOf(data).map((stage) => text(stage, 32)).filter(Boolean).slice(0, PIPELINE_MAX_STAGES);
 
   const rawLanes = Array.isArray(data.swimlanes) ? data.swimlanes : Array.isArray(data.lanes) ? data.lanes : [];
   const lanes: PipelineLane[] = rawLanes.slice(0, PIPELINE_MAX_LANES).map((raw, index) => {

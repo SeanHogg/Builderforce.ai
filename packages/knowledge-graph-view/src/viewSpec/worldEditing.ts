@@ -25,7 +25,11 @@ export interface WorldObjectPlacement extends GroundRect {
     /** It can be selected, copied and unlocked, but not moved, resized or deleted. */
     locked?: boolean;
     /** It can be resized, down to this size. */
-    resizable?: { width: number; depth: number };
+    resizable?: { width: number; depth: number; /** From every edge and corner. Absent ⇒ from the near right corner only. */ allSides?: boolean };
+    /** It is put away as a chip: its resize grip first opens it (`WorldEditing.expand`), and then it can be resized. */
+    collapsed?: boolean;
+    /** What an open question about this object says, shown on it until it is answered. Opening the object shows the question. */
+    waiting?: string;
     /** The named ways out of a step that decides: one connect handle each. Absent ⇒ one unnamed handle. */
     outlets?: readonly { id: string; name: string }[];
     /** Landmark `ink`: its marks. */
@@ -125,7 +129,10 @@ export interface WorldEditing {
     move(moves: readonly { id: string; x: number; z: number }[]): void;
     /** What moves along with these objects (a frame's members, a card's annotations), for the drag's preview. */
     carried(ids: readonly string[]): readonly string[];
-    resize(id: string, size: { width: number; depth: number }): void;
+    /** `x` and `z` are the new centre, given when a far or left side moved; absent ⇒ the far left corner stays where it is. */
+    resize(id: string, size: { width: number; depth: number; x?: number; z?: number }): void;
+    /** Opens an object that is put away (`WorldObjectPlacement.collapsed`): what its resize grip does first. */
+    expand?(id: string): void;
     canConnect(from: string, to: string): boolean;
     connect(from: string, to: string, outlet?: string): void;
     /** What the object bar offers on this object; an absent action has no chip. */

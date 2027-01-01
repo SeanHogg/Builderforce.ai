@@ -65,3 +65,6 @@ export type CreationNodeProps = {
    */
   onOpenFrame?: (nodeId: string) => void;
 };
+
+/** What the board lets a person do on any object: the same callbacks for its card and for its tools in the World's panel. */
+export type CardHandlers = Omit<CreationNodeProps, 'id' | 'data' | 'selected'>;

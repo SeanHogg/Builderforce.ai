@@ -100,7 +100,8 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
     if (changes.length) change?.(changes);
   }, [change, latest, setSelectedId, setSelectedIds]);
 
-  const arrange = useMemo<Pick<WorldEditing, 'move' | 'resize' | 'carried'>>(() => {
+  const expandFrame = editing?.expandFrame;
+  const arrange = useMemo<Pick<WorldEditing, 'move' | 'resize' | 'carried' | 'expand'>>(() => {
     const nodeOf = (place: string) => latest.current.all.find((node) => objectPlaceId(node.id) === place);
     return {
       move: (moves) => {
@@ -114,11 +115,17 @@ export function useWorldEditing(nodes: readonly CreationFlowNode[], { people, si
       resize: (id, size) => {
         const node = nodeOf(id);
         const resized = node && canEdit && cardResizeChange(node, { width: groundToBoardLength(size.width), height: groundToBoardLength(size.depth) });
-        if (resized) change?.([resized]);
+        if (!node || !resized) return;
+        const { x, z } = size;
+        // A far or left side moved: the corner moves with the size, as one change, so one undo takes back both.
+        const corner = x !== undefined && z !== undefined && resized.type === 'dimensions' && resized.dimensions
+          ? groundCentreToBoard({ x, z }, resized.dimensions) : null;
+        change?.(corner ? [{ type: 'position', id: node.id, position: corner, dragging: false }, resized] : [resized]);
       },
+      ...(expandFrame && canEdit && { expand: (id: string) => { const node = nodeOf(id); if (node) expandFrame(node.id); } }),
       carried: (ids) => [...new Set(nodeIds(ids).flatMap(carriedNodesOf(latest.current.all, memberIdsOf)))].map(objectPlaceId),
     };
-  }, [canEdit, change, latest, memberIdsOf]);
+  }, [canEdit, change, expandFrame, latest, memberIdsOf]);
 
   const connections = useMemo<Pick<WorldEditing, 'canConnect' | 'connect'>>(() => {
     const between = (from: string, to: string, outlet?: string) => {

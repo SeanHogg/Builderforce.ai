@@ -167,7 +167,7 @@ export function CanvasNodePanel({
         {expanded ? children : <>
           {panel === 'messages' && <MessagesBody messages={messages} translate={(key) => tMsg(key as 'emptyShell')} />}
           {panel === 'schedule' && <TimingFields data={data} editable={editable} advancedOpen={advancedOpen} onChange={onChange} />}
-          {(panel === 'config' || panel === 'persona') && <KindSettingsFields data={data} editable={editable} advancedOpen={advancedOpen} onChange={onChange} onExpand={onToggleExpanded} />}
+          {(panel === 'config' || panel === 'persona') && <KindSettingsFields key={nodeId} data={data} editable={editable} advancedOpen={advancedOpen} onChange={onChange} onExpand={onToggleExpanded} />}
         </>}
       </div>
 

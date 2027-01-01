@@ -95,7 +95,10 @@ export function useCanvasInteraction() {
    * change itself, so one move takes the pair by exactly the same amount.
    */
   const onCanvasNodesChange = useCallback((changes: Parameters<typeof onNodesChange>[0]) => {
-    const moves = changes.flatMap((change) => change.type === 'position' && change.position ? [{ id: change.id, position: change.position }] : []);
+    // A frame made larger from its left side gets another corner and another size at once: what is in it stays where it is.
+    // Only a resize says `resizing` (`cardResizeChange`); a size that was merely measured does not, and the frame is then only moved.
+    const resized = new Set(changes.flatMap((change) => change.type === 'dimensions' && change.resizing !== undefined ? [change.id] : []));
+    const moves = changes.flatMap((change) => change.type === 'position' && change.position && !resized.has(change.id) ? [{ id: change.id, position: change.position }] : []);
     if (!moves.length) { onNodesChange(changes); return; }
     // What moves by itself is never carried as well: a selected card inside a selected frame would move twice as far.
     const alreadyMoving = new Set(moves.map((move) => move.id));

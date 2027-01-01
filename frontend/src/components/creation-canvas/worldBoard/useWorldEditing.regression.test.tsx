@@ -21,6 +21,7 @@ const setSelectedId = vi.fn();
 const onCanvasNodesChange = vi.fn();
 const onConnect = vi.fn();
 const deleteObjects = vi.fn();
+const expandFrame = vi.fn();
 afterEach(() => vi.clearAllMocks());
 
 function open({ canEdit = true, actions = true } = {}) {
@@ -30,7 +31,7 @@ function open({ canEdit = true, actions = true } = {}) {
     session={{ canEdit }}
     actions={(actions ? {
       interaction: { onCanvasNodesChange, onConnect }, intake: {},
-      editing: { copyObjects: vi.fn(), toggleObjectsLock: vi.fn(), toggleObjectsHidden: vi.fn(), duplicateObjects: vi.fn(), deleteObjects },
+      editing: { copyObjects: vi.fn(), toggleObjectsLock: vi.fn(), toggleObjectsHidden: vi.fn(), duplicateObjects: vi.fn(), deleteObjects, expandFrame },
       view: { framedBoard: { nodes: NODES, edges: [], memberIdsOf: () => [] } },
     } : {}) as never}
   >{children}</CanvasTestValues>;
@@ -68,6 +69,21 @@ it('regression: a drag and a resize are stored as the board stores them, and a l
   onCanvasNodesChange.mockClear();
   editing!.resize('object:locked', { width: 9, depth: 9 });
   expect(onCanvasNodesChange).not.toHaveBeenCalled();
+});
+
+it('regression: a size taken from the far left corner moves that corner in the same change, and a put-away frame is opened', () => {
+  const { editing } = open().current;
+  // 300 by 200 at (0, 0), made 400 by 260 with the near right corner still at (300, 200).
+  editing!.resize('object:b', { width: 400 * GROUND_PER_PX, depth: 260 * GROUND_PER_PX, ...boardToGround({ x: 100, y: 70 }) });
+  expect(onCanvasNodesChange).toHaveBeenCalledTimes(1);
+  const [position, size] = onCanvasNodesChange.mock.calls[0]![0];
+  expect(position).toMatchObject({ type: 'position', id: 'b' });
+  expect(position.position.x).toBeCloseTo(-100);
+  expect(position.position.y).toBeCloseTo(-60);
+  expect(size).toMatchObject({ type: 'dimensions', id: 'b', dimensions: { width: 400, height: 260 } });
+  editing!.expand!('object:b');
+  expect(expandFrame).toHaveBeenCalledWith('b');
+  expect(open({ canEdit: false }).current.editing!.expand).toBeUndefined();
 });
 
 it('regression: a connection keeps the way out it left by, and never joins an object to itself', () => {

@@ -582,6 +582,9 @@
    growing the card: a transcluded SOP is somebody else's length, and letting it
    set this card's height would let one reference push a board off the screen. */
 .transclusionBody { display:grid; gap:6px; max-height:260px; overflow:auto; }
+/* A live page of the app on a card: at its own height, because a graph or a board cut to a few lines shows nothing. The object
+   panel it is read in scrolls; the column never grows past the card. */
+.componentBody { display:grid; grid-template-columns:minmax(0, 1fr); gap:6px; }
 .transclusionBody > strong { color:var(--canvas-ink); font-size:12px; }
 .transclusionNotice { margin:0; color:var(--canvas-muted); font-size:11px; line-height:1.5; }
 .transclusionLink { color:var(--canvas-accent); font-size:11px; text-decoration:underline; }

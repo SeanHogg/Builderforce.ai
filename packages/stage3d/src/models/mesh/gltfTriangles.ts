@@ -1,5 +1,6 @@
 /** A glTF document as plain triangles, for a preview: every node's placement applied, no materials and no names. */
 
+import { MODEL_LIMITS } from '../modelLimits';
 import { readGlb } from './glbContainer';
 import { gltfEntry, gltfList, gltfSource, isObject, readFloats, readWholes, triangleCorners, type GltfObject } from './gltfDocument';
 import { IDENTITY, multiply, nodeMatrix, transformPoint, type Matrix } from './matrix';
@@ -18,15 +19,20 @@ export function sceneRoots(document: GltfObject): number[] {
 export const nodeChildren = (node: GltfObject): number[] =>
   Array.isArray(node.children) ? (node.children as unknown[]).filter((index): index is number => typeof index === 'number') : [];
 
-/** Read a parsed glTF document. A buffer that lives in another file is not fetched: that is the caller's decision, not this one's. */
+/**
+ * Read a parsed glTF document, as many triangles as a model may have. A buffer that lives in another file is not fetched: that is the
+ * caller's decision, not this one's.
+ */
 function documentTriangles(document: GltfObject, bin: Uint8Array | null): GeometryTriangle[] {
   const source = gltfSource(document, bin);
   const meshes = gltfList(document, 'meshes');
   const nodes = gltfList(document, 'nodes');
   const triangles: GeometryTriangle[] = [];
+  const full = (): boolean => triangles.length >= MODEL_LIMITS.triangles;
 
   const emit = (mesh: GltfObject | undefined, matrix: Matrix): void => {
     for (const primitive of Array.isArray(mesh?.primitives) ? mesh.primitives as unknown[] : []) {
+      if (full()) return;
       if (!isObject(primitive)) continue;
       const positions = readFloats(source, isObject(primitive.attributes) ? primitive.attributes.POSITION : undefined);
       const indices = primitive.indices === undefined ? null : readWholes(source, primitive.indices);
@@ -34,7 +40,7 @@ function documentTriangles(document: GltfObject, bin: Uint8Array | null): Geomet
       const { values, count } = positions;
       const corners = triangleCorners(primitive.mode, indices?.count ?? count, (at) => indices?.values[at] ?? at);
       const corner = (index: number): [number, number, number] => transformPoint(matrix, [values[index * 3]!, values[index * 3 + 1]!, values[index * 3 + 2]!]);
-      for (let at = 0; at < corners.length; at += 3) {
+      for (let at = 0; at < corners.length && !full(); at += 3) {
         const [a, b, c] = [corners[at]!, corners[at + 1]!, corners[at + 2]!];
         if (Math.max(a, b, c) < count) triangles.push({ vertices: [corner(a), corner(b), corner(c)] });
       }
@@ -44,7 +50,7 @@ function documentTriangles(document: GltfObject, bin: Uint8Array | null): Geomet
   // A model is routinely a tree of parts positioned by their nodes; reading the primitives alone piles every part at the origin.
   const visited = new Set<number>();
   const pending = sceneRoots(document).reverse().map((index) => ({ index, parent: IDENTITY }));
-  for (let next = pending.pop(); next; next = pending.pop()) {
+  for (let next = pending.pop(); next && !full(); next = pending.pop()) {
     const node = nodes[next.index];
     if (!node || visited.has(next.index)) continue;
     visited.add(next.index);

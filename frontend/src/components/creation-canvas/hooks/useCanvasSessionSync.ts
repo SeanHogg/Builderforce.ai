@@ -35,10 +35,10 @@ type PresenceMember = Awaited<ReturnType<typeof creationSessionsApi.presence>>['
  */
 export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, serverReady, openApp }: Pick<ReturnType<typeof useBoardOpen>, 'ensureBoardSession' | 'refreshFromServer' | 'serverReady'> & { openApp: ReturnType<typeof useOpenCanvasApp> }) {
   const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
-  const { initialSurface, initialFocusId, initialReading } = useCanvasHost();
+  const { initialSurface, initialFocusId, initialReading, focusRequest } = useCanvasHost();
   const { request: requestReading } = useReadingRequest();
   const { nodes, edges } = useCanvasGraph();
-  const { selectedIds, setSelectedId } = useCanvasSelection();
+  const { selectedIds, setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice, noteSaveState } = useCanvasNoticeWriters();
   const camera = useBoardCamera();
   const { activeMemberIdsRef, activePresenceInitializedRef, currentGraphRef, cursorRef, hydratedRef, lastSavedGraphRef, liveSocketRef, pendingFocusRef, revisionRef, viewportRef } = useCanvasRefsSlice();
@@ -53,14 +53,16 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
 
   const appliedEntry = useRef<string | null>(null);
   useEffect(() => {
-    const entry = JSON.stringify([initialSurface, initialFocusId, initialReading]);
+    const entry = JSON.stringify([initialSurface, initialFocusId, initialReading, focusRequest]);
     if (appliedEntry.current === entry) return;
     const target = initialFocusId ? nodes.find((node) => node.id === initialFocusId) : undefined;
     if (loadingSession && initialFocusId && !target) return;
     if (initialSurface === 'timeline' && target?.data.kind !== 'video') return;
     appliedEntry.current = entry;
     if (target) {
+      // Both, or objects chosen before would stay chosen instead of this one.
       setSelectedId(target.id);
+      setSelectedIds([target.id]);
       // A link is followed before the World's ground is there: the World then opens at the object.
       if (camera()) frameCanvasCards(camera, [target.id]);
       else pendingFocusRef.current = target.id;
@@ -68,7 +70,7 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
     if (initialSurface === 'app') requestReading(initialReading ?? 'preview');
     if (initialSurface === 'app' && target?.data.kind === 'build') openApp(target.id);
     else if (initialSurface) setSurface(initialSurface, target?.id ?? null);
-  }, [camera, initialFocusId, initialReading, initialSurface, loadingSession, nodes, openApp, pendingFocusRef, requestReading, setSelectedId, setSurface]);
+  }, [camera, focusRequest, initialFocusId, initialReading, initialSurface, loadingSession, nodes, openApp, pendingFocusRef, requestReading, setSelectedId, setSelectedIds, setSurface]);
 
   /**
    * AUTOSAVE. Debounced 300ms behind the edit that triggered it; a dropped file's card, and then its content, is saved at once

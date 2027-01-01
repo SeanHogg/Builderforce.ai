@@ -31,8 +31,11 @@ const boardState = { ...refs, setSurface: inert, followingUserId: null, t: (key:
 const sessionState = { timeline: [], setTimelineOnScreen: inert, isComposingPrompt: false } as never;
 
 let nodes: CanvasObject[] = [];
+let host: { initialFocusId?: string; focusRequest?: number } = {};
+const setSelectedId = vi.fn();
+const setSelectedIds = vi.fn();
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <CanvasTestValues board={{ nodes } as never} boardState={boardState} sessionState={sessionState} host={{}}>{children}</CanvasTestValues>
+  <CanvasTestValues board={{ nodes, setSelectedId, setSelectedIds } as never} boardState={boardState} sessionState={sessionState} host={host}>{children}</CanvasTestValues>
 );
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -41,6 +44,24 @@ afterEach(() => {
   setImportPhase('dropped', undefined);
   vi.useRealTimers();
   vi.clearAllMocks();
+});
+
+describe('the object a canvas is opened at', () => {
+  it('regression: opening the same object again selects it again, and a mere re-render does not', () => {
+    nodes = [card(false)];
+    host = { initialFocusId: 'dropped', focusRequest: 1 };
+    const page = renderHook(() => useCanvasSessionSync(props), { wrapper });
+    expect(setSelectedId).toHaveBeenCalledTimes(1);
+    host = { ...host };
+    page.rerender();
+    expect(setSelectedId).toHaveBeenCalledTimes(1);
+    host = { initialFocusId: 'dropped', focusRequest: 2 };
+    page.rerender();
+    expect(setSelectedId).toHaveBeenCalledTimes(2);
+    // Objects chosen in between are let go: the World shows the several before the one.
+    expect(setSelectedIds).toHaveBeenLastCalledWith(['dropped']);
+    host = {};
+  });
 });
 
 describe('the autosave of a dropped file', () => {

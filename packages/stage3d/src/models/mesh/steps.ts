@@ -10,7 +10,7 @@ export type Steps<T> = Generator<void, T, void>;
 /** Items (vertices, triangles, words) read between two stops. */
 export const STEP_ITEMS = 4_096;
 /** Characters of text read between two stops. */
-const STEP_CHARACTERS = 65_536;
+export const STEP_CHARACTERS = 65_536;
 /** How long the page may be held at a time: less than a frame. */
 const SLICE_MS = 10;
 

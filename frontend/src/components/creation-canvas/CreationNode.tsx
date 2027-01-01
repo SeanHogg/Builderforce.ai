@@ -7,23 +7,21 @@ import { FlowStepOutletRail } from './FlowStepBody';
 import styles from './styles/node.module.css';
 import bodiesStyles from './styles/bodies.module.css';
 import { creationObjectDefinition } from './creationObjectRegistry';
-import { emptyShellProblem } from './creationObjectAuthorship';
+import { canvasObjectMessages, DENSITY_ICON } from './objectTools/objectAffordances';
 import {
-  canvasNodeMessages,
   canvasNodeSchedule,
   canvasNodeSettingsPanel,
   canvasNodeWorstSeverity,
   type CanvasNodePanelId,
 } from '@/lib/canvasNodeAffordances';
-import { canvasNodeDensity, canvasNodeDensityActionKey, nextCanvasNodeDensity, type CanvasNodeDensity } from '@/lib/canvasNodeDensity';
-import { Icon, type IconName } from '@/components/ui/Icon';
+import { canvasNodeDensity, canvasNodeDensityActionKey, nextCanvasNodeDensity } from '@/lib/canvasNodeDensity';
+import { Icon } from '@/components/ui/Icon';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { CanvasObjectSurfaceButton } from './CanvasObjectSurfaceButton';
 import { CanvasNodeDeleteButton } from './CanvasNodeDeleteButton';
 import { KEEP_PENDING_REMOVAL_PATCH, PendingRemovalNotice } from './PendingRemovalNotice';
 import { WEB_PAGE_KINDS } from '@/lib/canvasWebPage';
 import { CanvasWidgetNodeBody } from '@/components/canvas-widgets/CanvasWidgetHost';
-import type { CanvasExportAction } from '@/lib/canvasExports';
 import { CanvasExportActions } from './CanvasExportActions';
 import { ReadAloud } from '@/components/ReadAloud';
 import { canvasProseText } from '@/lib/canvasProse';
@@ -83,19 +81,6 @@ const WIDE_KINDS: ReadonlySet<string> = new Set(['workflow', 'website', 'prototy
   'game', 'resume',
   // Seven columns of day cells. A month at 240px is a grid of ellipses.
   'calendar']);
-
-/**
- * The density toggle's glyph, which reports the CURRENT reading rather than the next one.
- *
- * A single chevron would have been cheaper and wrong: this is a three-position control, so
- * the mark has to say which of the three you are in — full rows, one row plus a rule, or a
- * dot — or the only way to know is to press it and watch.
- */
-const DENSITY_ICON: Record<CanvasNodeDensity, IconName> = {
-  minimized: 'density-minimized',
-  preview: 'density-preview',
-  expanded: 'density-expanded',
-};
 
 /** The schedule badge's clock sits INSIDE a 26px circle that already carries a fill, so
  *  it takes a heavier stroke than the set's general-purpose 1.8 to survive at that size on
@@ -162,7 +147,7 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
    * says where the problem is. Everything about which badges exist and when is decided in
    * `lib/canvasNodeAffordances.ts`; this only draws them.
    */
-  const messages = canvasNodeMessages(data, { emptyShell: emptyShellProblem(data.kind, data as Record<string, unknown>) !== null });
+  const messages = canvasObjectMessages(data);
   const worstSeverity = canvasNodeWorstSeverity(messages);
   const schedule = canvasNodeSchedule(data);
   const openPanel = (panel: CanvasNodePanelId) => (event: MouseEvent<HTMLButtonElement>) => {
@@ -299,7 +284,7 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
         >•••</button>}
       </header>
       {insertButton}
-      {onDeleteNode && onEditData && <PendingRemovalNotice id={id} data={data} onAccept={onDeleteNode} onKeep={(nodeId) => onEditData(nodeId, KEEP_PENDING_REMOVAL_PATCH)} />}
+      <PendingRemovalNotice id={id} data={data} {...(onDeleteNode && onEditData ? { onAccept: onDeleteNode, onKeep: (nodeId: string) => onEditData(nodeId, KEEP_PENDING_REMOVAL_PATCH) } : {})} />
       <div className={styles.nodeBody}>
         {typeof data.pipelineStep === 'number' && <div className={styles.pipelineNodeGuide} data-start={data.pipelineStart === true ? 'true' : 'false'}><b>{data.pipelineStart === true ? t('startHere') : t('stepOfFive', { step: data.pipelineStep })}</b><span>{String(data.pipelineInstruction || t('pipelineFallback'))}</span></div>}
         {/* The kind's own body, from the registry. The actions are provided once, here,

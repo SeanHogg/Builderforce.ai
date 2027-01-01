@@ -5,9 +5,13 @@
 
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { imageHeader } from '../imageSize';
-import { accessorNumbers, gltfEntry, gltfList, isObject, numbers, readFloats, readWholes, triangleCorners, triangleCountOf, TRIANGLES, type GltfObject, type GltfSource } from '../mesh/gltfDocument';
+import {
+  accessorNumbers, cornersSteps, floatsSteps, gltfEntry, gltfList, isObject, numbers, readFloats, triangleCountOf, TRIANGLES, wholesSteps,
+  type GltfNumbers, type GltfObject, type GltfSource,
+} from '../mesh/gltfDocument';
 import { nodeChildren } from '../mesh/gltfTriangles';
-import { cornersOf, embeddedImage, instancingOf } from '../modelPreflight';
+import { STEP_ITEMS, type Steps } from '../mesh/steps';
+import { copiesOf, cornersOf, embeddedImage, instancingOf, partsBeside } from '../modelPreflight';
 import { ModelRefused, withinModelLimit, type ModelWarning } from '../modelLimits';
 import { defaultTwinMaterial, type TwinMaterial, type TwinMesh, type TwinModelParts, type TwinNode, type TwinTexture, type TwinTextureSlot } from './twinModel';
 
@@ -51,8 +55,9 @@ export function nodePlace(node: GltfObject): Pick<TwinNode, 'position' | 'rotati
 }
 
 /** Normals at unit length, as glTF asks. One without a direction gets one rather than none. */
-function unitNormals(values: Float32Array): Float32Array {
+function* unitNormals(values: Float32Array): Steps<Float32Array> {
   for (let at = 0; at < values.length; at += 3) {
+    if (at % (STEP_ITEMS * 3) === 0) yield;
     const length = Math.hypot(values[at]!, values[at + 1]!, values[at + 2]!);
     if (Math.abs(length - 1) <= UNIT_TOLERANCE) continue;
     if (length > 0) for (let part = 0; part < 3; part += 1) values[at + part]! /= length;
@@ -77,9 +82,9 @@ export interface ReadModelOptions {
 }
 
 /** Reads the parts of a document under the given nodes. `warn` is told of everything a plain model cannot keep. */
-export function readModelParts(
+export function* readModelParts(
   source: GltfSource, roots: readonly number[], warn: (warning: ModelWarning) => void, { spend = readingBudget(), skip = () => false }: ReadModelOptions = {},
-): TwinModelParts {
+): Steps<TwinModelParts> {
   const { document } = source;
   const documentNodes = gltfList(document, 'nodes');
   const documentMeshes = gltfList(document, 'meshes');
@@ -139,10 +144,10 @@ export function readModelParts(
     };
   });
 
-  const meshes = numbering((primitive: GltfObject) => readMesh(source, primitive, materials.of, spend));
+  // The nodes only number the shapes they use; each is read once, after them.
+  const shapes = numbering((primitive: GltfObject) => primitive);
 
   const nodes: TwinNode[] = [];
-  let copied = 0;
   const pending = [...roots].reverse().map((index) => ({ index, parent: null as number | null }));
   for (let next = pending.pop(); next; next = pending.pop()) {
     const node = documentNodes[next.index] ?? {};
@@ -154,26 +159,29 @@ export function readModelParts(
     const mesh = gltfEntry(documentMeshes, node.mesh);
     const drawn = (Array.isArray(mesh?.primitives) ? mesh.primitives as unknown[] : []).filter(isObject)
       .filter((primitive) => triangleCountOf(primitive.mode, cornersOf(source, primitive)) > 0);
+    withinModelLimit('nodes', nodes.length + partsBeside(drawn.length, copiesOf(source, node)));
     const copies = drawn.length ? instancePlaces(source, node, spend) : null;
-    if (copies) {
-      // Every copy is a part of its own here, so there may be as many as parts; its vertices were counted with the document.
-      copied += copies.length * drawn.length;
-      withinModelLimit('nodes', copied);
-      for (const place of copies) for (const primitive of drawn) nodes.push({ name: '', parent: at, ...place, mesh: meshes.of(primitive) });
-    } else if (drawn.length === 1) made.mesh = meshes.of(drawn[0]!);
-    // One part per material: each further primitive is a part of its own inside this one.
-    else for (const primitive of drawn) nodes.push({ name: '', parent: at, position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], mesh: meshes.of(primitive) });
+    // Every copy is a part of its own here; its vertices were counted with the document.
+    if (copies) for (const place of copies) for (const primitive of drawn) nodes.push({ name: '', parent: at, ...place, mesh: shapes.of(primitive) });
+    else {
+      // One part per material: each further primitive is a part of its own inside this one.
+      const [own, ...further] = drawn;
+      if (own) made.mesh = shapes.of(own);
+      for (const primitive of further) nodes.push({ name: '', parent: at, position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], mesh: shapes.of(primitive) });
+    }
     for (const child of nodeChildren(node).reverse()) pending.push({ index: child, parent: at });
+    yield;
   }
-  return { nodes, meshes: meshes.list, materials: materials.list, images: images.list };
+  const meshes: TwinMesh[] = [];
+  for (const primitive of shapes.list) meshes.push(yield* readMesh(source, primitive, materials.of, spend));
+  return { nodes, meshes, materials: materials.list, images: images.list };
 }
 
 /** Where each GPU instance of a node's mesh stands inside the node, or null when the node draws its mesh once. */
 function instancePlaces(source: GltfSource, node: GltfObject, spend: (numbers: number) => void): Pick<TwinNode, 'position' | 'rotation' | 'scale'>[] | null {
   const attributes = instancingOf(node);
-  const count = attributes && gltfEntry(source.accessors, Object.values(attributes)[0])?.count;
-  if (!attributes || typeof count !== 'number') return null;
-  withinModelLimit('nodes', count);
+  const count = copiesOf(source, node);
+  if (!attributes || count === null) return null;
   const part = <T extends number[]>(name: string, otherwise: T): ((copy: number) => T) => {
     if (attributes[name] === undefined) return () => [...otherwise] as T;
     spend(accessorNumbers(gltfEntry(source.accessors, attributes[name])) ?? 0);
@@ -187,31 +195,32 @@ function instancePlaces(source: GltfSource, node: GltfObject, spend: (numbers: n
   return Array.from({ length: count }, (_, copy) => ({ position: position(copy), rotation: rotation(copy), scale: scale(copy) }));
 }
 
-function readMesh(source: GltfSource, primitive: GltfObject, materialOf: (index: number) => number, spend: (numbers: number) => void): TwinMesh {
+function* readMesh(source: GltfSource, primitive: GltfObject, materialOf: (index: number) => number, spend: (numbers: number) => void): Steps<TwinMesh> {
   const attributes = isObject(primitive.attributes) ? primitive.attributes : {};
   for (const index of [attributes.POSITION, attributes.NORMAL, attributes.TEXCOORD_0, attributes.COLOR_0, primitive.indices]) {
     spend(accessorNumbers(gltfEntry(source.accessors, index)) ?? 0);
   }
-  const positions = readFloats(source, attributes.POSITION);
+  const positions = yield* floatsSteps(source, attributes.POSITION);
   if (!positions || positions.width !== 3) throw new ModelRefused('malformed');
   const count = positions.count;
-  const indices = primitive.indices === undefined ? null : readWholes(source, primitive.indices);
+  const indices = primitive.indices === undefined ? null : yield* wholesSteps(source, primitive.indices);
   if (primitive.indices !== undefined && !indices) throw new ModelRefused('malformed');
   const plain = primitive.mode === undefined || primitive.mode === TRIANGLES;
-  const corners = plain ? indices?.values : triangleCorners(primitive.mode, indices?.count ?? count, (at) => indices?.values[at] ?? at);
+  const corners = plain ? indices?.values : yield* cornersSteps(primitive.mode, indices?.count ?? count, (at) => indices?.values[at] ?? at);
   if (corners?.some((corner) => corner >= count)) throw new ModelRefused('malformed');
 
   /** An attribute that has one entry per position, in one of the allowed widths. */
-  const attribute = (name: string, widths: readonly number[]) => {
-    const read = attributes[name] === undefined ? null : readFloats(source, attributes[name]);
+  function* attribute(name: string, widths: readonly number[]): Steps<GltfNumbers<Float32Array> | null> {
+    const read = attributes[name] === undefined ? null : yield* floatsSteps(source, attributes[name]);
     return read && read.count === count && widths.includes(read.width) ? read : null;
-  };
-  const normals = attribute('NORMAL', [3]);
-  const uvs = attribute('TEXCOORD_0', [2]);
-  const colors = attribute('COLOR_0', [3, 4]);
+  }
+  const normals = yield* attribute('NORMAL', [3]);
+  const uvs = yield* attribute('TEXCOORD_0', [2]);
+  const colors = yield* attribute('COLOR_0', [3, 4]);
+  const directions = normals && (yield* unitNormals(normals.values));
   return {
     positions: positions.values,
-    ...(normals ? { normals: unitNormals(normals.values) } : {}),
+    ...(directions ? { normals: directions } : {}),
     ...(uvs ? { uvs: uvs.values } : {}),
     ...(colors ? { colors: { values: colors.values, width: colors.width as 3 | 4 } } : {}),
     ...(corners ? { indices: corners } : {}),

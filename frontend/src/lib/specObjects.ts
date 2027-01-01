@@ -236,6 +236,20 @@ export interface SpecField {
    */
   bodyOwned?: boolean;
   /**
+   * Whether a PERSON may change it on this object as it stands; absent means always. The same rule, under the same name, as
+   * `SettingsField.editable`, and read in the same one place (`SettingsFieldControl`). For a field whose entries other data points
+   * at by their words or their position, and for one a mechanism has taken over.
+   *
+   * It is a rule for PEOPLE editing one field. An agent's write is not checked against it, on purpose: an agent writes the whole
+   * object (a pipeline's stages and its cards together), so what points at an entry changes with it. What an agent may never
+   * write is `derived`.
+   */
+  editable?: (data: Record<string, unknown>) => boolean;
+  /** What a person edits when it is not simply the stored value: same name, meaning and one reader as `SettingsField.readValue`. */
+  readValue?: (data: Record<string, unknown>) => unknown;
+  /** What a person's edit writes when it is more than this field: same name, meaning and one reader as `SettingsField.toPatch`. */
+  toPatch?: (value: unknown, data: Record<string, unknown>) => Record<string, unknown>;
+  /**
    * Written by a mechanism, never by an LLM patch — a learner's marks, an attempt
    * record, an integrity ledger. Excluded from the mutable fields the registry
    * advertises, so the model can READ it and can never assert it.

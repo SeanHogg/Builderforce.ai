@@ -8,7 +8,7 @@ import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 import { useTheme } from '@/lib/useTheme';
 import type { CanvasActions } from '../canvasActionsContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
-import { useCanvasGraph } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasI18nSlice } from '../canvasBoardSlices';
 import type { CreationFlowNode } from '../CreationNode';
 import { groundObjectOf, type GroundObject } from './worldObjects';
 
@@ -24,18 +24,20 @@ export function useWorldGround() {
   const drawn = view?.framedBoard?.nodes;
   const { theme } = useTheme();
   const nodes = useMemo(() => (drawn ? drawn.filter((node) => node.hidden !== true) : stored.filter((node) => node.hidden !== true && node.data.placementHidden !== true)), [drawn, stored]);
-  // A node is replaced when it changes, so an untouched one keeps its placement; ink colours are read again in the other theme.
-  const placed = useMemo(() => ({ theme, cache: new WeakMap<CreationFlowNode, GroundObject | null>() }).cache, [theme]);
+  const { t } = useCanvasI18nSlice();
+  // A node is replaced when it changes, so an untouched one keeps its placement; ink colours are read again in the other theme, and
+  // the words in the other language.
+  const placed = useMemo(() => ({ theme, t, cache: new WeakMap<CreationFlowNode, GroundObject | null>() }).cache, [t, theme]);
   const standOnGround = useCallback(<P extends Place>(places: readonly P[]): (P & { object?: WorldObjectPlacement })[] => {
     const shown = new Map(nodes.map((node) => [objectPlaceId(node.id), node]));
     const away = new Set(stored.map((node) => objectPlaceId(node.id)).filter((id) => !shown.has(id)));
     return places.flatMap((place) => {
       const node = shown.get(place.id);
       if (!node) return away.has(place.id) ? [] : [place];
-      if (!placed.has(node)) placed.set(node, groundObjectOf(node, resolveExportColor));
+      if (!placed.has(node)) placed.set(node, groundObjectOf(node, resolveExportColor, (name) => t('node.pendingRemoval', { name })));
       const ground = placed.get(node);
       return ground ? [{ ...place, ...ground }] : [place];
     });
-  }, [nodes, placed, stored]);
+  }, [nodes, placed, stored, t]);
   return { nodes, standOnGround };
 }

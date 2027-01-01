@@ -15,6 +15,7 @@ import { FieldFrame, FieldInk, FieldSheet, fieldSheet } from './FieldAreas';
 import { FieldEditing } from './FieldEditing';
 import { FieldEdges, FieldOutlines } from './FieldLines';
 import { PeopleSelections } from './FieldPeople';
+import { FieldWaiting } from './FieldWaiting';
 import { fieldObjects } from './fieldObjects';
 import { fieldPreviewOf } from './fieldPreview';
 import { boundsOf } from './placedSlots';
@@ -26,8 +27,9 @@ export function ObjectField(props: WorldLayerProps) {
 }
 
 function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; site: WorkspaceSiteValue }) {
-    const { places, editing } = site;
+    const { places, editing, openPlace } = site;
     const objects = useMemo(() => fieldObjects(places), [places]);
+    const waiting = useMemo(() => [...objects.values()].filter(({ at }) => at.waiting), [objects]);
     const bounds = useMemo(() => boundsOf([...objects.values()].map(({ at }) => at)), [objects]);
     const sheet = useMemo(() => fieldSheet(bounds), [bounds]);
     // A large board reaches past the World's own places: the view can be carried to all of it.
@@ -48,6 +50,7 @@ function Field({ bus, site, colors, world }: WorldLayerProps & { bus: StageBus; 
             {editing?.people && <PeopleSelections people={editing.people} objects={objects} preview={preview} />}
             {editing && <FieldOutlines editing={editing} objects={objects} preview={preview} focus={world?.worldFocus ?? colors.worldAccent} blocked={colors.errorText} />}
         </group>
+        {waiting.length > 0 && <FieldWaiting bus={bus} waiting={waiting} preview={preview} open={openPlace} />}
         {editing && <FieldEditing bus={bus} editing={editing} objects={objects} preview={preview} />}
     </>;
 }

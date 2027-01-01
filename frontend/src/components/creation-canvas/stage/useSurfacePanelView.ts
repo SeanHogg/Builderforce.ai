@@ -1,7 +1,7 @@
 /*
  * No `'use client'`: a hook, imported only from inside the `CreationCanvas` client boundary.
  */
-import { createElement, useCallback, useMemo, type ReactNode } from 'react';
+import { createElement, Fragment, useCallback, useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ObjectViewModel } from '@builderforce/knowledge-graph-view';
 import { canvasSurfaceDefinition, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
@@ -17,10 +17,18 @@ export interface SurfacePanelViewInput {
   onClose: () => void;
   /** The surface's contributed controls (`useCanvasSurfaceActions`), e.g. Insights' days window or Ideas' Prove it. */
   controls?: ReactNode;
+  /** The open object's own tools (`useObjectChrome`), beside the surface's controls. */
+  tools?: ReactNode;
   /** The surface's contributed status. */
   status?: ReactNode;
   /** Renames the object the panel shows; absent where it cannot be renamed (the title is then plain). */
   onRename?: ((title: string) => void) | undefined;
+}
+
+/** A row of the panel with the open object's tools after what is already in it. */
+export function withTools(row: ReactNode, tools: ReactNode): ReactNode {
+  if (tools == null) return row;
+  return row == null ? tools : createElement(Fragment, null, row, tools);
 }
 
 /**
@@ -29,10 +37,11 @@ export interface SurfacePanelViewInput {
  * surface's contributed controls and status ride the panel's slim bar (`toolbar`, `status`).
  * Pure, so the mapping is pinned without a canvas.
  */
-export function surfacePanelView({ title, body, onClose, controls, status, onRename }: SurfacePanelViewInput): ObjectViewModel {
+export function surfacePanelView({ title, body, onClose, controls, tools, status, onRename }: SurfacePanelViewInput): ObjectViewModel {
+  const toolbar = withTools(controls, tools);
   return {
     title, body, onClose, running: false, runnable: false, chromeless: true,
-    ...(controls != null && { toolbar: controls }),
+    ...(toolbar != null && { toolbar }),
     ...(status != null && { status }),
     ...(onRename && { onRename }),
   };
@@ -42,10 +51,11 @@ export function surfacePanelView({ title, body, onClose, controls, status, onRen
  * The open surface's panel model while the World draws it (`body` is the surface, null while none is open), else undefined. An
  * object-scoped surface is titled by its object; a board surface by its own name (`creationCanvas.surface.<id>.label`).
  */
-export function useSurfacePanelView({ surface, body, object, onClose, onRename }: {
+export function useSurfacePanelView({ surface, body, object, tools, onClose, onRename }: {
   surface: CanvasSurfaceId;
   body: ReactNode;
   object: Pick<CreationNodeData, 'kind' | 'title'> | null | undefined;
+  tools?: ReactNode;
   onClose: () => void;
   /** Renames the open object; only an object-scoped surface forwards it (a board surface's name is a fixed label). */
   onRename?: ((title: string) => void) | undefined;
@@ -62,7 +72,7 @@ export function useSurfacePanelView({ surface, body, object, onClose, onRename }
     : t(`surface.${surface}.label` as 'surface.chat.label');
   // The surface sits in the panel-body wrapper, which drops its stage-sized offsets so it fills the panel (`worldPanel.module.css`).
   return useMemo(() => (body == null ? undefined : surfacePanelView({
-    title, onClose: close, controls, status, onRename: rename,
+    title, onClose: close, controls, tools, status, onRename: rename,
     body: createElement('div', { className: panelStyles.panelBody, 'data-testid': 'world-panel-body' }, body),
-  })), [body, title, close, controls, status, rename]);
+  })), [body, title, close, controls, tools, status, rename]);
 }

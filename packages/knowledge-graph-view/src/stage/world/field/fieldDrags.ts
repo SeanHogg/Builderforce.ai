@@ -6,7 +6,7 @@
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { movedPastSlop, pressOf } from '@builderforce/stage3d/kit';
 import type { Object3D } from 'three';
-import type { WorldEditing } from '../../../viewSpec/worldEditing';
+import type { GroundRect, WorldEditing } from '../../../viewSpec/worldEditing';
 import type { StageBus } from '../../anchor/stageBus';
 import { dragPointer } from '../../interaction/pointerDrag';
 import { stagePickOf } from '../../interaction/stagePick';
@@ -14,6 +14,7 @@ import type { FieldGripPorts } from './FieldGrips';
 import type { FieldObjects } from './fieldObjects';
 import type { FieldPreview } from './fieldPreview';
 import { liftObjects } from './liftObjects';
+import { resizedFrom, resizeWrite } from './resizeSides';
 import type { GroundPoint } from './ribbons';
 import { worldCameraOf } from './worldCamera';
 
@@ -56,19 +57,19 @@ export function fieldDrags(bus: StageBus, scene: Object3D, preview: FieldPreview
                 cancel: done,
             });
         },
-        onResize(e, { row: { id }, at }) {
+        onResize(e, { row: { id }, at }, side) {
             const from = started(e), ground = groundAt(e.clientX, e.clientY);
             if (!ground) return;
             const least = smallest(id);
-            let size = { width: at.width, depth: at.depth };
+            let rect: GroundRect = at;
             dragPointer(e.currentTarget, e.pointerId, {
                 move: (m) => {
                     const to = groundAt(m.clientX, m.clientY);
                     if (!to) return;
-                    size = { width: Math.max(least.width, at.width + to.x - ground.x), depth: Math.max(least.depth, at.depth + to.z - ground.z) };
-                    preview.set({ size: { id, ...size } });
+                    rect = resizedFrom(at, side, to.x - ground.x, to.z - ground.z, least);
+                    preview.set({ size: { id, ...rect } });
                 },
-                up: (u) => { preview.clear(); if (movedPastSlop(from, u)) input().editing.resize(id, size); },
+                up: (u) => { preview.clear(); if (movedPastSlop(from, u)) input().editing.resize(id, resizeWrite(side, rect)); },
                 cancel: () => preview.clear(),
             });
         },
@@ -92,10 +93,11 @@ export function fieldDrags(bus: StageBus, scene: Object3D, preview: FieldPreview
             });
         },
         onNudge: (id, dx, dz) => { const ids = moving(id); if (ids.length) put(ids, dx, dz); },
-        onGrow: ({ row: { id }, at }, dWidth, dDepth) => {
-            const least = smallest(id);
-            input().editing.resize(id, { width: Math.max(least.width, at.width + dWidth), depth: Math.max(least.depth, at.depth + dDepth) });
+        onGrow: ({ row: { id }, at }, side, dx, dz) => {
+            // An arrow along an edge moves nothing.
+            if (side.sx * dx || side.sz * dz) input().editing.resize(id, resizeWrite(side, resizedFrom(at, side, dx, dz, smallest(id))));
         },
+        onExpand: (id) => input().editing.expand?.(id),
         onArm: arm,
     };
 }

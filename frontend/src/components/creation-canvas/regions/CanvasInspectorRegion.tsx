@@ -1,10 +1,10 @@
-import { canvasNodeMessages, canvasNodeSettingsPanel } from '@/lib/canvasNodeAffordances';
+import { canvasNodeSettingsPanel } from '@/lib/canvasNodeAffordances';
 import { useCanvasGraph, useCanvasLiveSlice, useCanvasPanelsSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { CanvasNodePanel } from '../CanvasNodePanel';
-import { emptyShellProblem } from '../creationObjectAuthorship';
 import { Inspector } from '../inspector/CanvasInspector';
+import { canvasObjectMessages } from '../objectTools/objectAffordances';
 
 /**
  * The anchored panel's two widths. They live here because the ANCHOR has to be clamped against whichever one is in play (a card
@@ -44,7 +44,7 @@ export function CanvasInspectorRegion() {
     nodeId={nodePanel.nodeId}
     data={target.data}
     anchor={anchor}
-    messages={canvasNodeMessages(target.data, { emptyShell: emptyShellProblem(target.data.kind, target.data as Record<string, unknown>) !== null })}
+    messages={canvasObjectMessages(target.data)}
     editable={canEdit && !lockBlocked}
     onChange={(patch) => updateNodeData(nodePanel.nodeId, patch)}
     onClose={() => { setNodePanel(null); setInspectorFocus(null); }}

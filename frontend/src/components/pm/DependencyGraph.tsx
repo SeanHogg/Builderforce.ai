@@ -207,7 +207,8 @@ function OneProjectDependencyGraph({ projectId, readOnly }: { projectId: number;
     const edgeId = (edge.data as { edgeId?: number } | undefined)?.edgeId;
     if (edgeId == null) return; // epic edges aren't deletable here
     if (!(await confirm(t('depRemoveConfirm')))) return;
-    try { await tasksApi.removeDependency(edgeId); reload(); } catch { /* surfaced on next load */ }
+    setFormError(null);
+    try { await tasksApi.removeDependency(edgeId); reload(); } catch (e) { setFormError(errorMessage(e)); }
   };
 
   const selectStyle: React.CSSProperties = {
@@ -239,7 +240,7 @@ function OneProjectDependencyGraph({ projectId, readOnly }: { projectId: number;
           >
             {t('depAddButton')}
           </button>
-          {formError && <span style={{ color: 'var(--danger)', fontSize: 13 }}>{formError}</span>}
+          {formError && <span role="alert" style={{ color: 'var(--danger)', fontSize: 13 }}>{formError}</span>}
         </div>
       )}
       <Canvas3DControlsProvider>

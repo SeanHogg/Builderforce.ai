@@ -6,11 +6,12 @@
  */
 
 import { registerKindSettings } from './canvasKindSettings';
+import { pipelineStagesEditable, pipelineStagesOf } from './canvasSalesPipeline';
 
 registerKindSettings({
   kinds: ['salesPipeline'],
   marketplace: { sellable: () => false },
-  fields: [{ name: 'stages', control: 'chips', section: 'basic', labelKey: 'stages', surface: 'full' }],
+  fields: [{ name: 'stages', control: 'chips', section: 'basic', labelKey: 'stages', surface: 'full', editable: pipelineStagesEditable, readValue: pipelineStagesOf }],
   actions: [],
 });
 

@@ -13,6 +13,8 @@ export interface CanvasHostValue {
   hostSurfaces: CanvasSurfaceNodes | undefined;
   initialSurface: CanvasSurfaceId | undefined;
   initialFocusId: string | null | undefined;
+  /** Which opening asked for `initialFocusId`; another number selects the same object again. */
+  focusRequest?: number | undefined;
   initialPrompt: string | null | undefined;
   initialStarter?: 'designer';
   initialReading?: WorkspaceReading;
@@ -26,10 +28,10 @@ export interface CanvasHostValue {
 /** The raw provider, for a test that already holds the value. */
 export const [CanvasHostValueProvider, useCanvasHost] = createRequiredContext<CanvasHostValue>('useCanvasHost', 'CanvasHostProvider');
 
-export function CanvasHostProvider({ hostSurfaces, initialSurface, initialFocusId, initialPrompt, initialStarter, initialReading, stageActive, onExitToLibrary, workspaceSwitcher, children }: CanvasHostValue & { children: ReactNode }) {
+export function CanvasHostProvider({ hostSurfaces, initialSurface, initialFocusId, focusRequest, initialPrompt, initialStarter, initialReading, stageActive, onExitToLibrary, workspaceSwitcher, children }: CanvasHostValue & { children: ReactNode }) {
   const value = useMemo(
-    () => ({ hostSurfaces, initialSurface, initialFocusId, initialPrompt, initialStarter, initialReading, stageActive, onExitToLibrary, workspaceSwitcher }),
-    [hostSurfaces, initialFocusId, initialPrompt, initialReading, initialStarter, initialSurface, onExitToLibrary, stageActive, workspaceSwitcher],
+    () => ({ hostSurfaces, initialSurface, initialFocusId, focusRequest, initialPrompt, initialStarter, initialReading, stageActive, onExitToLibrary, workspaceSwitcher }),
+    [focusRequest, hostSurfaces, initialFocusId, initialPrompt, initialReading, initialStarter, initialSurface, onExitToLibrary, stageActive, workspaceSwitcher],
   );
   return <CanvasHostValueProvider value={value}>{children}</CanvasHostValueProvider>;
 }

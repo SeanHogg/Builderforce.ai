@@ -103,7 +103,7 @@ export function CanvasComponentBody({
           // of these scoped to two different projects, and the app shell's
           // current selection must not silently retarget either of them.
           <ComponentScopeProvider projectId={projectId}>
-            <div className={`${styles.transclusionBody} nowheel`}>
+            <div className={`${styles.componentBody} nowheel`}>
               <def.Surface days={CARD_WINDOW_DAYS} />
             </div>
           </ComponentScopeProvider>

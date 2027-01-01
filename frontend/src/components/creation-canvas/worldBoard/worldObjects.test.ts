@@ -25,6 +25,18 @@ describe('a board object on the World\'s ground', () => {
     expect(groundObjectOf(node({ kind: 'frame', frameCollapsed: true }), same)!.object.resizable).toBeUndefined();
   });
 
+  it('regression: a frame is resized from all its sides, and a put-away one says it must be opened first', () => {
+    expect(groundObjectOf(node({ kind: 'frame' }), same)!.object.resizable!.allSides).toBe(true);
+    expect(groundObjectOf(node({ kind: 'note' }), same)!.object.resizable!.allSides).toBeUndefined();
+    expect(groundObjectOf(node({ kind: 'frame', frameCollapsed: true }), same)!.object.collapsed).toBe(true);
+  });
+
+  it('regression: an object an agent asked to remove carries the question until it is answered', () => {
+    const asked = (data: Record<string, unknown>) => groundObjectOf(node({ kind: 'note', ...data }), same, (agent) => `${agent} asks`)!.object.waiting;
+    expect(asked({ pendingRemoval: { by: 'content', name: 'Content agent', at: '2026-12-13T00:00:00.000Z' } })).toBe('Content agent asks');
+    expect(asked({})).toBeUndefined();
+  });
+
   it('lays a drawing down as its marks, measured from its centre', () => {
     const drawn = node({ kind: 'drawing', strokes: [{ id: 's', tool: 'pen', points: [{ x: 0, y: 0 }, { x: 300, y: 200 }], stroke: '#ff0000', strokeWidth: 10 }] });
     const { object, landmark } = groundObjectOf(drawn, same)!;

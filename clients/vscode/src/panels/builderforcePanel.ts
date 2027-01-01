@@ -22,6 +22,8 @@ export class BuilderForcePanel extends WebviewPanelBase<BrainInbound> {
   /** perSession panels for a chat that has no server id yet (a 'new'/'seed' intent);
    *  each re-keys itself into {@link byChat} once the webview reports its chat. */
   private static readonly unassigned = new Set<BuilderForcePanel>();
+  /** How many times an object was opened on its canvas; the kept panel tells a repeat by it. */
+  private static focusRequests = 0;
 
   /**
    * Reveal the workspace panel, at the surface the entry asked for.
@@ -44,7 +46,7 @@ export class BuilderForcePanel extends WebviewPanelBase<BrainInbound> {
     const mode = getSessionTabMode();
     const surface = opts?.surface ?? "chat";
     const board = await workspaceCanvasSession(ctx, opts?.sessionId);
-    const session = opts?.focusId ? { ...board, focusId: opts.focusId } : board;
+    const session = opts?.focusId ? { ...board, focusId: opts.focusId, focusRequest: ++BuilderForcePanel.focusRequests } : board;
 
     if (mode === "reuse") {
       if (BuilderForcePanel.reused) {

@@ -51,7 +51,7 @@ export function useWorldBoardInterior(board: WorldBoardGraph | undefined, { sign
   const editable = !!target?.editable && (target.local || signedIn);
   const editor = useCallback<NonNullable<InteriorSource['editor']>>((placeId, name, label) => {
     const node = edits && graph.nodes.find(({ id }) => id === objectIdOf(placeId));
-    const field = node && anatomyFieldEditor(node.data, name, label, (patch) => edits.edit(node.id, patch));
+    const field = node && anatomyFieldEditor(node, name, label, (patch) => edits.edit(node.id, patch));
     return field ? <>
       {field}
       {failed.has(node.id) ? <p role="alert">{t('noticeSaveFailed')}{' '}

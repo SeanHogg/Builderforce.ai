@@ -26,6 +26,8 @@ export interface ActiveCanvas {
   persistence: 'local' | 'server';
   /** Board object to focus on open (`?focus=`). */
   focusId: string | null;
+  /** Which opening asked for `focusId`: another number ⇒ the same object was opened again, and is selected again. */
+  focusRequest?: number;
   /** Open the share panel on arrival (`?share=1`). */
   shareOpen: boolean;
   /** Workspace presentation and explicit entry surface, if one was requested. */
@@ -129,6 +131,7 @@ export function ActiveCanvasProvider({
         && current.sessionId === canvas.sessionId
         && current.persistence === canvas.persistence
         && current.focusId === canvas.focusId
+        && current.focusRequest === canvas.focusRequest
         && current.shareOpen === canvas.shareOpen
         && current.lens === canvas.lens
         && current.surface === canvas.surface

@@ -27,6 +27,20 @@ export function roomForGrips(box: ScreenBox, size: number, handles: number): Scr
     return { left: cx - half, right: cx + half, top: cy - tall, bottom: cy + tall };
 }
 
+/**
+ * Where the handles of an object resized from every side stand: on the side itself, as the camera turns. A side is (-1..1, -1..1)
+ * from the middle; `inset` stands a grip one handle inside it. Far away the sides are held apart, so no two handles overlap.
+ * Null for a side behind the camera.
+ */
+export function sidePointsOf(projector: Projector, { x, z, width, depth }: GroundRect, size: number): (sx: number, sz: number, inset?: boolean) => { x: number; y: number } | null {
+    const at = (across: number, down: number) => (projector.project((x + (across * width) / 2) * U, 0, (z + (down * depth) / 2) * U, xy) ? { x: xy[0]!, y: xy[1]! } : null);
+    const middle = at(0, 0), right = at(1, 0), near = at(0, 1);
+    const reach = (side: typeof middle) => (middle && side ? Math.max(Math.hypot(side.x - middle.x, side.y - middle.y), 1) : size * 2);
+    const across = reach(right), down = reach(near), least = size * 2;
+    const kx = Math.max(1, least / across), kz = Math.max(1, least / down);
+    return (sx, sz, inset = false) => at(sx * (kx - (inset ? size / across : 0)), sz * (kz - (inset ? size / down : 0)));
+}
+
 /** The objects whose middle is inside a selecting box (px in the stage's box). */
 export function objectsInBox(projector: Projector, objects: FieldObjects, box: ScreenBox): string[] {
     const inside: string[] = [];

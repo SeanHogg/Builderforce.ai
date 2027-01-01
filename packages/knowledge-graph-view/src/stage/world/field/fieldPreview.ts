@@ -11,7 +11,8 @@ import type { GroundPoint } from './ribbons';
 export interface FieldPreviewState {
     /** How far each object on the move is from where it stands, design units. */
     offsets: ReadonlyMap<string, GroundPoint> | null;
-    size: { id: string; width: number; depth: number } | null;
+    /** `x` and `z`: the centre the size is shown round. Absent ⇒ the far-left corner stays still. */
+    size: { id: string; width: number; depth: number; x?: number; z?: number } | null;
     line: { from: GroundPoint; to: GroundPoint; allowed: boolean } | null;
     ghost: GroundRect | null;
     mark: readonly GroundPoint[] | null;
@@ -50,11 +51,12 @@ export function fieldPreviewOf(bus: StageBus): FieldPreview {
     return preview;
 }
 
-/** Where an object shows now: where it stands, moved and sized by the gesture on it. A size keeps the far-left corner still. */
+/** Where an object shows now: where it stands, moved and sized by the gesture on it. */
 export function previewRect(id: string, at: GroundRect, state: Pick<FieldPreviewState, 'offsets' | 'size'>): GroundRect {
     const by = state.offsets?.get(id);
     const size = state.size?.id === id ? state.size : null;
     if (!by && !size) return at;
     const width = size?.width ?? at.width, depth = size?.depth ?? at.depth;
-    return { x: at.x + (by?.x ?? 0) + (width - at.width) / 2, z: at.z + (by?.z ?? 0) + (depth - at.depth) / 2, width, depth };
+    const x = size?.x ?? at.x + (width - at.width) / 2, z = size?.z ?? at.z + (depth - at.depth) / 2;
+    return { x: x + (by?.x ?? 0), z: z + (by?.z ?? 0), width, depth };
 }

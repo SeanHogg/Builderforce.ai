@@ -24,7 +24,7 @@ export function useCanvasInterior(shown: readonly CreationFlowNode[], projectId:
   const patch = useCanvasBoardBridge()?.edits?.patch;
   const editor = useCallback<NonNullable<InteriorSource['editor']>>((placeId, name, label) => {
     const node = nodes.find(({ id }) => id === nodeIdOfPlace(placeId));
-    return node && patch ? anatomyFieldEditor(node.data, name, label, (next) => patch(node.id, next)) : null;
+    return node && patch ? anatomyFieldEditor(node, name, label, (next) => patch(node.id, next)) : null;
   }, [nodes, patch]);
   return useInteriorSource({ graph, places, projectId, editor, themeClass: shellStyles.canvasPortal });
 }

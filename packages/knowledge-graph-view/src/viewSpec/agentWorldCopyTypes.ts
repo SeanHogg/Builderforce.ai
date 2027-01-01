@@ -366,6 +366,19 @@ export interface AgentWorldCopy extends InteriorCopy {
     gripLabel: string;
     /** An object's resize grip; {name} is the object. */
     resizeLabel: string;
+    /** The handle of one of its other sides; {name} is the object, {side} one of the seven below. */
+    resizeSideLabel: string;
+    sideTop: string;
+    sideBottom: string;
+    sideLeft: string;
+    sideRight: string;
+    sideTopLeft: string;
+    sideTopRight: string;
+    sideBottomLeft: string;
+    /** The resize grip of an object that is put away: it opens it first. {name} is the object. */
+    expandToResize: string;
+    /** An object that waits for an answer; {name} is the object, {question} what is asked. */
+    waitingLabel: string;
     /** An object's connect handle; {name} is the object. */
     connectLabel: string;
     /** The connect handle of one named way out of a step; {name} is the step, {outlet} the way out. */

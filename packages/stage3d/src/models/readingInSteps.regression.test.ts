@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { yieldToEventLoop } from '@builderforce/code/schedule';
 import { refusalOf, stepFile, textFile, TRIANGLE_BYTES, triangleDocument, triangleGlb } from './__fixtures__/modelFiles';
-import { importModel, readTwinModel } from './importModel';
+import { importModel, readTwinModel, readTwinModelInSlices } from './importModel';
+import { writeGlb } from './mesh/glbContainer';
 import { gltfSource, readFloats } from './mesh/gltfDocument';
 import { parsePreviewTriangles } from './mesh/index';
 import { finishInSlices, type Steps } from './mesh/steps';
@@ -60,6 +61,28 @@ describe('a large model', () => {
     expect(read.mock.calls.length).toBe(done);
     expect(done).toBeGreaterThan(0);
     expect(done).toBeLessThan(facets * 9);
+  });
+
+  it('regression: is read for an export in slices too, and not to its end once that is cancelled', async () => {
+    const vertices = 30_000;
+    const positions = new Float32Array(vertices * 3).map((_, at) => at % 7);
+    const data = writeGlb(triangleDocument({
+      accessors: [{ bufferView: 0, componentType: 5126, count: vertices, type: 'VEC3' }],
+      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.byteLength }], buffers: [{ byteLength: positions.byteLength }],
+    }), new Uint8Array(positions.buffer));
+    const as = { id: 'm', name: 'Hill' };
+    expect(await readTwinModelInSlices({ data }, as)).toEqual(readTwinModel({ data }, as));
+
+    const read = vi.spyOn(DataView.prototype, 'getFloat32');
+    const stopping = new AbortController();
+    let looks = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => {
+      looks += 1;
+      if (looks === 6) stopping.abort();
+      return looks * 1_000;
+    });
+    await expect(readTwinModelInSlices({ data }, as, { signal: stopping.signal })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(read.mock.calls.length).toBeLessThan(vertices * 3);
   });
 
   it('regression: does not start for a caller that has already left', async () => {

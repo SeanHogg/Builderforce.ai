@@ -7,15 +7,15 @@ import type { Group, Object3D } from 'three';
 import { clone as cloneWithBones } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { MeshFormat } from '@builderforce/creation-canvas-contract';
 import { loadPackedGlb, packedGlb } from './gltfScene';
-import { finish, finishInSlices } from './mesh/steps';
+import { finish, finishInSlices, type Steps } from './mesh/steps';
 import { atRest, disposeModel, modelRest, type ModelRest } from './modelObject';
 import type { ModelWarning } from './modelLimits';
-import { openModel, openModelSteps, type ModelFile, type ModelUnit, type OpenedModel } from './openModel';
+import { openModelSteps, type ModelFile, type ModelUnit, type OpenedModel } from './openModel';
 import type { TwinDocument } from './twin/twinDocument';
 import type { TwinModel } from './twin/twinModel';
 import { twinModelObject } from './twin/twinModelObject';
 import { readModelParts } from './twin/twinModelRead';
-import { readTwin } from './twin/twinRead';
+import { readTwinSteps } from './twin/twinRead';
 
 export interface ModelReport {
   format: MeshFormat;
@@ -51,7 +51,7 @@ export async function importModel(file: ModelFile, { signal }: { signal?: AbortS
   const opened = await finishInSlices(openModelSteps(file), signal);
   const { content } = opened;
   // Read first: a broken arrangement is refused before its geometry is built.
-  const { twin, warnings } = content.kind === 'gltf' ? readTwin(content.source) : { twin: null, warnings: [] };
+  const { twin, warnings } = content.kind === 'gltf' ? await finishInSlices(readTwinSteps(content.source), signal) : { twin: null, warnings: [] };
   const loaded = content.kind === 'gltf' ? await loadPackedGlb(packedGlb(content.source, content.roots)) : twinModelObject(content.parts);
   try {
     const rest = await finishInSlices(modelRest(loaded, opened.fit), signal);
@@ -68,14 +68,25 @@ export async function importModel(file: ModelFile, { signal }: { signal?: AbortS
   }
 }
 
+interface ReadTwinModel {
+  model: TwinModel;
+  report: ModelReport;
+}
+
 /** Read a model file as plain data, to embed it in a twin (`TwinDocument.models`). Drawn there, it looks as `importModel` shows it. */
-export function readTwinModel(file: ModelFile, as: { id: string; name: string }): { model: TwinModel; report: ModelReport } {
-  const opened = openModel(file);
+export const readTwinModel = (file: ModelFile, as: { id: string; name: string }): ReadTwinModel => finish(twinModelSteps(file, as));
+
+/** The same, letting the page draw and answer meanwhile. Once `signal` aborts, the work ends and its reason is thrown. */
+export const readTwinModelInSlices = (file: ModelFile, as: { id: string; name: string }, { signal }: { signal?: AbortSignal } = {}): Promise<ReadTwinModel> =>
+  finishInSlices(twinModelSteps(file, as), signal);
+
+function* twinModelSteps(file: ModelFile, as: { id: string; name: string }): Steps<ReadTwinModel> {
+  const opened = yield* openModelSteps(file);
   const { content } = opened;
   const warnings = new Set<ModelWarning>();
-  const parts = content.kind === 'gltf' ? readModelParts(content.source, content.roots, (warning) => { warnings.add(warning); }) : content.parts;
+  const parts = content.kind === 'gltf' ? yield* readModelParts(content.source, content.roots, (warning) => { warnings.add(warning); }) : content.parts;
   const measured = twinModelObject(parts);
-  const rest = finish(modelRest(measured, opened.fit));
+  const rest = yield* modelRest(measured, opened.fit);
   disposeModel(measured);
   const { position, scale, size } = rest;
   return {

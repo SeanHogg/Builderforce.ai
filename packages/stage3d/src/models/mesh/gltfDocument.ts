@@ -182,12 +182,16 @@ export function triangleCountOf(mode: unknown, corners: number): number {
 }
 
 /** A strip's or fan's corners as plain triangles, wound alike. `corner` maps a position in the walk to a vertex. */
-export function triangleCorners(mode: unknown, corners: number, corner: (at: number) => number): Uint32Array {
+export function* cornersSteps(mode: unknown, corners: number, corner: (at: number) => number): Steps<Uint32Array> {
   const count = triangleCountOf(mode, corners);
   const out = new Uint32Array(count * 3);
   for (let i = 0; i < count; i += 1) {
     const [a, b, c] = mode === TRIANGLE_STRIP ? (i % 2 ? [i + 1, i, i + 2] : [i, i + 1, i + 2]) : mode === TRIANGLE_FAN ? [i + 1, i + 2, 0] : [i * 3, i * 3 + 1, i * 3 + 2];
     out.set([corner(a!), corner(b!), corner(c!)], i * 3);
+    if (i % STEP_ITEMS === STEP_ITEMS - 1) yield;
   }
   return out;
 }
+
+/** The same at once. */
+export const triangleCorners = (mode: unknown, corners: number, corner: (at: number) => number): Uint32Array => finish(cornersSteps(mode, corners, corner));

@@ -51,6 +51,16 @@ const number = (value: unknown): number | null => {
 const MAX_LEVELS = 10;
 const MAX_CRITERIA = 40;
 
+/** The marking grid of a rubric that stores it as `{columns, rows}`, else null. */
+const rubricGridOf = (data: Readonly<Record<string, unknown>>): Record<string, unknown> | null =>
+  (data.criteria && typeof data.criteria === 'object' && !Array.isArray(data.criteria) ? data.criteria as Record<string, unknown> : null);
+
+/** The criterion rows as stored: the grid's, or a bare list of criteria. */
+function criterionRowsOf(data: Readonly<Record<string, unknown>>): readonly unknown[] {
+  const rows = rubricGridOf(data)?.rows ?? data.criteria;
+  return Array.isArray(rows) ? rows : [];
+}
+
 /**
  * Read a rubric off a canvas object.
  *
@@ -63,9 +73,7 @@ export function rubricFromNode(data: Readonly<Record<string, unknown>>): Rubric 
     ? data.levels.map((level) => text(level, 60)).filter(Boolean).slice(0, MAX_LEVELS)
     : [];
 
-  const matrix = data.criteria && typeof data.criteria === 'object' && !Array.isArray(data.criteria)
-    ? data.criteria as Record<string, unknown>
-    : null;
+  const matrix = rubricGridOf(data);
 
   const matrixLevels = matrix && Array.isArray(matrix.columns)
     ? matrix.columns.map((column) => text(column, 60)).filter(Boolean).slice(0, MAX_LEVELS)
@@ -73,11 +81,7 @@ export function rubricFromNode(data: Readonly<Record<string, unknown>>): Rubric 
 
   const levels = declaredLevels.length ? declaredLevels : matrixLevels;
 
-  const rawRows = matrix && Array.isArray(matrix.rows)
-    ? matrix.rows
-    : Array.isArray(data.criteria) ? data.criteria : [];
-
-  const criteria = rawRows.slice(0, MAX_CRITERIA).flatMap((raw): RubricCriterion[] => {
+  const criteria = criterionRowsOf(data).slice(0, MAX_CRITERIA).flatMap((raw): RubricCriterion[] => {
     if (typeof raw === 'string') return raw.trim() ? [{ label: raw.trim(), weight: 1, descriptors: [] }] : [];
     if (!raw || typeof raw !== 'object') return [];
     const row = raw as Record<string, unknown>;
@@ -92,6 +96,26 @@ export function rubricFromNode(data: Readonly<Record<string, unknown>>): Rubric 
   });
 
   return { levels, criteria, totalMarks: number(data.totalMarks) ?? 100 };
+}
+
+/**
+ * Whether the levels may be rewritten as a plain list: only while the rubric has no criterion row at all. With one it can already have
+ * been marked against, descriptors or not, and a submission stores each placement as a `levelIndex`: a level taken out, added
+ * before others or moved would change the marks that were given.
+ */
+export function rubricLevelsEditable(data: Readonly<Record<string, unknown>>): boolean {
+  return criterionRowsOf(data).length === 0;
+}
+
+/** The levels a list editor starts from: the rubric's own, or the grid's header where only that names them. */
+export function rubricLevelsOf(data: Readonly<Record<string, unknown>>): readonly unknown[] {
+  return Array.isArray(data.levels) && data.levels.length > 0 ? data.levels : rubricFromNode(data).levels;
+}
+
+/** What writing the levels changes: the grid's header says the same as the list. */
+export function rubricLevelsPatch(levels: unknown, data: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const grid = rubricGridOf(data);
+  return { levels, ...(grid && { criteria: { ...grid, columns: levels } }) };
 }
 
 /**

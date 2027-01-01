@@ -11,6 +11,7 @@ import {
 } from '@builderforce/creation-canvas-contract';
 import { gltfEntry, gltfList, isObject, numbers, type GltfObject, type GltfSource } from '../mesh/gltfDocument';
 import { nodeChildren, sceneRoots } from '../mesh/gltfTriangles';
+import { finish, type Steps } from '../mesh/steps';
 import type { ModelWarning } from '../modelLimits';
 import { TWIN_PIECE_PRIVATE, type TwinClassified, type TwinDocument, type TwinField, type TwinPiece } from './twinDocument';
 import { TWIN_EXTRAS, TWIN_FORMAT, TWIN_VERSION } from './twinFile';
@@ -107,7 +108,7 @@ function ourNodes(source: GltfSource): { node: GltfObject; raw: GltfObject; pare
  * The embedded models the scene names, each read from the first piece that shows it. A model shown inside another one's node is its
  * own, so no node is read into two models, and together they hold no more than one file may.
  */
-function modelsFrom(source: GltfSource, listed: unknown, ours: ReturnType<typeof ourNodes>, warn: (warning: ModelWarning) => void): TwinModel[] {
+function* modelsFrom(source: GltfSource, listed: unknown, ours: ReturnType<typeof ourNodes>, warn: (warning: ModelWarning) => void): Steps<TwinModel[]> {
   const bodies = new Map<unknown, GltfObject>();
   for (const { node, raw } of ours) if (raw.model !== undefined && !bodies.has(raw.model)) bodies.set(raw.model, node);
   const options = { spend: readingBudget(), skip: (node: GltfObject) => extrasOf(node)?.model !== undefined };
@@ -117,7 +118,8 @@ function modelsFrom(source: GltfSource, listed: unknown, ours: ReturnType<typeof
     const body = bodies.get(id);
     if (!id || !body || models.has(id)) continue;
     const size = [...numbers(entry.size, 3, [1, 1, 1])] as TwinModel['size'];
-    models.set(id, { id, name: text(entry.name) ?? '', size, ...readModelParts(source, nodeChildren(body), warn, options) });
+    const parts = yield* readModelParts(source, nodeChildren(body), warn, options);
+    models.set(id, { id, name: text(entry.name) ?? '', size, ...parts });
   }
   return [...models.values()];
 }
@@ -129,8 +131,16 @@ function roomFrom(raw: unknown): Pick<TwinDocument, 'room'> {
   return { room: { layout, floor, wall, ...(sky ? { sky } : {}) } };
 }
 
+interface ReadTwin {
+  twin: TwinDocument | null;
+  warnings: ModelWarning[];
+}
+
 /** The twin in a checked document, or null when the file is not one of ours. */
-export function readTwin(source: GltfSource): { twin: TwinDocument | null; warnings: ModelWarning[] } {
+export const readTwin = (source: GltfSource): ReadTwin => finish(readTwinSteps(source));
+
+/** The same in steps, for a page that stays alive meanwhile. */
+export function* readTwinSteps(source: GltfSource): Steps<ReadTwin> {
   const scene = gltfEntry(gltfList(source.document, 'scenes'), source.document.scene ?? 0);
   const raw = extrasOf(scene);
   if (raw?.format !== TWIN_FORMAT || typeof raw.version !== 'number') return { twin: null, warnings: [] };
@@ -138,7 +148,7 @@ export function readTwin(source: GltfSource): { twin: TwinDocument | null; warni
 
   const warnings = new Set<ModelWarning>();
   const ours = ourNodes(source);
-  const models = modelsFrom(source, raw.models, ours, (warning) => { warnings.add(warning); });
+  const models = yield* modelsFrom(source, raw.models, ours, (warning) => { warnings.add(warning); });
   const modelIds = new Set(models.map((model) => model.id));
   const pieces = new Map<string, { piece: TwinPiece; order: number }>();
   for (const { node, raw: own, parentId } of ours) {

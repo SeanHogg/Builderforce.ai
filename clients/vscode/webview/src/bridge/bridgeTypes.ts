@@ -123,6 +123,8 @@ export interface InitData {
     durable?: boolean;
     /** The object to select on the board: the one the person opened it from. */
     focusId?: string;
+    /** Which opening asked for `focusId`: the same object opened again is selected again. */
+    focusRequest?: number;
   };
   /** The editor's active colour theme, so the canvas picks the matching palette
    *  (the board declares both itself; `light` is the opt-out). Re-sent on change. */

@@ -1,6 +1,6 @@
 /** What every model needs once it is a three tree: where it stands, how big it is, and giving its memory back. */
 
-import { Box3, Group, InstancedMesh, Mesh, Texture, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
+import { Box3, Group, InstancedMesh, Matrix4, Mesh, Texture, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
 import { STEP_ITEMS, type Steps } from './mesh/steps';
 import { ModelRefused } from './modelLimits';
 
@@ -12,7 +12,20 @@ export interface ModelRest {
   scale: number;
 }
 
-/** The box around every vertex where it really is: a turned part's own box would be too big. Copies drawn as instances count by theirs. */
+/** Every place a mesh is drawn at: its own, or that of each copy it draws as an instance. The same matrix is filled in each time. */
+function* placesOf(mesh: Mesh): Generator<Matrix4, void, void> {
+  if (!(mesh instanceof InstancedMesh)) {
+    yield mesh.matrixWorld;
+    return;
+  }
+  const place = new Matrix4();
+  for (let copy = 0; copy < mesh.count; copy += 1) {
+    mesh.getMatrixAt(copy, place);
+    yield place.premultiply(mesh.matrixWorld);
+  }
+}
+
+/** The box around every vertex where it really is, in every copy: a turned part's own box would be too big. */
 function* boxAround(object: Object3D): Steps<Box3> {
   const box = new Box3();
   const point = new Vector3();
@@ -22,17 +35,13 @@ function* boxAround(object: Object3D): Steps<Box3> {
   object.traverse((child) => { if (child instanceof Mesh) meshes.push(child); });
   let measured = 0;
   for (const mesh of meshes) {
-    if (mesh instanceof InstancedMesh) {
-      mesh.computeBoundingBox();
-      box.union(mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld));
-      yield;
-      continue;
-    }
     const count = (mesh.geometry as BufferGeometry).getAttribute('position')?.count ?? 0;
-    for (let index = 0; index < count; index += 1) {
-      box.expandByPoint(mesh.getVertexPosition(index, point).applyMatrix4(mesh.matrixWorld));
-      measured += 1;
-      if (measured % STEP_ITEMS === 0) yield;
+    for (const place of placesOf(mesh)) {
+      for (let index = 0; index < count; index += 1) {
+        box.expandByPoint(mesh.getVertexPosition(index, point).applyMatrix4(place));
+        measured += 1;
+        if (measured % STEP_ITEMS === 0) yield;
+      }
     }
   }
   return box;

@@ -5,7 +5,7 @@
 
 import type { CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import type { RoomPalette } from '@builderforce/stage3d';
-import { exportTwin, readTwinModel, twinOfRoomDesign, type OmittedTwinPart, type TwinDocument, type TwinModel, type TwinScope } from '@builderforce/stage3d/models';
+import { exportTwin, readTwinModelInSlices, twinOfRoomDesign, type OmittedTwinPart, type TwinDocument, type TwinModel, type TwinScope } from '@builderforce/stage3d/models';
 import { surroundingsModel, worldSurroundings } from '../stage/world/worldSurroundings';
 import { SURROUNDINGS_ID } from './officeOfTwin';
 import type { RoomDesignerPorts, RoomSurroundings } from './roomDesignerTypes';
@@ -46,8 +46,7 @@ async function readModels({ design, readModel }: RoomExportRequest, twin: TwinDo
         try {
             if (!readModel) continue;
             const data = await readModel(url, signal);
-            signal.throwIfAborted();
-            models.set(url, readTwinModel({ data, format }, { id: `model-${n}`, name: `Model ${n}` }).model);
+            models.set(url, (await readTwinModelInSlices({ data, format }, { id: `model-${n}`, name: `Model ${n}` }, { signal })).model);
         } catch (error) {
             signal.throwIfAborted();
             console.error('[room] an uploaded model could not be read for the export', url, error);
@@ -65,7 +64,7 @@ function withSurroundings(twin: TwinDocument, { places, privateIds }: RoomSurrou
     return { twin: { ...twin, pieces: [...twin.pieces, piece], models: [...twin.models, model] }, unnamed };
 }
 
-/** Write the file. Stopping (`signal`) rejects between two models, and before the writing starts. */
+/** Write the file. Stopping (`signal`) ends the download or the reading of a model, and rejects before the writing starts. */
 export async function exportRoom(request: RoomExportRequest, signal: AbortSignal, onProgress: (at: RoomExportProgress) => void): Promise<RoomExportFile> {
     const { design, scope, name, pieceNames, palette, surroundings } = request;
     const twinWith = (models: ReadonlyMap<string, TwinModel>) => twinOfRoomDesign(design, {

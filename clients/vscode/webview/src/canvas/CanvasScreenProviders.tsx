@@ -15,12 +15,12 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { IntlProvider } from 'use-intl';
 import catalogs from 'virtual:bf-canvas-messages';
 import { BrainProvider, localTransport, type BrainConfig, type BrainTransport } from '@seanhogg/builderforce-brain-embedded';
 import { ToastProvider } from '@/components/ToastProvider';
 import { ConfirmProvider } from '@/components/ConfirmProvider';
-import { getToken, hostFetch, onHostMessage, post, refreshToken, type InitData } from '../bridge/vscodeBridge';
+import { getToken, hostFetch, onHostMessage, refreshToken, type InitData } from '../bridge/vscodeBridge';
+import { CanvasIntlProvider } from './CanvasIntlProvider';
 import { installCanvasHost } from './hostActions';
 import { useTokenBridge } from './useTokenBridge';
 import { createHostPersistence } from '../bridge/hostPersistence';
@@ -67,21 +67,13 @@ export function CanvasScreenProviders({ init, children }: { init: InitData; chil
   }, [session?.title]);
 
   return (
-    <IntlProvider
-      locale={locale}
-      messages={messages}
-      // A missing key must not blank the board: `use-intl` throws on lookup failure by
-      // default, and one stale key would take the whole canvas down inside an editor
-      // panel where there is no reload button.
-      onError={(error) => post('canvas.i18nError', { message: String(error) })}
-      getMessageFallback={({ key }) => key}
-    >
+    <CanvasIntlProvider locale={locale} messages={messages}>
       <ChatRuntimeProvider init={init}>
         <ToastProvider>
           <ConfirmProvider>{children}</ConfirmProvider>
         </ToastProvider>
       </ChatRuntimeProvider>
-    </IntlProvider>
+    </CanvasIntlProvider>
   );
 }
 

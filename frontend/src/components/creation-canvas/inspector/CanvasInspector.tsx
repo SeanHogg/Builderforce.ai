@@ -290,7 +290,7 @@ export function Inspector({ node }: { node: CreationFlowNode }) {
           (spec-object kinds edit on their card; `chat` has its own surface) falls
           through to the same "this object lives on the board" hint every kind without
           settings always showed. */}
-      <KindDetailsFields kind={kind} data={node.data} editable={editable} onChange={onChange} />
+      <KindDetailsFields key={node.id} kind={kind} data={node.data} editable={editable} onChange={onChange} />
       {/* "Run on its own" belongs to EVERY object — the clock badge on the card says so.
           It is drawn here as well as in the compact panel's Advanced section because the
           wide reading of that panel REPLACES the compact one: without this, widening to

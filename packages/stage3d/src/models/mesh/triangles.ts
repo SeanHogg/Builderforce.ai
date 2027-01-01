@@ -5,7 +5,7 @@
  */
 
 import { MODEL_LIMITS } from '../modelLimits';
-import { eachLine, finish, STEP_ITEMS, type Steps } from './steps';
+import { eachLine, finish, STEP_CHARACTERS, STEP_ITEMS, type Steps } from './steps';
 
 export interface GeometryTriangle {
   vertices: [number, number, number][];
@@ -15,16 +15,23 @@ export interface GeometryTriangle {
 export interface TriangleSink {
   /** The three corners of a triangle, one after the other. */
   add(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number): void;
-  /** How many points the file has listed so far, for a format that lists them before its triangles. */
+  /** How many points the file has listed so far, for a format that lists them apart from its triangles. */
   points?(count: number): void;
 }
 
-/** What a reader finds, read at once into a list. */
+/** What a reader finds, read at once into a list: as much as a model may have (`MODEL_LIMITS`), then the reading ends. */
 export function listed(read: (sink: TriangleSink) => Steps<void>): GeometryTriangle[] {
   const triangles: GeometryTriangle[] = [];
-  finish(read({
-    add: (ax, ay, az, bx, by, bz, cx, cy, cz) => { triangles.push({ vertices: [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] }); },
-  }));
+  let ended = false;
+  const steps = read({
+    add: (ax, ay, az, bx, by, bz, cx, cy, cz) => {
+      if (ended) return;
+      triangles.push({ vertices: [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] });
+      ended = triangles.length >= MODEL_LIMITS.triangles;
+    },
+    points: (count) => { ended ||= count > MODEL_LIMITS.points; },
+  });
+  while (!ended) ended = steps.next().done === true || ended;
   return triangles;
 }
 
@@ -141,7 +148,10 @@ export function readObj(source: string, sink: TriangleSink): Steps<void> {
     if (source.startsWith('f ', at)) return readObjFace(source, at + 2, end, points, sink);
     if (source.startsWith('v ', at)) {
       const parts = source.slice(at + 2, end).trim().split(/\s+/, 3).map(Number);
-      if (parts.length === 3 && parts.every(Number.isFinite)) points.push(...parts);
+      if (parts.length === 3 && parts.every(Number.isFinite)) {
+        points.push(...parts);
+        sink.points?.(points.length / 3);
+      }
     }
     return undefined;
   });
@@ -151,12 +161,18 @@ export const parseObj = (source: string): GeometryTriangle[] => listed((sink) =>
 
 /* ---------- STEP ---------- */
 
+/** A stop between two entries, for the reader to pass on (`steps.ts`). */
+type Stop = null;
+
 /** Where the entry whose list opens before `start` closes: its `)` and the place after its `;`. Null when nothing closes it. */
-function entryEnd(source: string, start: number): { close: number; next: number } | null {
+function* entryEnd(source: string, start: number): Generator<Stop, { close: number; next: number } | null, void> {
+  let passed = 0;
   for (let semicolon = source.indexOf(';', start); semicolon >= 0; semicolon = source.indexOf(';', semicolon + 1)) {
     let close = semicolon - 1;
     while (close > start && isBlank(source, close)) close -= 1;
     if (close >= start && source[close] === ')') return { close, next: semicolon + 1 };
+    passed += 1;
+    if (passed % STEP_ITEMS === 0) yield null;
   }
   return null;
 }
@@ -177,12 +193,15 @@ function entryId(source: string, at: number): string | null {
 }
 
 /** The entries a keyword opens, in one walk over the text: it goes on after each entry, and ends at the first that never closes. */
-function* stepEntries(source: string, keyword: RegExp, numbered: boolean): Generator<{ id: string | null; body: string }> {
+function* stepEntries(source: string, keyword: RegExp, numbered: boolean): Generator<{ id: string | null; body: string } | Stop, void, void> {
   const opening = new RegExp(keyword, 'gi');
+  let opened = 0;
   for (let match = opening.exec(source); match; match = opening.exec(source)) {
+    opened += 1;
+    if (opened % STEP_ITEMS === 0) yield null;
     const id = numbered ? entryId(source, match.index) : null;
     if (numbered && id === null) continue;
-    const end = entryEnd(source, opening.lastIndex);
+    const end = yield* entryEnd(source, opening.lastIndex);
     if (!end) return;
     yield { id, body: source.slice(opening.lastIndex, end.close) };
     opening.lastIndex = end.next;
@@ -204,26 +223,29 @@ function* stepEntries(source: string, keyword: RegExp, numbered: boolean): Gener
 export function* readStep(source: string, sink: TriangleSink, limit: number = MODEL_LIMITS.triangles): Steps<void> {
   const coordinateLists = new Map<string, number[]>();
   let listedPoints = 0;
-  for (const { id, body } of stepEntries(source, /COORDINATES_LIST\s*\(/, true)) {
+  for (const entry of stepEntries(source, /COORDINATES_LIST\s*\(/, true)) {
+    if (!entry) { yield; continue; }
     const points: number[] = [];
-    for (const triple of body.matchAll(/\(\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*\)/g)) {
-      const point = [Number(triple[1]), Number(triple[2]), Number(triple[3])];
-      if (!point.every(Number.isFinite)) continue;
-      points.push(...point);
+    for (const triple of entry.body.matchAll(/\(\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*\)/g)) {
+      // A point that is not a number is left out, but it was listed and read like any other.
       listedPoints += 1;
       if (listedPoints > MODEL_LIMITS.points) {
         sink.points?.(listedPoints);
         return;
       }
       if (listedPoints % STEP_ITEMS === 0) yield;
+      const point = [Number(triple[1]), Number(triple[2]), Number(triple[3])];
+      if (point.every(Number.isFinite)) points.push(...point);
     }
-    if (points.length) coordinateLists.set(id!, points);
+    if (points.length) coordinateLists.set(entry.id!, points);
   }
   if (!coordinateLists.size) return;
 
   let triangles = 0;
   let read = 0;
-  for (const { body } of stepEntries(source, /TRIANGULATED_FACE_SET\s*\(/, false)) {
+  for (const entry of stepEntries(source, /TRIANGULATED_FACE_SET\s*\(/, false)) {
+    if (!entry) { yield; continue; }
+    const { body } = entry;
     const reference = /#(\d+)/.exec(body)?.[1];
     const points = reference ? coordinateLists.get(reference) : coordinateLists.values().next().value;
     if (!points) continue;
@@ -247,27 +269,46 @@ export const parseStepTriangles = (source: string, limit?: number): GeometryTria
 /* ---------- counting before reading ---------- */
 
 /** What the lines that start with `word` (leading blanks allowed) weigh together, without building a list of lines. */
-function countLines(source: string, word: string, weigh: (start: number, end: number) => number): number {
+function* countLines(source: string, word: string, weigh: (start: number, end: number) => Steps<number> | number): Steps<number> {
   let count = 0;
+  function* addWeight(weighing: Steps<number>): Steps<void> {
+    const weight = yield* weighing;
+    count += weight;
+  }
   // One walk over the lines: each is asked once what it starts with, however often the word comes back later in it.
-  finish(eachLine(source, (start, end) => {
+  yield* eachLine(source, (start, end) => {
     const at = firstWord(source, start, end);
-    if (source.startsWith(word, at)) count += weigh(at + word.length, end);
-  }));
+    if (!source.startsWith(word, at)) return undefined;
+    const weight = weigh(at + word.length, end);
+    if (typeof weight !== 'number') return addWeight(weight);
+    count += weight;
+    return undefined;
+  });
   return count;
 }
 
-/** About how many triangles a text STL holds, cheap enough to ask before reading it. */
-export const countAsciiStl = (source: string): number => countLines(source, 'endfacet', () => 1);
-
-function countWords(source: string, start: number, end: number): number {
+function* countWords(source: string, start: number, end: number): Steps<number> {
   let count = 0;
-  for (let at = firstWord(source, start, end); at < end; at = firstWord(source, at, end)) {
-    count += 1;
-    while (at < end && !isBlank(source, at)) at += 1;
+  let inWord = false;
+  for (let at = start; at < end; at += 1) {
+    const starts = !inWord;
+    inWord = !isBlank(source, at);
+    if (starts && inWord) count += 1;
+    if ((at - start) % STEP_CHARACTERS === STEP_CHARACTERS - 1) yield;
   }
   return count;
 }
 
+function* countFan(source: string, start: number, end: number): Steps<number> {
+  const corners = yield* countWords(source, start, end);
+  return Math.max(0, corners - 2);
+}
+
+/** About how many triangles a text STL holds, cheap enough to ask before reading it. */
+export const asciiStlCountSteps = (source: string): Steps<number> => countLines(source, 'endfacet', () => 1);
 /** How many triangles an OBJ's faces fan into. */
-export const countObj = (source: string): number => countLines(source, 'f ', (start, end) => Math.max(0, countWords(source, start, end) - 2));
+export const objCountSteps = (source: string): Steps<number> => countLines(source, 'f ', (start, end) => countFan(source, start, end));
+
+/** Both, counted at once. */
+export const countAsciiStl = (source: string): number => finish(asciiStlCountSteps(source));
+export const countObj = (source: string): number => finish(objCountSteps(source));

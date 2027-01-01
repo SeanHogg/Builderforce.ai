@@ -9,6 +9,7 @@ import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canva
 import { useSessionMetricsSlice, useSessionPanelsSlice, useSessionProposalsSlice } from '../chrome/canvasSessionSlices';
 import { canvasNavigate, canvasSurface } from '@/lib/canvasHost';
 import { CreationNode, type CreationFlowNode } from '../CreationNode';
+import type { CardHandlers } from '../creationNodeProps';
 import { useAgentCanvasToolHost } from '@/lib/canvas/agentCanvasTools';
 import { builtinAgentSurfaceHref, type BuiltinAgentSurfaceIntent } from '@/lib/team/builtinAgentSurface';
 import { useCanvasObjectPlacement } from './useCanvasObjectPlacement';
@@ -160,19 +161,26 @@ export function useCanvasSessionActions() {
   const openBuiltinAgentSurfaceFromNode = useCallback((nodeId: string, intent: BuiltinAgentSurfaceIntent) => {
     openBuiltinAgentSurfaceRef.current(nodeId, intent);
   }, [openBuiltinAgentSurfaceRef]);
-  /**
-   * An object's card, wherever the World shows one: the one component, so no two readings disagree about what an object looks like.
-   * The host draws its own selection. Brain reaches its card through BrainSurfaceProvider, not from here: a per-token dependency
-   * would redraw every card on every streamed word.
-   */
-  const renderThreeDCard = useCallback((node: CreationFlowNode) => (
-    <CreationNode id={node.id} data={node.data} selected={false} canRun={canRun} onRun={runWorkflowFromNode} onExport={exportFromNode} onOpenBuiltinAgent={openBuiltinAgentSurfaceFromNode} onOpenPanel={openNodePanel} onInsertFrom={openInsertPicker} onOpenSurface={(nodeId, surface) => setSurface(surface, nodeId)} onOpenFrame={openFrame} onRevealObject={files.revealObject} {...(cardsEditable ? { onEditData: updateNodeData, onMoveDeal: moveDealFromNode, onDeleteNode: deleteNodeFromCard } : {})} onOpenDetails={(nodeId, focus) => {
+  /** What a person may do on an object, from its card or from the tools over its open surface. What changes the board is there only for an editor. */
+  const cardHandlers = useMemo<CardHandlers>(() => ({
+    canRun, onRun: runWorkflowFromNode, onExport: exportFromNode, onOpenBuiltinAgent: openBuiltinAgentSurfaceFromNode, onOpenPanel: openNodePanel,
+    onOpenSurface: (nodeId, surface) => setSurface(surface, nodeId), onOpenFrame: openFrame, onRevealObject: files.revealObject,
+    ...(cardsEditable ? { onEditData: updateNodeData, onMoveDeal: moveDealFromNode, onDeleteNode: deleteNodeFromCard, onInsertFrom: openInsertPicker } : {}),
+    onOpenDetails: (nodeId, focus) => {
       setHistoryOpen(false); setOutcomeMetricsOpen(false);
       // Asking for a specific section (knowledge, test, evaluation, delivery) is asking
       // for the WIDE panel directly — the short one has no such section to scroll to.
       setSelectedId(nodeId); setSelectedIds([nodeId]); openNodeInspector(nodeId, focus || null);
-    }} />
-  ), [canRun, cardsEditable, deleteNodeFromCard, exportFromNode, files.revealObject, moveDealFromNode, openBuiltinAgentSurfaceFromNode, openFrame, openInsertPicker, openNodeInspector, openNodePanel, runWorkflowFromNode, setHistoryOpen, setOutcomeMetricsOpen, setSelectedId, setSelectedIds, setSurface, updateNodeData]);
+    },
+  }), [canRun, cardsEditable, deleteNodeFromCard, exportFromNode, files.revealObject, moveDealFromNode, openBuiltinAgentSurfaceFromNode, openFrame, openInsertPicker, openNodeInspector, openNodePanel, runWorkflowFromNode, setHistoryOpen, setOutcomeMetricsOpen, setSelectedId, setSelectedIds, setSurface, updateNodeData]);
+  /**
+   * An object's card, wherever the World shows one: the one component, so no two readings disagree about what an object looks like.
+   * The host draws its own selection, and may answer a callback itself. Brain reaches its card through BrainSurfaceProvider, not
+   * from here: a per-token dependency would redraw every card on every streamed word.
+   */
+  const renderThreeDCard = useCallback((node: CreationFlowNode, own?: Partial<CardHandlers>) => (
+    <CreationNode id={node.id} data={node.data} selected={false} {...cardHandlers} {...own} />
+  ), [cardHandlers]);
   const diagnostics = useCanvasDiagnostics({ canvasActions });
   const brain = useCanvasBrainSurface({ cardActBoard: cardActs.cardActBoard, deleteObjects, openBrainDock, startCanvasTurnRef });
 
@@ -187,7 +195,7 @@ export function useCanvasSessionActions() {
     turns: { canvasActions, ...proposalReview, ...turnQueue },
     publishing: { ...flowBuild, ...workflowRun, ...publishing, ...shipPanels, ...creative },
     files: { ...files, ...cardActs, ...history, exportArtifact },
-    view: { cleanLayout, ...renderedBoard, renderThreeDCard },
+    view: { cleanLayout, ...renderedBoard, cardHandlers, renderThreeDCard },
     resume,
     diagnostics,
     brain,

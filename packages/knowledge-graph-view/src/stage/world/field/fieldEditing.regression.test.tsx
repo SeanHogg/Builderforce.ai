@@ -14,6 +14,7 @@ import { setWorldSelected, worldSelectedOf } from '../../interaction/worldSelect
 import { EdgeLabels } from './EdgeLabels';
 import { fieldDrags } from './fieldDrags';
 import { FieldGrips, gripsOf } from './FieldGrips';
+import { WaitingBadges } from './FieldWaiting';
 import { fieldObjects } from './fieldObjects';
 import { fieldPreviewOf } from './fieldPreview';
 import { useFieldSelection } from './useFieldSelection';
@@ -70,6 +71,39 @@ describe('the grips', () => {
         expect(vi.mocked(editing.move).mock.calls[0]![0][0]!.x).toBeCloseTo(10.3);
         fireEvent.keyDown(screen.getByRole('button', { name: 'Drag to resize: The a' }), { key: 'ArrowLeft' });
         expect(editing.resize).toHaveBeenCalledWith('a', { width: 2, depth: 1 });
+    });
+
+    it('regression: a frame is resized from every edge and corner, and the side across from the grip stays still', () => {
+        const editing = port({ selected: ['a'] });
+        grips(editing, [row('a', 10, { resizable: { width: 2, depth: 1, allSides: true } })]);
+        expect(document.querySelectorAll('[data-field-grip="resize"]')).toHaveLength(8);
+        drag(screen.getByRole('button', { name: 'Drag to resize: The a (top left corner)' }), [80, 90]);
+        expect(editing.resize).toHaveBeenLastCalledWith('a', { width: expect.closeTo(12), depth: expect.closeTo(7), x: expect.closeTo(9), z: expect.closeTo(19.5) });
+        const left = screen.getByRole('button', { name: 'Drag to resize: The a (left edge)' });
+        fireEvent.keyDown(left, { key: 'ArrowLeft' });
+        expect(editing.resize).toHaveBeenLastCalledWith('a', { width: expect.closeTo(10.3), depth: 6, x: expect.closeTo(9.85), z: 20 });
+        fireEvent.keyDown(left, { key: 'ArrowUp' });
+        expect(editing.resize).toHaveBeenCalledTimes(2);
+    });
+
+    it('regression: the grip of a put-away frame opens it and resizes nothing; a locked one has no grip', () => {
+        const editing = port({ selected: ['a'], expand: vi.fn() });
+        grips(editing, [row('a', 10, { collapsed: true })]);
+        const grip = screen.getByRole('button', { name: 'Open to resize: The a' });
+        drag(grip, [200, 200]);
+        expect(editing.resize).not.toHaveBeenCalled();
+        fireEvent.click(grip);
+        fireEvent.keyDown(grip, { key: 'ArrowRight' });
+        expect(vi.mocked(editing.expand!).mock.calls).toEqual([['a'], ['a']]);
+        expect(gripsOf(fieldObjects([row('a', 10, { collapsed: true, locked: true })]), ['a'], false, copy)).toEqual([]);
+    });
+
+    it('regression: an object an agent asked to remove says so on the ground, and a press opens its question', () => {
+        const open = vi.fn(), bus = fakeBus();
+        const waiting = [...fieldObjects([row('a', 10, { waiting: 'Mail agent wants to remove this' })]).values()];
+        render(<WaitingBadges bus={bus} waiting={waiting} preview={fieldPreviewOf(bus)} open={open} label={copy.waitingLabel} />);
+        fireEvent.click(screen.getByRole('button', { name: 'The a: Mail agent wants to remove this. Press to open it.', hidden: true }));
+        expect(open).toHaveBeenCalledWith('a');
     });
 
     it('regression: a connection carries the step’s own way out, and one the host refuses is not made', () => {

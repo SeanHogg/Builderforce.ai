@@ -252,7 +252,6 @@ src/components/quality/QualityCollectorsManager.tsx 1
 src/components/quality/QualityDashboard.tsx 1
 src/components/quality/QualityStatsPanel.tsx 1
 src/components/QuickStart.tsx 1
-src/components/ReadAloud.tsx 1
 src/components/reliability/MonitoringSections.tsx 4
 src/components/replay/funnels/useSmartEventPreview.ts 1
 src/components/replay/heatmap/PageBackground.tsx 2
