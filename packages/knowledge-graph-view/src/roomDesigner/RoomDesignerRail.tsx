@@ -26,7 +26,8 @@ import { RoomLevelsSection } from './RoomLevelsSection';
 import { RoomPieceInspector } from './RoomPieceInspector';
 import { useFurnitureDesigner } from './useFurnitureDesigner';
 import { useOpenedOffice } from './useOpenedOffice';
-import type { RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRooms, RoomPieceSelection, RoomSurroundings } from './roomDesignerTypes';
+import { useRoomStay } from './useRoomStay';
+import type { RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRooms, RoomPieceSelection, RoomPrevious, RoomSurroundings } from './roomDesignerTypes';
 import '../dsButton.css';
 import './roomDesigner.css';
 
@@ -67,6 +68,8 @@ export interface RoomDesignerRailProps {
     title?: string | undefined;
     /** Absent ⇒ the one HQ room, nothing to switch between. */
     rooms?: RoomDesignerRooms | undefined;
+    /** The room a file replaced, when the host keeps it. Absent ⇒ Undo is offered until the next change (the host has an undo of its own). */
+    previous?: RoomPrevious | undefined;
     selection: RoomPieceSelection;
     /** What an export of the whole World puts around the office. Absent ⇒ the office is all there is to export. */
     surroundings?: RoomSurroundings | undefined;
@@ -75,12 +78,18 @@ export interface RoomDesignerRailProps {
     ports: RoomDesignerPorts;
 }
 
-export function RoomDesignerRail({ design, change, applyPreset, title, rooms, selection, surroundings, palette, labels, ports }: RoomDesignerRailProps) {
+/** One rail per room: moving to another room starts it over, so nothing under way for the first lands in the second. */
+export function RoomDesignerRail(props: RoomDesignerRailProps) {
+    const stay = useRoomStay(props.rooms?.activeId ?? null);
+    return <RoomRail key={stay} {...props} />;
+}
+
+function RoomRail({ design, change, applyPreset, title, rooms, previous, selection, surroundings, palette, labels, ports }: RoomDesignerRailProps) {
     const designInput = useRef<HTMLInputElement>(null);
     const [error, setError] = useState<string | null>(null);
     const { page, setPage, rail, close } = useRailPage();
     const designer = useFurnitureDesigner(design, change, selection);
-    const opened = useOpenedOffice(design, designer.editRoom);
+    const opened = useOpenedOffice(design, designer.editRoom, previous);
     const summary = roomDesignSummary(design);
     const layoutName = (layout: string) => labels.layout[isRoomLayoutId(layout) ? layout : 'custom'];
     const counts = (seats: number, pieces: number, area: number) => labels.summary({ seats, pieces, area: Math.round(area) });
@@ -145,9 +154,12 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
     return <aside ref={rail} className="aw-rd" aria-label={labels.rail} data-testid="room-designer">
         <div className="aw-rd-scroll">
             {opened.notice && <section className="aw-rd-sect aw-rd-notice" role="status">
-                <p>{labels.importOpened}</p>
+                <p>{opened.notice.fresh ? labels.importOpened : labels.previousKept}</p>
                 {opened.notice.dropped > 0 && <p>{fillTemplate(labels.importDropped, { n: opened.notice.dropped })}</p>}
-                <button type="button" className="ds-btn sm" onClick={opened.undo}>{labels.undo}</button>
+                <div className="aw-rd-row">
+                    <button type="button" className="ds-btn sm" onClick={opened.undo}>{labels.undo}</button>
+                    {opened.forget && <button type="button" className="ds-btn sm" onClick={opened.forget}>{labels.previousForget}</button>}
+                </div>
             </section>}
             {roomsSection}
 

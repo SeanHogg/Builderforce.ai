@@ -27,6 +27,8 @@ function modelWords(): Record<string, string> {
     importReplaceConfirm: t("Replace this room"),
     importOpened: t("The office from the file is open."),
     importDropped: t("Left out, because their models could not be stored: {n}.", gaps("n")),
+    previousKept: t("The room you had before is kept. Undo brings it back."),
+    previousForget: t("Do not keep it"),
     "refusal.too-large": t("This file is {actual} MB. A model may be at most {limit} MB.", gaps("actual", "limit")),
     "refusal.too-many-triangles": t("This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.", gaps("actual", "limit")),
     "refusal.too-many-nodes": t("This model has {actual} parts. A model may have at most {limit}. Join some of them in your 3D tool and export it again.", gaps("actual", "limit")),

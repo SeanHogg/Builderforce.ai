@@ -103,6 +103,26 @@ describe('useWorldRoom', () => {
     expect(writes()).toHaveLength(0);
   });
 
+  it('regression: the room a file replaced goes to the host with the write that replaces it, once, and is back when the World opens again', async () => {
+    const { result, unmount } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    vi.useFakeTimers();
+    const replaced = result.current.design;
+    act(() => { result.current.previous.keep(replaced); result.current.change(roomLayoutDesign('boardroom')); });
+    act(() => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); });
+    act(() => { result.current.applyPreset('openPlan'); });
+    act(() => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); });
+    expect(writes().map(({ payload }) => [(payload!.design as { layout: string }).layout, payload!.before])).toEqual([['boardroom', replaced], ['openPlan', undefined]]);
+    expect(result.current.previous.design).toBe(replaced);
+    unmount();
+    vi.useRealTimers();
+
+    host.answer = () => ({ design: roomLayoutDesign('openPlan'), before: kitchen });
+    const again = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    expect(again.result.current.previous.design?.layout).toBe('kitchen');
+  });
+
   it('hands the World the reader its uploaded models are drawn with', async () => {
     const readModel = vi.fn(async () => new ArrayBuffer(0));
     const { result } = renderHook(() => useWorldRoom(pieceName, readModel));

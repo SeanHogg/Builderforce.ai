@@ -10,6 +10,7 @@ import { metres, refusalText } from './roomWords';
 import type { RoomDesignerLabels, RoomDesignerPorts } from './roomDesignerTypes';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
 import { useModelImport } from './useModelImport';
+import { useGoneSignal } from './useRoomStay';
 
 const MODEL_ACCEPT = '.stl,.obj,.gltf,.glb,.step,.stp';
 const Preview = lazy(() => import('./RoomModelPreview'));
@@ -59,18 +60,20 @@ function ImportChoices({ file, model, office, designer, palette, labels, ports, 
         }
         setBusy(false);
     };
-    const place = () => attempt(async () => {
+    const place = () => attempt(async (signal) => {
         const url = await ports.upload(file);
-        if (!url) return false;
+        if (!url || signal.aborted) return false;
         const { format, size } = model.report;
         // `add` starts from the latest design, so an edit made while the model uploaded is kept.
         designer.add('model', { model: { url, format, size } });
         onPlaced();
         return true;
     });
-    const open = (from: TwinDocument) => attempt(async () => {
+    const open = (from: TwinDocument) => attempt(async (signal) => {
         const { openOffice } = await import('./twinOffice');
-        const { design, dropped } = await openOffice(from, { palette, upload: ports.upload });
+        // No further model is sent once the person has left.
+        const { design, dropped } = await openOffice(from, { palette, upload: async (model) => { signal.throwIfAborted(); return ports.upload(model); } });
+        if (signal.aborted) return false;
         onOpened(design, dropped);
         return true;
     });

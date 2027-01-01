@@ -30041,6 +30041,8 @@
           "importReplaceConfirm": "Replace this room",
           "importOpened": "The office from the file is open.",
           "importDropped": "Left out, because their models could not be stored: {n}.",
+          "previousKept": "The room you had before is kept. Undo brings it back.",
+          "previousForget": "Do not keep it",
           "refusal": {
             "too-large": "This file is {actual} MB. A model may be at most {limit} MB.",
             "too-many-triangles": "This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.",
@@ -31240,9 +31242,7 @@
       "ends_both": "Both ends",
       "ends_none": "No arrow",
       "router_smoothstep": "Curved corners",
-      "router_step": "Elbow",
-      "router_straight": "Straight",
-      "router_bezier": "Curve"
+      "router_straight": "Straight"
     },
     "timerDurationMs": "Timebox (ms)",
     "transclusionDocumentId": "Document id",

@@ -30,8 +30,9 @@ export const AGENT_WORLD_GO = 'agentWorld.go' as const;
  * THE WORLD ROOM (the HQ room the person designs in Design mode, mockup M:773/M:859): WEBVIEW → HOST, handled by
  * `agentWorld/worldRoomHost.ts`. The design lives in the workspace at `.builderforce/hq.room.json` (a building: `hq.room.v3.json`),
  * the same `.room.json` the web canvas downloads and uploads.
- *  - `read` (request): the stored design, `{ design: unknown | null }` (null: none yet).
- *  - `write`: `{ design }`, the whole design after an edit (the webview debounces).
+ *  - `read` (request): the stored design, `{ design: unknown | null, before? }` (null: none yet).
+ *  - `write`: `{ design, before? }`, the whole design after an edit (the webview debounces). `before`: the room it replaces, stored
+ *    first so the way back is never lost (null: forget the one that is kept).
  *  - `download`: `{ design, fileName }`, saved where the person picks (save dialog).
  *  - `open` (request): a `.room.json` the person picks (open dialog), `{ design: unknown | null }` (null: cancelled).
  *  - `upload` (request): `{ name, mime, base64 }`, a model or picture stored in the account, `{ url: string | null }`.
@@ -56,9 +57,13 @@ export const AGENT_WORLD_ROOM_MESSAGES = [
 export const WORLD_ROOM_FILE = '.builderforce/hq.room.json' as const;
 /** The file of a room that needs schema 3. Extensions that would lose its levels do not know this name. When it is there, it is the room. */
 export const WORLD_ROOM_STRUCTURE_FILE = '.builderforce/hq.room.v3.json' as const;
+/** The room as it was before a file replaced it, beside it: what the designer's Undo brings back. */
+export const WORLD_ROOM_BEFORE_FILE = '.builderforce/hq.room.before.json' as const;
 
 export interface AgentWorldRoomReply {
   design: unknown | null;
+  /** `read` only: the room a file replaced, while it is kept. */
+  before?: unknown;
 }
 
 export interface AgentWorldRoomUploadReply {

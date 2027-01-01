@@ -67,6 +67,8 @@ export const ROOM_STRUCTURE_LABELS_EN = {
     importReplaceConfirm: 'Replace this room',
     importOpened: 'The office from the file is open.',
     importDropped: 'Left out, because their models could not be stored: {n}.',
+    previousKept: 'The room you had before is kept. Undo brings it back.',
+    previousForget: 'Do not keep it',
     refusal: REFUSAL,
     warning: WARNING,
 

@@ -30777,6 +30777,8 @@
           "importReplaceConfirm": "替换此房间",
           "importOpened": "文件中的办公室已打开。",
           "importDropped": "因模型无法保存而未包含的物品：{n}。",
+          "previousKept": "之前的房间已保留，可以恢复。",
+          "previousForget": "不再保留",
           "refusal": {
             "too-large": "此文件为 {actual} MB。模型最大为 {limit} MB。",
             "too-many-triangles": "此模型有 {actual} 个三角形，最多允许 {limit} 个。请在 3D 工具中简化后重新导出。",
@@ -31976,9 +31978,7 @@
       "ends_both": "两端箭头",
       "ends_none": "无箭头",
       "router_smoothstep": "圆角折线",
-      "router_step": "直角折线",
-      "router_straight": "直线",
-      "router_bezier": "曲线"
+      "router_straight": "直线"
     },
     "timerDurationMs": "时长（毫秒）",
     "transclusionDocumentId": "文档 ID",

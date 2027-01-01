@@ -2193,6 +2193,8 @@
   "This replaces the furniture, levels and layers of this room. You can undo it.": "这会替换此房间的家具、楼层和图层。您可以撤销。",
   "Replace this room": "替换此房间",
   "The office from the file is open.": "文件中的办公室已打开。",
+  "The room you had before is kept. Undo brings it back.": "之前的房间已保留，可以恢复。",
+  "Do not keep it": "不再保留",
   "Left out, because their models could not be stored: {n}.": "因模型无法保存而未包含的物品：{n}。",
   "This file is {actual} MB. A model may be at most {limit} MB.": "此文件为 {actual} MB。模型最大为 {limit} MB。",
   "This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.": "此模型有 {actual} 个三角形，最多允许 {limit} 个。请在 3D 工具中简化后重新导出。",

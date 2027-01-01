@@ -2193,6 +2193,8 @@
   "This replaces the furniture, levels and layers of this room. You can undo it.": "Cela remplace le mobilier, les étages et les calques de cette salle. Vous pouvez revenir en arrière.",
   "Replace this room": "Remplacer cette salle",
   "The office from the file is open.": "Le bureau du fichier est ouvert.",
+  "The room you had before is kept. Undo brings it back.": "La salle d’avant est conservée. Vous pouvez la rétablir.",
+  "Do not keep it": "Ne pas la conserver",
   "Left out, because their models could not be stored: {n}.": "Laissés de côté, car leurs modèles n’ont pas pu être enregistrés : {n}.",
   "This file is {actual} MB. A model may be at most {limit} MB.": "Ce fichier pèse {actual} Mo. Un modèle peut peser au plus {limit} Mo.",
   "This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.": "Ce modèle a {actual} triangles. Un modèle peut en avoir au plus {limit}. Simplifiez-le dans votre outil 3D et exportez-le à nouveau.",

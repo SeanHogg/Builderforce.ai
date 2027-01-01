@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import {
   AGENT_WORLD_ROOM_BINDINGS, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_EXPORT, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_READ,
-  AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD, AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_FILE, WORLD_ROOM_STRUCTURE_FILE,
+  AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD, AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_BEFORE_FILE, WORLD_ROOM_FILE, WORLD_ROOM_STRUCTURE_FILE,
   type AgentWorldRoomReply, type AgentWorldRoomUploadReply,
 } from "../panels/agentWorldFrames";
 import {
@@ -108,7 +108,28 @@ async function storedRoomIsNewer(uri: vscode.Uri): Promise<boolean> {
   }
 }
 
-async function writeRoom(design: unknown): Promise<void> {
+const beforeUri = (folder: vscode.Uri): vscode.Uri => vscode.Uri.joinPath(folder, ...WORLD_ROOM_BEFORE_FILE.split("/"));
+
+/** The room a file replaced, while it is kept. One that cannot be read never holds up the room itself. */
+async function readRoomBefore(): Promise<Pick<AgentWorldRoomReply, "before">> {
+  const folder = workspaceFolder();
+  if (!folder) return {};
+  try {
+    return { before: await readRoomDesignFile(beforeUri(folder)) };
+  } catch (error) {
+    if (!isMissing(error)) logLine(`[agent world] ${WORLD_ROOM_BEFORE_FILE} could not be read: ${messageOf(error)}`);
+    return {};
+  }
+}
+
+/** Keep the room about to be replaced (null: forget it; undefined: leave what is kept). */
+async function keepRoomBefore(folder: vscode.Uri, before: unknown): Promise<void> {
+  if (isRoomDesignDocument(before)) return writeJson(beforeUri(folder), canvasRoomDesignFrom(before));
+  if (before !== null) return;
+  try { await vscode.workspace.fs.delete(beforeUri(folder)); } catch (error) { if (!isMissing(error)) throw error; }
+}
+
+async function writeRoom(design: unknown, before: unknown): Promise<void> {
   const folder = workspaceFolder();
   if (!folder || !isRoomDesignDocument(design)) return;
   const storedFile = await storedRoomFile();
@@ -124,6 +145,8 @@ async function writeRoom(design: unknown): Promise<void> {
   }
   const segments = WORLD_ROOM_FILE.split("/");
   await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder, ...segments.slice(0, -1)));
+  // First the way back: if it cannot be stored, nothing is written over.
+  await keepRoomBefore(folder, before);
   await writeJson(uri, next);
   // Back below schema 3: the schema 3 file goes last, so until the new design is on disk the room is still the old one.
   if (storedFile !== file && storedFile === WORLD_ROOM_STRUCTURE_FILE) await vscode.workspace.fs.delete(stored);
@@ -132,8 +155,8 @@ async function writeRoom(design: unknown): Promise<void> {
 let saving: Promise<void> = Promise.resolve();
 
 /** One save at a time: a save may touch both files, and two at once could leave the older room in force. */
-function saveRoom(design: unknown): Promise<void> {
-  const saved = saving.then(() => writeRoom(design));
+function saveRoom(design: unknown, before: unknown): Promise<void> {
+  const saved = saving.then(() => writeRoom(design, before));
   saving = saved.catch(() => undefined); // The caller reports it; the next save still runs.
   return saved;
 }
@@ -241,11 +264,11 @@ async function sellRoom(secrets: vscode.SecretStorage, design: unknown): Promise
 export async function handleWorldRoomMessage(secrets: vscode.SecretStorage, msg: RoomMessage, respond: Respond): Promise<boolean> {
   switch (msg.type) {
     case AGENT_WORLD_ROOM_READ:
-      try { respond(msg.id, true, await readRoom()); } catch (error) { respond(msg.id, false, undefined, messageOf(error)); }
+      try { respond(msg.id, true, { ...(await readRoom()), ...(await readRoomBefore()) }); } catch (error) { respond(msg.id, false, undefined, messageOf(error)); }
       return true;
     case AGENT_WORLD_ROOM_WRITE:
       try {
-        await saveRoom(msg.design);
+        await saveRoom(msg.design, msg.before);
       } catch (error) {
         logLine(`[agent world] ${WORLD_ROOM_FILE} could not be written: ${messageOf(error)}`);
         void vscode.window.showWarningMessage(vscode.l10n.t("{0} could not be saved: {1}", WORLD_ROOM_FILE, messageOf(error)));

@@ -30783,6 +30783,8 @@
           "importReplaceConfirm": "Diesen Raum ersetzen",
           "importOpened": "Das Büro aus der Datei ist geöffnet.",
           "importDropped": "Weggelassen, weil ihre Modelle nicht gespeichert werden konnten: {n}.",
+          "previousKept": "Der vorherige Raum ist aufbewahrt. „Rückgängig“ holt ihn zurück.",
+          "previousForget": "Nicht aufbewahren",
           "refusal": {
             "too-large": "Diese Datei ist {actual} MB groß. Ein Modell darf höchstens {limit} MB groß sein.",
             "too-many-triangles": "Dieses Modell hat {actual} Dreiecke. Erlaubt sind höchstens {limit}. Vereinfache es in deinem 3D-Programm und exportiere es erneut.",
@@ -31982,9 +31984,7 @@
       "ends_both": "Beide Enden",
       "ends_none": "Kein Pfeil",
       "router_smoothstep": "Abgerundete Ecken",
-      "router_step": "Winkel",
-      "router_straight": "Gerade",
-      "router_bezier": "Kurve"
+      "router_straight": "Gerade"
     },
     "timerDurationMs": "Zeitfenster (ms)",
     "transclusionDocumentId": "Dokument-ID",

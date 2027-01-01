@@ -2193,6 +2193,8 @@
   "This replaces the furniture, levels and layers of this room. You can undo it.": "This replaces the furniture, levels and layers of this room. You can undo it.",
   "Replace this room": "Replace this room",
   "The office from the file is open.": "The office from the file is open.",
+  "The room you had before is kept. Undo brings it back.": "The room you had before is kept. Undo brings it back.",
+  "Do not keep it": "Do not keep it",
   "Left out, because their models could not be stored: {n}.": "Left out, because their models could not be stored: {n}.",
   "This file is {actual} MB. A model may be at most {limit} MB.": "This file is {actual} MB. A model may be at most {limit} MB.",
   "This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.": "This model has {actual} triangles. A model may have at most {limit}. Simplify it in your 3D tool and export it again.",

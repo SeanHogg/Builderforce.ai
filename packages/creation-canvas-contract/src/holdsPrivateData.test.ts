@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest';
-import { holdsPrivateData } from './index.js';
+import { holdsPrivateData, roomBindingClassification } from './index.js';
+
+it.each([['person', 'confidential'], ['meeting', 'confidential'], ['agent', undefined], ['session', undefined]] as const)('that a piece belongs to a %s is %s', (kind, expected) => {
+  expect(roomBindingClassification({ kind })).toBe(expected);
+});
 
 it.each([
   ['public', false], ['internal', false], ['confidential', true], ['restricted', true],

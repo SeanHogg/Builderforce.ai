@@ -30783,6 +30783,8 @@
           "importReplaceConfirm": "Reemplazar esta sala",
           "importOpened": "La oficina del archivo está abierta.",
           "importDropped": "Se omitieron porque no se pudieron guardar sus modelos: {n}.",
+          "previousKept": "La sala que tenías antes está guardada. Puedes recuperarla.",
+          "previousForget": "No conservarla",
           "refusal": {
             "too-large": "Este archivo ocupa {actual} MB. Un modelo puede ocupar como máximo {limit} MB.",
             "too-many-triangles": "Este modelo tiene {actual} triángulos. Un modelo puede tener como máximo {limit}. Simplifícalo en tu herramienta 3D y vuelve a exportarlo.",
@@ -31982,9 +31984,7 @@
       "ends_both": "Ambos extremos",
       "ends_none": "Sin flecha",
       "router_smoothstep": "Esquinas curvas",
-      "router_step": "Codo",
-      "router_straight": "Recta",
-      "router_bezier": "Curva"
+      "router_straight": "Recta"
     },
     "timerDurationMs": "Tiempo asignado (ms)",
     "transclusionDocumentId": "Id del documento",

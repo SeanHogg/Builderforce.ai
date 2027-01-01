@@ -83,6 +83,7 @@ it('FLOW: import, level, layer, height, nest, bind, export, and the file opens a
     press(words.exportModel);
     await exportFile();
     expect(saved.map(({ fileName }) => fileName)).toEqual(['hq.glb']);
+    expect(screen.getByText(/who it belongs to, because it is private$/)).toBeTruthy();
     first.unmount();
 
     const second = open(roomLayoutDesign('kitchen'), ports);
@@ -90,9 +91,26 @@ it('FLOW: import, level, layer, height, nest, bind, export, and the file opens a
     fireEvent.click(await screen.findByRole('button', { name: words.importOffice }));
     press(words.importReplaceConfirm);
     await screen.findByText(words.importOpened);
-    expect(arrangement(second.now().design)).toEqual(arrangement(designed));
+    // Equal but for the person at the desk, who stays out of a file.
+    const unmanned: CanvasRoomDesign = { ...designed, furniture: designed.furniture.map(({ binding: _private, ...item }) => item) };
+    expect(arrangement(second.now().design)).toEqual(arrangement(unmanned));
     press(words.undo);
     expect(second.now().design).toEqual(roomLayoutDesign('kitchen'));
+});
+
+it('regression: no person or meeting id is anywhere in the exported file, and each is listed as left out; agents and sessions stay', async () => {
+    const { ports, saved } = host();
+    const ids = { person: 'person-9c1e', meeting: 'meeting-9c1e', agent: 'agent-9c1e', session: 'session-9c1e' } as const;
+    const kinds = Object.keys(ids) as (keyof typeof ids)[];
+    open(canvasRoomDesignFrom({
+        ...roomLayoutDesign('standup'), schemaVersion: 3,
+        furniture: kinds.map((kind, at) => ({ id: `desk-${at}`, kind: 'desk', position: [at - 2, 0, 0], yaw: 0, scale: [1, 1, 1], binding: { kind, id: ids[kind] } })),
+    }), ports);
+    press(words.exportModel);
+    await exportFile();
+    const text = new TextDecoder().decode(saved[0]!.data);
+    expect(kinds.filter((kind) => text.includes(ids[kind]))).toEqual(['agent', 'session']);
+    expect(screen.getAllByText(/who it belongs to, because it is private$/)).toHaveLength(2);
 });
 
 it('regression: a file the engine refuses says why, and nothing is placed', async () => {
