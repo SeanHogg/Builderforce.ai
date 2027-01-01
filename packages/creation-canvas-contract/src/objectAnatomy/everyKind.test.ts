@@ -69,9 +69,11 @@ describe('the anatomy of every kind', () => {
     expect(offered).toEqual([]);
   });
 
-  it('reads a renamed kind as the kind it became', () => {
-    expect(anatomyFieldsOf('task')).toContain('assignee');
-    expect(faultsOf(read(objectOf('aKindNobodyKnows')))).toEqual([]);
+  it('reads a renamed kind as the kind it became, and still opens a kind it has never heard of', () => {
+    const parts = (kind: string) => read(objectOf(kind)).parts.map(({ id }) => id);
+    expect(anatomyFieldsOf('customerInterview').length).toBeGreaterThan(0);
+    expect(parts('interview')).toEqual(parts('customerInterview'));
+    expect(parts('aKindNobodyKnows')).toEqual(['field:content']);
   });
 
   it('fails an empty document and leaves an empty frame unknown', () => {

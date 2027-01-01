@@ -86,7 +86,7 @@ describe('a test plan', () => {
   });
 
   it('regression: a suite that never ran and an audit nobody attached are unknown, not failed', () => {
-    const checks = [{ rule: 'hasRun', ok: false, detail: { required: 95 } }, { rule: 'accessibility', ok: false, detail: { audits: 0 } }, { rule: 'accessibility', ok: false, detail: { audits: 1 } }];
+    const checks: { rule: string; ok: boolean; detail: Record<string, number> }[] = [{ rule: 'hasRun', ok: false, detail: { required: 95 } }, { rule: 'accessibility', ok: false, detail: { audits: 0 } }, { rule: 'accessibility', ok: false, detail: { audits: 1 } }];
     expect(states(read(plan, { others, connections, readings: { gate: { checks } } }))).toEqual({
       has_cases: 'pass', gate_declared: 'pass', 'gate:hasRun:0': 'unknown', 'gate:accessibility:1': 'unknown', 'gate:accessibility:2': 'fail',
     });

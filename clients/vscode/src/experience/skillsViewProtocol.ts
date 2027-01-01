@@ -2,7 +2,7 @@ import type { ReviewEdits, RunStatus, Schedule, StepOutcome } from "@seanhogg/bu
 import type { LiveRunState } from "./skillRunnerPorts";
 
 /**
- * What the Skills view's host and its page say to each other. Pure types: the host
+ * What the Skills page's host and its page say to each other. Pure types: the host
  * (`skillsController.ts`) builds {@link SkillsState} projections of the store (never the
  * full skill JSON), the page (`webview/src/skills/`) renders them, and the page answers with
  * {@link SkillsInbound}. No secret value ever travels host to page; a typed secret goes

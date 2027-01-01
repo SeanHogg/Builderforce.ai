@@ -24446,6 +24446,7 @@
       "cancel": "Cancelación enviada al agente."
     },
     "unreachable": "No se pudo contactar con el agente. Inténtalo de nuevo.",
+    "noRun": "No se envió nada: este agente no tiene ninguna ejecución abierta en esta sesión.",
     "workforceRefused": "El equipo de agentes no lo aceptó: está detenido, superó el presupuesto o no hay nada de este agente que cancelar.",
     "workforceHeading": "Equipo de agentes",
     "workforceNoRun": "Ejecuta la app desde su vista previa para lanzar aquí sus agentes.",

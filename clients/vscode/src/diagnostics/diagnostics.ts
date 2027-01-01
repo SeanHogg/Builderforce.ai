@@ -39,13 +39,13 @@ function scoreIcon(score: number | null): vscode.ThemeIcon {
 }
 
 /**
- * Owns the Health view's "Audits" rows (`treeProvider`): security & compliance
+ * Owns the Insights kiosk's "Audits" rows (`treeProvider`): security & compliance
  * diagnostics that run against the active project's connected repos, showing each
  * one's latest rating. Scoped to the selected project (like Insights); re-fetches on project
  * change and on sign-in. Disposable.
  */
 export class DiagnosticsController implements vscode.Disposable {
-  /** The "Audits" rows; the Health view composes it as a section. */
+  /** The "Audits" rows; the Insights kiosk composes it as a section. */
   readonly treeProvider = new DiagnosticsTreeProvider();
   private readonly projectSub: vscode.Disposable;
   private disposed = false;

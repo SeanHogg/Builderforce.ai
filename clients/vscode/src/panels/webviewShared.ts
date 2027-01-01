@@ -123,7 +123,7 @@ export abstract class WebviewPanelBase<M extends WebviewInbound = WebviewInbound
   }
 
   /** Route the shared, host-owned cases; delegate everything else to the subclass.
-   *  The shared set lives in `webviewHostBridge` because the Evermind SIDEBAR VIEW
+   *  The shared set lives in `webviewHostBridge` because the chat VIEW
    *  answers the same messages and cannot extend this panel base. */
   private async dispatchMessage(msg: M): Promise<void> {
     if (this.disposed) return;

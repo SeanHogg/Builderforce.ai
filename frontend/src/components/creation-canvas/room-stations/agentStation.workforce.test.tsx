@@ -8,7 +8,7 @@ import { appManifestAgentNodes } from '@/lib/canvas/manifestAgents';
 
 /**
  * A WORKFORCE agent's station: its steer and cancel reach the workforce running in this tab (assign / cancelAgent), never the
- * server's run store, which has no run for it. An agent no workforce runs keeps the server controls (`agentStation.test.tsx`).
+ * server's run store, which has no run for it. An agent no workforce runs is controlled by its session run (`agentStation.test.tsx`).
  */
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')).realCatalogIntlMock(
@@ -101,11 +101,11 @@ describe('a workforce agent in the room', () => {
     expect(screen.queryByText('The agent could not be reached. Try again.')).toBeNull();
   });
 
-  it('an agent no workforce runs keeps the server controls', async () => {
+  it('an agent no workforce runs is not told to the workforce: a draft session has no run of its own to cancel', async () => {
     cells.set(`agent:${SESSION}:reviewer`, RUNNING);
     renderPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel run' }));
-    await waitFor(() => expect(callTool).toHaveBeenCalledWith('runtime.agents.cancel', { agentId: 'reviewer' }));
+    expect(await screen.findByText('Nothing was sent: this agent has no run open in this session.')).toBeInTheDocument();
     expect(workforce.cancelAgent).not.toHaveBeenCalled();
   });
 });

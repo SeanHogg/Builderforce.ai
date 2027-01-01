@@ -37,7 +37,7 @@ export interface SkillsControllerDeps {
 
 
 /**
- * The Skills view's brain: answers the page's messages (teach, review, run, schedule,
+ * The Skills page's brain: answers the page's messages (teach, review, run, schedule,
  * delete, toggles) and projects the store and the live run into the page's state. It
  * has no `vscode` import — the editor's dialogs and settings arrive as `ui`.
  */

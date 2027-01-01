@@ -24118,6 +24118,230 @@
     "loading": "正在加载简历…",
     "unavailable": "此简历链接不可用。"
   },
+  "sessionAgents": {
+    "loading": "正在加载此会话的智能体…",
+    "loadFailed": "无法加载此会话的智能体，正在重试。",
+    "draftSession": "此会话是保存在本设备上的草稿。将它保存到你的工作区后，智能体就能在其中工作。",
+    "appTeam": "应用自带的智能体：启动、审核与事件",
+    "picker": {
+      "title": "智能体",
+      "intro": "选择一个智能体，说明它在此会话中做什么，运行它并检查它的工作。",
+      "search": "查找智能体",
+      "leads": "建议的负责人",
+      "others": "其他智能体",
+      "assigned": "在此有任务",
+      "free": "在此暂无任务",
+      "none": "没有匹配的智能体。",
+      "run": {
+        "running": "工作中",
+        "unresponsive": "已停止汇报",
+        "succeeded": "已完成",
+        "failed": "失败",
+        "cancelled": "已停止"
+      },
+      "area": {
+        "idea": "负责创意",
+        "make": "负责制作",
+        "run": "负责运行",
+        "measure": "负责衡量",
+        "reach": "负责推广"
+      }
+    },
+    "panel": {
+      "label": "此会话中的 {name}",
+      "navigation": "智能体",
+      "back": "所有智能体",
+      "steps": "步骤",
+      "step": {
+        "describe": "描述",
+        "save": "保存",
+        "run": "运行",
+        "watch": "观察",
+        "validate": "验证"
+      },
+      "viewOnly": "你可以查看此智能体。更改或运行它需要此会话的编辑权限。",
+      "stale": "无法加载最新状态，正在重试。"
+    },
+    "next": {
+      "describe": "描述 {name} 在此做什么",
+      "save": "保存 {name} 在此的任务",
+      "saving": "正在保存…",
+      "openApp": "创建一个供 {name} 运行的应用",
+      "startApp": "启动应用并运行 {name}",
+      "run": "立即运行 {name}",
+      "runAgain": "再次运行 {name}",
+      "startingApp": "正在启动应用…",
+      "starting": "正在启动 {name}…",
+      "watch": "观察 {name} 工作",
+      "working": "{name} 正在工作，完成后会检查结果。",
+      "seeResult": "查看 {name} 做了什么",
+      "checking": "正在检查结果…",
+      "check": "检查结果",
+      "addCriteria": "说明怎样才算完成，以便检查"
+    },
+    "describe": {
+      "label": "{name} 在此做什么",
+      "instructions": "{name} 在此做什么",
+      "placeholder": "例如：把客户笔记整理成一页计划，并保持更新。",
+      "readOnly": "在此权限下，{name} 可以查看画板，但不能做任何更改，只能用文字回答。",
+      "model": "模型",
+      "modelAuto": "工作区默认"
+    },
+    "acceptance": {
+      "title": "完成标准",
+      "hint": "每次运行都会按这些标准检查。检查由另一个模型完成，并且必须给出证据。",
+      "placeholder": "例如：计划中的每一步都有日期",
+      "item": "完成标准第 {number} 条",
+      "removeItem": "移除第 {number} 条",
+      "remove": "移除",
+      "add": "添加一条标准"
+    },
+    "access": {
+      "title": "它可以接触什么",
+      "default": "画板上的所有内容",
+      "level": {
+        "none": "不可见",
+        "read": "只读",
+        "edit": "读取和编辑",
+        "ask": "每次更改前先问我"
+      },
+      "gone": "已不在画板上的对象",
+      "objectLevel": "对 {object} 的权限",
+      "removeObject": "移除 {object} 的单独规则",
+      "remove": "移除",
+      "choose": "选择一个设置单独规则的对象",
+      "add": "添加",
+      "askFirst": "{count, plural, =0 {以下操作前总是先问我…} other {以下操作前总是先问我…（已选 # 项）}}",
+      "tool": {
+        "board_read": "读取画板",
+        "objects_read": "读取对象",
+        "objects_add": "添加对象",
+        "objects_update": "更改对象",
+        "objects_delete": "删除对象",
+        "objects_arrange": "排列对象",
+        "objects_connect": "连接对象",
+        "objects_disconnect": "断开对象",
+        "room_create": "布置房间"
+      }
+    },
+    "save": {
+      "does": "做什么",
+      "doneWhen": "完成标准",
+      "empty": "尚未描述",
+      "criteria": "{count, plural, =0 {没有标准} other {# 条标准}}",
+      "objects": "{count, plural, =0 {没有单独规则} other {# 个对象有单独规则}}",
+      "model": "模型",
+      "modelAuto": "工作区默认",
+      "explain": {
+        "new": "此会话中尚未为 {name} 保存任何内容。",
+        "unsaved": "这些更改尚未保存。运行时使用的是已保存的内容。",
+        "saving": "正在保存…",
+        "saved": "已保存。{name} 的每次运行都会使用它。"
+      },
+      "state": {
+        "new": "尚未保存",
+        "unsaved": "有未保存的更改",
+        "saving": "正在保存…",
+        "saved": "已保存"
+      },
+      "failed": "操作未成功：{reason}"
+    },
+    "run": {
+      "app": {
+        "none": "智能体在会话的应用中工作，而此会话还没有应用。请先创建一个。",
+        "stopped": "{name} 在会话的应用中工作，但应用尚未运行。运行 {name} 会先启动应用。",
+        "running": "应用正在运行，{name} 将在其中工作。"
+      },
+      "phase": {
+        "app": "正在启动应用。应用就绪后 {name} 就会开始。",
+        "run": "正在启动 {name}…"
+      },
+      "failure": {
+        "runtime_unavailable": "{name} 未启动：应用没有运行。请启动应用后再运行。",
+        "already_running": "{name} 已在此会话中工作，可能在另一个窗口中。",
+        "no_instructions": "{name} 未启动：尚未保存它在此做什么。",
+        "access_unreadable": "{name} 未启动：无法读取已保存的权限。请重新保存。",
+        "agent_not_declared": "{name} 未启动：应用已不再声明此智能体。",
+        "not_yours": "你不能在此会话中运行 {name}。",
+        "app_failed": "{name} 未启动：应用启动失败。请打开应用查看原因。",
+        "timed_out": "{name} 未启动：应用启动时间过长。请打开应用查看原因。",
+        "other": "未启动：{reason}"
+      },
+      "schedule": "按计划运行",
+      "scheduleHint": "计划属于此会话：每次运行时，{name} 和会话中的其他智能体也会运行。"
+    },
+    "watch": {
+      "nothing": "{name} 还没有在此运行过。它工作时，步骤会显示在这里。",
+      "status": {
+        "running": "{name} 正在工作。",
+        "unresponsive": "{name} 已停止汇报：它所在的窗口被关闭或重新加载了。请再次运行。",
+        "succeeded": "{name} 已完成。",
+        "failed": "{name} 失败了。",
+        "cancelled": "{name} 已停止。"
+      },
+      "at": "它正在处理 {object}。",
+      "anObject": "一个对象",
+      "actions": "控制运行",
+      "steer": "引导",
+      "stop": "停止",
+      "steerLabel": "给 {name} 的消息",
+      "steerPlaceholder": "它应该怎样调整？",
+      "send": "发送",
+      "steered": "已发送。{name} 会在下一步之前读到。",
+      "stopped": "{name} 已停止。",
+      "refused": "操作未成功：{reason}",
+      "steps": "步骤（最新在前）",
+      "noSteps": "还没有步骤。"
+    },
+    "step": {
+      "goneObject": "已不在画板上的对象",
+      "serviceUp": "{name} 已在应用中运行",
+      "serviceDown": "{name} 在应用中失败",
+      "message": "有人说：{text}",
+      "refused": "（未执行）"
+    },
+    "validate": {
+      "nothing": "{name} 还没有在此运行过，因此没有可检查的内容。",
+      "stillOpen": "{name} 尚未完成。完成后会检查结果。",
+      "ended": {
+        "succeeded": "{name} 已完成。",
+        "failed": "{name} 失败了。",
+        "cancelled": "{name} 在完成前被停止。"
+      },
+      "checking": "正在检查结果…",
+      "totals": "{passed} 条通过，{failed} 条未通过，{unchecked} 条未检查。",
+      "error": {
+        "runtime_stopped": "{name} 所在的应用被停止了。",
+        "step_limit": "{name} 已用完一次运行允许的所有步骤。"
+      },
+      "noCriteria": "没有可用来检查的标准。请添加“完成标准”后再次运行。",
+      "verdict": {
+        "passed": "通过",
+        "failed": "未通过",
+        "not_checked": "未检查"
+      },
+      "evidence": "{count, plural, other {证据：# 个步骤}}",
+      "problem": {
+        "worker_model_unknown": "未检查：此次运行没有说明由哪个模型完成工作，因此无法选择另一个模型来检查。",
+        "no_evidence": "未检查：此次运行没有留下可检查的证据。",
+        "same_model": "未检查：只有完成工作的那个模型可用。",
+        "reviewer_unavailable": "未检查：目前没有模型可以进行检查。请稍后再试。"
+      },
+      "models": "由 {worker} 完成，由 {reviewer} 检查。",
+      "failed": "检查未能进行：{reason}"
+    },
+    "danger": {
+      "title": "危险区域",
+      "hint": "将 {name} 从此会话中移除：包括它的任务、权限和完成标准。它在画板上创建的内容会保留。",
+      "running": "{name} 仍在工作。请先停止它，再将它从此会话中移除。",
+      "remove": "从此会话中移除",
+      "confirm": "要将 {name} 从此会话中移除吗？它的任务、权限和完成标准都会被删除。"
+    },
+    "ask": {
+      "change": "{action}：{objects}",
+      "failed": "你的回答未被记录：{reason}"
+    }
+  },
   "agentForm": {
     "title": "在应用中定义智能体",
     "intro": "智能体声明在应用清单（builderforce.json）中。指定角色或工作负载，由宿主选择模型。",
@@ -24222,6 +24446,7 @@
       "cancel": "取消请求已发送给代理。"
     },
     "unreachable": "无法联系到代理，请重试。",
+    "noRun": "未发送任何内容：该代理在此会话中没有正在进行的运行。",
     "workforceRefused": "工作团队未接受该操作：它已停止、已超出预算，或该代理没有可取消的任务。",
     "workforceHeading": "工作团队",
     "workforceNoRun": "请先在预览中运行应用，再在这里启动它的代理。",

@@ -24421,6 +24421,7 @@
       "cancel": "Cancel sent to the agent."
     },
     "unreachable": "The agent could not be reached. Try again.",
+    "noRun": "Nothing was sent: this agent has no run open in this session.",
     "workforceRefused": "The workforce did not accept that: it is stopped, over budget, or has nothing of this agent to cancel.",
     "workforceHeading": "Workforce",
     "workforceNoRun": "Run the app from its preview to launch its agents here.",

@@ -39,16 +39,16 @@ function fmtUsd(n: number): string {
 }
 
 /**
- * Owns the live Insights surface: a status-bar item + the Health view's "Spend
+ * Owns the live Insights surface: a status-bar item + the Insights kiosk's "Spend
  * today" rows (`treeProvider`). Audience-aware (see `insightsCadence.ts`): a live
- * SSE stream only while the window is attended AND the Health view is visible,
+ * SSE stream only while the window is attended AND the Insights kiosk is visible,
  * slow cached reads while only the status bar shows, and nothing at all while the
  * window is unfocused or idle — refetching on return. Failures back off 15 s → 5 min.
  * Degrades gracefully when signed out and exposes a manual refresh. Disposable.
  */
 export class InsightsController implements vscode.Disposable {
   private readonly statusBar: vscode.StatusBarItem;
-  /** The "Spend today" rows; the Health view composes it as a section. */
+  /** The "Spend today" rows; the Insights kiosk composes it as a section. */
   readonly treeProvider = new InsightsTreeProvider();
   private controller: AbortController | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -71,7 +71,7 @@ export class InsightsController implements vscode.Disposable {
     this.statusBar.command = "builderforce.refreshInsights";
     this.subs = [
       // Insights key off the active project: restart against the new scope.
-      // (The Health view header names the project, so the scope stays visible.)
+      // (The World's header names the project, so the scope stays visible.)
       onProjectChange(() => void this.start()),
       // Leaving the window closes the stream; coming back reopens it (or refetches).
       vscode.window.onDidChangeWindowState(() => this.reconcile(false)),
@@ -94,7 +94,7 @@ export class InsightsController implements vscode.Disposable {
     return `${fmtUsd(s.todayCostUsd)}${cap}`;
   }
 
-  /** The Health view's visibility — the stream runs only while it is on screen. */
+  /** The Insights kiosk's visibility — the stream runs only while it is on screen. */
   setViewVisible(visible: boolean): void {
     if (this.viewVisible === visible) return;
     this.viewVisible = visible;

@@ -8,8 +8,8 @@ import { appManifestAgentNodes } from '@/lib/canvas/manifestAgents';
 
 /**
  * The agent station: it stands once per agent the app's manifest declares, reads its
- * state off the agent's run cell (not an animation), and steers / cancels through the
- * canvas's MCP tool-call client.
+ * state off the agent's run cell (not an animation), and steers / cancels the agent's run
+ * in the session, saying what really came of it.
  */
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')).realCatalogIntlMock(
@@ -30,8 +30,13 @@ vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => {
   };
 });
 
-const callTool = vi.hoisted(() => vi.fn(async (_tool: string, _args: Record<string, unknown>) => ({ ok: true })));
-vi.mock('@/lib/runTarget/runtimeTools/runtimeToolRouter', () => ({ callServerRuntimeTool: callTool }));
+const runsApi = vi.hoisted(() => ({
+  list: vi.fn(async (_sessionId: string): Promise<unknown[]> => []),
+  steer: vi.fn(async (_sessionId: string, _runId: number, message: string) => ({ id: 1, message })),
+  cancel: vi.fn(async (_sessionId: string, _runId: number): Promise<unknown> => ({})),
+}));
+vi.mock('@/lib/sessionAgentsApi', () => ({ sessionAgentRunsApi: runsApi, sessionAgentsApi: {} }));
+const OPEN_RUN = { id: 7, agentRef: 'manifest:reviewer', status: 'running' };
 
 const askBrain = vi.hoisted(() => vi.fn());
 vi.mock('../phase/CanvasPhaseContext', async (importOriginal) => ({
@@ -71,7 +76,7 @@ const RECOVERED: Partial<BrainRunSnapshot> = {
 
 function renderPanel(openWorldAgent?: (id: string) => void) {
   const bridge: CanvasBoardBridge = {
-    sessionId: SESSION, title: 'Agents', persistence: 'local', objects: OBJECTS, appManifest: null, agentNodes: appManifestAgentNodes(OBJECTS),
+    sessionId: SESSION, title: 'Agents', persistence: 'server', objects: OBJECTS, appManifest: null, agentNodes: appManifestAgentNodes(OBJECTS),
     openWorldAgent, viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn(),
   };
   const [instance] = roomStationInstances(OBJECTS).filter((candidate) => candidate.station === 'agents');
@@ -82,7 +87,8 @@ function renderPanel(openWorldAgent?: (id: string) => void) {
 
 afterEach(() => {
   cells.clear();
-  callTool.mockClear();
+  for (const call of Object.values(runsApi)) call.mockClear();
+  runsApi.list.mockResolvedValue([]);
   askBrain.mockClear();
   document.documentElement.removeAttribute('data-theme');
 });
@@ -107,22 +113,42 @@ describe('agent station', () => {
     expect(history[1]).toHaveTextContent('env.fs.read');
   });
 
-  it('steers and cancels through the MCP tool-call client, and chats through the one turn door', async () => {
+  it('steers and cancels the agent\'s run in the session, and chats through the one turn door', async () => {
+    runsApi.list.mockResolvedValue([OPEN_RUN]);
     cells.set(`agent:${SESSION}:reviewer`, RECOVERED);
     renderPanel();
     const steer = screen.getByRole('button', { name: 'Steer' });
     expect(steer).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Direction for the agent'), { target: { value: 'Only review the API folder' } });
     fireEvent.click(steer);
-    await waitFor(() => expect(callTool).toHaveBeenCalledWith('runtime.agents.steer', { agentId: 'reviewer', runId: 'run-7', message: 'Only review the API folder' }));
+    await waitFor(() => expect(runsApi.steer).toHaveBeenCalledWith(SESSION, 7, 'Only review the API folder'));
     expect(await screen.findByText('Direction sent to the agent.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel run' }));
-    await waitFor(() => expect(callTool).toHaveBeenLastCalledWith('runtime.agents.cancel', { agentId: 'reviewer', runId: 'run-7' }));
+    await waitFor(() => expect(runsApi.cancel).toHaveBeenCalledWith(SESSION, 7));
     expect(await screen.findByText('Cancel sent to the agent.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Ask Brain about this agent' }));
     expect(askBrain).toHaveBeenCalledWith(expect.stringContaining('"reviewer"'));
+  });
+
+  it.each([
+    ['there is no open run', async () => { runsApi.list.mockResolvedValue([{ ...OPEN_RUN, status: 'succeeded' }]); }, 'Nothing was sent: this agent has no run open in this session.'],
+    ['the API refuses', async () => { runsApi.list.mockResolvedValue([OPEN_RUN]); runsApi.cancel.mockRejectedValueOnce(new Error('The run is over')); }, 'The run is over'],
+  ])('regression: never says "sent" when %s', async (_case, arrange, said) => {
+    await arrange();
+    cells.set(`agent:${SESSION}:reviewer`, RECOVERED);
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel run' }));
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(screen.queryByText('Cancel sent to the agent.')).toBeNull();
+  });
+
+  it('a run open in the session can be cancelled from the desk, though no run cell of this tab shows it', async () => {
+    runsApi.list.mockResolvedValue([OPEN_RUN]);
+    renderPanel();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel run' })).toBeEnabled());
+    expect(screen.getByTestId('agent-station-panel')).toHaveAttribute('data-state', 'executing');
   });
 
   it('has nothing to cancel for an idle agent', () => {

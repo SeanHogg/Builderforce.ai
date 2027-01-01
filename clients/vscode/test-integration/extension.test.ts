@@ -50,13 +50,11 @@ suite('activation', () => {
   /**
    * `onStartupFinished` is the only activation event, so a throw inside `activate()`
    * leaves EVERY surface dead with nothing but a notification the user may have
-   * dismissed. The signed-in context key is what the eight sidebar views gate on, so
-   * an activation that half-ran is visible here as an unset key.
+   * dismissed. The BuilderForce icon is the way in to the World and the chat, so its
+   * container must be there whatever the sign-in state.
    */
-  test('activation sets the sign-in context key the sidebar views gate on', async () => {
+  test('activation leaves the BuilderForce icon in the activity bar', async () => {
     await vscode.extensions.getExtension(EXTENSION_ID)?.activate();
-    // `getContextKeyValue` is not public API; the observable proxy is that the view
-    // container resolves at all — an unset key would leave every view hidden.
     const containers = manifest().contributes.viewsContainers?.activitybar ?? [];
     assert.ok(containers.some((c) => c.id === 'builderforce'), 'the activity-bar container is not contributed');
   });

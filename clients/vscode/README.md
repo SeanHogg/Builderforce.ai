@@ -1,6 +1,7 @@
 # BuilderForce for VS Code
 
-A codebase-aware BuilderForce AI coding agent in your editor sidebar. It runs on the BuilderForce
+A codebase-aware BuilderForce AI coding agent in your editor. One icon opens the Agent World, where
+you see your agents, tasks and code, with the chat beside it. It runs on the BuilderForce
 gateway, on models on your own machine, or on coding agents you already have installed.
 
 ## Where this fits
@@ -29,7 +30,7 @@ Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([
   default every change and command asks for your approval first.
 - **Run your team's work from the editor** — open, update, and dispatch projects, tasks, and
   OKRs directly in chat, and kick off a run on a ticket and follow its status — no dashboard.
-  A **Work Inbox** in the sidebar shows what needs you (pending approvals) with one-click
+  **Needs you** in the World shows what waits on you (approvals, tasks, meetings) with one-click
   starts to **review your pull requests** and their CI, **fix a production error** from the
   error straight to the code, or **open a pull request** for your changes.
 - **It knows your codebase** — scans the open folder once (cached) and grounds every answer in
@@ -72,8 +73,8 @@ Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([
 ## Getting started
 
 1. Install the extension and open the folder you want to work in.
-2. Click the **BuilderForce** icon in the Activity Bar.
-3. Click **Sign In** (a browser opens to approve, or paste an API key from
+2. Click the **BuilderForce** icon in the Activity Bar. The World and the chat open, and the sidebar closes.
+3. Click **Sign in** in the chat or the World (a browser opens to approve, or paste an API key from
    https://builderforce.ai).
 4. Ask it to build or change something — it will scan the repo, propose edits, and apply
    them on your approval.

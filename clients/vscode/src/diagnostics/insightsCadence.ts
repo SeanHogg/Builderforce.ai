@@ -9,7 +9,7 @@
  * Now the stream only runs while someone can actually read it.
  */
 
-/** `stream` = live SSE (the Health view is on screen in an attended window);
+/** `stream` = live SSE (the Insights kiosk is on screen in an attended window);
  *  `poll` = slow one-shot reads of the server-cached snapshot (only the status bar
  *  is showing); `off` = nobody is looking, or signed out — no requests at all. */
 export type InsightsMode = "off" | "stream" | "poll";
@@ -18,14 +18,14 @@ export interface InsightsAudience {
   signedIn: boolean;
   /** Window focused AND recently used (`WindowState.focused && .active`). */
   attended: boolean;
-  /** The Health view (home of the "Spend today" rows) is visible. */
+  /** The Insights kiosk (home of the "Spend today" rows) is visible. */
   viewVisible: boolean;
 }
 
 export const INSIGHTS_CADENCE = {
   /** After the server closes a healthy stream (~5 min), wait this long before reopening. */
   RECONNECT_MS: 10_000,
-  /** Status-bar-only refresh while the window is attended but the Health view is hidden. */
+  /** Status-bar-only refresh while the window is attended but the Insights kiosk is hidden. */
   POLL_MS: 5 * 60_000,
   /** Focus/activity flips reopen the stream at most this often — `active` flips a lot. */
   REFRESH_MIN_GAP_MS: 30_000,

@@ -79,7 +79,7 @@ import { RESUME_TEMPLATES } from '@/lib/canvasResume';
 import { CANVAS_SESSION_ACTIONS } from '@/lib/canvasSessionActions';
 import { OUTCOME_METRIC_FAMILY_ORDER, OUTCOME_METRIC_MESSAGE_KEYS } from '@/lib/outcomeMetrics';
 import { AGENT_RUN_STATES, TRACE_CATEGORIES } from '@/lib/canvas/agentRunState';
-import { AGENT_RUN_CONTROL_TOOLS } from '@/lib/canvas/agentRunControl';
+import { AGENT_RUN_CONTROLS } from '@/lib/canvas/agentRunControl';
 import { AGENT_BUDGET_KEYS, MANIFEST_AGENT_DECLARATION_FIELDS } from '@/lib/canvas/manifestAgents';
 import { canvasComposerClarifiers } from '@/lib/canvasComposerIntents';
 import { AGENT_DRAFT_TRIGGER_KINDS, type AgentDraftRoleKind } from '@builderforce/creation-canvas-contract';
@@ -773,7 +773,7 @@ describe('room agent station catalogs', () => {
   // locale, not only match another catalog.
   const keys = [
     ...AGENT_RUN_STATES.map((state) => `roomAgents.state.${state}`),
-    ...Object.keys(AGENT_RUN_CONTROL_TOOLS).flatMap((control) => [`roomAgents.control.${control}`, `roomAgents.done.${control}`]),
+    ...Object.keys(AGENT_RUN_CONTROLS).flatMap((control) => [`roomAgents.control.${control}`, `roomAgents.done.${control}`]),
     ...MANIFEST_AGENT_DECLARATION_FIELDS.map((field) => `roomAgents.field.${field}`),
     ...TRACE_CATEGORIES.map((category) => `roomAgents.category.${category}`),
   ];

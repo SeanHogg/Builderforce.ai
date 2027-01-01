@@ -27,7 +27,7 @@ export class MeetingItem extends vscode.TreeItem {
   }
 }
 
-/** The Inbox view's "Meetings" group: upcoming and live meetings, live first. */
+/** The "Meetings" list under Needs you: upcoming and live meetings, live first. */
 export class MeetingsTreeProvider implements vscode.TreeDataProvider<MeetingItem> {
   private readonly _onDidChange = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this._onDidChange.event;

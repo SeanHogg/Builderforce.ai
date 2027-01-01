@@ -53,6 +53,17 @@ const INTERNAL: Record<string, string> = {
   'builderforce.openKnowledgeReview': 'PreFetch "choose folder to review" chip command (agent-tools knowledgeRows)',
   'builderforce.localWork.createLinkedTicket': 'local work tree: executed by the chat/agent tools, not the palette',
   'builderforce.localWork.readTicket': 'local work tree: executed by the chat/agent tools, not the palette',
+  // The focus commands of the former sidebar sections, which people have keybindings on (`panels/legacyViewCommands.ts`).
+  'builderforce.welcome.focus': 'former section: opens the World on Needs you',
+  'builderforce.work.focus': 'former section: opens the World on Needs you',
+  'builderforce.inbox.focus': 'former section: opens the World on Needs you',
+  'builderforce.localWork.focus': 'former section: opens the World on Changes',
+  'builderforce.changes.focus': 'former section: opens the World on Changes',
+  'builderforce.health.focus': 'former section: opens Insights',
+  'builderforce.evermind.focus': 'former section: opens Knowledge on the models',
+  'builderforce.skills.focus': 'former section: opens Knowledge on the procedures',
+  'builderforce.voiceMarketplace.focus': 'former section: opens the Marketplace',
+  'builderforce.chatViewSidebar.focus': 'former section: opens the chat',
 };
 
 describe('command parity: package.json contributes.commands <-> registerCommand', () => {

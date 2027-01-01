@@ -15,9 +15,8 @@ const source = screens.map((f) => readFileSync(path.join(skillsDir, f), "utf8"))
 describe("Skills page (the one bundled webview)", () => {
   // regression: the Skills view built its own <!DOCTYPE> shell and shipped its own inline stylesheet
   // instead of the ONE shell that loads the ONE stylesheet.
-  it("regression: the provider uses the shared bundle shell, not a shell or stylesheet of its own", () => {
-    const provider = read("src", "experience", "skillsView.ts");
-    expect(provider).toContain("renderWebviewHtml(");
+  it("regression: the page is part of the World's bundle, with no shell or stylesheet of its own", () => {
+    const provider = read("src", "experience", "skillsPlace.ts");
     expect(provider).not.toMatch(/<!DOCTYPE|<style|<script|SKILLS_CSS/i);
     expect(readdirSync(path.join(root, "src", "experience")).filter((f) => /^skills(Client|ViewHtml|ViewStyles)/.test(f))).toEqual([]);
   });

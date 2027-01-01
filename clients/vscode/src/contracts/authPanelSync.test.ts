@@ -3,46 +3,26 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Auth-gated webviews (Evermind sidebar + Brain/panel base) must agree with the
+ * Auth-gated webviews (the chat, the World, the panel base) must agree with the
  * host's signed-in state after login. These source guards lock the wiring that
- * made Evermind show "Sign in to BuilderForce to start." while the host toasted
+ * made a surface show "Sign in to BuilderForce to start." while the host toasted
  * "BuilderForce: signed in."
  */
 const src = (...parts: string[]) => readFileSync(join(__dirname, "..", ...parts), "utf8");
 
 describe("post-login auth surface sync", () => {
   const extension = src("extension.ts");
-  const evermind = src("panels/evermindView.ts");
   const shared = src("panels/webviewShared.ts");
   const app = src("..", "webview", "src", "WorkspaceApp.tsx");
 
-  it("awaits the signed-in context flip before refreshing Evermind", () => {
-    // A fire-and-forget sync left `when: builderforce.signedIn` false while
-    // `evermindView?.refresh()` ran — a no-op on an unresolved view.
+  it("awaits the signed-in context flip before refreshing the surfaces", () => {
+    // A fire-and-forget sync left `builderforce.signedIn` false while the surfaces refreshed.
     expect(extension).toMatch(/await syncSignedInContext\(context\);\s*\n\s*bfApi\.clearJwt\(\)/);
-    expect(extension).toContain("refreshAuthBoundSurfaces()");
-    expect(extension).toContain("evermindView?.refresh()");
+    expect(extension).toMatch(/function refreshAuthBoundSurfaces\(\): void \{\s*\n\s*refreshWorkspaceSurfaces\(\);/);
   });
 
   it("re-pushes webview init when auth sessions change out-of-band", () => {
     expect(extension).toMatch(/onDidChangeSessions[\s\S]*refreshAuthBoundSurfaces\(\)/);
-  });
-
-  it("registers the Evermind message listener before setting html", () => {
-    const resolve = evermind.slice(
-      evermind.indexOf("resolveWebviewView"),
-      evermind.indexOf("refresh():"),
-    );
-    expect(resolve.indexOf("onDidReceiveMessage")).toBeGreaterThan(-1);
-    expect(resolve.indexOf("onDidReceiveMessage")).toBeLessThan(resolve.indexOf("webview.html"));
-  });
-
-  it("pushes init from resolveWebviewView, not only from ready", () => {
-    const resolve = evermind.slice(
-      evermind.indexOf("resolveWebviewView"),
-      evermind.indexOf("refresh():"),
-    );
-    expect(resolve).toMatch(/void this\.sendInit\(\)/);
   });
 
   it("registers panel message listeners before setting html", () => {
@@ -69,14 +49,14 @@ describe("post-login auth surface sync", () => {
     expect(chatView).not.toContain("secrets.onDidChange");
   });
 
-  it("contributes the chat view to the secondary sidebar with an activity-bar fallback", () => {
+  it("regression: one chat view, and one view behind the BuilderForce icon", () => {
     const manifest = JSON.parse(src("..", "package.json")) as {
       contributes: { viewsContainers: Record<string, { id: string }[]>; views: Record<string, { id: string; when?: string }[]> };
     };
     const secondary = manifest.contributes.viewsContainers.secondarySidebar ?? [];
     expect(secondary.map((c) => c.id)).toContain("builderforce-chat");
     expect(manifest.contributes.views["builderforce-chat"].map((v) => v.id)).toEqual(["builderforce.chatView"]);
-    expect(manifest.contributes.views.builderforce.map((v) => v.id)).toContain("builderforce.chatViewSidebar");
+    expect(manifest.contributes.views.builderforce.map((v) => v.id)).toEqual(["builderforce.launcher"]);
   });
   it("shows the sign-in wall only when signedIn is false, not when the token is late", () => {
     // `!signedIn || !getToken()` conflated a missing JWT with logged-out and
@@ -135,8 +115,7 @@ describe("post-login auth surface sync", () => {
   });
 
   it("ships the shared auth labels to every auth-gated surface", () => {
-    for (const file of ["workspace/workspaceInit.ts", "panels/evermindView.ts"]) {
-      expect(src(file)).toContain("...authLabels()");
-    }
+    // The chat, the editor tab and the World all start from the one workspace frame.
+    expect(src("workspace/workspaceInit.ts")).toContain("...authLabels()");
   });
 });

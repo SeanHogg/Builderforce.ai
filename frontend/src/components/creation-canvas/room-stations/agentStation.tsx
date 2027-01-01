@@ -5,6 +5,8 @@ import { manifestAgentDeclarationRows, manifestAgentRef, type ManifestAgent } fr
 import { ATTENTION_STATES, agentRunKey, agentStateFromSnapshot, type AgentRunState } from '@/lib/canvas/agentRunState';
 import { runAgentControl, type AgentRunControl } from '@/lib/canvas/agentRunControl';
 import type { RoomStationInstance } from '@/lib/canvas/roomStations';
+import { latestRun } from '@/lib/sessionAgents/runSteps';
+import { useSessionRuns } from '@/lib/sessionAgents/sessionRuns';
 import { publishedWorkforceFor } from '@/lib/workforce/publishWorkforceRuns';
 import { runWorkforceAgentControl } from '@builderforce/agent-workforce';
 import { useCanvasBoardBridge, type CanvasBoardBridge } from '../canvasBoardBridge';
@@ -20,8 +22,8 @@ import agentStyles from './agentStation.module.css';
  *
  * The state is read off the agent's run cell (`useRunSnapshot`) through the one pure
  * mapping (`agentStateFromSnapshot`), never off an animation: a stand that looks busy is
- * a run that is busy. Steer and cancel go through the canvas's existing MCP tool-call
- * client (`runAgentControl`); talking ABOUT the agent goes through the canvas's ONE turn
+ * a run that is busy. Steer and cancel go to the agent's run in the session
+ * (`runAgentControl`), and say what came of it; talking ABOUT the agent goes through the canvas's ONE turn
  * door (`askBrain`), so there is never a second composer in the room. When the agent is one
  * of the app's own (a workforce in this tab), the desk opens its launch, grant review and approvals in the World Agents tab.
  */
@@ -53,7 +55,11 @@ function useAgent(instance: RoomStationInstance): AgentReading | null {
   const agentNodes = board?.agentNodes ?? null;
   const agent = useMemo(() => agentNodes?.find((node) => node.id === ref)?.data.manifestAgent ?? null, [agentNodes, ref]);
   const snapshot = useRunSnapshot(board && agent ? agentRunKey(board.sessionId, agent.id) : null);
-  const state = useMemo(() => agentStateFromSnapshot(snapshot), [snapshot]);
+  const cellState = useMemo(() => agentStateFromSnapshot(snapshot), [snapshot]);
+  // Its run in the session, wherever it is hosted: no run cell of this tab shows that one.
+  const { runs } = useSessionRuns(board?.persistence === 'server' ? board.sessionId : null);
+  const run = agent && latestRun(runs ?? [], manifestAgentRef(agent.id));
+  const state: AgentRunState = cellState === 'idle' && run?.status === 'running' ? 'executing' : cellState;
   return board && agent ? { board, agent, snapshot, state } : null;
 }
 
@@ -92,13 +98,11 @@ function AgentPanel({ instance }: { instance: RoomStationInstance }) {
       if (result.ok && control === 'steer') setMessage('');
       return;
     }
-    try {
-      await runAgentControl(control, { agentId: agent.id, runId: snapshot.turn?.id ?? null, message });
+    const outcome = await runAgentControl(control, { sessionId: board.persistence === 'server' ? board.sessionId : null, agentId: agent.id, message });
+    if (outcome.ok) {
       setStatus({ tone: 'done', text: t(`done.${control}` as 'done.steer') });
       if (control === 'steer') setMessage('');
-    } catch {
-      setStatus({ tone: 'refused', text: t('unreachable') });
-    }
+    } else setStatus({ tone: 'refused', text: outcome.code === 'no_run' ? t('noRun') : outcome.reason || t('unreachable') });
   };
   const disabled = (control: (typeof CONTROLS)[number]) => (control.needsMessage ? !message.trim() : SETTLED_STATES.has(state));
 

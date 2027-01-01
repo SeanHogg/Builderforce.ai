@@ -24446,6 +24446,7 @@
       "cancel": "Abbruch an den Agenten gesendet."
     },
     "unreachable": "Der Agent war nicht erreichbar. Versuch es erneut.",
+    "noRun": "Es wurde nichts gesendet: Dieser Agent hat in dieser Sitzung keinen offenen Lauf.",
     "workforceRefused": "Die Belegschaft hat das nicht angenommen: Sie ist gestoppt, über dem Budget oder von diesem Agenten läuft nichts, das sich abbrechen ließe.",
     "workforceHeading": "Belegschaft",
     "workforceNoRun": "Starte die App in ihrer Vorschau, um ihre Agenten hier zu starten.",
