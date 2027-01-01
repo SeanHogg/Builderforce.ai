@@ -6,9 +6,8 @@ import { listsGlb, refusalOf, TRIANGLE_BYTES, triangleDocument, triangleGlb } fr
 import { packedSource, packing } from './__fixtures__/packedFile';
 import { importModel } from './importModel';
 import { writeGlb } from './mesh/glbContainer';
-import { gltfSource, primitivesOf, readFloats, readWholes, type GltfObject, type GltfSource } from './mesh/gltfDocument';
-import { finish, STEP_ITEMS, type Steps } from './mesh/steps';
-import { openModelSteps } from './openModel';
+import { gltfSource, primitivesOf, readFloats, wholesSteps, type GltfObject, type GltfSource } from './mesh/gltfDocument';
+import { finish, STEP_ITEMS } from './mesh/steps';
 import { shownPrimitives } from './twin/twinMorph';
 
 const triangle = { attributes: { POSITION: 0 } };
@@ -94,14 +93,11 @@ describe('morph targets', () => {
     expect(openModel({ data: withTargets(3) }, { stored: true, asPiece: true }).facts.triangles).toBe(1);
   });
 
-  it.each([['that say nothing', {}], ['that are no targets', 0]])('regression: %s are gone through in steps too, so a page can end it', (_what, target) => {
-    const as = { stored: true, asPiece: true };
-    const data = withTargets(5 * STEP_ITEMS, target);
-    for (const steps of [openModelSteps({ data }, as), packing(data, as)] as Steps<unknown>[]) {
-      let stops = 0;
-      while (!steps.next().done) stops += 1;
-      expect(stops).toBeGreaterThanOrEqual(5);
-    }
+  it.each([['that say nothing', {}], ['that are no targets', 0]])('regression: %s are packed in steps too, so it can be ended', (_what, target) => {
+    const steps = packing(withTargets(5 * STEP_ITEMS, target), { stored: true, asPiece: true });
+    let stops = 0;
+    while (!steps.next().done) stops += 1;
+    expect(stops).toBeGreaterThanOrEqual(5);
   });
 
   it.each([
@@ -139,7 +135,7 @@ describe('strips and fans', () => {
     const shapes = shapesOf(source);
     expect(shapes.some((shape) => 'mode' in shape)).toBe(false);
     expect(new Set(shapes.map((shape) => attributesOf(shape).POSITION)).size).toBe(1);
-    expect(shapes.map(({ indices }) => [...readWholes(source, indices)!.values])).toEqual([[0, 1, 2, 2, 1, 3], [1, 2, 0, 2, 3, 0], [3, 2, 1, 1, 2, 0]]);
+    expect(shapes.map(({ indices }) => [...finish(wholesSteps(source, indices))!.values])).toEqual([[0, 1, 2, 2, 1, 3], [1, 2, 0, 2, 3, 0], [3, 2, 1, 1, 2, 0]]);
   });
 });
 

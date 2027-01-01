@@ -2166,6 +2166,8 @@
   font-size: var(--font-size-body, 13px);
   line-height: 1.4;
 }
+/* Inside its card, whose edge would cut an outer ring. */
+.bf-cmp-input:focus-visible { outline: 2px solid var(--bf-accent, #3b82f6); outline-offset: -2px; border-radius: 6px; }
 .bf-cmp-input::placeholder { color: var(--bf-text-muted, #8a8a8a); }
 .bf-cmp-input:disabled { cursor: not-allowed; opacity: 0.6; }
 

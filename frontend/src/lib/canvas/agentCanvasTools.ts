@@ -30,6 +30,7 @@ import { canvasChangesCanAutoApply, type ProposedCanvasChange } from '@/domains/
 import { manifestAgentRef } from '@/lib/canvas/manifestAgents';
 import { callAgentCanvasToolApi } from '@/lib/canvas/agentCanvasToolApi';
 import type { AwaitingServer } from '@/lib/canvas/awaitingServer';
+import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { canvasCallRoute, wasAssigned } from '@/lib/sessionAgents/sessionAssignments';
 
 /** Who an agent's canvas call is attributed to. */
@@ -160,7 +161,7 @@ function attribute(change: ProposedCanvasChange, author: AgentCanvasAuthor): Pro
   return { ...change, node: { ...change.node, data: { ...change.node.data, [CANVAS_OBJECT_AUTHOR_FIELD]: { ...author } } } };
 }
 
-// ── The connected canvas (one per tab: the open board) ─────────────────────────────────────────────
+// ── The connected canvas (one per tab: the board on screen) ─────────────────────────────────────────────
 
 interface ConnectedCanvas {
   host: AgentCanvasToolHost;
@@ -178,6 +179,7 @@ const AWAITING_REASON: Record<AwaitingServer, string> = {
   refused: 'This session could not be saved to the workspace, so an agent cannot change its canvas. Nothing changed.',
   unreadable: 'This session was deleted or is no longer shared with this person, so an agent cannot change its canvas. Nothing changed.',
   unreachable: 'This session could not be loaded from the workspace, so an agent cannot change its canvas yet. Nothing changed. Try again in a moment.',
+  unopened: 'This session could not be opened on this device, so an agent cannot change its canvas. Nothing changed.',
 };
 
 let connected: ConnectedCanvas | null = null;
@@ -261,6 +263,7 @@ export function useAgentCanvasToolHost(deps: {
     live.current = deps;
   });
   const { stage } = deps;
+  const own = useRef<ConnectedCanvas | null>(null);
   useEffect(() => {
     const host = createStageAgentCanvasToolHost({
       actions: () => live.current.canvasActions,
@@ -273,8 +276,16 @@ export function useAgentCanvasToolHost(deps: {
         if (canvasChangesCanAutoApply(next)) live.current.setAutoApplyPending(true);
       },
     });
-    return connectAgentCanvasHost({
+    const canvas: ConnectedCanvas = {
       host, actions: () => live.current.canvasActions, sessionId: () => live.current.sessionId, awaitingServer: () => live.current.awaitingServer ?? null,
-    });
+    };
+    // The connected board stays connected when its stage is replaced, also behind a page that covers it.
+    if (own.current && connected === own.current) connected = canvas;
+    own.current = canvas;
   }, [stage]);
+  useEffect(() => () => { if (connected === own.current) connected = null; }, []);
+  // Boards stay mounted behind the one on screen, so being mounted last says nothing. The board left on screen last stays connected
+  // behind a page that covers it: its agents go on.
+  const onScreen = useBoardOnScreen();
+  useEffect(() => { if (onScreen && own.current) connectAgentCanvasHost(own.current); }, [onScreen, stage]);
 }

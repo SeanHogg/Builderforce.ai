@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { UNNAMED_SESSION, givenBoardName, replacesUnseenName } from './boardName.js';
+import { UNNAMED_SESSION, givenBoardName, replacesUnseenFolder, replacesUnseenName } from './boardName.js';
 
 it.each([
   ['a name given since, over none', 'Theirs', { title: 'Mine', titleWas: null }, true],
@@ -11,6 +11,18 @@ it.each([
   ['a name, by a client that does not say', 'Theirs', { title: 'Mine' }, false],
 ])('regression: a rename finds %s', (_case, current, rename, unseen) => {
   expect(replacesUnseenName(current, rename)).toBe(unseen);
+});
+
+it.each([
+  ['a folder chosen since, over none', 'Theirs', { folder: 'Mine', folderWas: null }, true],
+  ['a folder chosen since, when it takes the board out of one', 'Theirs', { folder: null, folderWas: 'Old' }, true],
+  ['the folder it was made over, whatever its case', 'Old', { folder: 'Mine', folderWas: 'old' }, false],
+  ['the very folder it gives', 'Mine', { folder: 'mine', folderWas: null }, false],
+  ['no folder', null, { folder: 'Mine', folderWas: 'Old' }, false],
+  ['a folder, by a write that says nothing of it', 'Theirs', { folderWas: null }, false],
+  ['a folder, by a client that does not say', 'Theirs', { folder: 'Mine' }, false],
+])('regression: a move to a folder finds %s', (_case, current, move, unseen) => {
+  expect(replacesUnseenFolder(current, move)).toBe(unseen);
 });
 
 it('a name somebody gave is that name, trimmed', () => {

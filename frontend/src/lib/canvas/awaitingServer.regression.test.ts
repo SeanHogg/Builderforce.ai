@@ -1,14 +1,19 @@
+/** @vitest-environment jsdom */
 /**
  * The first Send on a brand-new session records its outcome before the server has the session: it was answered "Session not found"
  * and the outcome was lost.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const apiRequest = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/apiClient', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/apiClient')>()), apiRequest }));
 
-import { isSessionHeld, noteSessionHeld, whenSessionHeld } from '@/lib/activeCanvasSyncStatus';
+import { isSessionHeld, noteSessionHeld, SessionChangedError, whenSessionHeld } from '@/lib/activeCanvasSyncStatus';
+import { clearSession, persistTenantSession } from '@/lib/auth';
 import { creationSessionsApi } from '@/lib/builderforceApi';
+import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
+import { recordedFailure } from '@/lib/reportError';
+import type { Tenant } from '@/lib/types';
 import { takesNoAssignments } from './awaitingServer';
 
 const outcome = (phase: 'started' | 'succeeded') => ({ correlationId: 'm1', action: 'prompt.evaluate', phase } as const);
@@ -49,9 +54,57 @@ describe('a write that waits for the server to hold the session', () => {
     noteSessionHeld('failing', true);
     await expect(sent).rejects.toThrow('offline');
   });
+
+  describe('after somebody else signed in on the same tab', () => {
+    const signIn = (sub: string, tid: number) =>
+      persistTenantSession(`h.${btoa(JSON.stringify({ sub, tid }))}.s`, { id: String(tid), name: 'W' } as Tenant);
+    afterEach(() => clearSession());
+
+    it.each([
+      ['another person', 'bob', 1],
+      ['another workspace', 'ann', 2],
+    ])('regression: a write is not sent as %s', async (_who, sub, tid) => {
+      signIn('ann', 1);
+      noteSessionHeld('shared', false);
+      const dropped = expect(creationSessionsApi.recordOutcome('shared', outcome('started'))).rejects.toBeInstanceOf(SessionChangedError);
+      signIn(sub, tid);
+      const own = creationSessionsApi.recordOutcome('shared', outcome('succeeded'));
+      noteSessionHeld('shared', true);
+      await own;
+      await dropped;
+      expect(apiRequest).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(apiRequest.mock.calls[0])).toContain('succeeded');
+    });
+
+    it('a renewed token of the same person and workspace still sends it', async () => {
+      signIn('ann', 1);
+      noteSessionHeld('renewed', false);
+      const sent = creationSessionsApi.recordOutcome('renewed', outcome('started'));
+      persistTenantSession(`h.${btoa(JSON.stringify({ sub: 'ann', tid: 1, iat: 5 }))}.s`, { id: '1', name: 'W' } as Tenant);
+      noteSessionHeld('renewed', true);
+      await sent;
+      expect(apiRequest).toHaveBeenCalledTimes(1);
+    });
+
+    it('regression: signing out empties what waits, also for the same person coming back, and the session is still not held', async () => {
+      signIn('ann', 1);
+      noteSessionHeld('left', false);
+      const dropped = creationSessionsApi.recordOutcome('left', outcome('started'));
+      clearSession();
+      // It ends at once, so nothing that waited for it stays busy, and no reporter calls it a failure.
+      const error: unknown = await dropped.catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(SessionChangedError);
+      expect(recordedFailure('Recording an outcome', 'fallback')(error)).toBe('fallback');
+      reportLocalFirstFailure('here', error);
+      expect(isSessionHeld('left')).toBe(false);
+      signIn('ann', 1);
+      noteSessionHeld('left', true);
+      expect(apiRequest).not.toHaveBeenCalled();
+    });
+  });
 });
 
 it('only a session the workspace does not take, or no longer gives, holds no assignments', () => {
-  expect((['opening', 'saving', 'refused', 'unreadable', 'unreachable'] as const).filter(takesNoAssignments)).toEqual(['refused', 'unreadable']);
+  expect((['opening', 'saving', 'refused', 'unreadable', 'unreachable', 'unopened'] as const).filter(takesNoAssignments)).toEqual(['refused', 'unreadable']);
   expect(takesNoAssignments(null)).toBe(false);
 });

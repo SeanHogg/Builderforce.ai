@@ -87,8 +87,8 @@ export const APPROVED_PERMANENT = [
   },
   // The live Canvas browser tests follow the deployed app; each edit reviewed against its product commit, 2026-12-25.
   ...[
-    ['qa-e2e/tests/creation-canvas.spec.ts', 'a1ce17286680232092d7c5fb78fb4ebf81acd2a3', 'Re-bound 2026-12-31 (the World is the only workspace): The QA object is added on the World\'s ground and opened in its object panel, and an old `?surface=graph` link is asserted to open the same session in the World with no panel, because the flat board is deleted (spec §5). Before: Guest cases open a context without the signed-in storage state. The first send picks Local only through one helper. The narrow World case asserts the World and its own no-WebGL notice in place of the deleted fallback heading. The workforce kit case fills in the brief, asserts that nothing is reviewed before it, then opens the permission review and sees Accept and activate. Earlier corrections (active headers, visible workforce names, return from Code to Preview) are kept. 2026-12-30: shared picker and rename helpers. The private-board case first proves the server holds the title, then checks the whole guest page and every response for it, not only the title field.'],
-    ['qa-e2e/tests/creation-canvas-release.spec.ts', '8ea08a54ab0b809ec0964469e724ee1f024c2cf5', 'Re-bound 2026-12-31 (the World is the only workspace): Settings open from the Outline\'s object actions and Voice is added through the World\'s picker instead of on the Board; the dropped \'Top requested features\' card check is still made in the Outline a few lines later. Before: The delivery case serves its board through the sync pull and answers the sync push itself. The outline cases expect the cards their template places, by exact name, and the workflow case places the Campaign studio template first, because a new board holds only Brain. Earlier corrections (Board and World navigation, More menu, Marketplace pack, tutorial, sync status) are kept. 2026-12-30: the delivery case opens each card from the outline and stops any request that names its invented board. The Brain review case scripts a removal, the only change that still waits for review, and checks the card before and after. A guest Voice shows the save notice; dictation moved to a new workspace case. The Dashboard and Brainstorm cases check the list the server holds. One new case expects a reply from a real model.'],
+    ['qa-e2e/tests/creation-canvas.spec.ts', 'ed94b4e03490d95dfb0f97138525debe7162c0d1', 'Re-bound 2027-01-01: the workforce kit case no longer fills in a team brief, because 2dc4a20c0 removed it; it opens an agent, asserts that no work can be assigned before the permission review is accepted, accepts, and asserts that it then can. Before: Re-bound 2026-12-31 (the World is the only workspace): The QA object is added on the World\'s ground and opened in its object panel, and an old `?surface=graph` link is asserted to open the same session in the World with no panel, because the flat board is deleted (spec §5). Before: Guest cases open a context without the signed-in storage state. The first send picks Local only through one helper. The narrow World case asserts the World and its own no-WebGL notice in place of the deleted fallback heading. The workforce kit case fills in the brief, asserts that nothing is reviewed before it, then opens the permission review and sees Accept and activate. Earlier corrections (active headers, visible workforce names, return from Code to Preview) are kept. 2026-12-30: shared picker and rename helpers. The private-board case first proves the server holds the title, then checks the whole guest page and every response for it, not only the title field.'],
+    ['qa-e2e/tests/creation-canvas-release.spec.ts', 'f0fca492f9243e1bafd9e91a41724cb50640abe6', 'Re-bound 2027-01-01: Flat / 3D is one action named after the view it goes to (2dc4a20c0), so the case asserts the name that is offered and that the other is gone, in place of a pressed state. Before: Re-bound 2026-12-31 (the World is the only workspace): Settings open from the Outline\'s object actions and Voice is added through the World\'s picker instead of on the Board; the dropped \'Top requested features\' card check is still made in the Outline a few lines later. Before: The delivery case serves its board through the sync pull and answers the sync push itself. The outline cases expect the cards their template places, by exact name, and the workflow case places the Campaign studio template first, because a new board holds only Brain. Earlier corrections (Board and World navigation, More menu, Marketplace pack, tutorial, sync status) are kept. 2026-12-30: the delivery case opens each card from the outline and stops any request that names its invented board. The Brain review case scripts a removal, the only change that still waits for review, and checks the card before and after. A guest Voice shows the save notice; dictation moved to a new workspace case. The Dashboard and Brainstorm cases check the list the server holds. One new case expects a reply from a real model.'],
   ].map(([file, blob, changed]) => ({
     file, blob, changed, approvedBy: APPROVED_BY,
     reason: 'Deliberate product changes moved what these tests drive: board sync (057a1dd8e), the model choice before the first send, the team brief before the grants (0fddc220c), the World without a separate fallback page (c54669dca0), and new boards without sample cards. No scenario is dropped.',
@@ -374,11 +374,11 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/components/creation-canvas/room-stations/agentStation.test.tsx',
-    blob: '61ae108e991b57d319b0cc3a60775574b8eea33d',
+    blob: '16210d831a3da9d960e800b46af837f500101ce2',
     // Steer and cancel target the session run, with refusal and recovered-run coverage.
-    changed: 'Adds a regression for the focused HQ agent opening the shared World.',
+    changed: 'Adds a regression for the focused HQ agent opening the shared World. Re-bound 2027-01-01: the board fixture states that the session is settled, a field the board now publishes; no assertion changed.',
     reason: 'P5 routes the existing project entry point into the shared shell.',
-    approvedBy: 'user (2026-12-31)',
+    approvedBy: 'user (2026-12-31); the 2027-01-01 re-binding by the planning model',
   },
   {
     file: 'packages/agent-tools/src/knowledge/replicatedStore.unchangedBody.test.ts',
@@ -403,12 +403,12 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/panels/visualizationPanel.test.ts',
-    blob: '764288cb2404e131668ea928844f4a0845b140df',
+    blob: '7ed114a7de9a6342a0d84bb1ca6c4c7f94cf954a',
     // Exercise World places without a selected project, message routing, visibility and disposal.
     // Re-bound 2026-12-31: appends two regression cases, an object opening on its own canvas and Insights without a project.
-    changed: "Adds regressions for project labels and deep links, board authorization and historical audit source revisions; adds a regression that a failed gitContext import on Open on GitHub is surfaced (mocks gain workspace and surfaceError).",
-    reason: "The shared panel owns these actions for all entry points.",
-    approvedBy: 'user (2026-12-31)',
+    changed: "Adds regressions for project labels and deep links, board authorization and historical audit source revisions; adds a regression that a failed gitContext import on Open on GitHub is surfaced (mocks gain workspace and surfaceError). Re-bound 2027-01-01: removes the case that closing the panel saves the office edit still settling, with the host function it called.",
+    reason: "The shared panel owns these actions for all entry points. The editor no longer keeps an office of its own (one World in every product): it is the session's room object, and the session's board saves its last edit when it closes (useBoardAutosave.regression.test.tsx).",
+    approvedBy: 'user (2026-12-31); the 2027-01-01 re-binding by the planning model',
   },
   {
     file: 'clients/vscode/src/contracts/authPanelSync.test.ts',

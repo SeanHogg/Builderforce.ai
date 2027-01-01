@@ -4,7 +4,7 @@ import { evaluateArtifact, rowPrompt, type EvaluateArtifactDeps } from './evalua
 import type { CloudEvalEngine } from './evalServeAdapters';
 import { artifactDigest } from './evalFixtures.testUtil';
 import { FakeArtifactRepository, FakeModelEvals, FakeSpanSink, steppingClock } from './modelArtifactFakes.testUtil';
-import { EVAL_DATASET_ROWS as rows, EVAL_FILES, EVAL_SPLIT_ROWS as evalRows, EVAL_TRACE as TRACE, TRAIN_SPLIT_ROWS, seedEvalArtifact, seedEvalDataset } from './evalFixtures.testUtil';
+import { EVAL_DATASET_ROWS as rows, EVAL_FILES, EVAL_RATIO, EVAL_SEED, EVAL_SPLIT_ROWS as evalRows, EVAL_TRACE as TRACE, TRAIN_SPLIT_ROWS, seedEvalArtifact, seedEvalDataset } from './evalFixtures.testUtil';
 
 async function harness(format: ArtifactFormat = 'evermind') {
   const artifacts = new FakeArtifactRepository();
@@ -97,6 +97,12 @@ describe('evaluateArtifact (OWN-G003)', () => {
     expect(result).toMatchObject({ ok: true, status: 'needs-client-eval', engine: 'bfi', evalRows: evalRows.length });
     expect(state.loads).toBe(0);
     expect(evals.rows).toHaveLength(0);
+  });
+
+  it('needs-client-eval names the dataset\'s actual split seed and ratio, so a custom split is re-derived client-side', async () => {
+    const { deps } = await harness('gguf');
+    const result = await evaluateArtifact(deps, { tenantId: 7, artifactId: 'art-1', datasetId: 'ds-1' });
+    expect(result).toMatchObject({ ok: true, status: 'needs-client-eval', seed: EVAL_SEED, evalRatio: EVAL_RATIO });
   });
 
   it('refuses an unknown artifact, another tenant, and an unknown dataset', async () => {

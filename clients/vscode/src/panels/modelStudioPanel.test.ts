@@ -148,3 +148,34 @@ describe("the Model Studio role frame", () => {
     workspaceRole.current = undefined;
   });
 });
+
+describe("modelStudio.localEval", () => {
+  it("answers with the bound evaluator's outcome, handing it the request untouched", async () => {
+    const outcome = { ok: true, record: { artifactId: "a" }, post: { datasetId: "ds-1" } };
+    const evaluate = vi.fn(async () => outcome);
+    ModelStudioPanel.useLocalEvaluator({ evaluate } as never);
+    const request = { jobId: "job-1", artifactId: "a", evalRows: [] };
+    await currentPanel().onMessage({ type: "modelStudio.localEval", id: "e1", request });
+    expect(evaluate).toHaveBeenCalledWith(request);
+    expect(base.state.responses.at(-1)).toEqual({ id: "e1", ok: true, result: outcome, error: undefined });
+  });
+
+  it("a refusal is data in the answer, never a bridge error", async () => {
+    ModelStudioPanel.useLocalEvaluator({ evaluate: async () => ({ ok: false, code: "digest_mismatch" }) } as never);
+    await currentPanel().onMessage({ type: "modelStudio.localEval", id: "e2", request: { jobId: "job-1" } });
+    expect(base.state.responses.at(-1)).toEqual({ id: "e2", ok: true, result: { ok: false, code: "digest_mismatch" }, error: undefined });
+  });
+
+  it("with no evaluator bound the request still answers, as engine_unavailable", async () => {
+    ModelStudioPanel.useLocalEvaluator(undefined);
+    await currentPanel().onMessage({ type: "modelStudio.localEval", id: "e3", request: { jobId: "job-1" } });
+    expect(base.state.responses.at(-1)).toEqual({ id: "e3", ok: true, result: { ok: false, code: "engine_unavailable" }, error: undefined });
+  });
+
+  it("a thrown evaluator failure is a bridge error", async () => {
+    ModelStudioPanel.useLocalEvaluator({ evaluate: async () => { throw new Error("boom"); } } as never);
+    await currentPanel().onMessage({ type: "modelStudio.localEval", id: "e4", request: { jobId: "job-1" } });
+    expect(base.state.responses.at(-1)).toMatchObject({ id: "e4", ok: false, error: "boom" });
+    ModelStudioPanel.useLocalEvaluator(undefined);
+  });
+});

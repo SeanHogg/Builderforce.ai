@@ -77,6 +77,8 @@ export interface RoomDesignerRailProps {
     palette: RoomPalette;
     labels: RoomDesignerLabels;
     ports: RoomDesignerPorts;
+    /** Whether 3D model files can be imported and exported here. Absent ⇒ they can. */
+    modelFiles?: boolean;
 }
 
 /**
@@ -96,7 +98,7 @@ interface RoomRailProps extends RoomDesignerRailProps {
     setOpened: Dispatch<SetStateAction<OpenedOffice | null>>;
 }
 
-function RoomRail({ design, unavailable, change, applyPreset, title, rooms, selection, surroundings, palette, labels, ports, work, ...held }: RoomRailProps) {
+function RoomRail({ design, unavailable, change, applyPreset, title, rooms, selection, surroundings, palette, labels, ports, modelFiles = true, work, ...held }: RoomRailProps) {
     const designInput = useRef<HTMLInputElement>(null);
     /** This room's rail is gone, as another room or none is on show. */
     const gone = useGoneSignal();
@@ -190,7 +192,7 @@ function RoomRail({ design, unavailable, change, applyPreset, title, rooms, sele
         </section>
     </aside>;
     const readOnly = isRoomDesignReadOnly(design);
-    const fileIcons = <IconBar className="aw-rd-icons" mode="actions" label={labels.models} value={null} onPick={(id) => setPage(id as Page)} items={[
+    const fileIcons = modelFiles && <IconBar className="aw-rd-icons" mode="actions" label={labels.models} value={null} onPick={(id) => setPage(id as Page)} items={[
         { id: 'import', label: labels.uploadModel, icon: 'three-d' },
         ...(ports.saveFile && !readOnly ? [{ id: 'export', label: labels.exportModel, icon: 'download' }] : []),
     ]} />;
@@ -247,7 +249,7 @@ function RoomRail({ design, unavailable, change, applyPreset, title, rooms, sele
                     {FURNITURE_TILES.map((kind) => <button key={kind} type="button" className="aw-rd-tile" data-testid={`room-add-${kind}`}
                         onClick={() => designer.add(kind)}>{labels.kind[kind]}</button>)}
                 </div>
-                <h4>{labels.models}</h4>
+                {modelFiles && <h4>{labels.models}</h4>}
                 {fileIcons}
                 {/* Until another piece is picked, or this one is undone. */}
                 {placed !== null && designer.selected?.model?.url === placed && <RailAnswer>{labels.importPlaced}</RailAnswer>}

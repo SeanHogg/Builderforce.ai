@@ -65,6 +65,8 @@ export const MODEL_REFUSALS = [
   'too-many-entries',
   // An office holds something with a skeleton or morph targets, which no file written here does. A model by itself may have both.
   'moving-in-office',
+  // Within every limit, and still more than can be read in the time a file may take.
+  'too-complex',
   // Within every limit, and still more than the memory there is.
   'out-of-memory',
   // Written by a newer version, and too much to be shown as one plain model instead.

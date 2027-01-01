@@ -127,9 +127,8 @@ export const floatsSteps = (source: GltfSource, index: unknown): Steps<GltfNumbe
 export const wholesSteps = (source: GltfSource, index: unknown): Steps<GltfNumbers<Uint32Array> | null> =>
   readAccessor(source, index, (length) => new Uint32Array(length));
 
-/** Both, read at once. */
+/** The floats, read at once. */
 export const readFloats = (source: GltfSource, index: unknown): GltfNumbers<Float32Array> | null => finish(floatsSteps(source, index));
-export const readWholes = (source: GltfSource, index: unknown): GltfNumbers<Uint32Array> | null => finish(wholesSteps(source, index));
 
 /** How many bytes a list takes with its elements one after another, or null when it is not one a list may be. */
 export function packedLength(source: GltfSource, index: unknown): number | null {
@@ -254,6 +253,3 @@ export function* cornersSteps(mode: unknown, corners: number, corner: (at: numbe
   }
   return out;
 }
-
-/** The same at once. */
-export const triangleCorners = (mode: unknown, corners: number, corner: (at: number) => number): Uint32Array => finish(cornersSteps(mode, corners, corner));

@@ -1,7 +1,7 @@
 /** An embedded model as a three tree, as often as it is shown. */
 
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
-import { finish, type Steps } from '../mesh/steps';
+import type { Steps } from '../mesh/steps';
 import type { TwinMaterial, TwinMesh, TwinModelParts } from './twinModel';
 
 /** Makes a model's geometries. Shapes that have one array in common share its attribute, so a writer writes it once. */
@@ -76,6 +76,3 @@ export function twinModelBuilder(parts: TwinModelParts, onMaterial?: (made: Mesh
     return root;
   };
 }
-
-/** One tree, at once. */
-export const twinModelObject = (parts: TwinModelParts): Group => finish(twinModelBuilder(parts)());

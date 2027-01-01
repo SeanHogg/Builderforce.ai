@@ -37,6 +37,7 @@ import { SiteSign, visibleSignAction } from './SiteSign';
 import { StageVeil } from './StageVeil';
 import { narrowViewport } from './WorldViewsMenu';
 import { useShellState } from './useShellState';
+import { usePanelFocus } from './usePanelFocus';
 import { useWorldKeys } from './useWorldKeys';
 import { useRoomInside } from './useRoomInside';
 import { useStageWatchdog } from './useStageWatchdog';
@@ -212,9 +213,13 @@ export function AgentWorldSurface({
     const find = <T extends HTMLElement = HTMLElement>(selector: string): T | null =>
         surface.current?.querySelector<T>(selector) ?? hostTools?.querySelector<T>(selector) ?? null;
     const hq = useRoomInside({ room, copy, labels: stageLabels, outer: inside.crumbs(graph ? scene : null), away: atView || !!inside.scene });
+    const drawerFocus = usePanelFocus(surface, open || hasObject);
+    const objectFocus = usePanelFocus(surface, hasObject);
+    const panelFocus = hasObject ? objectFocus : drawerFocus;
     useWorldKeys(interactive, {
+        panelOpened: panelFocus.opened,
         find, coachOpen, closeCoach, leaveObject: inside.leave, leavePiece: hq.leave, closeDiagram: scene?.diagram ? scene.diagram.close : undefined,
-        leaveView: atView ? () => graph!.showView(CITY_VIEW) : undefined, fullView: !!fullView, closeFull, drawerOpen: open || hasObject, closeDrawer: objectView?.onClose ?? shell.toggleDrawer,
+        leaveView: atView ? () => graph!.showView(CITY_VIEW) : undefined, fullView: !!fullView, closeFull, drawerOpen: open || hasObject, closeDrawer: () => { panelFocus.leave(); (objectView?.onClose ?? shell.toggleDrawer)(); },
         walking: () => shell.modeRef.current === 'walk', stopWalking: () => shell.setMode('look'), foldAsk: workforce.foldAsk, focus: workforce.focus, toggleDrawer: objectView?.onClose ?? shell.toggleDrawer, showSelected: () => choose('selected'),
     });
 

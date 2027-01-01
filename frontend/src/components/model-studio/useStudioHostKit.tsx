@@ -49,6 +49,8 @@ export interface StudioHostBase {
   hasFolderPicker?: StudioFiles['hasFolderPicker'];
   trainingWorker: TrainingWorkerFactory;
   runContainerTraining?: StudioEngines['runContainerTraining'];
+  /** A held-out evaluation on the host's own engine (`engines.localEvaluator`); absent ⇒ the Studio's unsupported path. */
+  localEvaluator?: StudioEngines['localEvaluator'];
   datasetSources?: readonly HostDatasetSource[];
   /** The person's role in the active workspace (`ModelStudioHost.role`): the web's `useRole()`, the editor's init frame. Absent = unknown. */
   role?: TenantRoleName;
@@ -63,7 +65,7 @@ export function useStudioHostKit(base: StudioHostBase): ModelStudioHost {
   const translate = useTranslations();
   const fmt = useFormat();
   const errorText = useErrorText();
-  const { client, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, runContainerTraining, datasetSources, role } = base;
+  const { client, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, runContainerTraining, localEvaluator, datasetSources, role } = base;
 
   return useMemo<ModelStudioHost>(() => ({
     client,
@@ -79,11 +81,11 @@ export function useStudioHostKit(base: StudioHostBase): ModelStudioHost {
       ...(openSaveFolder ? { openSaveFolder } : {}),
       ...(hasFolderPicker ? { hasFolderPicker } : {}),
     },
-    engines: studioEngines(trainingWorker, runContainerTraining),
+    engines: studioEngines(trainingWorker, runContainerTraining, localEvaluator),
     ui: STUDIO_UI_KIT,
     usePanelTask,
     slots: STUDIO_SLOTS,
     ...(datasetSources ? { datasetSources } : {}),
     ...(role ? { role } : {}),
-  }), [base.downloadHost, client, translate, fmt, errorText, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, runContainerTraining, datasetSources, role]);
+  }), [base.downloadHost, client, translate, fmt, errorText, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, runContainerTraining, localEvaluator, datasetSources, role]);
 }

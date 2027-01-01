@@ -103,6 +103,23 @@ it('regression: Undo straight after the opening leaves the board as it was, with
   expect(screen.queryByText(key('importOpened'))).toBeNull();
 });
 
+it('regression: it opens all the same when the person goes to another room while the file is still being read', async () => {
+  const rooms = [roomObject(roomLayoutDesign('standup')), { ...roomObject(roomLayoutDesign('boardroom'), '2026-11-01T00:00:00.000Z'), id: 'room-2' }];
+  const { board, active } = openBoard(...rooms);
+  let read: (text: string) => void = () => undefined;
+  const file = Object.assign(new File([''], 'Paris office.room.json'), { text: () => new Promise<string>((resolve) => { read = resolve; }) });
+  fireEvent.change(screen.getByLabelText(key('uploadDesign'), { selector: 'input' }), { target: { files: [file] } });
+  press('meetHere');
+  expect(active().id).toBe('room-2');
+  const chosen = board.objects;
+  await act(async () => { read(JSON.stringify(roomLayoutDesign('kitchen'))); await Promise.resolve(); });
+  await screen.findByText(key('importOpened'));
+  expect(active()).toMatchObject({ title: 'Paris office', layout: 'kitchen' });
+  // Neither the room it began in nor the one on show is written over.
+  expect(board.objects.slice(0, 2)).toEqual(chosen);
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('regression: the opening is one edit of the board, so one step back takes it away', async () => {
   const before = roomObject(roomLayoutDesign('standup'));
   const { board } = openBoard(before);

@@ -25,6 +25,7 @@ import {
   type LocalRecord,
   type SyncConflict,
 } from '@builderforce/local-first';
+import { changedBoardPayload } from './boardChange';
 import { appendRecordEvent, writeRecord, type JournalContext } from './boardJournal';
 import { serverProvenance, withWriter } from './boardWriter';
 import { writeProvenance } from './roomDeclaration';
@@ -34,7 +35,6 @@ import {
   CANVAS_BOARD,
   CANVAS_EDGE,
   CANVAS_OBJECT,
-  changedBoardPayload,
   edgePayloadOf,
   objectPayloadOf,
   syncedBoardPayload,
@@ -102,8 +102,8 @@ const newestOf = (events: readonly JournalEvent[]): JournalEvent | undefined =>
   events.reduce<JournalEvent | undefined>((last, event) => (!last || event.localSequence > last.localSequence ? event : last), undefined);
 
 /**
- * Keep this device's value over the server's, `theirs`: the server's version becomes the new base, and a name takes the place of the
- * server's, so the re-sent write is the NEXT one, not a second conflict. The caller has acknowledged the held events. A value naming
+ * Keep this device's value over the server's, `theirs`: the server's version becomes the new base, and a name and a folder take the place of
+ * the server's, so the re-sent write is the NEXT one, not a second conflict. The caller has acknowledged the held events. A value naming
  * media that is not uploaded is not queued here: the upload queue sends it, over this same base, once it is.
  */
 async function rebaseOntoServer(tx: LocalFirstTransaction, current: LocalRecord, theirs: LocalRecord, stamp: string): Promise<void> {

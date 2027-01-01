@@ -1,3 +1,4 @@
+import { SessionChangedError } from './activeCanvasSyncStatus';
 import { apiRequest, ApiRequestError } from './apiClient';
 import { AUTH_API_URL } from './auth';
 import { getExistingVisitorId } from './visitor';
@@ -140,9 +141,8 @@ export async function reportBackgroundFailure(
  */
 export function recordedFailure<T>(what: string, fallback: T): (caught: unknown) => T {
   return (caught) => {
-    // The transport already surfaced a failed request (the global API-error event, and a
-    // transport-failure report for an unreachable API); a second report would double-count it.
-    if (caught instanceof ApiRequestError || caught instanceof ApiTransportError) return fallback;
+    // The transport already surfaced a failed request: a second report would double-count it. A changed session is no failure.
+    if (caught instanceof ApiRequestError || caught instanceof ApiTransportError || caught instanceof SessionChangedError) return fallback;
     const reason = caught instanceof Error ? caught.message : String(caught);
     void reportBackgroundFailure({ message: `${what}: ${reason}`, level: 'warning' });
     return fallback;

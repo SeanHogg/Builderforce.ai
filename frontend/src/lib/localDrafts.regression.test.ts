@@ -207,7 +207,7 @@ async function work(panel: Panel, id: string, note: string | null, ...patches: P
 const headerOn = async ({ store }: Panel, id: string) => (await readBoard(store, id))!.header.payload;
 /** The panel reads the workspace's board in, as an open board does. */
 const readIn = async ({ store }: Panel, id: string, server: FakeBoardServer) =>
-  reconcileBoard({ store, destination: ACCOUNT, source: createPullBoardSource({ transport: server.transport, destination: ACCOUNT }), report: world.report }, id, await readBoard(store, id));
+  reconcileBoard({ store, destination: studioDestination(), source: createPullBoardSource({ transport: server.transport, destination: studioDestination() }), report: world.report }, id, await readBoard(store, id));
 
 /** Two panels of one person, signed in, on the draft of one folder; what the second does to it never was told the first's. */
 function twoPanels(server = createFakeBoardServer()) {
@@ -273,8 +273,8 @@ async function noteOverDeletedSession(oldApi: boolean) {
 
 it('regression: notes over a session deleted in the workspace stay on the device, and the session is known to be deleted', async () => {
   const { id, store } = await noteOverDeletedSession(false);
-  expect(await isBoardAccepted(store, id, ACCOUNT)).toBe(false);
-  expect(await boardRefusal(store, id, ACCOUNT)).toBe('deleted');
+  expect(await isBoardAccepted(store, id, studioDestination())).toBe(false);
+  expect(await boardRefusal(store, id, studioDestination())).toBe('deleted');
 });
 
 it('regression: an API that does not say the session was deleted makes the device give up nothing', async () => {

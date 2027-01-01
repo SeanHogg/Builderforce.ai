@@ -4,7 +4,7 @@ import { canvasProjectId, canvasProjectPatch, connectedCanvasProjectNode } from 
 import type { CreationFlowNode } from '../CreationNode';
 import { buildWebsiteAssets, type CreationDeliverable, withCreationDeliverable } from '@/lib/creationDeliverables';
 import { creationSessionsApi } from '@/lib/builderforceApi';
-import { isSessionHeld, whenSessionHeld } from '@/lib/activeCanvasSyncStatus';
+import { isSessionHeld, SessionChangedError, whenSessionHeld } from '@/lib/activeCanvasSyncStatus';
 import { createProject } from '@/lib/api';
 import { publishSite } from '@/lib/siteApi';
 import { deleteIdeProject } from '@/lib/ideProjectsApi';
@@ -112,6 +112,7 @@ export function useCanvasPublishing() {
     // does not hold yet. Best-effort: a failed link costs attribution, not the publish.
     // While the server does not hold the session, the link waits with those outcomes, ahead of them, and the publish goes on.
     const linked = whenSessionHeld(sessionId, () => creationSessionsApi.linkProject(sessionId, project.id)).catch((error: unknown) => {
+      if (error instanceof SessionChangedError) return;
       void reportBackgroundFailure({
         title: 'CanvasPublishProjectLinkFailed',
         message: error instanceof Error ? error.message : String(error),

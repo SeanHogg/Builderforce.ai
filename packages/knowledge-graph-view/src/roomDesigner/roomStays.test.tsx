@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-/** What is under way for one room never reaches another, and the room a file replaced can be brought back until the next change. */
+/**
+ * In a host that cannot add rooms: what is under way for one room never reaches another, and the person is told when a file is given up
+ * for it. An office from a file is written over the room, which can be brought back until the next change.
+ */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { canvasRoomDesignFrom, roomLayoutDesign, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { exportTwin, readTwinModelInSlices, twinOfRoomDesign } from '@builderforce/stage3d/models';
+import { fillTemplate } from '../template';
 import { GREY_PALETTE, stlFile } from './railFixture';
 import { ROOM_DESIGNER_LABELS_EN as words, RoomDesignerRail } from './index';
 
@@ -88,6 +92,33 @@ it.each(['Back', 'another room'] as const)('regression: "Replace this room" repl
     await finish();
     expect(now.designs).toEqual(ROOMS);
     expect(screen.queryByText(words.importOpened)).toBeNull();
+});
+
+/** What is said when a file was given up because the person went to another room. */
+const leftOut = (name: string): string => fillTemplate(words.importLeft, { name });
+
+it.each(['a model', 'an office'] as const)('regression: %s that is given up because the person went to another room is told there, by name', async (what) => {
+    const { now, upload, moveTo, finish } = twoRooms();
+    const file = what === 'a model' ? stlFile() : await officeFile();
+    await importFile(file, what === 'a model' ? words.importPlace : words.importOffice);
+    if (what === 'an office') press(words.importReplaceConfirm);
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    moveTo('b');
+    expect(screen.getByRole('alert').textContent).toBe(leftOut(file.name));
+    await finish();
+    expect(now.designs).toEqual(ROOMS);
+    // It is about that visit only.
+    moveTo('a');
+    expect(screen.queryByText(leftOut(file.name))).toBeNull();
+});
+
+it('regression: going Back gives a file up without a word, as the person asked for it', async () => {
+    const { upload, finish } = twoRooms();
+    await importFile(stlFile(), words.importPlace);
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    press(words.back);
+    await finish();
+    expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('a picture that ends in the room it began in is put on its piece', async () => {

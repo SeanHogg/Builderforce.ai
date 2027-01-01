@@ -173,6 +173,9 @@ function tenantRow(artifact: TenantArtifactListing): LocalCatalogModel | null {
     requires: {
       minBufferBytes: WEBGPU_DEFAULT_BINDING_BYTES,
       // The CPU backend holds the weights and a KV cache in RAM: twice the weights, never under 2 GiB.
+      // This is the estimate the fit goes by BEFORE the download (and where the engine cannot read
+      // the file); once the file is on disk the engine's header-derived plan
+      // (`LocalCpuSupport.fitReports`, `BfiEngine.fit`) decides instead.
       ...(local.runtime === 'bfi' ? { cpu: { minDeviceMemoryBytes: Math.max(2 * GIB, 2 * bytes) } } : {}),
       // The fit refuses a family bfi cannot load. An adapter's row spreads its base's `requires`, so it is judged by the base.
       ...(local.runtime === 'bfi' && artifact.architecture ? { architecture: artifact.architecture } : {}),
@@ -259,6 +262,9 @@ function adapterRow(
     },
     requires: {
       ...base.requires,
+      // The base's estimate and twice the adapter's bytes: the pre-download figure. Once the
+      // files are on disk the engine's fit report of the base's file with this adapter (its F32
+      // merge growth counted) decides instead (`LocalCpuSupport.fitReports`).
       ...(baseCpu ? { cpu: { minDeviceMemoryBytes: baseCpu.minDeviceMemoryBytes + 2 * adapterBytes } } : {}),
     },
   };

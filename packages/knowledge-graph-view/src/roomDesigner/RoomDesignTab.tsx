@@ -6,6 +6,7 @@
 import { useMemo } from 'react';
 import type { ReadModelFile } from '@builderforce/stage3d';
 import { useRoomPalette } from '@builderforce/stage3d/palette';
+import { MODEL_FILES_OFFERED } from './modelFilesOffered';
 import { RoomDesignerRail, type RoomDesignerRailProps } from './RoomDesignerRail';
 import type { RoomDesignerPorts, RoomSurroundings } from './roomDesignerTypes';
 
@@ -15,7 +16,7 @@ export type WorldRoomPorts = Omit<RoomDesignerPorts, 'readModel'> & Required<Pic
     readModel: ReadModelFile | undefined;
 };
 
-export interface RoomDesignTabProps extends Omit<RoomDesignerRailProps, 'palette' | 'ports'> {
+export interface RoomDesignTabProps extends Omit<RoomDesignerRailProps, 'palette' | 'ports' | 'modelFiles'> {
     theme: 'light' | 'dark';
     /** Keep it between renders. */
     ports: WorldRoomPorts;
@@ -24,5 +25,5 @@ export interface RoomDesignTabProps extends Omit<RoomDesignerRailProps, 'palette
 
 export function RoomDesignTab({ theme, ports: { readModel, ...host }, ...rail }: RoomDesignTabProps) {
     const palette = useRoomPalette(theme);
-    return <RoomDesignerRail {...rail} palette={palette} ports={readModel ? { ...host, readModel } : host} />;
+    return <RoomDesignerRail {...rail} modelFiles={MODEL_FILES_OFFERED} palette={palette} ports={readModel ? { ...host, readModel } : host} />;
 }

@@ -13,11 +13,13 @@
  *    chunks, `modelStudio.saveFileOpen/Chunk/Close`), and ONE folder dialog for a multi-file export
  *    (`modelStudio.saveFolderOpen/File/Discard`);
  *  - a dataset source only the editor has: the Teach recordings (`modelStudio.teachRows`, OWN-G008);
- *  - the workspace role for the role gates: the host's `modelStudio.role` frame (`modelStudioRole.ts`).
+ *  - the workspace role for the role gates: the host's `modelStudio.role` frame (`modelStudioRole.ts`);
+ *  - local evaluation of GGUF / base+LoRA artifacts on the host's native engine
+ *    (`modelStudio.localEval`; the web host has no such engine and keeps the unsupported path).
  */
 import { useEffect, useMemo } from 'react';
 import { IntlProvider, useTranslations } from 'use-intl';
-import { ContainerPanel, ModelStudio, ModelStudioHostProvider, createModelStudioClient, isModelStudioTab, type HostDatasetSource, type StudioEngines } from '@builderforce/model-studio';
+import { ContainerPanel, ModelStudio, ModelStudioHostProvider, createModelStudioClient, isModelStudioTab, type HostDatasetSource, type StudioEngines, type StudioLocalEvaluator, type StudioLocalEvalOutcome } from '@builderforce/model-studio';
 import type { DatasetRow } from '@builderforce/model-artifact';
 import { bytesToBase64 } from '@builderforce/base64-bytes';
 import { filenameFromResponse } from '@/lib/download';
@@ -39,6 +41,15 @@ const openSaveTarget = createSaveTargetOpener(request);
 const openSaveFolder = createSaveFolderOpener(request);
 /** The editor always has a folder dialog. */
 const hasFolderPicker = () => true;
+
+/**
+ * The Studio's local-evaluator port over the bridge: the host's native engine answers
+ * (`modelStudioPanel.ts`); refusals arrive as data in the outcome. Stable reference: the kit
+ * memoises the engines on it.
+ */
+const localEvaluator: StudioLocalEvaluator = {
+  evaluate: (evalRequest) => request<StudioLocalEvalOutcome>('modelStudio.localEval', { request: evalRequest }),
+};
 
 export function ModelStudioScreen({ init }: { init: InitData }) {
   const { locale, messages } = canvasMessages(init);
@@ -78,7 +89,7 @@ function ModelStudioMount({ init }: { init: InitData }) {
   // PythonTrainingImport reads the blueprint through this client (`fetchProjectBlueprint`), so every slot mounts here.
   // The host's read of the workspace role, sent after `init` (`modelStudio.role`); unknown until then, so every gate starts enabled.
   const role = useModelStudioRole();
-  const host = useStudioHostKit({ downloadHost: 'vsix', client, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, runContainerTraining: trainLocally, datasetSources, role });
+  const host = useStudioHostKit({ downloadHost: 'vsix', client, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, runContainerTraining: trainLocally, localEvaluator, datasetSources, role });
 
   if (init.trainingCoach) {
     const coach = { ...init.trainingCoach, recommend: (summary: string) => request<string>('modelStudio.coach', { summary }) };

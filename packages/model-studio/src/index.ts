@@ -22,7 +22,19 @@ export {
   type StudioTranslationValues,
 } from './host/ModelStudioHost';
 export type { StudioUiKit } from './host/uiKit';
-export type { MambaMemoryEngine, MambaModelConfig, MambaModelTrainer, OnDeviceBenchmark, StudioEngines, TrainingWorkerFactory } from './host/engines';
+export type {
+  MambaMemoryEngine,
+  MambaModelConfig,
+  MambaModelTrainer,
+  OnDeviceBenchmark,
+  StudioEngines,
+  StudioLocalEvalOutcome,
+  StudioLocalEvalRefusal,
+  StudioLocalEvalRequest,
+  StudioLocalEvaluator,
+  TrainingWorkerFactory,
+} from './host/engines';
+export type { ClientEvalPost, ClientEvalRecorded, ClientEvalTiming } from './client/artifactsApi';
 export { createModelStudioClient, type ModelStudioClient } from './client';
 export { MODEL_STUDIO_NAMESPACES } from './namespaces';
 export { StudioError, STUDIO_ERROR_CODES, isStudioErrorCode, isRoleRequiredError, type StudioErrorCode } from './studioError';

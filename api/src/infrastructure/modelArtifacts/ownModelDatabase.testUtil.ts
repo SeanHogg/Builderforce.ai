@@ -1,5 +1,5 @@
 /**
- * The Own Model tables on PGlite, from the migrations' own DDL (0211, 1422, 1425, 1426, 1430, 1431), with
+ * The Own Model tables on PGlite, from the migrations' own DDL (0211, 1422, 1425, 1426, 1430, 1431, 1438), with
  * every statement the code under test sends recorded, and one uploaded-but-not-completed chunked
  * upload over the real repositories. For tests that count queries or read plans.
  */
@@ -51,7 +51,7 @@ export async function ownModelDatabase() {
     'CREATE INDEX IF NOT EXISTS idx_model_evals_artifact',
     'ALTER TABLE tenant_models',
   ]) await pg.exec(statement(registry, ddl));
-  for (const file of ['1425_ide_training_jobs_output_format.sql', '1426_own_model_upload_claim_eval_source.sql', '1430_own_model_part_writer.sql', '1431_own_model_latest_indexes.sql']) {
+  for (const file of ['1425_ide_training_jobs_output_format.sql', '1426_own_model_upload_claim_eval_source.sql', '1430_own_model_part_writer.sql', '1431_own_model_latest_indexes.sql', '1438_own_model_eval_record.sql']) {
     await pg.exec(`BEGIN; ${migration(file)} COMMIT;`);
   }
   const queries: RecordedQuery[] = [];

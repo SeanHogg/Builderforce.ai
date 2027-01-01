@@ -270,9 +270,11 @@ test.describe('Web workspace preview smoke', () => {
     const accept = review.getByRole('button', { name: 'Accept and activate', exact: true });
     const assign = world.getByRole('textbox', { name: 'Assign', exact: true });
     await expect(accept).toBeVisible();
+    // With an agent's panel open: only the review can be what keeps work from being given.
+    await world.getByRole('button', { name: /^executive,/ }).click();
+    await expect(world.getByRole('button', { name: /^executive,/, pressed: true })).toBeVisible();
     await expect(assign).toBeHidden();
     await accept.click();
-    await world.getByRole('button', { name: /^executive,/ }).click();
     await expect(assign).toBeVisible();
   });
 

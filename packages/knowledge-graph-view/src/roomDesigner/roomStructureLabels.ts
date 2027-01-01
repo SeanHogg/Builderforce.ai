@@ -20,6 +20,7 @@ const REFUSAL = {
     'too-many-entries': 'This file holds {actual} separate entries. It may hold at most {limit}. Join parts, or leave out animations and notes, in your 3D tool and export it again.',
     'moving-in-office': 'This office holds {actual} shapes with joints or shape keys, which an office file may not. Take them out in your 3D tool and export it again.',
     'too-deep': 'The parts of this model are {actual} levels deep inside one another. The most is {limit}. Flatten them in your 3D tool and export it again.',
+    'too-complex': 'Reading this model takes too long. Simplify it in your 3D tool and export it again.',
     'newer-twin': 'A newer version exported this file, and it is too large to place as one piece. Update to open it as an office.',
     'room-pictures-too-large': 'The pictures of all the models in this room are too large together, so this model is a plain box. Make its pictures smaller in your 3D tool, or remove another model.',
     'too-many-file-triangles': 'The models in this file have more than {limit} triangles together. The largest are: {subject}. Take one out, or simplify it in your 3D tool, and export again.',

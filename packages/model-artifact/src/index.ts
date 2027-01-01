@@ -104,6 +104,7 @@ export {
   type TrainMethodEntry,
 } from './training.js';
 export {
+  datasetRowContentKey,
   fnv1a32,
   parseCorpusJsonl,
   parseDatasetJsonl,
@@ -115,6 +116,19 @@ export {
   type JsonlParse,
   type Split,
 } from './dataset.js';
+export {
+  EVALUATION_ARM_IDS,
+  EVALUATION_DECISIONS,
+  EVALUATION_RECORD_VERSION,
+  evaluationRecordProblems,
+  isEvaluationRecord,
+  type EvaluationArmId,
+  type EvaluationArmMetrics,
+  type EvaluationDatasetIdentity,
+  type EvaluationDecision,
+  type EvaluationHardware,
+  type EvaluationRecord,
+} from './evaluationRecord.js';
 export {
   EVERMIND_VENDOR_PREFIX,
   OWN_MODEL_REF_PREFIXES,

@@ -52,7 +52,7 @@ export async function requeueJournalDeadLetter(store: LocalFirstStore, eventId: 
     }
     const {
       eventId: _id, localSequence: _sequence, payloadHash: _hash, deadLetter: _dead,
-      holdAttempts: _attempts, holdKind: _kind, heldSince: _since, nextAttemptAt: _next,
+      holdAttempts: _attempts, holdKind: _kind, holdDetail: _detail, heldSince: _since, nextAttemptAt: _next,
       ...fresh
     } = dead;
     return tx.append(fresh);

@@ -37,7 +37,7 @@ import { openBoardSession, setOnScreenBoard, onScreenBoardId, type BoardSession,
 import { awaitBoardCreated, updateLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';
 import { BOARD_NOT_READABLE } from '@/domains/canvas/infrastructure/localFirst/pullBoardSource';
 import { useBoardReadIn } from './useBoardReadIn';
-import { useReopenWhenReachable } from './useReopenWhenReachable';
+import { useAskAgainWhenUnreadable, useReopenWhenReachable } from './useReopenWhenReachable';
 import { useServerHold } from './useServerHold';
 import { useBoardProblemWriters } from '../worldBoard/boardProblems';
 
@@ -137,10 +137,19 @@ export function useBoardOpen() {
   const problems = useBoardProblemWriters();
   const [openAttempt, setOpenAttempt] = useState(0);
   const openAgain = useCallback(() => { setLoadingSession(true); setOpenAttempt((was) => was + 1); }, [setLoadingSession]);
-  const reopenWhenReachable = useReopenWhenReachable({
-    sessionId, optionsFor: (runtime) => reconcileOptions(runtime, undefined, false),
+  const asking = {
+    sessionId, optionsFor: (runtime: StudioRuntime) => reconcileOptions(runtime, undefined, false),
     // A board made here meanwhile stays as it is on screen.
     reopen: () => { if (!boardSessionRef.current) openAgain(); },
+  };
+  const reopenWhenReachable = useReopenWhenReachable(asking);
+  useAskAgainWhenUnreadable({
+    ...asking, unreadable: persistence === 'server' && serverHold === 'unreadable' && onScreen,
+    refresh: async () => {
+      if (!boardSessionRef.current) return false;
+      await refreshFromServer(t('noticeUpdatedLive'));
+      return true;
+    },
   });
 
   // A host's draft starts empty: neither the demo nor the board that was open before it is the person's. Before it is painted.
@@ -159,6 +168,8 @@ export function useBoardOpen() {
   useEffect(() => {
     let cancelled = false;
     let stopWaiting: (() => void) | undefined;
+    /** The device's store has the board: an open that fails now fails on this device, and asking the server again cannot mend it. */
+    let onDevice = false;
     /** The server could not be asked for a board this device does not hold. */
     const unreachable = () => { noteOpenFailed('unreachable'); stopWaiting = reopenWhenReachable(); };
     problems.opening();
@@ -176,7 +187,7 @@ export function useBoardOpen() {
       const runtime = await getStudioRuntime();
       if (cancelled) return;
       if (!runtime) {
-        noteOpenFailed('unreachable');
+        noteOpenFailed('unopened');
         // Durable or visible, never fake: nothing on screen may claim to be saved where it is not.
         failed(t('noticeStorageUnavailable'), () => { void retryStudioRuntime().then(openAgain, (error: unknown) => reportLocalFirstFailure('useBoardOpen.storage', error)); });
         setLoadingSession(false);
@@ -185,6 +196,7 @@ export function useBoardOpen() {
       await awaitBoardCreated(sessionId);
       const replica = await readBoard(runtime.store, sessionId);
       if (cancelled) return;
+      onDevice = replica !== undefined;
       let hadViewport = false;
       if (replica) {
         // One synchronous block: the board, its title and the loaded flags land in the SAME render.
@@ -210,6 +222,7 @@ export function useBoardOpen() {
       }
       if (outcome.kind === 'seeded') {
         // First open of a server board on this device: it is seeded into the store, then shown.
+        onDevice = true;
         const seeded = await readBoard(runtime.store, sessionId);
         if (cancelled || !seeded) return;
         noteServerGave();
@@ -247,7 +260,10 @@ export function useBoardOpen() {
       reportLocalFirstFailure('useCanvasSession.open', error);
       if (cancelled) return;
       record('failed');
-      if (persistence === 'server' && !boardSessionRef.current) unreachable();
+      if (persistence === 'server' && !boardSessionRef.current) {
+        if (onDevice) noteOpenFailed('unopened');
+        else unreachable();
+      }
       // The device's copy is on screen, perhaps worked on already: only what the server has is asked for again.
       failed(faultText(error, t('noticeLoadSessionFailed')), boardSessionRef.current ? () => {
         // Being reconciled is what ends it (`markReconciled`), now or once a refused read-in is let in. Anything else is said again.
@@ -260,7 +276,8 @@ export function useBoardOpen() {
       setLoadingSession(false);
     });
     return () => { cancelled = true; stopWaiting?.(); boardSessionRef.current?.dispose(); boardSessionRef.current = null; };
-  // The open runs once per board, and again when the person asks: its callbacks are read through refs or are stable setters.
+  // The open runs once per board, and again with each `openAgain` (the person's "Try again", the server answering at last, an untouched
+  // draft whose board is a workspace's now): its callbacks are read through refs or are stable setters.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, openAttempt]);
 

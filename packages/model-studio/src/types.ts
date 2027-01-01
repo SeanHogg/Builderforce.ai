@@ -121,6 +121,11 @@ export interface EvaluationResult {
   metrics?: { exact?: number; rougeL?: number; perplexity?: number; judge?: number };
   rows?: number;
   engine: string;
+  /** `needs-client-eval`: the client engines that may score the artifact, the held-out rows the
+   *  server counted, and the artifact digest a posted eval must name. */
+  engines?: string[];
+  evalRows?: number;
+  artifactDigest?: string;
   traceId: string;
   details: string;
   created_at: string;

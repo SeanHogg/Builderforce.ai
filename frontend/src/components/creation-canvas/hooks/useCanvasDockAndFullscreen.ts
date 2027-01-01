@@ -97,7 +97,12 @@ export function useCanvasDockAndFullscreen() {
   // browser handles that key itself only when the browser put us there.
   useEffect(() => {
     if (!fullscreen || nativeFullscreenRef.current) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setFullscreen(false); };
+    // One press does one thing: a key something else took is not this one's, and this one is marked as taken.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      setFullscreen(false);
+    };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [fullscreen, nativeFullscreenRef, setFullscreen]);

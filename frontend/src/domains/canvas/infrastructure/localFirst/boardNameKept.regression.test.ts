@@ -60,7 +60,7 @@ async function namedElsewhere({ both = true, oldApi = false } = {}) {
   await push(theirs, server);
   if (both) { await make(mine, id); await push(mine, server); }
   const rename = async () => { await change(theirs, id, { title: 'Theirs' }); await push(theirs, server); };
-  return { server, id, mine, rename, name: () => (server.entity('canvas-board', id)!.payload as { title: string }).title };
+  return { server, id, theirs, mine, rename, name: () => (server.entity('canvas-board', id)!.payload as { title: string }).title };
 }
 
 describe('a name given over one this device has not read', () => {
@@ -113,6 +113,42 @@ describe('a name given over one this device has not read', () => {
   });
 });
 
+describe('a folder chosen over one this device has not read', () => {
+  const folder = (server: FakeBoardServer, id: string) => (server.entity('canvas-board', id)!.payload as { folder?: string }).folder;
+
+  it.each<[string, Patch[], boolean]>([
+    ['behind a mode that changes nothing', [{ mode: 'chat' }, { folder: 'Mine' }], false],
+    ['behind a mode', [{ mode: 'work' }, { folder: 'Mine' }], false],
+    ['after a mode was accepted', [{ mode: 'work' }, { folder: 'Mine' }], true],
+    ['alone', [{ folder: 'Mine' }], false],
+  ])('regression: %s waits for the person, and "Keep mine" then moves the session', async (_case, patches, between) => {
+    const { server, id, mine, theirs } = await namedElsewhere();
+    await change(theirs, id, { folder: 'Theirs' });
+    await push(theirs, server);
+    for (const patch of patches) {
+      await change(mine, id, patch);
+      if (between) await push(mine, server);
+    }
+    expect(await push(mine, server)).toHaveLength(1);
+    expect(folder(server, id)).toBe('Theirs');
+
+    await captureBoardConflicts(mine.store, server.snapshot(id));
+    const [asked] = await listBoardConflicts(mine.store, id);
+    await resolveBoardConflict(mine.ctx, asked!.id, 'mine');
+    expect(await push(mine, server)).toEqual([]);
+    expect(folder(server, id)).toBe('Mine');
+  });
+});
+
+it('regression: every change says which name and folder it knew, and a creation only where it gives neither', async () => {
+  const [on, id, named] = [device('device-a'), uuid(), uuid()];
+  await make(on, id);
+  await change(on, id, { mode: 'work' }, { title: 'Mine' }, { folder: 'Work' }, { mode: 'chat' });
+  await writeNewStudioBoard(named, { version: 1, title: 'Plans', nodes: [], edges: [], updatedAt: AT });
+  const sent = (await on.store.read((tx) => tx.pending())).map(({ payload }) => payload as { titleWas?: string | null; folderWas?: string | null });
+  expect(sent.map(({ titleWas, folderWas }) => [titleWas, folderWas])).toEqual([[null, null], [null, null], [null, null], ['Mine', null], ['Mine', 'Work'], [undefined, undefined]]);
+});
+
 it('five changes of a header nobody else writes all arrive', async () => {
   const { server, id, mine, name } = await namedElsewhere();
   await change(mine, id, { mode: 'chat' }, { mode: 'chat' }, { title: 'P1' }, { mode: 'chat' }, { title: 'P2' });
@@ -139,6 +175,8 @@ it.each([['', false], [' from before', true]])('regression: a name given to a se
   Object.assign(server.entity('canvas-board', id)!, { deleted: true, version: 2 });
   await change(mine, id, { title: 'Late' });
   await push(mine, server);
+  // Asked on every change of the sync status: it never reads the whole store.
+  mine.store.export = () => Promise.reject(new Error('whole_store_read'));
   expect(await boardRefusal(mine.store, id, ACCOUNT)).toBe('deleted');
   expect((await readBoardHeader(mine.store, id))!.payload.title).toBe('Late');
 });

@@ -362,7 +362,7 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
         if (holds) {
           const next = nextHoldTransition(event, receipt.status as HoldStatus, receipt.detail, now());
           if (next.kind === 'dead_letter') await tx.deadLetter(event.eventId, next.reason, next.at);
-          else await tx.hold(event.eventId, next.hold);
+          else await tx.hold(event.eventId, { ...next.hold, holdDetail: receipt.detail });
         }
       }
       await acknowledgeAccepted(tx, batch, acknowledged, destination);

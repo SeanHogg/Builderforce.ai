@@ -2162,10 +2162,6 @@ html[data-theme='light'] .nebula {
   opacity: 0.85;
 }
 
-.nav-sessions__resizer:focus-visible {
-  outline: none;
-}
-
 /* A visible count next to each sessions label — "the sidebar undercounts the
    person's own work" was the complaint; the label alone answered "which"
    without ever answering "how many". */
@@ -2240,6 +2236,8 @@ html[data-theme='light'] .nebula {
   background: var(--bg-surface);
   outline: none;
 }
+/* A field matches :focus-visible on a click too, so its focus is its edge and not the ring. */
+.nav-sessions__title-input:focus { border-color: var(--focus-color); }
 
 /* An account-less board lives in this browser only. Saying so is the difference
    between "I'll get back to it" and losing it. */
@@ -2304,10 +2302,9 @@ html[data-theme='light'] .nebula {
   border-color: var(--border);
   background: var(--bg-surface);
   color: var(--text-primary);
-  outline: none;
 }
 @media (pointer: coarse) {
-  .nav-sessions__close { width: 32px; height: 32px; }
+  .nav-sessions__close { width: var(--bf-touch-min); height: var(--bf-touch-min); }
 }
 
 .nav-section-label {

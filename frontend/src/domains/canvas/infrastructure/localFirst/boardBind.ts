@@ -19,6 +19,7 @@
  */
 
 import { destinationKey, guardCreationBinding, type EntityDestination, type LocalRecord } from '@builderforce/local-first';
+import { createdBoardPayload } from './boardChange';
 import { appendRecordEvent } from './boardJournal';
 import { BoardCommitError, type BoardWriteContext } from './boardCommit';
 import { childRecordsOf } from './boardChildren';
@@ -30,7 +31,6 @@ import {
   boardCreateKey,
   eventKey,
   mediaIdsIn,
-  syncedBoardPayload,
   syncedMediaPayload,
   type BoardPayload,
   type EdgePayload,
@@ -73,7 +73,7 @@ export function bindBoardToAccount(ctx: BoardWriteContext, boardId: string, dest
     outcome.records += 1;
     // The board's creating write is v1 by rule, whatever local version it was edited up to while unbound:
     // it is the key every child waits on.
-    await enqueue(movedHeader, { idempotencyKey: boardCreateKey(boardId), syncPayload: syncedBoardPayload(movedHeader.payload) });
+    await enqueue(movedHeader, { idempotencyKey: boardCreateKey(boardId), syncPayload: createdBoardPayload(movedHeader.payload) });
     const children = await childRecordsOf(tx, boardId);
     const heldBack = async (row: LocalRecord): Promise<boolean> => (await unuploadedMediaIn(tx, row.payload)).length > 0;
 

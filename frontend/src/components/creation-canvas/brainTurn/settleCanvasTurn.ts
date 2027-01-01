@@ -2,7 +2,7 @@
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
 import { creationSessionsApi } from '@/lib/builderforceApi';
-import { isSessionHeld } from '@/lib/activeCanvasSyncStatus';
+import { isSessionHeld, SessionChangedError } from '@/lib/activeCanvasSyncStatus';
 import { isCanvasRunAborted } from '@/lib/canvasAiErrors';
 import { recoverIfChunkLoadError } from '@/lib/chunkErrorRecovery';
 import { canvasChangesCanAutoApply, type ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
@@ -100,6 +100,7 @@ export function settleCanvasTurnSuccess(ctx: CanvasTurnSettleContext, answer: st
 
 /** The outcome write failed: the journal (the diagnostics report's record of the board's actions) keeps the reason. */
 export function reportOutcomeFailure(journalRef: CanvasTurnSettleContext['journalRef'], error: unknown): void {
+  if (error instanceof SessionChangedError) return;
   journalRef?.current.record({ kind: 'turn', label: 'prompt.outcome', at: new Date().toISOString(), ok: false, detail: error instanceof Error ? error.message : String(error) });
 }
 

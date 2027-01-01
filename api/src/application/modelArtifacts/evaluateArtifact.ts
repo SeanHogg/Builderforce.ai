@@ -5,8 +5,10 @@
  *   1. the artifact must exist for the tenant, and the dataset's eval split must have rows
  *      (`readDatasetSplit` — only the `eval` side, from the seed the dataset was built with);
  *   2. the engine is chosen by format from the serve-adapter data: a cloud engine loads the
- *      artifact in the Worker; any other format answers `needs-client-eval` and a client
- *      (VSIX/web bfi, onnx-web, a notebook) posts its result to `recordClientEval`;
+ *      artifact in the Worker; any other format answers `needs-client-eval` with the engines a
+ *      client may use AND the split's seed and evalRatio (so the client re-derives the same
+ *      held-out rows), and a client (VSIX/web bfi, onnx-web, a notebook) posts its result to
+ *      `recordClientEval`;
  *   3. the engine LOADS the artifact — if it cannot, the eval refuses (nothing is scored from
  *      a model that was never loaded) — then answers every held-out row;
  *   4. deterministic metrics first: exact match and ROUGE-L per row, perplexity when the
@@ -54,7 +56,9 @@ export const MAX_EVAL_ROWS = 50;
 
 export type EvaluateArtifactResult =
   | { ok: true; status: 'scored' | 'not-scored'; evalId: string; summary: EvalSummary; traceId: string; latencyP50Ms: number; latencyP95Ms: number; loadMs: number }
-  | { ok: true; status: 'needs-client-eval'; engine: EngineId; engines: EngineId[]; evalRows: number; artifactDigest: string; traceId: string }
+  | { ok: true; status: 'needs-client-eval'; engine: EngineId; engines: EngineId[]; evalRows: number; artifactDigest: string; traceId: string
+      /** The split the held-out rows were computed with, so the client re-derives the SAME rows. */
+      seed: string; evalRatio: number }
   | { ok: false; code: 'artifact_not_found' | 'dataset_not_found' | 'dataset_not_ready' | 'dataset_empty' | 'no_engine' | 'load_failed' | 'eval_failed'; reason: string; traceId: string };
 
 type EvaluateFailureCode = Extract<EvaluateArtifactResult, { ok: false }>['code'];
@@ -88,7 +92,9 @@ export async function evaluateArtifact(deps: EvaluateArtifactDeps, input: Evalua
     const engines = clientEvalEnginesFor(artifact.format);
     if (engines.length === 0) return failed('no_engine', `no engine can run a ${artifact.format} artifact`);
     // Not a failure: a client runs this eval and posts it (`recordClientEval`), which records the span.
-    return { ok: true, status: 'needs-client-eval', engine: engines[0]!, engines, evalRows: heldOutRows, artifactDigest: digest, traceId };
+    // The split's seed and ratio go along, so a dataset built with a custom split is re-derived by
+    // the client exactly as the server read it (datasetSplitParams: the manifest's, else the defaults).
+    return { ok: true, status: 'needs-client-eval', engine: engines[0]!, engines, evalRows: heldOutRows, artifactDigest: digest, traceId, seed: split.seed, evalRatio: split.evalRatio };
   }
   metrics.engine = engineId;
   const engine = deps.engines[engineId];

@@ -6,7 +6,7 @@
  *     panel (when focus is inside it), Walk, then the ask opened in the world (folded; also from its own answer box);
  *  2. the stage's own (its Esc listener): the pick, the floor, the building;
  *  3. after the stage (`afterStageEscape`, only when the stage left the key unhandled): the HQ piece a person is inside, the
- *     chat focus, the blueprint, another view back to the city.
+ *     panel someone opened (from wherever focus is, the prompt too), the chat focus, the blueprint, another view back to the city.
  */
 import { useEffect, useRef } from 'react';
 import { defaultIsTypingTarget as isTyping } from '@builderforce/stage3d/kit';
@@ -21,6 +21,12 @@ const STAGE_HOST = '[data-stage-host]';
 /** An in-world ask card (over its agent, or the shell's overlay). */
 const ASK_CARD = '.aw-askov, .aw-ask-overlay';
 const inAsk = (target: EventTarget | null): boolean => target instanceof Element && !!target.closest(ASK_CARD);
+/** An open menu, popover or dialog anywhere on the page. Some close on Esc without claiming the key, so it is looked for before they do. */
+const POPUP = '[aria-haspopup][aria-expanded="true"], [aria-modal="true"]';
+const popupOpen = (): boolean => [...document.querySelectorAll(POPUP)].some((el) => el.checkVisibility?.() ?? true);
+/** A writing box beside the stage (the prompt), which has no use for Esc of its own. A one-line field and a box in the panel or a dialog keep theirs. */
+const inPrompt = (target: EventTarget | null): boolean =>
+    isTyping(target) && !(target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && !(target as Element).closest('.aw-stage, [role="dialog"], .monaco-editor');
 
 export interface WorldKeySteps {
     /** Finds an element in the shell's DOM (its section and the host header's mount). */
@@ -31,6 +37,8 @@ export interface WorldKeySteps {
     closeFull(): void;
     drawerOpen: boolean;
     closeDrawer(): void;
+    /** Someone opened the panel: Esc closes it from anywhere. One open from the start closes only from inside it. */
+    panelOpened?: (() => boolean) | undefined;
     /** One step out of the object a person is inside; absent outside. */
     leaveObject?: (() => void) | undefined;
     /** One step out of the HQ piece a person is inside, after the pick is let go; absent outside every piece. */
@@ -62,9 +70,10 @@ export function escapeStep(steps: WorldKeySteps, active: Element | null = docume
     return false;
 }
 
-/** The steps after the stage's (it had no pick, floor or building to leave): the HQ piece, the chat focus, the blueprint, the view. */
-export function afterStageEscape(steps: Pick<WorldKeySteps, 'focus' | 'closeDiagram' | 'leaveView' | 'leavePiece'>): boolean {
+/** The steps after the stage's (it had no pick, floor or building to leave): the HQ piece, the opened panel, the chat focus, the blueprint, the view. */
+export function afterStageEscape(steps: Pick<WorldKeySteps, 'focus' | 'closeDiagram' | 'leaveView' | 'leavePiece'> & { closePanel?: (() => void) | undefined }): boolean {
     if (steps.leavePiece) { steps.leavePiece(); return true; }
+    if (steps.closePanel) { steps.closePanel(); return true; }
     if (steps.focus) { steps.focus.clear(); return true; }
     if (steps.closeDiagram) { steps.closeDiagram(); return true; }
     if (steps.leaveView) { steps.leaveView(); return true; }
@@ -76,8 +85,11 @@ export function useWorldKeys(interactive: boolean, steps: WorldKeySteps): void {
     latest.current = steps;
     useEffect(() => {
         if (!interactive) return undefined;
-        const blocked = (event: KeyboardEvent) => event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target);
+        const modified = (event: KeyboardEvent) => event.metaKey || event.ctrlKey || event.altKey;
+        const blocked = (event: KeyboardEvent) => modified(event) || isTyping(event.target);
+        let hadPopup = false;
         const onKey = (event: KeyboardEvent) => {
+            hadPopup = event.key === 'Escape' && popupOpen();
             if (event.defaultPrevented) return;
             // Esc in the open ask's own answer box folds the card (mockup M:4490), though it is a typing target.
             if (event.key === 'Escape' && inAsk(event.target) && latest.current.foldAsk) { latest.current.foldAsk(); event.preventDefault(); event.stopPropagation(); return; }
@@ -96,11 +108,19 @@ export function useWorldKeys(interactive: boolean, steps: WorldKeySteps): void {
         // and a key it handled is prevented. With no stage drawn there is nothing to wait for.
         let pending: ReturnType<typeof setTimeout> | null = null;
         const onAfter = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape' || event.defaultPrevented || blocked(event) || latest.current.find(OWN_ESC)) return;
+            if (event.key !== 'Escape' || event.defaultPrevented || modified(event) || latest.current.find(OWN_ESC)) return;
+            const typing = isTyping(event.target);
+            const panel = latest.current.drawerOpen && !!latest.current.panelOpened?.() && !hadPopup && !event.isComposing && (!typing || inPrompt(event.target));
+            if (typing && !panel) return;
+            const step = () => {
+                const closePanel = panel ? latest.current.closeDrawer : undefined;
+                return afterStageEscape(typing ? { focus: null, closePanel } : { ...latest.current, closePanel });
+            };
             // No stage: the step runs in this dispatch, so a handled key is marked handled like the steps before the stage.
-            if (!latest.current.find(STAGE_HOST)) { if (afterStageEscape(latest.current)) event.preventDefault(); return; }
+            // The panel's always waits: a layer of the host may still take the key.
+            if (!panel && !latest.current.find(STAGE_HOST)) { if (step()) event.preventDefault(); return; }
             if (pending !== null) clearTimeout(pending);
-            pending = setTimeout(() => { pending = null; if (!event.defaultPrevented) afterStageEscape(latest.current); }, 0);
+            pending = setTimeout(() => { pending = null; if (!event.defaultPrevented) step(); }, 0);
         };
         // Capture: the shell's first steps are taken before the stage's own, which skips a prevented key.
         window.addEventListener('keydown', onKey, true);

@@ -222,11 +222,16 @@ export interface JournalEvent<T = unknown> {
   holdAttempts?: number;
   /** The receipt status that held it (`dependency_pending` | `conflict` | `rejected`); a change of kind restarts the hold clock. */
   holdKind?: string;
+  /** What the receipt of the last hold said of why (`base_version_conflict`, `entity_deleted`); absent when it said nothing. */
+  holdDetail?: string;
   /** When the first hold happened (ISO) — the 7-day give-up is measured from here. */
   heldSince?: string;
   /** Do not send before this instant (ISO): exponential backoff after a hold. */
   nextAttemptAt?: string;
 }
+
+/** What one hold of an event by the server sets on it (`LocalFirstTransaction.hold`). */
+export type HoldState = Pick<JournalEvent, 'holdKind' | 'holdDetail'> & Required<Pick<JournalEvent, 'holdAttempts' | 'heldSince' | 'nextAttemptAt'>>;
 
 /**
  * One entity's server mapping in one destination (platform.md typed entity ids §4). It exists for every

@@ -257,7 +257,7 @@
 
 .aw-drawer__head { align-items:center; padding:6px; border-bottom:1px solid var(--bf-border); }
 .aw-drawer__head .aw-tabs { border:1px solid var(--bf-border); border-radius:7px; background:var(--bf-surface-2); }
-.aw-drawer__head .aw-close { flex:0 0 24px; min-width:22px; padding:0; background:transparent; border:0; }
+.aw-drawer__head .aw-close { flex:0 0 max(24px, var(--bf-touch-min, 0px)); min-width:22px; min-height:max(32px, var(--bf-touch-min, 0px)); padding:0; background:transparent; border:0; }
 .aw-drawer__panel { box-sizing:border-box; }
 /* The header tools under a host's own page header (Views, Search with Pinpoint, More), at its end as in the mockup. */
 .aw-drawer[data-wide=true] { width:min(41rem,70%); }
@@ -283,6 +283,9 @@
 
 .aw-timeline { position:relative; overflow:visible; display:grid; grid-template-columns:auto auto minmax(0,1fr) auto auto; gap:10px; padding:6px 12px; }
 .aw-drawer:not([data-open=true]) .aw-chevron { flex:none; align-self:flex-start; margin-top:9px; width:28px; height:28px; min-width:0; padding:0; color:var(--bf-text-muted); background:transparent; }
+/* A finger's size (`--bf-touch-min`) past the 28px strip, as far as the top bar's start (`.aw-topbar`, worldHud.css). */
+.aw-drawer:not([data-open=true]) .aw-chevron { position:relative; }
+.aw-drawer:not([data-open=true]) .aw-chevron::before { content:''; position:absolute; inset:min(0px, calc((32px - var(--bf-touch-min, 0px)) / 2)) min(0px, calc(28px - var(--bf-touch-min, 0px))) min(0px, calc((32px - var(--bf-touch-min, 0px)) / 2)) 0; }
 .aw-source { display:flex; align-items:center; gap:2px; }
 .aw-srcpop { position:absolute; bottom:calc(100% + 4px); left:12px; z-index:30; width:min(22rem,calc(100% - 24px)); max-height:60vh; overflow:auto; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
 .aw-srcpop[hidden] { display:none; }

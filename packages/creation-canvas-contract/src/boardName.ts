@@ -30,11 +30,22 @@ export function givenBoardName(title: unknown): string | undefined {
 /** A name as a change of a board carries it. `titleWas`: the one it takes the place of, null for none; absent from an older client. */
 export interface BoardRename { title?: unknown; titleWas?: unknown }
 
+/** A folder, by name, as a change of a board carries it: null takes the board out of its folder. `folderWas` is to it what `titleWas` is to a name. */
+export interface BoardRefile { folder?: unknown; folderWas?: unknown }
+
+/** A folder's name as two are compared: without case, as the workspace finds it. Undefined for none. */
+const folderKey = (folder: unknown): string | undefined => (typeof folder === 'string' && folder.trim().toLowerCase()) || undefined;
+
 /**
- * Whether a rename would replace a name its writer never saw: the board has one now that is neither the new name nor the one it says it
- * takes the place of. The version a write is made over does not tell, for it can match by accident. A write with no `titleWas` cannot say.
+ * Whether a change would replace a value its writer never saw: the board has one now that is neither the new one nor the one the change
+ * says it takes the place of. The version a write is made over does not tell, for it can match by accident.
  */
-export function replacesUnseenName(current: unknown, { title, titleWas }: BoardRename): boolean {
-  const [now, name] = [givenBoardName(current), givenBoardName(title)];
-  return now !== undefined && name !== undefined && titleWas !== undefined && now !== name && now !== givenBoardName(titleWas);
-}
+const unseen = (now: string | undefined, next: string | undefined, was: string | undefined): boolean => now !== undefined && now !== next && now !== was;
+
+/** {@link unseen} for the name. A write that gives none replaces none, and one with no `titleWas` cannot say. */
+export const replacesUnseenName = (current: unknown, { title, titleWas }: BoardRename): boolean =>
+  titleWas !== undefined && givenBoardName(title) !== undefined && unseen(givenBoardName(current), givenBoardName(title), givenBoardName(titleWas));
+
+/** {@link unseen} for the folder. */
+export const replacesUnseenFolder = (current: unknown, { folder, folderWas }: BoardRefile): boolean =>
+  folderWas !== undefined && folder !== undefined && unseen(folderKey(current), folderKey(folder), folderKey(folderWas));

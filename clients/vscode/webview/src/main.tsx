@@ -25,6 +25,7 @@ import './knowledgeGraph/hostTokens.css';
 import './canvas/theme.css';
 import { WorkspaceApp } from './WorkspaceApp';
 import { installPageEngineHost } from './engines/pageEngines';
+import { installModelReader } from './engines/modelReader';
 import { installWebviewPlatformPolicy } from './platform/platformPolicy';
 import { RootBoundary } from './RootBoundary';
 import { installUncaughtErrorRelay } from './diagnostics/uncaughtErrorRelay';
@@ -35,6 +36,7 @@ import { registerBridgeLauncherSource } from './environments/bridgeLauncherSourc
 installUncaughtErrorRelay((report) => post('webview.error', { ...report }));
 installWebviewPlatformPolicy();
 installPageEngineHost();
+installModelReader();
 // The editor's launcher runs join the canvas Environments panel's list (UX-01).
 registerBridgeLauncherSource();
 

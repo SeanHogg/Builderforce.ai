@@ -123,6 +123,7 @@ import { createProjectDataSnapshots } from "./localFirst/projectDataSnapshots";
 import { bindProjectDataSnapshots } from "./bfApi/projectSnapshotScope";
 import { createPolicyGatesPersistence } from "./platform/policySnapshots";
 import { installOwnModelHost, refreshTenantModelsForPicker } from "./hostBfi/installOwnModelHost";
+import { createHostLocalEvaluator } from "./hostBfi/localEvaluatorHost";
 import { tenantModelRefused } from "./models/tenantModelRefusal";
 import { downloadableTenantRow } from "./models/tenantModelRows";
 import { embedderOnlyRow } from "./hostBfi/embedderDownload";
@@ -212,8 +213,18 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   // slow host is visible where it can actually be read.
   registerStallDiagnostics(context);
   // Own Model: span poster, host bfi runtime, the tenant's own model rows (`hostBfi/installOwnModelHost.ts`).
-  const { hostBfi } = installOwnModelHost(context, hostPageEngines, logLine);
+  const { hostBfi, tenantModels } = installOwnModelHost(context, hostPageEngines, logLine);
   installHostEmbedder(hostBfi, logLine);
+  // The Model Studio's held-out evaluation of GGUF / base+LoRA artifacts (`hostBfi/localEvaluatorHost.ts`):
+  // the same store, rows and native addon the runtime uses. With no addon its port refuses
+  // `engine_unavailable` and the Studio keeps its localized "not supported here" path.
+  const localModelEvaluator = createHostLocalEvaluator({
+    extensionPath: context.extensionPath,
+    store: hostBfi.store,
+    rows: () => tenantModels.rows.rows(),
+    manifestOf: (artifactId) => tenantModels.rows.manifestOf(artifactId),
+    report: logLine,
+  });
   // Where the native `bfi` engine runs, Hybrid's first local-first turn with nothing
   // cached provisions a Bonsai it can serve (`hostBfi/provision.ts`) — whether it does is
   // read on that turn, so the addon is not loaded at activation. Only a model already on
@@ -497,7 +508,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   context.subscriptions.push(insights);
 
   const experience = registerExperience(context); // Teach-once skills, routines, phone approvals (src/experience)
-  registerModelStudio(context, () => experience.teachRows()); // Model Studio panel; Teach recordings feed its datasets
+  registerModelStudio(context, () => experience.teachRows(), localModelEvaluator); // Model Studio panel; Teach recordings feed its datasets
 
   // The Visualization panel — the board and the run's changes, in the editor area,
   // while the chat holds the sidebar: the two are read at once instead of traded

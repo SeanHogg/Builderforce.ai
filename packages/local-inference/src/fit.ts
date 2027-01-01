@@ -14,6 +14,13 @@
  *
  * A backend is offered only the GGUF families it loads ({@link deviceArchitectures}): a row of
  * a family no supported backend loads fits none, whatever the memory.
+ *
+ * Where the engine can read the downloaded file, the CPU decision is the file's OWN plan
+ * (`LocalCpuSupport.fitReports`, `BfiEngine.fit`): the weights as they are held, the served
+ * context's K/V cache and recurrent state, the working set, a merged LoRA adapter's F32 growth,
+ * a draft, and where the experts go — the figures the load admits by, not the row's estimate.
+ * The estimate below answers only while no exact report can be obtained (the model is not
+ * downloaded, or the engine predates `fit`).
  */
 
 import { LEGACY_GGUF_ARCHITECTURES, MODEL_ARCHITECTURE_UNSUPPORTED, localEngineRefusal } from '@builderforce/model-artifact';
@@ -51,6 +58,61 @@ export interface LocalCpuSupport {
   expertSizes?: Readonly<Record<string, ExpertSizes>>;
   /** The memory the person gives a model's experts (`auto`, `all`, a size), as they wrote it. Set by the host. */
   expertMemory?: string | number;
+  /** The engine's header-derived fit plan of the downloaded models, by ref (`BfiEngine.fit`). Set
+   *  by the host; an engine without `fit` (or a model whose file cannot be read) has none, and
+   *  the estimate below answers instead. */
+  fitReports?: Readonly<Record<string, EngineFitReport>>;
+}
+
+/**
+ * The load's own memory plan of one model file, from its header (`BfiEngine.fit`): the CPU
+ * backend's figures, NOT a claim about a GPU allocation — `device` names the backend the plan is
+ * for. What the plan could not derive exactly is named in `unknowns`, never silently estimated.
+ */
+export interface EngineFitReport {
+  /** The backend the plan is for (`cpu`). */
+  device: string;
+  /** The file's model family (`general.architecture`), as the file says it. */
+  architecture?: string;
+  /** The K/V cache type the plan sizes with. */
+  kvDtype?: string;
+  /** `needBytes` is under the host's budget and the served context is not 0. */
+  fits: boolean;
+  /** What the model takes: weights (adapter merge growth included), K/V, state, working set and draft. */
+  needBytes: number;
+  /** The most the host lets a CPU load keep. */
+  budgetBytes: number;
+  /** The context a CPU load with the given options serves on this machine. */
+  contextTokens: number;
+  breakdown: {
+    /** The weights as they are held in memory, without the adapter's merge growth. */
+    weightsBytes: number;
+    kvCacheBytes: number;
+    recurrentStateBytes: number;
+    workingSetBytes: number;
+    /** What a step holds beside the working set (models with experts or only recurrent layers). */
+    stepBytes: number;
+    /** The adapter's safetensors, held while it merges (present with `loraAdapter`). */
+    loraAdapterBytes?: number;
+    /** The F32 growth of the merged targets over the packed weights (present with `loraAdapter`). */
+    loraMergeBytes?: number;
+    /** What a draft model is expected to take (present with one configured). */
+    draftBytes?: number;
+  };
+  /** Present for a mixture-of-experts model: where a load with the given options puts them. */
+  experts?: {
+    totalBytes: number;
+    memoryBytes: number;
+    tokenBytes: number;
+    minBudgetBytes: number;
+    /** All in `memory`, read from `disk` through `budgetBytes`, or `refused` when not even the least fits. */
+    placement: 'memory' | 'disk' | 'refused';
+    budgetBytes?: number;
+  };
+  /** Why it does not fit, when it does not (the load's own refusal wording). */
+  detail?: string;
+  /** What the plan could not derive exactly (never silently estimated). */
+  unknowns?: readonly string[];
 }
 
 /** The engine's WebGPU backend (`BfiEngine.support().backends.webgpu`). */
@@ -102,9 +164,9 @@ export type LocalModelUnfit =
 export type LocalModelFit =
   /** `readsFromDisk`: the memory holds only a part of the model's experts, and the others are read from its file while it
    *  answers. `unknown`: the model is larger than the memory, and whether that is enough is known only from its file,
-   *  so after the download. */
-  | { fits: true; backend: LocalBackend; readsFromDisk?: true | 'unknown' }
-  | { fits: false; reason: LocalModelUnfit; detail?: string };
+   *  so after the download. `engineFit`: the engine's header-derived plan the decision goes by, when there is one. */
+  | { fits: true; backend: LocalBackend; readsFromDisk?: true | 'unknown'; engineFit?: EngineFitReport }
+  | { fits: false; reason: LocalModelUnfit; detail?: string; engineFit?: EngineFitReport };
 
 /**
  * WebGPU reports no VRAM figure, only the largest single allocation (`maxBufferSize`).
@@ -197,6 +259,10 @@ function cpuFit(model: Pick<LocalCatalogModel, 'requires' | 'bytes'> & { ref?: s
   const refused: LocalModelFit = { fits: false, reason: 'memory_insufficient' };
   const { cpu: declared } = model.requires;
   if (!declared || !cpu.supported) return refused;
+  // The file's own plan, when the engine read it, outranks every estimate below: its need is
+  // the load's admission, and the row's declared floor is the estimate it replaces.
+  const report = cpu.fitReports?.[model.ref ?? ''];
+  if (report) return reportedCpuFit(report, cpu, refused);
   const experts = cpu.expertSizes?.[model.ref ?? ''];
   const ceiling = cpu.maxMemoryBytes ?? cpuMemoryCeiling(cpu.deviceMemoryBytes);
   const whole = heldWeightBytes(model.bytes, experts) + (cpu.kvBudgetBytes ?? BFI_CPU_LIMITS.cpuKvBudgetBytes) + BFI_CPU_LIMITS.cpuWorkingSetBytes;
@@ -207,6 +273,18 @@ function cpuFit(model: Pick<LocalCatalogModel, 'requires' | 'bytes'> & { ref?: s
   const place = placeExperts({ setting: cpu.expertMemory, whole, ceiling, fitsWhole, experts });
   if (place === 'refused') return refused;
   return place === 'memory' ? held : { ...held, readsFromDisk: place === 'disk' ? true : 'unknown' };
+}
+
+/** The fit by the engine's header-derived `report` of the model's file: its need against the
+ *  memory this host grants the CPU backend (the report's own budget where the host names none).
+ *  The plan is the CPU backend's — a GPU allocation is judged as it always was, never by this. */
+function reportedCpuFit(report: EngineFitReport, cpu: LocalCpuSupport, refused: LocalModelFit): LocalModelFit {
+  const ceiling = cpu.maxMemoryBytes ?? report.budgetBytes;
+  if (!report.fits || report.needBytes > ceiling) {
+    return { ...refused, ...(report.detail ? { detail: report.detail } : {}), engineFit: report };
+  }
+  const held: LocalModelFit = { fits: true, backend: 'cpu', engineFit: report };
+  return report.experts?.placement === 'disk' ? { ...held, readsFromDisk: true } : held;
 }
 
 /**
@@ -248,12 +326,15 @@ type FittedModel = Pick<LocalCatalogModel, 'requires'> & Partial<Pick<LocalCatal
 function isExpertAdapter({ ref, source }: FittedModel, cpu: LocalCpuSupport | undefined): boolean {
   if (source?.kind !== 'tenant' || !isTenantAdapterRow({ source })) return false;
   const sizes = cpu?.expertSizes;
-  return Boolean(sizes?.[ref ?? ''] || sizes?.[source.baseRef ?? '']);
+  const reports = cpu?.fitReports;
+  const me = ref ?? '';
+  const base = source.baseRef ?? '';
+  return Boolean(sizes?.[me] || sizes?.[base] || reports?.[me]?.experts || reports?.[base]?.experts);
 }
 
 /** `row` with the family the engine read from its file, where the row names none (an older artifact's). */
 function withFileFamily(row: FittedModel, cpu: LocalCpuSupport | undefined): FittedModel {
-  const architecture = cpu?.expertSizes?.[row.ref ?? '']?.architecture;
+  const architecture = cpu?.expertSizes?.[row.ref ?? '']?.architecture ?? cpu?.fitReports?.[row.ref ?? '']?.architecture;
   return row.requires.architecture?.trim() || !architecture ? row : { ...row, requires: { ...row.requires, architecture } };
 }
 

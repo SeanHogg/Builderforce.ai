@@ -26,6 +26,7 @@ import { writeRecord, type JournalContext } from './boardJournal';
 import type { BlobStore } from './blobStore';
 import { recordTabConflict } from './boardConflicts';
 import { withWriter, writtenByTab } from './boardWriter';
+import { changedBoardPayload, createdBoardPayload } from './boardChange';
 import { childRecordsOf } from './boardChildren';
 import { liveHeaderOf } from './boardHeader';
 import { isSent } from './heldBackRows';
@@ -36,7 +37,6 @@ import {
   CANVAS_MEDIA,
   CANVAS_OBJECT,
   CANVAS_TIMELINE,
-  changedBoardPayload,
   diffGraphs,
   edgePayloadOf,
   mediaIdsIn,
@@ -112,7 +112,7 @@ async function writeHeader(
     id: boardId,
     payload,
     destination,
-    syncPayload: existing ? changedBoardPayload(payload, existing.payload) : syncedBoardPayload(payload),
+    syncPayload: existing ? changedBoardPayload(payload, existing.payload) : createdBoardPayload(payload),
     journal: syncedChanged,
     keepUpdatedAt: !syncedChanged && existing?.destination.kind === 'bound',
   });

@@ -1,4 +1,6 @@
 import type { ContainerTrainingRequest, ContainerResult } from '../engine/containerTypes';
+import type { DatasetRow, EvaluationRecord } from '@builderforce/model-artifact';
+import type { ClientEvalPost } from '../client/artifactsApi';
 /**
  * Every engine the Studio drives, constructed by the HOST (MAINT-G042: no presentation `new`s an
  * engine). The web creates the training worker with `new Worker(new URL(...))`; the VS Code webview
@@ -45,4 +47,60 @@ export interface StudioEngines {
   mambaMemory(projectId: string | number): Promise<MambaMemoryEngine>;
   mambaModel(config: MambaModelConfig): Promise<MambaModelTrainer>;
   benchmark: OnDeviceBenchmark;
+  /**
+   * A host with a local engine (the VSIX host's native `bfi`) evaluates GGUF and base+LoRA
+   * artifacts on-device when the server answers `needs-client-eval`. Absent ⇒ the host cannot
+   * run a local evaluation and the Studio says so, in the reader's language.
+   */
+  localEvaluator?: StudioLocalEvaluator;
+}
+
+/**
+ * What a local evaluation runs on, assembled by the Studio from the job and the downloaded
+ * dataset: the artifact to score, the dataset's held-out rows (and its training rows, for the
+ * overlap check and the retrieval control), and the identities the server reported so the
+ * evaluator can prove it scored the same bytes (`artifactDigest`) the server listed.
+ */
+export interface StudioLocalEvalRequest {
+  jobId: string;
+  artifactId: string;
+  /** The job's base artifact, when it names one: the comparison's base arm. */
+  baseArtifactId?: string | null;
+  datasetId: string;
+  /** Lowercase hex sha256 of the dataset JSONL the rows were parsed from. */
+  datasetDigest: string;
+  /** The predetermined split identity the held-out rows were computed with. */
+  seed: string;
+  evalRatio: number;
+  evalRows: DatasetRow[];
+  trainRows: DatasetRow[];
+  /** The engine the server named for this artifact's eval (`bfi` for GGUF / LoRA). */
+  engine: string;
+  /** The digest the server computes over the artifact's manifest; a local copy must match it. */
+  artifactDigest: string;
+  traceId: string;
+}
+
+/** Why a local evaluation would not run, as a CODE the Studio words through its catalogs. */
+export type StudioLocalEvalRefusal =
+  | 'artifact_unknown'
+  | 'digest_mismatch'
+  | 'download_failed'
+  | 'engine_unavailable'
+  | 'eval_overlap'
+  | 'load_failed'
+  | 'record_invalid';
+
+export type StudioLocalEvalOutcome =
+  | {
+    ok: true;
+    /** The immutable run account (`@builderforce/model-artifact`); the Studio logs from it. */
+    record: EvaluationRecord;
+    /** The summary the server records (`postArtifactEval`); derived from the record's candidate arm. */
+    post: ClientEvalPost;
+  }
+  | { ok: false; code: StudioLocalEvalRefusal; detail?: string };
+
+export interface StudioLocalEvaluator {
+  evaluate(request: StudioLocalEvalRequest): Promise<StudioLocalEvalOutcome>;
 }

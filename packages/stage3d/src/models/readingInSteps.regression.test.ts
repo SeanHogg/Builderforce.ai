@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { yieldToEventLoop } from '@builderforce/code/schedule';
-import { openModel, readTwinModel } from './__fixtures__/atOnce';
+import { openModel, parsePreviewTriangles, readTwinModel } from './__fixtures__/atOnce';
 import { refusalOf, stepFile, textFile, TRIANGLE_BYTES, triangleDocument, triangleGlb } from './__fixtures__/modelFiles';
 import { importModel, readTwinModelInSlices } from './importModel';
 import { writeGlb } from './mesh/glbContainer';
 import { gltfSource, readFloats } from './mesh/gltfDocument';
-import { parsePreviewTriangles } from './mesh/index';
 import { finishInSlices, type Steps } from './mesh/steps';
 import { parseAsciiStl, parseObj } from './mesh/triangles';
 import { MODEL_LIMITS } from './modelLimits';

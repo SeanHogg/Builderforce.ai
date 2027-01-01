@@ -13,11 +13,12 @@
  *   - `saving`: its create has not been accepted yet;
  *   - `refused`: the workspace did not take it (its plan, or a role whose sessions are not saved), so it stays on this device;
  *   - `unreadable`: it was deleted, or this person may no longer read it;
- *   - `unreachable`: it is not on this device, and could not be loaded.
+ *   - `unreachable`: it is not on this device, and could not be loaded: it is asked for again until it is;
+ *   - `unopened`: this device could not open it (no storage for sessions, or its copy failed to open): only the person can try again.
  */
-export type AwaitingServer = 'opening' | 'saving' | 'refused' | 'unreadable' | 'unreachable';
+export type AwaitingServer = 'opening' | 'saving' | 'refused' | 'unreadable' | 'unreachable' | 'unopened';
 
 export type ServerHold = 'held' | AwaitingServer;
 
-/** Whether this session will not hold assigned agents (the other reasons are only a matter of waiting). */
+/** Whether this session will not hold assigned agents (the other reasons may pass). */
 export const takesNoAssignments = (awaiting: AwaitingServer | null | undefined): boolean => awaiting === 'refused' || awaiting === 'unreadable';

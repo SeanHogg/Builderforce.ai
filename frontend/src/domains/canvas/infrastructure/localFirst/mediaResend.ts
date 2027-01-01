@@ -21,9 +21,10 @@ import {
   dropPending, isImported, isLocalId, scanPendingOfRow,
   type JournalEvent, type LocalEntityType, type LocalFirstStore, type LocalFirstTransaction, type LocalRecord,
 } from '@builderforce/local-first';
+import { createdBoardPayload } from './boardChange';
 import { appendRecordEvent } from './boardJournal';
 import {
-  CANVAS_BOARD, CANVAS_EDGE, CANVAS_MEDIA, CANVAS_OBJECT, CANVAS_TIMELINE, syncedBoardPayload, syncedMediaPayload,
+  CANVAS_BOARD, CANVAS_EDGE, CANVAS_MEDIA, CANVAS_OBJECT, CANVAS_TIMELINE, syncedMediaPayload,
   type BoardPayload, type MediaPayload,
 } from './boardRecords';
 import { unuploadedMediaIn } from './heldBackRows';
@@ -106,7 +107,7 @@ async function resendable(tx: LocalFirstTransaction, rules: readonly ResendRule[
 
 /** What a row's event carries: its payload without this device's own fields, and the board it waits on. */
 function eventOptionsOf(row: LocalRecord): { boardId?: string; syncPayload?: unknown } {
-  if (row.entityType === CANVAS_BOARD) return { syncPayload: syncedBoardPayload(row.payload as BoardPayload) };
+  if (row.entityType === CANVAS_BOARD) return { syncPayload: createdBoardPayload(row.payload as BoardPayload) };
   const boardId = field(row, 'boardId') as string;
   return row.entityType === CANVAS_MEDIA ? { boardId, syncPayload: syncedMediaPayload(row.payload as MediaPayload) } : { boardId };
 }

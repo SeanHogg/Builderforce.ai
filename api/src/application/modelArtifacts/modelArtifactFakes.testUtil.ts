@@ -263,7 +263,7 @@ export class FakeModelEvals implements ModelEvalRepository {
   failInsert: Error | null = null;
   async insert(record: NewModelEvalRecord): Promise<ModelEvalRecord> {
     if (this.failInsert) throw this.failInsert;
-    const row = { ...record, id: `eval-${this.rows.length + 1}`, createdAt: new Date('2026-12-23T00:00:00Z') };
+    const row = { ...record, record: record.record ?? null, id: `eval-${this.rows.length + 1}`, createdAt: new Date('2026-12-23T00:00:00Z') };
     this.rows.push(row);
     return row;
   }

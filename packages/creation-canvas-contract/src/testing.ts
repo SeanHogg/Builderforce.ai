@@ -34,17 +34,75 @@ const TAKEN = 'conflict:entity_already_imported';
 const NAMED_SINCE = [create({ title: UNNAMED_SESSION }), update({ title: 'Theirs', titleWas: null })];
 const THEIRS = { version: 2, title: 'Theirs', mode: 'chat' };
 
+/** What a device says that gives neither a name nor a folder, and knew none. An older client leaves the two former values out. */
+const NOTHING = { title: UNNAMED_SESSION, titleWas: null, folderWas: null };
+
+/** A board nobody had filed, put in a folder by somebody else since: version 2. */
+const FILED_SINCE = [create({ title: UNNAMED_SESSION }), update({ ...NOTHING, folder: 'Theirs' })];
+const IN_THEIRS = { version: 2, title: UNNAMED_SESSION, mode: 'chat', folder: 'Theirs' };
+
+/** A folder is held to the rule of a name (`folderWas`). */
+const REFILE_CASES: readonly BoardHeaderCase[] = [
+  {
+    name: 'a folder given behind a mode that changes nothing does not replace a folder chosen since',
+    writes: [...FILED_SINCE, update({ ...NOTHING, mode: 'chat' }), update({ ...NOTHING, mode: 'chat', folder: 'Mine' }, 2, STALE)],
+    stored: IN_THEIRS,
+    before: { answers: ['accepted', 'accepted', STALE, 'accepted'], stored: { version: 3, title: UNNAMED_SESSION, mode: 'chat' } },
+  },
+  {
+    name: 'a folder given after a mode was set over a folder not seen yet does not replace it',
+    writes: [...FILED_SINCE, update({ ...NOTHING, mode: 'work' }), update({ ...NOTHING, mode: 'work', folder: 'Mine' }, 3, STALE)],
+    stored: { ...IN_THEIRS, version: 3, mode: 'work' },
+    before: { answers: ['accepted', 'accepted', STALE, STALE], stored: { version: 2, title: UNNAMED_SESSION, mode: 'chat' } },
+  },
+  {
+    name: 'a board is not taken out of a folder its writer never saw',
+    writes: [...FILED_SINCE, update({ ...NOTHING, folder: null, folderWas: 'Old' }, 2, STALE)],
+    stored: IN_THEIRS,
+    before: { answers: ['accepted', 'accepted', 'accepted'], stored: { version: 3, title: UNNAMED_SESSION, mode: 'chat' } },
+  },
+  {
+    name: 'a folder that says it takes the place of the one the board is in replaces it, whatever its case',
+    writes: [...FILED_SINCE, update({ ...NOTHING, folder: 'Mine', folderWas: 'theirs' }, 2)],
+    stored: { ...IN_THEIRS, version: 3, folder: 'Mine' },
+  },
+  {
+    name: 'a folder from a client that does not say what it takes the place of goes by the version alone',
+    writes: [...FILED_SINCE, update({ title: UNNAMED_SESSION, folder: 'Mine' }, 2)],
+    stored: { ...IN_THEIRS, version: 3, folder: 'Mine' },
+  },
+];
+
+/** A client that is out already says nothing of the former name. It is answered as it always was, so a person who was asked still is. */
+const OLDER_CLIENT_CASES: readonly BoardHeaderCase[] = [
+  {
+    name: 'from an older client, a mode that changes nothing over a name given since is a conflict, and the name behind it goes by the version',
+    writes: [...NAMED_SINCE, update({ title: UNNAMED_SESSION, mode: 'chat' }, 1, STALE), update({ title: 'Mine', mode: 'chat' }, 2)],
+    stored: { version: 3, title: 'Mine', mode: 'chat' },
+  },
+  {
+    name: 'from an older client, a mode over a name given since is a conflict, and so is the name behind it',
+    writes: [...NAMED_SINCE, update({ title: UNNAMED_SESSION, mode: 'work' }, 1, STALE), update({ title: 'Mine', mode: 'work' }, 3, STALE)],
+    stored: THEIRS,
+  },
+  {
+    name: 'from an older client, an unnamed create over a board somebody has named is a conflict, and the name behind it too',
+    writes: [...NAMED_SINCE, create({ title: UNNAMED_SESSION }, TAKEN), update({ title: 'Mine' }, 1, STALE)],
+    stored: THEIRS,
+  },
+];
+
 /** A change that gives a name says which one it takes the place of (`titleWas`): a name its writer never saw is never replaced. */
 const RENAME_CASES: readonly BoardHeaderCase[] = [
   {
     name: 'a name queued behind a mode that changes nothing does not replace a name given since',
-    writes: [...NAMED_SINCE, update({ title: UNNAMED_SESSION, mode: 'chat' }), update({ title: 'Mine', titleWas: null, mode: 'chat' }, 2, STALE)],
+    writes: [...NAMED_SINCE, update({ ...NOTHING, mode: 'chat' }), update({ title: 'Mine', titleWas: null, mode: 'chat' }, 2, STALE)],
     stored: THEIRS,
     before: { answers: ['accepted', 'accepted', STALE, 'accepted'], stored: { version: 3, title: 'Mine', mode: 'chat' } },
   },
   {
     name: 'a name given after a mode was set over a name not seen yet does not replace it',
-    writes: [...NAMED_SINCE, update({ title: UNNAMED_SESSION, mode: 'work' }), update({ title: 'Mine', titleWas: null, mode: 'work' }, 3, STALE)],
+    writes: [...NAMED_SINCE, update({ ...NOTHING, mode: 'work' }), update({ title: 'Mine', titleWas: null, mode: 'work' }, 3, STALE)],
     stored: { version: 3, title: 'Theirs', mode: 'work' },
     before: { answers: ['accepted', 'accepted', STALE, STALE], stored: THEIRS },
   },
@@ -56,7 +114,7 @@ const RENAME_CASES: readonly BoardHeaderCase[] = [
   },
   {
     name: 'a name given after an unnamed create was accepted over a named board does not replace it',
-    writes: [...NAMED_SINCE, create({ title: UNNAMED_SESSION }), update({ title: 'Mine', titleWas: null }, 2, STALE)],
+    writes: [...NAMED_SINCE, create(NOTHING), update({ title: 'Mine', titleWas: null }, 2, STALE)],
     stored: THEIRS,
     before: { answers: ['accepted', 'accepted', TAKEN, 'accepted'], stored: { version: 3, title: 'Mine', mode: 'chat' } },
   },
@@ -166,19 +224,19 @@ export const BOARD_HEADER_CASES: readonly BoardHeaderCase[] = [
   },
   {
     name: 'a second create by somebody who set nothing is accepted as the board stands, also once it was changed',
-    writes: [create({ title: 'Budget', folder: 'Work' }), update({ title: 'Plans', mode: 'work' }), create({ title: UNNAMED_SESSION }), create({ title: UNNAMED_SESSION, mode: 'chat' })],
+    writes: [create({ title: 'Budget', folder: 'Work' }), update({ title: 'Plans', mode: 'work' }), create(NOTHING), create({ ...NOTHING, mode: 'chat' })],
     stored: { version: 2, title: 'Plans', mode: 'work', folder: 'Work' },
     before: { answers: ['accepted', 'accepted', TAKEN, TAKEN], stored: { version: 2, title: 'Plans', mode: 'work' } },
   },
   {
     name: 'a second create that sets only a mode sets it on the board as it is now',
-    writes: [create({ title: 'Budget' }), update({ title: 'Plans' }), create({ title: UNNAMED_SESSION, mode: 'work' })],
+    writes: [create({ title: 'Budget' }), update({ title: 'Plans' }), create({ ...NOTHING, mode: 'work' })],
     stored: { version: 3, title: 'Plans', mode: 'work' },
     before: { answers: ['accepted', 'accepted', TAKEN], stored: { version: 2, title: 'Plans', mode: 'chat' } },
   },
   {
     name: 'a mode alone is set on the board as it is now, whatever version it was set over',
-    writes: [create({ title: 'Budget' }), update({ title: 'Plans' }), update({ title: UNNAMED_SESSION, mode: 'work' })],
+    writes: [create({ title: 'Budget' }), update({ title: 'Plans' }), update({ ...NOTHING, mode: 'work' })],
     stored: { version: 3, title: 'Plans', mode: 'work' },
     before: { answers: ['accepted', 'accepted', STALE], stored: { version: 2, title: 'Plans', mode: 'chat' } },
   },
@@ -186,7 +244,13 @@ export const BOARD_HEADER_CASES: readonly BoardHeaderCase[] = [
     name: 'a header that changes nothing makes no version, in a folder either',
     writes: [create({ title: 'Budget', folder: 'Work' }), update({ title: 'Budget' }), update({ title: 'Budget', folder: 'Work' })],
     stored: { version: 1, title: 'Budget', mode: 'chat', folder: 'Work' },
-    before: { answers: ['accepted', 'accepted', STALE], stored: { version: 2, title: 'Budget', mode: 'chat' } },
+    before: { answers: ['accepted', 'accepted', 'accepted'], stored: { version: 2, title: 'Budget', mode: 'chat' } },
+  },
+  {
+    name: 'a second create that says the same is accepted as it stands, of its folder too',
+    writes: [create({ title: 'Budget', folder: 'Work' }), create({ title: 'Budget' }), create({ title: 'Budget', folder: 'Work' })],
+    stored: { version: 1, title: 'Budget', mode: 'chat', folder: 'Work' },
+    before: { answers: ['accepted', 'accepted', TAKEN], stored: { version: 1, title: 'Budget', mode: 'chat' } },
   },
   {
     name: 'a change over an older version is a conflict',
@@ -204,4 +268,6 @@ export const BOARD_HEADER_CASES: readonly BoardHeaderCase[] = [
     stored: { version: 1, title: 'Budget', mode: 'chat' },
   },
   ...RENAME_CASES,
+  ...REFILE_CASES,
+  ...OLDER_CLIENT_CASES,
 ];

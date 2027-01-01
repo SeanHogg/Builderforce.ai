@@ -153,7 +153,7 @@
 .brainDockLauncher { position:absolute; z-index:16; bottom:calc(var(--composer-space) + 8px); display:flex; align-items:center; gap:6px; padding:9px 13px; border:1px solid var(--bf-border); border-radius:var(--radius-full); background:var(--bf-surface); color:var(--bf-accent); box-shadow:0 10px 28px var(--canvas-shadow); font:700 11px var(--font-sans); cursor:pointer; }
 .brainDockLauncher[data-side='left'] { left:16px; }
 .brainDockLauncher[data-side='right'] { right:16px; }
-.brainDockLauncher:hover,.brainDockLauncher:focus-visible { outline:none; filter:brightness(1.04); box-shadow:0 12px 32px var(--canvas-shadow); }
+.brainDockLauncher:hover,.brainDockLauncher:focus-visible { filter:brightness(1.04); box-shadow:0 12px 32px var(--canvas-shadow); }
 /* A turn running behind a closed dock: the pill's own halo breathes with the mark
    inside it, so "Brain is working" reads from the corner of the eye. The words stay
    in the shared `LiveActivity` row — this is the shape, not a second copy of the narration. */
@@ -204,8 +204,9 @@
   :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-side='left'], :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-side='right'] { left:50%; right:auto; transform:translateX(-50%); min-height:44px; padding:0 16px 0 10px; font-size:13px; }
   /* While the prompt floats, the pill sits IN the prompt's header row, in place of its name at the left, so
        it covers neither the World nor its timeline. `--composer-space` is the prompt's measured top edge; the row's middle
-       is 21px below it (1px border, 8px padding, half of a 24px button). Over the prompt (21), under an open sheet (23). */
-  :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-prompt='float'] { z-index:22; left:16px; right:auto; bottom:calc(var(--composer-space) - 37px); box-sizing:border-box; width:fit-content; max-width:170px; height:32px; min-height:0; margin-inline:auto; padding:0 12px 0 10px; font-size:12px; transform:none; }
+       is 21px below it (1px border, 8px padding, half of a 24px button). Over the prompt (21), under an open sheet (23). For a finger the row and the pill are
+       `--bf-touch-min` high: the margin then lowers the pill to the row's foot (49px below the edge). */
+  :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-prompt='float'] { z-index:22; left:16px; right:auto; bottom:calc(var(--composer-space) - 37px); box-sizing:border-box; width:fit-content; max-width:170px; height:32px; min-height:var(--bf-touch-min, 0px); margin-inline:auto; margin-bottom:min(0px, calc(28px - var(--bf-touch-min, 0px))); padding:0 12px 0 10px; font-size:12px; transform:none; }
   :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncherText { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* The prompt's own menus open upward over its header row: the pill steps aside while one is open. */
   :global([data-canvas-shell]:not([data-host='editor']):has([data-testid='canvas-composer'] :is([aria-expanded='true'], .bf-cmp-typeahead))) .brainDockLauncher[data-prompt='float'] { visibility:hidden; }

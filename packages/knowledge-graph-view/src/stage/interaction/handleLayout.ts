@@ -70,31 +70,45 @@ export function gripRects(grips: readonly Point[], size: number): Rect[] {
     return grips.map(({ x, y }) => ({ x0: x - half - unseen / 2, x1: x + half + unseen / 2, y0: y - half, y1: y + half + unseen }));
 }
 
-/** Places the badges, none on a `blocked` spot: asked ones first, then by distance from the stage's centre (the nearest win the room). */
-export function fitHandles(spots: readonly HandleSpot[], view: HandleView, blocked: readonly Rect[] = []): PlacedHandle[] {
+/**
+ * Places the badges, none on a `blocked` spot: asked ones first, then by distance from the stage's centre (the nearest win the room).
+ * `side` is the least side of a badge's button, which is larger than its drawing: near a side of the stage it moves in, so all of it is there.
+ * A finger's buttons (over `MOUSE_SIDE`) also keep clear of each other; a mouse's keep only their drawings clear.
+ */
+export function fitHandles(spots: readonly HandleSpot[], view: HandleView, blocked: readonly Rect[] = [], side = 0): PlacedHandle[] {
     const cx = view.width / 2, cy = view.height / 2;
     const order = spots.filter((s) => s.x >= EDGE && s.x <= view.width - EDGE && s.y >= 0 && s.y <= view.height)
         .sort((a, b) => Number(b.asked) - Number(a.asked) || Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
-    const placed: Rect[] = [...blocked];
+    const placed: Rect[] = [];
     const out: PlacedHandle[] = [];
     let rank = 0;
     for (const s of order) {
         const modes = modesFor(view, s.asked, s.asked ? 0 : rank++);
-        const fit = fitOne(s, modes, view, placed);
+        const fit = fitOne(s, modes, view, blocked, placed, side);
         if (fit) out.push(fit);
     }
     return out;
 }
 
-function fitOne(s: HandleSpot, modes: readonly HandleMode[], view: HandleView, placed: Rect[]): PlacedHandle | null {
+/** A badge's button for a mouse (`--bf-ctl-size`, px). */
+const MOUSE_SIDE = 32;
+
+/** One badge: its drawing clear of the `blocked` spots (which already allow for the button), its button or drawing clear of the `placed` ones. */
+function fitOne(s: HandleSpot, modes: readonly HandleMode[], view: HandleView, blocked: readonly Rect[], placed: Rect[], side: number): PlacedHandle | null {
+    const reach = side > MOUSE_SIDE ? side : 0;
     for (const mode of modes) {
         const [w, h] = mode === 'verb' ? [s.verbWidth, VERB_HEIGHT] : SIZE[mode];
+        // Drawn on the point itself it would reach over the stage's side: only a smaller drawing may still fit.
+        if (s.x - w / 2 < EDGE || s.x + w / 2 > view.width - EDGE) continue;
+        const x = Math.min(Math.max(s.x, side / 2), Math.max(side / 2, view.width - side / 2));
         for (const up of STEPS) {
             const y1 = s.y - (s.lift ?? LIFT) - up;
-            const r = { x0: s.x - w / 2, x1: s.x + w / 2, y0: y1 - h, y1 };
-            if (r.y0 < EDGE || r.x0 < EDGE || r.x1 > view.width - EDGE || placed.some((q) => hit(r, q))) continue;
-            placed.push(r);
-            return { key: s.key, mode, left: s.x, top: y1 };
+            const r = { x0: x - w / 2, x1: x + w / 2, y0: y1 - h, y1 };
+            if (r.y0 < EDGE || blocked.some((q) => hit(r, q))) continue;
+            const half = Math.max(w, reach) / 2, button = { x0: x - half, x1: x + half, y0: y1 - Math.max(h, reach), y1 };
+            if (placed.some((q) => hit(button, q))) continue;
+            placed.push(button);
+            return { key: s.key, mode, left: x, top: y1 };
         }
     }
     return null;

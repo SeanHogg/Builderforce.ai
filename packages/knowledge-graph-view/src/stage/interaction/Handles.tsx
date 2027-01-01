@@ -13,7 +13,7 @@ import type { StageBus } from '../anchor/stageBus';
 import { AFFORD, verbLabel, type ActionPorts, type Target } from './affordances';
 import type { GroundUse } from './groundUse';
 import { plateHeightOf } from '../world/signs/plateHeights';
-import { selectedGripSpots } from './gripSpots';
+import { GRIP_PX, selectedGripSpots } from './gripSpots';
 import { fitHandles, gripRects, plateClearance, type HandleSpot } from './handleLayout';
 import { screenOf, useStageFrame } from './project';
 import { badgeAnchorOf } from './targets';
@@ -51,6 +51,8 @@ export function handleLabel(t: Target, ports: ActionPorts, copy: AgentWorldCopy)
 export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden, use = null, onPick, onOver, onFocusKey, onClear }: HandlesProps) {
     const els = useRef(new Map<string, HTMLButtonElement>());
     const widths = useRef(new Map<string, number>());
+    /** A badge's button at its narrowest (px), the same for all: measured once, on the first one drawn without its verb. */
+    const side = useRef(0);
 
     useStageFrame(bus, (projector) => {
         const spots: HandleSpot[] = [];
@@ -62,7 +64,7 @@ export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden
                 ...(t.plate ? { lift: plateClearance(plateHeightOf(bus, t.plate)) } : {}) });
         }
         const grips = selectedGripSpots(bus, projector);
-        const placed = new Map(fitHandles(spots, projector, gripRects(grips.at, grips.size)).map((p) => [p.key, p]));
+        const placed = new Map(fitHandles(spots, projector, gripRects(grips.at, grips.size), side.current || GRIP_PX).map((p) => [p.key, p]));
         for (const [key, el] of els.current) {
             const p = placed.get(key);
             el.hidden = !p;
@@ -73,6 +75,9 @@ export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden
             if (p.mode === 'verb') {
                 const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth;
                 if (w) widths.current.set(key, w);
+            } else if (!side.current && el.offsetWidth) {
+                side.current = el.offsetWidth;
+                bus.invalidate();
             }
         }
     });

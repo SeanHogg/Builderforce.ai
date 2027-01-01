@@ -34,9 +34,8 @@
 .promptResizeHandle { position:absolute; z-index:2; top:-5px; right:16px; left:16px; height:10px; padding:0; touch-action:none; user-select:none; cursor:ns-resize; }
 .promptResizeHandle::after { content:''; position:absolute; top:3px; left:50%; width:36px; height:4px; border-radius:var(--radius-full); background:var(--bf-accent); opacity:0; transform:translateX(-50%); transition:opacity 120ms ease; }
 .promptResizeHandle:hover::after,.promptResizeHandle:focus-visible::after { opacity:1; }
-.promptResizeHandle:focus-visible { outline:none; }
 .composer { width:100%; }
-.composer textarea { height:var(--canvas-prompt-height); min-height:34px; overflow-y:auto; }
+.composer textarea { height:var(--canvas-prompt-height); min-height:max(34px, var(--bf-touch-min, 0px)); overflow-y:auto; }
 .scopeChip { display:inline-flex; min-width:0; max-width:180px; flex:0 1 auto; align-items:center; gap:4px; overflow:hidden; height:30px; box-sizing:border-box; padding:0 10px; border:1px solid var(--bf-border); border-radius:var(--radius-full); color:var(--canvas-muted); background:transparent; font-size:12px; font-weight:600; white-space:nowrap; }.scopeChip select { width:100%; min-width:0; max-width:none; border:0; outline:0; background:transparent; color:inherit; font:inherit; text-overflow:ellipsis; }
 
 /* ── THE COMPOSER'S INTENT SEGMENT ────────────────────────────────────────────────
@@ -86,7 +85,7 @@
   background:var(--canvas-panel); color:var(--canvas-ink); cursor:pointer;
 }
 .composerActionsTrigger > svg { display:block; width:18px; height:18px; }
-.composerActionsTrigger:hover,.composerActionsTrigger:focus-visible { border-color:var(--canvas-accent); color:var(--canvas-accent); outline:none; }
+.composerActionsTrigger:hover,.composerActionsTrigger:focus-visible { border-color:var(--canvas-accent); color:var(--canvas-accent); }
 
 /* The reusable PromptPanel owns the visible surface; this class only docks it. */
 .composer { background:transparent!important; border:0!important; box-shadow:none!important; padding:0!important; }
@@ -113,8 +112,8 @@
 .promptChrome button {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: max(24px, var(--bf-touch-min, 0px));
+  height: max(24px, var(--bf-touch-min, 0px));
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -122,7 +121,7 @@
   color: var(--canvas-muted);
   cursor: pointer;
 }
-.promptChrome button:hover, .promptChrome button:focus-visible { background: var(--canvas-hover); color: var(--canvas-ink); outline: none; }
+.promptChrome button:hover, .promptChrome button:focus-visible { background: var(--canvas-hover); color: var(--canvas-ink); }
 
 /* DOCKED — the prompt is a ROW INSIDE the Brain panel, not a card under it.
    `BrainDock` renders the same node as its last child (see that file's header), so there
@@ -171,4 +170,10 @@
   :global([data-canvas-shell]:not([data-host='editor'])) .composer textarea:placeholder-shown { height:34px; }
   :global([data-canvas-shell]:not([data-host='editor'])) .scopeChip { max-width:120px; padding:0 8px; }
   :global([data-canvas-shell]:not([data-host='editor'])) .scopeChip select { width:100%; max-width:none; }
+}
+/* A finger: the grip is the free middle of the header row, between the Brain pill (170px at most) and the row's two buttons. Under
+   a run's own row it stays the thin strip: there is no free middle there. */
+@media (max-width:767px) and (pointer:coarse) {
+  .promptChrome + .composerCard > .promptResizeHandle { top:-44px; right:94px; left:180px; height:44px; }
+  .promptChrome + .composerCard > .promptResizeHandle::after { top:38px; }
 }

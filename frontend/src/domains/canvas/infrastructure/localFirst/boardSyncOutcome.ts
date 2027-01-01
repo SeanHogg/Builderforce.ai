@@ -74,17 +74,19 @@ export type BoardRefusal = 'deleted' | 'refusal';
  * (`settleRefusedWrites`), so it is no longer there to be found. The refused event's `baseVersion` says
  * nothing here: it was predicted when the change was made.
  *
- * An API from before answers a change of a deleted board's header as a conflict, which waits: only its receipt says why.
+ * An API from before answers a change of a deleted board's header as a conflict, which waits: the held event keeps why (`holdDetail`).
+ * This is asked on every change of the sync status, so it reads the journal only, never the whole store.
  */
 export async function boardRefusal(store: LocalFirstStore, boardId: string, destination: EntityDestination): Promise<BoardRefusal | undefined> {
   const ofBoard = isEventOfBoard(boardId);
-  const heldHeader = new Set<string>();
-  const found = await store.read(async (tx) => {
+  return store.read(async (tx) => {
     const refused: Array<Pick<JournalEvent, 'entityType' | 'clientEntityId' | 'deadLetter'>> = [];
+    let heldOverDeleted = false;
     await tx.scanPending((event) => {
       if (event.deadLetter && ofBoard(event)) refused.push(event);
-      else if (event.entityType === CANVAS_BOARD && event.clientEntityId === boardId && event.holdKind === 'conflict') heldHeader.add(event.eventId);
+      else if (event.entityType === CANVAS_BOARD && event.clientEntityId === boardId && event.holdDetail === 'entity_deleted') heldOverDeleted = true;
     }, destination);
+    if (heldOverDeleted) return 'deleted';
     let refusal: BoardRefusal | undefined;
     for (const { entityType, clientEntityId, deadLetter } of refused) {
       const row = await tx.get(entityType, clientEntityId);
@@ -95,9 +97,6 @@ export async function boardRefusal(store: LocalFirstStore, boardId: string, dest
     }
     return refusal;
   });
-  if (found === 'deleted' || heldHeader.size === 0) return found;
-  const { receipts } = await store.export();
-  return receipts.some(({ eventId, detail }) => detail === 'entity_deleted' && heldHeader.has(eventId)) ? 'deleted' : found;
 }
 
 /** {@link boardRefusal}, whatever the reason. */

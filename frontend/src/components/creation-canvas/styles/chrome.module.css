@@ -56,7 +56,7 @@
   color:var(--canvas-muted); font-family:inherit; cursor:pointer;
 }
 .sessionActionButton > svg { display:block; width:15px; height:15px; }
-.sessionActionButton:hover,.sessionActionButton:focus-visible { background:var(--canvas-hover); color:var(--canvas-ink); outline:none; }
+.sessionActionButton:hover,.sessionActionButton:focus-visible { background:var(--canvas-hover); color:var(--canvas-ink); }
 .sessionActionButton:disabled { opacity:.45; cursor:not-allowed; }
 /* A mode that is on, or a panel this button owns that is open, is LIT — the same
    signal the surface switcher uses for the surface you are on. */
@@ -173,7 +173,9 @@
   background:transparent; color:var(--canvas-ink);
   font:400 22px/1 var(--font-sans); cursor:pointer;
 }
-.canvasAppBarButton:hover,.canvasAppBarButton:focus-visible { background:var(--canvas-hover); outline:none; }
+.canvasAppBarButton:hover,.canvasAppBarButton:focus-visible { background:var(--canvas-hover); }
+/* A finger's size for the session's own buttons in this bar (`--bf-touch-min`); the title gives the width. */
+.canvasAppBar .sessionActionButton { width:max(30px, var(--bf-touch-min, 0px)); height:max(28px, var(--bf-touch-min, 0px)); }
 /* The session's name and its stage, as ONE control: pressing either opens the phase
    stepper, because a stage you can read and not change is a label. */
 .canvasAppBarTitle {
@@ -183,7 +185,7 @@
   background:transparent; color:var(--canvas-ink);
   font-family:var(--font-sans); text-align:left; cursor:pointer;
 }
-.canvasAppBarTitle:hover,.canvasAppBarTitle:focus-visible { background:var(--canvas-hover); outline:none; }
+.canvasAppBarTitle:hover,.canvasAppBarTitle:focus-visible { background:var(--canvas-hover); }
 .canvasAppBarTitle strong { max-width:100%; overflow:hidden; font-size:15px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
 /* The arc's hue and the arc's word — `--stage-<id>` and `nav.stage.<id>`, the same two
    the left rail and the command bar's captions use. */
@@ -195,14 +197,14 @@
 .canvasAppBarStage[data-stage='measure'] { --app-bar-stage:var(--stage-measure); }
 .canvasAppBarStage[data-stage='reach'] { --app-bar-stage:var(--stage-reach); }
 .canvasAppBarFaces {
-  display:inline-flex; align-items:center;
-  height:32px; padding:0 8px 0 3px;
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:var(--bf-touch-min, 0px); height:max(32px, var(--bf-touch-min, 0px)); padding:0 8px 0 3px;
   border:1px solid var(--canvas-line); border-radius:var(--radius-full);
   background:var(--canvas-panel); color:var(--canvas-muted);
   font:700 11px var(--font-sans); cursor:pointer;
 }
 .canvasAppBarFaces:disabled { cursor:default; }
-.canvasAppBarFaces:not(:disabled):hover,.canvasAppBarFaces:focus-visible { border-color:var(--canvas-accent); outline:none; }
+.canvasAppBarFaces:not(:disabled):hover,.canvasAppBarFaces:focus-visible { border-color:var(--canvas-accent); }
 .canvasAppBarFaces > i {
   display:grid; place-items:center;
   width:24px; height:24px;

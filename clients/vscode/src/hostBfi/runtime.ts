@@ -55,6 +55,7 @@ import { createEngineWorker, type EngineWorkerHandle } from "@seanhogg/builderfo
 import { bfiSupportWithoutWasm, createBfiEmbedder, withExpertPaging, withGpuRefused, type BfiEmbedder, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
 import type { HostPageEngineBridge, PageEnginePort } from "../panels/pageEngineBridge";
 import { createModelFileServer, type ModelFileServer } from "./modelFileServer";
+import { createFitReportReader, withFitReports } from "./fitReports";
 import { nativeFailureLine } from "./nativeFailure";
 import { isHostBfiActivity, type HostBfiActivity, HOST_BFI_TRACES_FRAME, isHostBfiGpuRefusedFrame, isHostBfiReportFrame, isHostBfiSpanFrame, type HostBfiTracesFrame, type HostBfiWorkerData } from "./protocol";
 import { tenantTracesOf, withTenantServeSpans } from "./tenantServeSpans";
@@ -197,6 +198,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   /** Every model this host can have on disk: the catalog's files and the tenant's own. */
   const servedRows = (snapshot?: TenantCatalogSnapshot): LocalCatalogModel[] => [...ROWS, ...(snapshot?.rows ?? tenantRows()).filter((row) => row.runtime === "bfi")];
   const expertSizes = createExpertSizeReader({ store, engine: () => nativeModule()?.BfiEngine, report });
+  const fitReports = createFitReportReader({ store, engine: () => nativeModule()?.BfiEngine, report });
   const spawnWorker = options.spawn ?? ((script, workerData) => new Worker(script, { workerData }));
   let detach: (() => void) | undefined;
   let disposed = false;
@@ -305,8 +307,13 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     if (!native) return withGpuRefused(await bfiSupportWithoutWasm(data.deviceMemoryBytes), gpuRefused);
     // The memory a running worker loads with is the one it was started with, whatever the setting says by now.
     const expertMemory = live ? live.expertMemory : options.expertMemory?.();
-    const device = await withExpertPaging(await native.BfiEngine.support(), () => expertSizes(servedRows(snapshot), snapshot), expertMemory);
-    return withGpuRefused(device, gpuRefused);
+    const rows = servedRows(snapshot);
+    const sizes = expertSizes(rows, snapshot);
+    const device = await withExpertPaging(await native.BfiEngine.support(), () => sizes, expertMemory);
+    // The engine's own plan of each downloaded file, so the fit stops estimating (an addon
+    // without `fit` answers none, and the estimate stands).
+    const fits = await fitReports(rows, snapshot, await sizes, expertMemory);
+    return withGpuRefused(withFitReports(device, fits), gpuRefused);
   };
 
   // The app's native default embedder over the native addon, and the

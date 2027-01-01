@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import type { DatasetRow } from "@builderforce/model-artifact";
+import type { StudioLocalEvalOutcome, StudioLocalEvalRequest, StudioLocalEvaluator } from "@builderforce/model-studio";
 import { activeWorkspaceRole, getTenantJwt, onSessionChange } from "../bfApi";
 import { getBaseUrl, getWebBaseUrl, SECRET_KEY } from "../gateway/gateway";
 import { authLabels } from "../auth/authLabels";
@@ -56,12 +57,16 @@ interface ModelStudioInbound extends WebviewInbound {
   folderId?: string;
   /** `modelStudio.saveFolderFile`: the manifest path of the file, `/`-separated. */
   path?: unknown;
+  /** `modelStudio.localEval`: the held-out run the Studio asks the host's native engine for. */
+  request?: StudioLocalEvalRequest;
 }
 
 export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
   private static current: ModelStudioPanel | undefined;
   /** The Teach recordings as rows (`registerExperience`), bound once at activation. */
   private static teachRows: (() => Promise<DatasetRow[]>) | undefined;
+  /** The native local evaluator (`hostBfi/localEvaluatorHost.ts`), bound once at activation. */
+  private static localEvaluator: StudioLocalEvaluator | undefined;
 
   private tab: string | undefined;
   /** Streamed saves in flight (a large artifact, chunk by chunk); an abort's failure goes to the host log. */
@@ -88,6 +93,10 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
 
   static useTeachRows(source: () => Promise<DatasetRow[]>): void {
     ModelStudioPanel.teachRows = source;
+  }
+
+  static useLocalEvaluator(evaluator: StudioLocalEvaluator | undefined): void {
+    ModelStudioPanel.localEvaluator = evaluator;
   }
 
   /** The open Studio (if any) re-reads and re-sends its workspace role (a workspace switch or a sign-out moved it). */
@@ -120,6 +129,9 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
       case "modelStudio.teachRows":
         if (this.coach) { this.respond(msg.id, true, []); return; }
         await this.answerTeachRows(msg.id);
+        return;
+      case "modelStudio.localEval":
+        await this.answerLocalEval(msg.id, msg.request);
         return;
       default:
         await this.onExport(msg);
@@ -207,6 +219,21 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
     return vscode.window.showSaveDialog({ defaultUri: saveDialogUri(filename), saveLabel: vscode.l10n.t("Save") });
   }
 
+  /**
+   * `modelStudio.localEval`: the refusal is DATA, not a bridge error — the Studio renders the
+   * outcome's code through its own catalogs, so an unbound evaluator (no native engine here)
+   * answers `engine_unavailable` rather than failing the request.
+   */
+  private async answerLocalEval(id: string | undefined, request: StudioLocalEvalRequest | undefined): Promise<void> {
+    const evaluator = ModelStudioPanel.localEvaluator;
+    if (!evaluator || !request) {
+      const refusal: StudioLocalEvalOutcome = { ok: false, code: "engine_unavailable" };
+      this.respond(id, true, refusal);
+      return;
+    }
+    await this.answer(id, () => evaluator.evaluate(request));
+  }
+
   private async answerTeachRows(id: string | undefined): Promise<void> {
     const source = ModelStudioPanel.teachRows;
     if (!source) {
@@ -284,9 +311,10 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
   }
 }
 
-/** Register `builderforce.openModelStudio` and bind the Teach recordings source. */
-export function registerModelStudio(context: vscode.ExtensionContext, teachRows: () => Promise<DatasetRow[]>): void {
+/** Register `builderforce.openModelStudio` and bind the Teach recordings source and the local evaluator. */
+export function registerModelStudio(context: vscode.ExtensionContext, teachRows: () => Promise<DatasetRow[]>, localEvaluator?: StudioLocalEvaluator): void {
   ModelStudioPanel.useTeachRows(teachRows);
+  ModelStudioPanel.useLocalEvaluator(localEvaluator);
   // A workspace switch (or a sign-out) moves the role: an open Studio re-reads it, so its gates follow.
   onSessionChange(() => ModelStudioPanel.refreshOpenRole());
   context.subscriptions.push(

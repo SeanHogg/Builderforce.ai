@@ -24,7 +24,7 @@ beforeAll(async () => {
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id integer NOT NULL, artifact_id uuid NOT NULL, dataset_id text,
       suite varchar(24) NOT NULL DEFAULT 'held-out', engine varchar(24) NOT NULL, source varchar(8), scored boolean NOT NULL,
       rows integer NOT NULL, metrics jsonb NOT NULL, artifact_digest text NOT NULL, transcript_digest text, trace_id varchar(32),
-      created_at timestamp NOT NULL DEFAULT now());
+      record jsonb, created_at timestamp NOT NULL DEFAULT now());
     INSERT INTO model_artifacts VALUES ('${ARTIFACT}', 'gguf');
     INSERT INTO model_evals (tenant_id, artifact_id, dataset_id, engine, source, scored, rows, metrics, artifact_digest, created_at) VALUES
       (7, '${ARTIFACT}', 'ds', 'bfi', 'client', true, 2, '{"rougeL":0.1,"rowScores":[0.1,0.1]}', 'old', now() - interval '1 hour'),
@@ -41,6 +41,36 @@ it('regression: a page of verdicts leaves the row samples in the database; the t
   const one = await repo.latestFor(7, ARTIFACT, 'ds');
   expect(one).toMatchObject({ artifactDigest: 'new', metrics: { rougeL: 0.9, rowScores: [0.8, 1] } });
   expect(await repo.latestFor(8, ARTIFACT, 'ds')).toBeNull();
+});
+
+it('round-trips a full EvaluationRecord in both read shapes, and reads null for a row without one', async () => {
+  const record = {
+    version: 1,
+    artifactId: ARTIFACT,
+    artifactDigest: 'a'.repeat(64),
+    template: 'chatml-v1',
+    dataset: { id: 'ds-record', digest: 'd'.repeat(64), split: 'eval', seed: 'seed-1', evalRatio: 0.3, rows: 2 },
+    engine: 'bfi',
+    backend: 'cpu',
+    engineVersion: 'bfi-2026.12',
+    evaluatorVersion: 'eval-1.4.0',
+    hardware: { backend: 'cpu' },
+    arms: { candidate: { rows: 2, passes: 1, rougeL: 0.5, ttftMsP50: 40, ttftMsP95: 90, decodeTokensPerSec: 31, memoryBytes: 4096, loadMs: 120 } },
+    counts: { functionalPasses: 1, lostPasses: 0, failures: 0 },
+    decision: 'no-control',
+    createdAt: '2026-12-23T00:00:00.000Z',
+  } as const;
+  const inserted = await repo.insert({
+    tenantId: 7, artifactId: ARTIFACT, datasetId: 'ds-record', suite: 'held-out', engine: 'bfi', source: 'client',
+    scored: true, rows: 2, metrics: { rougeL: 0.5 }, artifactDigest: 'a'.repeat(64), transcriptDigest: 't'.repeat(64), traceId: null,
+    record,
+  });
+  expect(inserted.record).toEqual(record);
+  const pair = { artifactId: ARTIFACT, datasetId: 'ds-record' };
+  expect((await repo.latestFor(7, ARTIFACT, 'ds-record'))?.record).toEqual(record);
+  expect((await repo.latestForMany(7, [pair])).get(evalPairKey(pair))?.record).toEqual(record);
+  // A legacy row (the beforeAll seed) has no record.
+  expect((await repo.latestFor(7, ARTIFACT, 'ds'))?.record).toBeNull();
 });
 
 it('keeps an adapter veto across a later ordinary eval and a different dataset in both query shapes', async () => {

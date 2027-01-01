@@ -1,6 +1,7 @@
 /**
  * IMPORTING A MODEL: bytes in; out comes a three tree that stands upright at its real size, what the person should know before
- * placing it, and, for a file this engine exported, the arrangement it holds. Everything wrong is a `ModelRefused`.
+ * placing it, and, for a file this engine exported, the arrangement it holds. Everything wrong is a `ModelRefused`. The file itself is
+ * read off the page (`reader/`); what the page builds the tree from was written by us.
  */
 
 import type { Group, Object3D } from 'three';
@@ -10,13 +11,12 @@ import { loadPackedGlb } from './gltfScene';
 import { finishInSlices, type Steps } from './mesh/steps';
 import { atRest, disposeModel, modelRest, type ModelRest } from './modelObject';
 import { isOutOfMemory, ModelRefused, withinModelLimit, type ModelWarning } from './modelLimits';
-import { openModelSteps, type ModelFile, type ModelUnit, type OpenAs, type OpenedModel } from './openModel';
-import { packedGlb } from './packedGlb';
+import type { ModelFile, ModelUnit } from './openModel';
+import { readInWorker } from './reader/readInWorker';
+import { plainModelSteps, shownModelSteps, type PlainModel, type ReadFacts } from './reader/readerJobs';
 import type { TwinDocument } from './twin/twinDocument';
 import type { TwinModel } from './twin/twinModel';
-import { twinModelBuilder, twinModelObject } from './twin/twinModelObject';
-import { readModelParts } from './twin/twinModelRead';
-import { readTwinSteps } from './twin/twinRead';
+import { twinModelBuilder } from './twin/twinModelObject';
 
 export interface ModelReport {
   format: MeshFormat;
@@ -49,9 +49,9 @@ export interface ImportedModel {
   dispose: () => void;
 }
 
-const reportOf = ({ format, unit, facts, left }: OpenedModel, bytes: number, { size }: ModelRest, more: Iterable<ModelWarning> = []): ModelReport => ({
-  format, bytes, size, unit, triangles: facts.triangles, nodes: facts.nodes, partsAsOne: facts.partsAsOne, overAsPiece: facts.overAsPiece, textures: facts.textures,
-  left, warnings: [...new Set([...facts.warnings, ...more])],
+const reportOf = ({ format, unit, triangles, nodes, partsAsOne, overAsPiece, textures, left, warnings }: ReadFacts, bytes: number, { size }: ModelRest): ModelReport => ({
+  format, bytes, size, unit, triangles, nodes, partsAsOne, textures, left, warnings,
+  overAsPiece: overAsPiece && new ModelRefused(overAsPiece.code, overAsPiece.detail),
 });
 
 /** Refuse a file that may be opened as an office but is more than one piece of a room may be. */
@@ -86,19 +86,16 @@ async function withinMemory<T>(work: Promise<T>): Promise<T> {
 export const importModel = (file: ModelFile, options: ImportOptions = {}): Promise<ImportedModel> => withinMemory(importing(file, options));
 
 async function importing(file: ModelFile, { signal, asPiece = false, stored = false, admit }: ImportOptions): Promise<ImportedModel> {
-  const opened = await finishInSlices(openModelSteps(file, { asPiece, stored, leaveOut: true }), signal);
-  await admit?.(opened.facts.pixels);
+  const read = await readInWorker('shown', { file, asPiece, stored }, shownModelSteps, signal);
+  await admit?.(read.pixels);
   signal?.throwIfAborted();
-  const { content } = opened;
-  // Read first: a broken arrangement is refused before its geometry is built.
-  const { twin, warnings } = content.kind === 'gltf' && !asPiece ? await finishInSlices(readTwinSteps(content.source), signal) : { twin: null, warnings: [] };
-  const loaded = content.kind === 'gltf'
-    ? await loadPackedGlb(await finishInSlices(packedGlb(content.source, content.roots), signal), signal) : twinModelObject(content.parts);
+  const { content, twin } = read;
+  const loaded = content.kind === 'gltf' ? await loadPackedGlb(content.glb, signal) : await finishInSlices(twinModelBuilder(content.parts)(), signal);
   try {
-    const rest = await finishInSlices(modelRest(loaded, opened.fit), signal);
+    const rest = await finishInSlices(modelRest(loaded, read.fit), signal);
     const object = atRest(loaded, rest);
     return {
-      object, twin, report: reportOf(opened, file.data.byteLength, rest, warnings), paintable: content.kind === 'mesh',
+      object, twin, report: reportOf(read, file.data.byteLength, rest), paintable: content.kind === 'mesh',
       // A plain `clone()` would leave a skinned mesh tied to the first one's bones.
       instance: () => cloneWithBones(object),
       dispose: () => disposeModel(object),
@@ -114,23 +111,25 @@ interface ReadTwinModel {
   report: ModelReport;
 }
 
+type Named = Pick<TwinModel, 'id' | 'name'>;
+
 /**
  * Read a model file as plain data, to embed it in a twin (`TwinDocument.models`). Drawn there, it looks as `importModel` shows it. The
  * page draws and answers meanwhile. Once `signal` aborts, the work ends and its reason is thrown. `stored`, `asPiece`: see `importModel`.
  */
 export const readTwinModelInSlices = (
-  file: ModelFile, as: { id: string; name: string }, { signal, ...judged }: { signal?: AbortSignal; stored?: boolean; asPiece?: boolean } = {},
-): Promise<ReadTwinModel> => withinMemory(finishInSlices(twinModelSteps(file, as, judged), signal));
+  file: ModelFile, as: Named, { signal, ...judged }: { signal?: AbortSignal; stored?: boolean; asPiece?: boolean } = {},
+): Promise<ReadTwinModel> => withinMemory(
+  readInWorker('plain', { file, ...judged }, plainModelSteps, signal).then((read) => finishInSlices(restedModel(read, file, as), signal)),
+);
 
-export function* twinModelSteps(file: ModelFile, as: { id: string; name: string }, judged?: OpenAs): Steps<ReadTwinModel> {
-  const opened = yield* openModelSteps(file, judged);
-  const { content } = opened;
-  const warnings = new Set<ModelWarning>();
-  const parts = content.kind === 'gltf' ? yield* readModelParts(content.source, content.roots, (warning) => { warnings.add(warning); }) : content.parts;
+/** A model that was read, at rest: it is measured as it is drawn, in a tree made only for that. */
+export function* restedModel(read: PlainModel, { data }: ModelFile, as: Named): Steps<ReadTwinModel> {
+  const { parts } = read;
   const measured = yield* twinModelBuilder(parts)();
   let rest: ModelRest;
   try {
-    rest = yield* modelRest(measured, opened.fit);
+    rest = yield* modelRest(measured, read.fit);
   } finally {
     disposeModel(measured);
   }
@@ -144,6 +143,6 @@ export function* twinModelSteps(file: ModelFile, as: { id: string; name: string 
         ...parts.nodes.map((node) => ({ ...node, parent: node.parent === null ? 0 : node.parent + 1 })),
       ],
     },
-    report: reportOf(opened, file.data.byteLength, rest, warnings),
+    report: reportOf(read, data.byteLength, rest),
   };
 }

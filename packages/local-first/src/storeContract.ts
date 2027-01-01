@@ -12,6 +12,7 @@
 import type {
   EntityDestination,
   EntityScope,
+  HoldState,
   JournalEvent,
   LocalEntityType,
   LocalRecord,
@@ -122,7 +123,7 @@ export interface LocalFirstTransaction {
    * Record that the server held a pending event: persists the attempt count, when it was first
    * held and the instant before which it must not be re-sent (backoff). A no-op for an unknown id.
    */
-  hold(eventId: string, hold: { holdKind?: string; holdAttempts: number; heldSince: string; nextAttemptAt: string }): Promise<void>;
+  hold(eventId: string, hold: HoldState): Promise<void>;
   /**
    * Write a mapping. The row goes through `normalizeServerMapping`, so it carries BOTH
    * `syncId` and `serverId` text (an older window sharing the journal reads `serverId`).

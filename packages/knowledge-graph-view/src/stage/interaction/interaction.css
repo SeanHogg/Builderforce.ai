@@ -22,7 +22,9 @@
 .aw-handle[data-m='icon'] .v, .aw-handle[data-m='dot'] .v, .aw-handle[data-m='dot'] svg { display: none; }
 .aw-handle[data-m='dot'] > i { width: 10px; min-width: 10px; height: 10px; padding: 0; background: var(--stage-focus); box-shadow: none; }
 .aw-handle:hover > i, .aw-handle:focus-visible > i, .aw-handle[aria-pressed='true'] > i { background: var(--stage-focus); color: var(--stage-bg); }
+/* The ring stands round what is drawn, not round the larger button. */
 .aw-handle:focus-visible { outline: none; }
+.aw-handle:focus-visible > i { outline: 2px solid var(--stage-focus); outline-offset: 2px; }
 /* The next press is the ground's (`groundUse`): a badge lets the pointer through to it, and stays there for the keyboard. */
 .aw-handles[data-ground-use] .aw-handle { pointer-events: none; }
 

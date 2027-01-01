@@ -7,7 +7,7 @@
  * evaluate (`CLIENT_EVAL_FORMATS`). A pre-1426 row with no `source` counts by its engine.
  */
 import { and, desc, eq, notExists, getTableColumns, inArray, or, sql, type SQL } from 'drizzle-orm';
-import { CLIENT_EVAL_FORMATS, SERVER_EVAL_ENGINES, type EngineId, type EvalSource } from '@builderforce/model-artifact';
+import { CLIENT_EVAL_FORMATS, SERVER_EVAL_ENGINES, type EngineId, type EvalSource, type EvaluationRecord } from '@builderforce/model-artifact';
 import type { Db } from '../database/connection';
 import { modelArtifacts, modelEvals } from '../database/schema';
 import {
@@ -37,6 +37,8 @@ function recordOf(row: Row): ModelEvalRecord {
     artifactDigest: row.artifactDigest,
     transcriptDigest: row.transcriptDigest,
     traceId: row.traceId,
+    // Validated by `evaluationRecordProblems` before insert, so a stored one parses as-is.
+    record: (row.record ?? null) as EvaluationRecord | null,
     createdAt: row.createdAt,
   };
 }

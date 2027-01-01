@@ -10,11 +10,13 @@
  * can capture what was reported without a network.
  */
 
+import { SessionChangedError } from '../activeCanvasSyncStatus';
 import { reportBackgroundFailure } from '../reportError';
 
 export type LocalFirstFailureSink = (where: string, error: unknown) => void;
 
 export const reportLocalFirstFailure: LocalFirstFailureSink = (where, error) => {
+  if (error instanceof SessionChangedError) return;
   const reason = error instanceof Error ? error.message : String(error);
   void reportBackgroundFailure({
     title: 'LocalFirstFailure',

@@ -56,6 +56,8 @@
   --bf-ctl-gap: 6px;
   --bf-ctl-pad-y: 6px;
   --bf-ctl-pad-x: 8px;
+  /* The least a small control measures for a finger; nothing for a mouse, so `max(24px, var(--bf-touch-min, 0px))` is 24px there. */
+  --bf-touch-min: 0px;
 
   /* ── UI type scale ─────────────────────────────────────────────────────────────── */
   --bf-font-ui-xs: 11px;
@@ -193,7 +195,14 @@
     --bf-ctl-gap: 8px;
     --bf-ctl-pad-y: 8px;
     --bf-ctl-pad-x: 10px;
+    --bf-touch-min: 40px;
   }
+}
+
+/* THE keyboard focus ring. A control that draws no ring of its own gets this one; it must not say `outline: none` without one. */
+:where(a[href], button, input, select, textarea, summary, [tabindex='0']):focus-visible {
+  outline: 2px solid var(--bf-accent, Highlight);
+  outline-offset: 1px;
 }
 
 html[data-theme='light'] {

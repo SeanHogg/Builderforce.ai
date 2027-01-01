@@ -4,7 +4,7 @@
  * here in `lib/`, not in a component, so the presentation layer only wires the result
  * (`check-frontend-architecture.mjs` › presentation engine construction).
  */
-import type { StudioEngines, TrainingWorkerFactory } from '@builderforce/model-studio';
+import type { StudioEngines, StudioLocalEvaluator, TrainingWorkerFactory } from '@builderforce/model-studio';
 import { runEvermindBenchmark } from '@/lib/evermind-benchmark';
 import { initMambaProvider } from '@/lib/mamba-worker-client';
 
@@ -12,10 +12,14 @@ import { initMambaProvider } from '@/lib/mamba-worker-client';
 export function studioEngines(
   trainingWorker: TrainingWorkerFactory,
   runContainerTraining?: StudioEngines['runContainerTraining'],
+  localEvaluator?: StudioLocalEvaluator,
 ): StudioEngines {
   return {
     trainingWorker,
     ...(runContainerTraining ? { runContainerTraining } : {}),
+    // Only a host with a native engine (the VS Code extension) supplies one; everywhere else the
+    // Studio's localized "local evaluation is not supported here" path stands.
+    ...(localEvaluator ? { localEvaluator } : {}),
     // One engine per project, loaded on first use so the WebGPU engine stays out of the page's first load.
     mambaMemory: async (projectId) => {
       const { MambaEngine } = await import('@/lib/mamba-engine');

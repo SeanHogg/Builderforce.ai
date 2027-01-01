@@ -4,6 +4,8 @@ The five stages describe what a customer can accomplish. Platform defines contra
 
 The [shared agent pipeline](pipeline-bench.md) covers Web (including Canvas), Rovr and VSIX, the seven execution hosts, replay metrics and the deterministic improvement tool.
 
+The [Web local execution spec](web-local-execution.md) defines browser-only inference by default, BFI laptop qualification and the [Own Model](own-model.md) release decision.
+
 | Domain | File | Holds |
 |---|---|---|
 | 💡 Idea | [idea.md](./idea.md) | Ideas, sessions, briefs, creation-canvas sessions, experiments, surveys |

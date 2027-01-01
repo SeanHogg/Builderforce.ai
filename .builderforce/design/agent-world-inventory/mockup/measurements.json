@@ -1,0 +1,715 @@
+{
+  "source": "C:/code/agentic/Builderforce.ai/.builderforce/design/agent-world.html",
+  "sha256": "b42b77ebedfd1f04a3009d7e05cce239b4bb79227065c809a740109ec8e2e509",
+  "height": 900,
+  "deviceScaleFactor": 1,
+  "simulationSeconds": 22,
+  "coachDismissed": true,
+  "rendering": "Chromium headless with ANGLE SwiftShader WebGL2",
+  "images": [
+    {
+      "file": "world-1600-dark.png",
+      "theme": "dark",
+      "viewport": [
+        1600,
+        900
+      ],
+      "view": "world",
+      "time": 22,
+      "glReady": true,
+      "buffer": [
+        1572,
+        788
+      ],
+      "worldFallbackShown": false,
+      "geometry": {
+        ".top": [
+          0,
+          0,
+          1600,
+          48
+        ],
+        "#stage": [
+          28,
+          48,
+          1572,
+          788
+        ],
+        "#side": [
+          0,
+          48,
+          28,
+          788
+        ],
+        "#lanes": [
+          233,
+          844,
+          1253,
+          50
+        ],
+        "#crumbs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#needs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#labels": [
+          28,
+          48,
+          1572,
+          788
+        ]
+      },
+      "visibleLabels": [
+        "api/",
+        "frontend/src/",
+        "docs/",
+        "app",
+        "docs",
+        "App kiosk",
+        "Insights kiosk",
+        "Terminal",
+        "Delivery drone · 3D model",
+        "Checkout Run · gamePlay",
+        "Sitebuilderforce-shopL0L1L2L3Reviewed 2 h agoUpdate review · 5 files",
+        "Site office",
+        "Operations yard",
+        "Websiteshop-siteNot running · Expand to run Expand and runExpand",
+        "Websitedocs-siteNot running · Expand to run Expand and runExpand",
+        "Enter",
+        "Enter",
+        "Enter",
+        "Enter",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open"
+      ]
+    },
+    {
+      "file": "world-1600-light.png",
+      "theme": "light",
+      "viewport": [
+        1600,
+        900
+      ],
+      "view": "world",
+      "time": 22,
+      "glReady": true,
+      "buffer": [
+        1572,
+        788
+      ],
+      "worldFallbackShown": false,
+      "geometry": {
+        ".top": [
+          0,
+          0,
+          1600,
+          48
+        ],
+        "#stage": [
+          28,
+          48,
+          1572,
+          788
+        ],
+        "#side": [
+          0,
+          48,
+          28,
+          788
+        ],
+        "#lanes": [
+          233,
+          844,
+          1253,
+          50
+        ],
+        "#crumbs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#needs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#labels": [
+          28,
+          48,
+          1572,
+          788
+        ]
+      },
+      "visibleLabels": [
+        "api/",
+        "frontend/src/",
+        "docs/",
+        "app",
+        "docs",
+        "App kiosk",
+        "Insights kiosk",
+        "Terminal",
+        "Delivery drone · 3D model",
+        "Checkout Run · gamePlay",
+        "Sitebuilderforce-shopL0L1L2L3Reviewed 2 h agoUpdate review · 5 files",
+        "Site office",
+        "Operations yard",
+        "Websiteshop-siteNot running · Expand to run Expand and runExpand",
+        "Websitedocs-siteNot running · Expand to run Expand and runExpand",
+        "Enter",
+        "Enter",
+        "Enter",
+        "Enter",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open"
+      ]
+    },
+    {
+      "file": "world-1220-dark.png",
+      "theme": "dark",
+      "viewport": [
+        1220,
+        900
+      ],
+      "view": "world",
+      "time": 22,
+      "glReady": true,
+      "buffer": [
+        1192,
+        788
+      ],
+      "worldFallbackShown": false,
+      "geometry": {
+        ".top": [
+          0,
+          0,
+          1220,
+          48
+        ],
+        "#stage": [
+          28,
+          48,
+          1192,
+          788
+        ],
+        "#side": [
+          0,
+          48,
+          28,
+          788
+        ],
+        "#lanes": [
+          233,
+          844,
+          873,
+          50
+        ],
+        "#crumbs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#needs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#labels": [
+          28,
+          48,
+          1192,
+          788
+        ]
+      },
+      "visibleLabels": [
+        "api/",
+        "frontend/src/",
+        "docs/",
+        "App kiosk",
+        "Insights kiosk",
+        "Terminal",
+        "Delivery drone · 3D model",
+        "Sitebuilderforce-shopL0L1L2L3Reviewed 2 h agoUpdate review · 5 files",
+        "Site office",
+        "Operations yard",
+        "Websiteshop-siteNot running · Expand to run Expand and runExpand",
+        "Websitedocs-siteNot running · Expand to run Expand and runExpand",
+        "Enter",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "YouyouYou",
+        "DanahereDana",
+        "LeadBuilderForceIN VS CODE CHAT · Order discountsThinkingLead",
+        "ExploreDoneExplore",
+        "Flow: server.ts → router.ts → OrderService → OrderRepo → db.",
+        "Implement · apiEdit service.tsImplement",
+        "Claude CodeClaude CodeLEAD · Fix the flaky cart testRead Cart.test.tsxClaude",
+        "CopilotCopilotLEAD · Discounted total in the UIEdit OrderList.tsxCopilot",
+        "Growth leadLeadRead Growth briefGrowth"
+      ]
+    },
+    {
+      "file": "world-1220-light.png",
+      "theme": "light",
+      "viewport": [
+        1220,
+        900
+      ],
+      "view": "world",
+      "time": 22,
+      "glReady": true,
+      "buffer": [
+        1192,
+        788
+      ],
+      "worldFallbackShown": false,
+      "geometry": {
+        ".top": [
+          0,
+          0,
+          1220,
+          48
+        ],
+        "#stage": [
+          28,
+          48,
+          1192,
+          788
+        ],
+        "#side": [
+          0,
+          48,
+          28,
+          788
+        ],
+        "#lanes": [
+          233,
+          844,
+          873,
+          50
+        ],
+        "#crumbs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#needs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#labels": [
+          28,
+          48,
+          1192,
+          788
+        ]
+      },
+      "visibleLabels": [
+        "api/",
+        "frontend/src/",
+        "docs/",
+        "App kiosk",
+        "Insights kiosk",
+        "Terminal",
+        "Delivery drone · 3D model",
+        "Sitebuilderforce-shopL0L1L2L3Reviewed 2 h agoUpdate review · 5 files",
+        "Site office",
+        "Operations yard",
+        "Websiteshop-siteNot running · Expand to run Expand and runExpand",
+        "Websitedocs-siteNot running · Expand to run Expand and runExpand",
+        "Enter",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "YouyouYou",
+        "DanahereDana",
+        "LeadBuilderForceIN VS CODE CHAT · Order discountsThinkingLead",
+        "ExploreDoneExplore",
+        "Flow: server.ts → router.ts → OrderService → OrderRepo → db.",
+        "Implement · apiEdit service.tsImplement",
+        "Claude CodeClaude CodeLEAD · Fix the flaky cart testRead Cart.test.tsxClaude",
+        "CopilotCopilotLEAD · Discounted total in the UIEdit OrderList.tsxCopilot",
+        "Growth leadLeadRead Growth briefGrowth"
+      ]
+    },
+    {
+      "file": "world-760-dark.png",
+      "theme": "dark",
+      "viewport": [
+        760,
+        900
+      ],
+      "view": "world",
+      "time": 22,
+      "glReady": true,
+      "buffer": [
+        732,
+        788
+      ],
+      "worldFallbackShown": false,
+      "geometry": {
+        ".top": [
+          0,
+          0,
+          760,
+          48
+        ],
+        "#stage": [
+          28,
+          48,
+          732,
+          788
+        ],
+        "#side": [
+          0,
+          48,
+          28,
+          788
+        ],
+        "#lanes": [
+          203,
+          844,
+          545,
+          50
+        ],
+        "#crumbs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#needs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#labels": [
+          28,
+          48,
+          732,
+          788
+        ]
+      },
+      "visibleLabels": [
+        "App kiosk",
+        "Insights kiosk",
+        "Terminal",
+        "Delivery drone · 3D model",
+        "Sitebuilderforce-shopL0L1L2L3Reviewed 2 h agoUpdate review · 5 files",
+        "Websiteshop-siteNot running · Expand to run Expand and runExpand",
+        "Websitedocs-siteNot running · Expand to run Expand and runExpand",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "HQ",
+        "YouyouYou",
+        "DanahereDana",
+        "LeadBuilderForceIN VS CODE CHAT · Order discountsThinkingLead",
+        "ExploreDoneExplore",
+        "Flow: server.ts → router.ts → OrderService → OrderRepo → db.",
+        "Implement · apiEdit service.tsImplement",
+        "Growth leadLeadRead Growth briefGrowth",
+        "WriterCopyWrite Launch postWriter"
+      ]
+    },
+    {
+      "file": "world-760-light.png",
+      "theme": "light",
+      "viewport": [
+        760,
+        900
+      ],
+      "view": "world",
+      "time": 22,
+      "glReady": true,
+      "buffer": [
+        732,
+        788
+      ],
+      "worldFallbackShown": false,
+      "geometry": {
+        ".top": [
+          0,
+          0,
+          760,
+          48
+        ],
+        "#stage": [
+          28,
+          48,
+          732,
+          788
+        ],
+        "#side": [
+          0,
+          48,
+          28,
+          788
+        ],
+        "#lanes": [
+          203,
+          844,
+          545,
+          50
+        ],
+        "#crumbs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#needs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#labels": [
+          28,
+          48,
+          732,
+          788
+        ]
+      },
+      "visibleLabels": [
+        "App kiosk",
+        "Insights kiosk",
+        "Terminal",
+        "Delivery drone · 3D model",
+        "Sitebuilderforce-shopL0L1L2L3Reviewed 2 h agoUpdate review · 5 files",
+        "Websiteshop-siteNot running · Expand to run Expand and runExpand",
+        "Websitedocs-siteNot running · Expand to run Expand and runExpand",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "Open",
+        "YouyouYou",
+        "DanahereDana",
+        "LeadBuilderForceIN VS CODE CHAT · Order discountsThinkingLead",
+        "ExploreDoneExplore",
+        "Flow: server.ts → router.ts → OrderService → OrderRepo → db.",
+        "Implement · apiEdit service.tsImplement",
+        "Growth leadLeadRead Growth briefGrowth",
+        "WriterCopyWrite Launch postWriter",
+        "HQ"
+      ]
+    },
+    {
+      "file": "world-360-dark.png",
+      "theme": "dark",
+      "viewport": [
+        360,
+        900
+      ],
+      "view": "world",
+      "time": 22,
+      "glReady": true,
+      "buffer": [
+        332,
+        788
+      ],
+      "worldFallbackShown": false,
+      "geometry": {
+        ".top": [
+          0,
+          0,
+          360,
+          48
+        ],
+        "#stage": [
+          28,
+          48,
+          332,
+          788
+        ],
+        "#side": [
+          0,
+          48,
+          28,
+          788
+        ],
+        "#lanes": [
+          203,
+          844,
+          145,
+          50
+        ],
+        "#crumbs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#needs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#labels": [
+          28,
+          48,
+          332,
+          788
+        ]
+      },
+      "visibleLabels": [
+        "Sitebuilderforce-shopL0L1L2L3Reviewed 2 h agoUpdate review · 5 files",
+        "Open",
+        "Open",
+        "HQ",
+        "YouyouYou",
+        "DanahereDana",
+        "LeadBuilderForceIN VS CODE CHAT · Order discountsThinkingLead",
+        "ExploreDoneExplore",
+        "Flow: server.ts → router.ts → OrderService → OrderRepo → db.",
+        "WriterCopyWrite Launch postWriter"
+      ]
+    },
+    {
+      "file": "world-360-light.png",
+      "theme": "light",
+      "viewport": [
+        360,
+        900
+      ],
+      "view": "world",
+      "time": 22,
+      "glReady": true,
+      "buffer": [
+        332,
+        788
+      ],
+      "worldFallbackShown": false,
+      "geometry": {
+        ".top": [
+          0,
+          0,
+          360,
+          48
+        ],
+        "#stage": [
+          28,
+          48,
+          332,
+          788
+        ],
+        "#side": [
+          0,
+          48,
+          28,
+          788
+        ],
+        "#lanes": [
+          203,
+          844,
+          145,
+          50
+        ],
+        "#crumbs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#needs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "#labels": [
+          28,
+          48,
+          332,
+          788
+        ]
+      },
+      "visibleLabels": [
+        "Sitebuilderforce-shopL0L1L2L3Reviewed 2 h agoUpdate review · 5 files",
+        "Open",
+        "Open",
+        "YouyouYou",
+        "DanahereDana",
+        "LeadBuilderForceIN VS CODE CHAT · Order discountsThinkingLead",
+        "ExploreDoneExplore",
+        "Flow: server.ts → router.ts → OrderService → OrderRepo → db.",
+        "WriterCopyWrite Launch postWriter",
+        "HQ"
+      ]
+    }
+  ]
+}

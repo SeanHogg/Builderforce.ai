@@ -21,7 +21,7 @@
   min-height: 34px; padding: 6px 8px; border: 1px solid var(--bf-border); border-radius: 6px; background: var(--bf-surface);
   color: var(--bf-text); font: inherit; font-size: 12px; line-height: 1.25; text-align: center; cursor: pointer;
 }
-.aw-rd-tile:hover, .aw-rd-tile:focus-visible { border-color: var(--bf-accent); outline: none; }
+.aw-rd-tile:hover, .aw-rd-tile:focus-visible { border-color: var(--bf-accent); }
 .aw-rd-tile[aria-pressed='true'] { border-color: var(--bf-accent); box-shadow: inset 0 0 0 1px var(--bf-accent); }
 
 .aw-rd-field { display: grid; grid-template-columns: minmax(72px, auto) 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--bf-text-muted); }

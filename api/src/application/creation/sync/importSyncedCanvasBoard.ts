@@ -16,9 +16,10 @@
  *
  * A payload says what somebody SET. A title, mode or folder that is not in it, and a title nobody gave (`givenBoardName`), takes its
  * default in a create and is left as it is by an update. The stored record always carries the whole title and mode.
- * A create or an update that gives no name and no folder never conflicts: it is made over the board as it is now.
- * A name says which one it takes the place of (`titleWas`, never stored). One its writer never saw is not replaced (`replacesUnseenName`),
- * whatever version the change is made over. A create never replaces a name.
+ * A name and a folder say which one they take the place of (`titleWas`, `folderWas`, never stored). One its writer never saw is not replaced
+ * (`replacesUnseenName`, `replacesUnseenFolder`), whatever version the change is made over. A create never replaces a name.
+ * A create or an update that gives no name and no folder, and says so (`titleWas`), never conflicts: it is made over the board as it is
+ * now. An older client says nothing of it and is asked, for the name it sends next could not be told from one that was seen.
  *
  * Accepted in the payload and NOT persisted here: `initialPrompt`,
  * `branchParentId` (the opening prompt and branch lineage have their own routes
@@ -26,7 +27,7 @@
  * camera — a viewport is the device's own and is never merged.
  */
 
-import { UNNAMED_SESSION, givenBoardName, replacesUnseenName } from '@builderforce/creation-canvas-contract';
+import { UNNAMED_SESSION, givenBoardName, replacesUnseenFolder, replacesUnseenName } from '@builderforce/creation-canvas-contract';
 import { inSavepoint, type Db, type Tx } from '../../../infrastructure/database/connection';
 import { isUniqueViolation } from '../../../infrastructure/database/uniqueViolation';
 import { normalizeChatMode, type ChatMode } from '../../brain/chatMode';
@@ -35,7 +36,7 @@ import { appliedExisting, appliedNew, conflict, rejected, sameCanonical } from '
 import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
 import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, BoundedImportOutcome } from '../../sync/syncPorts';
 import { newCreationSessionStatements } from '../creationGraphWriter';
-import { cleanFolderName, ensureCreationSessionFolder } from '../sessionFolders';
+import { cleanFolderName, ensureCreationSessionFolder, folderNameOf } from '../sessionFolders';
 import { grantReadFor, resolveSessionAccess, type SessionRole } from '../sessionAccess';
 import { assertTenantStorageAvailable } from '../../storage/tenantStorageCap';
 import { removeAllSessionAgents } from '../../canvas/agents/sessionAgentAssignments';
@@ -57,6 +58,8 @@ interface BoardFields {
   viewport: { x: number; y: number; zoom: number };
   /** The folder's NAME; null takes the board out of its folder, absent leaves it where it is. */
   folder?: string | null;
+  /** What `titleWas` is to the title. */
+  folderWas?: string | null;
 }
 
 const DEFAULT_VIEWPORT = { x: 0, y: 0, zoom: 1 };
@@ -86,6 +89,7 @@ function readBoard(payload: unknown): Parsed<BoardFields> {
       ...(titleWas === undefined ? {} : { titleWas: givenBoardName(titleWas) ?? null }),
       ...(mode === undefined ? {} : { mode }),
       ...(raw.folder === undefined ? {} : { folder: cleanFolderName(raw.folder) }),
+      ...(raw.folderWas === undefined ? {} : { folderWas: cleanFolderName(raw.folderWas) }),
     },
   };
 }
@@ -105,6 +109,13 @@ function canonical(base: Base, { title, mode, folder }: Omit<BoardFields, 'viewp
 function storedFolder(record: unknown): { folder?: string | null } {
   const folder = payloadRecord(record)?.folder;
   return typeof folder === 'string' || folder === null ? { folder } : {};
+}
+
+/** Whether the board says all of `stored` already. The hash of one with a stored record leaves the folder out (`findMapping`): the record has it. */
+function stands(current: SyncEntityMappingRow, stored: ReturnType<typeof canonical>): boolean {
+  const record = payloadRecord(current.payload);
+  if (!record) return sameCanonical(current, stored);
+  return sameCanonical(current, { title: stored.title, mode: stored.mode }) && record.folder === stored.folder;
 }
 
 /** The `folderId` column a folder name stands for; nothing when the payload names none, or the caller has no segment. */
@@ -196,8 +207,8 @@ async function adoptExistingBoard(db: Db, ctx: SyncImportContext, id: string): P
 /** The board a write is made over: its stored record, its id and its session. */
 type HeldBoard = Omit<Extract<BoardRecordTarget, { kind: 'target' }>, 'kind'>;
 
-/** Nobody gave a name or a folder: at most a mode is set. That takes nothing from another writer's change, so nobody is asked. */
-const namesNothing = ({ title, folder }: BoardFields): boolean => title === undefined && !folder;
+/** Nobody gave a name or a folder, and the client says so: at most a mode is set. That takes nothing from another writer's change, so nobody is asked. */
+const namesNothing = ({ title, titleWas, folder }: BoardFields): boolean => titleWas !== undefined && title === undefined && !folder;
 
 /**
  * A create of a board the server has already: another device, or another window on the same draft, made it first. Null leaves it to the
@@ -205,7 +216,10 @@ const namesNothing = ({ title, folder }: BoardFields): boolean => title === unde
  */
 async function createOverBoard(event: SyncEventInput, ctx: SyncImportContext, tx: Tx, held: HeldBoard, fields: BoardFields): Promise<BoundedImportOutcome | null> {
   if (held.current.deletedAt || held.session.status === 'deleted') return rejected('canvas_board_deleted');
-  if (!namesNothing(fields)) return null;
+  if (!namesNothing(fields)) {
+    const stored = canonical(DEFAULT_FIELDS, { ...storedFolder(held.current.payload), ...fields });
+    return stands(held.current, stored) ? appliedExisting(held.current, stored) : null;
+  }
   // The default mode is what an older client sends where nobody chose one.
   const mode = fields.mode === DEFAULT_FIELDS.mode ? undefined : fields.mode;
   return writeHeader(event, ctx, tx, held, { viewport: fields.viewport, ...(mode === undefined ? {} : { mode }) });
@@ -225,8 +239,15 @@ async function updateBoard(
   // Access is settled by now. A board has no copy to restore an edit to, as a card has: it is answered as deleted, like a create over it.
   if (target.kind === 'outcome') return target.outcome.detail === 'entity_deleted' ? rejected('canvas_board_deleted') : target.outcome;
   if (!parsed.ok) return rejected(parsed.detail);
-  if (target.session.status !== 'deleted' && replacesUnseenName(target.session.title, parsed.value)) return conflict(target.current, 'base_version_conflict');
+  if (target.session.status !== 'deleted' && await replacesUnseen(tx, target.session, parsed.value)) return conflict(target.current, 'base_version_conflict');
   return writeHeader(event, ctx, tx, target, parsed.value);
+}
+
+/** Whether the change would replace a name or a folder its writer never saw. The folder is looked up only for a change of it that can say. */
+async function replacesUnseen(tx: Tx, session: HeldBoard['session'], fields: BoardFields): Promise<boolean> {
+  if (replacesUnseenName(session.title, fields)) return true;
+  return !!session.folderId && fields.folder !== undefined && fields.folderWas !== undefined
+    && replacesUnseenFolder(await folderNameOf(tx as unknown as Db, session), fields);
 }
 
 /** Write what `fields` sets over the board. A write that changes nothing is accepted as the board stands, and makes no version. */
@@ -234,7 +255,7 @@ async function writeHeader(event: SyncEventInput, ctx: SyncImportContext, tx: Tx
   const { current, id, session } = held;
   const { title, mode, folder } = fields;
   const stored = canonical(session, { ...storedFolder(current.payload), ...fields });
-  if (sameCanonical(current, stored)) return appliedExisting(current, stored);
+  if (stands(current, stored)) return appliedExisting(current, stored);
   if (session.status === 'deleted') return rejected('canvas_board_deleted');
   const filed = await folderColumn(tx as unknown as Db, ctx, session, folder);
   const set = { ...(title === undefined ? {} : { title }), ...(mode === undefined ? {} : { mode }) };

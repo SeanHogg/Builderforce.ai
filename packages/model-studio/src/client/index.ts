@@ -43,4 +43,4 @@ export {
   type PublishedEvermindResult,
   type PublishEvermindInput,
 } from './studioModelsApi';
-export { saveVerifiedArtifact, type ArtifactEvaluation, type ModelArtifactView, type RegisterArtifactResult, type TelemetrySpanRow } from './artifactsApi';
+export { saveVerifiedArtifact, type ArtifactEvaluation, type ClientEvalPost, type ClientEvalRecorded, type ClientEvalTiming, type ModelArtifactView, type RegisterArtifactResult, type TelemetrySpanRow } from './artifactsApi';

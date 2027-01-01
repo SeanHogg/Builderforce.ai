@@ -17,6 +17,8 @@ vi.mock('@builderforce/stage3d/palette', () => {
   const grey = new Proxy({}, { get: () => '#808080' });
   return { useRoomPalette: () => grey };
 });
+// The switch is on here: these are the ports that importing and exporting 3D files use.
+vi.mock('../../../../../packages/knowledge-graph-view/src/roomDesigner/modelFilesOffered', () => ({ MODEL_FILES_OFFERED: true }));
 // jsdom has no WebGL: the import page's preview is the one part left out.
 vi.mock('../../../../../packages/knowledge-graph-view/src/roomDesigner/RoomModelPreview', () => ({ default: () => null }));
 vi.mock('../chrome/canvasSessionContext', () => ({ useCanvasSessionFacts: () => ({ canEdit: true }) }));

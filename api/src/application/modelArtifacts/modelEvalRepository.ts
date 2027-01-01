@@ -3,7 +3,7 @@
  * a dataset by an engine — the `EvalSummary` columns. Implemented in
  * `infrastructure/modelArtifacts/modelEvalDbRepository.ts`. Types, plus the batched read's key.
  */
-import type { EngineId, EvalMetrics, EvalSource, OptimizationVerdict } from '@builderforce/model-artifact';
+import type { EngineId, EvalMetrics, EvalSource, EvaluationRecord, OptimizationVerdict } from '@builderforce/model-artifact';
 
 /**
  * The stored metrics: the summary metrics plus the per-row ROUGE-L scores the promotion gate
@@ -29,6 +29,12 @@ export interface ModelEvalRecord {
   artifactDigest: string;
   transcriptDigest: string | null;
   traceId: string | null;
+  /**
+   * The full `EvaluationRecord` the client posted with this eval (1438), validated and
+   * digest-bound at insert; null on a server eval, a summary-only client eval, or a row
+   * from before the column.
+   */
+  record: EvaluationRecord | null;
   createdAt: Date;
 }
 
@@ -38,7 +44,7 @@ export interface ModelEvalRecord {
  */
 export type EvalVerdictRecord = Omit<ModelEvalRecord, 'metrics'> & { metrics: Omit<StoredEvalMetrics, 'rowScores'> };
 
-export type NewModelEvalRecord = Omit<ModelEvalRecord, 'id' | 'createdAt' | 'source'> & { source: EvalSource };
+export type NewModelEvalRecord = Omit<ModelEvalRecord, 'id' | 'createdAt' | 'source' | 'record'> & { source: EvalSource; record?: EvaluationRecord | null };
 
 /** One (artifact, dataset) pair a batched read asks about. */
 export interface EvalPair {

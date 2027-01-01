@@ -158,6 +158,7 @@ export {
   localArchitectureRefusal,
   localModelFit,
   type DeviceMemoryFit,
+  type EngineFitReport,
   type LocalBackend,
   type DeviceNavigatorLike,
   type LocalCpuSupport,

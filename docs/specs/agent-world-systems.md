@@ -228,6 +228,8 @@ Audience → email → click → landing page → lead → revenue. Audience to 
 
 ## 9. 3D models and the digital twin
 
+**Import and export of 3D files are switched off** in both hosts until their review passes. The one switch is `MODEL_FILES_OFFERED` in `packages/knowledge-graph-view/src/roomDesigner/modelFilesOffered.ts`. Levels, layers, nested places and a `.room.json` office stay available.
+
 ### 9.1 Format
 
 **GLB (binary glTF) is the format for the World**, both ways. It is an open standard that keeps structure, materials and custom data, and Blender, SketchUp and most 3D tools read or write it. CAD formats describe exact solids for manufacturing: STL and STEP stay available for single models. Architects' IFC files need a new parser, so IFC is out of scope here; those tools can usually export GLB.
@@ -351,9 +353,10 @@ literal, a missing name and the defaults earlier versions stored as "no name giv
 gets its default when the session is made, and stays as it is afterwards. Both servers, the real one and the one the tests use, are held to one table
 (`BOARD_HEADER_CASES`).
 
-A rename says which name it takes the place of (`titleWas`, null for none; `changedBoardPayload`). Where the session has another name by then, the
-workspace keeps that one and the person is asked (`replacesUnseenName`), whatever version the rename was made over. A rename of a session that was
-deleted is answered as deleted.
+Every change of a session says which name and which folder this device knew (`titleWas`, `folderWas`, null for none; `boardChange`). Where the
+session has another name or is in another folder by then, a rename or a move does not replace it: the workspace keeps what it has and the person is asked
+(`replacesUnseenName`, `replacesUnseenFolder`), whatever version the change was made over. A mode alone is set without asking only for a client that
+says what it knew. An older client does not, and is answered by version, as before. A rename of a session that was deleted is answered as deleted.
 
 After signing in, the web's own claim takes the drafts to the workspace (`claimPendingDrafts`, called by `useDraftClaim`): once per sign-in and workspace,
 only when the sign-in is for the selected workspace, and never during a switch.

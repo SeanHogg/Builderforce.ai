@@ -8,7 +8,7 @@
  * it durable) or drops the transaction. A `work` that throws therefore publishes nothing.
  */
 
-import { destinationKey, normalizeServerMapping, type EntityDestination, type EntityScope, type JournalEvent, type LocalEntityType, type LocalRecord, type ServerMapping, type ServerMappingInput, type SyncConflict, type SyncReceipt } from './records.js';
+import { destinationKey, normalizeServerMapping, type EntityDestination, type EntityScope, type HoldState, type JournalEvent, type LocalEntityType, type LocalRecord, type ServerMapping, type ServerMappingInput, type SyncConflict, type SyncReceipt } from './records.js';
 import { findByExternalRef, findByServerId } from './mappingLookup.js';
 import type { LocalFirstDelta } from './localFirstDelta.js';
 import { DraftMap } from './draftMap.js';
@@ -275,7 +275,7 @@ export class Transaction implements LocalFirstTransaction {
     return clone(materialized);
   }
 
-  async hold(eventId: string, hold: { holdKind?: string; holdAttempts: number; heldSince: string; nextAttemptAt: string }): Promise<void> {
+  async hold(eventId: string, hold: HoldState): Promise<void> {
     this.assertMutable();
     const event = this.events.get(eventId);
     if (!event) return;

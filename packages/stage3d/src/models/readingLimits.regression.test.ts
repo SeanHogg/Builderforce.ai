@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openModel, readTwinModel } from './__fixtures__/atOnce';
+import { openModel, parsePreviewTriangles, readTwinModel } from './__fixtures__/atOnce';
 import { limitTo } from './__fixtures__/limitTo.test-util';
 import { objFile, refusalOf, stlFile, textFile, TRIANGLE_BYTES, triangleDocument, triangleGlb } from './__fixtures__/modelFiles';
 import { importModel } from './importModel';
 import { writeGlb } from './mesh/glbContainer';
-import { parsePreviewTriangles, TRIANGLE_READERS } from './mesh/index';
+import { TRIANGLE_READERS } from './mesh/index';
 import type { Steps } from './mesh/steps';
 import { asciiStlCountSteps, objCountSteps } from './mesh/triangles';
 import { openModelSteps } from './openModel';

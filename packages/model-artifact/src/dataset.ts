@@ -108,11 +108,21 @@ export function toCorpusJsonl(rows: readonly CorpusRow[]): string {
 /** The repo's one FNV-1a 32 (`@builderforce/code/hash`), re-exported for the split's callers. */
 export { fnv1a32 };
 
+/**
+ * An instruction row's content identity: two rows with the same instruction, input and output are
+ * the same row, however they are grouped. The split itself groups first; the overlap check an eval
+ * runs against the training split reads THIS — content must not straddle the split even when a
+ * duplicate was grouped apart.
+ */
+export function datasetRowContentKey(row: DatasetRow): string {
+  return JSON.stringify([row.instruction, row.input ?? '', row.output]);
+}
+
 /** What a row is split by: its group, else its own content. */
 function splitKey(row: DatasetRow | CorpusRow): string {
   if (row.group !== undefined) return `g:${row.group}`;
   if ('text' in row) return `t:${JSON.stringify([row.text])}`;
-  return `r:${JSON.stringify([row.instruction, row.input ?? '', row.output])}`;
+  return `r:${datasetRowContentKey(row)}`;
 }
 
 /**

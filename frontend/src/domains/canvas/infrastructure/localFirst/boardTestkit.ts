@@ -15,7 +15,7 @@
 import { createIndexedDbLocalFirstStore, type IndexedDbLocalFirstStore, type LeaseLockManager } from '@builderforce/local-first/indexed-db';
 import type { EntityDestination, HttpSyncFetch, JournalEvent, LocalRecord, SyncPullInput, SyncReceipt, SyncTransport } from '@builderforce/local-first';
 import { createReceiptJournal } from '@builderforce/local-first/testing';
-import { givenBoardName, replacesUnseenName, UNNAMED_SESSION } from '@builderforce/creation-canvas-contract';
+import { givenBoardName, replacesUnseenFolder, replacesUnseenName, UNNAMED_SESSION } from '@builderforce/creation-canvas-contract';
 import type { CanvasBoard } from '../../domain/canvasBoard';
 import type { CanvasObject } from '../../domain/canvasObject';
 import { createBlobStore, type BlobStore } from './blobStore';
@@ -31,9 +31,9 @@ import {
   type EdgePayload,
   type ObjectPayload,
   type ServerBoardSnapshot,
-  type SyncedBoardPayload,
   type TimelinePayload,
 } from './boardRecords';
+import type { SentBoardHeader } from './boardChange';
 
 export const ACCOUNT = {
   kind: 'bound', platformInstance: 'https://builderforce.example', accountId: 'account-1', tenantId: 'tenant-1',
@@ -110,14 +110,14 @@ export interface FakeBoardServer {
   collaboratorAddObject(boardId: string, object: ObjectPayload): void;
 }
 
-/** A header as a device sends it: what somebody set, and the name that one takes the place of. */
-type SentHeader = Partial<SyncedBoardPayload>;
+/** A header as any client sends it: an older one leaves fields out. */
+type SentHeader = Partial<SentBoardHeader>;
 
 /**
  * A board's header as the server holds it after a write, always with a title and a mode: what the write sets, over what was held or the
  * defaults of a new board (`importSyncedCanvasBoard`). Undefined when the title is refused. `oldApi`: the whole header as it comes.
  */
-function headerAfter({ titleWas, ...sent }: SentHeader, held: BoardPayload | undefined, oldApi: boolean): BoardPayload | undefined {
+function headerAfter({ titleWas, folderWas: _folderWas, ...sent }: SentHeader, held: BoardPayload | undefined, oldApi: boolean): BoardPayload | undefined {
   if (oldApi ? !sent.title?.trim() : [sent.title, titleWas].some((name) => name?.trim() === '')) return undefined;
   const title = oldApi ? sent.title : givenBoardName(sent.title) ?? held?.title ?? UNNAMED_SESSION;
   const folder = sent.folder === undefined ? held?.folder : sent.folder;
@@ -125,11 +125,16 @@ function headerAfter({ titleWas, ...sent }: SentHeader, held: BoardPayload | und
 }
 
 const HEADER_FIELDS = ['title', 'mode', 'folder'] as const;
-const sameHeader = (a: unknown, b: unknown): boolean => HEADER_FIELDS.every((field) => (a as BoardPayload)[field] === (b as BoardPayload)[field]);
+/**
+ * Whether the board says all of `after` already. A header that says nothing of the folder (`sent`) leaves it. An old API takes one
+ * that does for a change, also where it names the folder the board is in.
+ */
+const sameHeader = (held: unknown, after: unknown, { folder }: SentHeader, oldApi: boolean): boolean =>
+  HEADER_FIELDS.every((field) => (field === 'folder' && (oldApi || folder === undefined) ? folder === undefined : (held as BoardPayload)[field] === (after as BoardPayload)[field]));
 
-/** A header that gives no name and no folder: it is set on the board as it is now, and asks nobody (`importSyncedCanvasBoard`). */
-const setsModeAtMost = ({ title, folder }: BoardPayload, isCreate: boolean): boolean =>
-  givenBoardName(title) === undefined && (title === undefined || title.trim() !== '') && (isCreate ? !folder : folder === undefined);
+/** A header that gives no name and no folder, and says so: it is set on the board as it is now, and asks nobody (`importSyncedCanvasBoard`). */
+const setsModeAtMost = ({ title, titleWas, folder }: SentHeader, isCreate: boolean): boolean =>
+  titleWas !== undefined && givenBoardName(title) === undefined && (title === undefined || title.trim() !== '') && (isCreate ? !folder : folder === undefined);
 
 /** `oldApi`: one from before a header said only what somebody set (the `before` of `BOARD_HEADER_CASES`). */
 export function createFakeBoardServer({ oldApi = false }: { oldApi?: boolean } = {}): FakeBoardServer {
@@ -157,7 +162,7 @@ export function createFakeBoardServer({ oldApi = false }: { oldApi?: boolean } =
       if (payload === undefined) return { status: 'rejected', detail: 'canvas_board_title_invalid' };
       // Another device's create of the same record: the same value is acknowledged, another one is a conflict that names the version.
       if (existing && !existing.deleted) {
-        return (header ? sameHeader(existing.payload, payload) : JSON.stringify(existing.payload) === JSON.stringify(payload))
+        return (header ? sameHeader(existing.payload, payload, header, oldApi) : JSON.stringify(existing.payload) === JSON.stringify(payload))
           ? { status: 'accepted', serverVersion: existing.version }
           : { status: 'conflict', detail: 'entity_already_imported', serverVersion: existing.version };
       }
@@ -172,15 +177,16 @@ export function createFakeBoardServer({ oldApi = false }: { oldApi?: boolean } =
     // Delete wins: an edit of a tombstone is never applied, and there is no timestamp tie-break.
     if (existing.deleted) return { status: 'conflict', detail: 'entity_deleted', serverVersion: existing.version };
     // An edit is made over the very version the server holds: one behind it, or ahead of it, is a conflict.
-    // Nor does a name replace one its writer never saw, whatever version it names.
-    const unseen = !oldApi && !!header && replacesUnseenName((existing.payload as BoardPayload).title, header);
+    // Nor does a name or a folder replace one its writer never saw, whatever version it names.
+    const held = existing.payload as BoardPayload;
+    const unseen = !oldApi && !!header && (replacesUnseenName(held.title, header) || replacesUnseenFolder(held.folder, header));
     if (unseen || (isDelete ? base < existing.version : base !== existing.version)) return { status: 'conflict', detail: 'base_version_conflict', serverVersion: existing.version };
     // The default mode is what an older client's creation says where nobody chose one.
     const sent = header && isCreate && header.mode === 'chat' ? { ...header, mode: undefined } : header;
-    const payload = sent ? headerAfter(sent, existing.payload as BoardPayload, oldApi) : event.payload;
+    const payload = sent ? headerAfter(sent, held, oldApi) : event.payload;
     if (payload === undefined) return { status: 'rejected', detail: 'canvas_board_title_invalid' };
-    // A header that changes nothing is accepted as it stands. An old API takes one that names no folder for a change of a board in one.
-    if (sent && sameHeader(existing.payload, oldApi ? { ...(payload as BoardPayload), folder: sent.folder } : payload)) return { status: 'accepted', serverVersion: existing.version };
+    // A header that changes nothing is accepted as it stands.
+    if (sent && sameHeader(held, payload, sent, oldApi)) return { status: 'accepted', serverVersion: existing.version };
     existing.version += 1;
     existing.payload = payload;
     existing.deleted = isDelete;

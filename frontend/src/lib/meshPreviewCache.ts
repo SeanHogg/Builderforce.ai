@@ -14,33 +14,18 @@ import { readCanvasMediaBytes } from './canvasMediaStore';
 import {
   meshFormatFromHint,
   meshPreviewSvg,
-  parsePreviewTriangles,
+  readMeshPreview,
   svgDataUrl,
   type GeometryTriangle,
 } from './creativeGeometry';
 import { recordedFailure } from './reportError';
 
-/**
- * The most facets a preview tile is drawn from.
- *
- * A tile is a couple of hundred pixels tall, so past this the extra triangles are
- * smaller than a pixel and cost only document size. A denser mesh is sampled at an
- * even stride, which keeps the silhouette and the shading honest rather than
- * cropping the model to its first few thousand facets.
- */
-const MAX_PREVIEW_FACETS = 4000;
 /** Angles are cached to the degree; finer than that is invisible and unbounded. */
 const ANGLE_PRECISION = 1;
 const MAX_PROJECTIONS = 240;
 
 const meshes = new Map<string, Promise<readonly GeometryTriangle[]>>();
 const projections = new Map<string, string>();
-
-function sample(triangles: readonly GeometryTriangle[]): readonly GeometryTriangle[] {
-  if (triangles.length <= MAX_PREVIEW_FACETS) return triangles;
-  const stride = triangles.length / MAX_PREVIEW_FACETS;
-  return Array.from({ length: MAX_PREVIEW_FACETS }, (_, index) => triangles[Math.floor(index * stride)]!);
-}
 
 /**
  * The triangles of the mesh at `url`, read at most once per URL.
@@ -54,7 +39,8 @@ export function loadMeshTriangles(url: string, formatHint?: string): Promise<rea
   if (cached) return cached;
   const format = meshFormatFromHint(formatHint ?? '') ?? meshFormatFromHint(url);
   const pending = readCanvasMediaBytes(url)
-    .then((buffer) => sample(parsePreviewTriangles(buffer, format)))
+    // Off the page, and no more triangles than a tile can show: the file may be anybody's.
+    .then(async (buffer): Promise<readonly GeometryTriangle[]> => (await readMeshPreview(buffer, format)).triangles)
     .catch(recordedFailure('Reading a 3D model for its card preview', [] as readonly GeometryTriangle[]));
   meshes.set(url, pending);
   return pending;

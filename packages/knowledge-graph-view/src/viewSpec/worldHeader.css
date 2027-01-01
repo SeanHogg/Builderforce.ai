@@ -12,6 +12,7 @@
 
 /* The header tools under a host's own page header, at its end as in the mockup. */
 .aw-header-tools { position:relative; display:flex; align-items:center; gap:6px; min-width:0; color:var(--bf-text); font-size:13px; }
+.aw-header-tools .aw-iconbtn { box-sizing:border-box; min-width:max(32px, var(--bf-touch-min, 0px)); min-height:max(32px, var(--bf-touch-min, 0px)); }
 .aw-header-tools summary { list-style:none; cursor:pointer; }
 .aw-header-tools summary::-webkit-details-marker { display:none; }
 .aw-header-tools .aw-header__search.aw-field { flex:0 1 12rem; }

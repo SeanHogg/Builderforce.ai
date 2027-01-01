@@ -135,6 +135,14 @@ export const modelEvals = pgTable('model_evals', {
    * client eval only for a format with no server eval engine (`acceptsClientEval`).
    */
   source:           varchar('source', { length: 8 }),
+  /**
+   * The full `EvaluationRecord` a client posted with its summary (1438): the versioned account of
+   * the run — artifact/base/adapter digests, split seed and ratio, engine/backend/evaluator
+   * versions, hardware, per-arm metrics, decision. NULL on a server eval, a summary-only client
+   * eval, or a row from before 1438. Written only after `evaluationRecordProblems` passes and the
+   * record's digests bind to this row's artifact.
+   */
+  record:           jsonb('record'),
   createdAt:        timestamp('created_at').notNull().defaultNow(),
 }, (t) => ({
   /** The newest eval of an (artifact, dataset) pair (1431). */

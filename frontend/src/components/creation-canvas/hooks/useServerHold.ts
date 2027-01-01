@@ -4,7 +4,7 @@ import type { AwaitingServer, ServerHold } from '@/lib/canvas/awaitingServer';
 /** What this device's own record of the create says, beside what is known already: it does not outweigh the server's "not yours to read". */
 function afterCreate(was: ServerHold, accepted: boolean): ServerHold {
   if (accepted) return was === 'unreadable' ? was : 'held';
-  return was === 'held' || was === 'opening' ? 'saving' : was;
+  return was === 'held' || was === 'opening' || was === 'unopened' ? 'saving' : was;
 }
 
 /**
@@ -22,6 +22,6 @@ export function useServerHold(sessionId: string) {
   const setServerReady = useCallback((accepted: boolean) => note((was) => afterCreate(was, accepted)), [note]);
   /** The server gave the board just now. */
   const noteServerGave = useCallback(() => note(() => 'held'), [note]);
-  const noteOpenFailed = useCallback((why: Extract<AwaitingServer, 'unreadable' | 'unreachable'>) => note(() => why), [note]);
+  const noteOpenFailed = useCallback((why: Extract<AwaitingServer, 'unreadable' | 'unreachable' | 'unopened'>) => note(() => why), [note]);
   return { serverHold: holds[sessionId] ?? 'opening', setServerReady, noteServerGave, noteOpenFailed } as const;
 }

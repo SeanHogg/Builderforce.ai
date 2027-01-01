@@ -17,6 +17,7 @@ const h = vi.hoisted(() => {
     accepted: vi.fn(async () => false),
     write: vi.fn<() => Promise<void>>(async () => undefined),
     report: vi.fn(),
+    media: vi.fn(async (_blobs: unknown, board: unknown) => board),
   };
 });
 
@@ -26,6 +27,7 @@ vi.mock('@/lib/localFirst/studioRuntime', () => ({ getStudioRuntime: async () =>
 vi.mock('@/lib/pendingWork', () => ({ awaitBoardCreated: async () => undefined, updateLocalCreationSession: async () => undefined, writeLocalCreationSession: h.write }));
 vi.mock('@/lib/builderforceApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/builderforceApi')>()), creationSessionsApi: { recordOutcome: async () => undefined } }));
 vi.mock('@/domains/canvas/infrastructure/localFirst/boardReplica', () => ({ readBoard: async () => h.replica }));
+vi.mock('@/domains/canvas/infrastructure/localFirst/boardMediaUrls', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/domains/canvas/infrastructure/localFirst/boardMediaUrls')>()), hydrateBoardMedia: h.media }));
 vi.mock('@/domains/canvas/infrastructure/localFirst/boardOpen', () => ({ reconcileBoard: h.reconcile }));
 vi.mock('@/domains/canvas/infrastructure/localFirst/boardConflicts', () => ({ listBoardConflicts: async () => [], captureBoardConflicts: async () => undefined }));
 vi.mock('@/domains/canvas/infrastructure/localFirst/boardSyncOutcome', () => ({ isBoardAccepted: h.accepted }));
@@ -76,6 +78,49 @@ it('regression: a board whose storage came back is followed from then on', async
   h.storage = true;
   act(() => noteStudioBootedAgain());
   await waitFor(() => expect(h.subscribe).toHaveBeenCalledTimes(1));
+});
+
+const comeBack = () => act(async () => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('online')); await new Promise((done) => setTimeout(done, 20)); });
+
+it('regression: without storage for sessions the session is not said to open by itself', async () => {
+  h.storage = false;
+  const { result } = openPage();
+  await waitFor(() => expect(result.current.serverHold).toBe('unopened'));
+});
+
+it('regression: a board on this device whose open fails is told once and not opened over and over', async () => {
+  h.media.mockRejectedValue(new Error('blob'));
+  const { result } = openPage();
+  await waitFor(() => expect(result.current.problem).not.toBeNull());
+  expect(result.current.serverHold).toBe('unopened');
+  await comeBack();
+  expect(h.media).toHaveBeenCalledTimes(1);
+  expect(h.report).toHaveBeenCalledTimes(1);
+
+  // The person's "Try again" opens it.
+  h.media.mockImplementation(async (_blobs, board) => board);
+  act(() => result.current.problem!.retry());
+  await waitFor(() => expect(result.current.boardLoaded).toBe(true));
+  expect(result.current.serverHold).toBe('saving');
+});
+
+it.each([['a copy on this device', true], ['no copy on this device', false]])('regression: access that is given back is found when the person returns to the tab, with %s', async (_what, copy) => {
+  h.destination = { kind: 'bound' };
+  h.accepted.mockResolvedValue(true);
+  if (!copy) h.replica = undefined;
+  h.reconcile.mockResolvedValue({ kind: 'offline', error: 'board_not_readable' });
+  const { result } = openPage();
+  await waitFor(() => expect(result.current.serverHold).toBe('unreadable'));
+  await comeBack();
+  expect(result.current.serverHold).toBe('unreadable');
+
+  h.reconcile.mockImplementation(async () => { h.replica = REPLICA; return { kind: 'current' }; });
+  await comeBack();
+  await waitFor(() => expect(result.current.serverHold).toBe('held'));
+  expect(result.current.boardLoaded).toBe(true);
+  const asked = h.reconcile.mock.calls.length;
+  await comeBack();
+  expect(h.reconcile).toHaveBeenCalledTimes(asked);
 });
 
 it('regression: an open that failed stays told until the server\'s board is in, whatever a retry comes to', async () => {

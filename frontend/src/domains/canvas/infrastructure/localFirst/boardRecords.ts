@@ -59,7 +59,7 @@ export interface BoardPayload {
   role?: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
 }
 
-export type SyncedBoardPayload = Omit<BoardPayload, 'title' | 'viewport' | 'serverRevision' | 'role' | 'serverFolder' | 'branchParentId'> & { title: string; titleWas?: string | null };
+export type SyncedBoardPayload = Omit<BoardPayload, 'title' | 'viewport' | 'serverRevision' | 'role' | 'serverFolder' | 'branchParentId'> & { title: string };
 
 /** One persisted node (`persistedGraphFromBoard`) plus the board it is on. */
 export type ObjectPayload = PersistableCanvasObject & { boardId: string };
@@ -170,12 +170,6 @@ export function mediaIdsIn(payload: unknown): string[] {
 export function syncedBoardPayload(payload: BoardPayload): SyncedBoardPayload {
   const { viewport: _viewport, serverRevision: _serverRevision, role: _role, serverFolder: _serverFolder, branchParentId: _branchParentId, ...synced } = payload;
   return { ...synced, title: givenBoardName(payload.title) ?? UNNAMED_SESSION };
-}
-
-/** {@link syncedBoardPayload} of a change: a name goes with the one it takes the place of (`replacesUnseenName`), so no name this device never saw is replaced. */
-export function changedBoardPayload(payload: BoardPayload, before: BoardPayload): SyncedBoardPayload {
-  const synced = syncedBoardPayload(payload);
-  return givenBoardName(payload.title) ? { ...synced, titleWas: givenBoardName(before.title) ?? null } : synced;
 }
 
 export function syncedMediaPayload(payload: MediaPayload): SyncedMediaPayload {

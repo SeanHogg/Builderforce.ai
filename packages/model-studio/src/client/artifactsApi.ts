@@ -15,6 +15,7 @@ import {
   type DownloadSpanSink,
   type ArtifactFormat,
   type ArtifactManifest,
+  type EvaluationRecord,
   type ExpectedArtifactDigest,
   type MetricValue,
   type OwnModelSpan,
@@ -55,6 +56,47 @@ export interface RegisterArtifactResult {
   model: { slug: string; [key: string]: unknown };
   artifactId: string;
   promotion?: { promote: boolean; [key: string]: unknown };
+}
+
+/** What the client measured while it ran (`POST /api/models/artifacts/:id/evals`' `timing`). */
+export interface ClientEvalTiming {
+  loadMs?: number;
+  latencyP50Ms?: number;
+  latencyP95Ms?: number;
+  tokensPerSec?: number;
+}
+
+/**
+ * The body of the client-eval route (`POST /api/models/artifacts/:id/evals`): the summary of the
+ * held-out run a client scored itself, the digest of the transcript it came from, and optional
+ * per-row scores and timing. The server checks the artifact digest, the engine and the row count
+ * before recording (`recordClientEval`).
+ */
+export interface ClientEvalPost {
+  datasetId: string;
+  summary: {
+    rows: number;
+    metrics: { exact?: number; rougeL?: number; perplexity?: number; judge?: number };
+    /** `false` when nothing could score the artifact. There is no neutral fallback score. */
+    scored: boolean;
+    engine: string;
+    artifactDigest: string;
+  };
+  transcriptDigest: string;
+  rowScores?: number[];
+  timing?: ClientEvalTiming;
+  /**
+   * The run's full immutable record (`@builderforce/model-artifact`), when the client kept one.
+   * Additive: a server build that does not know it strips it (the body's zod schema drops unknown
+   * fields), so an older API still records the summary.
+   */
+  record?: EvaluationRecord;
+}
+
+/** The route's 201 answer. */
+export interface ClientEvalRecorded {
+  evalId?: string;
+  traceId?: string;
 }
 
 /** One `telemetry_spans` row as `GET /api/telemetry/spans` answers it. */
@@ -121,6 +163,19 @@ export function createArtifactsApi(transport: StudioTransport) {
         method: 'POST',
         headers: JSON_HEADERS,
         body: JSON.stringify({ datasetId, ...(judge ? { judge } : {}) }),
+      }));
+    },
+
+    /**
+     * Record an eval a CLIENT ran (`POST /api/models/artifacts/:id/evals`): the local evaluator's
+     * summary of its held-out run. A Developer action (the server's requireRole), told as
+     * `roleRequired` like every other write here.
+     */
+    postArtifactEval(artifactId: string, body: ClientEvalPost): Promise<ClientEvalRecorded> {
+      return refusingRole(transport.json<ClientEvalRecorded>(`/api/models/artifacts/${encodeURIComponent(artifactId)}/evals`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify(body),
       }));
     },
 

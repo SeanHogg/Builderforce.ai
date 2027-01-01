@@ -39,6 +39,9 @@ export function evaluationBody(result: Extract<EvaluateArtifactResult, { ok: tru
       engines: result.engines,
       evalRows: result.evalRows,
       artifactDigest: result.artifactDigest,
+      // The dataset's actual predetermined split, so the client holds out the same rows.
+      seed: result.seed,
+      evalRatio: result.evalRatio,
       traceId: result.traceId,
       details: `A ${result.engine} client scores this artifact and posts the result.`,
       created_at: new Date().toISOString(),

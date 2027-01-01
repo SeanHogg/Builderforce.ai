@@ -32,8 +32,9 @@ import {
   type DocxMediaUploader, type OfficeSlide, type WorkbookSheet,
 } from '@/lib/officeFormats';
 import {
-  dxfPreviewSvg, meshFormatFromFileName, meshPreviewSvg, parsePreviewTriangles, svgDataUrl,
+  dxfPreviewSvg, meshFormatFromFileName, meshPreviewSvg, readMeshPreview, svgDataUrl,
 } from '@/lib/creativeGeometry';
+import { recordedFailure } from '@/lib/reportError';
 import {
   convertDiagramSource, convertGraph, diagramNotation, notationForFileName,
   type DiagramConversion, type DiagramNotation,
@@ -516,7 +517,8 @@ async function deriveObjects(
   // 3D view turns the real mesh rather than a picture of one.
   const meshFormat = !oversized ? meshFormatFromFileName(file.name) : null;
   if (meshFormat) {
-    const triangles = parsePreviewTriangles(await file.arrayBuffer(), meshFormat);
+    const { triangles, total } = await readMeshPreview(await file.arrayBuffer(), meshFormat)
+      .catch(recordedFailure('Reading an imported 3D model for its card', { triangles: [], total: 0 }));
     const url = triangles.length ? await heldUrl(file, media) : null;
     const preview = triangles.length ? meshPreviewSvg(triangles) : null;
     if (url && triangles.length) {
@@ -526,10 +528,10 @@ async function deriveObjects(
           title: fileStem(file.name),
           fileName: file.name,
           status: t('statusImported'),
-          subtitle: t('meshShape', { facets: triangles.length, format: meshFormat.toUpperCase() }),
+          subtitle: t('meshShape', { facets: total, format: meshFormat.toUpperCase() }),
           mimeType: file.type || 'model/stl',
           fileSize: file.size,
-          facetCount: triangles.length,
+          facetCount: total,
           outputUrl: url,
           outputFileName: file.name,
           outputFormat: meshFormat.toUpperCase(),

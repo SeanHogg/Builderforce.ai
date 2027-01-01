@@ -16,7 +16,9 @@
  *                                              artifact (with datasetId: the promotion gate's verdict is recorded)
  *   POST /api/models/artifacts/:id/evaluate    { datasetId, judge? } → held-out eval (cloud engine, or
  *                                              `needs-client-eval` with the engines a client may use)
- *   POST /api/models/artifacts/:id/evals       a client-run EvalSummary + transcriptDigest, checked and recorded
+ *   POST /api/models/artifacts/:id/evals       a client-run EvalSummary + transcriptDigest, checked and recorded;
+ *                                              an optional full `record` (EvaluationRecord) is validated against
+ *                                              the shared contract, bound to the artifact's digest and stored
  *                                              (session, or the job token of the job that produced the artifact)
  *
  * Thin: parse → use case (application/modelArtifacts) → status. The Studio publish
@@ -69,6 +71,9 @@ const ClientEvalBody = z.object({
   optimization: z.unknown().optional(),
   rowScores: z.array(z.number()).max(10_000).optional(),
   timing: z.object({ loadMs: zMs, latencyP50Ms: zMs, latencyP95Ms: zMs, tokensPerSec: zMs }).optional(),
+  // The full EvaluationRecord; its shape is the shared contract's, checked in the use case
+  // (`evaluationRecordProblems`), so it passes through unshaped here.
+  record: z.unknown().optional(),
 });
 
 /** The optional judge, bound only when the caller asked for it and a gateway key is configured. */
@@ -262,6 +267,7 @@ export function createModelArtifactRoutes(db: Db): Hono<HonoEnv> {
       ...(body.optimization !== undefined ? { optimization: body.optimization } : {}),
       ...(body.rowScores ? { rowScores: body.rowScores } : {}),
       ...(body.timing ? { timing: body.timing } : {}),
+      ...(body.record !== undefined ? { record: body.record } : {}),
     });
     if (!result.ok) return c.json({ error: result.reason, code: result.code }, result.code === 'invalid_eval' ? 400 : 404);
     return c.json({ evalId: result.evalId, traceId: result.traceId }, 201);

@@ -16,7 +16,7 @@ import { parseAsciiStl, type GeometryTriangle } from '@builderforce/stage3d/mode
 
 // The mesh readers and the format sniff are shared with the World (`stage3d`, the canvas contract); re-exported for this module's readers.
 export {
-  parseAsciiStl, parseBinaryStl, parseGltf, parseMeshTriangles, parseObj, parsePreviewTriangles, parseStepTriangles,
+  parseAsciiStl, parseBinaryStl, parseGltf, parseMeshTriangles, parseObj, parseStepTriangles, readMeshPreview,
   type GeometryTriangle,
 } from '@builderforce/stage3d/models/mesh';
 export { meshFormatFromFileName, meshFormatFromHint, type MeshFormat } from '@builderforce/creation-canvas-contract';
@@ -209,7 +209,7 @@ export function meshPreviewSvg(triangles: readonly GeometryTriangle[], options: 
   const yaw = ((options.yaw ?? DEFAULT_YAW) * Math.PI) / 180;
   const pitch = ((options.pitch ?? DEFAULT_PITCH) * Math.PI) / 180;
   const [cosYaw, sinYaw, cosPitch, sinPitch] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-  // The triangles are Z-up (`parsePreviewTriangles` turns the formats that are not); the camera works in a Y-up
+  // The triangles are Z-up (`readMeshPreview` turns the formats that are not); the camera works in a Y-up
   // space, so the axes are swapped before the turntable (Y) and elevation (X) rotations are applied.
   const toView = ([modelX, modelY, modelZ]: [number, number, number]): [number, number, number] => {
     const [right, up, forward] = [modelX, modelZ, modelY];

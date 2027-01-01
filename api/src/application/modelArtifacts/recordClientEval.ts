@@ -12,12 +12,17 @@
  *   - `rows` is no more than the dataset's eval split (the manifest's `evalRows`; a manifest from
  *     before that field is counted from the split), so a train row cannot pad the score;
  *   - `scored` agrees with the metrics: a scored eval carries at least one metric, an unscored
- *     one carries none (no neutral fallback number rides along).
+ *     one carries none (no neutral fallback number rides along);
+ *   - an optional `record` — the client's full `EvaluationRecord` — passes the shared contract
+ *     validator (`evaluationRecordProblems`) and binds to THIS artifact: its `artifactId`,
+ *     `artifactDigest` (the server-computed one) and `dataset.id` must match the eval it rides
+ *     on. It is stored verbatim on the eval row and returned by the eval reads; the artifact's
+ *     manifest is never touched.
  *
  * Records ONE `model_evals` row and ONE `own_model.eval` span on the artifact's trace; every
  * refusal (artifact or dataset not found included) emits that span with its error.
  */
-import { artifactDigest, startStage, type EngineId, type EvalMetrics, type EvalSummary, type MetricValue } from '@builderforce/model-artifact';
+import { artifactDigest, evaluationRecordProblems, startStage, type EngineId, type EvalMetrics, type EvalSummary, type EvaluationRecord, type MetricValue } from '@builderforce/model-artifact';
 import { sha256Bytes } from '../../domain/shared/hash';
 import { bumpCacheVersionSafe, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import { artifactsVersionKey } from './artifactReads';
@@ -56,6 +61,8 @@ export interface RecordClientEvalInput {
   rowScores?: number[];
   timing?: ClientEvalTiming;
   optimization?: unknown;
+  /** The client's full `EvaluationRecord`; validated against the shared contract before insert. */
+  record?: unknown;
 }
 
 export type RecordClientEvalResult =
@@ -105,6 +112,18 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
   if (summary.artifactDigest !== digest) return refuse('artifactDigest does not match the stored artifact');
   if (!input.transcriptDigest.trim()) return refuse('transcriptDigest is required');
 
+  // The full record: well-formed per the shared contract, and naming THIS artifact, its digest
+  // and THIS dataset — a record of other bytes cannot ride on this eval.
+  let record: EvaluationRecord | null = null;
+  if (input.record !== undefined) {
+    const problems = evaluationRecordProblems(input.record);
+    if (problems.length > 0) return refuse(`record: ${problems.join('; ')}`);
+    record = input.record as EvaluationRecord;
+    if (record.artifactId !== artifact.id) return refuse('record.artifactId does not match the artifact');
+    if (record.artifactDigest !== digest) return refuse('record.artifactDigest does not match the stored artifact');
+    if (record.dataset.id !== input.datasetId) return refuse('record.dataset.id does not match the dataset');
+  }
+
   if (!Number.isInteger(summary.rows) || summary.rows < 0) return refuse('rows must be a non-negative integer');
   if (input.optimization === undefined) {
     if (artifact.manifest.provenance?.optimization) return refuse('this adapter requires an optimization comparison');
@@ -122,7 +141,7 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
 
   const verdict = input.optimization === undefined ? undefined : await checkedOptimization(deps.datasets, artifact, input);
   if (verdict === null) return refuse('optimization does not match the artifact, dataset split or evaluation');
-  const record = await deps.evals.insert({
+  const saved = await deps.evals.insert({
     tenantId: input.tenantId,
     artifactId: artifact.id,
     datasetId: input.datasetId,
@@ -137,6 +156,8 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
     artifactDigest: digest,
     transcriptDigest: input.transcriptDigest.trim(),
     traceId,
+    // Only a posted record names the 1438 column; a summary-only insert stays column-agnostic.
+    ...(record ? { record } : {}),
   });
   if (verdict && deps.cache) {
     await bumpCacheVersionSafe(deps.cache, artifactsVersionKey(input.tenantId), 'recordClientEval', {
@@ -145,5 +166,5 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
   }
   Object.assign(metrics, clean);
   await emitOwnModelSpan(deps.spans, input.tenantId, timer.finish(metrics));
-  return { ok: true, evalId: record.id, traceId };
+  return { ok: true, evalId: saved.id, traceId };
 }
