@@ -1,5 +1,15 @@
 # Optimize a model in Model Studio
 
+## Use a training coach in Synapse
+
+Choose **Training Coach** in the Command Palette or the graduation cap on the BuilderForce sidebar. In a compatible Synapse installer the Welcome page also offers offline and online coaching. This opens a separate local trainer without a BuilderForce project or account token.
+
+1. For offline use, select a local generative GGUF file. BFI runs one greedy prompt on this computer. A missing or invalid recommendation never triggers a provider call. For online use, choose a chat model registered with the editor and confirm the provider. Only the fixed coaching instruction, row and run counts, epoch settings and previous scores go to that provider. Provider access and charges depend on the chosen extension.
+2. Select the seeded training target or a compatible small `.evermind` checkpoint. Choose training and evaluation data as described below. Review the split and the suggested epoch count. Apply it if appropriate, then start training explicitly. Both modes train on this device.
+3. Review the three scores and resource costs. Save a candidate separately and keep the previous model for rollback. You can undo the latest coaching observation. The webview retains up to eight completed observations per coach, target and ordered split in local storage. Repeated use of the same holdout can bias decisions. Confirm any improvement on fresh cases.
+
+The coach recommends an epoch count. Its weights stay fixed. The local training worker updates the target adapter. The separate research workflow below trains Qwen itself using GitHub compute.
+
 Choose **Optimize a model** when creating an AI project, or open **Model Studio → Optimize** in a project. You need developer access to upload data and create a job. You can review and save evidence locally before uploading anything.
 
 ## Run the coding experiment in Synapse

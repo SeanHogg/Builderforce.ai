@@ -71,7 +71,7 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
   private constructor(ctx: vscode.ExtensionContext, tab: string | undefined, private readonly coach?: {
     id: string; label: string; recommend: (summary: string) => Promise<string>; close?: () => void;
   }) {
-    super(ctx, { viewType: coach ? "builderforce.trainingCoach" : "builderforce.modelStudio", title: vscode.l10n.t("Model Studio"), htmlTitle: vscode.l10n.t("Model Studio") });
+    super(ctx, { viewType: coach ? "builderforce.trainingCoach" : "builderforce.modelStudio", localOnly: !!coach, title: vscode.l10n.t("Model Studio"), htmlTitle: vscode.l10n.t("Model Studio") });
     this.tab = tab;
   }
 
@@ -102,8 +102,6 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
     ModelStudioPanel.current = new ModelStudioPanel(ctx, tab);
     return ModelStudioPanel.current;
   }
-
-  protected override get allowSharedHostMessages(): boolean { return !this.coach; }
 
   protected async onMessage(msg: ModelStudioInbound): Promise<void> {
     switch (msg.type) {

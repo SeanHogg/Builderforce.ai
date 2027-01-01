@@ -2,7 +2,7 @@
   "Install BFI to use an offline coach.": "Installieren Sie BFI für das Offline-Coaching.",
   "Connect a chat model provider to use an online coach.": "Verbinden Sie einen Chatmodellanbieter für das Online-Coaching.",
   "Use online coach": "Online-Coaching verwenden",
-  "Send row counts, epoch settings and past scores to {0} for each plan in this panel? Training files and weights stay local. Provider charges may apply.": "Zeilenzahlen, Epochen und frühere Bewertungen für jeden Plan in diesem Bereich an {0} senden? Trainingsdateien und Gewichte bleiben lokal. Es können Gebühren anfallen.",
+  "Send row and run counts, epoch settings and past scores to {0} for each plan in this panel? Training files and weights stay local. Provider charges may apply.": "Zeilen- und Laufanzahl, Epochen und frühere Bewertungen für jeden Plan in diesem Bereich an {0} senden? Trainingsdateien und Gewichte bleiben lokal. Es können Gebühren anfallen.",
   "Offline coach · Local GGUF": "Offline-Coaching · Lokales GGUF",
   "Online coach · Choose provider": "Online-Coaching · Anbieter wählen",
   "Open Agent World": "Agentenwelt öffnen",

@@ -3,6 +3,13 @@ import { BOOT_STRINGS_ELEMENT_ID, bundleCsp, inlineJson, renderBundleShell, with
 
 const NONCE = "AbCdEfGhIjKlMnOpQrStUvWxYz012345";
 
+it("local training permits packaged workers but denies gateway, media and frame connections", () => {
+  const csp = bundleCsp({ cspSource: "vscode-resource:", nonce: NONCE, apiOrigin: "https://gateway.example", localOnly: true });
+  expect(csp).toContain("worker-src vscode-resource: blob:");
+  expect(csp).toContain("connect-src 'none'");
+  expect(csp).not.toMatch(/https?:/);
+});
+
 function shell(bootStrings?: RootFallbackStrings): string {
   return renderBundleShell({
     cspSource: "vscode-resource:",

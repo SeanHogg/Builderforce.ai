@@ -17,6 +17,7 @@ export function makeNonce(): string {
 }
 
 export interface BundleShellInput {
+  localOnly?: boolean;
   /** `webview.cspSource` — the origin the extension's own files are served from. */
   cspSource: string;
   nonce: string;
@@ -81,7 +82,7 @@ function escapeAttr(value: string): string {
 }
 
 /** The bundle's Content-Security-Policy. */
-export function bundleCsp({ cspSource, nonce, apiOrigin }: Pick<BundleShellInput, "cspSource" | "nonce" | "apiOrigin">): string {
+export function bundleCsp({ cspSource, nonce, apiOrigin, localOnly }: Pick<BundleShellInput, "cspSource" | "nonce" | "apiOrigin" | "localOnly">): string {
   // A nonce authorises the ENTRY script only — it does not extend to modules that
   // script imports. The bundle is code-split (the board's own dependencies, the
   // Evermind engines, the voice studio and mermaid load on demand), so its chunks
@@ -99,11 +100,11 @@ export function bundleCsp({ cspSource, nonce, apiOrigin }: Pick<BundleShellInput
   const scriptSrc = `'nonce-${nonce}' ${cspSource} 'wasm-unsafe-eval' blob:`;
   return [
     `default-src 'none'`,
-    `img-src ${cspSource} https: data: blob:`,
+    localOnly ? `img-src ${cspSource} data: blob:` : `img-src ${cspSource} https: data: blob:`,
     `style-src ${cspSource} 'unsafe-inline'`,
     `script-src ${scriptSrc}`,
     `font-src ${cspSource} data:`,
-    `connect-src ${apiOrigin} https: blob: data:`,
+    localOnly ? `connect-src 'none'` : `connect-src ${apiOrigin} https: blob: data:`,
     // The canvas renders generated artefacts: website/mockup previews in frames,
     // audio + video deliverables, and WebGPU/WASM training in a worker. Always
     // granted now that every panel can be the board.
@@ -114,8 +115,8 @@ export function bundleCsp({ cspSource, nonce, apiOrigin }: Pick<BundleShellInput
     // make a `service` object — the dev server running in this very editor —
     // previewable, which the deployed web app cannot do at all (a https page may
     // not frame http).
-    `frame-src ${cspSource} https: http://localhost:* http://127.0.0.1:* blob: data:`,
-    `media-src ${cspSource} https: blob: data:`,
+    localOnly ? `frame-src 'none'` : `frame-src ${cspSource} https: http://localhost:* http://127.0.0.1:* blob: data:`,
+    localOnly ? `media-src 'none'` : `media-src ${cspSource} https: blob: data:`,
     `worker-src ${cspSource} blob:`,
   ].join("; ");
 }

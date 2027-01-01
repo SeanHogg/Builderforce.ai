@@ -10,10 +10,8 @@ export { makeNonce };
 
 /**
  * The shared HTML shell for the bundled-React webview panels (the workspace —
- * board and chat — plus Project 360 and the project pages). Identical CSP
- * (`default-src 'none'`, a nonce'd module script, and the gateway origin allowed in
- * `connect-src` with an `https:` fallback) and asset wiring across all of them, so
- * only the `<title>` differs.
+ * board and chat — plus Project 360 and the project pages). Local training uses
+ * the same bundled assets with no network connections or shared host messages.
  *
  * There is ONE bundle now. `assetDir` used to choose between a chat bundle and a
  * canvas bundle; the two merged when chat became a SURFACE of the board rather than
@@ -23,7 +21,7 @@ export { makeNonce };
 export function renderWebviewHtml(
   webview: vscode.Webview,
   ctx: vscode.ExtensionContext,
-  opts: { title: string },
+  opts: { title: string; localOnly?: boolean },
 ): string {
   // The gateway/API origin the app fetches directly; allowed in connect-src.
   let apiOrigin = "https://api.builderforce.ai";
@@ -33,6 +31,7 @@ export function renderWebviewHtml(
     /* keep default */
   }
   return renderBundleShell({
+    localOnly: opts.localOnly,
     cspSource: webview.cspSource,
     nonce: makeNonce(),
     apiOrigin,
@@ -69,6 +68,7 @@ export abstract class WebviewPanelBase<M extends WebviewInbound = WebviewInbound
   protected readonly webview: vscode.Webview;
   protected readonly disposables: vscode.Disposable[] = [];
   private readonly htmlTitle: string;
+  private readonly localOnly: boolean;
   /** Set FIRST on teardown: a closed panel's chrome setters throw, and a message still in
    *  flight must not reach a subclass whose surface is gone. */
   private disposed = false;
@@ -79,12 +79,14 @@ export abstract class WebviewPanelBase<M extends WebviewInbound = WebviewInbound
       viewType: string;
       title: string;
       htmlTitle: string;
+      localOnly?: boolean;
       localResourceRoots?: vscode.Uri[];
       /** Where the panel opens. Default: the active column, taking focus. */
       show?: { viewColumn: vscode.ViewColumn; preserveFocus?: boolean };
     },
   ) {
     this.htmlTitle = init.htmlTitle;
+    this.localOnly = !!init.localOnly;
     this.panel = vscode.window.createWebviewPanel(
       init.viewType,
       init.title,
@@ -108,7 +110,7 @@ export abstract class WebviewPanelBase<M extends WebviewInbound = WebviewInbound
    *  project pages); panels with a bespoke self-contained UI — the native Kanban board —
    *  override this to supply their own document while still sharing the lifecycle above. */
   protected renderHtml(webview: vscode.Webview): string {
-    return renderWebviewHtml(webview, this.ctx, { title: this.htmlTitle });
+    return renderWebviewHtml(webview, this.ctx, { title: this.htmlTitle, localOnly: this.localOnly });
   }
 
   /** Re-pull the screen when the panel regains focus (Project 360 / project pages). */
@@ -123,7 +125,7 @@ export abstract class WebviewPanelBase<M extends WebviewInbound = WebviewInbound
   }
 
   /** Tokenless local panels opt out of account and workspace operations. */
-  protected get allowSharedHostMessages(): boolean { return true; }
+  protected get allowSharedHostMessages(): boolean { return !this.localOnly; }
 
   /** Route the shared, host-owned cases; delegate everything else to the subclass.
    *  The shared set lives in `webviewHostBridge` because the chat VIEW

@@ -51,7 +51,7 @@ async function online(context: vscode.ExtensionContext, label: string) {
   if (!chosen) return;
   const { model } = chosen;
   const accept = vscode.l10n.t("Use online coach");
-  const disclosure = vscode.l10n.t("Send row counts, epoch settings and past scores to {0} for each plan in this panel? Training files and weights stay local. Provider charges may apply.", chosen.description);
+  const disclosure = vscode.l10n.t("Send row and run counts, epoch settings and past scores to {0} for each plan in this panel? Training files and weights stay local. Provider charges may apply.", chosen.description);
   if (await vscode.window.showWarningMessage(disclosure, { modal: true }, accept) !== accept) return;
   let pending: vscode.CancellationTokenSource | undefined;
   ModelStudioPanel.coached(context, JSON.stringify([model.vendor, model.id, model.version]), label + " · " + model.name, boundedCoach(async question => {

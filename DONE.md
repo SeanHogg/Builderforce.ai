@@ -1,3 +1,9 @@
+## 2026-12-31  Synapse coding comparison and local training coach
+
+The Synapse workspace launched [Qwen3 0.6B training](https://github.com/SeanHogg/Builderforce.ai/actions/runs/53068944252), verified the run revision and downloaded a comparison. The combined adapter and retrieval passed 3 of 30 expression repairs, lost previous passes and stayed out of the default configuration. BFI loaded the verified adapter locally. [Reproduction and measurements](api/qwen-pilot/coding/README.md).
+
+The [Model Studio coach](packages/model-studio/OPTIMIZATION.md) can use a local GGUF or a user-selected online provider to suggest epochs for a separate local training target. The user approves the settings. Local history retains numeric outcomes and supports undo. See OWN-G009 for wider training and release work.
+
 ## 2026-12-31  ✅ RESOLVED A signed-in board opens where it was left
 
 QA run [52998005281](https://github.com/SeanHogg/Builderforce.ai/actions/runs/52998005281) failed the offline media test on all four tries. The document card was on the board but outside the part on screen, so it was not drawn. The board had restored its saved position, and React Flow's own "fit all cards", still waiting from the empty board, then ran over it. That fit was sized for the full stage, before the board shrinks into its panel.

@@ -22,6 +22,21 @@ The runner checks prompt hashes within each pair. The scorer gets five cases per
 
 The scorer interprets a restricted expression tree with bounded integers and booleans. It never runs generated Python. Unsupported syntax, incorrect types and extra prose fail. A repair needs five correct results. Passing these examples does not prove correctness for every input.
 
+## First Synapse run
+
+[Run 53068944252](https://github.com/SeanHogg/Builderforce.ai/actions/runs/53068944252) used commit `dcaaef2f4` on the research branch. The training worker took 60 steps on 4,267 tokens with a final loss of 0.6995. The adapter weights had SHA-256 `fceaae58c5101b2f9fe590df1e4269d55bf6beb72c3820b1cf57f97581dfeaae`.
+
+| Arm | Passes out of 30 | Load ms | Median latency ms | Tokens/s |
+|---|---:|---:|---:|---:|
+| Base | 1 | 1335 | 1846 | 5.92 |
+| Retrieval | 2 | 1358 | 2172 | 4.58 |
+| Adapter | 2 | 1638 | 2096 | 5.70 |
+| Adapter with retrieval | 3 | 1686 | 2841 | 4.64 |
+
+**Hold.** Against retrieval the combined arm fixed two tasks and lost one. It also lost a task against the base. Loading and median latency regressed. These are CPU notebook measurements. A separate BFI 2026.12.35 Windows smoke check loaded the adapter with Qwen3 0.6B Q4_K_M. Both base and adapted answers failed to clamp remaining game time at zero. Future tuning needs fresh tasks.
+
+## Review and retention
+
 Read the paired fixes and losses in `coding.json`. The combined candidate needs at least three new passes and zero losses against **each** untuned control, plus the parent pilot's lexical and resource checks. Even then the only next step is a fresh evaluation. Examine the standalone adapter separately. This screen cannot establish repository editing ability or a speedup in BFI.
 
 The workflow retains measurements for seven days. To validate locally, optionally supply only a **public** RSA X.509 certificate as base64 DER in **recipient**. Treat this input as public. Keep the private key on the validation machine. The additional `adapter.cms` contains an encrypted tar archive with two files. Verify the Actions artifact digest, decrypt locally with OpenSSL CMS (binary DER), check the archive names, and verify both files against `manifest.json` before loading. Without a recipient, weights expire with the runner. Answers stay on the disposable runner. Neither mode changes the default model.
