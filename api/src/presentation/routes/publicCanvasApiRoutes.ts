@@ -58,6 +58,7 @@ import {
   type PublicBoardRow,
 } from '../../application/publicApi/publicCanvasBoardService';
 import { requirePublicApiKey, type PublicApiContext } from '../../application/publicApi/publicApiAuth';
+import { keepStoredRooms } from '../../application/creation/storedRoomGuard';
 import { touchTenantApiKey } from '../../application/llm/tenantApiKeyService';
 import { parseOptionalBody, z } from './requestBody';
 
@@ -72,6 +73,8 @@ const ItemBodySchema = z.object({
   kind: z.string().optional(),
   geometry: z.unknown().optional(),
   content: z.unknown().optional(),
+  /** The newest room schema the integration reads in full; without it a PATCH cannot lower a room that has levels. */
+  roomSchema: z.unknown().optional(),
   resourceType: z.string().nullable().optional(),
   resourceId: z.union([z.string(), z.number()]).nullable().optional(),
 });
@@ -210,8 +213,9 @@ export function createPublicCanvasRoutes(db: Db): Hono<HonoEnv> {
     // A patch MERGES, and the geometry/content split is why: an integrator moving a
     // card must not have to resend its body, and one editing its body must not have
     // to know where a person just dragged it.
-    const updated: GraphObjectInput = {
+    const patched: GraphObjectInput = {
       ...current,
+      ...(body.roomSchema !== undefined ? { roomSchema: body.roomSchema } : {}),
       canvasData: body.geometry && typeof body.geometry === 'object'
         ? { ...(current.canvasData as object ?? {}), ...(body.geometry as object) }
         : current.canvasData,
@@ -219,6 +223,9 @@ export function createPublicCanvasRoutes(db: Db): Hono<HonoEnv> {
         ? { ...(current.content as object ?? {}), ...(body.content as object) }
         : current.content,
     };
+    // Applied here as well as in the commit, so the answer and the webhook carry the item as it is stored.
+    const { objects: [kept], refused } = keepStoredRooms([{ id: current.id, content: current.content }], [patched]);
+    const updated = refused.length && kept ? kept : patched;
     const objects = [...graph.objects];
     objects[index] = updated;
 
@@ -230,7 +237,7 @@ export function createPublicCanvasRoutes(db: Db): Hono<HonoEnv> {
       { type: 'canvas.item.updated', objectId: updated.id, data: { item: publicItemView(updated) } },
       c.req.header('Idempotency-Key')?.slice(0, 128) || null,
     );
-    return c.json({ boardId: board.id, revision, item: publicItemView(updated) });
+    return c.json({ boardId: board.id, revision, item: publicItemView(updated), ...(refused.length ? { rejected: refused } : {}) });
   });
 
   /** DELETE /api/v1/boards/:boardId/items/:itemId */

@@ -11,6 +11,12 @@ export const MODEL_LIMITS = {
   nodes: 5_000,
   /** Pixels along a texture's longer side. */
   texture: 4_096,
+  /** Pixels of all its pictures together: 32 of the largest. */
+  pixels: 32 * 4_096 * 4_096,
+  /** Vertices it asks to be placed: a part's own, again for each use, instance and morph target. */
+  vertices: 50_000_000,
+  /** Numbers in all its lists together, as read into memory (four bytes each). Only lists that share bytes or carry none get here. */
+  numbers: 128 * 1_024 * 1_024,
 } as const;
 export type ModelLimits = Readonly<Record<keyof typeof MODEL_LIMITS, number>>;
 
@@ -39,14 +45,25 @@ export class ModelRefused extends Error {
   }
 }
 
-const OVER: Readonly<Record<keyof ModelLimits, ModelRefusal>> = {
-  bytes: 'too-large', triangles: 'too-many-triangles', nodes: 'too-many-nodes', texture: 'texture-too-large',
+/** The refusal for each limit. `triangle`: how many of the unit make a triangle, for a limit the person is told in triangles. */
+const OVER: Readonly<Record<Exclude<keyof ModelLimits, 'pixels'>, { code: ModelRefusal; triangle?: number }>> = {
+  bytes: { code: 'too-large' }, triangles: { code: 'too-many-triangles' }, nodes: { code: 'too-many-nodes' }, texture: { code: 'texture-too-large' },
+  vertices: { code: 'too-many-triangles', triangle: 3 }, numbers: { code: 'too-many-triangles', triangle: 9 },
 };
 
 /** Refuse the file when it has more of `what` than it may. */
-export function withinModelLimit(what: keyof ModelLimits, actual: number): void {
+export function withinModelLimit(what: keyof typeof OVER, actual: number): void {
   const limit = MODEL_LIMITS[what];
-  if (actual > limit) throw new ModelRefused(OVER[what], { actual, limit });
+  if (actual <= limit) return;
+  const { code, triangle } = OVER[what];
+  throw new ModelRefused(code, triangle ? { actual: Math.floor(actual / triangle), limit: MODEL_LIMITS.triangles } : { actual, limit });
+}
+
+/** Refuse pictures that are too much together. Told as the longer side each could have if they shared the limit evenly. */
+export function withinPictureLimit(pictures: readonly { width: number; height: number }[]): void {
+  if (pictures.reduce((sum, { width, height }) => sum + width * height, 0) <= MODEL_LIMITS.pixels) return;
+  const actual = pictures.reduce((longest, { width, height }) => Math.max(longest, width, height), 0);
+  throw new ModelRefused('texture-too-large', { actual, limit: Math.floor(Math.sqrt(MODEL_LIMITS.pixels / pictures.length)) });
 }
 
 /** What the importer changed or had to guess, for the person to see before placing the model. */

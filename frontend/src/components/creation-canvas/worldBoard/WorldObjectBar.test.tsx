@@ -49,7 +49,7 @@ describe('the bar over the World\'s ground', () => {
   });
 
   it.each<[string, Parameters<typeof bar>[0]]>([
-    ['the Board is open in the panel', { surface: 'graph' }],
+    ['the conversation is open in the panel', { surface: 'chat' }],
     ['the pen is in hand', { drawing: { tool: 'pen' } }],
     ['a card covers the phone', { phone: true, openCardId: 'n1' }],
   ])('steps aside while %s', (_when, state) => {

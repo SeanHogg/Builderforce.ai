@@ -55,6 +55,7 @@ function refusalCode(code: unknown): CanvasAgentToolRefusalCode {
   return typeof code === "string" && REFUSAL_CODES.has(code) ? (code as CanvasAgentToolRefusalCode) : "unavailable";
 }
 
+const MAY_HAVE_CHANGED = "The board may have changed: read it before you try again.";
 const unavailable = (reason: string): CanvasToolOutcome => ({ ok: false, code: "unavailable", reason });
 
 export function createCanvasToolHttpClient({ fetchJson, path = CANVAS_TOOL_PATH }: CanvasToolHttpOptions): CanvasToolHttpClient {
@@ -64,13 +65,15 @@ export function createCanvasToolHttpClient({ fetchJson, path = CANVAS_TOOL_PATH 
         const body = await callPlatform<{ ok?: unknown; result?: unknown; code?: unknown; reason?: unknown; error?: unknown } | null>(
           fetchJson, "The canvas API call", "POST", path, { sessionId: input.sessionId, tool: input.tool, arguments: input.args, agent: input.agent },
         );
-        if (!body || typeof body !== "object") return unavailable("The canvas API answered without a result. Nothing changed.");
+        if (!body || typeof body !== "object") return unavailable(`The canvas API answered without a result. ${MAY_HAVE_CHANGED}`);
         if (body.ok === true) return { ok: true, result: body.result };
         return { ok: false, code: refusalCode(body.code), reason: typeof body.reason === "string" ? body.reason : "The canvas call was refused." };
       } catch (error) {
         // Reported to the agent (its model tells the person); the transport has already reported the failure to its own surface.
-        const failed = error instanceof PlatformCallError ? "refused the call" : "could not be reached";
-        return unavailable(`The canvas API ${failed} (${refusalReason(error)}). Nothing changed.`);
+        // Only a refusal (4xx) says nothing was written: a call that failed on the way, or on the server, may have landed.
+        return error instanceof PlatformCallError && error.status < 500
+          ? unavailable(`The canvas API refused the call (${refusalReason(error)}). Nothing changed.`)
+          : unavailable(`The canvas API did not answer the call (${refusalReason(error)}). ${MAY_HAVE_CHANGED}`);
       }
     },
   };

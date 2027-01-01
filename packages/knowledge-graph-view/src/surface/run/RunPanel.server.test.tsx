@@ -55,7 +55,7 @@ describe('the Server tab', () => {
         const onChange = vi.fn();
         open(sync(), { revision: { value: 'after', hasBefore: true, onChange } });
         expect(screen.getByText(r.revisionTitle)).toBeTruthy();
-        fireEvent.click(screen.getByRole('radio', { name: L.compareBefore }));
+        fireEvent.click(screen.getByRole('button', { name: L.compareBefore }));
         expect(onChange).toHaveBeenCalledWith('before');
     });
 });

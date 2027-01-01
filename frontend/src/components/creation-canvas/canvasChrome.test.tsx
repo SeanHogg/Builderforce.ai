@@ -112,9 +112,9 @@ describe('the collapsed session bar', () => {
   });
 
   it('keeps navigation, sharing and presence visible with editing tools collapsed', async () => {
-    // Navigation is the way back to the World: there is no surface switcher (only the World). The Board is the World's object
-    // panel, so the way back is that panel's X.
-    render(<CreationCanvas initialSurface="graph" sessionId="chrome-collapse-test" persistence="local" />);
+    // Navigation is the way back to the World: there is no surface switcher (only the World). A surface opens in the
+    // World's object panel, so the way back is that panel's X.
+    render(<CreationCanvas initialSurface="ideas"sessionId="chrome-collapse-test" persistence="local" />);
 
     // Expanded: the way back to the World and Share are both reachable.
     expect(await screen.findByTestId('agent-world-object-close')).toBeInTheDocument();
@@ -135,7 +135,7 @@ describe('the collapsed session bar', () => {
   });
 
   it('anchors sharing and exporting to the header Share button', () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="chrome-roster-invite-test" persistence="local" />);
+    render(<CreationCanvas sessionId="chrome-roster-invite-test" persistence="local" />);
     const rosterInvite = within(screen.getByTestId('studio-header')).getByTestId('canvas-roster-invite');
     fireEvent.click(within(rosterInvite).getByRole('button', { name: 'Share' }));
     const dialog = within(rosterInvite).getByRole('dialog', { name: 'Invite collaborators' });
@@ -146,7 +146,7 @@ describe('the collapsed session bar', () => {
   /** A collapse with no way back is a one-way door, so the toggle is the one control
    *  that is never folded away — and it says which direction it goes in. */
   it('never folds away its own toggle', () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="chrome-toggle-test" persistence="local" />);
+    render(<CreationCanvas sessionId="chrome-toggle-test" persistence="local" />);
     const toggle = () => screen.getByTestId('canvas-bar-collapse');
 
     expect(toggle()).toHaveAttribute('aria-pressed', 'false');

@@ -25197,9 +25197,7 @@
       "completed": "Completed",
       "failed": "Execution failed",
       "emptyOutput": "The model returned no output.",
-      "finished": "Model comparison finished.",
-      "modelLayer": "Model · {model}",
-      "promptLayer": "Shared prompt"
+      "finished": "Model comparison finished."
     },
     "group": {
       "Build": "Build",
@@ -30794,7 +30792,6 @@
       "tablet": "Tablet",
       "mobile": "Phone"
     },
-    "cursorTyping": "· typing…",
     "sharedCallLabel": "Shared session",
     "startCall": "Start call",
     "startCallTitle": "Start a call about this canvas",

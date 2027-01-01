@@ -38,6 +38,11 @@ describe("foldDueWork", () => {
     expect(foldDueWork(played, { ran: 0, total: 1, failures: [], noun: "object", verb: "ran", always: true }).detail).toMatch(/0 scheduled objects ran/);
   });
 
+  it("regression: skipped work is said with its reason and fails nothing", () => {
+    expect(foldDueWork(played, { ran: 0, total: 0, failures: [], skipped: ["a: not theirs to run"], noun: "agent", verb: "ran" }))
+      .toEqual({ status: "succeeded", detail: "the workforce finished 2 assignments; 1 scheduled agent skipped: a: not theirs to run" });
+  });
+
   it("a run that already failed stays failed", () => {
     expect(foldDueWork({ status: "failed", detail: "x" }, { ran: 1, total: 1, failures: [], noun: "agent", verb: "directed" }).status).toBe("failed");
   });

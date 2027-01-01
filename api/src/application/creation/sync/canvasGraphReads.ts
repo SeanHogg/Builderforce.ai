@@ -46,6 +46,16 @@ export async function objectsOnBoard(db: Db, boardId: string, objectIds: readonl
   return new Set(rows.map((row) => row.id));
 }
 
+/** The stored content of one object of this board; undefined when it is not there. */
+export async function storedObjectContent(db: Db, boardId: string, objectId: string): Promise<unknown> {
+  const [row] = await db
+    .select({ content: creationSessionObjects.content })
+    .from(creationSessionObjects)
+    .where(and(eq(creationSessionObjects.sessionId, boardId), eq(creationSessionObjects.id, objectId)))
+    .limit(1);
+  return row?.content;
+}
+
 /** The name a person's transcript messages are attributed to, or null. */
 export async function displayNameOf(db: Db, userId: string): Promise<string | null> {
   const [row] = await db.select({ name: users.displayName }).from(users).where(eq(users.id, userId)).limit(1);

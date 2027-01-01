@@ -1,19 +1,23 @@
 import * as vscode from "vscode";
 import {
   AGENT_WORLD_ROOM_BINDINGS, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_EXPORT, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_READ,
-  AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD, AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_FILE, type AgentWorldRoomReply, type AgentWorldRoomUploadReply,
+  AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD, AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_FILE, WORLD_ROOM_STRUCTURE_FILE,
+  type AgentWorldRoomReply, type AgentWorldRoomUploadReply,
 } from "../panels/agentWorldFrames";
 import {
-  ROOM_DESIGN_FILE_MAX_BYTES, canvasRoomDesignFrom, isNewerRoomDesign, isRoomDesignDocument, isRoomDesignReadOnly, type CanvasRoomDesign,
+  ROOM_DESIGN_FILE_MAX_BYTES, ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION, canvasRoomDesignFrom, isNewerRoomDesign, isRoomDesignDocument, isRoomDesignReadOnly, type CanvasRoomDesign,
 } from "@builderforce/creation-canvas-contract";
 import { getApiKey, getWebBaseUrl } from "../gateway/gateway";
 import { logLine } from "../diagnostics/errorReporter";
+import { ASSET_MAX_MODEL_BYTES } from "@builderforce/asset-limits";
+import { byteSizeText } from "../shared/byteSizeText";
 import { messageOf } from "../shared/messageOf";
 
 /**
  * THE WORLD ROOM'S HOST — the VS Code half of the ONE Room designer's ports (`@builderforce/knowledge-graph-view/room-designer`),
  * the web canvas's storage, download and publish panel done the editor's way:
  *  - the design is kept in the workspace at `.builderforce/hq.room.json` (read when the World opens, written after each edit);
+ *    a room that needs schema 3 is kept beside it in `hq.room.v3.json`, which extensions that would lose its levels never open;
  *  - Download / Upload are VS Code's own save and open dialogs, so a `.room.json` moves between the editor and the web unchanged;
  *  - an exported 3D model (`.glb`) goes where the person picks, through the same save dialog;
  *  - an uploaded model or picture is stored in the account with the extension's credential (`uploadToAccount`);
@@ -32,9 +36,14 @@ function workspaceFolder(): vscode.Uri | undefined {
 }
 
 /** The workspace's `.builderforce/hq.room.json`, or undefined with no folder open. */
-export function worldRoomUri(): vscode.Uri | undefined {
+export function worldRoomUri(file: string = WORLD_ROOM_FILE): vscode.Uri | undefined {
   const folder = workspaceFolder();
-  return folder && vscode.Uri.joinPath(folder, ...WORLD_ROOM_FILE.split("/"));
+  return folder && vscode.Uri.joinPath(folder, ...file.split("/"));
+}
+
+/** The file a design is kept in, by the version it needs. */
+function roomFileFor(design: CanvasRoomDesign): string {
+  return design.schemaVersion >= ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION ? WORLD_ROOM_STRUCTURE_FILE : WORLD_ROOM_FILE;
 }
 
 /** The file's name for a message: its last path segment. */
@@ -63,15 +72,29 @@ function isMissing(error: unknown): boolean {
   return error instanceof vscode.FileSystemError && error.code === "FileNotFound";
 }
 
+/** The file the room is in now: the schema 3 one when it is there, else the one every version reads. */
+async function storedRoomFile(): Promise<string> {
+  const structured = worldRoomUri(WORLD_ROOM_STRUCTURE_FILE);
+  if (!structured) return WORLD_ROOM_FILE;
+  try {
+    await vscode.workspace.fs.stat(structured);
+  } catch (error) {
+    if (isMissing(error)) return WORLD_ROOM_FILE;
+    throw error;
+  }
+  return WORLD_ROOM_STRUCTURE_FILE;
+}
+
 /** The stored design, or null when there is none yet. A file that is there but unreadable is an error, not "none". */
 async function readRoom(): Promise<AgentWorldRoomReply> {
-  const uri = worldRoomUri();
+  const file = await storedRoomFile();
+  const uri = worldRoomUri(file);
   if (!uri) return { design: null };
   try {
     return { design: await readRoomDesignFile(uri) };
   } catch (error) {
     if (isMissing(error)) return { design: null };
-    throw new Error(vscode.l10n.t("{0} could not be read: {1}", WORLD_ROOM_FILE, messageOf(error)));
+    throw new Error(vscode.l10n.t("{0} could not be read: {1}", file, messageOf(error)));
   }
 }
 
@@ -80,23 +103,39 @@ async function storedRoomIsNewer(uri: vscode.Uri): Promise<boolean> {
   try {
     return isRoomDesignReadOnly(await readRoomDesignFile(uri));
   } catch (error) {
-    if (!isMissing(error)) logLine(`[agent world] ${WORLD_ROOM_FILE} could not be read before saving over it: ${messageOf(error)}`);
+    if (!isMissing(error)) logLine(`[agent world] ${nameOf(uri)} could not be read before saving over it: ${messageOf(error)}`);
     return false;
   }
 }
 
 async function writeRoom(design: unknown): Promise<void> {
   const folder = workspaceFolder();
-  const uri = worldRoomUri();
-  if (!folder || !uri || !isRoomDesignDocument(design)) return;
+  if (!folder || !isRoomDesignDocument(design)) return;
+  const storedFile = await storedRoomFile();
+  const stored = worldRoomUri(storedFile);
+  // What lands on disk is the design as the contract reads it: no stray keys, no out-of-range floor, whatever the webview sent.
+  const next = canvasRoomDesignFrom(design);
+  const file = roomFileFor(next);
+  const uri = worldRoomUri(file);
+  if (!stored || !uri) return;
   // A newer client's room holds fields this one never read: writing it back would lose them.
-  if (isNewerRoomDesign(design.schemaVersion) || await storedRoomIsNewer(uri)) {
+  if (isNewerRoomDesign(design.schemaVersion) || await storedRoomIsNewer(stored)) {
     throw new Error(vscode.l10n.t("This room was saved by a newer version, so it can only be viewed here. Update to change it."));
   }
   const segments = WORLD_ROOM_FILE.split("/");
   await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder, ...segments.slice(0, -1)));
-  // What lands on disk is the design as the contract reads it: no stray keys, no out-of-range floor, whatever the webview sent.
-  await writeJson(uri, canvasRoomDesignFrom(design));
+  await writeJson(uri, next);
+  // Back below schema 3: the schema 3 file goes last, so until the new design is on disk the room is still the old one.
+  if (storedFile !== file && storedFile === WORLD_ROOM_STRUCTURE_FILE) await vscode.workspace.fs.delete(stored);
+}
+
+let saving: Promise<void> = Promise.resolve();
+
+/** One save at a time: a save may touch both files, and two at once could leave the older room in force. */
+function saveRoom(design: unknown): Promise<void> {
+  const saved = saving.then(() => writeRoom(design));
+  saving = saved.catch(() => undefined); // The caller reports it; the next save still runs.
+  return saved;
 }
 
 /** Where the person wants a file, offered as `name` in the workspace; undefined when they cancel. */
@@ -115,14 +154,33 @@ async function downloadRoom(design: unknown, fileName: unknown): Promise<void> {
 /** The first bytes of every GLB file ("glTF"). */
 const GLB_MAGIC = 0x46546c67;
 
+/** Why an exported model cannot be saved, in words; undefined when it can. Its size is told from the text, before it is decoded. */
+function exportRefusal(base64: unknown): string | undefined {
+  if (typeof base64 !== "string" || !base64) return vscode.l10n.t("The 3D model did not arrive, so nothing was saved. Export it again.");
+  if (Buffer.byteLength(base64, "base64") > ASSET_MAX_MODEL_BYTES) {
+    return vscode.l10n.t("The 3D model is larger than {0}, so it was not saved. Remove some uploaded models and export it again.", byteSizeText(ASSET_MAX_MODEL_BYTES));
+  }
+  // 16 base64 characters hold the 12-byte header.
+  const head = Buffer.from(base64.slice(0, 16), "base64");
+  return head.length === 12 && head.readUInt32LE(0) === GLB_MAGIC ? undefined
+    : vscode.l10n.t("The exported file is not a 3D model, so nothing was saved. Export it again.");
+}
+
 async function exportRoomModel(base64: unknown, fileName: unknown): Promise<void> {
-  const bytes = typeof base64 === "string" ? Buffer.from(base64, "base64") : Buffer.alloc(0);
-  if (bytes.length < 12 || bytes.readUInt32LE(0) !== GLB_MAGIC) return;
+  const refusal = exportRefusal(base64);
+  if (refusal !== undefined) {
+    logLine(`[agent world] an exported 3D model was not saved: ${refusal}`);
+    void vscode.window.showWarningMessage(refusal);
+    return;
+  }
   const name = typeof fileName === "string" && /^[\w.-]+\.glb$/.test(fileName) ? fileName : "office.glb";
   const target = await askWhereToSave(name, { [vscode.l10n.t("3D model")]: ["glb"] }, vscode.l10n.t("Save the file"));
-  if (!target) return;
+  if (!target) {
+    void vscode.window.showInformationMessage(vscode.l10n.t("The 3D model was not saved."));
+    return;
+  }
   try {
-    await vscode.workspace.fs.writeFile(target, new Uint8Array(bytes));
+    await vscode.workspace.fs.writeFile(target, new Uint8Array(Buffer.from(base64 as string, "base64")));
   } catch (error) {
     logLine(`[agent world] the exported 3D model could not be written: ${messageOf(error)}`);
     void vscode.window.showWarningMessage(vscode.l10n.t("{0} could not be saved: {1}", nameOf(target), messageOf(error)));
@@ -187,7 +245,7 @@ export async function handleWorldRoomMessage(secrets: vscode.SecretStorage, msg:
       return true;
     case AGENT_WORLD_ROOM_WRITE:
       try {
-        await writeRoom(msg.design);
+        await saveRoom(msg.design);
       } catch (error) {
         logLine(`[agent world] ${WORLD_ROOM_FILE} could not be written: ${messageOf(error)}`);
         void vscode.window.showWarningMessage(vscode.l10n.t("{0} could not be saved: {1}", WORLD_ROOM_FILE, messageOf(error)));

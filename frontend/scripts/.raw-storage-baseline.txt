@@ -6,8 +6,6 @@
 ["guard","check:raw-storage","frontend/src/components/UsageMeter.tsx",278]
 ["guard","check:raw-storage","frontend/src/components/creation-canvas/CanvasOutlinePanel.tsx",27]
 ["guard","check:raw-storage","frontend/src/components/creation-canvas/CanvasOutlinePanel.tsx",86]
-["guard","check:raw-storage","frontend/src/components/creation-canvas/brainDockPreferences.ts",104]
-["guard","check:raw-storage","frontend/src/components/creation-canvas/brainDockPreferences.ts",114]
 ["guard","check:raw-storage","frontend/src/components/creation-canvas/hooks/useCanvasMemorySwitch.ts",103]
 ["guard","check:raw-storage","frontend/src/components/creation-canvas/hooks/useCanvasMemorySwitch.ts",16]
 ["guard","check:raw-storage","frontend/src/components/creation-canvas/hooks/useCanvasSessionModes.ts",45]

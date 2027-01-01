@@ -63,13 +63,21 @@ export function writeGlb(json: unknown, bin: Uint8Array): ArrayBuffer {
 }
 
 const DATA_URI = /^data:([^,;]*)[^,]*;base64,/i;
-const BASE64 = /^[A-Za-z0-9+/\s]*={0,2}\s*$/;
+const NOT_BASE64 = /[^A-Za-z0-9+/\s]/;
+const PADDING = /^={1,2}\s*$/;
+
+/** Base64 letters and blanks, then at most two `=`. Each character is looked at once or twice, however long the text is. */
+function isBase64(text: string): boolean {
+  const end = text.search(NOT_BASE64);
+  return end < 0 || PADDING.test(text.slice(end));
+}
 
 /** The bytes and media type of a base64 `data:` URI, or null for any other URI (an address is never followed) or a broken one. */
 export function dataUriBytes(uri: string): { bytes: Uint8Array; mimeType: string } | null {
   const head = DATA_URI.exec(uri.slice(0, 1024));
   if (!head) return null;
   const payload = uri.slice(head[0].length);
-  if (!BASE64.test(payload) || payload.replace(/[\s=]/g, '').length % 4 === 1) return null;
-  return { bytes: base64ToBytes(payload), mimeType: head[1]!.toLowerCase() };
+  if (!isBase64(payload)) return null;
+  const letters = payload.replace(/[\s=]+/g, '');
+  return letters.length % 4 === 1 ? null : { bytes: base64ToBytes(letters), mimeType: head[1]!.toLowerCase() };
 }

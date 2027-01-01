@@ -25,6 +25,11 @@ describe('readWorkforceRunSpec', () => {
     expect(Object.keys(spec?.files ?? {}).sort()).toEqual(['builderforce.json', 'src/index.ts']);
   });
 
+  it('regression: names the agents the manifest declares, so the container relays canvas calls for them only', async () => {
+    const spec = await readWorkforceRunSpec({ projectIdOf: async () => 9, bucket: bucketOf(9, { 'builderforce.json': MANIFEST }) }, 's');
+    expect(spec?.agentRefs).toEqual(['executive', 'manifest:executive']);
+  });
+
   it('is null (the board-driven run) when the app declares no agents, has no project, or storage is unbound', async () => {
     expect(await readWorkforceRunSpec({ projectIdOf: async () => 9, bucket: bucketOf(9, { 'builderforce.json': '{}' }) }, 's')).toBeNull();
     expect(await readWorkforceRunSpec({ projectIdOf: async () => null, bucket: bucketOf(9, {}) }, 's')).toBeNull();

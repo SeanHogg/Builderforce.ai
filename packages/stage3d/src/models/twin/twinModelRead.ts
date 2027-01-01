@@ -5,10 +5,10 @@
 
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { imageHeader } from '../imageSize';
-import { gltfEntry, gltfList, isObject, numbers, readFloats, readWholes, triangleCorners, triangleCountOf, TRIANGLES, type GltfObject, type GltfSource } from '../mesh/gltfDocument';
+import { accessorNumbers, gltfEntry, gltfList, isObject, numbers, readFloats, readWholes, triangleCorners, triangleCountOf, TRIANGLES, type GltfObject, type GltfSource } from '../mesh/gltfDocument';
 import { nodeChildren } from '../mesh/gltfTriangles';
 import { cornersOf, embeddedImage } from '../modelPreflight';
-import { ModelRefused, type ModelWarning } from '../modelLimits';
+import { ModelRefused, withinModelLimit, type ModelWarning } from '../modelLimits';
 import { defaultTwinMaterial, type TwinMaterial, type TwinMesh, type TwinModelParts, type TwinNode, type TwinTexture, type TwinTextureSlot } from './twinModel';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -61,8 +61,25 @@ function unitNormals(values: Float32Array): Float32Array {
   return values;
 }
 
+/** What may still be read, asked before each list or picture is copied. Models read with the same one share `MODEL_LIMITS.numbers`. */
+export function readingBudget(): (numbers: number) => void {
+  let total = 0;
+  return (numbers) => {
+    total += numbers;
+    withinModelLimit('numbers', total);
+  };
+}
+
+export interface ReadModelOptions {
+  spend?: (numbers: number) => void;
+  /** A node to leave out with everything under it. */
+  skip?: (node: GltfObject) => boolean;
+}
+
 /** Reads the parts of a document under the given nodes. `warn` is told of everything a plain model cannot keep. */
-export function readModelParts(source: GltfSource, roots: readonly number[], warn: (warning: ModelWarning) => void): TwinModelParts {
+export function readModelParts(
+  source: GltfSource, roots: readonly number[], warn: (warning: ModelWarning) => void, { spend = readingBudget(), skip = () => false }: ReadModelOptions = {},
+): TwinModelParts {
   const { document } = source;
   const documentNodes = gltfList(document, 'nodes');
   const documentMeshes = gltfList(document, 'meshes');
@@ -75,6 +92,7 @@ export function readModelParts(source: GltfSource, roots: readonly number[], war
     const bytes = embeddedImage(source, documentImages[index] ?? {});
     const header = bytes && imageHeader(bytes);
     if (!header) throw new ModelRefused('unreadable-texture');
+    spend(bytes.byteLength / 4);
     return { mimeType: header.mimeType, bytes: bytes.slice() };
   });
 
@@ -121,12 +139,13 @@ export function readModelParts(source: GltfSource, roots: readonly number[], war
     };
   });
 
-  const meshes = numbering((primitive: GltfObject) => readMesh(source, primitive, materials.of));
+  const meshes = numbering((primitive: GltfObject) => readMesh(source, primitive, materials.of, spend));
 
   const nodes: TwinNode[] = [];
   const pending = [...roots].reverse().map((index) => ({ index, parent: null as number | null }));
   for (let next = pending.pop(); next; next = pending.pop()) {
     const node = documentNodes[next.index] ?? {};
+    if (skip(node)) continue;
     if (node.skin !== undefined) warn('skin-ignored');
     const at = nodes.length;
     const made: TwinNode = { name: text(node.name), parent: next.parent, ...nodePlace(node) };
@@ -142,8 +161,11 @@ export function readModelParts(source: GltfSource, roots: readonly number[], war
   return { nodes, meshes: meshes.list, materials: materials.list, images: images.list };
 }
 
-function readMesh(source: GltfSource, primitive: GltfObject, materialOf: (index: number) => number): TwinMesh {
+function readMesh(source: GltfSource, primitive: GltfObject, materialOf: (index: number) => number, spend: (numbers: number) => void): TwinMesh {
   const attributes = isObject(primitive.attributes) ? primitive.attributes : {};
+  for (const index of [attributes.POSITION, attributes.NORMAL, attributes.TEXCOORD_0, attributes.COLOR_0, primitive.indices]) {
+    spend(accessorNumbers(gltfEntry(source.accessors, index)) ?? 0);
+  }
   const positions = readFloats(source, attributes.POSITION);
   if (!positions || positions.width !== 3) throw new ModelRefused('malformed');
   const count = positions.count;

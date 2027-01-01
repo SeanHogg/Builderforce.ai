@@ -29,7 +29,8 @@ import {
   type LocalFirstTransaction,
   type LocalRecord,
 } from '@builderforce/local-first';
-import { CANVAS_RECORD_SCHEMA_VERSION, boardCreateKey, eventKey } from './boardRecords';
+import { declareRoomSupport } from '@builderforce/creation-canvas-contract';
+import { CANVAS_OBJECT, CANVAS_RECORD_SCHEMA_VERSION, boardCreateKey, eventKey, type ObjectPayload } from './boardRecords';
 import { localProvenance } from './boardWriter';
 import { unuploadedMediaIn } from './heldBackRows';
 
@@ -69,6 +70,10 @@ async function queuedEventsOf(tx: LocalFirstTransaction, record: LocalRecord): P
   return queued;
 }
 
+/** What a record's event carries. An object says which rooms this client reads; the record itself does not, so it still equals the server's. */
+const eventPayloadOf = (record: LocalRecord): unknown =>
+  record.entityType === CANVAS_OBJECT ? declareRoomSupport(record.payload as ObjectPayload) : record.payload;
+
 /** Enqueue the event of a record just written (see the module comment for the rules). */
 export async function appendRecordEvent(
   tx: LocalFirstTransaction,
@@ -93,7 +98,7 @@ export async function appendRecordEvent(
     ...(operation === 'create' ? {} : { baseVersion: (mapping?.serverVersion ?? 0) + queued }),
     dependsOn: [...(options.boardId ? [boardCreateKey(options.boardId)] : []), ...(options.dependsOn ?? [])],
     destination: record.destination,
-    payload: options.syncPayload ?? record.payload,
+    payload: options.syncPayload ?? eventPayloadOf(record),
   });
 }
 

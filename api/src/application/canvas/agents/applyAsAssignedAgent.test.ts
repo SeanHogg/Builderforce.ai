@@ -96,6 +96,15 @@ describe('an object the agent may not read', () => {
     expect(call('canvas.objects.arrange', { objectIds: [B, C] }, { access: blind })).toMatchObject({ kind: 'applied' });
   });
 
+  it('regression: a refusal counts it and names only objects the agent may read', () => {
+    const hidden = call('canvas.objects.arrange', {}, { access: blind });
+    expect(hidden).toMatchObject({ kind: 'denied', reason: expect.stringContaining('1 object this call would change') });
+    expect(JSON.stringify(hidden)).not.toContain(A);
+    const mixed = call('canvas.objects.arrange', {}, { access: access({ default: 'none', objects: { [B]: 'read', [C]: 'edit' } }) });
+    expect(mixed).toMatchObject({ kind: 'denied', reason: expect.stringContaining(`${B} and 1 more`) });
+    expect(JSON.stringify(mixed)).not.toContain(A);
+  });
+
   it('a board it may not add to stays as it is, though it may edit some objects', () => {
     expect(call('canvas.objects.add', { kind: 'sticky', title: 'New' }, { access: blind }).kind).toBe('denied');
     expect(call('canvas.objects.update', { objectId: C, fields: { status: 'Done' } }, { access: blind })).toMatchObject({ kind: 'applied', changedIds: [C] });

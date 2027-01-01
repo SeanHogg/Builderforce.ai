@@ -49,7 +49,7 @@ describe('ResolvePanel (the staged fix flow)', () => {
     it('shows the queue counts, the mode switch, the four checks and the permissions note', () => {
         mountPanel(ResolvePanel, unused, { source: { ...base, applyFix: vi.fn() } });
         expect(screen.getByTestId('kg-fix-queue').textContent).toMatch(/open of .* shown · .* in the repo/);
-        expect(screen.getByRole('radio', { name: t.mode.apply })).toBeTruthy();
+        expect(screen.getByRole('button', { name: t.mode.apply })).toBeTruthy();
         expect([...document.querySelectorAll('[data-check]')].map((li) => li.getAttribute('data-check'))).toEqual(['types', 'tests', 'rescan', 'review']);
         expect(screen.getByText(t.permNote)).toBeTruthy();
     });
@@ -124,7 +124,7 @@ describe('ResolvePanel (the staged fix flow)', () => {
 
     it('a finding with no codemod shows the read-only prompt and sends ONE request', () => {
         const { onCompose } = mountPanel(ResolvePanel, graph.findings[0]!, { source: { ...base, applyFix: vi.fn() } });
-        expect(screen.getByRole('radio', { name: t.mode.apply }).hasAttribute('disabled')).toBe(true);
+        expect(screen.getByRole('button', { name: t.mode.apply }).hasAttribute('aria-disabled')).toBe(true);
         expect((screen.getByLabelText(t.promptTitle) as HTMLTextAreaElement).readOnly).toBe(true);
         expect(screen.getByText(t.promptNote)).toBeTruthy();
         expect(act('primary').textContent).toBe(t.primary.prompt);
@@ -150,7 +150,7 @@ describe('ResolvePanel (the staged fix flow)', () => {
     it('repeats the header Before/After toggle inside the flow', () => {
         const onChange = vi.fn();
         mountPanel(ResolvePanel, unused, { source: base, revision: { value: 'after', hasBefore: true, onChange } });
-        fireEvent.click(screen.getByRole('radio', { name: L.compareBefore }));
+        fireEvent.click(screen.getByRole('button',{ name: L.compareBefore }));
         expect(onChange).toHaveBeenCalledWith('before');
     });
 });
@@ -228,12 +228,12 @@ describe('SimulatePanel', () => {
 
     it('can start the walk at the stop the person is on instead of at the entry', () => {
         mountPanel(SimulatePanel as never, null, { source: base });
-        expect(screen.getByRole('radio', { name: t.startStop }).hasAttribute('disabled')).toBe(true); // already at the entry
+        expect(screen.getByRole('button', { name: t.startStop }).hasAttribute('aria-disabled')).toBe(true); // already at the entry
         const second = seen.surface!.path.stops[1]!.name;
         act(() => seen.surface!.setStep(1));
-        fireEvent.click(screen.getByRole('radio', { name: t.startStop }));
+        fireEvent.click(screen.getByRole('button',{ name: t.startStop }));
         expect(screen.getByTestId('kg-sim-code').textContent).toContain('enter ' + second);
-        fireEvent.click(screen.getByRole('radio', { name: t.startEntry }));
+        fireEvent.click(screen.getByRole('button',{ name: t.startEntry }));
         expect(screen.getByTestId('kg-sim-code').textContent).toContain('enter ' + second); // step 1 of the full walk is the same stop
         expect(screen.getByTestId('kg-sim-code').textContent).not.toContain('enter ' + seen.surface!.path.stops[0]!.name);
     });

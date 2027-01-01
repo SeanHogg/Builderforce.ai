@@ -123,13 +123,14 @@ export async function runWorkforceSession(body, channel, deps = defaultDeps) {
   try {
     await writeProjectFiles(path.join(dir, 'project'), files);
     const module = await deps.readPlugin();
-    const platformFetch = gatewayPlatformFetch({ apiBaseUrl, tenantToken: body.session.tenantToken, readJsonResponse: await deps.readJsonResponse(), boardSessionId: sessionId, fetchImpl: deps.fetch });
+    const platform = { apiBaseUrl, tenantToken: body.session.tenantToken, readJsonResponse: await deps.readJsonResponse(), boardSessionId: sessionId, fetchImpl: deps.fetch };
     launcher = await deps.createLauncher({
       projectDir: path.join(dir, 'project'),
       tls: { storeDir: path.join(dir, 'ca') },
       forwardAi: gatewayForwardAi({ apiBaseUrl, tenantToken: body.session.tenantToken }),
       workforceStateApplicationId: projectId == null ? undefined : String(projectId),
-      platformFetch,
+      // The page acts only as agents its manifest declares; a body that names none lets it act as none.
+      platformFetch: gatewayPlatformFetch({ ...platform, agentRefs: body.workforce.agentRefs ?? [] }),
       // The owner's pre-approved grant set (WC-G020) and the due objects (WC-G023) reach the plugin as config: grants and
       // object ids are data, never a credential, so they may sit in the page (the tenant token never does).
       plugins: [{ id: PLUGIN_ID, module, config: pluginConfig({ approvedGrants, dueObjectIds, sessionDue, dueAgents, unsupportedObjects, projectId, runId: body.runId, sessionId }) }],
@@ -153,7 +154,7 @@ export async function runWorkforceSession(body, channel, deps = defaultDeps) {
     await stopChat?.();
     stopChat = undefined;
     // Before the teardown below: these agents work in the app this run has up.
-    return await withSessionAgents(outcome, { sessionId, sessionDue, runId: body.runId, platformFetch, deadline, loadHost: deps.loadSessionAgentHost, log: deps.log });
+    return await withSessionAgents(outcome, { sessionId, sessionDue, runId: body.runId, platformFetch: gatewayPlatformFetch(platform), deadline, loadHost: deps.loadSessionAgentHost, log: deps.log });
   } finally {
     await stopChat?.().catch((error) => deps.log(`[session-runner] chat flush: ${String(error instanceof Error ? error.message : error).slice(0, 200)}`));
     detach?.();

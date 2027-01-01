@@ -7,6 +7,8 @@
  * was (`api/session-container/server.mjs`, the `sessionUrl` path).
  */
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
+import { declaredAgentIdsOfManifest } from '@builderforce/agent-workforce/declared';
+import { manifestAgentRef } from '@builderforce/agent-workforce/manifest-agent-ref';
 import { declaresAgents } from '@builderforce/agent-workforce/org';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -25,6 +27,8 @@ export interface WorkforceRunSpec {
   projectId: number;
   /** Project-relative path → text. */
   files: Record<string, string>;
+  /** The agents the manifest declares, in each spelling a canvas call may name them by: the only ones the run's page may act as. */
+  agentRefs?: string[];
 }
 
 export interface WorkforceSpecDeps {
@@ -53,7 +57,7 @@ export async function readWorkforceRunSpec(deps: WorkforceSpecDeps, sessionId: s
     files[entry.path] = text;
     total += entry.size;
   }
-  return { projectId, files };
+  return { projectId, files, agentRefs: declaredAgentIdsOfManifest(manifest).flatMap((id) => [id, manifestAgentRef(id)]) };
 }
 
 /** The spec for a session, over the real database and bucket. */

@@ -33,6 +33,15 @@ test('regression: gatewayPlatformFetch refuses a foreign-board canvas call befor
   assert.deepEqual(seen, ['https://api.example.com/api/workforce/canvas-tool']);
 });
 
+test('regression: the page\'s canvas calls are relayed only for agents its manifest declares', () => {
+  const as = (agent) => ({ path: '/api/workforce/canvas-tool', body: JSON.stringify({ sessionId: 'board-1', agent }) });
+  const declared = ['a', 'manifest:a'];
+  assert.equal(canvasToolPinProblem(as({ id: 'a' }), 'board-1', declared), null);
+  assert.equal(canvasToolPinProblem(as({ id: 'manifest:a' }), 'board-1', declared), null);
+  for (const agent of [{ id: 'seat:finance' }, { id: 'agent-1', runId: 4 }, undefined]) assert.match(canvasToolPinProblem(as(agent), 'board-1', declared), /manifest declares/);
+  assert.match(canvasToolPinProblem(as({ id: 'a' }), 'board-1', []), /manifest declares/);
+});
+
 test('regression: the plugin config carries boardSessionId so the canvas port knows the board', () => {
   assert.equal(pluginConfig({ sessionId: 'board-1' }).boardSessionId, 'board-1');
   assert.equal('boardSessionId' in pluginConfig({}), false);

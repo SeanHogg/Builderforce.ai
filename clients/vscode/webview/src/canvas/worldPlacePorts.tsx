@@ -14,7 +14,7 @@ import { landmarkOfSurface } from '@builderforce/knowledge-graph-view';
 import { creationObjectSurface } from '@/components/creation-canvas/creationObjectSurfaces';
 import { flowFromSession } from '@/components/creation-canvas/canvasBoardLoad';
 import type { CreationObjectKind } from '@/components/creation-canvas/types';
-import { onWorldBoardSaved, placeIdOf, useWorldBoardInterior, type WorldBoardGraph } from './useWorldBoardInterior';
+import { onWorldBoardSaved, useWorldBoardInterior, type WorldBoardGraph } from './useWorldBoardInterior';
 
 function toPlace(id: string, kind: string, data: Record<string, unknown>): ObjectPlace {
   const title = typeof data.title === 'string' ? data.title.trim() : '';

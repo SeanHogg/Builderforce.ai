@@ -18,8 +18,8 @@ describe('regression: guidance on the site sign', () => {
         vi.useRealTimers();
         const { container } = render(<AgentWorldSurface site={GUIDED} />);
         expect(container.querySelector('.aw-empty-lot')).not.toBeNull();
-        await waitFor(() => expect(container.querySelector<HTMLButtonElement>('[data-nav="flat"]')!.disabled).toBe(false));
-        expect(container.querySelector<HTMLButtonElement>('[data-nav="in"]')!.disabled).toBe(false);
+        await waitFor(() => expect(container.querySelector<HTMLButtonElement>('[data-nav="flat"]')!.hasAttribute('aria-disabled')).toBe(false));
+        expect(container.querySelector<HTMLButtonElement>('[data-nav="in"]')!.hasAttribute('aria-disabled')).toBe(false);
         const sign = screen.getByTestId('agent-world-site-sign');
         expect(sign.textContent).toContain('Link a project first');
         expect(sign.textContent).toContain('Then review a folder.');

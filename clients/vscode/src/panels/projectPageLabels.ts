@@ -33,6 +33,7 @@ export const worldPlaceLabels = webviewLabels({
   "world.marketplace": "Marketplace",
   "world.refresh": "Refresh",
   "world.untitledChat": "Untitled chat",
+  "world.noProject": "Choose a project to see its health here.",
   "world.loading": "Loading…",
   "world.rowActions": "Actions for {name}",
   "world.toggleRow": "Show or hide {name}",

@@ -9,6 +9,8 @@ import type { LocalAgentRuns } from "../agents/localAgentWebviewRun";
 export interface BrainInbound extends WebviewInbound {
   /** For `agentWorld.openRecord`: the session whose canvas to open. Absent ⇒ the record the World shows. */
   canvasOf?: string;
+  /** With `canvasOf`: the object to select on that canvas. */
+  focusId?: string;
   name?: string;
   text?: string;
   prompt?: string;

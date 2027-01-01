@@ -5,6 +5,7 @@ import {
     type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind, type RoomFurnitureModel, type RoomNestingProblem,
 } from '@builderforce/creation-canvas-contract';
 import type { RoomPieceSelection } from './roomDesignerTypes';
+import { useGoneSignal } from './useRoomStay';
 
 /** What a piece is nested in is not a field to set: `nestSelected`. */
 export type RoomPiecePatch = Partial<Omit<RoomFurniture, 'id' | 'kind' | 'parentId'>>;
@@ -58,21 +59,25 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
     const selected = useMemo(() => design.furniture.find((item) => item.id === activeId) ?? null, [design, activeId]);
     const locked = useMemo(() => selected !== null && isRoomPieceLocked(design, selected.id), [design, selected]);
 
+    /** The rail is gone, or is on another room now: an upload that ends after that changes nothing. */
+    const here = useGoneSignal();
+
     const write = useCallback((next: CanvasRoomDesign) => {
-        if (next === latest.current) return;
+        if (next === latest.current || here.current.signal.aborted) return;
         const settled = settleRoomDesignVersion(next);
         latest.current = settled;
         commit(settled);
-    }, [commit]);
+    }, [commit, here]);
 
     const add = useCallback((kind: RoomFurnitureKind, extra: { imageUrl?: string; model?: RoomFurnitureModel } = {}) => {
+        if (here.current.signal.aborted) return;
         const current = latest.current;
         const { design: withPiece, furniture } = addRoomFurniture(current, { kind, ...extra });
         // Put it down through the placement rule: a wall piece goes onto the back wall, a floor piece in front of the table.
         const z = ROOM_FURNITURE_SPECS[kind].wallMounted ? -current.floor.depth / 2 : Math.min(2, current.floor.depth / 2 - 1);
         write(putWhereLooked(moveRoomFurniture(withPiece, furniture.id, 0, z), furniture.id, looked.current));
         select(furniture.id);
-    }, [write, select]);
+    }, [write, select, here]);
 
     /** An edit of one piece that is there and not locked. */
     const editPiece = useCallback((id: string | null, edit: (design: CanvasRoomDesign, id: string) => CanvasRoomDesign): boolean => {
@@ -96,7 +101,7 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
     }, [activeId, editPiece]);
     const removeSelected = useCallback(() => { if (editPiece(activeId, removeRoomFurniture)) select(null); }, [activeId, editPiece, select]);
 
-    const editRoom = useCallback((edit: (current: CanvasRoomDesign) => CanvasRoomDesign) => write(edit(latest.current)), [write]);
+    const editRoom = useCallback((edit: (current: CanvasRoomDesign) => CanvasRoomDesign) => { if (!here.current.signal.aborted) write(edit(latest.current)); }, [write, here]);
     const resizeFloor = useCallback((patch: Partial<CanvasRoomDesign['floor']>) => editRoom((current) => resizeRoomFloorInWorld(current, patch)), [editRoom]);
 
     return { selected, locked, add, patchSelected, patchPiece, rotateSelected, nestSelected, removeSelected, resizeFloor, editRoom };

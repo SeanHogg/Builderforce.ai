@@ -1,11 +1,16 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
 import { canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
+import { createLocalCreationSession, readLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';
 import { CreationCanvas } from './CreationCanvas';
+import { CanvasSelectionToolbar } from './stage/CanvasSelectionToolbar';
+import { CanvasTestValues } from './testing/CanvasTestValues';
+import { addWorldObject, findWorldPlaces, openWorldPlace } from './testing/worldPlaces';
 
 /**
  * "Users don't know how to delete components on the canvas."
@@ -17,39 +22,45 @@ import { CreationCanvas } from './CreationCanvas';
  * the trash could most easily have broken.
  */
 
-/** Put one object on the board and hand back its node id. The add door is on the Board's World panel bar, drawn once the World loads. */
-async function addObject(kind: string) {
-  fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-  fireEvent.click(screen.getByTestId(`canvas-picker-${kind}`));
-  return screen.getByTestId(`canvas-node-${kind}`).getAttribute('data-node-id')!;
+const TITLE = 'Code workspace';
+
+/** The open card's trash. */
+async function trashOfOpenCard() {
+  const nodeId = (await screen.findByTestId('canvas-node-code')).getAttribute('data-node-id')!;
+  return screen.getByTestId(`canvas-node-delete-${nodeId}`);
 }
 
 describe('deleting an object from its card', () => {
   it('draws a trash on the card and takes the object off the board', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="node-delete-test" persistence="local" />);
-    const nodeId = await addObject('code');
+    render(<CreationCanvas sessionId="node-delete-test" persistence="local" />);
+    await addWorldObject('code');
+    await openWorldPlace(TITLE);
 
-    // The attribute rather than `toHaveAccessibleName`, for the reason spelled out in
-    // `canvasNodeDensity.test.tsx`: React Flow's node subtree computes as hidden under
-    // jsdom, so the accessible name comes back empty for every card control.
-    const trash = screen.getByTestId(`canvas-node-delete-${nodeId}`);
+    const trash = await trashOfOpenCard();
     expect(trash).toHaveAttribute('aria-label', 'Remove Code workspace from the board');
     expect(trash).not.toBeDisabled();
 
     fireEvent.click(trash);
-    expect(screen.queryByTestId('canvas-node-code')).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId('canvas-node-code')).toBeNull());
+    // Gone from the World too, not only its panel closed.
+    expect(await findWorldPlaces(TITLE)).toHaveLength(0);
   });
 
   /** Present and explained, not absent: "you cannot do this yet" and "this object is not
    *  deletable" are different statements, and only one of them is true. */
   it('disables the trash on a locked object and refuses the delete', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="node-delete-locked-test" persistence="local" />);
-    const nodeId = await addObject('code');
+    // Stored locked: the Lock of a single object is on the World's own 3D bar, which jsdom does not draw (`useWorldEditing` tests it).
+    const sessionId = createLocalCreationSession('A board with a locked object');
+    const stored = (await readLocalCreationSession(sessionId))!;
+    await writeLocalCreationSession(sessionId, {
+      ...stored,
+      nodes: [...stored.nodes, { id: 'locked', type: 'creation', position: { x: 600, y: 120 }, ...canvasPlacementFlags(true), data: { kind: 'code', title: TITLE, placementLocked: true } }],
+    });
+    render(<CreationCanvas sessionId={sessionId} persistence="local" />);
+    await waitFor(async () => expect(await findWorldPlaces(TITLE)).toHaveLength(1));
+    await openWorldPlace(TITLE);
 
-    fireEvent.click(screen.getByTestId('canvas-node-code'));
-    fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
-
-    const trash = screen.getByTestId(`canvas-node-delete-${nodeId}`);
+    const trash = await trashOfOpenCard();
     expect(trash).toBeDisabled();
     expect(trash).toHaveAttribute('aria-label', 'Code workspace is locked in place — unlock it to remove it');
 
@@ -57,26 +68,28 @@ describe('deleting an object from its card', () => {
     expect(screen.getByTestId('canvas-node-code')).toBeInTheDocument();
   });
 
-  /**
-   * The bar has to carry it too. A sticky, an annotation and a docked conversation draw
-   * no header row at all, so they have nowhere to put a trash — and a selection of twelve
-   * objects has no single card to press one on.
-   */
-  it('offers Delete in the selection toolbar', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="selection-delete-test" persistence="local" />);
-    await addObject('code');
-
-    fireEvent.click(screen.getByTestId('canvas-node-code'));
+  /** A selection of twelve objects has no single card to press a trash on; one object alone has its own bar beside it. */
+  it('offers Delete in the toolbar of a selection of several', () => {
+    const deleteSelection = vi.fn();
+    const toolbar = (selected: string[]) => <CanvasTestValues
+      boardState={{ surface: 'room', surfaceOrigin: null, presentMode: false } as never}
+      host={{}}
+      runtime={{ effectiveSelectedIds: selected } as never}
+      actions={{ editing: { deleteSelection } as never }}
+    ><CanvasSelectionToolbar /></CanvasTestValues>;
+    const { rerender } = render(toolbar(['a', 'b']));
     fireEvent.click(screen.getByTestId('canvas-selection-delete'));
-    expect(screen.queryByTestId('canvas-node-code')).toBeNull();
+    expect(deleteSelection).toHaveBeenCalledTimes(1);
+
+    rerender(toolbar(['a']));
+    expect(screen.queryByTestId('canvas-selection-delete')).toBeNull();
   });
 });
 
 /**
  * The lock's two halves. Every writer of the lock used to spell `draggable: !locked` by
  * hand and leave `deletable` alone, so a locked object could not be nudged a pixel and
- * could still be erased outright with the Delete key — React Flow deletes on that key
- * itself, without passing through the board's own handler.
+ * could still be erased outright with the Delete key.
  */
 describe('canvasPlacementFlags', () => {
   it('locks movement and removal together', () => {

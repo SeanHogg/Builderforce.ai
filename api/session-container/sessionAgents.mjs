@@ -30,7 +30,7 @@ export async function withSessionAgents(played, { sessionId, sessionDue, runId, 
   let report;
   try {
     const host = await loadHost();
-    const { ran, failures } = await host.runHeadlessSessionAgents({
+    const { ran, failures, skipped } = await host.runHeadlessSessionAgents({
       sessionId,
       runtimeId: `container:${runId}`.slice(0, 120),
       fetchJson: fetchJsonUntil(platformFetch, deadline),
@@ -38,7 +38,7 @@ export async function withSessionAgents(played, { sessionId, sessionDue, runId, 
       workMs: deadline - WRAP_UP_MS - Date.now(),
       onFault: (what, error) => log(`[session-runner] ${what}: ${reasonOf(error)}`),
     });
-    report = host.foldDueWork({ status: played.status, detail: before }, { ran, total: ran + failures.length, failures, noun: 'agent', verb: 'ran' });
+    report = host.foldDueWork({ status: played.status, detail: before }, { ran, total: ran + failures.length, failures, skipped, noun: 'agent', verb: 'ran' });
   } catch (error) {
     log(`[session-runner] session agents: ${reasonOf(error)}`);
     report = { status: 'failed', detail: `${before}; the session's agents could not run: ${reasonOf(error)}` };

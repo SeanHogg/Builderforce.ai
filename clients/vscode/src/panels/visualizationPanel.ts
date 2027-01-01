@@ -5,10 +5,10 @@ import { WorkspaceSurface } from "../workspace/workspaceSurface";
 import type { BrainInbound } from "../workspace/workspaceSurfaceTypes";
 import { asVisualizationFrame } from "./visualizationInitFrame";
 import { KnowledgeBridge, setPendingKnowledgeFocus } from "../knowledge/knowledgeBridge";
-import { KNOWLEDGE_CALL, KNOWLEDGE_EDITOR, KNOWLEDGE_FOCUS, type KnowledgeCall, type KnowledgeEditorFrame, type KnowledgeFocusFrame } from "../knowledge/knowledgeProtocol";
+import { KNOWLEDGE_CALL, KNOWLEDGE_EDITOR, KNOWLEDGE_FOCUS, type KnowledgeCall, type KnowledgeFocusFrame } from "../knowledge/knowledgeProtocol";
 import { KNOWLEDGE_VIEW_APPLIED, type KnowledgeViewAppliedFrame } from "../knowledge/knowledgeDossierProtocol";
 import { viewBroker } from "../knowledge/dossier/viewBroker";
-import { editorFrameOf, sameFrame } from "../knowledge/knowledgeEditorFrame";
+import { KnowledgeEditorFeed } from "./knowledgeEditorFeed";
 import { messageOf } from "../shared/messageOf";
 import { createAgentWorldLink, type AgentWorldHub } from "../agentWorld/agentWorldHub";
 import { releaseLauncherApproval } from "../composerCommands/launcherAgents/launcherApprovalBridge";
@@ -29,8 +29,7 @@ import { connectAgentSourceInEditor } from "../agentWorld/agentWorldConnectHost"
 import { commitUrlOnGithub } from "../agentWorld/commitOnGithub";
 import { handleWorldRoomMessage } from "../agentWorld/worldRoomHost";
 
-/** At most one `knowledge.editor` post per this window (ms): the LAST editor state in it, posted when it ends. */
-export const EDITOR_FEED_MS = 100;
+export { EDITOR_FEED_MS } from "./knowledgeEditorFeed";
 
 /** The workspace's projects, as the extension holds them (`extension.ts`): the shell's project switcher reads and selects through it. */
 export interface WorldProjectsPort {
@@ -59,6 +58,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   private readonly surface: WorkspaceSurface;
   /** The Knowledge view's host side (PRD 38): its calls never reach the board's surface. */
   private readonly knowledge: KnowledgeBridge;
+  private readonly editorFeed: KnowledgeEditorFeed;
   /** The host's Agent World hub, set once at activation (`extension.ts`). */
   private static world: AgentWorldHub | undefined;
   private readonly approvals: ReturnType<typeof bindHubApprovals> | undefined;
@@ -123,52 +123,12 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       post: (msg) => this.post(msg),
       respond: (id, ok, result, error) => this.respond(id, ok, result, error),
     }) ?? [];
-    // The code band follows the editor only while the panel shows: hidden, it listens to nothing.
-    this.followEditor(this.panel.visible);
+    this.editorFeed = new KnowledgeEditorFeed(() => this.knowledge.loadedRoot(), (frame) => this.post({ type: KNOWLEDGE_EDITOR, ...frame }));
+    this.editorFeed.follow(this.panel.visible);
     this.panel.onDidChangeViewState((e) => {
-      this.followEditor(e.webviewPanel.visible);
+      this.editorFeed.follow(e.webviewPanel.visible);
       for (const part of this.parts) part.setVisible?.(e.webviewPanel.visible);
     }, undefined, this.disposables);
-  }
-
-  /** The editor listeners while the panel is visible (empty when hidden). */
-  private editorFeed: vscode.Disposable[] = [];
-  /** The trailing post pending in the current {@link EDITOR_FEED_MS} window. */
-  private editorTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The text editor last scrolled, selected in or focused: the panel itself taking focus leaves no active text editor. */
-  private editorSeen: vscode.TextEditor | undefined;
-  private lastEditorFrame: KnowledgeEditorFrame | null = null;
-
-  private followEditor(visible: boolean): void {
-    if (!visible) { this.stopEditorFeed(); return; }
-    if (this.editorFeed.length > 0) return;
-    const seen = (editor: vscode.TextEditor | undefined): void => {
-      if (editor) this.editorSeen = editor;
-      this.editorTimer ??= setTimeout(() => { this.editorTimer = undefined; this.postEditor(); }, EDITOR_FEED_MS);
-    };
-    this.editorFeed = [
-      vscode.window.onDidChangeTextEditorVisibleRanges((e) => seen(e.textEditor)),
-      vscode.window.onDidChangeTextEditorSelection((e) => seen(e.textEditor)),
-      vscode.window.onDidChangeActiveTextEditor((editor) => seen(editor)),
-    ];
-    // Shown again: say where the editor is now, the view may have missed every change while hidden.
-    this.lastEditorFrame = null;
-    seen(vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors[0]);
-  }
-
-  private stopEditorFeed(): void {
-    for (const d of this.editorFeed) d.dispose();
-    this.editorFeed = [];
-    if (this.editorTimer !== undefined) clearTimeout(this.editorTimer);
-    this.editorTimer = undefined;
-  }
-
-  /** Posts the last-seen editor's view when it shows a file of the loaded root and differs from the last post. */
-  private postEditor(): void {
-    const frame = editorFrameOf(this.editorSeen, this.knowledge.loadedRoot());
-    if (!frame || sameFrame(frame, this.lastEditorFrame)) return;
-    this.lastEditorFrame = frame;
-    this.post({ type: KNOWLEDGE_EDITOR, ...frame });
   }
 
   /**
@@ -187,11 +147,18 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     VisualizationPanel.current?.showPlace(place);
   }
 
+  /** Insights, of the selected project when there is one. */
+  static async openInsights(ctx: vscode.ExtensionContext): Promise<void> {
+    await VisualizationPanel.open(ctx);
+    await VisualizationPanel.current?.openProjectPlace("health");
+  }
+
   static projectChanged(project: { id: number; name: string } | undefined): void {
     const panel = VisualizationPanel.current;
-    if (!panel?.place || !("project" in panel.place)) return;
-    if (project) panel.showPlace({ kind: panel.place.kind, project });
-    else panel.clearPlace();
+    const place = panel?.place;
+    if (!panel || !place || !("project" in place || place.kind === "health")) return;
+    if (project) panel.showPlace({ kind: place.kind, project });
+    else if ("project" in place) panel.clearPlace();
   }
 
   private clearPlace(): void {
@@ -252,7 +219,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     if (msg.type === "audit.source" && this.place?.kind === "audit") return openAuditSource(msg.location, msg.commit);
     // An object's own canvas, asked for from inside the World. The API decides whether this person may open that session.
     if (msg.type === "agentWorld.openRecord" && typeof msg.canvasOf === "string") {
-      await vscode.commands.executeCommand("builderforce.openCreationSessionItem", { id: msg.canvasOf });
+      await vscode.commands.executeCommand("builderforce.openCreationSessionItem",
+        { id: msg.canvasOf, ...(typeof msg.focusId === "string" ? { focusId: msg.focusId } : {}) });
       return;
     }
     if (msg.type === "agentWorld.openRecord" && this.place?.kind === "work") {
@@ -308,6 +276,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   /** The selected project's board or health: in this panel when it shows a project, else through the command that picks one. */
   private async openProjectPlace(kind: ProjectPlace): Promise<void> {
     if (this.place && "project" in this.place) this.showPlace({ kind, project: this.place.project });
+    // Today's spend and the audits need no project: the place opens without one, and asks for it there.
+    else if (kind === "health" && VisualizationPanel.projects?.current() === undefined) this.showPlace({ kind });
     else if (kind === "board" || kind === "health") {
       await vscode.commands.executeCommand(kind === "board" ? "builderforce.openBoard" : "builderforce.openProject360");
     } else await vscode.commands.executeCommand("builderforce.openPage", kind);
@@ -392,7 +362,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   }
 
   protected onDispose(): void {
-    this.stopEditorFeed();
+    this.editorFeed.dispose();
     for (const part of this.parts) part.dispose?.();
     this.approvals?.dispose();
     this.worldLink.dispose();

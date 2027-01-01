@@ -98,6 +98,8 @@ export type GraphObjectInput = {
   resourceRevision?: string | null;
   canvasData?: unknown;
   content?: unknown;
+  /** The newest room schema the WRITER reads in full (`declareRoomSupport`). About the write; never stored. */
+  roomSchema?: unknown;
 };
 
 export type GraphConnectionInput = {

@@ -50,7 +50,7 @@ describe('agentLayout on the city (mockup targetFor, M:1860-1890)', () => {
     });
 
     it('regression: an agent working on a board card stands at that card, not at the origin or the board centre (M:1174)', () => {
-        const board: AgentWorldRow[] = [{ id: 'canvas:graph', title: 'Board', landmark: 'board' },
+        const board: AgentWorldRow[] = [{ id: 'canvas:board', title: 'Board', landmark: 'board' },
             { id: 'card:brief', title: 'Brief', landmark: 'card' }, { id: 'card:prd', title: 'PRD', landmark: 'card' },
             { id: 'card:plan', title: 'Plan', landmark: 'card' }];
         const boardPlaces = { spots: placeSpots(placeAnchors(board, U), board, U), seats: [] };

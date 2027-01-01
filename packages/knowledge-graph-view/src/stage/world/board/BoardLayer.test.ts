@@ -13,7 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const colors = Object.fromEntries(Object.keys(KG_TOKENS).map((tone) => [tone, `kg:${tone}`])) as ThemeColors;
 const world = Object.fromEntries(Object.keys(WORLD_TOKENS).map((tone) => [tone, `tone:${tone}`])) as WorldColors;
 
-const graph: AgentWorldRow = { id: 'canvas:board', title: 'Board', landmark: 'board' };
+const board: AgentWorldRow = { id: 'canvas:board', title: 'Board', landmark: 'board' };
 const ideas: AgentWorldRow = { id: 'canvas:ideas', title: 'Ideas', landmark: 'board' };
 const note: AgentWorldRow = { id: 'object:note', title: 'Launch checklist', landmark: 'card', detail: 'Ship it\n\nTell people' };
 const prd: AgentWorldRow = { id: 'object:prd', title: 'Order discounts', landmark: 'card' };
@@ -21,7 +21,7 @@ const prd: AgentWorldRow = { id: 'object:prd', title: 'Order discounts', landmar
 describe('the board layer', () => {
     it('regression: the layer tags the pad for every board row and each card for its own row', () => {
         const placeAction = vi.fn();
-        const scene = boardScene({ places: [graph, note, ideas, prd], placeAction }, [note, prd], colors, world);
+        const scene = boardScene({ places: [board, note, ideas, prd], placeAction }, [note, prd], colors, world);
         const pad = readHandleTag(scene.padTag)!;
         expect(pad.key).toBe('canvas:board');
         expect(pad.name).toBe('Board · Ideas');
@@ -31,7 +31,7 @@ describe('the board layer', () => {
     });
 
     it('derives each card\'s slot, words and banded tones, and lays the pad under them', () => {
-        const scene = boardScene({ places: [graph, note, prd] }, [note, prd], colors, world);
+        const scene = boardScene({ places: [board, note, prd] }, [note, prd], colors, world);
         const bands = boardBands(2, colors, world);
         expect(scene.pad).toEqual(boardPad(2));
         expect(scene.cards.map((card) => card.slot)).toEqual(cardSlots(2));
@@ -41,7 +41,7 @@ describe('the board layer', () => {
     });
 
     it('draws the pad for its board rows with no card, and no pad or tag with neither', () => {
-        const alone = boardScene({ places: [graph] }, [], colors, null);
+        const alone = boardScene({ places: [board] }, [], colors, null);
         expect(alone.pad).toEqual(boardPad(1));
         expect(readHandleTag(alone.padTag)?.key).toBe('canvas:board');
         const none = boardScene({ places: [] }, [], colors, null);

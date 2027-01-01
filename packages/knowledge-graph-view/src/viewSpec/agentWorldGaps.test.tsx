@@ -86,7 +86,7 @@ describe('header', () => {
         render(<AgentWorldSurface board={<p>The board</p>} />);
         const strip = within(screen.getByTestId('agent-world-stages'));
         expect(strip.getAllByRole('button').map(b => b.textContent)).toEqual(['Idea', 'Make', 'Run', 'Measure', 'Reach']);
-        expect(strip.getByText('Idea').getAttribute('title')).toBe(copy.stageIdeaDesc);
+        expect(strip.getByText('Idea').closest('button')!.getAttribute('title')).toBe(copy.stageIdeaDesc);
         fireEvent.click(strip.getByText('Idea'));
         expect(screen.getByText('The board')).toBeTruthy();
     });
@@ -109,7 +109,7 @@ describe('HUD', () => {
         expect(screen.queryByText('Previous site')).toBeNull();
         for (const id of ['crumbs', 'elevator']) expect(screen.queryByTestId('agent-world-' + id)).toBeNull();
         // WP-G: the control column stands before the rig publishes, its camera controls disabled (it never vanishes).
-        expect(screen.getByTestId('agent-world-zoomrail').querySelector<HTMLButtonElement>('[data-nav="in"]')!.disabled).toBe(true);
+        expect(screen.getByTestId('agent-world-zoomrail').querySelector<HTMLButtonElement>('[data-nav="in"]')!.getAttribute('aria-disabled')).toBe('true');
     });
 
     it('crumbs: home and each level climb; the last is current; one crumb hides the trail', () => {

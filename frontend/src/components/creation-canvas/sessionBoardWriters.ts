@@ -164,19 +164,20 @@ export function useSessionBoardState<T>(
   return [value, useSessionBoardWriter(sessionId, persistence, key, setOnScreen), setOnScreen];
 }
 
-/** The board's objects: the routed setter, the writer of changes made on screen, and the on-screen setter. */
-export function useSessionNodesState<N extends Node>(sessionId: string, persistence: 'local' | 'server', initial: N[]) {
-  const [nodes, setNodes, setOnScreen] = useSessionBoardState<N[]>(sessionId, persistence, 'nodes', initial);
-  const onNodesChange = useCallback((changes: NodeChange<N>[]) => setOnScreen((current) => applyNodeChanges(changes, current)), [setOnScreen]);
-  return [nodes, setNodes, onNodesChange, setOnScreen] as const;
+/** A list of the board: the routed setter, the writer of changes made on screen (`apply`, a module function), and the on-screen setter. */
+function useSessionListState<T, C>(sessionId: string, persistence: 'local' | 'server', key: BoardWriteKey, initial: T[], apply: (changes: C[], current: T[]) => T[]) {
+  const [list, setList, setOnScreen] = useSessionBoardState<T[]>(sessionId, persistence, key, initial);
+  const onChange = useCallback((changes: C[]) => setOnScreen((current) => apply(changes, current)), [apply, setOnScreen]);
+  return [list, setList, onChange, setOnScreen] as const;
 }
 
-/** The board's connections, as {@link useSessionNodesState} holds its objects. */
-export function useSessionEdgesState<E extends Edge>(sessionId: string, persistence: 'local' | 'server', initial: E[]) {
-  const [edges, setEdges, setOnScreen] = useSessionBoardState<E[]>(sessionId, persistence, 'edges', initial);
-  const onEdgesChange = useCallback((changes: EdgeChange<E>[]) => setOnScreen((current) => applyEdgeChanges(changes, current)), [setOnScreen]);
-  return [edges, setEdges, onEdgesChange, setOnScreen] as const;
-}
+/** The board's objects, as {@link useSessionListState} holds a list. */
+export const useSessionNodesState = <N extends Node>(sessionId: string, persistence: 'local' | 'server', initial: N[]) =>
+  useSessionListState<N, NodeChange<N>>(sessionId, persistence, 'nodes', initial, applyNodeChanges);
+
+/** The board's connections, as {@link useSessionListState} holds a list. */
+export const useSessionEdgesState = <E extends Edge>(sessionId: string, persistence: 'local' | 'server', initial: E[]) =>
+  useSessionListState<E, EdgeChange<E>>(sessionId, persistence, 'edges', initial, applyEdgeChanges);
 
 /** Test seam: forget every registration and held write. */
 export function resetSessionBoardWriters(): void {

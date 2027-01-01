@@ -121,6 +121,8 @@ export interface InitData {
      *  gateway unreachable) — the canvas then persists locally rather than 401ing
      *  on every read. See `src/workspaceSession.ts`. */
     durable?: boolean;
+    /** The object to select on the board: the one the person opened it from. */
+    focusId?: string;
   };
   /** The editor's active colour theme, so the canvas picks the matching palette
    *  (the board declares both itself; `light` is the opt-out). Re-sent on change. */

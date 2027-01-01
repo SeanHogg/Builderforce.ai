@@ -29,8 +29,8 @@ afterEach(() => { sessionStorage.clear(); mocks.createSource.mockClear(); });
 describe('CanvasWorldSurface with no project', () => {
   it.each(['knowledge', 'room'] as const)('regression: the %s reading draws the empty lot with a working rail and the guidance on the site sign', async (reading) => {
     const { container } = render(<CanvasWorldSurface projectId={null} reading={reading} />);
-    await waitFor(() => expect(container.querySelector<HTMLButtonElement>('[data-nav="flat"]')!.disabled).toBe(false));
-    expect(container.querySelector<HTMLButtonElement>('[data-nav="in"]')!.disabled).toBe(false);
+    await waitFor(() => expect(container.querySelector<HTMLButtonElement>('[data-nav="flat"]')!.hasAttribute('aria-disabled')).toBe(false));
+    expect(container.querySelector<HTMLButtonElement>('[data-nav="in"]')!.hasAttribute('aria-disabled')).toBe(false);
     expect(container.querySelector('.aw-empty-lot')).not.toBeNull();
     const sign = screen.getByTestId('agent-world-site-sign');
     expect(sign.textContent).toContain(TITLE);

@@ -40,6 +40,8 @@ export interface WorkspaceCanvasSession {
   title: string;
   /** False for a signed-out board, which exists only inside this panel. */
   durable: boolean;
+  /** The object this opening selects. */
+  focusId?: string;
 }
 
 /** Where the remembered board id lives. Workspace-scoped: two projects open in two

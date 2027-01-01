@@ -19,13 +19,14 @@
  * the comment below is why.
  */
 
+import { declareRoomSupport } from '@builderforce/creation-canvas-contract';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import type { CanvasSessionPort } from '../application/PersistCanvas';
 
 export const canvasSessionGateway: CanvasSessionPort = {
   async replaceGraph({ sessionId, expectedRevision, idempotencyKey, graph }) {
     const saved = await creationSessionsApi.applyCommands(sessionId, expectedRevision, idempotencyKey, [
-      { type: 'graph.replace', ...graph },
+      { type: 'graph.replace', ...graph, objects: graph.objects.map(declareRoomSupport) },
     ]);
     return { revision: saved.revision };
   },

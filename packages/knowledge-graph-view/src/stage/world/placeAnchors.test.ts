@@ -11,7 +11,7 @@ const ROOM = { floor: { depth: 10 }, wall: { height: 4 } };
 const places: AgentWorldRow[] = [
     { id: 'canvas:chat', title: 'Chat', landmark: 'hq' },
     { id: 'canvas:room', title: 'Room design', landmark: 'hq' },
-    { id: 'canvas:graph', title: 'Board', landmark: 'board' },
+    { id: 'canvas:board', title: 'Board', landmark: 'board' },
     { id: 'object:note', title: 'Note', landmark: 'card' },
     { id: 'canvas:app', title: 'App', landmark: 'app' },
     { id: 'canvas:terminal', title: 'Terminal', landmark: 'terminal' },

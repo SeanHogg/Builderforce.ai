@@ -50,6 +50,8 @@ export interface BoardChildSpec<Fields extends { boardId: string }> {
   rowId(fields: Fields): string;
   /** The reads that gate a write; an outcome answers the event instead, null lets it proceed. */
   read(db: Db, write: BoardChildWrite, fields: Fields): Promise<BoundedImportOutcome | null>;
+  /** What is stored instead when part of the payload may not be, and the `detail` that says so; null stores it as sent. */
+  settle?(db: Db, write: BoardChildWrite, fields: Fields): Promise<{ fields: Fields; detail: string } | null>;
   upsert: {
     createdEvent: string;
     updatedEvent: string;
@@ -67,15 +69,17 @@ async function upsertRow<Fields extends { boardId: string }>(
   session: BoardSession,
   mapping: SyncEntityMappingRow | null,
   ports: CanvasSyncPorts,
-  fields: Fields,
+  sent: Fields,
   operation: string,
 ): Promise<BoundedImportOutcome> {
   const { event, ctx, tx } = call;
   const write: BoardChildWrite = { session, userId: ctx.auth.userId, ctx, mapping };
-  const refused = await spec.read(tx as unknown as Db, write, fields);
+  const refused = await spec.read(tx as unknown as Db, write, sent);
   if (refused) return refused;
+  const settled = await spec.settle?.(tx as unknown as Db, write, sent);
+  const fields = settled?.fields ?? sent;
   const { upsert } = spec;
-  return commitBoardEntityEdit(
+  const outcome = await commitBoardEntityEdit(
     tx,
     ctx,
     event,
@@ -92,6 +96,7 @@ async function upsertRow<Fields extends { boardId: string }>(
     { source: spec.source, operation },
     ports,
   );
+  return settled && outcome.status === 'applied' ? { ...outcome, detail: settled.detail } : outcome;
 }
 
 async function createRow<Fields extends { boardId: string }>(

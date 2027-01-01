@@ -18,14 +18,14 @@ describe('the place registry: what each place kind is in the world', () => {
             { id: 'object:a', title: 'PRD', landmark: 'card' as const },
             { id: 'object:s', title: 'shop-site', landmark: 'site' as const },
             { id: 'object:m', title: 'Drone', landmark: 'model' as const },
-            { id: 'canvas:graph', title: 'Graph' },
+            { id: 'canvas:board', title: 'Graph' },
             { id: 'dock:files', title: 'Files', landmark: 'files' as const },
             { id: 'object:b', title: 'Idea' },
         ];
         const split = classifyPlaces(places);
         expect(split.cards.map((row) => row.id)).toEqual(['object:a', 'object:b']);
         expect(split.lots.map((row) => row.id)).toEqual(['object:s']);
-        expect(split.kiosks.map((row) => row.id)).toEqual(['canvas:graph']);
+        expect(split.kiosks.map((row) => row.id)).toEqual(['canvas:board']);
         // regression: classifyPlaces is rowsIn per group; a dock, a landmark, a creation and the HQ are none of the three.
         const others = [{ id: 'dock:ads', title: 'Ads', landmark: 'ads' as const }, row('place:LAUNCH', 'launch'), row('object:g', 'game'), row('place:HQ', 'hq')];
         expect(classifyPlaces(others)).toEqual({ cards: [], lots: [], kiosks: [] });
@@ -75,11 +75,11 @@ describe('the place registry: what each place kind is in the world', () => {
     });
 
     it('finds the rows one group draws, in the host order', () => {
-        const places = [row('canvas:chat', 'hq'), row('canvas:graph', 'board'), row('canvas:room', 'hq'), row('dock:files', 'files')];
+        const places = [row('canvas:chat', 'hq'), row('canvas:board', 'board'), row('canvas:room', 'hq'), row('dock:files', 'files')];
         expect(rowsIn(places, 'hq').map((r) => r.id)).toEqual(['canvas:chat', 'canvas:room']);
-        expect(rowsIn(places, 'board').map((r) => r.id)).toEqual(['canvas:graph']);
+        expect(rowsIn(places, 'board').map((r) => r.id)).toEqual(['canvas:board']);
         expect(rowsIn(places, 'landmark').map((r) => r.id)).toEqual(['dock:files']);
-        expect(rowsIn([row('canvas:graph')], 'hq')).toEqual([]);
+        expect(rowsIn([row('canvas:board')], 'hq')).toEqual([]);
     });
 
     it('regression: isKindIn answers from the registry entry, never a second table, and knows no inherited key', () => {

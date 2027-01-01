@@ -51,7 +51,7 @@ describe('placeSlots (mockup M:1874-1882)', () => {
     });
 
     it('regression: a focused board card gets a slot at that card (where BoardLayer lays it), not at the board centre', () => {
-        const board: AgentWorldRow[] = [{ id: 'canvas:graph', title: 'Board', landmark: 'board' },
+        const board: AgentWorldRow[] = [{ id: 'canvas:board', title: 'Board', landmark: 'board' },
             { id: 'card:brief', title: 'Brief', landmark: 'card' }, { id: 'card:prd', title: 'PRD', landmark: 'card' }];
         const cardSpots = placeSpots(placeAnchors(board, unit), board, unit);
         const prd = cardSlots(2)[1]!;

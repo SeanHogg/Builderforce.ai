@@ -25222,9 +25222,7 @@
       "completed": "Terminé",
       "failed": "Échec de l’exécution",
       "emptyOutput": "Le modèle n’a renvoyé aucun résultat.",
-      "finished": "Comparaison des modèles terminée.",
-      "modelLayer": "Modèle · {model}",
-      "promptLayer": "Prompt partagé"
+      "finished": "Comparaison des modèles terminée."
     },
     "group": {
       "Build": "Création",
@@ -31536,7 +31534,6 @@
       "tablet": "Tablette",
       "mobile": "Mobile"
     },
-    "cursorTyping": "· saisie…",
     "sharedCallLabel": "Session partagée",
     "startCall": "Démarrer un appel",
     "startCallTitle": "Démarrer un appel à propos de ce canevas",

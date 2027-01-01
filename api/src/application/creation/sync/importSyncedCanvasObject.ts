@@ -19,13 +19,17 @@
  * Updating an object a collaborator has since deleted is a CONFLICT (the device keeps its
  * value and offers a restore), never a silent re-insert. Deleting one that is already
  * gone is acknowledged.
+ *
+ * A room a newer client made keeps its stored design when the sender does not declare it reads that version
+ * (`contentKeepingStoredRoom`, the rule of the whole-graph write); the rest of the edit applies and the receipt's `detail` says so.
  */
 
-import { isCreationObjectKind } from '@builderforce/creation-canvas-contract';
+import { contentKeepingStoredRoom, isCreationObjectKind } from '@builderforce/creation-canvas-contract';
 import { conflict, rejected } from '../../sync/importers/importOutcomes';
 import { MAX_CREATION_OBJECTS, objectDeleteStatements, objectUpsertStatement, type GraphObjectInput } from '../creationGraphWriter';
+import { ROOM_KEPT_CODE } from '../storedRoomGuard';
 import { validateResourceAccess } from '../resourceAccess';
-import { boardOfObject, countBoardObjects, objectsOnBoard } from './canvasGraphReads';
+import { boardOfObject, countBoardObjects, objectsOnBoard, storedObjectContent } from './canvasGraphReads';
 import { optionalText, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';
 import { createBoardChildImporter } from './boardChildImporter';
 import { refuseHeldObject } from './syncedObjectLock';
@@ -66,6 +70,7 @@ function readObject(payload: unknown, objectId: string): Parsed<ObjectFields> {
         resourceRevision: resourceRevision.value,
         canvasData,
         content,
+        ...(raw.roomSchema !== undefined ? { roomSchema: raw.roomSchema } : {}),
       },
     },
   };
@@ -100,6 +105,12 @@ export const importSyncedCanvasObject = createBoardChildImporter<ObjectFields>({
     if (mapping && !exists) return conflict(mapping, 'canvas_object_deleted_remotely');
     if (exists) return refuseHeldObject(db, ctx, session.id, object.id, object);
     return await countBoardObjects(db, session.id) >= MAX_CREATION_OBJECTS ? rejected('canvas_object_limit') : null;
+  },
+  async settle(db, { session }, fields) {
+    const { object } = fields;
+    if (object.kind !== 'room') return null;
+    const content = contentKeepingStoredRoom(await storedObjectContent(db, session.id, object.id), object);
+    return content && { fields: { ...fields, object: { ...object, content } }, detail: ROOM_KEPT_CODE };
   },
   upsert: {
     createdEvent: 'object.created',

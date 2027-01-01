@@ -120,3 +120,17 @@ describe('retention', () => {
     const id = await seeded('one', ago(DAY_MS));
     await store.move(tenantId, id, ['running'], 'succeeded', {}, ago(DAY_MS));
     await db.update(creationSessions).set({ status: 'deleted', archivedAt: NOW }).where(eq(creationSessions.id, sessionId));
+    await sweep();
+    expect(await mine()).toHaveLength(5);
+    await db.delete(creationSessions).where(eq(creationSessions.id, sessionId));
+    await sweep();
+    expect(await mine()).toEqual([]);
+  });
+
+  it('regression: a purged session\'s run that is still reporting is left until it stops', async () => {
+    await seeded('one', NOW);
+    await db.delete(creationSessions).where(eq(creationSessions.id, sessionId));
+    await sweep();
+    expect(await mine()).toHaveLength(5);
+  });
+});

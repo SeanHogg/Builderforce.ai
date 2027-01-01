@@ -3,6 +3,7 @@ import { listHumanRequests, type BfApproval } from "../bfApi";
 import { SECRET_KEY } from "../gateway/gateway";
 import { getSelectedProject, onProjectChange } from "../project/projectState";
 import { getProjectNames, projectLabel } from "../project/projectNames";
+import { recentRead } from "../shared/recentRead";
 
 /**
  * The lists of the World's Needs you tab — the proactive "what needs
@@ -50,8 +51,8 @@ export class InboxTreeProvider implements vscode.TreeDataProvider<InboxNode> {
   private readonly _onDidChangeTreeData = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
 
-  private cache: { ts: number; approvals: BfApproval[] } | undefined;
   private static readonly TTL = 5_000;
+  private readonly pending = recentRead(() => listHumanRequests(this.secrets, { status: "pending" }), InboxTreeProvider.TTL);
 
   // Set during getChildren so getTreeItem knows whether to label each approval with its
   // project: unfiltered lists show the project; a project-scoped list implies it.
@@ -71,7 +72,7 @@ export class InboxTreeProvider implements vscode.TreeDataProvider<InboxNode> {
 
   /** Drop the cache and repaint (after sign-in / resolving an approval). */
   refresh(): void {
-    this.cache = undefined;
+    this.pending.drop();
     this._onDidChangeTreeData.fire();
   }
 
@@ -107,18 +108,16 @@ export class InboxTreeProvider implements vscode.TreeDataProvider<InboxNode> {
       this._pendingCount = 0;
       return [];
     }
-    if (!this.cache || Date.now() - this.cache.ts >= InboxTreeProvider.TTL) {
-      this.cache = { ts: Date.now(), approvals: await listHumanRequests(this.secrets, { status: "pending" }) };
-    }
+    const all = await this.pending.get();
+    // Refreshed meanwhile (signed out, another project): read what holds now.
+    if (!all) return this.getChildren();
 
     const project = getSelectedProject();
     this.filtered = !!project;
-    const approvals = project
-      ? this.cache.approvals.filter((a) => a.projectId === project.id)
-      : this.cache.approvals;
+    const approvals = project ? all.filter((a) => a.projectId === project.id) : all;
+    this._pendingCount = approvals.length;
     // Unfiltered: resolve project names for the per-row labels (best-effort, cached).
     this.projectNameById = project ? new Map() : await getProjectNames(this.secrets);
-    this._pendingCount = approvals.length;
 
     return approvals.length
       ? approvals.map((approval) => ({ kind: "approval" as const, approval }))

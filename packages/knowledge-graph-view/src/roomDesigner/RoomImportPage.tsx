@@ -43,13 +43,17 @@ function ImportChoices({ file, model, office, designer, palette, labels, ports, 
     const [asked, setAsked] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const attempt = async (work: () => Promise<boolean>) => {
+    /** Back, another file or another room: what is still uploading is not wanted any more, and nothing is placed or replaced. */
+    const left = useGoneSignal();
+    const attempt = async (work: (signal: AbortSignal) => Promise<boolean>) => {
+        const { signal } = left.current;
         setBusy(true);
         setError(null);
         try {
-            if (await work()) return;
+            if (await work(signal) || signal.aborted) return;
             setError(labels.uploadFailed);
         } catch (reason) {
+            if (signal.aborted) return;
             console.error('[room] the 3D model could not be stored', reason);
             setError(refusalText(reason, labels) ?? labels.uploadFailed);
         }

@@ -31,7 +31,11 @@ export const VSCODE_ROOM_PORTS: RoomDesignerPorts = {
   openDesign: async () => (await request<AgentWorldRoomReply>(AGENT_WORLD_ROOM_OPEN)).design,
   saveFile: (data, fileName) => {
     base64Of(new Blob([data])).then((base64) => post(AGENT_WORLD_ROOM_EXPORT, { base64, fileName }))
-      .catch((error: unknown) => console.error('[agent world] the exported 3D model did not reach the editor', error));
+      .catch((error: unknown) => {
+        console.error('[agent world] the exported 3D model did not reach the editor', error);
+        // Without the file: the host then tells the person that nothing was saved.
+        post(AGENT_WORLD_ROOM_EXPORT, { fileName });
+      });
   },
   sell: (design) => post(AGENT_WORLD_ROOM_SELL, { design }),
 };

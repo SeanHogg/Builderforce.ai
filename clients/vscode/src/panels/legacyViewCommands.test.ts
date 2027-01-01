@@ -14,7 +14,8 @@ import { registerLegacyViewCommands } from "./legacyViewCommands";
 it("regression: a keybinding on a former sidebar section opens the place the section moved to", async () => {
   const openPlace = vi.fn(async () => undefined);
   const openChat = vi.fn(async () => undefined);
-  registerLegacyViewCommands({ openPlace, openChat });
+  const openInsights = vi.fn(async () => undefined);
+  registerLegacyViewCommands({ openPlace, openChat, openInsights });
   const places = {
     welcome: { kind: "needsYou" }, work: { kind: "needsYou" }, inbox: { kind: "needsYou" },
     localWork: { kind: "changes" }, changes: { kind: "changes" },
@@ -26,7 +27,9 @@ it("regression: a keybinding on a former sidebar section opens the place the sec
     expect(openPlace, view).toHaveBeenLastCalledWith(place);
   }
   await editor.commands.get("builderforce.health.focus")!();
-  expect(editor.executeCommand).toHaveBeenCalledWith("builderforce.openProject360");
+  // Without a project too: the panel decides, and no picker stands in the way.
+  expect(openInsights).toHaveBeenCalledOnce();
+  expect(editor.executeCommand).not.toHaveBeenCalled();
   await editor.commands.get("builderforce.chatViewSidebar.focus")!();
   expect(openChat).toHaveBeenCalledOnce();
   expect(editor.commands.size).toBe(10);

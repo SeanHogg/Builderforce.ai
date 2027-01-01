@@ -74,7 +74,7 @@ vi.mock('@xyflow/react', async () => {
  */
 async function addBuilder() {
   // The add door is on the Board's World object panel bar, drawn once the World loads.
-  fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
+  fireEvent.click(await screen.findByTestId('canvas-quick-add'));
   fireEvent.click(screen.getByTestId('canvas-picker-build'));
 }
 
@@ -88,7 +88,7 @@ describe('Builder objects on the Canvas', () => {
   beforeEach(() => localStorage.clear());
 
   it('offers exactly the IDE project types and reports that no workspace exists yet', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="builder-type-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="builder-type-test" persistence="local" />);
 
     await addBuilder();
 
@@ -105,7 +105,7 @@ describe('Builder objects on the Canvas', () => {
   // The type is what selects the starter template server-side, so it has to reach
   // the object — a chooser that only moved local state would seed the wrong app.
   it('carries the chosen type onto the object', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="builder-modality-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="builder-modality-test" persistence="local" />);
 
     await addBuilder();
     fireEvent.change(screen.getByLabelText('What are you building'), { target: { value: 'mobile' } });
@@ -117,7 +117,7 @@ describe('Builder objects on the Canvas', () => {
   // A guest is not refused: the workspace is held in this browser (`localFileStore`)
   // and the App surface opens on it; "Keep your work" later promotes it to a project.
   it('gives an anonymous session a browser-held workspace and opens the App surface', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="builder-guest-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="builder-guest-test" persistence="local" />);
 
     await addBuilder();
     fireEvent.click(screen.getByRole('button', { name: 'Create the workspace' }));
@@ -127,9 +127,9 @@ describe('Builder objects on the Canvas', () => {
   });
 
   it('grows an authored Website into a connected Builder that builds a website', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="builder-from-website-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="builder-from-website-test" persistence="local" />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
+    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
     fireEvent.click(screen.getByTestId('canvas-picker-website'));
     fireEvent.click(screen.getByRole('button', { name: 'Build this site with code' }));
 

@@ -13,6 +13,8 @@
  * default can be set from what people actually pick rather than from a guess.
  */
 
+import { readLocalJson, writeLocalJson } from '@/lib/storage';
+
 export type BrainDockSide = 'left' | 'right';
 export type BrainDockSize = 'slim' | 'expanded';
 
@@ -80,19 +82,11 @@ export function sanitizeBrainDockPreferences(value: unknown): BrainDockPreferenc
 }
 
 export function readBrainDockPreferences(): BrainDockPreferences {
-  if (typeof window === 'undefined') return DEFAULT_BRAIN_DOCK_PREFERENCES;
-  try {
-    const raw = window.localStorage.getItem(BRAIN_DOCK_STORAGE_KEY);
-    return raw ? sanitizeBrainDockPreferences(JSON.parse(raw)) : DEFAULT_BRAIN_DOCK_PREFERENCES;
-  } catch {
-    return DEFAULT_BRAIN_DOCK_PREFERENCES;
-  }
+  return sanitizeBrainDockPreferences(readLocalJson<unknown>(BRAIN_DOCK_STORAGE_KEY) ?? DEFAULT_BRAIN_DOCK_PREFERENCES);
 }
 
 export function writeBrainDockPreferences(preferences: BrainDockPreferences): void {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(BRAIN_DOCK_STORAGE_KEY, JSON.stringify(preferences));
-  } catch { /* storage can be unavailable in hardened contexts */ }
+  writeLocalJson(BRAIN_DOCK_STORAGE_KEY, preferences);
   window.dispatchEvent(new Event(BRAIN_DOCK_CHANGED_EVENT));
 }

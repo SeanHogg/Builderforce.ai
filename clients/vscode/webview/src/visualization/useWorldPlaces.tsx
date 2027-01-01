@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { post, type InitData } from '../bridge/vscodeBridge';
 import { onHostMessage } from '../bridge/bridgeTransport';
-import { Project360Screen } from '../screens/Project360Screen';
 import { ProjectPageScreen } from '../screens/ProjectPageScreen';
 import type { AgentWorldTab, InteriorSource, ObjectViewModel } from '@builderforce/knowledge-graph-view';
 import { hostPlace, isProjectPlace, type WorldPlace, type WorldPlaceFrame, type WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
 import { ProjectBoardPlace } from './ProjectBoardPlace';
 import { useCanvasPlaces } from './useCanvasPlaces';
-import { WorldSections } from './WorldSections';
-import { reviewSiteLandmark, worldPlaceRows, type ObjectPlace } from './worldPlaceRows';
+import { InsightsPlace } from './InsightsPlace';
+import { objectIdOf, reviewSiteLandmark, worldPlaceRows, type ObjectPlace } from './worldPlaceRows';
 
 export type { ObjectPlace } from './worldPlaceRows';
 /** A page of the host's own that needs no project (Knowledge, Marketplace). */
@@ -60,7 +59,7 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
     if (tab) focus(tab);
   }), [focus]);
   const onPlace = useCallback((id: string) => {
-    const suffix = id.startsWith('canvas:') ? id.slice(7) : null;
+    const suffix = objectIdOf(id);
     const kind = isProjectPlace(suffix) ? suffix : hostPlace(suffix)?.kind ?? null;
     setSelected(kind ?? id);
     if (kind) post('agentWorld.place', { kind });
@@ -74,20 +73,19 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
   // A board on this device alone has no session to open by its id.
   const canvasOf = openedSession ?? (init.session?.durable === false ? undefined : init.session?.id);
   const objectBody = object ? <article><h3>{object.title}</h3><p>{kindName(object.kind)}</p>{object.detail && <p>{object.detail}</p>}
-    {canvasOf && <button type="button" className="ds-btn" onClick={() => post('agentWorld.openRecord', { canvasOf })}>{labels['world.openOnCanvas'] ?? 'Open on its canvas'}</button>}</article> : null;
+    {canvasOf && <button type="button" className="ds-btn" onClick={() => post('agentWorld.openRecord', { canvasOf, focusId: objectIdOf(object.id) })}>{labels['world.openOnCanvas'] ?? 'Open on its canvas'}</button>}</article> : null;
   let body = objectBody;
   let title = object?.title ?? review?.title;
   // The project's board, for the places panel and the shell's Board view alike.
   const board = place?.kind === 'board' ? <ProjectBoardPlace key={place.project.id} projectId={place.project.id} labels={labels} /> : undefined;
-  if (selected === place?.kind && place && 'project' in place) {
-    title = place.kind === 'board' || place.kind === 'health'
-      ? places.find(row => row.id === 'canvas:' + place.kind)?.title
+  if (selected === 'health' && place?.kind === 'health') {
+    title = places.find(row => row.id === 'canvas:health')?.title;
+    body = <InsightsPlace init={{ ...init, labels }} {...('project' in place ? { project: place.project } : {})} />;
+  } else if (selected === place?.kind && place && 'project' in place && place.kind !== 'health') {
+    title = place.kind === 'board'
+      ? places.find(row => row.id === 'canvas:board')?.title
       : labels[place.kind + '.title'] ?? place.project.name;
-    const context = { ...init, project: place.project, labels };
-    if (place.kind === 'board') body = board ?? null;
-    // Insights: today's spend and the audits, then the project itself.
-    else if (place.kind === 'health') body = <div className="bf-world-page"><WorldSections group="health" labels={labels} /><Project360Screen init={context} /></div>;
-    else body = <ProjectPageScreen init={context} view={place.kind} />;
+    body = place.kind === 'board' ? board ?? null : <ProjectPageScreen init={{ ...init, project: place.project, labels }} view={place.kind} />;
   }
   const HostPage = place && selected === place.kind ? ports.hostPages?.[place.kind] : undefined;
   if (place && HostPage) {

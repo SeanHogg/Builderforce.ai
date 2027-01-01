@@ -7,11 +7,11 @@
 import { imageHeader } from './imageSize';
 import { dataUriBytes } from './mesh/glbContainer';
 import {
-  bufferViewBytes, gltfEntry, gltfList, gltfSource, isObject, triangleCountOf, TRIANGLES, type GltfObject, type GltfSource,
+  accessorNumbers, bufferViewBytes, gltfEntry, gltfList, gltfSource, isObject, triangleCountOf, TRIANGLES, type GltfObject, type GltfSource,
 } from './mesh/gltfDocument';
 import { nodeChildren, sceneRoots } from './mesh/gltfTriangles';
 import { binaryStlCount, countAsciiStl, countObj, isBinaryStl } from './mesh/triangles';
-import { MODEL_LIMITS, ModelRefused, withinModelLimit, type ModelWarning } from './modelLimits';
+import { MODEL_LIMITS, ModelRefused, withinModelLimit, withinPictureLimit, type ModelWarning } from './modelLimits';
 
 export interface GltfFacts {
   triangles: number;
@@ -77,7 +77,7 @@ function usedNodes(nodes: readonly GltfObject[], roots: readonly number[]): Gltf
 function instancesOf(source: GltfSource, node: GltfObject): number {
   const instancing = isObject(node.extensions) ? node.extensions.EXT_mesh_gpu_instancing : undefined;
   const attributes = isObject(instancing) && isObject(instancing.attributes) ? Object.values(instancing.attributes) : [];
-  return Math.max(1, ...attributes.map((accessor) => Number(gltfEntry(source.accessors, accessor)?.count) || 0));
+  return attributes.reduce<number>((most, accessor) => Math.max(most, Number(gltfEntry(source.accessors, accessor)?.count) || 0), 1);
 }
 
 const primitivesOf = (mesh: GltfObject | undefined): GltfObject[] => (Array.isArray(mesh?.primitives) ? (mesh.primitives as unknown[]).filter(isObject) : []);
@@ -89,31 +89,56 @@ export function cornersOf(source: GltfSource, primitive: GltfObject): number {
   return Number(accessor?.count) || 0;
 }
 
-function countGeometry(source: GltfSource, used: readonly GltfObject[]): Pick<GltfFacts, 'triangles' | 'nodes'> & { skipped: boolean } {
-  const meshes = gltfList(source.document, 'meshes');
+const targetsOf = (primitive: GltfObject): unknown[] => (Array.isArray(primitive.targets) ? primitive.targets as unknown[] : []);
+
+/** The vertices one use of a primitive places: its own, and as many again for each morph target. */
+function verticesOf(source: GltfSource, primitive: GltfObject): number {
+  const position = isObject(primitive.attributes) ? gltfEntry(source.accessors, primitive.attributes.POSITION) : undefined;
+  return (Number(position?.count) || 0) * (1 + targetsOf(primitive).length);
+}
+
+/** Count what the used nodes draw. Refuses too many parts as soon as they are reached. */
+function countGeometry(source: GltfSource, used: readonly GltfObject[]): Pick<GltfFacts, 'triangles' | 'nodes'> & { vertices: number; skipped: boolean } {
+  const meshes = gltfList(source.document, 'meshes').map(primitivesOf);
   let triangles = 0;
+  let vertices = 0;
   let objects = used.length;
   let skipped = false;
   for (const node of used) {
-    const primitives = primitivesOf(gltfEntry(meshes, node.mesh));
+    const primitives = (typeof node.mesh === 'number' ? meshes[node.mesh] : undefined) ?? [];
     const instances = instancesOf(source, node);
     // Each primitive after the first becomes an object of its own.
     objects += Math.max(0, primitives.length - 1);
+    withinModelLimit('nodes', objects);
     for (const primitive of primitives) {
       const corners = cornersOf(source, primitive);
       triangles += triangleCountOf(primitive.mode, corners) * instances;
+      vertices += verticesOf(source, primitive) * instances;
       skipped ||= typeof primitive.mode === 'number' && primitive.mode < TRIANGLES;
     }
   }
-  return { triangles, nodes: objects, skipped };
+  return { triangles, vertices, nodes: objects, skipped };
 }
 
-/** An accessor no buffer backs (a sparse one) could still ask for gigabytes of zeros. */
-function refuseHugeAccessors(source: GltfSource): void {
+/** The accessors of morph targets: the only ones an exporter leaves without data, for a target that moves nothing. */
+function morphAccessors(document: GltfObject): ReadonlySet<unknown> {
+  const primitives = gltfList(document, 'meshes').flatMap(primitivesOf);
+  return new Set(primitives.flatMap(targetsOf).filter(isObject).flatMap((target) => Object.values(target)));
+}
+
+/** Every accessor has a whole count and data behind it, and neither one nor all of them ask for more memory than a model may. */
+function checkAccessors(source: GltfSource): void {
   const limit = MODEL_LIMITS.triangles;
-  for (const { count } of source.accessors) {
-    if (typeof count === 'number' && count > limit * 3) throw new ModelRefused('too-many-triangles', { actual: Math.floor(count / 3), limit });
-  }
+  const mayBeEmpty = morphAccessors(source.document);
+  let total = 0;
+  source.accessors.forEach((accessor, index) => {
+    const asked = accessorNumbers(accessor);
+    if (asked === null || (accessor.bufferView === undefined && !isObject(accessor.sparse) && !mayBeEmpty.has(index))) throw new ModelRefused('malformed');
+    const count = Number(accessor.count);
+    if (count > limit * 3) throw new ModelRefused('too-many-triangles', { actual: Math.floor(count / 3), limit });
+    total += asked;
+  });
+  withinModelLimit('numbers', total);
 }
 
 /** The bytes of an image the file embeds, or null when it has none. */
@@ -122,14 +147,15 @@ export function embeddedImage(source: GltfSource, image: GltfObject): Uint8Array
 }
 
 function checkImages(source: GltfSource): number {
-  const images = gltfList(source.document, 'images');
-  for (const image of images) {
+  const sizes = gltfList(source.document, 'images').map((image) => {
     const bytes = embeddedImage(source, image);
     const size = bytes && imageHeader(bytes);
     if (!size) throw new ModelRefused('unreadable-texture');
     withinModelLimit('texture', Math.max(size.width, size.height));
-  }
-  return images.length;
+    return size;
+  });
+  withinPictureLimit(sizes);
+  return sizes.length;
 }
 
 /** Judge a glTF document. Throws `ModelRefused`; what it returns is what the file really holds. */
@@ -142,10 +168,10 @@ export function checkGltf(document: GltfObject, bin: Uint8Array | null): { sourc
   refuseTangledNodes(nodes, roots);
   const source = gltfSource(document, bin);
   if (source.buffers.includes(null)) throw new ModelRefused('malformed');
-  refuseHugeAccessors(source);
-  const { triangles, nodes: objects, skipped } = countGeometry(source, usedNodes(nodes, roots));
-  withinModelLimit('nodes', objects);
+  checkAccessors(source);
+  const { triangles, vertices, nodes: objects, skipped } = countGeometry(source, usedNodes(nodes, roots));
   withinModelLimit('triangles', triangles);
+  withinModelLimit('vertices', vertices);
   if (triangles === 0) throw new ModelRefused('no-geometry');
   const warnings: ModelWarning[] = [
     ...(gltfList(document, 'animations').length ? ['animation-ignored' as const] : []),

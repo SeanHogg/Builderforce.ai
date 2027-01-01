@@ -32,6 +32,14 @@ describe("createCanvasToolHttpClient", () => {
     expect((http404 as { reason: string }).reason).toContain("Board not found");
   });
 
+  it("regression: says nothing changed only when the API refused the call", async () => {
+    const reasonFor = async (fetchJson: FetchJson) => ((await createCanvasToolHttpClient({ fetchJson }).call(input)) as { reason: string }).reason;
+    expect(await reasonFor(async () => ({ status: 404, body: null }))).toContain("Nothing changed");
+    for (const unsure of [async () => ({ status: 500, body: null }), async () => ({ status: 200, body: null }), async () => { throw new Error("offline"); }] as FetchJson[]) {
+      expect(await reasonFor(unsure)).toMatch(/may have changed/);
+    }
+  });
+
   it("answers a transport failure and a body that is not JSON as unavailable", async () => {
     const offline = await createCanvasToolHttpClient({ fetchJson: async () => { throw new Error("offline"); } }).call(input);
     expect(offline).toMatchObject({ ok: false, code: "unavailable" });

@@ -12,6 +12,7 @@ import {
   nextCanvasNodeDensity,
 } from '@/lib/canvasNodeDensity';
 import { CreationCanvas } from './CreationCanvas';
+import { addWorldObject, openWorldPlace } from './testing/worldPlaces';
 
 /**
  * "We still want the board to be visual but to include a way to minimize and then
@@ -64,23 +65,19 @@ describe('node density', () => {
   /**
    * THE ONE THIS FILE EXISTS FOR. A minimised card is an ORB: the mark, the name and the
    * connectors, with no body at all — and its body is ABSENT rather than hidden, because
-   * React Flow measures what is rendered and a hidden card still reserves a card's worth
-   * of graph.
+   * a hidden body still takes a card's worth of room.
    */
   it('draws a card down to an orb and back', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="node-density-test" persistence="local" />);
+    render(<CreationCanvas sessionId="node-density-test" persistence="local" />);
 
-    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
-    fireEvent.click(screen.getByTestId('canvas-picker-code'));
+    await addWorldObject('code');
+    await openWorldPlace('Code workspace');
+    await screen.findByTestId('canvas-node-code');
 
     const card = () => screen.getByTestId('canvas-node-code');
     expect(card()).toHaveAttribute('data-density', 'expanded');
     const nodeId = card().getAttribute('data-node-id')!;
     const toggle = () => screen.getByTestId(`canvas-node-density-${nodeId}`);
-    // The attribute rather than `toHaveAccessibleName`: React Flow renders its nodes
-    // inside a subtree that `dom-accessibility-api` treats as hidden under jsdom, where
-    // there is no layout, so the computed name comes back empty for every card control.
-    // The label is what ships, so the label is what is asserted.
     expect(toggle()).toHaveAttribute('aria-label', 'Show less of this object');
 
     fireEvent.click(toggle());

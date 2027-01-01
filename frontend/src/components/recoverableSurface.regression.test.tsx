@@ -292,7 +292,7 @@ describe('every code-split part of the chat and the canvas declares how it fails
   const PARTS: Record<string, number> = {
     'creation-canvas/canvasLazyPanels.ts': 12,
     'creation-canvas/CanvasInsightsSurface.tsx': 1,
-    'creation-canvas/bodies/registry.ts': 1,
+    'creation-canvas/bodies/LazyDiagramBody.ts': 1,
     'creation-canvas/bodies/adapters.tsx': 1,
     'creation-canvas/world3d/LazyWorldViewport.tsx': 1,
     'brain/panel/BrainConversation.tsx': 1,

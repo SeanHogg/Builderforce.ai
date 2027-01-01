@@ -17,7 +17,7 @@ import type { WorkspaceEntrySurface } from "./workspaceInit";
 export async function openWorkspace(
   ctx: vscode.ExtensionContext,
   intent?: BrainIntent,
-  opts?: { surface?: WorkspaceEntrySurface; sessionId?: string },
+  opts?: { surface?: WorkspaceEntrySurface; sessionId?: string; focusId?: string },
 ): Promise<void> {
   const surface = opts?.surface ?? "chat";
   if (surface === "chat" && !opts?.sessionId && getSessionTabMode() === "reuse") {

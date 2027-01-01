@@ -19,7 +19,7 @@ function openOutline(phoneViewport: boolean) {
   const toggleDockPanel = vi.fn();
   render(
     <CanvasTestValues
-      boardState={{ phoneViewport, minimapOpen: false, showHidden: false, surfaceDef: { showsBoard: false }, canvasGesture: 'pan', connectionKind: 'flow', connectionStyle: 'smooth' } as never}
+      boardState={{ phoneViewport, showHidden: false, surfaceDef: {},canvasGesture: 'pan', connectionKind: 'flow', connectionStyle: 'smooth' } as never}
       sessionState={{ dockPanel: null, toggleDockPanel } as never}
       runtime={{ sectionTour: { openOffer: vi.fn() } } as never}
       actions={{ view: {}, intake: {}, files: {}, interaction: {} } as never}

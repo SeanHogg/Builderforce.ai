@@ -148,7 +148,7 @@ describe('what the ⋯ menu held, now in the Reviews panel', () => {
         const panel = await screen.findByTestId('kg-drawer');
         fireEvent.click(within(panel).getByRole('tab', { name: new RegExp(`^${L.surface.run.review.tabServer}`) }));
         expect(within(panel).getByText(L.surface.run.review.revisionTitle)).toBeTruthy();
-        expect((within(panel).getByRole('radio', { name: L.compareBefore }) as HTMLButtonElement).disabled).toBe(true);
+        expect(within(panel).getByRole('button', { name: L.compareBefore }).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('has no revision control for a host with no baseline', async () => {

@@ -14,7 +14,7 @@ import { useWorldGround } from './useWorldGround';
  */
 const node = (id: string, data: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) =>
   ({ id, type: 'creation', position: { x: 0, y: 0 }, width: 300, height: 200, data: { kind: 'note', title: id, ...data }, ...extra }) as unknown as CreationFlowNode;
-const NODES = [node('a', {}, { selected: true }), node('b'), node('locked', { placementLocked: true }), node('branch', { kind: 'flowStep', stepKind: 'branch' }), node('away', { placementHidden: true })];
+const NODES = [node('a', {}, { selected: true }), node('b'), node('locked', { placementLocked: true }), node('branch', { kind: 'flowStep', stepKind: 'branch' }), node('away', { placementHidden: true }, { hidden: true })];
 
 const setSelectedIds = vi.fn();
 const setSelectedId = vi.fn();

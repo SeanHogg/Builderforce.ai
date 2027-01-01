@@ -22,4 +22,13 @@ describe("openWorkspace is the only way into the workspace", () => {
     expect(router).toMatch(/surface === "chat" && !opts\?\.sessionId && getSessionTabMode\(\) === "reuse"/);
     expect(router).toContain("revealChatView(intent)");
   });
+
+  it("regression: every command that opens a board opens its World, never the flat board that was removed", () => {
+    const extension = readFileSync(join(__dirname, "..", "extension.ts"), "utf8");
+    const openers = [...extension.matchAll(/openWorkspace\(context, undefined, \{([^}]*\bsessionId\b[^}]*)\}/g)].map((match) => match[1]!);
+    expect(openers.length).toBeGreaterThan(0);
+    for (const opener of openers) expect(opener).toContain('surface: "room"');
+    const visualization = readFileSync(join(__dirname, "..", "panels", "visualizationPanel.ts"), "utf8");
+    for (const source of [extension, visualization]) expect(source).not.toMatch(/surface: "graph"/);
+  });
 });

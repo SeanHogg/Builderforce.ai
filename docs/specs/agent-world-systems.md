@@ -242,7 +242,13 @@ Audience → email → click → landing page → lead → revenue. Audience to 
 | Nested model | A piece with its own room inside; Enter goes in, Esc comes out |
 | Binding | A desk belongs to a person or agent, a room to a meeting or session |
 
-This is `roomDesign` schema 3: optional `levelId`, `layerId`, `parentId`, `modelId`, `binding`, and the `levels` and `layers` lists. Version 2 files open unchanged. A version 2 reader would drop the new fields, so older clients open version 3 files as read-only.
+This is `roomDesign` schema 3: optional `levelId`, `layerId`, `parentId`, `modelId`, `binding`, and the `levels` and `layers` lists. Version 2 files open unchanged, and a room is written as version 3 only while it uses one of these.
+
+Clients released before version 3 do not open it as read-only: they read it as version 2, drop the new parts and write version 2 back. The stored room is protected from them:
+
+- **Boards.** A write can declare the newest room version its client reads (`roomSchema` on the object; never stored). When the stored room is version 3 and the write would lower it without that declaration, the server keeps the stored design, saves the rest of the write and reports the refused part (`rejected`, or the receipt's `detail` for a device sync). A current client declares it, so removing the last level still goes back to version 2. Agent tools and the public API do not declare it by default.
+- **VS Code.** A version 3 room is saved in `.builderforce/hq.room.v3.json`, which older extensions never open. `.builderforce/hq.room.json` keeps the last lower version, and an older extension sees and edits that one; its edits do not reach the version 3 room. Going back to version 2 writes `hq.room.json` and removes the version 3 file.
+- **Later versions.** From this release on, a client that meets a version newer than it knows shows the room and does not change it.
 
 ### 9.3 Import
 

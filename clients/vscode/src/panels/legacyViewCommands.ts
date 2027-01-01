@@ -4,19 +4,19 @@ import type { WorldPlace } from "./worldPlaceProtocol";
 export interface LegacyViewPorts {
   openPlace(place: WorldPlace): Promise<void>;
   openChat(): Promise<void>;
+  openInsights(): Promise<void>;
 }
 
 const place = (to: WorldPlace) => (ports: LegacyViewPorts) => ports.openPlace(to);
 
 /** Where each former sidebar section now lives. Its `focus` command (people have keybindings on them) opens that place. */
-const LEGACY_VIEWS: Readonly<Record<string, (ports: LegacyViewPorts) => Promise<unknown> | Thenable<unknown>>> = {
+const LEGACY_VIEWS: Readonly<Record<string, (ports: LegacyViewPorts) => Promise<void>>> = {
   "builderforce.welcome.focus": place({ kind: "needsYou" }),
   "builderforce.work.focus": place({ kind: "needsYou" }),
   "builderforce.inbox.focus": place({ kind: "needsYou" }),
   "builderforce.localWork.focus": place({ kind: "changes" }),
   "builderforce.changes.focus": place({ kind: "changes" }),
-  // Insights belong to a project: the command asks for one when none is selected.
-  "builderforce.health.focus": () => vscode.commands.executeCommand("builderforce.openProject360"),
+  "builderforce.health.focus": (ports) => ports.openInsights(),
   "builderforce.evermind.focus": place({ kind: "knowledge", section: "evermind" }),
   "builderforce.skills.focus": place({ kind: "knowledge", section: "skills" }),
   "builderforce.voiceMarketplace.focus": place({ kind: "marketplace" }),

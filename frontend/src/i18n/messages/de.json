@@ -25222,9 +25222,7 @@
       "completed": "Abgeschlossen",
       "failed": "Ausführung fehlgeschlagen",
       "emptyOutput": "Das Modell hat keine Ausgabe zurückgegeben.",
-      "finished": "Modellvergleich abgeschlossen.",
-      "modelLayer": "Modell · {model}",
-      "promptLayer": "Gemeinsamer Prompt"
+      "finished": "Modellvergleich abgeschlossen."
     },
     "group": {
       "Build": "Erstellen",
@@ -31536,7 +31534,6 @@
       "tablet": "Tablet",
       "mobile": "Handy"
     },
-    "cursorTyping": "· tippt…",
     "sharedCallLabel": "Geteilte Sitzung",
     "startCall": "Anruf starten",
     "startCallTitle": "Einen Anruf zu diesem Canvas starten",

@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLocalCreationSession, readLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';
 import { CreationCanvas } from './CreationCanvas';
 import { AUTHORED_EVALUATION, answerCanvasTurns, chooseWhereModelsRun, holdCanvasTurns } from '@/test/canvasTurnRunnerMock';
+import { addWorldObject, findWorldPlaces, openWorldPlace } from './testing/worldPlaces';
+
+// The card is opened through the World's search, which is found by its real name.
+vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
+  .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
 // Only the model call is replaced — see `canvasTurnRunnerMock`. Every turn stays in flight
 // unless a test answers it, so nothing leaves jsdom.
@@ -15,7 +20,7 @@ vi.mock('@/lib/creationCanvasAi', async (importOriginal) => (await import('@/tes
 // the 15s cap was a mitigation for a render loop that no longer exists, and it
 // now only cuts off heavy mounts when this file runs alongside the rest of
 // `src/components` rather than on its own.
-describe('CreationCanvas with the real XYFlow store', () => {
+describe('CreationCanvas with the real board and World', () => {
   beforeEach(() => {
     holdCanvasTurns();
     chooseWhereModelsRun();
@@ -46,12 +51,10 @@ describe('CreationCanvas with the real XYFlow store', () => {
   /**
    * A CARD MUST SURVIVE A BOARD UPDATE.
    *
-   * `updateNodeData` is handed to every card through the `nodeTypes` memo, and it used
-   * to list `nodes` as a dependency. `nodes` changes identity on every board event —
-   * a selection, a drag, a re-measure, each streamed Brain token writing the transcript
-   * back onto the chat Object — so React Flow received a new `nodeTypes` object
-   * continuously and remounted every Object on the board, destroying whatever local
-   * state a card was holding.
+   * The card open in the World's panel is drawn by `renderThreeDCard`, from a `nodes`
+   * that changes identity on every board event — a selection, a drag, each streamed
+   * Brain token writing the transcript back onto the chat Object. A card remounted by
+   * one of those loses whatever local state it was holding.
    *
    * Reported as "Edit dashboard does nothing": the remount lands between the mousedown
    * that SELECTS a card and the click on a control inside it, so the first press hit an
@@ -60,10 +63,9 @@ describe('CreationCanvas with the real XYFlow store', () => {
    *
    * The assertion is on the DOM node's IDENTITY rather than on the editor being visible,
    * because identity is the actual invariant — a remounted card can look identical and
-   * still have thrown away every piece of state inside it. This must hold for the real
-   * store; the mocked-XYFlow suites cannot see it.
+   * still have thrown away every piece of state inside it.
    */
-  it('keeps every card mounted across a board update', async () => {
+  it('keeps an open card mounted across a board update', async () => {
     const sessionId = createLocalCreationSession('A board with a dashboard on it');
     const stored = (await readLocalCreationSession(sessionId))!;
     await writeLocalCreationSession(sessionId, {
@@ -71,27 +73,30 @@ describe('CreationCanvas with the real XYFlow store', () => {
       nodes: [
         ...stored.nodes,
         { id: 'dash', type: 'creation', position: { x: 600, y: 120 }, data: { kind: 'dashboard', title: 'Board update' } },
-        { id: 'note', type: 'creation', position: { x: 600, y: 460 }, data: { kind: 'note', title: 'A note' } },
       ],
     });
 
-    render(<CreationCanvas initialSurface="graph" sessionId={sessionId} persistence="local" />);
+    render(<CreationCanvas sessionId={sessionId} persistence="local" />);
 
-    // The board is read from the device's store now (asynchronous), so wait for THIS board's cards — the
-    // starter board that precedes it also has a dashboard card.
+    // The board is read from the device's store (asynchronous), so wait for THIS board's card — the
+    // starter board that precedes it also has a dashboard.
+    await waitFor(async () => expect(await findWorldPlaces('Board update')).toHaveLength(1));
+    await openWorldPlace('Board update');
     await screen.findByTestId('canvas-node-density-dash');
-    const dashboard = await screen.findByTestId('canvas-node-dashboard');
+    const dashboard = screen.getByTestId('canvas-node-dashboard');
     // The card is EDITABLE, which is the precondition for it holding the state a remount
     // destroys: this toggle and the dashboard's own "Edit dashboard" button render on the
-    // same `onEditData` condition. Asserted by test id rather than by accessible name
-    // because this file runs against the key-echoing intl mock, not the real catalog.
+    // same `onEditData` condition.
     expect(screen.getByTestId('canvas-node-density-dash')).toBeInTheDocument();
 
-    // A board mutation on a DIFFERENT card: the density toggle rewrites `nodes`, which
-    // is exactly the event that used to re-create `nodeTypes`.
-    fireEvent.click(screen.getByTestId('canvas-node-density-note'));
+    // A board mutation on a DIFFERENT object: adding one rewrites `nodes` and moves the selection.
+    await addWorldObject('code');
+    expect(await findWorldPlaces('Code workspace')).toHaveLength(1);
+    expect(screen.getByTestId('canvas-node-dashboard')).toBe(dashboard);
 
-    await waitFor(() => expect(screen.getByTestId('canvas-node-note')).toHaveAttribute('data-density', 'preview'));
+    // And one on the card itself: it is redrawn in place.
+    fireEvent.click(screen.getByTestId('canvas-node-density-dash'));
+    await waitFor(() => expect(dashboard).toHaveAttribute('data-density', 'preview'));
     expect(screen.getByTestId('canvas-node-dashboard')).toBe(dashboard);
   });
 });

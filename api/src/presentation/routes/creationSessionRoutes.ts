@@ -102,6 +102,7 @@ import { sendTransactionalEmail } from '../../application/email/sendEmail';
 import { isEmailConfigured, sendCreationSessionInviteEmail } from '../../infrastructure/email/EmailService';
 import { reportCaughtError, reportedFallback } from '../../application/observability/caughtErrorReporter';
 import { commitBoardGraph } from '../../application/canvas/commitBoardGraph';
+import { keepStoredRooms } from '../../application/creation/storedRoomGuard';
 import { bumpPublicCanvasVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { removeAllSessionAgents } from '../../application/canvas/agents/sessionAgentAssignments';
 import { isOutcomePhase, normalizeOutcomeAction, recordOutcomeEvent } from '../../application/outcomes/outcomeLedger';
@@ -235,6 +236,7 @@ const zGraphObject = z.object({
   resourceRevision: z.string().nullable().optional(),
   canvasData: z.unknown().optional(),
   content: z.unknown().optional(),
+  roomSchema: z.unknown().optional(),
 });
 const zGraphConnection = z.object({
   id: z.string(),
@@ -2029,7 +2031,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     // a failed insert cannot leave the session empty after the deletes. The seven
     // statements themselves are `creationGraphWriter`'s — see that module for why
     // the ORDER is the part that must not be re-typed per caller.
-    await commitBoardGraph(db, c.env as Env, {
+    const { refused } = await commitBoardGraph(db, c.env as Env, {
       sessionId: access.session.id,
       tenantId: access.session.tenantId,
       objects, connections,
@@ -2054,7 +2056,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       // polling the API sees a board's activity go stale the moment a person edits it.
       bumpPublicCanvasVersion(c.env, access.session.tenantId),
     ]));
-    return c.json({ revision: nextRevision, savedAt: new Date().toISOString() });
+    return c.json({ revision: nextRevision, savedAt: new Date().toISOString(), ...(refused.length ? { rejected: refused } : {}) });
   });
 
   router.post('/:id/commands', async (c) => {
@@ -2090,7 +2092,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     }));
     let personalViewport: unknown = null;
     const accepted: Array<{ index: number; type: string; id?: string; clientId?: string }> = [];
-    const rejected: Array<{ index: number; error: string }> = [];
+    const rejected: Array<{ index: number; error: string; objectId?: string; code?: string }> = [];
     const clientIds = new Map<string, string>();
     const reject = (index: number, error: string) => {
       rejected.push({ index, error });
@@ -2129,7 +2131,10 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
           if (!object) { reject(index, 'Object not found'); return; }
           if (type === 'object.update' && activeForeignLocks.has(id)) { reject(index, 'Object is being edited by another collaborator'); return; }
           if (type === 'object.move' && command.geometry && typeof command.geometry === 'object') object.canvasData = { ...(object.canvasData as object), ...(command.geometry as object) };
-          if (type === 'object.update' && command.content && typeof command.content === 'object') object.content = { ...(object.content as object), ...(command.content as object) };
+          if (type === 'object.update' && command.content && typeof command.content === 'object') {
+            object.content = { ...(object.content as object), ...(command.content as object) };
+            object.roomSchema = command.roomSchema;
+          }
           accepted.push({ index, type, id }); return;
         }
         if (type === 'object.delete') {
@@ -2170,6 +2175,12 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     if (graphError) return c.json({ error: graphError, rejected }, 400);
     const resourceError = await validateResourceAccess(objects, access.session.tenantId, access.session.segmentId, c.get('userId') as string);
     if (resourceError) return c.json({ error: resourceError, code: 'RESOURCE_ACCESS_DENIED', rejected }, 403);
+    // Rooms this client would have lowered without knowing keep their stored design (the commit sees to it); the command that
+    // touched one last says so here, because the answer is part of the event the commit writes.
+    for (const room of keepStoredRooms(storedObjects, objects).refused) {
+      const index = commands.map((command) => command.type === 'graph.replace' || command.objectId === room.objectId).lastIndexOf(true);
+      rejected.push({ index, ...room });
+    }
     const nextRevision = access.session.canvasRevision + 1;
     const userId = c.get('userId') as string;
     const result = { accepted, rejected, serverIds: Object.fromEntries(clientIds), revision: nextRevision, savedAt: new Date().toISOString() };

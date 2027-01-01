@@ -1,7 +1,7 @@
 /** Between a stored room design and a twin: a design references uploads by address, a twin holds the models themselves. */
 
 import {
-  ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION, canvasRoomDesignFrom, defaultCanvasRoomDesign, roomLevelPieces, roomPieceFamily,
+  ROOM_DESIGN_STRUCTURE_SCHEMA_VERSION, canvasRoomDesignFrom, defaultCanvasRoomDesign, highestClassification, roomBindingClassification, roomLevelPieces, roomPieceFamily,
   type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureModel,
 } from '@builderforce/creation-canvas-contract';
 import type { TwinDocument, TwinPiece } from './twinDocument';
@@ -31,14 +31,21 @@ function scoped(design: CanvasRoomDesign, scope: TwinScope): readonly RoomFurnit
   });
 }
 
-/** A room design, or a part of it, as a twin to export. */
+/** How private a piece's fields are: what the host says, and at least what the contract says of whom it belongs to. */
+function classifiedOf({ binding }: Pick<RoomFurniture, 'binding'>, told: TwinPiece['classified']): Pick<TwinPiece, 'classified'> {
+  const held = binding && roomBindingClassification(binding);
+  return held ? { classified: { ...told, binding: highestClassification([held, told?.binding ?? held]) } } : {};
+}
+
+/** A room design, or a part of it, as a twin to export. A piece's person or meeting is marked private, so `exportTwin` leaves it out. */
 export function twinOfRoomDesign(design: CanvasRoomDesign, { name, scope = { kind: 'world' }, models = new Map(), describe }: RoomTwinOptions): TwinDocument {
   const items = scoped(design, scope);
   const used = new Map<string, TwinModel>();
   const pieces = items.map(({ model, ...item }): TwinPiece => {
     const embedded = model && models.get(model.url);
     if (embedded) used.set(embedded.id, embedded);
-    return { ...item, ...(embedded ? { mesh: embedded.id } : {}), ...describe?.({ ...item, ...(model ? { model } : {}) }) };
+    const told = describe?.({ ...item, ...(model ? { model } : {}) });
+    return { ...item, ...(embedded ? { mesh: embedded.id } : {}), ...told, ...classifiedOf(item, told?.classified) };
   });
   const levels = new Set(items.map((item) => item.levelId));
   const layers = new Set(items.map((item) => item.layerId));

@@ -36,6 +36,7 @@ import {
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/relay/broadcastRoom';
 import { commitBoardGraph } from './commitBoardGraph';
+import type { RefusedRoom } from '../creation/storedRoomGuard';
 import {
   isCreationEventWriteConflict,
   type GraphConnectionInput,
@@ -84,7 +85,8 @@ export type RewriteBoardGraphOutcome<T> =
   | { status: 'missing' }
   /** The decision said nothing changes — no write, no revision bump. */
   | { status: 'unchanged'; revision: number; result: T }
-  | { status: 'written'; revision: number; result: T }
+  /** `refused`: rooms that kept their stored design (`keepStoredRooms`); absent when there are none. */
+  | { status: 'written'; revision: number; result: T; refused?: RefusedRoom[] }
   /** A concurrent writer took the revision, or the write failed (and was reported). */
   | { status: 'conflict'; revision: number; result: T };
 
@@ -133,8 +135,9 @@ export async function rewriteBoardGraph<T>(
   await assertTenantStorageAvailable(db, input.tenantId, { env, ...input.guard });
 
   const revision = session.revision + 1;
+  let refused: RefusedRoom[];
   try {
-    await commitBoardGraph(db, env, {
+    ({ refused } = await commitBoardGraph(db, env, {
       sessionId: session.id,
       tenantId: input.tenantId,
       objects: decision.graph.objects,
@@ -152,7 +155,7 @@ export async function rewriteBoardGraph<T>(
       // The loss must SURFACE here so it can be reported as "not written" rather
       // than silently recorded as a success that never happened.
       snapshotOnConflictDoNothing: false,
-    }, { before: before.objects.map((object) => ({ id: object.id, content: object.content })) });
+    }, { before: before.objects.map((object) => ({ id: object.id, content: object.content })) }));
   } catch (error) {
     if (!isCreationEventWriteConflict(error)) {
       reportCaughtError(error, { source: 'application/canvas/rewriteBoardGraph.ts', operation: input.operation });
@@ -168,5 +171,5 @@ export async function rewriteBoardGraph<T>(
     JSON.stringify({ type: 'canvas.changed', revision }),
   );
 
-  return { status: 'written', revision, result: decision.result };
+  return { status: 'written', revision, result: decision.result, ...(refused.length ? { refused } : {}) };
 }

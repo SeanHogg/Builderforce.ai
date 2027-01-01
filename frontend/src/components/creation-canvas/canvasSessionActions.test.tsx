@@ -91,7 +91,7 @@ describe('canvas session action registry', () => {
    * only possible answer is nothing.
    *
    * The fix is a REQUIREMENT, not a list of surfaces: an action says it needs objects and
-   * the surface registry answers from `showsObjects`, which every surface already
+   * the surface registry answers from `worldReading`, which every World surface already
    * declares. That is what this asserts — including the property that makes it worth
    * doing, that a surface nobody has added yet composes correctly without editing here.
    */
@@ -99,9 +99,8 @@ describe('canvas session action registry', () => {
     const on = (surface: Parameters<typeof canvasSessionActionsFor>[0]) =>
       canvasSessionActionsFor(surface).map((def) => def.id);
 
-    // The board draws objects, so the outcome scorecard belongs on it. So does the World,
-    // in either reading: its ground is where the objects stand, are moved, drawn beside and run.
-    expect(on('graph')).toContain('outcomes');
+    // The World draws the objects in either reading: its ground is where they stand, are moved,
+    // drawn beside and run, so the outcome scorecard belongs on it.
     for (const world of ['room', 'knowledge'] as const) expect(on(world)).toEqual(expect.arrayContaining(['outcomes', 'run', 'prove', 'walkthrough', 'draw']));
 
     // Chat is the zero-object surface, and the app surface draws a running app rather
@@ -115,7 +114,7 @@ describe('canvas session action registry', () => {
     for (const surface of CANVAS_SURFACES) {
       expect(on(surface.id) as readonly string[]).not.toContain('diagnostics');
     }
-    for (const surface of ['chat', 'graph', 'room', 'app'] as const) {
+    for (const surface of ['chat', 'room', 'app'] as const) {
       expect(on(surface)).toEqual(expect.arrayContaining(['undo', 'redo', 'fullscreen', 'share', 'publish']));
     }
 
@@ -134,8 +133,7 @@ describe('canvas session action registry', () => {
     for (const surface of CANVAS_SURFACES) {
       const def = canvasSurfaceDefinition(surface.id);
       for (const action of canvasSessionActionsFor(surface.id)) {
-        if (action.needs === 'objects') expect(def.showsObjects || def.worldReading !== undefined).toBe(true);
-        if (action.needs === 'board') expect(def.showsBoard || def.worldReading !== undefined).toBe(true);
+        if (action.needs === 'objects') expect(def.worldReading).toBeDefined();
       }
     }
   });
@@ -185,7 +183,7 @@ describe('the session actions on the canvas', () => {
    * class is not what a future refactor has to keep true.
    */
   it('files each command under the stage of the arc it serves', () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-cluster-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="session-actions-cluster-test" persistence="local" />);
 
     // Shaping what is on the board is MAKE.
     const make = screen.getByRole('group', { name: 'Make — shape what is on the board' });
@@ -222,18 +220,18 @@ describe('the session actions on the canvas', () => {
    * desktop arrangement, and the sheet is the same component either way.
    */
   it('carries every registry action for the surface in the actions sheet', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-sheet-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="session-actions-sheet-test" persistence="local" />);
 
     // Several actions (`run`, `outcomes`, `prove`) declare `needs: 'objects'` and the
     // host withdraws them at runtime until the canvas actually holds one — a different
     // question from whether the surface can carry objects at all.
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
+    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
     fireEvent.click(screen.getByTestId('canvas-picker-task'));
 
     fireEvent.click(screen.getByTestId('canvas-actions-trigger'));
     const sheet = screen.getByTestId('canvas-actions-sheet');
 
-    for (const def of canvasSessionActionsFor('graph')) {
+    for (const def of canvasSessionActionsFor('room')) {
       // A local board withdraws Prove rather than gating it — the header already offers
       // "Keep your work" for the same canvas. The registry still lists it; the host does
       // not. Assert the withdrawal below instead of treating the registry as the sheet.
@@ -258,7 +256,7 @@ describe('the session actions on the canvas', () => {
    *  Both come from being a `CanvasMenuSheet`, which is why the actions sheet gets them
    *  by construction rather than by remembering to add them. */
   it('closes the actions sheet from its header and on Escape', () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-sheet-close-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="session-actions-sheet-close-test" persistence="local" />);
 
     fireEvent.click(screen.getByTestId('canvas-actions-trigger'));
     fireEvent.click(within(screen.getByTestId('canvas-actions-sheet')).getByRole('button', { name: 'Close Actions' }));
@@ -283,7 +281,7 @@ describe('the session actions on the canvas', () => {
    * say, and a missing button says nothing.
    */
   it('offers the call from the command bar on a canvas with no room, and draws no dock', () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-call-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="session-actions-call-test" persistence="local" />);
 
     const call = within(screen.getByTestId('canvas-command-bar')).getByRole('button', { name: 'Start call' });
     expect(call).toBeDisabled();
@@ -302,7 +300,7 @@ describe('the session actions on the canvas', () => {
    * registry was written to prevent, repeated on the other half of the same bar.
    */
   it('opens the invite panel from Share and from nowhere else', () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-share-door-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="session-actions-share-door-test" persistence="local" />);
 
     const roster = screen.getByLabelText('Active collaborators');
     expect(within(roster).queryByRole('button', { name: 'Invite collaborator' })).toBeNull();
@@ -319,7 +317,7 @@ describe('the session actions on the canvas', () => {
   /** Acting from the sheet dismisses the sheet — a menu that stays open over the panel it
    *  just opened is a menu in the way. */
   it('closes the actions sheet when one of its session actions runs', () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-dismiss-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="session-actions-dismiss-test" persistence="local" />);
     fireEvent.click(screen.getByTestId('canvas-actions-trigger'));
 
     const sheet = screen.getByTestId('canvas-actions-sheet');
@@ -339,7 +337,7 @@ describe('the session actions on the canvas', () => {
    * Both bar sheets carry the same header now, because it belongs to being a sheet.
    */
   it('closes either bar sheet from its own header, and on Escape', () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-sheet-close-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="room" sessionId="session-actions-sheet-close-test" persistence="local" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
     const sheet = screen.getByTestId('canvas-more-menu');
@@ -369,13 +367,13 @@ describe('the board rail', () => {
    * switcher, and that is a worded STRIP under the canvas app bar now — so there is no
    * floating rail left at any width.
    */
-  it('gives add-to-canvas to the Board panel\'s bar and the view commands to the board menu, and keeps no floating rail', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="board-rail-test" persistence="local" />);
+  it('gives add-to-canvas to the bar over the World\'s ground and the view commands to the board menu, and keeps no floating rail', async () => {
+    render(<CreationCanvas initialSurface="room" sessionId="board-rail-test" persistence="local" />);
 
-    // ONE door onto the palette, and it is a board view tool on the Board's World object panel bar.
-    const add = await screen.findAllByRole('button', { name: 'Add to the board' });
+    // ONE door onto the palette, and it is on the bar over the World's ground.
+    const add = await screen.findAllByRole('button', { name: 'Add object' });
     expect(add).toHaveLength(1);
-    expect(add[0].closest('[data-testid="agent-world-object-bar"]')).not.toBeNull();
+    expect(screen.getByTestId('world-object-bar')).toContainElement(add[0]);
 
     // MOVING THE VIEWPORT IS NOT A STAGE OF ANYTHING, so it cannot be captioned by the
     // arc — and a floating pill in the corner would have put "what can I do here" back

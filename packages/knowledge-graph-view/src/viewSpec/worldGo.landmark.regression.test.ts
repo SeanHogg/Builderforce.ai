@@ -9,7 +9,7 @@ const context = (extra: Partial<GoContext> = {}): GoContext => ({
 
 describe('a place target goes to the object in the world', () => {
     it('regression: the Board command opens the host board landmark from either world', () => {
-        for (const board of ['canvas:graph', 'canvas:board']) {
+        for (const board of ['canvas:ideas', 'canvas:board']) {
             const ctx = context({ landmarkPlace: kind => kind === 'board' ? board : undefined });
             expect(goTo('panel:board', ctx)).toBe(true);
             expect(ctx.openPlace).toHaveBeenCalledWith(board);

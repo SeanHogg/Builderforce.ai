@@ -9,12 +9,9 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { approvals } from '../../infrastructure/database/schema';
-import { PERMISSIONS } from '../../domain/permissions/permissionRegistry';
-import { TenantRole, type RoleRefusalFields } from '../../domain/shared/types';
-import { roleRefusalBody } from '../../domain/shared/roleRefusal';
+import type { RoleRefusalFields } from '../../domain/shared/types';
 import { normalizeRequestKind, isAnswerableKind, GOVERNANCE_GATE_ACTION } from '../../domain/approval/requestKind';
-import { isSelfOwnedApproval, isApprovalVisibleTo } from '../../domain/approval/selfOwned';
-import { memberHasPermission } from '../rbac/effectivePermissions';
+import { isApprovalVisibleTo } from '../../domain/approval/selfOwned';
 import { resumePausedExecution } from '../runtime/executionResume';
 import { bumpExecutionState } from '../runtime/executionStateVersion';
 import { parseApprovalReplay } from '../runtime/executionApprovalGate';
@@ -30,6 +27,7 @@ import { recordApprovalDecisionEvidence } from '../activity/executionEvidence';
 import { sendSlackNotification } from './approvalNotifier';
 import { effectiveApprovalStatus } from '../../domain/approval/approvalExpiry';
 import { relayApprovalEvent, type ApprovalEnv } from './requestApproval';
+import { decisionRefusal, type ApprovalDecider } from './approvalDeciders';
 import { approvalDecisionHandlerFor, type ApprovalDecisionStatus, type ApprovalRow } from './approvalDecisionHandlers';
 
 const SOURCE = 'application/approval/decideApproval.ts';
@@ -38,7 +36,7 @@ export interface DecideApprovalInput {
   tenantId: number;
   segmentId: string | null;
   approvalId: string;
-  actor: { userId: string; role: string; isManager: boolean };
+  actor: ApprovalDecider;
   status?: string;
   reviewNote?: string | null;
   responseText?: string | null;
@@ -142,19 +140,9 @@ export async function decideApproval(db: Db, env: ApprovalEnv, input: DecideAppr
   // A self-owned approval is invisible — and so unanswerable — to anyone but its owner.
   if (!existing || !isApprovalVisibleTo(existing, userId)) return { ok: false, httpStatus: 404, error: 'Approval not found' };
 
-  // Approving/rejecting is the governance action (it can start a billable run);
-  // ANSWERING a question merely steers a run that is already approved, so it stays
-  // at the developer tier. It depends on the body AND the row, hence inline. A
-  // self-owned approval is not governance: its owner decides it, whatever their role.
-  if (status !== 'answered' && !isSelfOwnedApproval(existing.actionType)) {
-    if (!actor.isManager) {
-      return { ok: false, httpStatus: 403, ...roleRefusalBody(TenantRole.MANAGER, { action: 'approve or reject a request' }) };
-    }
-    const mayApprove = await memberHasPermission(db, tenantId, userId, actor.role, PERMISSIONS.APPROVAL_APPROVE, env);
-    if (!mayApprove) {
-      return { ok: false, httpStatus: 403, error: `Requires the '${PERMISSIONS.APPROVAL_APPROVE}' permission` };
-    }
-  }
+  // Who may decide depends on the body AND the row, so it is asked here and not on the route.
+  const refusal = await decisionRefusal(db, env, { tenantId, approval: existing, status, actor });
+  if (refusal) return { ok: false, httpStatus: 403, ...refusal };
 
   if (effectiveApprovalStatus(existing) !== 'pending') return { ok: false, httpStatus: 409, error: 'Request is not pending' };
 

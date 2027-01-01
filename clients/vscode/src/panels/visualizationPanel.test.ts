@@ -218,6 +218,10 @@ describe("World command and message destinations", () => {
     await flush();
     const vscode = await import("vscode");
     expect(vscode.commands.executeCommand).toHaveBeenLastCalledWith("builderforce.openCreationSessionItem", { id: "s-9" });
+    // It opens with that object selected.
+    host.state.onMessage?.({ type: "agentWorld.openRecord", canvasOf: "s-9", focusId: "mail" });
+    await flush();
+    expect(vscode.commands.executeCommand).toHaveBeenLastCalledWith("builderforce.openCreationSessionItem", { id: "s-9", focusId: "mail" });
   });
 
   it("opens audit findings in their original revision and clears the archived source on a graph deep link", async () => {
@@ -273,6 +277,23 @@ describe("World command and message destinations", () => {
     host.state.onMessage?.({ type: "page.action", action: { kind: "open-360" } });
     await flush();
     expect(posted()).toMatchObject({ place: { kind: "health", project: next } });
+  });
+
+  it("regression: Insights open without a project, and turn into the project's once one is chosen", async () => {
+    host.state.disposed = false;
+    await VisualizationPanel.openInsights(ctx);
+    const posted = () => host.state.posted.at(-1);
+    expect(posted()).toMatchObject({ type: "agentWorld.place", place: { kind: "health" }, labels: { "p360.title": expect.any(String) } });
+    expect(posted()).not.toHaveProperty("place.project");
+    // Its door in the World does the same.
+    host.state.onMessage?.({ type: "agentWorld.place", kind: "health" });
+    await flush();
+    expect(posted()).not.toHaveProperty("place.project");
+    const project = { id: 7, name: "Seven" };
+    VisualizationPanel.projectChanged(project);
+    expect(posted()).toMatchObject({ place: { kind: "health", project } });
+    VisualizationPanel.projectChanged(undefined);
+    expect(posted()).toMatchObject({ place: null });
   });
 
   it("regression: a former sidebar section opens as a place with its own labels, with no project selected", async () => {

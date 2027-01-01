@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const navigate = vi.hoisted(() => vi.fn());
@@ -14,8 +14,7 @@ const { NAV_GROUPS } = await import('@/lib/navGroups');
 const { railRows, resolvePlaces } = await import('@/lib/navPlaces');
 const { useWorldAreas, WorldAreasProvider, worldStages } = await import('./worldAreas');
 
-let areas: ReturnType<typeof useWorldAreas>;
-function Read() { areas = useWorldAreas(); return null; }
+const readAreas = () => renderHook(useWorldAreas, { wrapper: WorldAreasProvider }).result.current;
 afterEach(() => { host.surface = 'web'; navigate.mockClear(); });
 
 describe('the areas in the World\'s header', () => {
@@ -28,7 +27,7 @@ describe('the areas in the World\'s header', () => {
   });
 
   it('regression: picking one opens the area the way the top bar does', () => {
-    render(<WorldAreasProvider><Read /></WorldAreasProvider>);
+    const areas = readAreas();
     expect(areas.stages!.length).toBeGreaterThan(0);
     areas.onStage!(areas.stages![0]!.id);
     expect(navigate).toHaveBeenCalledWith(areas.stages![0]!.id);
@@ -38,7 +37,6 @@ describe('the areas in the World\'s header', () => {
 
   it('are not given in the editor, whose World keeps its own strip', () => {
     host.surface = 'vscode';
-    render(<WorldAreasProvider><Read /></WorldAreasProvider>);
-    expect(areas).toEqual({});
+    expect(readAreas()).toEqual({});
   });
 });

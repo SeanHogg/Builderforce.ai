@@ -10,15 +10,13 @@ import { anatomyFieldEditor } from '@/components/creation-canvas/interior/Anatom
 import { useInteriorSource, type InteriorPlaces } from '@/components/creation-canvas/interior/useInteriorSource';
 import type { CanvasGraph } from '@/lib/objectAnatomy';
 import { requireToken } from '../bridge/workspaceToken';
+import { objectIdOf, placeIdOf } from '../visualization/worldPlaceRows';
 import { boardObjectWriter, type BoardTarget } from './saveBoardObject';
 import { createBoardEdits, type BoardEditsState } from './worldBoardEdits';
 
 /** A session's board as the World read it, and where its objects are saved. */
 export type WorldBoardGraph = CanvasGraph & { target: BoardTarget };
 
-export const CANVAS_PLACE = 'canvas:';
-export const placeIdOf = (objectId: string) => `${CANVAS_PLACE}${objectId}`;
-const objectIdOf = (placeId: string) => (placeId.startsWith(CANVAS_PLACE) ? placeId.slice(CANVAS_PLACE.length) : null);
 /** Only an object on the board is gone into: this host's own pages share the prefix, and `useInteriorSource` finds none for them. */
 const PLACES: InteriorPlaces = { objectOf: objectIdOf, placeOf: placeIdOf };
 const NO_BOARD: CanvasGraph = { nodes: [], edges: [] };

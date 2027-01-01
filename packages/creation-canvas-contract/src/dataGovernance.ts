@@ -26,6 +26,8 @@
  * unsafe thing happens.
  */
 
+import type { RoomBindingKind, RoomPieceBinding } from './roomStructureTypes.js';
+
 // ---------------------------------------------------------------------------
 // Vocabulary
 // ---------------------------------------------------------------------------
@@ -377,4 +379,19 @@ export function evaluateDatasetUse(
       return {
         allowed: false,
         code: 'special-category-needs-consent',
-        reason: `This dataset holds ${special.join(', ')} data. Training on it needs explicit consent as the lawful basi
+        reason: `This dataset holds ${special.join(', ')} data. Training on it needs explicit consent as the lawful basis — "${policy?.lawfulBasis ?? 'none declared'}" is not enough for data of this category, because the weights outlive any basis that can later be withdrawn.`,
+        categories: special,
+      };
+    }
+    if (!policy?.purposes?.length) {
+      return {
+        allowed: false,
+        code: 'purpose-not-permitted',
+        reason: 'This dataset holds personal data and does not say which purposes it permits. Training has to be permitted explicitly — silence is not permission for the one use that cannot be undone.',
+        categories,
+      };
+    }
+  }
+
+  return { allowed: true };
+}

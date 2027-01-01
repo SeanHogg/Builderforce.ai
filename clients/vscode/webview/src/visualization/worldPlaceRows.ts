@@ -11,6 +11,11 @@ export interface ObjectPlace {
 /** A place as the World draws it. */
 export interface WorldPlaceRow { id: string; title: string; landmark?: AgentWorldLandmark; private?: true }
 
+/** A place's id: this prefix, then the canvas object's own id or the kind of this host's page. */
+const CANVAS_PLACE = 'canvas:';
+export const placeIdOf = (objectId: string) => `${CANVAS_PLACE}${objectId}`;
+export const objectIdOf = (placeId: string) => (placeId.startsWith(CANVAS_PLACE) ? placeId.slice(CANVAS_PLACE.length) : null);
+
 /** A review-site place's id (`site:gate`…): the landmark it stands as. Each opens the Reviews tab. */
 const REVIEW_SITE_PREFIX = 'site:';
 export const reviewSiteLandmark = (id: string): AgentWorldLandmark | undefined =>
@@ -24,7 +29,7 @@ const HOST_PAGES: readonly { kind: string; landmark: AgentWorldLandmark }[] = [
 
 /** A titled place of this host: absent while the host sends no title for it. */
 function titledPlace(kind: string, title: string | undefined, landmark?: AgentWorldLandmark) {
-  return title ? [{ id: 'canvas:' + kind, title, ...(landmark && { landmark }) }] : [];
+  return title ? [{ id: placeIdOf(kind), title, ...(landmark && { landmark }) }] : [];
 }
 
 /**

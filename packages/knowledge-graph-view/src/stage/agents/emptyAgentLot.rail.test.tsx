@@ -19,9 +19,9 @@ it('regression: the empty lot draws no nav column or Flat button of its own; the
     expect(view.container.querySelector('[data-stage-nav]')).toBeNull();
     expect(view.container.querySelector('.aw-empty-lot .aw-flat')).toBeNull();
     // The lot's rig reaches the rail: its camera controls wake up.
-    await waitFor(() => expect(navButton('in').disabled).toBe(false));
-    expect(navButton('out').disabled).toBe(false);
-    expect(navButton('flat').disabled).toBe(false);
+    await waitFor(() => expect(navButton('in').hasAttribute('aria-disabled')).toBe(false));
+    expect(navButton('out').hasAttribute('aria-disabled')).toBe(false);
+    expect(navButton('flat').hasAttribute('aria-disabled')).toBe(false);
 });
 
 it('regression: a reviewed project in the world shell draws the rail and no stage nav column (both used to show)', async () => {

@@ -56,7 +56,7 @@ describe('control column', () => {
         render(<AgentWorldSurface stage={<div />} />);
         expect(rail().hasAttribute('data-pending')).toBe(true);
         expect(rail().getAttribute('aria-busy')).toBe('true');
-        for (const action of ['north', 'out', 'in', 'reset', 'flat', 'help']) expect(navButton(action).disabled).toBe(true);
+        for (const action of ['north', 'out', 'in', 'reset', 'flat', 'help']) expect(navButton(action).getAttribute('aria-disabled')).toBe('true');
         const track = screen.getByTestId('agent-world-zoomtrack');
         expect(track.getAttribute('aria-disabled')).toBe('true');
         expect(track.getAttribute('aria-valuetext')).toBe(copy.navPending);
@@ -67,7 +67,7 @@ describe('control column', () => {
         expect(await screen.findByTestId('agent-world-zoomrail')).toBeTruthy();
         // The rail's Flat button exists and the lot's rig wakes it (a bare `.every` over no buttons proved nothing).
         await waitFor(() => expect(navButton('flat')).not.toBeNull());
-        await waitFor(() => expect(navButton('flat').disabled).toBe(false));
+        await waitFor(() => expect(navButton('flat').hasAttribute('aria-disabled')).toBe(false));
         expect(document.querySelectorAll('[data-nav="flat"]')).toHaveLength(1);
     });
 

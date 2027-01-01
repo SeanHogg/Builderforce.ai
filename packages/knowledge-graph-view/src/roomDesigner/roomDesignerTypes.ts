@@ -115,6 +115,13 @@ export interface RoomDesignerRooms {
     choose(id: string): void;
 }
 
+/** The room as it was before another one replaced it, kept by the host, so it outlives the rail and the page. */
+export interface RoomPrevious {
+    design: CanvasRoomDesign | null;
+    /** Keep this one (null: none). The host stores it before it stores the design that replaces it. */
+    keep(design: CanvasRoomDesign | null): void;
+}
+
 /** The ONE picked piece, shared with the World's Design mode (`WorldRoom.picked` / `onPick`). */
 export interface RoomPieceSelection {
     id: string | null;

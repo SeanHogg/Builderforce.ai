@@ -1,4 +1,4 @@
-import { chooseModels, openObjectPicker, openPlace, prepareCanvasPage, renameAndSync, scriptBrainRemoval } from '../src/canvasNavigation';
+import { addObject, chooseModels, openPlace, prepareCanvasPage, renameAndSync, scriptBrainRemoval } from '../src/canvasNavigation';
 import { expectDrained, requireSyncRole, serverBoardsTitled } from '../src/canvasSyncChecks';
 import type { Page, Request } from '@playwright/test';
 import { expect, test } from '../src/sessionFixture';
@@ -22,25 +22,22 @@ async function openOutline(page: Page) {
   await expect(page.getByRole('complementary', outline)).toBeVisible();
 }
 
-/** Find an object in the outline, which reveals its card on the Board, and open the card's editor. */
+/** Open an object's settings from its actions in the outline: they open there whatever the object itself opens as. */
 async function openSettings(page: Page, title: string) {
   // An editor left open covers the header and its session menu.
   const editor = page.getByRole('dialog', { name: / — / });
   if (await editor.isVisible()) await editor.getByRole('button', { name: 'Close', exact: true }).click();
   await openOutline(page);
-  await page.getByRole('button', { name: `Focus ${title}`, exact: true }).click();
-  // From the keyboard: in a short Board pane a tall card's header lies under the selection toolbar.
-  await page.getByRole('button', { name: `Settings for ${title}`, exact: true }).press('Enter');
-  // The card's settings open short: what is particular to its kind is one step further.
-  await editor.getByRole('button', { name: 'Show everything about this object', exact: true }).click();
+  const outline = page.getByRole('complementary', { name: 'Accessible canvas outline', exact: true });
+  await outline.getByRole('button', { name: `Actions for ${title}`, exact: true }).click();
+  await outline.getByRole('button', { name: `Settings for ${title}`, exact: true }).click();
   await expect(editor.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(title);
 }
 
-/** Put a Voice object on the open Board; its editor opens with it. */
+/** Put a Voice object in the World; its settings open with it. */
 async function addVoice(page: Page) {
-  await (await openObjectPicker(page)).locator('input').fill('voice');
-  await page.getByTestId('canvas-picker-voice').click();
-  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Voice note');
+  const settings = await addObject(page, 'voice');
+  await expect(settings.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Voice note');
 }
 
 async function openLocalCanvas(page: Page) {
@@ -130,7 +127,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
       return route.fulfill({ json: { model: 'evermind/fixture', modality: 'video', width: 1, height: 1, channels: 3, frameCount: 1, frames: ['//8A'], usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 } } });
     });
 
-    await page.goto(`/create/${sessionId}?surface=graph`);
+    await page.goto(`/create/${sessionId}`);
     await expect(page.getByTestId('canvas-session-title')).toHaveValue('Delivery E2E');
     await openSettings(page, 'Launch site');
     await page.getByRole('button', { name: /publish live website/i }).click();
@@ -162,8 +159,6 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await page.getByRole('button', { name: /^templates$/i }).click();
     await expect(page.getByText('Campaign studio', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Product discovery Marketplace/i }).click();
-    await openPlace(page, 'Board');
-    await expect(page.getByText('Top requested features', { exact: true }).filter({ visible: true })).toBeVisible();
 
     await openOutline(page);
     // A new board holds only Brain, so everything else in the outline is what the template placed.
@@ -200,11 +195,8 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await page.getByRole('button', { name: /more session actions/i }).click();
     await page.getByRole('button', { name: /^templates$/i }).click();
     await page.getByRole('button', { name: /^Campaign studio Marketplace/i }).click();
-    await openPlace(page, 'Board');
-    await openOutline(page);
-    await page.getByRole('button', { name: 'Focus Campaign workflow', exact: true }).click();
     // The workflow editor focuses a section of the same board, opened from the section itself.
-    await page.getByLabel('Selection actions').getByRole('button', { name: 'Focus', exact: true }).click();
+    await openPlace(page, 'Campaign workflow');
     await page.getByTestId('canvas-node-frame').filter({ hasText: 'Campaign workflow' }).getByTestId('canvas-frame-open').click();
     const workflow = page.getByTestId('canvas-frame-focus');
     await expect(workflow).toBeVisible();
@@ -223,7 +215,6 @@ test.describe('Creation Canvas deployed product matrix', () => {
     test.setTimeout(90_000);
     await page.goto('/create/new');
     await expect(page).toHaveURL(/\/create\/(?!local-)[a-f0-9-]{36}$/);
-    await openPlace(page, 'Board');
     await addVoice(page);
     await expect(page.getByRole('button', { name: /dictate and transcribe script/i })).toBeVisible();
   });
@@ -239,7 +230,6 @@ test.describe('Creation Canvas deployed product matrix', () => {
     const page = await context.newPage();
     await prepareCanvasPage(page);
     await openLocalCanvas(page);
-    await openPlace(page, 'Board');
     await page.evaluate(() => { document.body.style.zoom = '200%'; });
 
     const title = page.getByTestId('canvas-session-title');

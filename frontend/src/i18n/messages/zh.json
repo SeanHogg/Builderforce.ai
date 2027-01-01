@@ -25222,9 +25222,7 @@
       "completed": "已完成",
       "failed": "执行失败",
       "emptyOutput": "模型未返回任何输出。",
-      "finished": "模型比较已完成。",
-      "modelLayer": "模型 · {model}",
-      "promptLayer": "共享提示词"
+      "finished": "模型比较已完成。"
     },
     "group": {
       "Build": "构建",
@@ -31530,7 +31528,6 @@
       "tablet": "平板",
       "mobile": "手机"
     },
-    "cursorTyping": "· 输入中…",
     "sharedCallLabel": "共享会话",
     "startCall": "发起通话",
     "startCallTitle": "就此画布发起通话",

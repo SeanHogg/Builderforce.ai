@@ -77,6 +77,12 @@ export function bufferViewBytes(source: GltfSource, index: unknown): Uint8Array 
   return buffer.subarray(start, start + length);
 }
 
+/** How many numbers an accessor asks for, or null when its count is not a whole number of elements. An unknown type counts as the widest. */
+export function accessorNumbers(accessor: GltfObject | undefined): number | null {
+  const count = whole(accessor?.count, -1);
+  return count === null || count < 0 ? null : count * (WIDTHS.get(accessor?.type) ?? 16);
+}
+
 type Put = (element: number, part: number, value: number) => void;
 
 /** A reader of `count` elements of a buffer view, or null when they do not lie inside it. Checked before anything is allocated. */

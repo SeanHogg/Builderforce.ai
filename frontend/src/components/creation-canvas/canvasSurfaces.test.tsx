@@ -14,7 +14,6 @@ import {
   CANVAS_SURFACE_STORAGE_KEY,
   canvasSurfaceDefinition,
   canvasWorldOpening,
-  DEFAULT_CANVAS_SURFACE,
   readCanvasSurface,
   sanitizeCanvasSurface,
   writeCanvasSurface,
@@ -27,10 +26,13 @@ import {
 } from '@/lib/canvasComposerIntents';
 import { canvasPhaseStorageKey } from '@/lib/canvasPhases';
 import type { ReadinessNode } from '@/lib/canvasPhaseReadiness';
+import { creationObjectDefinition } from './creationObjectRegistry';
 import { creationObjectSurface } from './creationObjectSurfaces';
 import { useCanvasSurfaceState } from './hooks/useCanvasSurfaceState';
 import { CanvasSurfaceRouter } from './CanvasSurfaceRouter';
 import { CreationCanvas } from './CreationCanvas';
+import { CreationNode } from './CreationNode';
+import { addWorldObject, openWorldPlace } from './testing/worldPlaces';
 
 /**
  * The second extensibility axis: WHICH runtime the canvas mounts in its centre.
@@ -47,14 +49,10 @@ describe('canvas surface registry', () => {
     const ids = CANVAS_SURFACES.map((def) => def.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(CANVAS_SURFACES.map((def) => def.order)).size).toBe(ids.length);
-    // The board is the default, and it is the only surface that draws one.
-    expect(canvasSurfaceDefinition(DEFAULT_CANVAS_SURFACE).showsBoard).toBe(true);
-    expect(CANVAS_SURFACES.filter((def) => def.showsBoard).map((def) => def.id)).toEqual(['graph']);
-    // "no flat board" and "no objects" are different questions, which is why the chrome
-    // that asks them reads two flags. Only the board answers the second one statically:
-    // the room's session is a read-only diorama until it is opened, and the open
-    // projection reports itself by publishing its controls rather than by a flag here.
-    expect(CANVAS_SURFACES.filter((def) => def.showsObjects).map((def) => def.id)).toEqual(['graph']);
+    // The World is the default, and only its two readings have the board's objects on show:
+    // every other surface opens over them (`worldReading`).
+    expect(canvasSurfaceDefinition(CANVAS_LANDING_SURFACE).worldReading).toBe('room');
+    expect(CANVAS_SURFACES.filter((def) => def.worldReading).map((def) => def.id).sort()).toEqual(['knowledge', 'room']);
   });
 
   /**
@@ -79,8 +77,8 @@ describe('canvas surface registry', () => {
     expect(objectScoped.map((def) => def.id)).toEqual(['page', 'play', 'site', 'timeline', 'world', 'scene3d', 'facilitate', 'calendar', 'form', 'model3d']);
     // None persists: a page cannot be reopened without knowing which page.
     expect(objectScoped.every((def) => !def.persist)).toBe(true);
-    // None draws the board or its objects — each is about exactly one.
-    expect(objectScoped.every((def) => !def.showsBoard && !def.showsObjects)).toBe(true);
+    // None shows the board's objects — each is about exactly one.
+    expect(objectScoped.every((def) => def.worldReading === undefined)).toBe(true);
     // `calendar` is NOT here, and its absence is the point. It shipped as a board
     // surface — a rail entry holding one month welded to one reading of one board — and a
     // rail entry is a MODE: you cannot have two, cannot put one beside another, and
@@ -90,11 +88,11 @@ describe('canvas surface registry', () => {
     // `room` IS here, in the slot "3D space" used to hold, because it absorbed it: the
     // session is a thing placed IN the room and opened from there, so the rail offers
     // one spatial surface rather than two readings of the same board.
-    // `ideas` sits straight after the board: it is the Idea stage of the arc, the list a
+    // `ideas` comes straight after the conversation: it is the Idea stage of the arc, the list a
     // founder writes into before there is anything to meet about, run or measure.
     // `operate` (Run) and `launch` (Reach) are PRD 32's two compositions: each stands in
     // its phase's slot of the arc, so the switcher reads left to right as the method does.
-    expect(boardCanvasSurfaces().map((def) => def.id)).toEqual(['chat', 'graph', 'ideas', 'knowledge', 'room', 'app', 'operate', 'insights', 'sessions', 'launch']);
+    expect(boardCanvasSurfaces().map((def) => def.id)).toEqual(['chat', 'ideas', 'knowledge', 'room', 'app', 'operate', 'insights', 'sessions', 'launch']);
   });
 
   /**
@@ -108,8 +106,7 @@ describe('canvas surface registry', () => {
       expect(def.id, id).toBe(id);
       expect(def.scope, id).toBe('board');
       expect(def.persist, id).toBe(true);
-      expect(def.showsBoard, id).toBe(false);
-      expect(def.showsObjects, id).toBe(false);
+      expect(def.worldReading, id).toBeUndefined();
       expect(sanitizeCanvasSurface(id), id).toBe(id);
     }
     const orders = boardCanvasSurfaces().map((def) => def.order);
@@ -162,8 +159,8 @@ describe('canvas surface registry', () => {
   });
 
   /**
-   * `app` is the first surface that is about the SESSION rather than one card, and the
-   * only board surface that draws neither the board nor its objects. Asserted here
+   * `app` is the first surface that is about the SESSION rather than one card, and it
+   * does not show the board's objects. Asserted here
    * because those two facts together are exactly what would tempt a later reader to
    * "tidy" it into the object-scoped group beside `play` — where it would need a card to
    * be entered from, which an application spread across three of them does not have.
@@ -171,8 +168,7 @@ describe('canvas surface registry', () => {
   it('scopes the app surface to the board and persists it as a place', () => {
     const app = canvasSurfaceDefinition('app');
     expect(app.scope).toBe('board');
-    expect(app.showsBoard).toBe(false);
-    expect(app.showsObjects).toBe(false);
+    expect(app.worldReading).toBeUndefined();
     expect(app.brainIsSurface).toBe(false);
     // A builder iterating on a running app chose to be there; unlike 3D it is not a
     // reading of the board they were already on, so coming back lands them in it.
@@ -210,16 +206,18 @@ describe('canvas surface registry', () => {
     }
   });
 
-  it('degrades an unknown surface to the board rather than to a blank centre', () => {
+  it('degrades an unknown surface to the World rather than to a blank centre', () => {
     // A string that is NOT a declared surface. This used to be 'timeline', which was
     // then promoted to a real object-scoped surface — so the assertion quietly started
     // testing that a valid id sanitizes to itself, which is the opposite of the rule.
     // Every id here must stay one the registry can never declare.
-    expect(sanitizeCanvasSurface('not-a-surface')).toBe(DEFAULT_CANVAS_SURFACE);
-    expect(sanitizeCanvasSurface(null)).toBe(DEFAULT_CANVAS_SURFACE);
-    expect(canvasSurfaceDefinition('nope' as 'graph').id).toBe(DEFAULT_CANVAS_SURFACE);
+    expect(sanitizeCanvasSurface('not-a-surface')).toBe(CANVAS_LANDING_SURFACE);
+    expect(sanitizeCanvasSurface(null)).toBe(CANVAS_LANDING_SURFACE);
+    expect(canvasSurfaceDefinition('nope' as 'room').id).toBe(CANVAS_LANDING_SURFACE);
+    // The deleted flat board: installed editor extensions and old links still name it.
+    expect(sanitizeCanvasSurface('graph')).toBe(CANVAS_LANDING_SURFACE);
     // …and a surface that IS declared survives, so the guard above cannot pass by
-    // sanitizing everything to the board.
+    // sanitizing everything to the World.
     expect(sanitizeCanvasSurface('timeline')).toBe('timeline');
   });
 
@@ -241,38 +239,41 @@ describe('canvas surface registry', () => {
     expect(readCanvasSurface()).toBe(CANVAS_LANDING_SURFACE);
   });
 
-  it('regression: a reload never reopens an object panel — a remembered panel surface (the Board included) lands on the World', () => {
+  it('regression: a reload never reopens an object panel — a remembered panel surface lands on the World', () => {
     expect(CANVAS_LANDING_SURFACE).toBe('room');
     expect(canvasWorldOpening(CANVAS_LANDING_SURFACE)).toBe('reading');
-    for (const panelSurface of ['graph', 'chat', 'app', 'insights'] as const) {
+    for (const panelSurface of ['ideas', 'chat', 'app', 'insights'] as const) {
       writeCanvasSurface(panelSurface);
       expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).not.toBe(panelSurface);
       // A value stored by an older build is not restored either.
       window.localStorage.setItem(CANVAS_SURFACE_STORAGE_KEY, panelSurface);
       expect(readCanvasSurface()).toBe(CANVAS_LANDING_SURFACE);
     }
-    window.localStorage.setItem(CANVAS_SURFACE_STORAGE_KEY, 'not-a-surface');
-    expect(readCanvasSurface()).toBe(CANVAS_LANDING_SURFACE);
+    // Nor is one the registry does not know, the deleted flat board (`graph`) among them.
+    for (const unknown of ['graph', 'not-a-surface']) {
+      window.localStorage.setItem(CANVAS_SURFACE_STORAGE_KEY, unknown);
+      expect(readCanvasSurface()).toBe(CANVAS_LANDING_SURFACE);
+    }
   });
 });
 
 describe('CanvasSurfaceRouter', () => {
-  it('mounts the surface for the active id and nothing at all for the board', () => {
-    const surfaces = { chat: <p>conversation</p>, room: <p>space</p> };
+  it('mounts the surface for the active id and nothing at all for the World', () => {
+    const surfaces = { chat: <p>conversation</p>, ideas: <p>scratchpad</p> };
     const { container, rerender } = render(<CanvasSurfaceRouter surface="chat" surfaces={surfaces} />);
     expect(container.textContent).toBe('conversation');
 
-    rerender(<CanvasSurfaceRouter surface="room" surfaces={surfaces} />);
-    expect(container.textContent).toBe('space');
+    rerender(<CanvasSurfaceRouter surface="ideas" surfaces={surfaces} />);
+    expect(container.textContent).toBe('scratchpad');
 
-    // The board is the React Flow tree the host always renders; there is nothing to
-    // put on top of it, so the router contributes nothing rather than an empty shell.
-    rerender(<CanvasSurfaceRouter surface="graph" surfaces={surfaces} />);
+    // The World is the stage the others open over, so the router contributes nothing
+    // rather than an empty shell.
+    rerender(<CanvasSurfaceRouter surface="room" surfaces={surfaces} />);
     expect(container.textContent).toBe('');
   });
 
-  it('falls back to the board when a declared surface has no runtime yet', () => {
-    const { container } = render(<CanvasSurfaceRouter surface="room" surfaces={{ chat: <p>conversation</p> }} />);
+  it('contributes nothing when a declared surface has no runtime yet', () => {
+    const { container } = render(<CanvasSurfaceRouter surface="ideas" surfaces={{ chat: <p>conversation</p> }} />);
     expect(container.textContent).toBe('');
   });
 });
@@ -286,26 +287,23 @@ describe('the chat surface on the canvas', () => {
    * — it reads `creationObjectSurface`, which is why one control opens all three runtimes.
    */
   it('opens an object at full size from its details panel, and hands the board back', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="surface-page-open-test" persistence="local" />);
+    render(<CreationCanvas sessionId="surface-page-open-test" persistence="local" />);
     const board = () => document.querySelector<HTMLElement>('[data-view]')!;
 
     // Adding selects, which is what opens the details panel the control lives in.
-    // The seeded board's own cards draw the SAME control on their own header now
-    // (it is no longer panel-only), so this scopes to the panel deliberately.
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
-    fireEvent.click(screen.getByTestId('canvas-picker-resume'));
+    await addWorldObject('resume');
     const panel = screen.getByRole('dialog', { name: /Everything/ });
     const open = within(panel).getByTestId('open-page-surface');
     expect(open).toHaveAccessibleName('Open as a page');
 
     fireEvent.click(open);
     expect(board()).toHaveAttribute('data-view', 'page');
-    const surface = screen.getByTestId('canvas-page-surface');
+    const surface = await screen.findByTestId('canvas-page-surface');
     // The medium is named beside the object, so the surface says what it is.
     expect(within(surface).getByText('Page')).toBeInTheDocument();
 
     fireEvent.click(within(surface).getByRole('button', { name: 'Back to the board' }));
-    expect(board()).toHaveAttribute('data-view', 'graph');
+    expect(board()).toHaveAttribute('data-view', 'room');
     expect(screen.queryByTestId('canvas-page-surface')).not.toBeInTheDocument();
     // An object surface is never remembered — it cannot be restored without its object.
     expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).not.toBe('page');
@@ -315,46 +313,43 @@ describe('the chat surface on the canvas', () => {
    * The calendar's whole vertical slice, and the point of the change that made it one.
    *
    * It used to be a rail MODE: pressing "Calendar" replaced the board with one month of
-   * one hardcoded reading. It is a card now — so a board can hold several, each bound to
-   * its own source — and the month opens at full size from the card, through the same
+   * one hardcoded reading. It is an object now — so a board can hold several, each bound to
+   * its own source — and the month opens at full size from it, through the same
    * control that opens a page, a build and an edit.
    */
-  it('adds a calendar as a card and opens the month from it', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="surface-calendar-open-test" persistence="local" />);
+  it('adds a calendar as an object and opens the month from it', async () => {
+    render(<CreationCanvas sessionId="surface-calendar-open-test" persistence="local" />);
     const board = () => document.querySelector<HTMLElement>('[data-view]')!;
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
-    fireEvent.click(screen.getByTestId('canvas-picker-calendar'));
-    // The card draws the month itself, at card size, from the same component the
-    // surface mounts — so a board-bound calendar is readable without opening anything.
-    const card = screen.getByTestId('canvas-node-calendar');
-    const cardCalendar = within(card).getByTestId('calendar-card');
-    // The grain, not the month name: a fixture asserting "August 2026" passes for
-    // thirty-one days and then reports a bug that is only the calendar being a calendar.
-    expect(cardCalendar).toHaveAttribute('data-view', 'month');
-    // By text, not by role: a React Flow node body is not in the accessibility tree in
-    // this environment, so a role query here asserts the harness rather than the card.
-    expect(within(cardCalendar).getByText('Today')).toBeInTheDocument();
-
+    await addWorldObject('calendar');
     const panel = screen.getByRole('dialog', { name: /Everything/ });
     const open = within(panel).getByTestId('open-calendar-surface');
     expect(open).toHaveAccessibleName('Open the calendar');
 
     fireEvent.click(open);
     expect(board()).toHaveAttribute('data-view', 'calendar');
-    const surface = screen.getByTestId('canvas-calendar-surface');
+    const surface = await screen.findByTestId('canvas-calendar-surface');
     // The grains a card has no room for arrive with the room.
     const full = within(surface).getByTestId('calendar-full');
     for (const grain of ['Day', 'Week', 'Month']) {
       expect(within(full).getByRole('button', { name: grain })).toBeInTheDocument();
     }
-    // …and the card's own reading never offered them.
-    expect(within(cardCalendar).queryByText('Week')).not.toBeInTheDocument();
 
     fireEvent.click(within(surface).getByRole('button', { name: 'Back to the board' }));
-    expect(board()).toHaveAttribute('data-view', 'graph');
+    expect(board()).toHaveAttribute('data-view', 'room');
     // An object surface is never remembered — it cannot be restored without its object.
     expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).not.toBe('calendar');
+  });
+
+  /** The card draws the month itself, at card size, from the same component the surface mounts. */
+  it('draws the month on a calendar’s own card, without the grains that need the room', () => {
+    render(<CreationNode id="cal-1" data={creationObjectDefinition('calendar').createData()} selected={false} />);
+    const cardCalendar = within(screen.getByTestId('canvas-node-calendar')).getByTestId('calendar-card');
+    // The grain, not the month name: a fixture asserting "August 2026" passes for
+    // thirty-one days and then reports a bug that is only the calendar being a calendar.
+    expect(cardCalendar).toHaveAttribute('data-view', 'month');
+    expect(within(cardCalendar).getByText('Today')).toBeInTheDocument();
+    expect(within(cardCalendar).queryByText('Week')).not.toBeInTheDocument();
   });
 
   /**
@@ -362,18 +357,16 @@ describe('the chat surface on the canvas', () => {
    * would promise a runtime that does not exist, so the control renders nothing.
    */
   it('offers no full-size surface for a kind whose card is the whole object', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="surface-no-open-test" persistence="local" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
-    fireEvent.click(screen.getByTestId('canvas-picker-task'));
-    // Scoped to the task's OWN object panel and its OWN card — other seeded
-    // objects on this board (a website among them) draw this control on their
-    // own header now, which is not what this assertion is about.
+    render(<CreationCanvas sessionId="surface-no-open-test" persistence="local" />);
+    await addWorldObject('task');
+    // Scoped to the task's OWN settings panel and, below, its OWN card.
     const panel = screen.getByRole('dialog', { name: /Everything/ });
     expect(within(panel).queryByTestId('open-page-surface')).not.toBeInTheDocument();
     expect(within(panel).queryByTestId('open-play-surface')).not.toBeInTheDocument();
     expect(within(panel).queryByTestId('open-site-surface')).not.toBeInTheDocument();
     expect(within(panel).queryByTestId('open-timeline-surface')).not.toBeInTheDocument();
-    const taskCard = screen.getByTestId('canvas-node-task');
+    await openWorldPlace('Build approved mockup');
+    const taskCard = await screen.findByTestId('canvas-node-task');
     expect(within(taskCard).queryByTestId('open-page-surface')).not.toBeInTheDocument();
     expect(within(taskCard).queryByTestId('open-play-surface')).not.toBeInTheDocument();
     expect(within(taskCard).queryByTestId('open-site-surface')).not.toBeInTheDocument();
@@ -386,20 +379,17 @@ describe('the chat surface on the canvas', () => {
    * if changing it does not quietly re-author the object the author designed at desktop.
    */
   it('opens a site at a width the reader picks, without re-authoring the object', async () => {
-    render(<CreationCanvas initialSurface="graph" sessionId="surface-site-open-test" persistence="local" />);
+    render(<CreationCanvas sessionId="surface-site-open-test" persistence="local" />);
     const board = () => document.querySelector<HTMLElement>('[data-view]')!;
 
-    // Scoped to the object panel — the seeded board already carries its own
-    // website card, which draws this same control on its own header now.
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
-    fireEvent.click(screen.getByTestId('canvas-picker-website'));
+    await addWorldObject('website');
     const panel = screen.getByRole('dialog', { name: /Everything/ });
     const open = within(panel).getByTestId('open-site-surface');
     expect(open).toHaveAccessibleName('Open the site');
 
     fireEvent.click(open);
     expect(board()).toHaveAttribute('data-view', 'site');
-    const surface = screen.getByTestId('canvas-site-surface');
+    const surface = await screen.findByTestId('canvas-site-surface');
     expect(within(surface).getByText('Site')).toBeInTheDocument();
 
     // The width starts at what the object IS, and the reader can move it.
@@ -411,9 +401,9 @@ describe('the chat surface on the canvas', () => {
     // Looking is not authoring: the object's own viewport is untouched, so the board
     // preview and any export still draw the site the author designed.
     fireEvent.click(within(surface).getByRole('button', { name: 'Back to the board' }));
-    expect(board()).toHaveAttribute('data-view', 'graph');
+    expect(board()).toHaveAttribute('data-view', 'room');
     fireEvent.click(within(screen.getByRole('dialog', { name: /Everything/ })).getByTestId('open-site-surface'));
-    expect(screen.getByTestId('canvas-site-surface').querySelector('[data-viewport]'))
+    expect((await screen.findByTestId('canvas-site-surface')).querySelector('[data-viewport]'))
       .toHaveAttribute('data-viewport', 'desktop');
   });
 });
@@ -533,7 +523,7 @@ describe('useCanvasSurfaceState', () => {
     expect(result.current.phase).toBe('make');
   });
 
-  it('regression: selecting a stage opens that stage’s default view (idea board, make preview, run runs, measure insights, reach board)', () => {
+  it('regression: selecting a stage opens that stage’s default view (idea World, make preview, run runs, measure insights, reach World)', () => {
     window.localStorage.setItem(canvasPhaseStorageKey('narrow'), 'make');
     const { result } = mount('narrow', BOARDS.idea);
     act(() => { result.current.setSurface('app'); });
@@ -545,10 +535,10 @@ describe('useCanvasSurfaceState', () => {
     expect(result.current.surface).toBe('insights');
     act(() => { result.current.setPhase('make'); });
     expect(result.current.surface).toBe('app');
-    // Idea and Reach open the board — never a surface the phase does not offer.
+    // Idea and Reach open the World — never a surface the phase does not offer.
     act(() => { result.current.setPhase('idea'); });
-    expect(result.current.surface).toBe('graph');
+    expect(result.current.surface).toBe('room');
     act(() => { result.current.setPhase('reach'); });
-    expect(result.current.surface).toBe('graph');
+    expect(result.current.surface).toBe('room');
   });
 });

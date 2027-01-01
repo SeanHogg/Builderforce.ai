@@ -17,7 +17,7 @@ function bar(state: CompareState | null, over: Partial<CompareBarProps['compare'
     render(<CompareBar compare={compare} graph={withFinding} labels={L} {...props} />);
     return compare;
 }
-const before = () => screen.getByRole('radio', { name: L.compareBefore }) as HTMLButtonElement;
+const before = () => screen.getByRole('button',{ name: L.compareBefore }) as HTMLButtonElement;
 
 describe('CompareBar', () => {
     it('draws nothing while there is no comparison', () => {
@@ -28,8 +28,8 @@ describe('CompareBar', () => {
     it('a baseline: its label, Before | After, play, close; no Apply', () => {
         const c = bar({ source: 'baseline', side: 'before' });
         expect(screen.getByText(t.sourceBaseline)).toBeTruthy();
-        expect(before().getAttribute('aria-checked')).toBe('true');
-        fireEvent.click(screen.getByRole('radio', { name: L.compareAfter }));
+        expect(before().getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByRole('button',{ name: L.compareAfter }));
         expect(c.setSide).toHaveBeenCalledWith('after');
         fireEvent.click(screen.getByRole('button', { name: t.playBaseline }));
         expect(c.play).toHaveBeenCalled();
@@ -65,7 +65,7 @@ describe('CompareBar', () => {
 
     it('a baseline that is not comparable has no Before and says why', () => {
         bar({ source: 'baseline', side: 'after' }, { comparable: false, reasons: ['scope-changed'] });
-        expect(before().disabled).toBe(true);
+        expect(before().getAttribute('aria-disabled')).toBe('true');
         expect(document.querySelector('[data-compare-reasons]')?.textContent).toContain(L.compareReasonScope);
     });
 

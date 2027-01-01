@@ -25,7 +25,7 @@ const h = vi.hoisted(() => {
     slices: {
       graph: { setNodesOnScreen: fn(), setEdgesOnScreen: fn() },
       selection: { setSelectedId: fn(), setSelectedIds: fn() },
-      flow: { flowRef: ref(null) },
+      flow: { worldCameraRef: ref(null) },
       refs: {
         commitRevision: fn(), currentGraphRef: ref('{"nodes":[],"edges":[]}'), hydratedRef: ref(false), lastSavedGraphRef: ref('{"nodes":[],"edges":[]}'),
         pendingViewportRef: ref(null), sessionOpenCorrelationRef: ref('c'), viewportRef: ref(null),

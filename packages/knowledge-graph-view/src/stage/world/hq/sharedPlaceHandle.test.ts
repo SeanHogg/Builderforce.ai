@@ -6,7 +6,7 @@ import { rowsIn } from '../placeRegistry';
 
 const places: AgentWorldRow[] = [
     { id: 'canvas:chat', title: 'Chat', landmark: 'hq' },
-    { id: 'canvas:graph', title: 'Board', landmark: 'board' },
+    { id: 'canvas:board', title: 'Board', landmark: 'board' },
     { id: 'canvas:room', title: 'Room design', landmark: 'hq' },
     { id: 'canvas:ideas', title: 'Ideas', landmark: 'board' },
     { id: 'dock:files', title: 'Files' },
@@ -15,7 +15,7 @@ const places: AgentWorldRow[] = [
 describe('one world object standing for several places', () => {
     it('finds the HQ and board rows in the host order', () => {
         expect(rowsIn(places, 'hq').map((r) => r.id)).toEqual(['canvas:chat', 'canvas:room']);
-        expect(rowsIn(places, 'board').map((r) => r.id)).toEqual(['canvas:graph', 'canvas:ideas']);
+        expect(rowsIn(places, 'board').map((r) => r.id)).toEqual(['canvas:board', 'canvas:ideas']);
     });
 
     it('is keyed by the first, named for all, and offers an Open for each other one', () => {
@@ -35,7 +35,7 @@ describe('one world object standing for several places', () => {
         expect(tag.actions).toBeUndefined();
     });
 
-    it('opens a door place as a kiosk does: Open is its verb and its chip', () => {
-        expect(AFFORD.door).toMatchObject({ verb: 'open', bar: ['open'] });
+    it('opens a door place as a kiosk does: Open is its verb and its first chip', () => {
+        expect(AFFORD.door).toMatchObject({ verb: 'open', bar: ['open', 'enter'] });
     });
 });

@@ -25,6 +25,11 @@ export interface WorldSectionSources {
   readonly changes: PendingChangesController;
 }
 
+/** The requests and live meetings that wait on the person, as of the last read. None signed out. */
+export function waitingOnPerson({ approvals, meetings }: Pick<WorldSectionSources, "approvals" | "meetings">): { requests: number; live: number } {
+  return currentCapabilities().inbox ? { requests: approvals.pendingCount, live: meetings.liveCount } : { requests: 0, live: 0 };
+}
+
 /**
  * Which lists each part of the World shows, and the commands on their headers:
  *   • Needs you: requests, tasks (open, then closed), meetings, quick actions
@@ -41,7 +46,10 @@ export function worldSectionGroups(src: WorldSectionSources): SectionGroup[] {
   return [
     {
       id: "needsYou",
-      count: () => (inbox() ? approvals.pendingCount + meetings.liveCount : 0),
+      count: () => {
+        const { requests, live } = waitingOnPerson(src);
+        return requests + live;
+      },
       sections: [
         {
           id: "needs", label: t("Needs you"), provider: approvals, available: inbox,

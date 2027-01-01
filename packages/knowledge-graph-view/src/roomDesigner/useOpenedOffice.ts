@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { settleRoomDesignVersion, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
+import type { RoomPrevious } from './roomDesignerTypes';
 
 interface Opened {
     before: CanvasRoomDesign;
@@ -13,21 +14,26 @@ const storedAs = (design: CanvasRoomDesign): string => JSON.stringify(design, (_
     (value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value));
 
 /**
- * The office opened from a file, and the way back from it: Undo puts the room back as it was. Once anything else is changed the offer
- * goes, so it never undoes more than the opening. It goes through the designer's ONE writer like every other edit.
+ * The office opened from a file, and the way back from it: Undo puts the room back as it was. It goes through the designer's ONE
+ * writer like every other edit. A host that keeps the room it had before (`RoomPrevious`) offers the way back for as long as it keeps
+ * it; what was changed since is then kept in its place, so Undo loses nothing. Without one, the offer goes with the next change.
  */
-export function useOpenedOffice(design: CanvasRoomDesign, editRoom: (edit: (design: CanvasRoomDesign) => CanvasRoomDesign) => void) {
+export function useOpenedOffice(design: CanvasRoomDesign, editRoom: (edit: (design: CanvasRoomDesign) => CanvasRoomDesign) => void, kept?: RoomPrevious) {
     const [opened, setOpened] = useState<Opened | null>(null);
-    const notice = opened && storedAs(design) === opened.after ? opened : null;
-    const take = useCallback((office: CanvasRoomDesign, dropped: number) => editRoom((before) => {
+    const fresh = opened && storedAs(design) === opened.after ? opened : null;
+    const before = fresh?.before ?? kept?.design ?? null;
+    const notice = before && { fresh: fresh !== null, dropped: fresh?.dropped ?? 0 };
+    const take = useCallback((office: CanvasRoomDesign, dropped: number) => editRoom((current) => {
         // As the writer will store it: at the version it needs.
         const settled = settleRoomDesignVersion(office);
-        setOpened({ before, after: storedAs(settled), dropped });
+        kept?.keep(current);
+        setOpened({ before: current, after: storedAs(settled), dropped });
         return settled;
-    }), [editRoom]);
+    }), [editRoom, kept]);
     const undo = useCallback(() => {
-        if (opened) editRoom(() => opened.before);
+        if (before) editRoom((current) => { kept?.keep(fresh ? null : current); return before; });
         setOpened(null);
-    }, [opened, editRoom]);
-    return { notice, take, undo };
+    }, [before, fresh, editRoom, kept]);
+    const forget = kept && !fresh ? () => kept.keep(null) : undefined;
+    return { notice, take, undo, forget };
 }

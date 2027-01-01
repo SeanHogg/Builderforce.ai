@@ -25,7 +25,7 @@ const ensureBoardSession = vi.fn(async () => ({ commit, appendMessages: async ()
 const props = { ensureBoardSession, refreshFromServer: async () => undefined, serverReady: false, openApp: inert } as never;
 const refs = {
   activeMemberIdsRef: { current: new Set() }, activePresenceInitializedRef: { current: false }, currentGraphRef: { current: '' }, cursorRef: { current: null }, hydratedRef: { current: true },
-  lastSavedGraphRef: { current: '' }, liveSocketRef: { current: null }, mobileViewportFittedRef: { current: true }, revisionRef: { current: 0 }, viewportRef: { current: undefined },
+  lastSavedGraphRef: { current: '' }, liveSocketRef: { current: null }, pendingFocusRef: { current: null }, revisionRef: { current: 0 }, viewportRef: { current: undefined },
 };
 const boardState = { ...refs, setSurface: inert, followingUserId: null, t: (key: string) => key, thinking: false, brainRunStartedAt: null } as never;
 const sessionState = { timeline: [], setTimelineOnScreen: inert, isComposingPrompt: false } as never;

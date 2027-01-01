@@ -93,8 +93,7 @@ describe('regression: one header on the web Canvas', () => {
 describe("regression: a host's opened app fills the Selected panel", () => {
     it('regression: without an object panel, Selected keeps its sub-tabs, styled as a tab strip', () => {
         render(<AgentWorldSurface initialTab="selected" />);
-        expect(screen.getByTestId('agent-world-sub-agent')).toBeTruthy();
+        expect(screen.getByTestId('agent-world-sub-agent').closest('.bf-iconbar[role="tablist"]')).toBeTruthy();
         expect(screen.queryByTestId('agent-world-object-host')).toBeNull();
-        expect(rule('.aw-subseg .ds-tab[aria-selected=true]')).toMatch(/background/);
     });
 });

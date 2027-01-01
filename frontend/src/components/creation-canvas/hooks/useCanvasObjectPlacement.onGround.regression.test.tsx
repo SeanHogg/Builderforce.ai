@@ -13,14 +13,14 @@ const setNodes = vi.fn();
 const openNodeInspector = vi.fn();
 const setSurface = vi.fn();
 const clearOpenPanel = vi.fn();
-const ground = (camera: object | null, view: object = {}) => ({ children }: { children: ReactNode }) => (
-  <CanvasTestValues
+const ground = (camera: object | null, view: object = {}) => function Ground({ children }: { children: ReactNode }) {
+  return <CanvasTestValues
     board={{ nodes: [], setNodes, worldCameraRef: { current: camera } } as never}
     boardState={{ connectionKind: 'reference', openNodeInspector, setObjectPicker: vi.fn(), setPrompt: vi.fn(), t: (key: string) => key, tStep: (key: string) => key, setSurface, ...view } as never}
     sessionState={{ timeline: [], clearOpenPanel } as never}
     runtime={{ cardsEditable: true, localizedTourDefaults: () => ({}) } as never}
-  >{children}</CanvasTestValues>
-);
+  >{children}</CanvasTestValues>;
+};
 const added = () => (setNodes.mock.calls[0]![0] as (nodes: unknown[]) => Array<{ id: string; position: object; data: { kind: string } }>)([])[0]!;
 
 beforeEach(() => { vi.clearAllMocks(); });

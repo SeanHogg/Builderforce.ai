@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import * as bfApi from "../bfApi";
 import { getBaseUrl, getWebBaseUrl, SECRET_KEY } from "../gateway/gateway";
 import { allowPlatformSocket } from "../platform/platformPolicy";
+import { recentRead } from "../shared/recentRead";
 
 /**
  * Meetings surface for the editor: a tree of upcoming/live meetings fed by the
@@ -37,7 +38,13 @@ export class MeetingsTreeProvider implements vscode.TreeDataProvider<MeetingItem
   /** Meetings live right now, as of the last load (counts toward the Inbox badge). */
   get liveCount(): number { return this._liveCount; }
 
-  refresh(): void { this._onDidChange.fire(); }
+  private static readonly TTL = 5_000;
+  private readonly upcoming = recentRead(() => bfApi.listMeetings(this.secrets), MeetingsTreeProvider.TTL);
+
+  refresh(): void {
+    this.upcoming.drop();
+    this._onDidChange.fire();
+  }
   getTreeItem(el: MeetingItem): vscode.TreeItem { return el; }
   async getChildren(element?: MeetingItem): Promise<MeetingItem[]> {
     if (element) return [];
@@ -45,14 +52,14 @@ export class MeetingsTreeProvider implements vscode.TreeDataProvider<MeetingItem
       this._liveCount = 0;
       return [];
     }
-    try {
-      const meetings = await bfApi.listMeetings(this.secrets);
-      const isLive = (d: bfApi.BfMeetingDetail) => d.meeting.status === "live";
-      this._liveCount = meetings.filter(isLive).length;
-      return [...meetings.filter(isLive), ...meetings.filter((d) => !isLive(d))].map((d) => new MeetingItem(d));
-    } catch {
-      return [];
-    }
+    // A failed read is the caller's to show: the World's list says why, and reports it.
+    const meetings = await this.upcoming.get();
+    // Refreshed meanwhile (signed out): read what holds now.
+    if (!meetings) return this.getChildren();
+    const isLive = (d: bfApi.BfMeetingDetail) => d.meeting.status === "live";
+    const live = meetings.filter(isLive);
+    this._liveCount = live.length;
+    return [...live, ...meetings.filter((d) => !isLive(d))].map((d) => new MeetingItem(d));
   }
 }
 

@@ -53,6 +53,15 @@ describe('what the outline can do without pointing at the board', () => {
     expect(onDisconnect).toHaveBeenCalledWith('e1');
   });
 
+  it('regression: the settings of an object that opens as an editor, with no card to open them from, open here', () => {
+    const onSettings = vi.fn();
+    const site = node('w', 'website', 'Launch site');
+    render(<CanvasOutlineActions node={site} nodes={[site]} {...acts} onSettings={onSettings} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Launch site' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for Launch site' }));
+    expect(onSettings).toHaveBeenCalledWith('w');
+  });
+
   it('neither moves nor deletes a locked object', () => {
     open('l');
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();

@@ -25222,9 +25222,7 @@
       "completed": "Completado",
       "failed": "La ejecución falló",
       "emptyOutput": "El modelo no devolvió ningún resultado.",
-      "finished": "Comparación de modelos finalizada.",
-      "modelLayer": "Modelo · {model}",
-      "promptLayer": "Prompt compartido"
+      "finished": "Comparación de modelos finalizada."
     },
     "group": {
       "Build": "Construcción",
@@ -31536,7 +31534,6 @@
       "tablet": "Tableta",
       "mobile": "Móvil"
     },
-    "cursorTyping": "· escribiendo…",
     "sharedCallLabel": "Sesión compartida",
     "startCall": "Iniciar llamada",
     "startCallTitle": "Iniciar una llamada sobre este lienzo",

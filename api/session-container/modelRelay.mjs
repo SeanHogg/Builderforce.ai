@@ -16,17 +16,21 @@ const CANVAS_TOOL_PATH = '/api/workforce/canvas-tool';
  * holding a relay, and the session is the schedule owner's, so a canvas-tool request naming any other board of the tenant
  * is refused host-side, before the API is called. Returns the refusal reason, or null when the request is not a canvas-tool
  * call or names the run's board. A run with no board (`boardSessionId` absent) admits no canvas-tool call.
+ *
+ * `agentRefs` is given for the page's own calls: the agents its manifest declares, the only ones it may act as. The session's
+ * assigned agents run on the host side (`sessionAgents.mjs`), through a call of their own without that list.
  */
-export function canvasToolPinProblem(request, boardSessionId) {
+export function canvasToolPinProblem(request, boardSessionId, agentRefs) {
   const [path] = String(request?.path ?? '').split('?');
   if (path !== CANVAS_TOOL_PATH) return null;
   let named;
   try {
-    named = JSON.parse(request.body ?? '').sessionId;
+    named = JSON.parse(request.body ?? '');
   } catch {
     return 'The canvas tool request is not valid JSON.';
   }
-  if (!boardSessionId || named !== boardSessionId) return "A canvas tool may only run on this run's own board.";
+  if (!boardSessionId || named?.sessionId !== boardSessionId) return "A canvas tool may only run on this run's own board.";
+  if (agentRefs && !agentRefs.includes(named.agent?.id)) return "A canvas tool may only run for an agent the app's manifest declares.";
   return null;
 }
 
@@ -35,10 +39,10 @@ export function canvasToolPinProblem(request, boardSessionId) {
  * page asks, THIS calls the API with the run-scoped tenant session (the launcher only relays allowlisted workforce paths).
  * The token is never in the page nor in an error message.
  */
-export function gatewayPlatformFetch({ apiBaseUrl, tenantToken, readJsonResponse, boardSessionId, fetchImpl = fetch }) {
+export function gatewayPlatformFetch({ apiBaseUrl, tenantToken, readJsonResponse, boardSessionId, agentRefs, fetchImpl = fetch }) {
   const base = apiBaseUrl.replace(/\/$/, '');
   return async function platformFetch(request, signal) {
-    const problem = canvasToolPinProblem(request, boardSessionId);
+    const problem = canvasToolPinProblem(request, boardSessionId, agentRefs);
     if (problem) throw new Error(problem);
     const response = await fetchImpl(`${base}${request.path}`, {
       method: request.method ?? 'GET',

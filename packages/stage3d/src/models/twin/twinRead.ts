@@ -15,7 +15,7 @@ import type { ModelWarning } from '../modelLimits';
 import { TWIN_PIECE_PRIVATE, type TwinClassified, type TwinDocument, type TwinField, type TwinPiece } from './twinDocument';
 import { TWIN_EXTRAS, TWIN_FORMAT, TWIN_VERSION } from './twinFile';
 import type { TwinModel } from './twinModel';
-import { nodePlace, readModelParts } from './twinModelRead';
+import { nodePlace, readingBudget, readModelParts } from './twinModelRead';
 
 const MAX_TEXT = 2_000;
 const MAX_FIELDS = 100;
@@ -103,17 +103,21 @@ function ourNodes(source: GltfSource): { node: GltfObject; raw: GltfObject; pare
   return found;
 }
 
-/** The embedded models the scene names, each read from the first piece that shows it. */
+/**
+ * The embedded models the scene names, each read from the first piece that shows it. A model shown inside another one's node is its
+ * own, so no node is read into two models, and together they hold no more than one file may.
+ */
 function modelsFrom(source: GltfSource, listed: unknown, ours: ReturnType<typeof ourNodes>, warn: (warning: ModelWarning) => void): TwinModel[] {
   const bodies = new Map<unknown, GltfObject>();
   for (const { node, raw } of ours) if (raw.model !== undefined && !bodies.has(raw.model)) bodies.set(raw.model, node);
+  const options = { spend: readingBudget(), skip: (node: GltfObject) => extrasOf(node)?.model !== undefined };
   const models = new Map<string, TwinModel>();
   for (const entry of (Array.isArray(listed) ? listed as unknown[] : []).filter(isObject)) {
     const id = roomStructureId(entry.id);
     const body = bodies.get(id);
     if (!id || !body || models.has(id)) continue;
     const size = [...numbers(entry.size, 3, [1, 1, 1])] as TwinModel['size'];
-    models.set(id, { id, name: text(entry.name) ?? '', size, ...readModelParts(source, nodeChildren(body), warn) });
+    models.set(id, { id, name: text(entry.name) ?? '', size, ...readModelParts(source, nodeChildren(body), warn, options) });
   }
   return [...models.values()];
 }

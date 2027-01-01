@@ -74,6 +74,7 @@ const saleSession = vi.hoisted(() => vi.fn(async (_secrets: unknown, _design: un
 vi.mock("../bfApi/creationSessions", () => ({ createRoomSaleSession: saleSession }));
 vi.mock("../diagnostics/errorReporter", () => ({ logLine: vi.fn() }));
 
+import { ASSET_MAX_MODEL_BYTES } from "@builderforce/asset-limits";
 import { MAX_FLOOR, ROOM_DESIGN_FILE_MAX_BYTES as MAX_BYTES, canvasRoomDesignFrom } from "@builderforce/creation-canvas-contract";
 import { handleWorldRoomMessage, roomPublishUrl, worldRoomUri } from "./worldRoomHost";
 
@@ -154,6 +155,36 @@ describe("handleWorldRoomMessage", () => {
   it("does not let the webview name a path for the download", async () => {
     await call({ type: "agentWorld.room.download", design, fileName: "../../etc/passwd" }).done;
     expect(dialogs.save).toHaveBeenCalledWith(expect.objectContaining({ defaultUri: { path: "/ws/room.room.json" } }));
+  });
+
+  describe("an exported 3D model", () => {
+    const glb = Buffer.concat([Buffer.from("glTF"), Buffer.alloc(8)]);
+    const exported = (base64?: string) => call({ type: "agentWorld.room.export", fileName: "office.glb", ...(base64 === undefined ? {} : { base64 }) }).done;
+
+    it("is written where the person picks, with nothing more to say", async () => {
+      dialogs.save.mockResolvedValueOnce({ path: "/home/me/office.glb" });
+      await exported(glb.toString("base64"));
+      expect(Buffer.from(files.get("/home/me/office.glb")!)).toEqual(glb);
+      expect(messages.warn).not.toHaveBeenCalled();
+      expect(messages.info).not.toHaveBeenCalled();
+    });
+
+    it("regression: says so when the save was cancelled", async () => {
+      await exported(glb.toString("base64"));
+      expect(files.size).toBe(0);
+      expect(messages.info).toHaveBeenCalledWith("The 3D model was not saved.");
+    });
+
+    it("regression: says why a file that is missing, not a model, or too large was not saved, and asks for no place", async () => {
+      await exported();
+      expect(messages.warn).toHaveBeenLastCalledWith(expect.stringContaining("did not arrive"));
+      await exported(Buffer.from("solid chair, not binary glTF").toString("base64"));
+      expect(messages.warn).toHaveBeenLastCalledWith(expect.stringContaining("is not a 3D model"));
+      await exported(Buffer.concat([glb], ASSET_MAX_MODEL_BYTES + 1).toString("base64"));
+      expect(messages.warn).toHaveBeenLastCalledWith(expect.stringContaining("is larger than 50"));
+      expect(dialogs.save).not.toHaveBeenCalled();
+      expect(files.size).toBe(0);
+    });
   });
 
   it("uploads a design through the open dialog, and answers null when cancelled", async () => {

@@ -25,7 +25,7 @@ vi.mock('../../../../../packages/knowledge-graph-view/src/roomDesigner/RoomModel
 vi.mock('@builderforce/stage3d/palette', () => ({ useRoomPalette: () => ({ floor: '#202020', wall: '#303030', table: '#404040' }) }));
 
 import { useWorldRoom, WORLD_ROOM_WRITE_MS } from './useWorldRoom';
-import { WorldRoomTab } from './WorldRoomTab';
+import { VSCODE_ROOM_PORTS, WorldRoomTab } from './WorldRoomTab';
 
 const kitchen = roomLayoutDesign('kitchen');
 const writes = () => host.posts.filter((p) => p.type === 'agentWorld.room.write');
@@ -125,6 +125,16 @@ describe('WorldRoomTab', () => {
     const world = useWorldRoom(pieceName);
     return <WorldRoomTab world={world} labels={ROOM_DESIGNER_LABELS_EN} agents={[]} places={[]} />;
   }
+
+  it('regression: an exported model that could not be read is still told to the host, without a file', async () => {
+    const read = vi.spyOn(globalThis, 'btoa').mockImplementation(() => { throw new Error('out of memory'); });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      VSCODE_ROOM_PORTS.saveFile!(new ArrayBuffer(1), 'office.glb');
+      await vi.waitFor(() => expect(host.posts).toEqual([{ type: 'agentWorld.room.export', payload: { fileName: 'office.glb' } }]));
+      expect(logged).toHaveBeenCalled();
+    } finally { read.mockRestore(); logged.mockRestore(); }
+  });
 
   it('renders the shared Room designer', async () => {
     render(<Tab />);

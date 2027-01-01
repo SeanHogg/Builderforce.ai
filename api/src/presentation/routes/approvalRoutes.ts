@@ -27,6 +27,9 @@
  *   • PATCH /:id        — MANAGER+ to approve/reject (approving a `task.execution`
  *                         gate STARTS a billable autonomous run); DEVELOPER+ to
  *                         answer a question/feedback request, which decides nothing.
+ *                         An agent's change to a board (`canvas.agent_edit`) is also
+ *                         decided by an EDITOR of that board. All of it is checked in
+ *                         `decideApproval`, which has the row.
  * Superadmin note: superadmin is a GLOBAL user flag (`sa` claim / users.is_superadmin)
  * that (unless the admin-set users.usage_limits_exempt overrides it) grants cap-bypass
  * (resolveUsageLimitsExempt); it is orthogonal to tenant role
@@ -35,7 +38,7 @@
  */
 import { Hono } from 'hono';
 import type { MiddlewareHandler } from 'hono';
-import { authMiddleware, requireRole, isManager } from '../middleware/authMiddleware';
+import { authMiddleware, isManager } from '../middleware/authMiddleware';
 import { TenantRole, hasMinRole } from '../../domain/shared/types';
 import { roleRefusalBody } from '../../domain/shared/roleRefusal';
 import { verifyAgentHostApiKey } from '../../infrastructure/auth/agentHostAuth';
@@ -207,14 +210,19 @@ export function createApprovalRoutes(db: Db, runtimeService: RuntimeService): Ho
   // this could clear the governance gate and start a billable autonomous run. That
   // was the hole. Answering a question steers a run that is ALREADY approved and
   // running, so it stays at the run tier — split with the shared `isManager`
-  // predicate rather than a second gating mechanism.
-  router.patch('/:id', requireRole(TenantRole.DEVELOPER), async (c) => {
+  // predicate rather than a second gating mechanism. An agent's change to a board is
+  // decided by that board's editors, whose workspace role may be below developer, so
+  // every role check is `decideApproval`'s (`application/approval/approvalDeciders.ts`).
+  router.patch('/:id', async (c) => {
     const body = await parseBody(c, ResolveApprovalBody);
     const result = await decideApproval(db, c.env, {
       tenantId: c.get('tenantId') as number,
       segmentId: c.get('segmentId') ?? null,
       approvalId: c.req.param('id'),
-      actor: { userId: c.get('userId') as string, role: c.get('role') as string, isManager: isManager(c) },
+      actor: {
+        userId: c.get('userId') as string, role: c.get('role') as string, isManager: isManager(c),
+        isAgent: Boolean(c.get('agentActorRef') ?? c.get('machineActor')),
+      },
       status: body.status,
       reviewNote: body.reviewNote,
       responseText: body.responseText,

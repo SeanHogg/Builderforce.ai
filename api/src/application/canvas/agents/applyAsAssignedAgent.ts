@@ -99,7 +99,13 @@ type Verdict = { kind: 'allowed' } | { kind: 'ask'; needs: CanvasTouch } | { kin
 export function decideTouch(access: SessionAgentAccess, tool: CanvasAgentToolKey, touch: CanvasTouch): Verdict {
   const refused = touch.objectIds.filter((id) => !['edit', 'ask'].includes(accessLevelFor(access, id)));
   if (refused.length > 0) {
-    return { kind: 'denied', reason: `This assignment does not allow you to edit ${refused.length === 1 ? 'object' : 'objects'} ${refused.slice(0, 5).join(', ')}${refused.length > 5 ? ` and ${refused.length - 5} more` : ''}. Nothing changed. Tell the person which change you would make.` };
+    // Only objects the agent may read are named; the rest are counted.
+    const named = refused.filter((id) => accessLevelFor(access, id) !== 'none').slice(0, 5);
+    const others = refused.length - named.length;
+    const which = named.length === 0
+      ? `${others} ${others === 1 ? 'object' : 'objects'} this call would change`
+      : `${refused.length === 1 ? 'object' : 'objects'} ${named.join(', ')}${others > 0 ? ` and ${others} more` : ''}`;
+    return { kind: 'denied', reason: `This assignment does not allow you to edit ${which}. Nothing changed. Tell the person which change you would make.` };
   }
   if (touch.creates && access.default !== 'edit' && access.default !== 'ask') {
     return { kind: 'denied', reason: 'This assignment does not allow you to add objects to this session. Nothing changed. Tell the person what you would add.' };

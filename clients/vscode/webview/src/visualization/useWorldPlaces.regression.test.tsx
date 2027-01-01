@@ -34,6 +34,40 @@ it('regression: a VS Code board landmark opens a closeable object without select
   root.unmount();
 });
 
+it('regression: an object opens on its canvas with that object named, so it is selected there', async () => {
+  const init = { labels: {}, signedIn: true, session: { id: 's1' } } as unknown as InitData;
+  const mail = { id: 'canvas:mail', title: 'Spring mail', kind: 'emailCampaign' };
+  const ports = { loadObjects: async () => ({ objects: [mail] }) };
+  const focus = vi.fn();
+  const root = createRoot(document.createElement('div'));
+  let current!: ReturnType<typeof useWorldPlaces>;
+  function Probe() { current = useWorldPlaces(init, focus, ports); return null; }
+  flushSync(() => root.render(<Probe />));
+  await vi.waitFor(() => expect(current.places.some(({ id }) => id === mail.id)).toBe(true));
+  flushSync(() => current.onPlace(mail.id));
+  const page = document.createElement('div');
+  const body = createRoot(page);
+  flushSync(() => body.render(current.objectView!.body));
+  page.querySelector('button')!.click();
+  expect(bridge.post).toHaveBeenLastCalledWith('agentWorld.openRecord', { canvasOf: 's1', focusId: 'mail' });
+  body.unmount();
+  root.unmount();
+});
+
+it('regression: Insights open as a place when no project is selected', () => {
+  const init = { labels: { 'world.health': 'Insights' } } as unknown as InitData;
+  const root = createRoot(document.createElement('div'));
+  const ports = { loadObjects: vi.fn() };
+  const focus = vi.fn();
+  let current!: ReturnType<typeof useWorldPlaces>;
+  function Probe() { current = useWorldPlaces(init, focus, ports); return null; }
+  flushSync(() => root.render(<Probe />));
+  flushSync(() => bridge.deliver({ place: { kind: 'health' }, labels: {} }));
+  expect(current.objectView).toMatchObject({ title: 'Insights' });
+  expect(current.objectView?.body).toBeTruthy();
+  root.unmount();
+});
+
 it('regression: project pages with a localized title have doors in the editor world', async () => {
   const { worldPlaceRows } = await import('./worldPlaceRows');
   const rows = worldPlaceRows({ 'roadmap.title': 'Roadmap' }, []);

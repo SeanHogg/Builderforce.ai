@@ -20,6 +20,8 @@ export interface CanvasOutlineActionsProps {
   onResize: (node: CreationFlowNode, size: { width: number; height: number }) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
+  /** Opens the object's settings. An object that opens as an editor (a website, a video) has no card to open them from. */
+  onSettings?: (id: string) => void;
   /** The board's connections, and how one is removed: this list is where a connection is taken away. */
   connections?: readonly { id: string; source: string; target: string; label?: unknown }[];
   onDisconnect?: (connectionId: string) => void;
@@ -63,8 +65,9 @@ function SizeForm({ node, title, onResize }: Pick<CanvasOutlineActionsProps, 'no
   </form>;
 }
 
-function OpenActions({ id, title, node, nodes, connections = [], onConnect, onDisconnect, onMoveIntoFrame, onResize, onDuplicate, onDelete }: CanvasOutlineActionsProps & { id: string; title: string }) {
+function OpenActions({ id, title, node, nodes, connections = [], onConnect, onDisconnect, onMoveIntoFrame, onResize, onDuplicate, onDelete, onSettings }: CanvasOutlineActionsProps & { id: string; title: string }) {
   const t = useTranslations('creationCanvas.outlineAct');
+  const cardT = useTranslations('creationCanvas.node');
   const own = onDisconnect ? connections.filter((one) => one.source === node.id || one.target === node.id) : [];
   const nameOf = (one: string) => { const found = nodes.find((each) => each.id === one); return found ? creationObjectName(found.data) : one; };
   const others = nodes.filter((one) => one.id !== node.id);
@@ -78,6 +81,7 @@ function OpenActions({ id, title, node, nodes, connections = [], onConnect, onDi
     onConnect(node.id, target, outlet || null);
   };
   return <div id={id} className={styles.outlineActionsBody}>
+    {onSettings && <button type="button" onClick={() => onSettings(node.id)}>{cardT('openSettings', { title })}</button>}
     {others.length > 0 && <label>{t('connect')}
       <select className="input" value="" aria-label={t('connectTo', { title })} onChange={(event) => connect(event.target.value)}>
         <option value="">{t('choose')}</option>

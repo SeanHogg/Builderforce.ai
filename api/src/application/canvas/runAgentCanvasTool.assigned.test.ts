@@ -61,9 +61,22 @@ describe('who needs an assignment', () => {
   });
 
   it('an assigned executive acts as itself', async () => {
-    const out = await call({ agent: { id: 'seat:finance' } }, deps([assigned('seat:finance', edits, { agentKind: 'builtin' })]));
+    const out = await call({ agent: { id: 'seat:finance', runId: 9 } }, deps([assigned('seat:finance', edits, { agentKind: 'builtin' })]));
     expect(out).toMatchObject({ status: 'ok', written: true, changedIds: [CARD] });
     expect(rewrite.mock.calls[0]![2]).toMatchObject({ actor: { type: 'agent', ref: 'seat:finance', userId: null } });
+  });
+
+  it('regression: an assigned agent the app does not declare is refused outside a run, and the server-known door stays open', async () => {
+    for (const ref of ['seat:finance', 'agent-1']) {
+      const d = deps([assigned(ref, edits)]);
+      expect(await call({ agent: { id: ref } }, d)).toMatchObject({ status: 'refused', code: 'run_not_active' });
+      expect(await call({ agent: { id: ref }, tool: 'canvas.board.read', args: {} }, d)).toMatchObject({ status: 'refused', code: 'run_not_active' });
+      expect(rewrite).not.toHaveBeenCalled();
+      expect(await call({ actingAgentRef: ref }, d)).toMatchObject({ status: 'ok', written: true });
+      rewrite.mockClear();
+    }
+    const declared = deps([assigned('manifest:writer', edits, { agentKind: 'manifest' })], org(['canvas.objects.update']));
+    expect(await call({ agent: { id: 'writer' } }, declared)).toMatchObject({ status: 'ok' });
   });
 
   it('a call made inside a run needs one, whichever agent it names', async () => {
@@ -81,7 +94,7 @@ describe('what an assignment allows', () => {
   const readOnly = { ...edits, default: 'read' as const };
 
   it('the saved access applies through the HTTP route\'s caller and through a server-known agent alike', async () => {
-    for (const caller of [{ agent: { id: 'agent-1' } }, { actingAgentRef: 'agent-1' }]) {
+    for (const caller of [{ agent: { id: 'agent-1', runId: 9 } }, { actingAgentRef: 'agent-1' }]) {
       expect(await call(caller, deps([assigned('agent-1', readOnly)]))).toMatchObject({ status: 'refused', code: 'access_denied' });
       expect(await call({ ...caller, tool: 'canvas.board.read', args: {} }, deps([assigned('agent-1', readOnly)]))).toMatchObject({ status: 'ok', written: false });
     }
@@ -114,7 +127,7 @@ describe('what an assignment allows', () => {
   });
 
   it('a removal by an agent no manifest declares waits for a person', async () => {
-    expect(await call({ agent: { id: 'agent-1' }, tool: 'canvas.objects.delete', args: { objectId: CARD } }, deps([assigned('agent-1', edits)])))
+    expect(await call({ agent: { id: 'agent-1', runId: 9 }, tool: 'canvas.objects.delete', args: { objectId: CARD } }, deps([assigned('agent-1', edits)])))
       .toMatchObject({ status: 'ok', result: { pending: true } });
   });
 });
@@ -133,7 +146,7 @@ describe('asking first', () => {
 
   it('refuses, and says so, when the approval could not be raised', async () => {
     requestEdit.mockResolvedValueOnce({ error: 'no' });
-    expect(await call({ agent: { id: 'agent-1' } }, deps([assigned('agent-1', asks)]))).toMatchObject({ status: 'refused', code: 'access_denied' });
+    expect(await call({ agent: { id: 'agent-1', runId: 9 } }, deps([assigned('agent-1', asks)]))).toMatchObject({ status: 'refused', code: 'access_denied' });
   });
 
   it('applies the approved call', async () => {

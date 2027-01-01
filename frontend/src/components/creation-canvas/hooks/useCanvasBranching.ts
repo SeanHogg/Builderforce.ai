@@ -1,6 +1,7 @@
 /** Branching a board and reviewing the merge back into its parent. */
 import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback } from 'react';
+import { declareRoomSupport } from '@builderforce/creation-canvas-contract';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { canvasNavigate } from '@/lib/canvasHost';
 import { faultText } from '@/lib/apiClient';
@@ -55,7 +56,7 @@ export function useCanvasBranching() {
     const retainedEdges = mergeReview.parentEdges.filter((edge) => parentOnly.has(edge.source) || parentOnly.has(edge.target));
     const graph = persistedGraphFromBoard({ nodes: merged, edges: [...retainedEdges, ...branchEdges] });
     setNotice(t('noticeApplyingMerge'));
-    void creationSessionsApi.saveGraph(mergeReview.parentId, { ...graph, expectedRevision: mergeReview.parentRevision }).then(() => { canvasNavigate(canvasSessionPath(mergeReview.parentId)); }).catch((error) => setNotice(faultText(error, t('noticeMergeFailed'))));
+    void creationSessionsApi.saveGraph(mergeReview.parentId, { ...graph, objects: graph.objects.map(declareRoomSupport), expectedRevision: mergeReview.parentRevision }).then(() => { canvasNavigate(canvasSessionPath(mergeReview.parentId)); }).catch((error) => setNotice(faultText(error, t('noticeMergeFailed'))));
   }, [edges, mergeReview, setNotice, t]);
   return { createBranch, prepareMerge, applyMerge };
 }

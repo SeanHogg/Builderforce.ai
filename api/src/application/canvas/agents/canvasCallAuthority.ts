@@ -25,6 +25,8 @@ export interface CanvasCallerInput {
   agent?: { id: string; name?: string; runId?: number };
   /** The agent the SERVER knows is acting (a cloud run, an agent's chat reply). Never taken from a request body. */
   actingAgentRef?: string;
+  /** Present when a person approved exactly this call. */
+  approved?: object;
 }
 
 export interface CanvasAuthorityDeps {
@@ -41,7 +43,7 @@ export interface AssignedCaller {
 }
 
 export type CanvasCallAuthority =
-  | { kind: 'refused'; code: 'not_assigned' | 'access_denied' | 'not_granted' | 'not_canvas_tool' | 'grants_pending' | 'unavailable' | 'invalid_arguments'; reason: string }
+  | { kind: 'refused'; code: 'not_assigned' | 'run_not_active' | 'access_denied' | 'not_granted' | 'not_canvas_tool' | 'grants_pending' | 'unavailable' | 'invalid_arguments'; reason: string }
   | { kind: 'granted'; author: CanvasBoardToolAuthor; actor: BoardRewriteActor; removalWaits: boolean; assigned?: AssignedCaller };
 
 /** Whether this workforce puts a person between an agent and a removal. */
@@ -83,6 +85,12 @@ export async function authorityOf(
   const access = assignment ? parseSessionAgentAccess(assignment.session?.access) : null;
   if (assignment && !access) {
     return { kind: 'refused', code: 'access_denied', reason: 'What this agent may do in the session could not be read, so it may do nothing. A person saves its access again in the session\'s agents panel.' };
+  }
+
+  // An agent the app does not declare works here only inside a run a person or a schedule started, which is where its calls are
+  // recorded. (`runs/canvasToolInRun.ts` has checked a run that is named; an approved call is the approver's.)
+  if (assignment && input.agent && input.agent.runId === undefined && !input.approved && manifestAgentIdOf(assignment.agentRef) === null) {
+    return { kind: 'refused', code: 'run_not_active', reason: `"${assignment.agentRef}" works in this session only inside a run, and this call names none. Nothing changed.` };
   }
 
   let author: CanvasBoardToolAuthor = { ref: personId, name: personId };

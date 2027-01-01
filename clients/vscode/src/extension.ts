@@ -366,8 +366,8 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
       const value = record.kind === "chat" ? { ...record, runKey: await localChatOf(context, record.id) } : record;
       return VisualizationPanel.openPlace(context, { kind: "work", record: value });
     }),
-    vscode.commands.registerCommand("builderforce.openCreationSessionItem", (session: bfApi.BfCreationSessionSummary) =>
-      openWorkspace(context, undefined, { surface: "room", sessionId: session.id })),
+    vscode.commands.registerCommand("builderforce.openCreationSessionItem", ({ id, focusId }: { id: string; focusId?: string }) =>
+      openWorkspace(context, undefined, { surface: "room", sessionId: id, focusId })),
     attention.onDidChange(() => {
       // Live state moved: repaint the Sessions icons/"Running" from the held list at
       // once, and revalidate it (throttled — it repaints again only if the list moved).

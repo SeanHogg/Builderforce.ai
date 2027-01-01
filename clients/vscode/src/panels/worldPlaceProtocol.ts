@@ -16,6 +16,8 @@ export type WorldWorkRecord =
 /** The Knowledge place's two pages: the project's own models, and the procedures taught on this machine. */
 export type KnowledgeSection = "evermind" | "skills";
 export type WorldPlace = { kind: "work"; record: WorldWorkRecord } | { kind: ProjectPlace; project: { id: number; name: string } } |
+  /** Insights with no project selected: today's spend and the audits alone. */
+  { kind: "health" } |
   { kind: "changes"; path?: string } |
   { kind: "audit"; codeAnalysis: CodeAnalysisComparison } |
   { kind: "needsYou" } | { kind: "chats" } |

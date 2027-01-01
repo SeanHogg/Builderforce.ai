@@ -5,6 +5,7 @@ export * from './talktrack.js';
 export * from './world.js';
 export * from './roomDesign.js';
 export * from './roomDesignRead.js';
+export * from './roomDesignWrite.js';
 export * from './roomWorldPlacement.js';
 export * from './roomStructureRead.js';
 export * from './roomStructureEdit.js';

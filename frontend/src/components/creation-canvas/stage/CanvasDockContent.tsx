@@ -12,12 +12,12 @@ import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 import { cardResizeChange } from '../worldBoard/worldObjects';
 
-/** The same six board tools mount in the World drawer or beside the flat board. */
+/** The six board tools, in the World drawer or beside another surface. */
 export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
   const { boardPath, canEdit } = useCanvasSessionFacts();
   const { connectedAccountGate } = useCanvasSessionControls();
   const { nodes, edges } = useCanvasGraph();
-  const { openObjectPicker } = useCanvasPanelsSlice();
+  const { openNodeInspector, openObjectPicker } = useCanvasPanelsSlice();
   const { dockPanel, closeDockPanel, setOutlineHighlightIds } = useSessionDockSlice();
   const files = useCanvasActionGroup('files');
   const intake = useCanvasActionGroup('intake');
@@ -71,6 +71,7 @@ export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
             onResize={(one, size) => { const resized = cardResizeChange(one, size); if (resized) interaction.onCanvasNodesChange([resized]); }}
             onDuplicate={(id) => editing.duplicateObjects([id])}
             onDelete={(id) => editing.deleteObjects([id])}
+            onSettings={(id) => { files.revealObject(id); openNodeInspector(id); }}
           /> })}
         />}
   </>;
