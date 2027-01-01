@@ -32,6 +32,7 @@ export const MODEL_FILE_HOST_MESSAGES = [
  */
 export const MODEL_STUDIO_HOST_MESSAGES = [
   'modelStudio.teachRows',
+  'modelStudio.coach',
   'modelStudio.saveFile',
   'modelStudio.saveFileOpen',
   'modelStudio.saveFileChunk',

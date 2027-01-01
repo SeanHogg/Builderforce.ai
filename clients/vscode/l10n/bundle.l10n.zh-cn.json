@@ -1,4 +1,10 @@
 {
+  "Install BFI to use an offline coach.": "安装 BFI 以使用离线辅导。",
+  "Connect a chat model provider to use an online coach.": "请连接聊天模型提供商以使用在线辅导。",
+  "Use online coach": "使用在线辅导",
+  "Send row counts, epoch settings and past scores to {0} for each plan in this panel? Training files and weights stay local. Provider charges may apply.": "是否将此面板中每个计划的行数、训练轮数及历史得分发送给 {0}？训练文件和权重保留在本机。提供商可能收取费用。",
+  "Offline coach · Local GGUF": "离线辅导 · 本地 GGUF",
+  "Online coach · Choose provider": "在线辅导 · 选择提供商",
   "Open Agent World": "打开智能体世界",
   "Add an API key": "添加 API 密钥",
   "Use Kimi Code login": "使用 Kimi Code 登录",

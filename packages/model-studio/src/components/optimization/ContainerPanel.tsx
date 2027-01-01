@@ -4,13 +4,17 @@ import type { StudioEngines } from '../../host/engines';
 import { useStudioHost, useStudioRoleGate, useStudioT } from '../../host/ModelStudioHost';
 import { comparisonFile, localVerdict, prepareExperiment, type LocalExperiment } from '../../engine/containerExperiment';
 import { containerLimits, type ContainerResult } from '../../engine/containerTypes';
+import { advise, remember, type Coaching, type TrainingCoach } from '../../engine/trainingLessons';
 import type { Phase } from '../../engine/optimization';
 import { EvidencePanel } from './EvidencePanel';
 import { ComparisonTable } from './OptimizationResults';
 import { Progress } from './Progress';
 
+export type { TrainingCoach } from '../../engine/trainingLessons';
+
 interface Props {
   projectId: string | number;
+  coach?: TrainingCoach;
   run: NonNullable<StudioEngines['runContainerTraining']>;
 }
 
@@ -39,7 +43,11 @@ function Downloads({ result, plan }: { result: ContainerResult; plan: LocalExper
 }
 
 /** Local execution has no project transport, upload token or registration path. */
-export function ContainerPanel({ projectId, run }: Props) {
+export function ContainerPanel(props: Props) {
+  return <Experiment key={JSON.stringify([props.projectId, props.coach?.id])} {...props} />;
+}
+
+function Experiment({ projectId, run, coach }: Props) {
   const t = useStudioT('modelStudio.container');
   const evidence = useStudioT('modelStudio.evidence');
   const common = useStudioT('modelStudio.optimize');
@@ -53,6 +61,10 @@ export function ContainerPanel({ projectId, run }: Props) {
   const [plan, setPlan] = useState<LocalExperiment>();
   const [result, setResult] = useState<ContainerResult>();
   const [error, setError] = useState<'invalid' | 'failed' | 'stopped'>();
+  const [advice, setAdvice] = useState<Coaching>();
+  const [useAdvice, setUseAdvice] = useState(false);
+  const [feedback, setFeedback] = useState<ReturnType<typeof remember>>();
+  const [undone, setUndone] = useState(false);
   const [reading, setReading] = useState(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
@@ -62,6 +74,10 @@ export function ContainerPanel({ projectId, run }: Props) {
     active.current = null;
     setError(undefined);
     setResult(undefined);
+    setFeedback(undefined);
+    setUndone(false);
+    setUseAdvice(false);
+    if (to !== 'plan') setAdvice(undefined);
     setReading(false);
     if (to !== 'plan') setPlan(undefined);
     setPhase(to);
@@ -75,6 +91,9 @@ export function ContainerPanel({ projectId, run }: Props) {
     try {
       const next = await prepareExperiment(source, holdout, model, epochs);
       if (task.signal.aborted) return;
+      const recommendation = coach && gate.allowed ? await advise(coach, projectId, next, task.signal) : undefined;
+      if (task.signal.aborted) return;
+      setAdvice(recommendation);
       setPlan(next);
       setPhase('plan');
     } catch {
@@ -90,8 +109,11 @@ export function ContainerPanel({ projectId, run }: Props) {
     setError(undefined);
     setPhase('run');
     try {
-      const output = await run(plan.request, plan.base, task.signal);
+      const chosen = useAdvice && advice ? { ...plan, request: { ...plan.request, epochs: advice.suggestion } } : plan;
+      const output = await run(chosen.request, chosen.base, task.signal);
       if (task.signal.aborted) return;
+      setPlan(chosen);
+      if (advice) setFeedback(remember(advice.history, chosen, output.report));
       setResult(output);
       setPhase('compare');
     } catch {
@@ -121,6 +143,7 @@ export function ContainerPanel({ projectId, run }: Props) {
     <section style={{ maxWidth: 780, margin: '0 auto', display: 'grid', gap: 14, padding: 16, overflowWrap: 'anywhere' }}>
       <h2>{t('title')}</h2>
       <p>{t('privacy')}</p>
+      {coach && <p>{t('coachPrivacy', { coach: coach.label ?? coach.id })}</p>}
       <Progress phase={phase} local />
       <div hidden={phase !== 'base'}>
         <p>{t('seed')}</p>
@@ -131,7 +154,7 @@ export function ContainerPanel({ projectId, run }: Props) {
         <fieldset disabled={reading} style={{ minWidth: 0, border: 0, display: 'grid', gap: 12 }}>
           <p>{t('help', { train: containerLimits.train, count: containerLimits.eval, chars: containerLimits.rowChars })}</p>
           <div key={String(Array.isArray(source))}>{picker(t('examples'), '.jsonl,application/x-ndjson', setSource)}</div>
-          <EvidencePanel projectId={projectId} onLocal={rows => setSource(current => rows ?? (Array.isArray(current) ? undefined : current))} />
+          {!coach && <EvidencePanel projectId={projectId} onLocal={rows => setSource(current => rows ?? (Array.isArray(current) ? undefined : current))} />}
           {source && <p role="status">{Array.isArray(source) ? t('approved', { count: source.length }) : source.name}</p>}
           {picker(t('holdout'), '.jsonl,application/x-ndjson', setHoldout, holdout)}
           <label>{t('epochs')}{' '}
@@ -143,10 +166,21 @@ export function ContainerPanel({ projectId, run }: Props) {
             <Button size="sm" disabled={!source} onClick={prepare}>{common('next')}</Button>
           </div>
         </fieldset>
+        {coach && reading && <p role="status">{t('asking')}</p>}
       </div>
       {phase === 'plan' && plan && <>
         <p>{model?.name ?? t('fresh')} · {common('rows', { train: plan.request.train.length, count: plan.request.eval.length })}</p>
         <p>{common('policy')}</p>
+        {advice && <>
+          <p role="status">{t(advice.fallback ? 'fallback' : 'suggestion', {
+            epochs: advice.suggestion, runs: advice.history.rows.length,
+          })}</p>
+          <label>
+            <input type="checkbox" checked={useAdvice} onChange={e => setUseAdvice(e.target.checked)} />
+            {t('applySuggestion', { epochs: advice.suggestion })}
+          </label>
+          <p>{t('epochs')} · {useAdvice ? advice.suggestion : plan.request.epochs}</p>
+        </>}
         <Button variant="ghost" size="sm" onClick={() => back('data')}>{common('back')}</Button>
         <Button size="sm" disabled={!gate.allowed} title={gate.hint} onClick={start}>{t('train')}</Button>
         {!gate.allowed && <p>{gate.hint}</p>}
@@ -159,6 +193,13 @@ export function ContainerPanel({ projectId, run }: Props) {
         <p>{common('rows', { train: report.trainRows, count: report.evalRows })}</p>
         <p>{t('steps', { count: report.training.steps, params: format.number(report.trainableParams) })}</p>
         <ComparisonTable {...report} />
+        {coach && (undone ? <p role="status">{t('undone')}</p> : feedback ? <>
+          <p role="status">{t(feedback.regressed ? 'regressed' : 'learned', { epochs: feedback.next })}</p>
+          <Button size="sm" variant="ghost" onClick={() => {
+            setUndone(feedback.undo());
+            setFeedback(undefined);
+          }}>{t('undoLesson')}</Button>
+        </> : <p role="status">{t('notSaved')}</p>)}
         {report.sampledPeakAgentBytes !== undefined && (
           <p>{t('agentMemory', { bytes: format.number(report.sampledPeakAgentBytes) })}</p>
         )}

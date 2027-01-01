@@ -36,6 +36,7 @@ export interface OpenModelStudioArgs {
 const unknownFolderMessage = (): string => vscode.l10n.t("That folder is no longer open for saving. Export again.");
 
 interface ModelStudioInbound extends WebviewInbound {
+  summary?: string;
   filename?: string;
   base64?: string;
   /** A streamed save's session (`modelStudio.saveFileOpen` / `saveFolderFile` answer it). */
@@ -67,9 +68,16 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
     unknownFolder: unknownFolderMessage,
   });
 
-  private constructor(ctx: vscode.ExtensionContext, tab: string | undefined) {
-    super(ctx, { viewType: "builderforce.modelStudio", title: vscode.l10n.t("Model Studio"), htmlTitle: vscode.l10n.t("Model Studio") });
+  private constructor(ctx: vscode.ExtensionContext, tab: string | undefined, private readonly coach?: {
+    id: string; label: string; recommend: (summary: string) => Promise<string>; close?: () => void;
+  }) {
+    super(ctx, { viewType: coach ? "builderforce.trainingCoach" : "builderforce.modelStudio", title: vscode.l10n.t("Model Studio"), htmlTitle: vscode.l10n.t("Model Studio") });
     this.tab = tab;
+  }
+
+  /** A separate, tokenless panel. Never replace an open project's Studio or interrupt its worker. */
+  static coached(ctx: vscode.ExtensionContext, id: string, label: string, recommend: (summary: string) => Promise<string>, close?: () => void) {
+    return new ModelStudioPanel(ctx, undefined, { id, label, recommend, close });
   }
 
   static useTeachRows(source: () => Promise<DatasetRow[]>): void {
@@ -95,12 +103,18 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
     return ModelStudioPanel.current;
   }
 
+  protected override get allowSharedHostMessages(): boolean { return !this.coach; }
+
   protected async onMessage(msg: ModelStudioInbound): Promise<void> {
     switch (msg.type) {
       case "ready":
         await this.sendInit();
         return;
+      case "modelStudio.coach":
+        await this.answer(msg.id, async () => this.coach?.recommend(msg.summary ?? "") ?? "");
+        return;
       case "modelStudio.teachRows":
+        if (this.coach) { this.respond(msg.id, true, []); return; }
         await this.answerTeachRows(msg.id);
         return;
       case "modelStudio.saveFile":
@@ -161,6 +175,7 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
   }
 
   protected onDispose(): void {
+    this.coach?.close?.();
     if (ModelStudioPanel.current === this) ModelStudioPanel.current = undefined;
     // Open saves first, then every folder export's files: a half export is never left behind. Each failure is reported.
     void this.streamSaves.abortAll().then(() => this.saveFolders.discardAll());
@@ -227,18 +242,19 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
   }
 
   private async sendInit(): Promise<void> {
-    const signedIn = !!(await this.ctx.secrets.get(SECRET_KEY));
+    const signedIn = !this.coach && !!(await this.ctx.secrets.get(SECRET_KEY));
     const token = signedIn ? ((await getTenantJwt(this.ctx.secrets)) ?? null) : null;
     if (this.isDisposed) return;
     this.post({
       type: "init",
       view: "modelStudio",
       modelStudioTab: this.tab,
+      trainingCoach: this.coach && { id: this.coach.id, label: this.coach.label },
       baseUrl: getBaseUrl(),
       token,
       signedIn,
       hasWorkspace: !!vscode.workspace.workspaceFolders?.[0],
-      project: getSelectedProject(),
+      project: this.coach ? undefined : getSelectedProject(),
       webOrigin: getWebBaseUrl(),
       extensionVersion: this.ctx.extension.packageJSON.version as string,
       colorTheme: isLightTheme() ? "light" : "dark",
@@ -247,7 +263,7 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
       labels: { ...authLabels(), "canvas.locale": vscode.env.language },
     });
     // The role follows as its own frame once read: `init` never waits on the network.
-    void this.sendRole();
+    if (!this.coach) void this.sendRole();
   }
 }
 

@@ -1,4 +1,10 @@
 {
+  "Install BFI to use an offline coach.": "Install BFI to use an offline coach.",
+  "Connect a chat model provider to use an online coach.": "Connect a chat model provider to use an online coach.",
+  "Use online coach": "Use online coach",
+  "Send row counts, epoch settings and past scores to {0} for each plan in this panel? Training files and weights stay local. Provider charges may apply.": "Send row counts, epoch settings and past scores to {0} for each plan in this panel? Training files and weights stay local. Provider charges may apply.",
+  "Offline coach · Local GGUF": "Offline coach · Local GGUF",
+  "Online coach · Choose provider": "Online coach · Choose provider",
   "Open Agent World": "Open Agent World",
   "Add an API key": "Add an API key",
   "Use Kimi Code login": "Use Kimi Code login",
