@@ -256,7 +256,7 @@ The whole World, one level or one object, as GLB. It is built as a clean tree in
 
 The web gains the replay VS Code has. A read-only endpoint turns existing records into World events for a time range: agent tool calls, task moves, session edits, meetings and commits. Agents and people stand at the desk or room bound to them.
 
-- Tool detail is kept 45 days and summarised daily after that. The timeline marks where detail ends.
+- Individual tool calls are kept 30 days, with file paths for the first 14, and are summarised daily after that. The timeline marks where detail ends.
 - Viewing replay needs access to the project. Another person's activity shows only what the viewer can already open. Website visitor recordings are not included.
 
 ## 10. VS Code and Synapse

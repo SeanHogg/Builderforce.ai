@@ -42,7 +42,8 @@ export interface SocialCampaignReadings {
 
 export interface WorkflowReadings {
   readonly live?: {
-    readonly definition: WorkflowGraphShape & {
+    readonly definition: {
+      readonly edges: WorkflowGraphShape['edges'];
       /** `kindName` is the step kind's label in the host's step catalog. */
       readonly nodes: readonly { readonly id: string; readonly label: string; readonly kindName: AnatomyText }[];
     };

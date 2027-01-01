@@ -8,7 +8,7 @@ import { Icon } from './Icon';
  * THE row of icon controls. Three uses, one look:
  *
  *  - `tabs`    which view you are in. The selected item shows icon + text, the rest the icon only.
- *              All items with an `href` → a `<nav>` of links; otherwise a tablist of buttons.
+ *              All items with an `href` → a navigation landmark of links; otherwise a tablist of buttons.
  *  - `toggle`  independent or exclusive on/off choices (`aria-pressed`).
  *  - `actions` icon only; the text appears on hover, on focus and while the item's panel is open.
  *
@@ -81,7 +81,7 @@ function stateProps(mode: IconBarMode, asLinks: boolean, selected: boolean): Rec
 }
 
 export function IconBar({ label, items, value, onPick, mode = 'tabs', linkAs: LinkTag = 'a', className }: IconBarProps) {
-  const rowRef = useRef<HTMLElement | null>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const asLinks = mode === 'tabs' && items.length > 0 && items.every((item) => item.href != null);
   const roving = mode !== 'toggle';
@@ -113,13 +113,12 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', linkAs: Li
     if (mode === 'tabs' && !asLinks && item && !item.disabled) onPick?.(item.id);
   };
 
-  const Row: ElementType = asLinks ? 'nav' : 'div';
   return (
-    <Row
+    <div
       ref={rowRef}
       className={['bf-iconbar', className].filter(Boolean).join(' ')}
       data-mode={mode}
-      role={asLinks ? undefined : ROW_ROLE[mode]}
+      role={asLinks ? 'navigation' : ROW_ROLE[mode]}
       aria-label={label}
       onKeyDown={onKeyDown}
       onBlur={(event: FocusEvent<HTMLElement>) => {
@@ -167,6 +166,6 @@ export function IconBar({ label, items, value, onPick, mode = 'tabs', linkAs: Li
           </Fragment>
         );
       })}
-    </Row>
+    </div>
   );
 }
