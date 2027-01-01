@@ -2,6 +2,8 @@
 
 Use this starter to teach a repeated behavior, such as asking for missing benchmark evidence before recommending a change. Put facts that change, such as current benchmark results, in a knowledge pack. Keep deterministic checks in the tools and release pipeline.
 
+To reproduce the Qwen3 coding experiment in Synapse, [open the coding workspace and run its training task](OPTIMIZATION.md#run-the-coding-experiment-in-synapse). It uses GitHub Actions for training and downloads the comparison to your computer.
+
 ## Run an experiment
 
 In BuilderForce Desktop, run **BuilderForce: New Project from Starter** and choose **Optimize a model**. The same starter opens Model Studio on the web. Existing projects can open the Optimize tab directly.
