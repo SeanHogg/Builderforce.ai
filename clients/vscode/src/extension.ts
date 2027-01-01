@@ -496,6 +496,12 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   context.subscriptions.push(insights);
 
   const experience = registerExperience(context); // Teach-once skills, routines, phone approvals (src/experience)
+  context.subscriptions.push(
+    vscode.commands.registerCommand("builderforce.trainingCoach", async (mode?: unknown) => {
+      const { trainingCoach } = await import("./trainingCoach");
+      await trainingCoach(context, mode);
+    }),
+  );
   registerModelStudio(context, () => experience.teachRows()); // Model Studio panel; Teach recordings feed its datasets
 
   // The Visualization panel — the board and the run's changes, in the editor area,

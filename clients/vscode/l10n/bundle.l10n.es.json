@@ -1,4 +1,10 @@
 {
+  "Install BFI to use an offline coach.": "Instala BFI para usar la guía sin conexión.",
+  "Connect a chat model provider to use an online coach.": "Conecta un proveedor de chat para usar la guía en línea.",
+  "Use online coach": "Usar guía en línea",
+  "Send row counts, epoch settings and past scores to {0} for each plan in this panel? Training files and weights stay local. Provider charges may apply.": "¿Enviar recuentos de filas, épocas y puntuaciones anteriores a {0} para cada plan de este panel? Los archivos de entrenamiento y los pesos se quedan en el equipo. El proveedor podría cobrar por ello.",
+  "Offline coach · Local GGUF": "Guía sin conexión · GGUF local",
+  "Online coach · Choose provider": "Guía en línea · Elegir proveedor",
   "Open Agent World": "Abrir el mundo de agentes",
   "Add an API key": "Añadir una clave de API",
   "Use Kimi Code login": "Usar el inicio de sesión de Kimi Code",

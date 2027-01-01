@@ -55,7 +55,7 @@ export function localVerdict(report: ContainerReport) {
   return optimizationVerdict({ baseline, retrieval, candidate, evalRows: report.evalRows });
 }
 
-async function digest(data: ArrayBuffer) {
+export async function digest(data: ArrayBuffer) {
   const raw = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(raw), b => b.toString(16).padStart(2, '0')).join('');
 }

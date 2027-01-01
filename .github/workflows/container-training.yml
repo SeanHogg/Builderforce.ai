@@ -15,6 +15,8 @@ on:
       - 'qa-e2e/scripts/training-retrieval.mjs'
       - 'packages/agent-tools/src/scan/**/runtimePerformance.mjs'
       - 'clients/vscode/webview/src/screens/ModelStudioScreen.tsx'
+      - 'clients/vscode/src/trainingCoach*.ts'
+      - 'clients/vscode/src/panels/modelStudioPanel*.ts'
       - 'clients/vscode/webview/src/engines/resourceModuleWorker.ts'
       - 'clients/vscode/webview/vite.config.ts'
       - 'pnpm-lock.yaml'
@@ -42,5 +44,11 @@ jobs:
         with:
           mode: restore
           consumers: clients/vscode frontend
+      - name: Check training choices, privacy boundaries and translations
+        run: |
+          pnpm --dir packages/model-studio run test
+          pnpm --dir frontend exec vitest run src/i18n/messages.test.ts
+          pnpm --dir clients/vscode exec vitest run trainingCoach modelStudioPanel commandParity nlsKeys
+          pnpm --dir clients/vscode run type-check
       - run: pnpm --dir clients/vscode run build:webview
       - run: node qa-e2e/scripts/container-training.mjs --synapse

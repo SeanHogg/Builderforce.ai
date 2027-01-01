@@ -173,6 +173,12 @@
     ],
     "commands": [
       {
+        "command": "builderforce.trainingCoach",
+        "title": "%command.trainingCoach%",
+        "category": "BuilderForce",
+        "icon": "$(mortar-board)"
+      },
+      {
         "command": "builderforce.openWorldAndChat",
         "title": "%command.openWorldAndChat%",
         "category": "BuilderForce"
@@ -699,11 +705,21 @@
       ],
       "editor/title": [
         {
+          "command": "builderforce.trainingCoach",
+          "when": "activeWebviewPanelId == builderforce.visualization",
+          "group": "navigation@1"
+        },
+        {
           "command": "builderforce.editorChat",
           "group": "navigation@-1"
         }
       ],
       "view/title": [
+        {
+          "command": "builderforce.trainingCoach",
+          "when": "view == builderforce.chatView || view == builderforce.launcher",
+          "group": "navigation@1"
+        },
         {
           "command": "builderforce.signIn",
           "when": "view == builderforce.chatView && !builderforce.signedIn",

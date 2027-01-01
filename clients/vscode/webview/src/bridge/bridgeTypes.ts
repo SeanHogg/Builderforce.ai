@@ -96,6 +96,7 @@ export interface InitData {
   view?: 'workspace' | 'project360' | 'backlog' | 'prd' | 'roadmap' | 'retros' | 'poker' | 'visualization' | 'audit-result' | 'modelStudio';
   /** The Model Studio tab `builderforce.openModelStudio` asked for (`view: 'modelStudio'`); checked against the Studio's own tab list. */
   modelStudioTab?: string;
+  trainingCoach?: { id: string; label: string };
   /**
    * Which SURFACE the workspace opens at — the difference between "open my chat" and
    * "open my canvas", which used to be the difference between two panels.

@@ -63,6 +63,20 @@ beforeEach(() => {
 });
 
 describe("builderforce.openModelStudio", () => {
+  it("opens coaching without reading a token, project, Teach recordings or network role", async () => {
+    const get = vi.fn();
+    const recommend = vi.fn().mockResolvedValue("2");
+    const panel = ModelStudioPanel.coached({ ...ctx, secrets: { get } } as never, "local", "BFI", recommend);
+    const pump = panel as unknown as { onMessage(m: unknown): Promise<void> };
+    await pump.onMessage({ type: "ready" });
+    expect(lastInit()).toMatchObject({ signedIn: false, token: null, project: undefined, trainingCoach: { id: "local", label: "BFI" } });
+    expect(get).not.toHaveBeenCalled();
+    expect(lastRole()).toBeUndefined();
+    await pump.onMessage({ type: "modelStudio.coach", id: "c", summary: "{}" });
+    expect(recommend).toHaveBeenCalledWith("{}");
+    await pump.onMessage({ type: "modelStudio.teachRows", id: "r" });
+    expect(base.state.responses.at(-1)).toMatchObject({ result: [] });
+  });
   it("regression: openModelStudio opens the modelStudio view with the requested tab", async () => {
     registerModelStudio(ctx as never, async () => []);
     const open = registered.get("builderforce.openModelStudio");

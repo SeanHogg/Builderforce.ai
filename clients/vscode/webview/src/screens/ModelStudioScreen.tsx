@@ -17,7 +17,7 @@
  */
 import { useEffect, useMemo } from 'react';
 import { IntlProvider, useTranslations } from 'use-intl';
-import { ModelStudio, ModelStudioHostProvider, createModelStudioClient, isModelStudioTab, type HostDatasetSource, type StudioEngines } from '@builderforce/model-studio';
+import { ContainerPanel, ModelStudio, ModelStudioHostProvider, createModelStudioClient, isModelStudioTab, type HostDatasetSource, type StudioEngines } from '@builderforce/model-studio';
 import type { DatasetRow } from '@builderforce/model-artifact';
 import { bytesToBase64 } from '@builderforce/base64-bytes';
 import { filenameFromResponse } from '@/lib/download';
@@ -80,6 +80,12 @@ function ModelStudioMount({ init }: { init: InitData }) {
   const role = useModelStudioRole();
   const host = useStudioHostKit({ downloadHost: 'vsix', client, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, runContainerTraining: trainLocally, datasetSources, role });
 
+  if (init.trainingCoach) {
+    const coach = { ...init.trainingCoach, recommend: (summary: string) => request<string>('modelStudio.coach', { summary }) };
+    return <ModelStudioHostProvider host={host}>
+      <ContainerPanel projectId="local" run={trainLocally} coach={coach} />
+    </ModelStudioHostProvider>;
+  }
   const projectId = init.project?.id;
   if (projectId == null) return <div className="bf-center">{t('noProject')}</div>;
   const tab = init.modelStudioTab && isModelStudioTab(init.modelStudioTab) ? init.modelStudioTab : 'overview';

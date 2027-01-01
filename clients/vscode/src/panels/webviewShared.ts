@@ -122,12 +122,15 @@ export abstract class WebviewPanelBase<M extends WebviewInbound = WebviewInbound
     );
   }
 
+  /** Tokenless local panels opt out of account and workspace operations. */
+  protected get allowSharedHostMessages(): boolean { return true; }
+
   /** Route the shared, host-owned cases; delegate everything else to the subclass.
    *  The shared set lives in `webviewHostBridge` because the chat VIEW
    *  answers the same messages and cannot extend this panel base. */
   private async dispatchMessage(msg: M): Promise<void> {
     if (this.disposed) return;
-    if (await handleSharedHostMessage(this.ctx, this.webview, msg, this.panel)) return;
+    if (this.allowSharedHostMessages && await handleSharedHostMessage(this.ctx, this.webview, msg, this.panel)) return;
     await this.onMessage(msg);
   }
 
