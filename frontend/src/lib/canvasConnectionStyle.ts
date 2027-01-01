@@ -19,15 +19,13 @@
  * is derived from the other.
  *
  * ── WHY THE VALUES ARE CLOSED ───────────────────────────────────────────────────
- * Three small closed sets rather than free CSS. Every value maps to something React Flow
+ * Three small closed sets rather than free CSS. Every value maps to something the World
  * can actually draw, so a stored style always renders; a free `strokeDasharray` string
  * would let a board hold a value the renderer silently drops, which is the same silent
  * degradation `STENCIL_SHAPES` is a single list to prevent.
  */
 
-// Types only: this module is reached from the root layout (Sidebar → SessionList → canvasBoard),
-// and the `MarkerType` VALUE import put all of React Flow + d3 in every Worker route function.
-// `EdgeMarker['type']` accepts React Flow's own marker strings, so the values below are its.
+// Types only: this module is reached from the root layout (Sidebar → SessionList → canvasBoard).
 import type { Edge, EdgeMarker } from '@/domains/canvas/domain/boardGraph';
 
 /** How the stroke is drawn. */
@@ -46,14 +44,10 @@ export const CONNECTION_ENDS = ['arrow', 'open', 'both', 'none'] as const;
 export type ConnectionEnds = typeof CONNECTION_ENDS[number];
 
 /**
- * How the line gets there.
- *
- * The four React Flow already routes. `elbow` is `step`'s name in every diagramming tool
- * a person has used before this one, so the LABEL says elbow and the value stays React
- * Flow's own — translating at the boundary is what this codebase refuses to do for shape
- * names, and the same argument holds here.
+ * How the line gets there: the two routes the World draws. A board saved with one of the older routes (`step`, `bezier`)
+ * reads as the default, `smoothstep`, which is how the World already drew it.
  */
-export const CONNECTION_ROUTERS = ['smoothstep', 'step', 'straight', 'bezier'] as const;
+export const CONNECTION_ROUTERS = ['smoothstep', 'straight'] as const;
 export type ConnectionRouter = typeof CONNECTION_ROUTERS[number];
 
 export interface ConnectionStyle {
@@ -92,7 +86,7 @@ const closed: EdgeMarker = { type: 'arrowclosed', width: 16, height: 16 };
 const open: EdgeMarker = { type: 'arrow', width: 18, height: 18 };
 
 /**
- * The React Flow props one style produces.
+ * The drawn part of an edge one style produces.
  *
  * ONE translation, used when an edge is created, when a selection is restyled and when a
  * saved board is read back. Three call sites computing this themselves is three edges
@@ -102,8 +96,7 @@ const open: EdgeMarker = { type: 'arrow', width: 18, height: 18 };
 export function edgeVisuals(style: ConnectionStyle): Pick<Edge, 'type' | 'style' | 'markerEnd' | 'markerStart'> {
   const dash = DASH[style.line];
   return {
-    // React Flow spells its bezier router `default`; every other value is its own name.
-    type: style.router === 'bezier' ? 'default' : style.router,
+    type: style.router,
     style: {
       stroke: 'var(--canvas-edge)',
       strokeWidth: 1.5,
