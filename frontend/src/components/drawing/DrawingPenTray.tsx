@@ -1,9 +1,13 @@
 import { memo, useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { DRAWING_TOOLS, type DrawingPen } from '@/lib/canvasDrawing';
+import { IconBar } from '@builderforce/design-system/react';
+import { DRAWING_TOOLS, type CanvasDrawingTool, type DrawingPen } from '@/lib/canvasDrawing';
 import { resolveExportColor } from '@/lib/creation/exportColors';
-import { DRAWING_TOOL_GLYPH } from './drawingConstants';
 import styles from './drawingPenTray.module.css';
+
+const TOOL_ICON: Readonly<Record<CanvasDrawingTool, string>> = {
+  pen: 'pen-tool', highlighter: 'highlighter', line: 'line', rect: 'rectangle', ellipse: 'ellipse', text: 'text', eraser: 'eraser',
+};
 
 export interface DrawingPenTrayProps {
   pen: DrawingPen;
@@ -26,14 +30,9 @@ export const DrawingPenTray = memo(function DrawingPenTray({ pen, onChoose, chil
   const [fallbackHex, setFallbackHex] = useState('');
   useEffect(() => setFallbackHex(resolveExportColor('penFallback')), []);
   return <div className={[styles.tray, className].filter(Boolean).join(' ')} role="toolbar" aria-label={t('drawing.toolbar')}>
-    {DRAWING_TOOLS.map((tool) => <button
-      key={tool}
-      type="button"
-      aria-pressed={pen.tool === tool}
-      title={t(`drawing.tool.${tool}` as 'drawing.tool.pen')}
-      aria-label={t(`drawing.tool.${tool}` as 'drawing.tool.pen')}
-      onClick={() => onChoose({ tool })}
-    ><span aria-hidden>{DRAWING_TOOL_GLYPH[tool]}</span><b>{t(`drawing.tool.${tool}` as 'drawing.tool.pen')}</b></button>)}
+    <IconBar mode="toggle" label={t('drawing.toolbar')} value={pen.tool} items={DRAWING_TOOLS.map((tool) => ({
+      id: tool, label: t(`drawing.tool.${tool}` as 'drawing.tool.pen'), icon: TOOL_ICON[tool], run: () => onChoose({ tool }),
+    }))} />
     <label className={styles.color}>{t('drawing.color')}<input
       type="color"
       value={pen.color.startsWith('#') ? pen.color : fallbackHex}

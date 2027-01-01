@@ -4,8 +4,8 @@ import { canvasStrokes, clampDrawingDimension, drawingHasRoom, MAX_STROKES, type
 import { DrawingPenTray } from '@/components/drawing/DrawingPenTray';
 import { DrawingSurface } from '@/components/drawing/DrawingSurface';
 import { useConfirm } from '@/components/ConfirmProvider';
+import { IconBar } from '@builderforce/design-system/react';
 import type { BlockRendererProps } from './blockRenderers';
-import { gutterButtonStyle } from './blockStyles';
 
 /** `currentColor` reads on the light and the dark surface alike. */
 const DEFAULT_PEN: DrawingPen = { tool: 'pen', color: 'currentColor', width: 3 };
@@ -39,9 +39,11 @@ export function DrawingBlock({ block, readOnly, onFocus, strokeOps, t }: BlockRe
       {!readOnly && (
         <DrawingPenTray pen={pen} onChoose={(patch) => setPen((current) => ({ ...current, ...patch }))}>
           {strokes.length > 0 && (
-            <button type="button" style={{ ...gutterButtonStyle, width: 'auto', height: 'auto', minHeight: 44, padding: '4px 10px', marginLeft: 'auto' }} onClick={() => void clear()}>
-              {t('blocks.drawing.clear')}
-            </button>
+            <div style={{ marginLeft: 'auto' }}>
+              <IconBar mode="actions" label={t('blocks.drawing.clear')} value={null} items={[
+                { id: 'clear', label: t('blocks.drawing.clear'), icon: 'trash', tone: 'danger', run: () => void clear() },
+              ]} />
+            </div>
           )}
         </DrawingPenTray>
       )}

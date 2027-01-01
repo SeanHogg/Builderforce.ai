@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { IconBar } from '@builderforce/design-system/react';
 import { DrawingPenTray } from '@/components/drawing/DrawingPenTray';
 import { useCanvasDrawingSlice } from '../canvasBoardSlices';
 import { DEFAULT_DRAWING_PREFERENCES, writeDrawingPreferences, type DrawingPreferences } from '../drawingPreferences';
@@ -17,6 +18,8 @@ export function CanvasDrawingToolbar() {
   /** Every choice persists, because marking up a board is twenty strokes in a row. */
   const choose = (patch: Partial<DrawingPreferences>) => setDrawing((current) => { const next = { ...(current ?? DEFAULT_DRAWING_PREFERENCES), ...patch }; writeDrawingPreferences(next); return next; });
   return <DrawingPenTray className={styles.drawingToolbar} pen={drawing} onChoose={choose}>
-    <button type="button" className={styles.drawingDone} onClick={() => setDrawing(null)}>{t('stopDrawing')}</button>
+    <IconBar mode="actions" className={styles.drawingDone} label={t('stopDrawing')} value={null} items={[
+      { id: 'stop', label: t('stopDrawing'), icon: 'close', run: () => setDrawing(null) },
+    ]} />
   </DrawingPenTray>;
 }

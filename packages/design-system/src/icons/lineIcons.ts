@@ -200,4 +200,11 @@ export const LINE_ICONS = {
   'rotate-right': '<path d="M20 4v5h-5M19.4 9A8.5 8.5 0 1 0 20.5 13"/>',
   'flip-horizontal': '<path d="M12 3v3M12 10.5v3M12 18v3M9 6.5 3 17.5h6ZM15 6.5l6 11h-6Z"/>',
   'flip-vertical': '<path d="M3 12h3M10.5 12h3M18 12h3M6.5 9 17.5 3v6ZM6.5 15l11 6v-6Z"/>',
+  /** What a drawing tool leaves on the page (the pen itself is `pen-tool`). */
+  'highlighter': '<path d="M9.5 13.5 17 4l4 3.5-8 9ZM9.5 13.5 8 17l1.5 1.5 3.5-2M3 21h9"/>',
+  'line': '<path d="M5 19 19 5"/>',
+  'rectangle': '<rect x="3.5" y="6" width="17" height="12" rx="1"/>',
+  'ellipse': '<ellipse cx="12" cy="12" rx="9" ry="7"/>',
+  'text': '<path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/>',
+  'eraser': '<path d="m8 20-4.5-4.5a1.5 1.5 0 0 1 0-2L13 4l7 7-9 9ZM8.5 8.5l7 7M8 20h13"/>',
 } as const satisfies Readonly<Record<string, string>>;
