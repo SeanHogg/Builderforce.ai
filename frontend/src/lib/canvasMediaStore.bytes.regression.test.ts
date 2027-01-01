@@ -14,7 +14,7 @@ beforeEach(() => { stream.mockReset(); vi.unstubAllGlobals(); });
 it('reads a model file through the signed-in request', async () => {
   stream.mockResolvedValue(new Response(new Uint8Array([1, 2, 3])));
   expect([...new Uint8Array(await readCanvasMediaBytes(URL_OF_MODEL))]).toEqual([1, 2, 3]);
-  expect(stream).toHaveBeenCalledWith('/api/brain/uploads/7/u/tower.glb', {});
+  expect(stream).toHaveBeenCalledWith('/api/brain/uploads/7/u/tower.glb', undefined);
 });
 
 it.each([URL_OF_MODEL, 'https://files.example/tower.glb'])('regression: gives up the request itself, and says so in the caller\'s own words: %s', async (url) => {
