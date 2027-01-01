@@ -60,10 +60,12 @@ async function read(): Promise<{ design: { layout: string } | null; before?: { l
 /** What is on disk, looked at without the host: the room, and the one kept before it. */
 const layouts = async () => [ROOM, BEFORE].map((path) => { const text = files.get(path); return text && (JSON.parse(text) as { layout: string }).layout; });
 
-beforeEach(() => {
+beforeEach(async () => {
   files.clear();
   disk.writes.length = 0;
   disk.refused.clear();
+  // The World opens: a replaced room the last test could not store is not owed to this one.
+  await read();
   warn.mockClear();
 });
 

@@ -103,7 +103,7 @@ export async function ensureCeremonyMeeting(
       memberName: ceremonyParticipants.memberName,
     })
     .from(ceremonyParticipants)
-    .where(eq(ceremonyParticipants.sessionId, session.id));
+    .where(scopedToTenant(ceremonyParticipants, session.tenantId, eq(ceremonyParticipants.sessionId, session.id)));
 
   await addToLiveMeeting(db, env, { id: meeting.id, tenantId: session.tenantId }, roster.map((p) => ({
     ...p, role: p.memberRef === session.facilitatorId ? 'host' : 'attendee', response: 'invited',
@@ -112,7 +112,7 @@ export async function ensureCeremonyMeeting(
   await db
     .update(ceremonySessions)
     .set({ meetingId: meeting.id, updatedAt: new Date() })
-    .where(eq(ceremonySessions.id, session.id));
+    .where(scopedToTenant(ceremonySessions, session.tenantId, eq(ceremonySessions.id, session.id)));
 
   return { meetingId: meeting.id, roomKey: meeting.roomKey };
 }

@@ -157,7 +157,8 @@ describe('inside the image and podcast editors', () => {
     const onChange = vi.fn();
     const edit = { ...defaultImageEdit(), flipX: true };
     render(<ImageEditorControls edit={edit} onChange={onChange} />);
-    expectItem(button('Flip horizontal'), true);
+    // An action that is on shows its text by being the selected one (`iconBar.css`).
+    expect(button('Flip horizontal')).toHaveAttribute('data-selected', 'true');
     expect(button('Flip horizontal')).toHaveAttribute('aria-pressed', 'true');
     for (const name of ['Rotate left', 'Rotate right', 'Flip vertical']) expectItem(button(name), false);
     fireEvent.click(button('Rotate left'));

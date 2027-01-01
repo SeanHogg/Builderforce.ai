@@ -89,10 +89,9 @@ export class MediaDownloadDropped extends Error {
  */
 async function fetchCanvasMedia(url: string, signal?: AbortSignal): Promise<Response> {
   const uploadPath = authenticatedUploadPath(url);
-  const stoppable: Pick<RequestInit, 'signal'> = signal ? { signal } : {};
   const asked = uploadPath
-    ? apiRequestStream(uploadPath, stoppable)
-    : fetchWithTransportReport(url, { mode: 'cors', credentials: 'omit', ...stoppable }, { silent: true });
+    ? apiRequestStream(uploadPath, ...(signal ? [{ signal }] : []))
+    : fetchWithTransportReport(url, { mode: 'cors', credentials: 'omit', ...(signal ? { signal } : {}) }, { silent: true });
   const response = await asked.catch((error: unknown) => {
     // The transport words an ended request as a failure to connect.
     signal?.throwIfAborted();

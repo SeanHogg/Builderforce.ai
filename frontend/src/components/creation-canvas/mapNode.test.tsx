@@ -45,7 +45,8 @@ describe('Map object', () => {
       [[-90.4, 45.1], [-83.4, 45.1], [-83.4, 48.3], [-90.4, 48.3], [-90.4, 45.1]],
     ];
     const { container } = renderMap({ mapPoints: POINTS, mapRegion: MICHIGAN, mapOutline: rings });
-    expect(container.querySelectorAll('path')).toHaveLength(2);
+    // Counted in the map itself: the card's icons are paths too.
+    expect(container.querySelectorAll('svg[role="img"] path')).toHaveLength(2);
   });
 
   it('sizes markers by value, largest for the largest district', () => {

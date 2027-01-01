@@ -28,7 +28,7 @@ export interface KeptRooms {
   refused: RefusedRoom[];
 }
 
-type StoredObjects = ReadonlyArray<{ id: string; content: unknown }>;
+type StoredObjects = ReadonlyArray<{ id: string; content?: unknown }>;
 const keyOf = (id: string): string => id.toLowerCase();
 
 /** Who is told that a room was kept: a person's app can be updated, an agent or an integration cannot. */

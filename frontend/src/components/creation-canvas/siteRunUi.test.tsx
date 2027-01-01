@@ -31,8 +31,13 @@ describe('SiteRunControl — the ONE Play/Stop', () => {
   it('says Stop while it is live, and is disabled while it starts', () => {
     const { rerender } = render(<RunButtonOf run={run('live', true)} />);
     expect(screen.getByRole('button', { name: copy.stop })).toBeEnabled();
-    rerender(<RunButtonOf run={run('starting', true)} />);
-    expect(screen.getByRole('button', { name: copy.startingVeil })).toBeDisabled();
+    const starting = run('starting', true);
+    rerender(<RunButtonOf run={starting} />);
+    // It stays in the keyboard order, says it is disabled, and does nothing.
+    const button = screen.getByRole('button', { name: copy.startingVeil });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(starting.toggle).not.toHaveBeenCalled();
   });
 
   it('offers Play again after a failed run', () => {
