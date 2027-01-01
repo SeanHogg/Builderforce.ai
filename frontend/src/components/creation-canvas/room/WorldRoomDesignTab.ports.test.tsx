@@ -95,7 +95,7 @@ describe('an export', () => {
     openBoard({ design: modelled });
     press('exportModel');
     await exportFile();
-    expect(readCanvasMediaBytes).toHaveBeenCalledWith(MODEL_URL);
+    expect(readCanvasMediaBytes).toHaveBeenCalledWith(MODEL_URL, expect.any(AbortSignal));
     expect(screen.queryByText(key('exportOmittedModel'))).toBeNull();
   });
 });

@@ -45,7 +45,7 @@ async function readModels({ design, readModel }: RoomExportRequest, twin: TwinDo
         onProgress({ step: 'reading', n, total: wanted.size });
         try {
             if (!readModel) continue;
-            const data = await readModel(url);
+            const data = await readModel(url, signal);
             signal.throwIfAborted();
             models.set(url, readTwinModel({ data, format }, { id: `model-${n}`, name: `Model ${n}` }).model);
         } catch (error) {
