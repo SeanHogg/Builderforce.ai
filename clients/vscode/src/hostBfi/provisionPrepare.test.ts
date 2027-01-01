@@ -47,6 +47,17 @@ describe("ModelProvisioner.prepare", () => {
     expect(d.onReady).toHaveBeenCalledTimes(1);
   });
 
+  it("regression: waits for the model the installer ships, and never downloads one beside it", async () => {
+    const cached: string[] = [];
+    let copied: (() => void) | undefined;
+    const d = { ...deps(cached), settled: new Promise<void>((resolve) => { copied = resolve; }) };
+    const done = createModelProvisioner(d).prepare();
+    cached.push("local/bfi/bonsai-1.7b-q1_0");
+    copied?.();
+    expect(await done).toBe("cached");
+    expect(d.store.download).not.toHaveBeenCalled();
+  });
+
   it("says when a model is already on the machine, without downloading", async () => {
     const d = deps(["local/bfi/bonsai-4b-q1_0"]);
     expect(await createModelProvisioner(d).prepare()).toBe("cached");

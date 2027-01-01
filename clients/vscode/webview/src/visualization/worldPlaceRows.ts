@@ -25,6 +25,7 @@ export const reviewSiteLandmark = (id: string): AgentWorldLandmark | undefined =
 const HOST_PAGES: readonly { kind: string; landmark: AgentWorldLandmark }[] = [
   { kind: 'knowledge', landmark: 'knowledge' },
   { kind: 'marketplace', landmark: 'workshop' },
+  { kind: 'connections', landmark: 'gateway' },
 ];
 
 /** A titled place of this host: absent while the host sends no title for it. */

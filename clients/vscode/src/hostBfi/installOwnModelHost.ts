@@ -21,8 +21,12 @@ import { activityLabel } from "./activityLabel";
 import { firstNativeFailureOf, isAddonMismatch, nativeFailureLine } from "./nativeFailure";
 import { createOwnModelSpanPoster, currentSpanWorkspace, installOwnModelSpanPoster } from "./ownModelSpanPoster";
 import { installHostBfiRuntime, type HostBfiRuntime } from "./runtime";
+import { bundledModelDir } from "../localServer/bfiBinary";
 
 export { refreshTenantModelsForPicker } from "../models/refreshTenantModels";
+
+/** The shipped models already given to this person (`globalState`). */
+const SEEDED_MODELS_KEY = "builderforce.seededModels";
 
 export interface OwnModelHost {
   hostBfi: HostBfiRuntime;
@@ -52,6 +56,14 @@ export function installOwnModelHost(
     extensionPath: context.extensionPath,
     storagePath: context.globalStorageUri.fsPath,
     bridge,
+    // BuilderForce Desktop ships a model: a new install answers at once, offline and with no account.
+    bundledModels: {
+      dir: bundledModelDir(vscode.env.appRoot, process.platform),
+      seeded: {
+        has: (file) => context.globalState.get<string[]>(SEEDED_MODELS_KEY, []).includes(file),
+        add: (file) => context.globalState.update(SEEDED_MODELS_KEY, [...context.globalState.get<string[]>(SEEDED_MODELS_KEY, []), file]),
+      },
+    },
     // The tenant's own models (`tenantModelRows.ts`), read per call.
     tenantRows: () => tenantModels?.rows.rows() ?? [],
     // A tenant model's files come through the signed-in API client; its serve span goes to the span ingest.

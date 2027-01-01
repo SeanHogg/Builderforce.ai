@@ -1,14 +1,26 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { stat } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import * as vscode from "vscode";
+import { defaultModelStoreDir } from "@seanhogg/builderforce-local-inference";
 import { resolveBfiBinary } from "./localServer/bfiBinary";
 import { isFile } from "./localServer/nodeServerChild";
 import { ModelStudioPanel } from "./panels/modelStudioPanel";
 import { boundedCoach } from "./trainingCoachPolicy";
+
+/** The only model in the store (the one BuilderForce Desktop ships, on a new install) is used as it is; otherwise the person picks a file. */
+async function localModelFile(label: string): Promise<string | undefined> {
+  const store = defaultModelStoreDir(process.env, homedir());
+  const models = (await readdir(store).catch(() => [])).filter(name => /\.gguf$/i.test(name));
+  if (models.length === 1) return join(store, models[0]!);
+  const [uri] = await vscode.window.showOpenDialog({
+    title: label, canSelectMany: false, canSelectFolders: false, filters: { GGUF: ["gguf"] }, defaultUri: vscode.Uri.file(store),
+  }) ?? [];
+  return uri?.scheme === "file" && /\.gguf$/i.test(uri.fsPath) ? uri.fsPath : undefined;
+}
 
 async function offline(context: vscode.ExtensionContext, label: string) {
   const binary = await resolveBfiBinary({ appRoot: vscode.env.appRoot, homedir: homedir(), platform: process.platform, env: process.env, isFile });
@@ -16,12 +28,8 @@ async function offline(context: vscode.ExtensionContext, label: string) {
     await vscode.window.showErrorMessage(vscode.l10n.t("Install BFI to use an offline coach."));
     return;
   }
-  const [uri] = await vscode.window.showOpenDialog({
-    title: label, canSelectMany: false, canSelectFolders: false, filters: { GGUF: ["gguf"] },
-    defaultUri: vscode.Uri.file(join(homedir(), ".builderforce", "models")),
-  }) ?? [];
-  if (!uri || uri.scheme !== "file" || !/\.gguf$/i.test(uri.fsPath)) return;
-  const path = uri.fsPath;
+  const path = await localModelFile(label);
+  if (!path) return;
   const source = await stat(path);
   if (!source.isFile()) return;
   const id = createHash("sha256").update(JSON.stringify([path, source.size, source.mtimeMs])).digest("hex");

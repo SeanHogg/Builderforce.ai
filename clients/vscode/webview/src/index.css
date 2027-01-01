@@ -223,6 +223,9 @@ select option {
   background: var(--bf-warning-bg);
   border-color: var(--bf-warning);
 }
+/* A notice with buttons: its text has the whole row, and the buttons wrap below it, so neither is squeezed in a narrow sidebar. */
+.bf-notice--actions { flex-wrap: wrap; }
+.bf-notice--actions > span { flex: 1 1 100%; min-width: 0; }
 
 
 /* The composer is the shared PromptPanel: one filled box, lit by the accent ring while

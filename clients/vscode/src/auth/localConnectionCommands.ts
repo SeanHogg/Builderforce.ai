@@ -1,45 +1,28 @@
 import * as vscode from "vscode";
-import { API_KEY_RUNTIMES } from "@seanhogg/builderforce-local-inference";
-import { bindLocalApiKeys } from "./localApiKeys";
-import { openAgentSettings } from "../agents/openAgentSettings";
-import { manageByoConnections } from "./byoConnections";
-import { getApiKey } from "../gateway/gateway";
+import { findLocalAgent } from "@builderforce/local-agent-catalog";
+import { openAgentTerminal } from "./connectionsPlace";
+import { bindLocalApiKeys, type LocalKeyStore } from "./localApiKeys";
 
-export function registerLocalConnections(ctx: vscode.ExtensionContext, refresh: () => void): void {
+/** The API keys kept on this computer, loaded and followed for as long as the extension runs. */
+export function activateLocalKeys(ctx: vscode.ExtensionContext, refresh: () => void): LocalKeyStore {
   const store = bindLocalApiKeys(ctx.secrets);
-  const ready = store.load().then(refresh);
-  async function editKey(add: boolean) {
-    await ready;
-    const configured = store.endpoints();
-    const rows = API_KEY_RUNTIMES.filter(r => add || configured[r.id]).map(runtime => ({ label: runtime.label, runtime }));
-    const picked = await vscode.window.showQuickPick(rows, { title: add ? vscode.l10n.t("Add an API key") : vscode.l10n.t("Remove an API key") });
-    if (!picked) return;
-    if (!add) return store.remove(picked.runtime);
-    const key = await vscode.window.showInputBox({ title: picked.label, prompt: vscode.l10n.t("Enter your provider API key"), password: true, ignoreFocusOut: true });
-    if (key?.trim() && !await store.add(picked.runtime, key.trim(), fetch)) {
-      void vscode.window.showErrorMessage(vscode.l10n.t("The provider did not return a model list. The key was not saved."));
-    }
-  }
+  void store.load().then(refresh);
   ctx.subscriptions.push(
     ctx.secrets.onDidChange(event => { void store.changed(event.key).then(changed => { if (changed) refresh(); }); }),
-    vscode.commands.registerCommand("builderforce.addApiKey", () => editKey(true)),
-    vscode.commands.registerCommand("builderforce.removeApiKey", () => editKey(false)),
-    vscode.commands.registerCommand("builderforce.manageByoConnections", async () => {
-      if (await getApiKey(ctx.secrets)) return manageByoConnections(ctx.secrets);
-      const picked = await vscode.window.showQuickPick([
-        { label: vscode.l10n.t("Add an API key"), run: () => editKey(true) },
-        { label: vscode.l10n.t("Remove an API key"), run: () => editKey(false) },
-        { label: vscode.l10n.t("Use Kimi Code login"), run: openKimiLogin },
-        { label: vscode.l10n.t("Manage installed agents"), run: openAgentSettings },
-        { label: vscode.l10n.t("Sign in"), run: () => vscode.commands.executeCommand("builderforce.signIn") },
-      ]);
-      await picked?.run();
-    }),
+  );
+  return store;
+}
+
+/** Every command about a plan or a key opens the one page that manages them, signed in or not. */
+export function registerConnectionCommands(openConnections: () => Promise<void>): vscode.Disposable {
+  return vscode.Disposable.from(
+    vscode.commands.registerCommand("builderforce.manageByoConnections", openConnections),
+    vscode.commands.registerCommand("builderforce.addApiKey", openConnections),
+    vscode.commands.registerCommand("builderforce.removeApiKey", openConnections),
   );
 }
 
 export function openKimiLogin(): void {
-  const terminal = vscode.window.createTerminal({ name: "Kimi Code" });
-  terminal.show();
-  terminal.sendText("kimi login");
+  const kimi = findLocalAgent("kimi");
+  if (kimi) openAgentTerminal(kimi);
 }

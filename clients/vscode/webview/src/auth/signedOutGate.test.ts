@@ -13,8 +13,8 @@ describe('regression: offline never walls local views', () => {
       expect(gatewayOnlyView(view)).toBe(true);
     }
   });
-  it('regression: the Model Studio reads the gateway, so a missing token walls it like Evermind', () => {
-    expect(gatewayOnlyView('modelStudio')).toBe(true);
+  it('regression: the Model Studio trains on this computer, so neither a missing account nor a dead network walls it', () => {
+    expect(gatewayOnlyView('modelStudio')).toBe(false);
   });
 });
 

@@ -37,7 +37,7 @@ vi.mock("./projectTypeActions", () => ({ runProjectTypeActions: (...a: unknown[]
 import { newAiProject } from "./newAiProject";
 
 const context = {} as never;
-const signedIn = async () => true;
+const signedIn = { connected: async () => true, ensureSignedIn: async () => true };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -47,6 +47,23 @@ beforeEach(() => {
 });
 
 describe("newAiProject", () => {
+  it("regression: trains a model with no account: no sign-in, no name, no server project", async () => {
+    const account = { connected: async () => false, ensureSignedIn: vi.fn(async () => false) };
+    for (const id of ["ai-scratch", "ai-existing", "ai-knowledge-pack", "ai-optimization"]) await newAiProject(context, account, id);
+    expect(runProjectTypeActions).toHaveBeenCalledTimes(4);
+    expect(runProjectTypeActions).toHaveBeenLastCalledWith([{ kind: "command", command: "builderforce.openModelStudio", args: { tab: "optimize" } }], expect.objectContaining({ projectId: "local" }));
+    expect(account.ensureSignedIn).not.toHaveBeenCalled();
+    expect(createProjectInteractive).not.toHaveBeenCalled();
+    expect(files.size).toBe(0);
+  });
+
+  it("asks for the account only for a type that lives on the server", async () => {
+    const account = { connected: async () => false, ensureSignedIn: vi.fn(async () => false) };
+    await newAiProject(context, account, "movie");
+    expect(account.ensureSignedIn).toHaveBeenCalledTimes(1);
+    expect(createProjectInteractive).not.toHaveBeenCalled();
+  });
+
   it("falls back to the picker for an unknown type id", async () => {
     showQuickPick.mockResolvedValue(undefined);
     await newAiProject(context, signedIn, "nope");

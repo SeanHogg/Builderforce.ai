@@ -58,7 +58,8 @@ const localEvaluator: StudioLocalEvaluator = {
   evaluate: (evalRequest) => request<StudioLocalEvalOutcome>('modelStudio.localEval', { request: evalRequest }, { timeoutMs: LOCAL_EVAL_TIMEOUT_MS }),
 };
 
-export function ModelStudioScreen({ init }: { init: InitData }) {
+/** `local`: no account, no project or no connection, so only what runs on this computer. */
+export function ModelStudioScreen({ init, local }: { init: InitData; local: boolean }) {
   const { locale, messages } = canvasMessages(init);
   // The Studio's panels use the board's theme tokens; the editor's theme picks which palette.
   useEffect(() => {
@@ -66,12 +67,12 @@ export function ModelStudioScreen({ init }: { init: InitData }) {
   }, [init.colorTheme]);
   return (
     <IntlProvider locale={locale} messages={messages}>
-      <ModelStudioMount init={init} />
+      <ModelStudioMount init={init} local={local} />
     </IntlProvider>
   );
 }
 
-function ModelStudioMount({ init }: { init: InitData }) {
+function ModelStudioMount({ init, local }: { init: InitData; local: boolean }) {
   const t = useTranslations('modelStudioHost');
   const client = useMemo(() => {
     const onUnauthorized = () => refreshToken();
@@ -104,13 +105,11 @@ function ModelStudioMount({ init }: { init: InitData }) {
       <ContainerPanel projectId="local" run={trainLocally} coach={coach} />
     </ModelStudioHostProvider>;
   }
-  const projectId = init.project?.id;
-  if (projectId == null) return <div className="bf-center">{t('noProject')}</div>;
   const tab = init.modelStudioTab && isModelStudioTab(init.modelStudioTab) ? init.modelStudioTab : 'overview';
   return (
     <ModelStudioHostProvider host={host}>
       {/* Keyed by the requested tab: a second `openModelStudio` with another tab re-opens on it. */}
-      <ModelStudio key={tab} projectId={projectId} initialTab={tab} />
+      <ModelStudio key={tab} projectId={local ? 'local' : init.project!.id} local={local} initialTab={tab} />
     </ModelStudioHostProvider>
   );
 }

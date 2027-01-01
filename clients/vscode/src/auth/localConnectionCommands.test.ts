@@ -1,25 +1,23 @@
 import { expect, it, vi } from "vitest";
-import type { ExtensionContext } from "vscode";
 
-const ui = vi.hoisted(() => ({
-  commands: new Map<string, () => Promise<void>>(),
-  showQuickPick: vi.fn(),
-  remote: vi.fn(),
-}));
+const registered = vi.hoisted(() => new Map<string, () => Promise<void>>());
 vi.mock("vscode", () => ({
-  l10n: { t: (text: string) => text },
-  window: { showQuickPick: ui.showQuickPick },
-  commands: { registerCommand: (id: string, fn: () => Promise<void>) => ui.commands.set(id, fn) },
+  commands: { registerCommand: (id: string, run: () => Promise<void>) => { registered.set(id, run); return { dispose() {} }; } },
+  Disposable: { from: () => ({ dispose() {} }) },
 }));
-vi.mock("../gateway/gateway", () => ({ getApiKey: async () => undefined }));
-vi.mock("./byoConnections", () => ({ manageByoConnections: ui.remote }));
+vi.mock("./connectionsPlace", () => ({ openAgentTerminal: vi.fn() }));
 
-import { registerLocalConnections } from "./localConnectionCommands";
-it("regression: managing connections signed out opens local account actions", async () => {
-  registerLocalConnections({ secrets: { get: async () => undefined, onDidChange: vi.fn() }, subscriptions: [] } as unknown as ExtensionContext, vi.fn());
-  await ui.commands.get("builderforce.manageByoConnections")!();
-  expect(ui.remote).not.toHaveBeenCalled();
-  expect(ui.showQuickPick.mock.calls[0]?.[0].map((row: { label: string }) => row.label)).toEqual([
-    "Add an API key", "Remove an API key", "Use Kimi Code login", "Manage installed agents", "Sign in",
-  ]);
+import { openAgentTerminal } from "./connectionsPlace";
+import { openKimiLogin, registerConnectionCommands } from "./localConnectionCommands";
+
+it("regression: every connection command opens the Connections page, which asks nobody to sign in first", async () => {
+  const open = vi.fn(async () => undefined);
+  registerConnectionCommands(open);
+  for (const id of ["builderforce.manageByoConnections", "builderforce.addApiKey", "builderforce.removeApiKey"]) await registered.get(id)!();
+  expect(open).toHaveBeenCalledTimes(3);
+});
+
+it("the Kimi login runs Kimi's own sign-in", () => {
+  openKimiLogin();
+  expect(openAgentTerminal).toHaveBeenCalledWith(expect.objectContaining({ detectBin: "kimi", signInArgs: ["login"] }));
 });

@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 import { invalidateProjectEvermind } from "../bfApi";
+import { ConnectionsPlace, type ConnectionsPorts } from "../auth/connectionsPlace";
+import { registerConnectionCommands } from "../auth/localConnectionCommands";
 import { openWorkspace } from "../workspace/openWorkspace";
 import { revealChatView } from "./chatView";
 import { EvermindPlace } from "./evermindPlace";
@@ -16,6 +18,8 @@ import { commandTitles } from "./worldSections/rowActions";
 export interface WorldPlacesSources extends WorldSectionSources {
   /** The Procedures page's side of the panel (`experience/skillsPlace.ts`). */
   readonly skills: WorldPanelParts;
+  /** The Connections page's side of the panel. */
+  readonly connections: ConnectionsPorts;
 }
 
 /**
@@ -35,12 +39,14 @@ export function registerWorldPlaces(ctx: vscode.ExtensionContext, src: WorldPlac
   VisualizationPanel.useParts((link) => [
     new WorldSectionsFeed(worldSectionGroups(src), titleOf, link, badge.repaint),
     new EvermindPlace(ctx, link),
+    new ConnectionsPlace(src.connections, link),
     ...src.skills(link),
   ]);
 
   return vscode.Disposable.from(
     launcher,
     badge,
+    registerConnectionCommands(() => openPlace({ kind: "connections" })),
     registerLegacyViewCommands({ openPlace, openChat, openInsights: () => VisualizationPanel.openInsights(ctx) }),
     vscode.commands.registerCommand("builderforce.refreshWork", () => {
       void vscode.commands.executeCommand("builderforce.refreshSessions");

@@ -126,7 +126,7 @@ export class LocalAgentRegistry implements vscode.Disposable {
     if (!launcher) return { definition, detail: vscode.l10n.t('"{0}" was not found on PATH (it starts this agent)', definition.launch.command) };
     try {
       const spawn = spawnSpec(launcher, definition.launch.args, lookup.platform, this.ports.comSpec);
-      return { definition, resolved: { id: definition.id, label: definition.label, detectBin: definition.detectBin, spawn, env: definition.env } };
+      return { definition, resolved: { id: definition.id, label: definition.label, detectBin: definition.detectBin, executable: own, spawn, env: definition.env } };
     } catch (error) {
       hostLog(`[local agents] ${definition.id} cannot be launched: ${String(error)}`);
       return { definition, detail: vscode.l10n.t("Its launch arguments cannot be passed through cmd.exe safely") };

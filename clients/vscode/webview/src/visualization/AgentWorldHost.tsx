@@ -25,7 +25,7 @@ import { ChangeTree } from './ChangeTree';
 import { chatKeyOf, chatKeys, chatRow, nameChatAgents, useChatTitles } from './worldChats';
 import { WorldSectionList, WorldSections, useWorldSections } from './WorldSections';
 import { NoFolderNotice } from '../chat/NoFolderNotice';
-import { SignedOutNotice } from '../chat/SignedOutBanner';
+import { SignedOutBanner } from '../chat/SignedOutBanner';
 import { scopedRewind, useHostedBoard, useWorldOfBoth } from './useHostedBoard';
 
 interface Props {
@@ -184,8 +184,8 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
       {...(destinations.board && { board: destinations.board })} {...(both.objectView && { objectView: both.objectView })}
       events={events} onOpenOnGithub={openOnGithub} {...(budget && { budget })} {...(changes?.repos[0]?.branch && { branch: changes.repos[0].branch })}
       {...worldHostProps(contract, { copy, tabPanels: {
-        needsYou: <>{!init.signedIn && <SignedOutNotice labels={labels} />}<NoFolderNotice init={init} />
-          <WorldSectionList group="needsYou" frame={needs} labels={labels} empty={init.signedIn && both.worldState.asks.length === 0 ? copy.emptyNeedsYou : undefined} /></>,
+        needsYou: <><SignedOutBanner init={init} /><NoFolderNotice init={init} />
+          <WorldSectionList group="needsYou" frame={needs} labels={labels} empty={both.worldState.asks.length === 0 ? copy.emptyNeedsYou : undefined} /></>,
         chats: <>{chatRecord && destinations.details}<WorldSections group="chats" labels={labels} empty={chats.length === 0 ? copy.emptyChats : undefined} /></>,
         ...(destinations.work?.kind === 'task' || destinations.work?.kind === 'local' ? { selected: destinations.details } : {}),
         reviews: destinations.audit && <article><h3>{destinations.audit.current.source.scope}</h3><p>{destinations.audit.current.source.commit}</p>{destinations.audit.current.tools.map(tool => <p key={tool.name}>{tool.name} {tool.version} · {tool.status}{tool.error && <span> · {tool.error}</span>}</p>)}</article>,

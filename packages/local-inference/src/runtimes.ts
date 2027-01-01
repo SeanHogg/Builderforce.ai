@@ -160,6 +160,10 @@ interface LocalRuntimeShape<Id extends string> {
    * `gatewayVendor` (a gateway ref is not diverted to someone's key).
    */
   apiKey?: true;
+  /** An `apiKey` runtime: the page where its provider makes a key. */
+  keyPageUrl?: string;
+  /** An `apiKey` runtime whose model list is public: the route (under the API base) that needs the key, so a check proves it. */
+  keyCheckPath?: string;
 }
 
 export type LocalRuntime = LocalRuntimeShape<LocalRuntimeId>;
@@ -261,14 +265,14 @@ const RUNTIME_DATA = [
   },
   { id: 'kimi-code', automaticRank: Number.POSITIVE_INFINITY, label: 'Kimi Code', onDevice: false, catalog: 'declared', tools: 'all', reach: 'http', gatewayVendor: 'kimi-code', catalogAliases: KIMI_CODE_CATALOG_ALIASES, providerSampling: true, acceptsPromptCacheKey: true, accountProvider: 'kimi' },
   // A provider's own API with the person's key, stored on this machine (`apiKey`). Brand names, not localized.
-  { id: 'key-openai', automaticRank: Number.POSITIVE_INFINITY, label: 'OpenAI (your key)', onDevice: false, defaultBaseUrl: 'https://api.openai.com/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
-  { id: 'key-anthropic', automaticRank: Number.POSITIVE_INFINITY, label: 'Anthropic (your key)', onDevice: false, defaultBaseUrl: 'https://api.anthropic.com/v1/', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
-  { id: 'key-xai', automaticRank: Number.POSITIVE_INFINITY, label: 'xAI (your key)', onDevice: false, defaultBaseUrl: 'https://api.x.ai/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
-  { id: 'key-openrouter', automaticRank: Number.POSITIVE_INFINITY, label: 'OpenRouter (your key)', onDevice: false, defaultBaseUrl: 'https://openrouter.ai/api/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
-  { id: 'key-moonshot', automaticRank: Number.POSITIVE_INFINITY, label: 'Moonshot AI (your key)', onDevice: false, defaultBaseUrl: 'https://api.moonshot.ai/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
-  { id: 'key-gemini', automaticRank: Number.POSITIVE_INFINITY, label: 'Google Gemini (your key)', onDevice: false, defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
-  { id: 'key-deepseek', automaticRank: Number.POSITIVE_INFINITY, label: 'DeepSeek (your key)', onDevice: false, defaultBaseUrl: 'https://api.deepseek.com/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
-  { id: 'key-groq', automaticRank: Number.POSITIVE_INFINITY, label: 'Groq (your key)', onDevice: false, defaultBaseUrl: 'https://api.groq.com/openai/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
+  { id: 'key-openai', automaticRank: Number.POSITIVE_INFINITY, label: 'OpenAI (your key)', onDevice: false, defaultBaseUrl: 'https://api.openai.com/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true, keyPageUrl: 'https://platform.openai.com/api-keys' },
+  { id: 'key-anthropic', automaticRank: Number.POSITIVE_INFINITY, label: 'Anthropic (your key)', onDevice: false, defaultBaseUrl: 'https://api.anthropic.com/v1/', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true, keyPageUrl: 'https://platform.claude.com/settings/keys' },
+  { id: 'key-xai', automaticRank: Number.POSITIVE_INFINITY, label: 'xAI (your key)', onDevice: false, defaultBaseUrl: 'https://api.x.ai/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true, keyPageUrl: 'https://console.x.ai/' },
+  { id: 'key-openrouter', automaticRank: Number.POSITIVE_INFINITY, label: 'OpenRouter (your key)', onDevice: false, defaultBaseUrl: 'https://openrouter.ai/api/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true, keyPageUrl: 'https://openrouter.ai/settings/keys', keyCheckPath: 'key' },
+  { id: 'key-moonshot', automaticRank: Number.POSITIVE_INFINITY, label: 'Moonshot AI (your key)', onDevice: false, defaultBaseUrl: 'https://api.moonshot.ai/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true, keyPageUrl: 'https://platform.kimi.ai/console/api-keys' },
+  { id: 'key-gemini', automaticRank: Number.POSITIVE_INFINITY, label: 'Google Gemini (your key)', onDevice: false, defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true, keyPageUrl: 'https://aistudio.google.com/apikey' },
+  { id: 'key-deepseek', automaticRank: Number.POSITIVE_INFINITY, label: 'DeepSeek (your key)', onDevice: false, defaultBaseUrl: 'https://api.deepseek.com/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true, keyPageUrl: 'https://platform.deepseek.com/api_keys' },
+  { id: 'key-groq', automaticRank: Number.POSITIVE_INFINITY, label: 'Groq (your key)', onDevice: false, defaultBaseUrl: 'https://api.groq.com/openai/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true, keyPageUrl: 'https://console.groq.com/keys' },
 ] as const satisfies readonly LocalRuntimeShape<string>[];
 
 /** Runtime metadata, in registry order. */

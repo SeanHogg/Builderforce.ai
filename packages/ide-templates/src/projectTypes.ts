@@ -68,6 +68,8 @@ export interface ProjectTypeEntry {
   labelKey: string;
   descriptionKey: string;
   modality: ProjectTypeModality;
+  /** Its first run works on this computer alone: signed out, a host runs it without creating a server project. */
+  worksLocally?: true;
   firstRun: readonly ProjectTypeAction[];
   /** On-device steps run around `firstRun`; a host runs {@link firstRunSteps}. */
   deviceSteps?: DeviceSteps;
@@ -108,6 +110,7 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
     labelKey: 'projectType.aiScratch.label',
     descriptionKey: 'projectType.aiScratch.description',
     modality: 'evermind',
+    worksLocally: true,
     canvasStarter: modelStudioStarter('ai-scratch', 'overview'),
     firstRun: [openModelStudio('overview')],
   },
@@ -116,6 +119,7 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
     labelKey: 'projectType.aiExisting.label',
     descriptionKey: 'projectType.aiExisting.description',
     modality: 'finetune',
+    worksLocally: true,
     canvasStarter: modelStudioStarter('ai-existing', 'train'),
     firstRun: [{ kind: 'pickModel' }, openModelStudio('train')],
     deviceSteps: { prepare: true, tryAfterPick: { continueLabelKey: 'projectType.aiExisting.finetune' } },
@@ -125,6 +129,7 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
     labelKey: 'projectType.aiKnowledgePack.label',
     descriptionKey: 'projectType.aiKnowledgePack.description',
     modality: 'evermind',
+    worksLocally: true,
     canvasStarter: modelStudioStarter('ai-knowledge-pack', 'datasets'),
     // Build or load the pack, then open the Studio on its datasets, where the pack is a source.
     firstRun: [
@@ -146,6 +151,7 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
     labelKey: 'projectType.aiOptimization.label',
     descriptionKey: 'projectType.aiOptimization.description',
     modality: 'finetune',
+    worksLocally: true,
     canvasStarter: modelStudioStarter('ai-optimization', 'optimize'),
     firstRun: [openModelStudio('optimize')],
   },

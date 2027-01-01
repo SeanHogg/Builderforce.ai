@@ -162,7 +162,7 @@
   "command.openSourceControl": "BuilderForce: Abrir control de código fuente",
   "command.addApiKey": "BuilderForce: Añadir una clave de API",
   "command.removeApiKey": "BuilderForce: Eliminar una clave de API",
-  "command.manageByoConnections": "BuilderForce: Gestionar conexiones de modelo",
+  "command.manageByoConnections": "BuilderForce: Planes y claves de API",
   "command.refreshWork": "Actualizar trabajo",
   "command.refreshHealth": "Actualizar estado",
   "command.archiveTask": "BuilderForce: Archivar tarea",
@@ -193,5 +193,17 @@
   "config.maxRunBudgetUsd.desc": "Límite de gasto por ejecución, en dólares estadounidenses (0 = desactivado). Al 80 % se avisa a la ejecución y al alcanzar el límite se detiene con un resumen de lo que hizo; no se revierte nada. Se calcula con la lista de precios incluida; los modelos en este equipo no cuestan nada.",
   "config.agent.outlineFirstReads.desc": "Lecturas de esquema primero. Cuando está activado, la primera lectura de un archivo grande devuelve su esquema más las primeras 40 líneas en lugar de paginar todo el archivo — lee un fragmento específico con `offset`/`limit`. Desactivado por defecto.",
   "config.images.maxEdge.desc": "Borde más largo, en píxeles, al que se escala una imagen adjunta antes de enviarla al modelo (los modelos de visión reducen las imágenes más grandes de todos modos). Las imágenes PNG, WebP y JPEG más pequeñas y todos los GIF se envían tal cual.",
-  "config.images.jpegQuality.desc": "Primera calidad (0,3–1) que se prueba cuando una imagen adjunta debe recodificarse (JPEG, o WebP si tiene transparencia); los niveles inferiores solo se usan si sigue siendo demasiado grande para enviarla en línea."
+  "config.images.jpegQuality.desc": "Primera calidad (0,3–1) que se prueba cuando una imagen adjunta debe recodificarse (JPEG, o WebP si tiene transparencia); los niveles inferiores solo se usan si sigue siendo demasiado grande para enviarla en línea.",
+  "config.desktop.openOnStartup.desc": "Solo en BuilderForce Desktop: abre el chat de BuilderForce y el Mundo de agentes al iniciar la aplicación. Un archivo que dejaste abierto sigue delante.",
+  "walkthrough.world.title": "Conoce el Mundo de agentes",
+  "walkthrough.world.description": "Mira tus proyectos, los agentes y su trabajo en un solo lugar, con el chat al lado.",
+  "walkthrough.world.open.title": "Abre el Mundo de agentes",
+  "walkthrough.world.open.description": "El Mundo de agentes se abre en una pestaña, con el chat al lado. Selecciona un edificio para abrir su tablero, conocimiento o conexiones.\n[Abrir BuilderForce](command:builderforce.openWorldAndChat)",
+  "walkthrough.world.open.alt": "Una ventana con una pequeña ciudad en una pestaña y un chat al lado",
+  "walkthrough.world.connect.title": "Usa el plan que ya tienes",
+  "walkthrough.world.connect.description": "Conecta tu plan de Claude, ChatGPT, Grok o Kimi, o añade una clave de API. Una clave guardada en este equipo no necesita cuenta de BuilderForce.\n[Conectar un plan o una clave](command:builderforce.manageByoConnections)",
+  "walkthrough.world.connect.alt": "Dos cuentas conectadas a un nodo que tiene una llave",
+  "walkthrough.world.chat.title": "Pregunta al agente",
+  "walkthrough.world.chat.description": "Describe en el chat lo que quieres. El agente trabaja en tus archivos y ves su trabajo en el Mundo de agentes.\n[Abrir el chat](command:builderforce.openBrain)",
+  "walkthrough.world.chat.alt": "Una pregunta y el cuadro de mensaje debajo"
 }

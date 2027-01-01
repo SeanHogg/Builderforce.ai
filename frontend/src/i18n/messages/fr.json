@@ -189,6 +189,9 @@
       "ready": "Examiner les résultats",
       "save": "Enregistrer la comparaison"
     },
+    "local": {
+      "note": "Ici, tout s’exécute sur cet ordinateur, sans compte. Vos exemples et vos modèles y restent. Avec un compte BuilderForce et un projet, vous pouvez aussi publier des modèles et entraîner sur les jeux de données de l’espace de travail."
+    },
     "tabsAria": "Sections du Model Studio",
     "errors": {
       "noEvaluationDataset": "Choisissez d'abord un jeu de données d'évaluation.",

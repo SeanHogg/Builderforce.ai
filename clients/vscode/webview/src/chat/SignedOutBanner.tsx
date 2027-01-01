@@ -1,27 +1,35 @@
 /**
- * Signed out, and nothing on this machine pinned as the route: say so INLINE, above the
- * composer, and keep the chat usable (a BYO key or an unpinned local-first model may
- * still serve the turn). Replaces the old full-surface "Sign in to start" wall.
+ * Signed out is a normal way to work: the chat runs on a model on this computer or on the person's own plan or key.
+ * So this says something only while NOTHING can answer a turn, and offers what needs no account first. Signing in is
+ * the last choice, for BuilderForce's own models. Never a wall: the chat stays usable.
  */
 import { needsRouteBanner } from '../auth/signedOutGate';
 import { post, type InitData } from '../bridge/vscodeBridge';
 import { makeT } from './chatLabels';
 
-/** The notice itself: the World shows it wherever signing in would fill the space (Needs you, Knowledge, Marketplace). */
-export function SignedOutNotice({ labels }: { labels: InitData['labels'] }) {
-  const t = makeT(labels);
+/** Nothing can answer a turn yet; null when something can. */
+export function SignedOutBanner({ init }: { init: InitData }) {
+  if (!needsRouteBanner({ signedIn: init.signedIn, localRoute: !!init.localRoute, localModelCount: init.localModels?.length ?? 0 })) return null;
+  const t = makeT(init.labels);
   return (
-    <div className="bf-notice" role="status">
-      <span>{t('app.signedOutBanner', "You're not signed in. You can still chat with a local model or your own provider keys.")}</span>{' '}
-      <button type="button" className="bf-btn bf-btn--primary" onClick={() => post('signin')}>{t('app.signIn', 'Sign in')}</button>{' '}
+    <div className="bf-notice bf-notice--actions" role="status">
+      <span>{t('app.signedOutBanner', 'No model is ready on this computer yet. Download one, or connect a plan or API key you have. Neither needs a BuilderForce account.')}</span>{' '}
+      <button type="button" className="bf-btn bf-btn--primary" onClick={() => post('downloadLocalModel')}>{t('app.useLocalModel', 'Use a local model')}</button>{' '}
       <button type="button" className="bf-btn" onClick={() => post('connectProvider')}>{t('app.connectProvider', 'Connect a provider')}</button>{' '}
-      <button type="button" className="bf-btn" onClick={() => post('downloadLocalModel')}>{t('app.useLocalModel', 'Use a local model')}</button>
+      <span>{t('app.accountModels', 'BuilderForce Free and Paid models need an account.')}</span>{' '}
+      <button type="button" className="bf-btn" onClick={() => post('signin')}>{t('app.signIn', 'Sign in')}</button>
     </div>
   );
 }
 
-/** Above the composer: only while nothing else can answer the turn. */
-export function SignedOutBanner({ init }: { init: InitData }) {
-  const needed = needsRouteBanner({ signedIn: init.signedIn, localRoute: !!init.localRoute, localModelCount: init.localModels?.length ?? 0 });
-  return needed ? <SignedOutNotice labels={init.labels} /> : null;
+/** In place of a page that only an account has (the workspace's models, the Marketplace). */
+export function AccountNotice({ labels }: { labels: InitData['labels'] }) {
+  const t = makeT(labels);
+  return (
+    <div className="bf-notice bf-notice--actions" role="status">
+      <span>{t('app.accountPage', 'This page shows your BuilderForce account. Chatting with your own models and training new ones works without an account.')}</span>{' '}
+      <button type="button" className="bf-btn bf-btn--primary" onClick={() => post('signin')}>{t('app.signIn', 'Sign in')}</button>{' '}
+      <button type="button" className="bf-btn" onClick={() => post('trainModel')}>{t('app.trainModel', 'Train a model')}</button>
+    </div>
+  );
 }

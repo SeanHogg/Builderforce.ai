@@ -23,6 +23,7 @@ import { TrainingParamsGrid } from './TrainingParamsGrid';
 import { TrainingRunControls } from './TrainingRunControls';
 import { LossCurve } from './LossCurve';
 import { PublishModelSection } from './PublishModelSection';
+import { SaveModelSection } from './SaveModelSection';
 import { withLogLine } from './trainingLogLines';
 import { TrainingLogView } from './TrainingLogView';
 import { DatasetsTab, JobsTab } from './TrainingListsTabs';
@@ -266,7 +267,8 @@ export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataM
               }} />
             )}
 
-            {completed && (
+            {completed && !workspaceEnabled && <SaveModelSection key={completed.version} artifact={completed.artifact} />}
+            {completed && workspaceEnabled && (
               <PublishModelSection
                 key={completed.version}
                 artifact={completed.artifact}

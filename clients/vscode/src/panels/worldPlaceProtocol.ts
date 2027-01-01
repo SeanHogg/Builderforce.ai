@@ -22,12 +22,15 @@ export type WorldPlace = { kind: "work"; record: WorldWorkRecord } | { kind: Pro
   { kind: "audit"; codeAnalysis: CodeAnalysisComparison } |
   { kind: "needsYou" } | { kind: "chats" } |
   { kind: "knowledge"; section: KnowledgeSection } |
-  { kind: "marketplace" };
+  { kind: "marketplace" } |
+  /** The plans, API keys and installed agents that answer the chat. */
+  { kind: "connections" };
 
 /** The places that need no project, which the World may ask the host to open (and localize) by name. */
 const HOST_PLACES: Readonly<Record<string, WorldPlace>> = {
   knowledge: { kind: "knowledge", section: "evermind" },
   marketplace: { kind: "marketplace" },
+  connections: { kind: "connections" },
 };
 export function hostPlace(kind: unknown): WorldPlace | undefined {
   return typeof kind === "string" && Object.hasOwn(HOST_PLACES, kind) ? HOST_PLACES[kind] : undefined;

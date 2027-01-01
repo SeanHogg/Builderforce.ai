@@ -130,6 +130,34 @@
     },
     "walkthroughs": [
       {
+        "id": "builderforce.world",
+        "title": "%walkthrough.world.title%",
+        "description": "%walkthrough.world.description%",
+        "steps": [
+          {
+            "id": "builderforce.world.open",
+            "title": "%walkthrough.world.open.title%",
+            "description": "%walkthrough.world.open.description%",
+            "media": { "image": "media/walkthrough/world-open.svg", "altText": "%walkthrough.world.open.alt%" },
+            "completionEvents": ["onCommand:builderforce.openWorldAndChat"]
+          },
+          {
+            "id": "builderforce.world.connect",
+            "title": "%walkthrough.world.connect.title%",
+            "description": "%walkthrough.world.connect.description%",
+            "media": { "image": "media/walkthrough/world-connect.svg", "altText": "%walkthrough.world.connect.alt%" },
+            "completionEvents": ["onCommand:builderforce.manageByoConnections"]
+          },
+          {
+            "id": "builderforce.world.chat",
+            "title": "%walkthrough.world.chat.title%",
+            "description": "%walkthrough.world.chat.description%",
+            "media": { "image": "media/walkthrough/world-chat.svg", "altText": "%walkthrough.world.chat.alt%" },
+            "completionEvents": ["onCommand:builderforce.openBrain"]
+          }
+        ]
+      },
+      {
         "id": "builderforce.aiProject",
         "title": "%walkthrough.aiProject.title%",
         "description": "%walkthrough.aiProject.description%",
@@ -721,6 +749,36 @@
           "group": "navigation@1"
         },
         {
+          "command": "builderforce.manageByoConnections",
+          "when": "view == builderforce.chatView",
+          "group": "1_connections@1"
+        },
+        {
+          "command": "builderforce.localModels.startServer",
+          "when": "view == builderforce.chatView",
+          "group": "1_connections@2"
+        },
+        {
+          "command": "builderforce.localModels.stopServer",
+          "when": "view == builderforce.chatView",
+          "group": "1_connections@3"
+        },
+        {
+          "command": "builderforce.publishSite",
+          "when": "view == builderforce.chatView",
+          "group": "2_project@1"
+        },
+        {
+          "command": "builderforce.rescanCodebase",
+          "when": "view == builderforce.chatView",
+          "group": "2_project@2"
+        },
+        {
+          "command": "builderforce.openSettings",
+          "when": "view == builderforce.chatView",
+          "group": "4_settings@1"
+        },
+        {
           "command": "builderforce.signIn",
           "when": "view == builderforce.chatView && !builderforce.signedIn",
           "group": "3_account"
@@ -743,10 +801,6 @@
         {
           "command": "builderforce.skills.stop",
           "when": "builderforce.agents.supported"
-        },
-        {
-          "command": "builderforce.newAiProject",
-          "when": "builderforce.capability.account"
         },
         {
           "command": "builderforce.localWork.setStatus",
@@ -1211,6 +1265,12 @@
             "%config.permissionMode.acceptEdits%"
           ],
           "description": "%config.permissionMode.desc%"
+        },
+        "builderforce.desktop.openOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "%config.desktop.openOnStartup.desc%"
         },
         "builderforce.sessionTabs": {
           "type": "string",

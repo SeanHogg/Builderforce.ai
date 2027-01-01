@@ -22,6 +22,29 @@ describe('isModelStudioTab', () => {
   });
 });
 
+describe('ModelStudio without an account', () => {
+  const engines = { ...makeTestHost().engines, runContainerTraining: vi.fn() };
+
+  it('regression: trains, optimizes and evaluates on this computer, and calls no API', () => {
+    const client = { listDatasets: vi.fn(), listTrainingJobs: vi.fn(), listEvermindModels: vi.fn() };
+    renderWithHost(<ModelStudio projectId="local" local initialTab="optimize" />, makeTestHost({ client, engines }));
+    expect(screen.getAllByRole('tab').filter((entry) => entry.id.startsWith('ms-tab-')).map((entry) => entry.id)).toEqual(['ms-tab-train', 'ms-tab-optimize', 'ms-tab-evaluate']);
+    expect(screen.getByText('modelStudio.local.note')).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'modelStudio.container.title' })).not.toBeNull();
+    fireEvent.click(tab('train'));
+    expect(screen.getByText('aiTraining.localEnforcedNotice')).not.toBeNull();
+    fireEvent.click(tab('evaluate'));
+    expect(screen.queryByRole('button', { name: 'benchmark.mode.score' })).toBeNull();
+    for (const call of Object.values(client)) expect(call).not.toHaveBeenCalled();
+  });
+
+  it('opens on training when the tab asked for needs a workspace, and drops a tab the host has no engine for', () => {
+    renderWithHost(<ModelStudio projectId="local" local initialTab="datasets" />);
+    expect(tab('train').getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByRole('tab', { name: 'modelStudio.tab.optimize' })).toBeNull();
+  });
+});
+
 describe('ModelStudio', () => {
   it('regression: each tab is its own icon, only the open one draws its text, and an arrow key opens nothing', () => {
     renderWithHost(<ModelStudio projectId={9} initialTab="evaluate" />);

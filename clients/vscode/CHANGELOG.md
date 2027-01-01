@@ -2,6 +2,19 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.367]
+
+- BuilderForce Desktop works offline and without an account. It comes with a model, Bonsai 1.7B, that answers on your computer from the first message. Sign in only for BuilderForce's Free and Paid models and your workspace.
+- Train and compare your own models in Model Studio without an account. Your examples and models stay on your computer, and you save the result as a file.
+- **Open an existing project** and the offline Training Coach no longer ask you to sign in or to find a model file first.
+- The signed-out notice appears only while no model can answer, and offers a local model or your own plan first. It no longer squeezes its text in a narrow sidebar.
+- Connect the plan or API key you already have on one page, **Connections**, in the Agent World: Claude, ChatGPT, Grok, Kimi, Gemini and more. **Connect a provider** and **BuilderForce: Plans and API Keys** open it, also when you are signed out.
+- An API key that cannot be saved now says why, in the provider's own words, and keeps what you typed. Before, every failure read "did not return a model list". Quotes, `Bearer` and `XAI_API_KEY=` around a pasted key are removed. If the provider cannot be reached, you can save the key anyway.
+- An OpenRouter key is now checked with OpenRouter. Before, any text was accepted.
+- BuilderForce Desktop starts with the BuilderForce chat and the Agent World open. `builderforce.desktop.openOnStartup` turns that off.
+- The chat's `…` menu has the project and local model actions of the former sidebar.
+- New walkthrough: **Get to know the Agent World**.
+
 ## [2026.11.364]
 
 - Edit an object where it stands in the Agent World: its text, its simple fields and its lists. **Open on its canvas** opens the shared canvas with that object selected. Frames resize from every side.

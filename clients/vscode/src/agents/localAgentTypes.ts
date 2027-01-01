@@ -18,6 +18,8 @@ export interface ResolvedLocalAgent {
   id: string;
   label: string;
   detectBin: string;
+  /** Where its own CLI was found: it may not be on PATH (`homeBin`). */
+  executable?: string;
   spawn: SpawnSpec;
   env: Record<string, string>;
 }

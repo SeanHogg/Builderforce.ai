@@ -189,6 +189,9 @@
       "ready": "Ergebnisse prüfen",
       "save": "Vergleich speichern"
     },
+    "local": {
+      "note": "Hier läuft alles auf diesem Computer, ohne Konto. Deine Beispiele und Modelle bleiben hier. Mit einem BuilderForce-Konto und einem Projekt kannst du außerdem Modelle veröffentlichen und mit Datensätzen des Arbeitsbereichs trainieren."
+    },
     "tabsAria": "Bereiche des Model Studio",
     "errors": {
       "noEvaluationDataset": "Wähle zuerst einen Evaluierungsdatensatz aus.",

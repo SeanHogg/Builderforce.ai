@@ -189,6 +189,9 @@
       "ready": "查看结果",
       "save": "保存比较"
     },
+    "local": {
+      "note": "此处的一切都在本机运行，无需账户。你的示例和模型都保留在本机。有了 BuilderForce 账户和项目，还可以发布模型，并使用工作区数据集进行训练。"
+    },
     "tabsAria": "Model Studio 分区",
     "errors": {
       "noEvaluationDataset": "请先选择一个评估数据集。",

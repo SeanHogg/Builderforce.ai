@@ -22,6 +22,8 @@ import { BenchmarkScorecard, type Scorecard } from './BenchmarkScorecard';
 interface BenchmarkPanelProps {
   /** Optional initial corpus (e.g. text pulled from a project dataset). */
   initialCorpus?: string;
+  /** Without a workspace there is no published model to score: only the on-device benchmark is offered. */
+  local?: boolean;
 }
 
 const SAMPLE_CORPUS =
@@ -40,7 +42,7 @@ const inputStyle: CSSProperties = {
   border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '8px 10px', fontSize: '0.8rem',
 };
 
-export function BenchmarkPanel({ initialCorpus }: BenchmarkPanelProps) {
+export function BenchmarkPanel({ initialCorpus, local }: BenchmarkPanelProps) {
   const { client, engines, errorText, ui } = useStudioHost();
   const t = useStudioT('benchmark');
   const [mode, setMode] = useState<Mode>('train');
@@ -101,12 +103,12 @@ export function BenchmarkPanel({ initialCorpus }: BenchmarkPanelProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <ui.SegmentedControl<Mode>
+      {!local && <ui.SegmentedControl<Mode>
         options={[{ value: 'train', label: t('mode.train'), icon: 'brain' }, { value: 'score', label: t('mode.score'), icon: 'target' }]}
         value={mode}
         onChange={switchMode}
         ariaLabel={t('mode.train')}
-      />
+      />}
 
       <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', lineHeight: 1.5, margin: 0 }}>
         {mode === 'score' ? t('subtitleScore') : t('subtitle')}

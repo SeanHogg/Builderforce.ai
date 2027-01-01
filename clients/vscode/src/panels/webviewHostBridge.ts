@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { OPEN_MODEL_STUDIO_COMMAND } from "@builderforce/ide-templates/project-types";
 import { boundToken, refreshTenantJwt } from "../bfApi";
 import type { LocalFirstChange } from "@builderforce/local-first";
 import { logLine, reportExtensionError } from "../diagnostics/errorReporter";
@@ -327,6 +328,9 @@ export async function handleSharedHostMessage(
       return true;
     case "kimiLogin":
       void import("../auth/localConnectionCommands").then(module => module.openKimiLogin());
+      return true;
+    case "trainModel":
+      void vscode.commands.executeCommand(OPEN_MODEL_STUDIO_COMMAND, { tab: "train" });
       return true;
     case "downloadLocalModel":
       void vscode.commands.executeCommand(DOWNLOAD_LOCAL_MODEL_COMMAND);

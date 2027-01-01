@@ -2,8 +2,9 @@
  * The editor's inference mode as the shared composer and banner read it. The host owns
  * the mode (`src/inferenceModeSetting.ts`) and carries it in `init`; a pick is posted
  * back (`setInferenceMode`) and returns in the next `init`, so the webview never stores
- * it. Never chosen — signed in or not — the composer holds the first turn behind the
- * first-run question: brain-ui's ONE wiring (`inferenceModeOption`), the same rule the
+ * it. Never chosen, the composer holds the first turn behind the
+ * first-run question, except signed out with a model on this computer: that model is the only
+ * answer there, so the first message goes straight to it. The question is brain-ui's ONE wiring (`inferenceModeOption`), the same rule the
  * web and Rovr ask by.
  */
 import { inferenceModeOption, modelRemedies as sharedModelRemedies, type ModelRemedies, type PromptOptionsInferenceMode } from '@seanhogg/builderforce-brain-ui';
@@ -13,7 +14,7 @@ export function webviewInferenceMode(init: InitData): PromptOptionsInferenceMode
   if (!init.inferenceMode) return undefined;
   return inferenceModeOption({
     value: init.inferenceMode,
-    chosen: !!init.inferenceModeChosen,
+    chosen: !!init.inferenceModeChosen || (!init.signedIn && (init.localModels?.length ?? 0) > 0),
     onChange: (mode) => post('setInferenceMode', { mode }),
   });
 }

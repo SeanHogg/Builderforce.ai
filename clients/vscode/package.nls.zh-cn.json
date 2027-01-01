@@ -162,7 +162,7 @@
   "command.openSourceControl": "BuilderForce：打开源代码管理",
   "command.addApiKey": "BuilderForce: 添加 API 密钥",
   "command.removeApiKey": "BuilderForce: 删除 API 密钥",
-  "command.manageByoConnections": "BuilderForce：管理模型连接",
+  "command.manageByoConnections": "BuilderForce：套餐和 API 密钥",
   "command.refreshWork": "刷新工作",
   "command.refreshHealth": "刷新健康状况",
   "command.archiveTask": "BuilderForce：归档任务",
@@ -193,5 +193,17 @@
   "config.maxRunBudgetUsd.desc": "每次运行的花费上限，单位为美元（0 = 关闭）。达到 80% 时会提醒运行，达到上限时运行停止并总结已完成的工作；不会回滚任何内容。按内置价格表计价；本机上的模型不产生费用。",
   "config.agent.outlineFirstReads.desc": "大纲优先读取。启用后，首次读取大文件会返回其大纲加前 40 行，而不是对整个文件分页 —— 用 `offset`/`limit` 读取特定片段。默认启用。",
   "config.images.maxEdge.desc": "附加图片发送给模型前缩放到的最长边（像素）（视觉模型本身也会缩小更大的图片）。较小的 PNG、WebP 和 JPEG 图片以及所有 GIF 按原样发送。",
-  "config.images.jpegQuality.desc": "附加图片需要重新编码时（JPEG，若有透明度则为 WebP）首先尝试的质量（0.3–1）；只有在仍然太大而无法内联发送时才会使用更低的级别。"
+  "config.images.jpegQuality.desc": "附加图片需要重新编码时（JPEG，若有透明度则为 WebP）首先尝试的质量（0.3–1）；只有在仍然太大而无法内联发送时才会使用更低的级别。",
+  "config.desktop.openOnStartup.desc": "仅限 BuilderForce Desktop：应用启动时打开 BuilderForce 聊天和智能体世界。之前打开的文件仍显示在最前面。",
+  "walkthrough.world.title": "认识智能体世界",
+  "walkthrough.world.description": "在一处查看你的项目、智能体及其工作，聊天就在旁边。",
+  "walkthrough.world.open.title": "打开智能体世界",
+  "walkthrough.world.open.description": "智能体世界在标签页中打开，聊天在旁边。选择一座建筑，即可打开看板、知识或连接。\n[打开 BuilderForce](command:builderforce.openWorldAndChat)",
+  "walkthrough.world.open.alt": "一个窗口，标签页中有一座小城市，旁边是聊天",
+  "walkthrough.world.connect.title": "使用你已有的套餐",
+  "walkthrough.world.connect.description": "连接你的 Claude、ChatGPT、Grok 或 Kimi 套餐，或添加 API 密钥。保存在本机的密钥不需要 BuilderForce 账户。\n[连接套餐或密钥](command:builderforce.manageByoConnections)",
+  "walkthrough.world.connect.alt": "两个账户连接到一个持有钥匙的节点",
+  "walkthrough.world.chat.title": "向智能体提问",
+  "walkthrough.world.chat.description": "在聊天中描述你想要的结果。智能体会处理你的文件，你可以在智能体世界中看到它的工作。\n[打开聊天](command:builderforce.openBrain)",
+  "walkthrough.world.chat.alt": "一个问题，下方是消息框"
 }

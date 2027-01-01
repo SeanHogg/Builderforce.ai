@@ -13,7 +13,10 @@ import { webviewLabels } from "../shared/webviewLabels";
 export const authLabels = webviewLabels({
   "app.signInPrompt": "Sign in to BuilderForce to start.",
   "app.signIn": "Sign in",
-  "app.signedOutBanner": "You're not signed in. You can still chat with a local model or your own provider keys.",
+  "app.signedOutBanner": "No model is ready on this computer yet. Download one, or connect a plan or API key you have. Neither needs a BuilderForce account.",
+  "app.accountModels": "BuilderForce Free and Paid models need an account.",
+  "app.accountPage": "This page shows your BuilderForce account. Chatting with your own models and training new ones works without an account.",
+  "app.trainModel": "Train a model",
   "app.connectProvider": "Connect a provider",
   "app.useLocalModel": "Use a local model",
   "app.connecting": "Connecting…",

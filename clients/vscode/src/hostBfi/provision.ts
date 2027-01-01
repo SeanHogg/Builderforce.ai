@@ -54,6 +54,8 @@ export interface ProvisionDeps {
    *  turn, never at activation, so the addon loads only once a turn wants it. */
   available: () => boolean;
   store: Pick<FileModelStore, "status" | "download">;
+  /** The store holds what this machine already has (`HostBfiRuntime.settled`): a shipped model is never downloaded over. */
+  settled?: Promise<void>;
   /** The engine's device record (`HostBfiRuntime.support`). */
   support: () => Promise<LocalDeviceSupport>;
   /** The file landed: re-read the cache so the host worker attaches (awaited by {@link ModelProvisioner.ensureModel}). */
@@ -124,6 +126,7 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
 
   const run = async (): Promise<ProvisionOutcome> => {
     if (!deps.available()) return "unavailable";
+    await deps.settled;
     const rows = localCatalogFor("bfi").filter((row) => row.format === "gguf" && row.source.kind === "hf-file");
     // Anything already cached (a picker download) is the user's choice: nothing to do. A file that
     // cannot be read hides no other, and with none ready it stops the run: never an unasked download over it.

@@ -6,7 +6,7 @@ export function NoFolderNotice({ init }: { init: Pick<InitData, 'hasWorkspace' |
   if (init.hasWorkspace) return null;
   const t = makeT(init.labels);
   return (
-    <div className="bf-notice" role="status">
+    <div className="bf-notice bf-notice--actions" role="status">
       <span>{t('app.noFolder', 'No folder is open. Open one so the agent can work on your files.')}</span>{' '}
       <button type="button" className="bf-btn bf-btn--primary" onClick={() => post('workspace.openFolder')}>{t('app.openFolder', 'Open folder')}</button>
     </div>

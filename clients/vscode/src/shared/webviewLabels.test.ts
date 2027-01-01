@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as vscode from "vscode";
 import { authLabels } from "../auth/authLabels";
 import { connectionsLabels } from "../auth/connectionsLabels";
+import { connectionsPlaceLabels } from "../auth/connectionsPlaceLabels";
 import { brainChatLabels } from "../brain/brainChatLabels";
 import { chatSurfaceLabels } from "../chat/chatSurfaceLabels";
 import { chatTicketsLabels } from "../chat/chatTicketsLabels";
@@ -35,7 +36,7 @@ describe("webviewLabels", () => {
     const translate = vi.mocked(vscode.l10n.t);
     translate.mockClear();
     for (const labels of [
-      authLabels, connectionsLabels, brainChatLabels, chatSurfaceLabels, chatTicketsLabels,
+      authLabels, connectionsLabels, connectionsPlaceLabels, brainChatLabels, chatSurfaceLabels, chatTicketsLabels,
       buildEvermindLabels, buildProject360Labels, buildProjectPageLabels, prefetchLabels,
       interruptedRunsLabels, subagentLabels, workStatusLabels,
     ]) labels();

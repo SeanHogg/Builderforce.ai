@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { InitData } from '../bridge/vscodeBridge';
 import { useTokenReady } from '../bridge/workspaceToken';
-import { SignedOutNotice } from '../chat/SignedOutBanner';
+import { AccountNotice } from '../chat/SignedOutBanner';
 import { makeT } from '../chat/chatLabels';
 
 /**
@@ -10,7 +10,7 @@ import { makeT } from '../chat/chatLabels';
  */
 export function AccountPage({ init, children }: { init: InitData; children: ReactNode }) {
   const ready = useTokenReady();
-  if (!init.signedIn) return <SignedOutNotice labels={init.labels} />;
+  if (!init.signedIn) return <AccountNotice labels={init.labels} />;
   if (!ready) return <p role="status">{makeT(init.labels)('app.connecting', 'Connecting…')}</p>;
   return <>{children}</>;
 }

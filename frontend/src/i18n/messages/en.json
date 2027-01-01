@@ -189,6 +189,9 @@
       "ready": "Review results",
       "save": "Save comparison"
     },
+    "local": {
+      "note": "Everything here runs on this computer, without an account. Your examples and models stay here. With a BuilderForce account and a project you can also publish models and train on workspace datasets."
+    },
     "tabsAria": "Model Studio sections",
     "errors": {
       "noEvaluationDataset": "Pick an evaluation dataset first.",

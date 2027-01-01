@@ -33,6 +33,7 @@ import {
   AGENT_WORLD_ROOM_MESSAGES, AGENT_WORLD_SELECT_PROJECT,
 } from './agentWorldFrames';
 import { MODEL_FILE_HOST_MESSAGES, MODEL_STUDIO_HOST_MESSAGES } from './bridgeProtocol/modelMessages';
+import { CONNECTIONS_HOST_MESSAGES } from './connectionsProtocol';
 import { SKILLS_CALL } from './worldPanelPart';
 import { WORLD_SECTIONS_MESSAGES } from './worldSections/protocol';
 // The model slices (model-file frames, the Model Studio panel and its role frame) live in their own file.
@@ -77,6 +78,8 @@ export const SHARED_HOST_MESSAGES = [
   /** Choose where models run (`mode`: hybrid · local-only · specific) — the `/` menu's
    *  control and the first-run question. Applied by the host, back in `init`. */
   'setInferenceMode',
+  /** Open Model Studio on training (an account page's way to go on without one). Fire-and-forget. */
+  'trainModel',
   /** Open the model picker's on-device list (the `no_local_model` banner's remedy). */
   'downloadLocalModel',
   /** Download ONE named model (`ref`) through the host provisioner - the `adapter_base_missing` /
@@ -323,6 +326,8 @@ export const HOST_MESSAGES = [
   ...AGENT_WORLD_ROOM_MESSAGES,
   /** The lists in the World's tabs (`worldSections/feed.ts`). */
   ...WORLD_SECTIONS_MESSAGES,
+  /** The World's Connections page (`auth/connectionsPlace.ts`). */
+  ...CONNECTIONS_HOST_MESSAGES,
 ] as const;
 
 export type SharedHostMessage = (typeof SHARED_HOST_MESSAGES)[number];

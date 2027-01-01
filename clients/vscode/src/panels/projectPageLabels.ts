@@ -31,6 +31,7 @@ export const worldPlaceLabels = webviewLabels({
   "world.models": "BuilderForce Models",
   "world.procedures": "Procedures",
   "world.marketplace": "Marketplace",
+  "world.connections": "Connections",
   "world.refresh": "Refresh",
   "world.untitledChat": "Untitled chat",
   "world.noProject": "Choose a project to see its health here.",

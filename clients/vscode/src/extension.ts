@@ -2,7 +2,7 @@ import * as os from "os";
 import { createTimeBudgetedYield } from "@builderforce/agent-tools/time-budgeted-yield";
 import { manageMcpServers } from "./tools/mcpServers";
 import { setShipCatalogSecrets } from "./verify/editorShipPorts";
-import { registerLocalConnections } from "./auth/localConnectionCommands";
+import { activateLocalKeys } from "./auth/localConnectionCommands";
 import * as vscode from "vscode";
 import { BuilderForceAuthProvider } from "./auth/auth";
 import * as bfApi from "./bfApi";
@@ -14,7 +14,7 @@ import { openWorkspace } from "./workspace/openWorkspace";
 import { configureWorkspaceSurfaces, notifyChatDeleted, notifyComposerCommands, refreshWorkspaceSurfaces } from "./workspace/workspaceSurface";
 import { closeComposerLaunchers, composerCommandHost, RUN_COMPOSER_COMMAND, setLauncherReportSink } from "./composerCommands/host";
 import { runRecordedComposerCommand } from "./composerCommands/recordedLineWiring";
-import { registerChatView } from "./panels/chatView";
+import { registerChatView, revealChatView } from "./panels/chatView";
 import type { WorldWorkRecord } from "./panels/worldPlaceProtocol";
 import { projectPageChoices } from "./panels/worldPlaceActions";
 import { registerRunAgentTool } from "./chat/runAgentTool";
@@ -59,6 +59,7 @@ import { SELECTED_TENANT_KEY, getSelectedProject, initProjectState, onProjectCha
 import { clearLastSeenEverywhere } from "./knowledge/knowledgeLastSeenHost";
 import { getProjectNames, invalidateProjectNames } from "./project/projectNames";
 import { newAiProject } from "./projects/newAiProject";
+import { openProjectLocally } from "./projects/openProjectLocally";
 import { createLocalProjectInteractive, createProjectInteractive } from "./projects/createProjectInteractive";
 import { handlePlanLimit } from "./projects/planLimit";
 import { collectPublishAssets, publishSite, PublishTooLargeError, resolveBuildFolder } from "./projects/publishSite";
@@ -83,6 +84,7 @@ import { AuditExecution } from "./audit/auditExecution";
 import { appUrl } from "./auth/auth";
 import { MeetingsTreeProvider, joinMeetingInBrowser, joinMeetingNative, openMeetingsWeb, type MeetingItem } from "./meetings/meetings";
 import { registerWorldPlaces } from "./panels/registerWorldPlaces";
+import { desktopStartupPorts, openOnDesktopStartup } from "./panels/desktopStartup";
 import { PendingChangesController } from "./git/pendingChangesController";
 import { posixShellReport } from "@builderforce/agent-tools/node-posix-shell";
 import { editWorkspaceHooks } from "./hooks/editorDirectives";
@@ -239,6 +241,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
       createModelProvisioner({
         available: () => hostBfi.native,
         store: hostBfi.store,
+        settled: hostBfi.settled,
         support: () => hostBfi.support(),
         onReady: () => hostBfi.refresh(),
         rowOf: (ref) => downloadableTenantRow(ref) ?? embedderOnlyRow(ref),
@@ -494,7 +497,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   context.subscriptions.push(new vscode.Disposable(bindHostLogSink(logLine)));
   // Before any surface resolves a route: the pick made before the reload is the pick now.
   bindModelPickStore(context.globalState);
-  registerLocalConnections(context, refreshWorkspaceSurfaces);
+  const localKeys = activateLocalKeys(context, refreshWorkspaceSurfaces);
   // The connected accounts create themselves on first use; warming them here only lets the
   // model lists show the account's models before the first turn. A credential arriving or
   // dropped re-pushes those lists.
@@ -583,6 +586,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     sessions: tree, tasks: projects, closedTasks, approvals: inbox, meetings, insights, diagnostics, changes,
     localWork: registerLocalWork(context, (localChatId) => activeRunHost?.chatClosed(localChatId)),
     skills: experience.worldParts,
+    connections: { secrets: context.secrets, keys: localKeys, agents: localAgentServices(context).registry, refresh: refreshWorkspaceSurfaces },
   }));
 
   // Editor activity capture — heartbeats + file-open navigation feed the billable
@@ -632,7 +636,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     }),
     vscode.commands.registerCommand("builderforce.selectProject", () => selectProject(context, projects)),
     vscode.commands.registerCommand("builderforce.createProject", () => createProject(context)),
-    vscode.commands.registerCommand("builderforce.newAiProject", (typeId?: string) => newAiProject(context, () => ensureSignedIn(context), typeId)),
+    vscode.commands.registerCommand("builderforce.newAiProject", (typeId?: string) => newAiProject(context, { connected: () => workspaceConnected(context), ensureSignedIn: () => ensureSignedIn(context) }, typeId)),
     vscode.commands.registerCommand("builderforce.createWorkspace", () => manageWorkspace(context, projects)),
     // The parked-workspace notice's "Use workspace #N" (internal; the picker above is the manual way).
     vscode.commands.registerCommand(USE_WORKSPACE_COMMAND, async (tenantId: number) => {
@@ -881,6 +885,8 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   // assigned work at once, so a returning person still sees a new assignment promptly.
   await pause();
   activateConnectionRefresh(context, projects);
+  // Not awaited: the editor is usable while they open.
+  void openOnDesktopStartup(desktopStartupPorts({ openChat: () => revealChatView(), openWorld: () => VisualizationPanel.open(context), log: logLine }));
   const api = createBuilderforceApi({
     getBaseUrl,
     getWebUrl: getWebBaseUrl,
@@ -983,11 +989,12 @@ async function pollAssignedTasks(
  */
 async function ensureSignedIn(context: vscode.ExtensionContext): Promise<boolean> {
   if (await context.secrets.get(SECRET_KEY)) return true;
+  const signIn = vscode.l10n.t("Sign in");
   const action = await vscode.window.showInformationMessage(
-    "Sign in to your BuilderForce workspace first.",
-    "Sign In",
+    vscode.l10n.t("This is part of your BuilderForce workspace, which needs an account. Models and files on this computer work without one."),
+    signIn,
   );
-  if (action === "Sign In") void vscode.commands.executeCommand("builderforce.signIn");
+  if (action === signIn) void vscode.commands.executeCommand("builderforce.signIn");
   return false;
 }
 
@@ -996,6 +1003,7 @@ async function ensureSelectedProject(
   context: vscode.ExtensionContext,
   projects: ProjectsTreeProvider,
 ): Promise<SelectedProject | undefined> {
+  if (!(await ensureSignedIn(context))) return undefined;
   if (!getSelectedProject()) await selectProject(context, projects);
   return getSelectedProject();
 }
@@ -1047,7 +1055,7 @@ async function selectProject(
   context: vscode.ExtensionContext,
   projects: ProjectsTreeProvider,
 ): Promise<void> {
-  if (!(await ensureSignedIn(context))) return;
+  if (!(await context.secrets.get(SECRET_KEY))) return openProjectLocally(context);
   let tenant: number | undefined;
   let list: bfApi.BfProject[];
   try {
@@ -1119,11 +1127,16 @@ async function selectProjectById(
   applySelectedProject(projects, { id: projectId, name });
 }
 
+/** Signed in, allowed by the platform policy and not known to be unreachable. */
+async function workspaceConnected(context: vscode.ExtensionContext): Promise<boolean> {
+  await platformPolicyResolved();
+  return !!(await context.secrets.get(SECRET_KEY)) && platformPolicy().allows("connected-feature") && platformHealth.state() !== "unreachable";
+}
+
 /** Create a project in the current workspace and select it (the onboarding step a
  *  user needs before they can manage tasks). The shared flow is `createProjectInteractive`. */
 async function createProject(context: vscode.ExtensionContext): Promise<void> {
-  await platformPolicyResolved();
-  if (!(await context.secrets.get(SECRET_KEY)) || !platformPolicy().allows("connected-feature") || platformHealth.state() === "unreachable") {
+  if (!(await workspaceConnected(context))) {
     await createLocalProjectInteractive(context);
     return;
   }

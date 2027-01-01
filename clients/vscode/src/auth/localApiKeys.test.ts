@@ -13,7 +13,7 @@ describe("machine-local API keys", () => {
     const store = localKeyStore(secrets);
     const runtime = API_KEY_RUNTIMES.find(row => row.id === "key-openai")!;
     const request = vi.fn(async () => Response.json({ data: [{ id: "model" }] }));
-    expect(await store.add(runtime, "test-key", request)).toBe(true);
+    expect(await store.add(runtime, "test-key", request)).toMatchObject({ stored: true });
     expect(request).toHaveBeenCalledWith("https://api.openai.com/v1/models", expect.objectContaining({ redirect: "error" }));
     expect(data.get("builderforce.localKey.key-openai")).toBe("test-key");
     const reopened = localKeyStore(secrets);
@@ -21,7 +21,8 @@ describe("machine-local API keys", () => {
     const endpoint = reopened.endpoints()[runtime.id]!;
     expect(JSON.stringify(endpoint)).not.toContain("test-key");
     expect(await endpoint.credential?.()).toBe("test-key");
-    expect(await store.add(runtime, "invalid", async () => new Response(null, { status: 401 }))).toBe(false);
+    expect(await store.add(runtime, "invalid", async () => new Response(null, { status: 401 }), { anyway: true })).toMatchObject({ outcome: "refused", stored: false });
+    expect(await endpoint.credential?.()).toBe("test-key");
     await store.remove(runtime);
     expect(await endpoint.credential?.()).toBeNull();
     expect(store.endpoints()).toEqual({});

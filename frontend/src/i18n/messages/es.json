@@ -189,6 +189,9 @@
       "ready": "Revisar resultados",
       "save": "Guardar comparación"
     },
+    "local": {
+      "note": "Aquí todo se ejecuta en este equipo, sin cuenta. Tus ejemplos y modelos se quedan aquí. Con una cuenta de BuilderForce y un proyecto también puedes publicar modelos y entrenar con conjuntos de datos del espacio de trabajo."
+    },
     "tabsAria": "Secciones de Model Studio",
     "errors": {
       "noEvaluationDataset": "Primero elige un conjunto de datos de evaluación.",

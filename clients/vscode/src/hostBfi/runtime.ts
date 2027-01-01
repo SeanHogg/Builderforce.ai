@@ -35,6 +35,8 @@ import {
   createHubLfsLookup,
   loadNativeBfi,
   migrateModelStore,
+  seedModelStore,
+  type SeededModels,
   nativeAddonPath,
   type FileFetch,
   type FileModelStore,
@@ -77,6 +79,8 @@ export interface HostBfiRuntimeOptions {
   idleMs?: number;
   /** The machine model store; default `defaultModelStoreDir(process.env, os.homedir())`. */
   modelStoreDir?: string;
+  /** The models this app's installer ships, copied into the store before the first cache read (`seedModelStore`). */
+  bundledModels?: { dir: string; seeded: SeededModels };
   /** Moves the old private folder into the store once (default `migrateModelStore`); injected by tests. */
   migrate?: (from: string, to: string) => Promise<unknown>;
   /** The tenant's own rows (`tenantCatalogRows`), read per call; none by default. */
@@ -119,6 +123,8 @@ export interface HostBfiRuntime {
   readonly files: ModelFileServer;
   /** The cache itself — where a provisioned model lands (`provision.ts`). */
   readonly store: FileModelStore;
+  /** The models already on this machine, and those the installer ships, are in the store. Never rejects. */
+  readonly settled: Promise<void>;
   /** The engine runs natively (`@seanhogg/bfi-node`) rather than as wasm. Reading it
    *  loads the addon (once). */
   readonly native: boolean;
@@ -176,7 +182,11 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   const migrated = (options.migrate ?? (options.store ? async () => undefined : defaultMigrate))(
     legacyModelDir(options.storagePath),
     data.modelDir,
-  ).catch((e: unknown) => report(`[bfi] model store migration failed: ${e instanceof Error ? e.message : String(e)}`));
+  ).catch((e: unknown) => report(`[bfi] model store migration failed: ${e instanceof Error ? e.message : String(e)}`))
+    .then(async () => {
+      const { bundledModels } = options;
+      if (bundledModels) await seedModelStore(bundledModels.dir, data.modelDir, bundledModels.seeded, (e) => report(`[bfi] ${e instanceof Error ? e.message : String(e)}`));
+    });
   const tenantRows = options.tenantRows ?? (() => []);
   const workspace = options.workspace ?? ((): SpanWorkspace => ({ tenantId: undefined }));
   const baseStore =
@@ -357,6 +367,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     },
     files: createModelFileServer(store, () => void runtime.refresh(), support),
     store,
+    settled: migrated,
     embedder: () => embedding.embedder(),
     embeddingModelStamp: () => embedding.stamp(),
     embeddingRevision: () => embedding.revision(),

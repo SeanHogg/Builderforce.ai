@@ -50,21 +50,36 @@ function refusalText(reason: "invalid-json" | "not-an-object"): string {
     : vscode.l10n.t("BuilderForce: .builderforce/project.json is not a JSON object, so it was left unchanged.");
 }
 
+/** What the command may ask of the person's account. */
+export interface ProjectAccount {
+  /** Signed in, allowed and reachable: a server project can be created now. Asks nothing. */
+  connected(): Promise<boolean>;
+  /** Offers the sign-in when there is none. */
+  ensureSignedIn(): Promise<boolean>;
+}
+
 /**
  * `builderforce.newAiProject`: create a server project from a starter (modality from the
  * registry), link it to the open folder (`.builderforce/project.json`), then run the type's
  * first-run actions. `typeId` (the walkthrough passes it) skips the type pick; an unknown
  * string falls back to the picker.
+ *
+ * Training your own model needs no account: without a connected workspace, a type that `worksLocally` goes
+ * straight to its first run on this computer, with no project to name or link. The others ask for the sign-in.
  */
 export async function newAiProject(
   context: vscode.ExtensionContext,
-  ensureSignedIn: () => Promise<boolean>,
+  account: ProjectAccount,
   typeId?: string,
 ): Promise<void> {
-  if (!(await ensureSignedIn())) return;
   const requested = projectTypeById(typeId);
   const type = requested && availableInEditor(requested) ? requested : await pickProjectType();
   if (!type) return;
+  if (type.worksLocally && !(await account.connected())) {
+    await runProjectTypeActions(firstRunSteps(type), { projectId: "local", webBaseUrl: getWebBaseUrl() });
+    return;
+  }
+  if (!(await account.ensureSignedIn())) return;
 
   // Settle the folder and any re-bind BEFORE creating anything on the server.
   const port = vscodeWorkspacePort();

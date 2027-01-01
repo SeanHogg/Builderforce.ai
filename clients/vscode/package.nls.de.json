@@ -162,7 +162,7 @@
   "command.openSourceControl": "BuilderForce: Quellcodeverwaltung öffnen",
   "command.addApiKey": "BuilderForce: API-Schlüssel hinzufügen",
   "command.removeApiKey": "BuilderForce: API-Schlüssel entfernen",
-  "command.manageByoConnections": "BuilderForce: Modellverbindungen verwalten",
+  "command.manageByoConnections": "BuilderForce: Abos und API-Schlüssel",
   "command.refreshWork": "Arbeit aktualisieren",
   "command.refreshHealth": "Zustand aktualisieren",
   "command.archiveTask": "BuilderForce: Aufgabe archivieren",
@@ -193,5 +193,17 @@
   "config.maxRunBudgetUsd.desc": "Ausgabenlimit pro Lauf in US-Dollar (0 = aus). Bei 80 % wird der Lauf gewarnt, am Limit stoppt er mit einer Zusammenfassung dessen, was er getan hat; nichts wird zurückgesetzt. Bepreist nach der mitgelieferten Preisliste; Modelle auf diesem Rechner kosten nichts.",
   "config.agent.outlineFirstReads.desc": "Outline-First-Lesevorgang. Wenn aktiviert, gibt der erste Lesezugriff auf eine große Datei ihre Gliederung plus die ersten 40 Zeilen zurück, statt die gesamte Datei zu paginieren — einen bestimmten Abschnitt mit `offset`/`limit` lesen. Standardmäßig aktiviert.",
   "config.images.maxEdge.desc": "Längste Kante in Pixeln, auf die ein angehängtes Bild skaliert wird, bevor es an das Modell geht (Vision-Modelle verkleinern größere Bilder ohnehin). Kleinere PNG-, WebP- und JPEG-Bilder sowie jedes GIF werden unverändert gesendet.",
-  "config.images.jpegQuality.desc": "Erste Qualitätsstufe (0,3–1), wenn ein angehängtes Bild neu kodiert werden muss (JPEG, oder WebP bei Transparenz); niedrigere Stufen folgen nur, wenn es für das Inline-Senden noch zu groß ist."
+  "config.images.jpegQuality.desc": "Erste Qualitätsstufe (0,3–1), wenn ein angehängtes Bild neu kodiert werden muss (JPEG, oder WebP bei Transparenz); niedrigere Stufen folgen nur, wenn es für das Inline-Senden noch zu groß ist.",
+  "config.desktop.openOnStartup.desc": "Nur BuilderForce Desktop: öffnet beim Start der App den BuilderForce-Chat und die Agentenwelt. Eine zuvor geöffnete Datei bleibt im Vordergrund.",
+  "walkthrough.world.title": "Die Agentenwelt kennenlernen",
+  "walkthrough.world.description": "Sieh deine Projekte, die Agenten und ihre Arbeit an einem Ort, mit dem Chat daneben.",
+  "walkthrough.world.open.title": "Die Agentenwelt öffnen",
+  "walkthrough.world.open.description": "Die Agentenwelt öffnet sich in einem Tab, der Chat daneben. Wähle ein Gebäude, um Board, Wissen oder Verbindungen zu öffnen.\n[BuilderForce öffnen](command:builderforce.openWorldAndChat)",
+  "walkthrough.world.open.alt": "Ein Fenster mit einer kleinen Stadt in einem Tab und einem Chat daneben",
+  "walkthrough.world.connect.title": "Nutze dein vorhandenes Abo",
+  "walkthrough.world.connect.description": "Verbinde dein Claude-, ChatGPT-, Grok- oder Kimi-Abo oder füge einen API-Schlüssel hinzu. Ein Schlüssel auf diesem Computer braucht kein BuilderForce-Konto.\n[Abo oder Schlüssel verbinden](command:builderforce.manageByoConnections)",
+  "walkthrough.world.connect.alt": "Zwei Konten, verbunden mit einem Knoten, der einen Schlüssel hält",
+  "walkthrough.world.chat.title": "Den Agenten fragen",
+  "walkthrough.world.chat.description": "Beschreibe im Chat, was du möchtest. Der Agent arbeitet an deinen Dateien, und du siehst seine Arbeit in der Agentenwelt.\n[Chat öffnen](command:builderforce.openBrain)",
+  "walkthrough.world.chat.alt": "Eine Frage und darunter das Eingabefeld"
 }

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { migrateModelStore } from './migrateModelStore.js';
+import { migrateModelStore, seedModelStore } from './migrateModelStore.js';
 
 const dirs: string[] = [];
 const tempDir = (): string => {
@@ -66,5 +66,50 @@ describe('migrateModelStore — the old private folder into the machine store', 
     mkdirSync(path.join(dir, 'x'));
     writeFileSync(path.join(dir, 'a.gguf'), 'x');
     expect(await migrateModelStore(dir, dir, vi.fn())).toEqual({ moved: [], skipped: [], failed: [] });
+  });
+});
+
+describe('seedModelStore — the models an installer ships', () => {
+  const memory = () => { const files = new Set<string>(); return { has: (f: string) => files.has(f), add: (f: string) => void files.add(f) }; };
+
+  it('copies each model once, leaves the shipped file, and does not bring back one the person removed', async () => {
+    const from = tempDir();
+    const to = path.join(tempDir(), 'models');
+    writeFileSync(path.join(from, 'a.gguf'), 'weights');
+    writeFileSync(path.join(from, 'LICENSE'), 'licence');
+    const seeded = memory();
+    const report = vi.fn();
+    expect(await seedModelStore(from, to, seeded, report)).toEqual(['a.gguf']);
+    expect(readFileSync(path.join(to, 'a.gguf'), 'utf8')).toBe('weights');
+    expect(existsSync(path.join(from, 'a.gguf'))).toBe(true);
+    expect(existsSync(path.join(to, 'LICENSE'))).toBe(false);
+    rmSync(path.join(to, 'a.gguf'));
+    expect(await seedModelStore(from, to, seeded, report)).toEqual([]);
+    expect(existsSync(path.join(to, 'a.gguf'))).toBe(false);
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('keeps the file already in the store, and reports nothing when none ship', async () => {
+    const from = tempDir();
+    const to = tempDir();
+    writeFileSync(path.join(from, 'a.gguf'), 'shipped');
+    writeFileSync(path.join(to, 'a.gguf'), 'mine');
+    const report = vi.fn();
+    expect(await seedModelStore(from, to, memory(), report)).toEqual([]);
+    expect(readFileSync(path.join(to, 'a.gguf'), 'utf8')).toBe('mine');
+    expect(await seedModelStore(path.join(from, 'none'), to, memory(), report)).toEqual([]);
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('reports a copy that failed and tries it again at the next start', async () => {
+    const from = tempDir();
+    writeFileSync(path.join(from, 'a.gguf'), 'weights');
+    const blocked = path.join(tempDir(), 'file');
+    writeFileSync(blocked, '');
+    const seeded = memory();
+    const report = vi.fn();
+    expect(await seedModelStore(from, blocked, seeded, report)).toEqual([]);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(seeded.has('a.gguf')).toBe(false);
   });
 });

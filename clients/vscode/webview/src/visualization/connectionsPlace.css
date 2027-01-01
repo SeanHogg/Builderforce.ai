@@ -1,0 +1,27 @@
+/* The World's Connections page: one card per provider, one column that wraps, so a narrow panel never cuts off a button. */
+.bf-cx { font-size: 13px; color: var(--vscode-foreground); }
+.bf-cx p, .bf-cx h3, .bf-cx h4 { margin: 0; }
+.bf-cx small { display: block; color: var(--vscode-descriptionForeground); font-size: 12px; overflow-wrap: anywhere; }
+.bf-cx__intro { color: var(--vscode-descriptionForeground); max-width: 60ch; }
+.bf-cx__group { display: grid; gap: 8px; }
+.bf-cx__group > h3 { font-size: 12px; font-weight: 600; }
+.bf-cx__card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent)); border-radius: 8px; background: var(--vscode-sideBar-background); }
+.bf-cx__head, .bf-cx__row, .bf-cx__ways, .bf-cx__agent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.bf-cx__head h4 { flex: 1 1 auto; font-size: 13px; font-weight: 600; }
+.bf-cx__state { padding: 1px 8px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
+.bf-cx__state[data-ok='true'] { color: var(--vscode-testing-iconPassed, var(--vscode-foreground)); }
+.bf-cx__row > span, .bf-cx__agent > small { flex: 1 1 12rem; min-width: 0; }
+.bf-cx__agent { padding-block-start: 10px; border-block-start: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent)); }
+.bf-cx__flow { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; }
+.bf-cx__flow > label:has(input) { display: grid; gap: 6px; width: 100%; }
+.bf-cx input:is([type='password'], [type='text']) { box-sizing: border-box; width: 100%; max-width: 32rem; min-height: 30px; padding: 4px 8px; border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, transparent)); border-radius: 4px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); font: inherit; }
+.bf-cx input::placeholder { color: var(--vscode-input-placeholderForeground); }
+.bf-cx input[aria-invalid='true'] { border-color: var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground)); }
+.bf-cx :is(input, button):focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.bf-cx fieldset { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.bf-cx legend { padding: 0 0 6px; }
+.bf-cx fieldset label { display: flex; align-items: flex-start; gap: 8px; }
+.bf-cx fieldset input { margin: 2px 0 0; }
+.bf-cx__note { overflow-wrap: anywhere; color: var(--vscode-errorForeground, var(--vscode-foreground)); }
+.bf-cx__note[data-ok='true'] { color: var(--vscode-testing-iconPassed, var(--vscode-foreground)); }
+.bf-cx__link { padding: 2px 4px; border: 0; background: none; color: var(--vscode-textLink-foreground); font: inherit; cursor: pointer; text-decoration: underline; }

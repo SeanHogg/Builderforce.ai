@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CreationCanvas } from '@/components/creation-canvas/CreationCanvas';
 import { sanitizeCanvasSurface } from '@/lib/canvasSurfaces';
 import { getToken, onInit, onTokenChange, post, refreshToken, type InitData } from './bridge/vscodeBridge';
@@ -10,7 +10,7 @@ import { HostScopeProviders } from './canvas/HostScopeProviders';
 import { CanvasScreenProviders } from './canvas/CanvasScreenProviders';
 import { panelInit } from './canvas/panelInit';
 import { makeT } from './chat/chatLabels';
-import { gatewayOnlyView, rootGate } from './auth/signedOutGate';
+import { gatewayOnlyView, rootGate, type RootGate } from './auth/signedOutGate';
 import { ConnectionStrip } from './auth/ConnectionStrip';
 import { ParkedWorkspaceNotice } from './auth/ParkedWorkspaceNotice';
 import { VsCodeChatSurface } from './chat/VsCodeChatSurface';
@@ -93,9 +93,22 @@ export function WorkspaceApp() {
   // The destinations that are not a board. Same bundle, same transport, no Brain
   // providers — they fetch their own data, exactly as they did before the merge.
   if (init.view === 'visualization') return <VisualizationScreen init={init} connectionFailure={connectionFailure} />;
-  if (init.view === 'modelStudio') return <ModelStudioScreen init={init} />;
+  if (init.view === 'modelStudio') return <StudioView init={init} gate={gate} connectionFailure={connectionFailure} />;
 
   return <WorkspaceScreen init={init} connectionFailure={connectionFailure} />;
+}
+
+/**
+ * Model Studio: a connected project's, else the one that works on this computer. Once the local one is shown for an `init` it
+ * stays, so a retry or a late token never throws away a training run; opening the Studio again sends a new `init`.
+ */
+function StudioView({ init, gate, connectionFailure }: { init: InitData; gate: RootGate; connectionFailure: ReactNode }) {
+  const localFor = useRef<InitData | null>(null);
+  const hasProject = init.signedIn && init.project?.id != null;
+  if (!hasProject || (gate !== 'ready' && gate !== 'connecting')) localFor.current = init;
+  const local = localFor.current === init;
+  if (!local && gate === 'connecting') return <div className="bf-center">{makeT(init.labels)('app.connecting', 'Connecting…')}</div>;
+  return <ConnectionStrip failure={connectionFailure}><ModelStudioScreen init={init} local={local} /></ConnectionStrip>;
 }
 
 /** The canvas, with the editor's chat as one of its surfaces. */

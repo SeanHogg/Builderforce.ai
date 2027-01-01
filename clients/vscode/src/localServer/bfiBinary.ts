@@ -24,6 +24,11 @@ export function bfiFileName(platform: NodeJS.Platform): string {
   return platform === "win32" ? "bfi.exe" : "bfi";
 }
 
+/** The models the Desktop installer ships, beside its engine (builderforce-inference `app/scripts/lib.mjs`, `MODELS_DIR`). */
+export function bundledModelDir(appRoot: string, platform: NodeJS.Platform): string {
+  return (platform === "win32" ? path.win32 : path.posix).join(appRoot, "bfi", "models");
+}
+
 /** The candidates tried before and after PATH, in order. */
 export function bundledAndCargoCandidates(lookup: Pick<BfiBinaryLookup, "appRoot" | "homedir" | "platform">): {
   bundled: string;

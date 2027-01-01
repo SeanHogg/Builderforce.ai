@@ -6,7 +6,8 @@ import { offerTryOnThisMachine, prepareThisMachine } from "./deviceSteps";
 
 
 export interface ProjectTypeRunContext {
-  projectId: number;
+  /** `"local"`: run on this computer, with no server project. */
+  projectId: number | "local";
   /** The web app's base URL (`getWebBaseUrl()`), no trailing slash. */
   webBaseUrl: string;
 }

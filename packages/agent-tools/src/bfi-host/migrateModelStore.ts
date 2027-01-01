@@ -14,7 +14,7 @@
  */
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
-import { isMissingDir, isPartFileName, messageOf, writeThroughPart } from './partFile.js';
+import { isMissing, isMissingDir, isPartFileName, messageOf, writeThroughPart } from './partFile.js';
 
 export interface ModelStoreMigration {
   moved: string[];
@@ -79,4 +79,40 @@ export async function migrateModelStore(from: string, to: string, report: (error
     }
   }
   return result;
+}
+
+/** Which shipped models this person has been given already, so one they removed does not come back. */
+export interface SeededModels {
+  has(file: string): boolean;
+  add(file: string): Promise<unknown> | unknown;
+}
+
+/**
+ * Put the models that an installer ships (`.gguf` files in `from`) into the machine store, where every reader
+ * looks: the chat, `bfi ls`, Model Studio. Each is copied once and never over a file already there; `from` is
+ * left as it is. A missing `from` is an install that ships none. Failures are reported, and tried again next start.
+ */
+export async function seedModelStore(from: string, to: string, seeded: SeededModels, report: (error: unknown) => void): Promise<string[]> {
+  const copied: string[] = [];
+  let names: string[];
+  try {
+    names = (await fs.readdir(from)).filter((name) => /\.gguf$/i.test(name) && !seeded.has(name));
+  } catch (e) {
+    if (!isMissing(e)) report(new Error(`model_store_seed_failed: cannot read ${from}: ${messageOf(e)}`));
+    return copied;
+  }
+  for (const name of names) {
+    const target = path.join(to, name);
+    try {
+      if (!(await exists(target))) {
+        await fs.mkdir(to, { recursive: true });
+        await writeThroughPart(target, (part) => fs.copyFile(path.join(from, name), part));
+        copied.push(name);
+      }
+      await seeded.add(name);
+    } catch (e) {
+      report(new Error(`model_store_seed_failed: ${name}: ${messageOf(e)}`));
+    }
+  }
+  return copied;
 }

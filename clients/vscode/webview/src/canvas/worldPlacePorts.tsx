@@ -6,6 +6,7 @@ import { getToken, refreshToken } from '../bridge/vscodeBridge';
 import { authedFetch } from '../bridge/authedFetch';
 import { VoiceMarketplaceScreen } from '../screens/VoiceMarketplaceScreen';
 import { AccountPage } from '../visualization/AccountPage';
+import { ConnectionsPlace } from '../visualization/ConnectionsPlace';
 import { KnowledgePlace } from '../visualization/KnowledgePlace';
 import type { HostPageProps, ObjectPlace, WorldPlacePorts } from '../visualization/useWorldPlaces';
 import { placeIdOf } from '../visualization/worldPlaceRows';
@@ -29,7 +30,7 @@ function MarketplacePlace({ init }: HostPageProps) {
 }
 
 export const worldPlacePorts: WorldPlacePorts = {
-  hostPages: { knowledge: KnowledgePlace, marketplace: MarketplacePlace },
+  hostPages: { knowledge: KnowledgePlace, marketplace: MarketplacePlace, connections: ConnectionsPlace },
   async loadObjects(init, session) {
     if (session.durable === false) {
       const board = await readLocalCreationSession(session.id);
