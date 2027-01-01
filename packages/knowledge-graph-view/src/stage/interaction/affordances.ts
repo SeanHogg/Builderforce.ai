@@ -17,6 +17,8 @@ import { OBJECT_ACTIONS, type ObjectAction } from '../../viewSpec/worldEditing';
 
 export const INTERACT_KINDS = [
     'building', 'room', 'site', 'app', 'game', 'creation', 'card', 'kiosk', 'door', 'elevator', 'agent', 'ask', 'furniture', 'nested', 'frame',
+    /** Inside an object: a part, and one with parts of its own. */
+    'part', 'partRoom',
 ] as const;
 export type InteractKind = (typeof INTERACT_KINDS)[number];
 
@@ -98,6 +100,8 @@ export interface Target {
 export interface ActionPorts {
     /** Opens a shell place in the object panel (a world object's Open / Enter). */
     openPlace?(id: string): void;
+    /** Goes inside a board object (the World's one way in). */
+    interior?: { can(id: string): boolean; enter(id: string): void };
     /** A click on a place's object: opens it in the panel where the host opens places (`useWorldSite`), else only selects it. */
     pickPlace?(id: string): void;
     selectMark?(key: string): void;
@@ -132,6 +136,9 @@ export interface ActionRow {
 }
 
 const none: Route = () => null;
+/** Into the object where the host can show its inside. A piece whose own verb is to enter opens as it always did. */
+const intoPlace: Route = (t, p) => (p.interior?.can(t.ref) ? () => p.interior!.enter(t.ref)
+    : AFFORD[t.kind].verb === 'enter' && p.openPlace ? () => p.openPlace!(t.ref) : null);
 const tab = (id: 'editor' | 'changes' | 'reviews'): Route => (_t, p) => (p.choose ? () => p.choose!(id) : null);
 const isAgent = (t: Target) => t.source === 'agent';
 /** An object chip: the host's own handler for this placed object. */
@@ -140,9 +147,10 @@ const onObject = (id: ObjectAction): Route => (t, p) => (t.source === 'place' &&
 /** ONE table of actions: every chip of every action bar is a row here. */
 export const ACTIONS: Readonly<Record<ActionId, ActionRow>> = {
     enter: { label: 'actEnter', icon: 'enter', route: (t, p) => (t.source === 'mark' && p.enterMark ? () => p.enterMark!(t.ref)
-        : t.source === 'place' && p.openPlace ? () => p.openPlace!(t.ref)
+        : t.source === 'place' ? intoPlace(t, p)
         : t.source === 'floor' && p.enterFloor ? () => p.enterFloor!(t.ref) : null) },
-    open: { label: 'actOpen', icon: 'external-link', route: (t, p) => (t.source === 'place' && p.openPlace ? () => p.openPlace!(t.ref) : null) },
+    open: { label: 'actOpen', icon: 'external-link', route: (t, p) => (t.source === 'place' && p.openPlace ? () => p.openPlace!(t.ref)
+        : t.source === 'mark' && p.selectMark ? () => p.selectMark!(t.ref) : null) },
     code: { label: 'actCode', icon: 'code', route: tab('editor') },
     who: { label: 'actWho', icon: 'who-changed', route: tab('changes') },
     review: { label: 'actReview', icon: 'review', route: tab('reviews') },
@@ -174,20 +182,22 @@ export interface Affordance {
 export const AFFORD: Readonly<Record<InteractKind, Affordance>> = {
     building: { icon: 'review', verb: 'enter', bar: ['enter', 'code', 'who', 'review'] },
     room: { icon: 'enter', verb: 'enter', bar: ['enter', 'code', 'who'] },
-    site: { icon: 'globe', verb: 'open', bar: ['run', 'open', 'code', 'publish'] },
-    app: { icon: 'apps', verb: 'open', bar: ['run', 'open', 'code', 'publish'] },
-    game: { icon: 'play', verb: 'open', bar: ['run', 'open', 'publish'] },
-    creation: { icon: 'sparkles', verb: 'open', bar: ['open', 'publish'] },
-    card: { icon: 'sticky-note', verb: 'open', bar: ['open'] },
-    kiosk: { icon: 'monitor', verb: 'open', bar: ['open'] },
-    door: { icon: 'enter', verb: 'open', bar: ['open'] },
+    site: { icon: 'globe', verb: 'open', bar: ['run', 'open', 'enter', 'code', 'publish'] },
+    app: { icon: 'apps', verb: 'open', bar: ['run', 'open', 'enter', 'code', 'publish'] },
+    game: { icon: 'play', verb: 'open', bar: ['run', 'open', 'enter', 'publish'] },
+    creation: { icon: 'sparkles', verb: 'open', bar: ['open', 'enter', 'publish'] },
+    card: { icon: 'sticky-note', verb: 'open', bar: ['open', 'enter'] },
+    kiosk: { icon: 'monitor', verb: 'open', bar: ['open', 'enter'] },
+    door: { icon: 'enter', verb: 'open', bar: ['open', 'enter'] },
     elevator: { icon: 'arrow-up', verb: 'enter', bar: ['enter'] },
     agent: { icon: 'bot', verb: 'chat', bar: ['chat', 'follow', 'pause'] },
     ask: { icon: 'alert', verb: 'answer', bar: ['answer', 'chat', 'follow', 'pause'] },
     furniture: { icon: 'move', verb: 'turnRight', bar: ['enter', 'turnLeft', 'turnRight', 'remove'] },
     // A piece with others nested in it, outside Design mode: it can be gone into, nothing else.
     nested: { icon: 'enter', verb: 'enter', bar: ['enter'] },
-    frame: { icon: 'maximize', verb: 'open', bar: ['open'] },
+    frame: { icon: 'maximize', verb: 'open', bar: ['open', 'enter'] },
+    part: { icon: 'info', verb: 'open', bar: ['open'] },
+    partRoom: { icon: 'enter', verb: 'enter', bar: ['enter'] },
 };
 
 /** The action's runnable route for this target (its own handler first), or null when it has none here. */

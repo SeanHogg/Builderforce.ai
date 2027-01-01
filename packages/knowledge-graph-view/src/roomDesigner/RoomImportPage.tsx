@@ -4,6 +4,7 @@ import type { RoomPalette } from '@builderforce/stage3d';
 import { FURNITURE_ROLE } from '@builderforce/stage3d/kit';
 import type { ImportedModel, TwinDocument } from '@builderforce/stage3d/models';
 import { fillTemplate } from '../template';
+import { officeOfTwin } from './officeOfTwin';
 import { RoomRailPage } from './RoomRailPage';
 import { metres, refusalText } from './roomWords';
 import type { RoomDesignerLabels, RoomDesignerPorts } from './roomDesignerTypes';
@@ -80,8 +81,9 @@ function ImportChoices({ file, model, office, designer, palette, labels, ports, 
                 </div>
             </>
             : <div className="aw-rd-row">
-                {office && <button type="button" className="ds-btn primary" disabled={busy} onClick={() => setAsked(true)}>{labels.importOffice}</button>}
-                <button type="button" className={office ? 'ds-btn' : 'ds-btn primary'} disabled={busy} onClick={() => void place()}>{busy ? labels.uploading : labels.importPlace}</button>
+                {/* A file of one level or one piece has no ground of its own: it is more likely meant as a piece. */}
+                {office && <button type="button" className={office.room ? 'ds-btn primary' : 'ds-btn'} disabled={busy} onClick={() => setAsked(true)}>{labels.importOffice}</button>}
+                <button type="button" className={office?.room ? 'ds-btn' : 'ds-btn primary'} disabled={busy} onClick={() => void place()}>{busy ? labels.uploading : labels.importPlace}</button>
             </div>}
         {error && <p className="aw-rd-error" role="alert">{error}</p>}
     </div>;
@@ -104,8 +106,6 @@ export function RoomImportPage({ onClose, ...props }: RoomImportPageProps) {
     const [over, setOver] = useState(false);
     const { state, open } = useModelImport();
     const drag = (event: DragEvent, inside: boolean) => { event.preventDefault(); event.stopPropagation(); setOver(inside); };
-    // One level or one piece is no office: it has no ground of its own (`TwinDocument.room`).
-    const office = state.step === 'read' && state.model.twin?.room ? state.model.twin : null;
 
     return <RoomRailPage title={labels.uploadModel} back={labels.back} onClose={onClose}>
         <div className="aw-rd-sect">
@@ -123,6 +123,6 @@ export function RoomImportPage({ onClose, ...props }: RoomImportPageProps) {
         </div>
         {/* Keyed by its file: a question or an error about the last one is not about this one. */}
         {state.step === 'read' && <ImportChoices key={`${state.file.name}|${state.file.lastModified}|${state.file.size}`} {...props} file={state.file} model={state.model}
-            office={office && { ...office, pieces: office.pieces }} onPlaced={onClose} />}
+            office={officeOfTwin(state.model.twin)} onPlaced={onClose} />}
     </RoomRailPage>;
 }

@@ -26,7 +26,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const read = (more: Partial<RecordedRange> = {}): RecordedRange => ({ moments: [], totals: [], partial: false, loading: false, failed: false, ...more });
 const worked = read({ moments: [{ agentId: 'a', ts: MIDNIGHT + 9 * HOUR }, { agentId: 'b', ts: MIDNIGHT + 10 * HOUR }] });
-const sourceOf = (answer: RecordedRange): RecordedReplay & { retry: ReturnType<typeof vi.fn> } => ({ read: () => answer, retry: vi.fn(), formatMoment: at => 'at ' + at, formatDay: at => 'day ' + new Date(at).getUTCDate() });
+const sourceOf = (answer: RecordedRange): RecordedReplay & { retry: ReturnType<typeof vi.fn> } => ({ read: () => answer, retry: vi.fn(), formatMoment: at => 'at ' + at, formatDay: at => 'day ' + new Date(at).getDate() });
 
 const mount = (answer: RecordedRange, value = LIVE, more: Partial<Parameters<typeof WorldTimeline>[0]> = {}) => {
     const source = sourceOf(answer), onScrub = vi.fn(), onChange = vi.fn();

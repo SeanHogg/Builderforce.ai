@@ -1,7 +1,7 @@
 /**
  * The interactive objects on the stage this frame, from the three places they already live — never a second scene model:
  *
- * - the stage's marks (`Placement.level.children`): buildings at the world level, rooms inside one;
+ * - the stage's marks (`Placement.level.children`): buildings at the world level, rooms inside one, parts inside an object;
  * - the crowd (`ActivityLayout`): every shown agent, an `ask` when it waits on a person;
  * - the scene's tagged groups (`handleTag` on `userData`): landmarks, lots, kiosks, board cards, furniture, the elevator.
  *   A tag whose key is a shell place row's id is that place (its select and Open go through `openPlace`).
@@ -12,7 +12,7 @@ import type { LayerAgent } from '@builderforce/agent-world/stage';
 import type { AgentWorldRow } from '../../viewSpec/agentWorldTypes';
 import type { ActivityLayout } from '../agents/AgentLayer';
 import type { Placement } from '../types';
-import { agentKey, readHandleTag, type Target } from './affordances';
+import { agentKey, readHandleTag, type InteractKind, type Target } from './affordances';
 import { kindOfPlace } from '../world/placeRegistry';
 import type { PlaceAnchor } from '../world/placeAnchors';
 
@@ -27,7 +27,7 @@ const MARK_MIN = 1;
 export function markTargets(placement: Placement | null, extrude: number): Target[] {
     const level = placement?.level;
     if (!placement || !level) return [];
-    const kind = level.level === 'world' ? 'building' : 'room';
+    const kindOf = ({ kind }: { kind: string }): InteractKind => (level.level === 'world' ? 'building' : level.level !== 'inside' ? 'room' : kind === 'room' ? 'partRoom' : 'part');
     const out: Target[] = [];
     for (const child of level.children) {
         const s = child.slot;
@@ -35,7 +35,7 @@ export function markTargets(placement: Placement | null, extrude: number): Targe
         const x = placement.position[s * 3]!, y = placement.position[s * 3 + 1]!, z = placement.position[s * 3 + 2]!;
         const hw = Math.max(MARK_MIN, child.w / 2), hd = Math.max(MARK_MIN, child.d / 2);
         const top = y + Math.max(child.h, placement.extrude[s] ?? 0) * extrude;
-        out.push({ key: child.key, kind, name: child.name, source: 'mark', ref: child.key, slot: s,
+        out.push({ key: child.key, kind: kindOf(child), name: child.name, source: 'mark', ref: child.key, slot: s,
             min: [x - hw, y, z - hd], max: [x + hw, top, z + hd], radius: Math.max(hw, hd) * RING_GROW });
     }
     return out;

@@ -7,8 +7,8 @@ import { nextMoment, REPLAY_PERIODS, type RecordedRange, type RecordedReplay, ty
 
 const browserDay = (at: number): string => new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium' });
 const browserMoment = (at: number): string => defaultFormatTime(new Date(at).toISOString());
-/** A UTC day, as the same calendar day wherever it is read. */
-const noonOf = (day: string): number => Date.parse(day + 'T12:00:00Z');
+/** A recorded day at the reader's own noon, so it reads as the same calendar day in every time zone. */
+const noonOf = (day: string): number => Date.parse(day + 'T12:00:00');
 
 /** The step a keyboard moves the moment by: a minute of a day, a few of a week. */
 const SLIDER_STEPS = 1440;

@@ -198,7 +198,8 @@ export interface Placement {
 
 /** What one level of the Map / 3D scene shows: its children, their shapes and what the level leaves off the map. */
 export interface LevelDescriptor {
-    level: 'world' | 'system' | 'app' | 'package' | 'layer' | 'class' | 'function';
+    /** The code's own levels, and `inside`: any other thing a person went into, whose parts its registered source supplies. */
+    level: 'world' | 'system' | 'app' | 'package' | 'layer' | 'class' | 'function' | 'inside';
     ref: string | null;
     name: string;
     children: { slot: number; key: string; folder?: string; name: string; kind: string; form: string; w: number; d: number; h: number; files: number; minis: number }[];
