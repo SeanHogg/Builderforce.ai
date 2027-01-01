@@ -1,0 +1,27 @@
+{
+  "folders": [{ "name": "coding", "path": "." }],
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Model Studio: Train and compare coding adapter",
+        "type": "process",
+        "command": "node",
+        "args": ["${workspaceFolder:coding}/synapse.mjs"],
+        "options": { "cwd": "${workspaceFolder:coding}" },
+        "problemMatcher": [],
+        "group": { "kind": "build", "isDefault": true },
+        "presentation": { "reveal": "always", "panel": "dedicated" }
+      },
+      {
+        "label": "Model Studio: Resume coding comparison",
+        "type": "process",
+        "command": "node",
+        "args": ["${workspaceFolder:coding}/synapse.mjs", "--resume", "${input:runId}"],
+        "options": { "cwd": "${workspaceFolder:coding}" },
+        "problemMatcher": []
+      }
+    ],
+    "inputs": [{ "type": "promptString", "id": "runId", "description": "GitHub Actions run number from the end of the run URL" }]
+  }
+}

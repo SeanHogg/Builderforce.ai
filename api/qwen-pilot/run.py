@@ -4,6 +4,7 @@ import json
 import math
 import os
 import platform
+import subprocess  # The pilot skips bf-install, which normally imports this for measure().
 import sys
 from importlib.metadata import version
 from pathlib import Path

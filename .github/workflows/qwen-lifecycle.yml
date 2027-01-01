@@ -3,6 +3,10 @@ name: Pinned Qwen3 LoRA lifecycle
 on:
   workflow_dispatch:
     inputs:
+      expected:
+        description: Optional full commit checked by the Synapse task
+        type: string
+        required: false
       coding:
         description: Compare expression repairs on the fixed Python holdout
         type: boolean
@@ -16,6 +20,7 @@ permissions:
 
 jobs:
   compare:
+    if: inputs.expected == '' || inputs.expected == github.sha
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
