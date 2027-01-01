@@ -53,25 +53,31 @@ export type FitReportReader = (
 ) => Promise<Record<string, EngineFitReport>>;
 
 export function createFitReportReader({ store, engine, report = (line: string) => console.error(line) }: FitReportReaderDeps): FitReportReader {
-  const known = new Map<string, { key: string; plan: Promise<EngineFitReport | null> }>();
+  /** One file's plans, one per ask (a base row and an adapter over it are two asks of the same
+   *  file): keyed by the ask, held for one state of the file (`suppliedFileStamp`). */
+  const known = new Map<string, { stamp: string; plans: Map<string, Promise<EngineFitReport | null>> }>();
   /** What was reported last of each model, so a refresh does not repeat it. */
   const told = new Map<string, string>();
 
   const planIn = (file: string, ask: FitReportAsk): Promise<EngineFitReport | null> => {
     const stamp = suppliedFileStamp(file);
     if (stamp === undefined) return Promise.resolve(null);
-    const key = `${stamp}:${JSON.stringify(ask)}`;
-    const held = known.get(file);
-    if (held?.key === key) return held.plan;
+    let held = known.get(file);
+    if (held?.stamp !== stamp) held = undefined;
+    const askKey = JSON.stringify(ask);
+    const cached = held?.plans.get(askKey);
+    if (cached) return cached;
     const fit = engine()?.fit;
     if (!fit) return Promise.resolve(null);
-    const asked = { key, plan: fit(file, ask) };
-    known.set(file, asked);
+    const fresh = held ?? { stamp, plans: new Map() };
+    known.set(file, fresh);
+    const plan = fit(file, ask);
+    fresh.plans.set(askKey, plan);
     // A failed read is not kept: the next listing asks again.
-    asked.plan.catch(() => {
-      if (known.get(file) === asked) known.delete(file);
+    plan.catch(() => {
+      if (fresh.plans.get(askKey) === plan) fresh.plans.delete(askKey);
     });
-    return asked.plan;
+    return plan;
   };
 
   const planOf = async (

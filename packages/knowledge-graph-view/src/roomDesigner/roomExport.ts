@@ -63,18 +63,23 @@ async function readModels(
     { design, readModel, pieceNames }: RoomExportRequest, twin: TwinDocument, signal: AbortSignal, onProgress: (at: RoomExportProgress) => void,
 ): Promise<{ models: Map<string, TwinModel>; warnings: ModelWarning[] }> {
     const inFile = new Set(twin.pieces.map((piece) => piece.id));
-    const shown = design.furniture.flatMap(({ id, model }) => (model && inFile.has(id) ? [{ id, model }] : []));
-    const wanted = new Map(shown.map(({ model }) => [model.url, model]));
+    /** By address: the model, and what the person calls each piece that shows it. */
+    const wanted = new Map<string, { model: RoomFurnitureModel; names: string[] }>();
+    for (const { id, model } of design.furniture) {
+        if (!model || !inFile.has(id)) continue;
+        const names = wanted.get(model.url)?.names ?? [];
+        names.push(pieceNames.get(id) ?? id);
+        wanted.set(model.url, { model, names });
+    }
     const models = new Map<string, TwinModel>();
     const warnings = new Set<ModelWarning>();
     const read: { name: string; size: number }[] = [];
     let triangles = 0;
     let n = 0;
-    for (const model of readModel ? wanted.values() : []) {
+    for (const { model, names } of readModel ? wanted.values() : []) {
         n += 1;
         onProgress({ step: 'reading', n, total: wanted.size });
         // A model has no name of its own: it goes by what the person calls the first piece that shows it.
-        const names = shown.filter((piece) => piece.model.url === model.url).map(({ id }) => pieceNames.get(id) ?? id);
         const one = await readOne(readModel!, model, { id: `model-${n}`, name: names[0] ?? '' }, signal);
         if (!one) continue;
         models.set(model.url, one.model);

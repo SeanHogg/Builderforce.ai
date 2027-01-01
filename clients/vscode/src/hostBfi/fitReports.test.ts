@@ -72,8 +72,14 @@ describe("createFitReportReader", () => {
     const { reader } = readerOf({ "local/bfi/tenant-a1": FILE, "local/bfi/tenant-d": BASE_FILE }, engine);
     await reader([ADAPTER]);
     expect(engine.fit).toHaveBeenCalledExactlyOnceWith(BASE_FILE, { loraAdapter: { dir: path.dirname(FILE), architecture: "qwen3" } });
-    // The adapter is memoized under its base's file, but the base alone is another question.
+    // The base row and the adapter over it are two asks of the SAME file, read in one listing:
+    // two reads, not three — the adapter's ask is its own cache entry, not an overwrite of the
+    // base's (regression: one entry per file asked the base's file twice more).
     await reader([row("local/bfi/tenant-d"), ADAPTER]);
+    expect(engine.fit).toHaveBeenCalledTimes(2);
+    // And either ask of the next listing is the one already read.
+    await reader([ADAPTER]);
+    await reader([row("local/bfi/tenant-d")]);
     expect(engine.fit).toHaveBeenCalledTimes(2);
     expect(await readerOf({ "local/bfi/tenant-a1": FILE }, engine).reader([ADAPTER])).toEqual({});
   });

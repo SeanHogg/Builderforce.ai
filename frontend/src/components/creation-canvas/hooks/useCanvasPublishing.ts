@@ -111,6 +111,8 @@ export function useCanvasPublishing() {
     // the publish's `started` outcome would otherwise name a project the session
     // does not hold yet. Best-effort: a failed link costs attribution, not the publish.
     // While the server does not hold the session, the link waits with those outcomes, ahead of them, and the publish goes on.
+    // Asked again: that may have changed while the project was created.
+    const heldNow = isSessionHeld(sessionId);
     const linked = whenSessionHeld(sessionId, () => creationSessionsApi.linkProject(sessionId, project.id)).catch((error: unknown) => {
       if (error instanceof SessionChangedError) return;
       void reportBackgroundFailure({
@@ -120,7 +122,7 @@ export function useCanvasPublishing() {
         context: { sessionId, projectId: project.id },
       });
     });
-    if (held) await linked;
+    if (heldNow) await linked;
     // Left of the object it serves, so the edge reads container → thing, and far
     // enough out that the two cards do not overlap on a fresh board.
     const node = newNode('project', source ? { x: source.position.x - 380, y: source.position.y } : { x: 200, y: 200 });

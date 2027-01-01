@@ -250,12 +250,16 @@ async function replacesUnseen(tx: Tx, session: HeldBoard['session'], fields: Boa
     && replacesUnseenFolder(await folderNameOf(tx as unknown as Db, session), fields);
 }
 
-/** Write what `fields` sets over the board. A write that changes nothing is accepted as the board stands, and makes no version. */
+/**
+ * Write what `fields` sets over the board. A write that changes nothing is accepted as the board stands, and makes no version. One from an
+ * older client (no `titleWas`) that says something of the folder always makes one: that client has numbered its next write on it.
+ */
 async function writeHeader(event: SyncEventInput, ctx: SyncImportContext, tx: Tx, held: HeldBoard, fields: BoardFields): Promise<BoundedImportOutcome> {
   const { current, id, session } = held;
   const { title, mode, folder } = fields;
   const stored = canonical(session, { ...storedFolder(current.payload), ...fields });
-  if (stands(current, stored)) return appliedExisting(current, stored);
+  const countsOnVersion = fields.titleWas === undefined && folder !== undefined;
+  if (!countsOnVersion && stands(current, stored)) return appliedExisting(current, stored);
   if (session.status === 'deleted') return rejected('canvas_board_deleted');
   const filed = await folderColumn(tx as unknown as Db, ctx, session, folder);
   const set = { ...(title === undefined ? {} : { title }), ...(mode === undefined ? {} : { mode }) };

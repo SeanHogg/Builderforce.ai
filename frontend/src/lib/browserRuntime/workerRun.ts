@@ -68,7 +68,8 @@ export async function runWithTools(
   try {
     await startRun(key, {
       entryPoint: 'web', opening: {}, resolvedSystemPrompt: request.role ?? '', userTurn: prompt,
-      model, modelStrict: request.strict === true, serverChatId: null,
+      ...(request.stream && request.strict === false ? {} : { model, modelStrict: request.strict === true }),
+      serverChatId: null,
       stream, tools: host.schemas(),
       ...(request.workspaceFiles ? { workspaceFiles: request.workspaceFiles } : {}),
       ...(request.decorateEvents ? { decorateEvents: request.decorateEvents } : {}),

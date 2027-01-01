@@ -43,12 +43,19 @@ const openSaveFolder = createSaveFolderOpener(request);
 const hasFolderPicker = () => true;
 
 /**
+ * A 50-row × 4-arm evaluation on a CPU runs for many minutes, and the host keeps scoring after the
+ * bridge's shared five-minute budget would have rejected — so THIS request carries its own budget
+ * (a `BridgeRequestOptions.timeoutMs`; every other bridge request keeps the shared one).
+ */
+const LOCAL_EVAL_TIMEOUT_MS = 30 * 60_000;
+
+/**
  * The Studio's local-evaluator port over the bridge: the host's native engine answers
  * (`modelStudioPanel.ts`); refusals arrive as data in the outcome. Stable reference: the kit
  * memoises the engines on it.
  */
 const localEvaluator: StudioLocalEvaluator = {
-  evaluate: (evalRequest) => request<StudioLocalEvalOutcome>('modelStudio.localEval', { request: evalRequest }),
+  evaluate: (evalRequest) => request<StudioLocalEvalOutcome>('modelStudio.localEval', { request: evalRequest }, { timeoutMs: LOCAL_EVAL_TIMEOUT_MS }),
 };
 
 export function ModelStudioScreen({ init }: { init: InitData }) {

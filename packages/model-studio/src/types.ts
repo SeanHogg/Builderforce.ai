@@ -126,6 +126,10 @@ export interface EvaluationResult {
   engines?: string[];
   evalRows?: number;
   artifactDigest?: string;
+  /** `needs-client-eval`: the seed and ratio the dataset was BUILT with, so the client reproduces
+   *  the same split. Absent on an older server ⇒ the plan tries the build's defaults. */
+  seed?: string;
+  evalRatio?: number;
   traceId: string;
   details: string;
   created_at: string;

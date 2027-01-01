@@ -12,6 +12,14 @@ vi.mock('./failoverContext', () => ({
 
 const messages = [{ role: 'user' as const, content: 'hello' }];
 
+it.each(['openai/test', 'local/ollama/test'])('regression: a device-only World run refuses %s before network access', async model => {
+  policy.mode = 'hybrid';
+  const fetch = vi.fn();
+  const stream = createBrowserLocalFirstStream({ baseUrl: 'https://gateway.invalid', getToken: () => 'test', fetch }, { deviceOnly: true });
+  await expect(stream({ messages, model, modelStrict: true })).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 function browser() {
   const bodies: Record<string, unknown>[] = [];
   const stream = createBrowserLocalFirstStream({

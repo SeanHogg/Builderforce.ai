@@ -29,7 +29,7 @@ export function useJobEvaluation(appendLog: (message: string) => void) {
       return;
     }
     const jsonl = await client.downloadDataset(datasetId);
-    const plan = buildLocalEvalPlan(jsonl, datasetId, typeof result.evalRows === 'number' ? result.evalRows : Number.NaN);
+    const plan = buildLocalEvalPlan(jsonl, datasetId, typeof result.evalRows === 'number' ? result.evalRows : Number.NaN, { seed: result.seed, evalRatio: result.evalRatio });
     if (!plan.ok) {
       appendLog(t(LOCAL_EVAL_REFUSAL_KEYS[plan.code]));
       return;

@@ -36,4 +36,13 @@ describe("placeCalls", () => {
     expect(at(call({ path: "src/a.ts" }), ask)).toBe("object:prd");
     expect(at(call({ path: "src/a.ts" }), { ...ask, tool: "shell", objects: undefined } as ProtocolBody)).toBe("canvas:terminal");
   });
+
+  it("regression: of several questions, each agent waits at its own last one that names a call", () => {
+    const ask = (agentId: string, askId: string, extra: object): ProtocolBody => ({ type: "agent.waiting", agentId, askId, kind: "approval", question: "?", options: [], ...extra });
+    const world = placeCalls(fold(
+      joined, { ...joined, agentId: "b" }, ask("a", "1", { tool: "update", objects: ["prd"] }), ask("b", "2", { tool: "update", objects: ["prd"] }),
+      ask("a", "3", { tool: "shell" }), ask("a", "4", {}),
+    ), placeOf);
+    expect(world.agents.map(({ focus }) => focus)).toEqual(["canvas:terminal", "object:prd"]);
+  });
 });

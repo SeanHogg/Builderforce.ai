@@ -110,6 +110,19 @@ describe('useJobEvaluation needs-client-eval', () => {
     expect(logs).toContain('aiTraining.logEvalLocalPosted');
   });
 
+  it('runs on the custom split the server reports — its seed and ratio, not the build defaults', async () => {
+    const custom = { seed: 'custom-seed', evalRatio: 0.25 };
+    const customEvalCount = rows.filter((row) => splitOf(row, custom.seed, custom.evalRatio) === 'eval').length;
+    const { evaluate } = setup({ ok: false, code: 'engine_unavailable' }, {
+      evaluateModel: vi.fn().mockResolvedValue({ ...needsClientEval(), ...custom, evalRows: customEvalCount }),
+    });
+    await vi.waitFor(() => expect(evaluate).toHaveBeenCalled());
+    const request = (evaluate as ReturnType<typeof vi.fn>).mock.calls[0]![0];
+    expect(request.seed).toBe(custom.seed);
+    expect(request.evalRatio).toBe(custom.evalRatio);
+    expect(request.evalRows).toHaveLength(customEvalCount);
+  });
+
   it('a host without a local evaluator is told it cannot score here', async () => {
     const logs: string[] = [];
     const evaluateModel = vi.fn().mockResolvedValue(needsClientEval());

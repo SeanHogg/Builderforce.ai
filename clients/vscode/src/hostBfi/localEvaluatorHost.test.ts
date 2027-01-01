@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as os from "node:os";
 import { splitOf, type ArtifactManifest, type DatasetRow } from "@builderforce/model-artifact";
-import type { StudioLocalEvalRequest } from "@builderforce/model-studio";
+import type { StudioLocalEvalRequest } from "@builderforce/model-studio/host/engines";
 import { tenantCatalogRows, type TenantArtifactListing } from "@seanhogg/builderforce-local-inference";
 import nativeSource from "../../../../packages/bfi-node/SOURCE.json";
 import { createHostLocalEvaluator, type NativeBfiModule } from "./localEvaluatorHost";

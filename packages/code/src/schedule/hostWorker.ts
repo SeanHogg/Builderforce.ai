@@ -1,7 +1,7 @@
 /**
  * THE ONE SEAM between a package that computes in a web worker and the host that has to start it. A package says how its worker is
- * started by default; a host that may not do it that way (a VS Code webview) hands in its own. Pure of host APIs: the `new Worker(…)`
- * itself stays in the package, where a bundler finds it.
+ * started by default, and is only asked where there are workers; a host that may not do it that way (a VS Code webview) hands in its own.
+ * The `new Worker(…)` itself stays in the package, behind a `typeof window` test, where a bundler finds it.
  */
 
 /** The slice of a Worker its client uses, so a test can hand in a fake. */
@@ -21,10 +21,14 @@ export interface WorkerSeam<Worker> {
   set(spawn: (() => Worker | null) | null): void;
 }
 
+/** `own`: the package's way, never called in a runtime without `Worker`. A host's way is always asked, as it may need none. */
 export function workerSeam<Worker>(own: () => Worker | null): WorkerSeam<Worker> {
   let override: (() => Worker | null) | null = null;
   return {
-    spawn: () => (override ?? own)(),
+    spawn: () => {
+      if (override) return override();
+      return (globalThis as { Worker?: unknown }).Worker === undefined ? null : own();
+    },
     set: (spawn) => { override = spawn; },
   };
 }

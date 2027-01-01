@@ -126,11 +126,11 @@ function headerAfter({ titleWas, folderWas: _folderWas, ...sent }: SentHeader, h
 
 const HEADER_FIELDS = ['title', 'mode', 'folder'] as const;
 /**
- * Whether the board says all of `after` already. A header that says nothing of the folder (`sent`) leaves it. An old API takes one
- * that does for a change, also where it names the folder the board is in.
+ * Whether the board says all of `after` already. A header that says nothing of the folder (`sent`) leaves it. `folderCounts`:
+ * one that does is a change, also where it names the folder the board is in.
  */
-const sameHeader = (held: unknown, after: unknown, { folder }: SentHeader, oldApi: boolean): boolean =>
-  HEADER_FIELDS.every((field) => (field === 'folder' && (oldApi || folder === undefined) ? folder === undefined : (held as BoardPayload)[field] === (after as BoardPayload)[field]));
+const sameHeader = (held: unknown, after: unknown, { folder }: SentHeader, folderCounts: boolean): boolean =>
+  HEADER_FIELDS.every((field) => (field === 'folder' && (folderCounts || folder === undefined) ? folder === undefined : (held as BoardPayload)[field] === (after as BoardPayload)[field]));
 
 /** A header that gives no name and no folder, and says so: it is set on the board as it is now, and asks nobody (`importSyncedCanvasBoard`). */
 const setsModeAtMost = ({ title, titleWas, folder }: SentHeader, isCreate: boolean): boolean =>
@@ -185,8 +185,8 @@ export function createFakeBoardServer({ oldApi = false }: { oldApi?: boolean } =
     const sent = header && isCreate && header.mode === 'chat' ? { ...header, mode: undefined } : header;
     const payload = sent ? headerAfter(sent, held, oldApi) : event.payload;
     if (payload === undefined) return { status: 'rejected', detail: 'canvas_board_title_invalid' };
-    // A header that changes nothing is accepted as it stands.
-    if (sent && sameHeader(held, payload, sent, oldApi)) return { status: 'accepted', serverVersion: existing.version };
+    // A header that changes nothing is accepted as it stands. An older client that names a folder has numbered its next write on a new version.
+    if (sent && sameHeader(held, payload, sent, oldApi || sent.titleWas === undefined)) return { status: 'accepted', serverVersion: existing.version };
     existing.version += 1;
     existing.payload = payload;
     existing.deleted = isDelete;

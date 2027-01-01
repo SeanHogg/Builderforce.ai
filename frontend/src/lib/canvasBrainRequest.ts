@@ -2,7 +2,6 @@ import {
   buildComposerDirectives,
   effortProfile,
   reasoningForRun,
-  resolveBrainStream,
   toolNamed,
   toolRequestPorts,
   type BrainRunPersistence,
@@ -17,6 +16,7 @@ import {
 import type { RecallSource, RunRef } from '@builderforce/agent-run';
 import type { PrefetchPort } from '@builderforce/prefetch';
 import { brainConfig } from '@/lib/brain/runtime';
+import { worldRunStream } from '@/lib/brain/worldRunStream';
 import { guestBrainConfig } from '@/lib/brain/guestRuntime';
 import { browserOnDeviceTasks } from '@/lib/brain/onDeviceTasks';
 import { reportWebRunOutcome } from '@/lib/brain/webRunOutcome';
@@ -130,9 +130,8 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     // The canvas opts into the assembled opening (`assembleOpening`) with no fields of its own: an owner turn whose catalog can
     // change code (the build tools) then opens with the engineering standards; a clone child stays role-gated (`childLineage`).
     opening: {},
-    // Where each round trip runs is the config's: the Brain's own stream (so an unpinned, tool-free turn may be served on the
-    // browser's model first). The failover policy and the model hand-off are the stream's and the run's, never re-pinned here.
-    stream: withArcStage(input.stream ?? resolveBrainStream(config), input.arcStage),
+    // Bind the Agent World turn's inference permission before any model or tool round.
+    stream: withArcStage(input.stream ?? worldRunStream(config), input.arcStage),
     ...(input.workspaceFiles ? { workspaceFiles: input.workspaceFiles } : {}),
     ...(input.decorateEvents ? { decorateEvents: input.decorateEvents } : {}),
     persistence: {

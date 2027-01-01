@@ -23,12 +23,14 @@ import {
   createHostModelStream,
   createLocalSuccessFederation,
   createPageEngineSet,
+  NO_LOCAL_MODEL,
   streamChatCompletion,
   webStorageLocalSuccessStore,
   type BrainStreamFn,
   type BrainTransport,
   type PageEngineSet,
 } from '@seanhogg/builderforce-brain-embedded';
+import { localRuntime, parseLocalModelRef } from '@seanhogg/builderforce-local-inference';
 import { createHfModelStore } from '@seanhogg/builderforce-local-inference/model-store';
 import { apiRequest } from '../apiClient';
 import { TRANSPORT_FAILURE_STATUS } from '../errors/transportFailure';
@@ -94,7 +96,7 @@ export function browserPageEngines(): PageEngineSet {
 
 
 /** The Brain stream over `transport`, served by a model in this page first. */
-export function createBrowserLocalFirstStream(transport: BrainTransport): BrainStreamFn {
+export function createBrowserLocalFirstStream(transport: BrainTransport, constraint?: { deviceOnly: true }): BrainStreamFn {
   // Built per call, never at module load: this is called while the root layout's config
   // module initializes, which must stay free of work — so the engines are only reached
   // inside the fns below, when a call runs.
@@ -111,8 +113,8 @@ export function createBrowserLocalFirstStream(transport: BrainTransport): BrainS
     bootWebPlatformPolicy();
     return webInferencePolicyFor(signedIn());
   };
-  return createHostModelStream({
-    mode: () => resolved().mode,
+  const stream = createHostModelStream({
+    mode: () => constraint?.deviceOnly ? 'local-only' : resolved().mode,
     signedIn,
     // A model the person PINNED from the picker's on-device list (`local/bfi/…`,
     // `local/webllm/…`) arrives as the call's own `model` and runs in this page (the
@@ -123,7 +125,7 @@ export function createBrowserLocalFirstStream(transport: BrainTransport): BrainS
     // nothing moved.
     probes: () => browserPageEngines().probe(),
     // Every request that is not a page engine's own route passes straight through.
-    fetch: (input, init) => browserPageEngines().fetch(transport.fetch)(input, init),
+    fetch: (input, init) => browserPageEngines().fetch(constraint?.deviceOnly ? refuseNetwork : transport.fetch)(input, init),
     // Hybrid's pick failed and Auto answered: `WebAiSurface` says so ("Your pick X failed;
     // answered with Auto").
     onFallback: webModelFallback.report,
@@ -137,4 +139,19 @@ export function createBrowserLocalFirstStream(transport: BrainTransport): BrainS
     // project only (brain-embedded gates it; a guest never federates).
     localSuccessFederation: webLocalSuccessFederation,
   });
+  return constraint ? pageOnly(stream) : stream;
+}
+
+/** A strict choice must be executable by the page. Never silently substitute Auto. */
+function pageOnly(stream: BrainStreamFn): BrainStreamFn {
+  return async (options, handlers) => {
+    if (options.routingMode === 'byo_pool') return refuseNetwork();
+    const pin = parseLocalModelRef(options.model);
+    if (pin ? localRuntime(pin.provider).reach !== 'page' : options.modelStrict && options.model) return refuseNetwork();
+    return stream(options, handlers);
+  };
+}
+
+async function refuseNetwork(): Promise<never> {
+  throw new Error(NO_LOCAL_MODEL);
 }

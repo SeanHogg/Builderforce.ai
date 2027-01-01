@@ -8,7 +8,7 @@
   "build": "node crates/bfi-node/build.mjs [--target <rust triple>]",
   "files": {
     "index.js": "2da4f7271be7d5c4fedcdecb2f7822db685581095a0034ddd05e0ccc157512e7",
-    "index.d.ts": "c2846bea8040a59be70a298eec7be1fad7d1e4e928b5e3958980a35822ec8e50"
+    "index.d.ts": "f9b4e42b6e907d92cdac334b82afeb2aa5f04ae1e1d407498a64faeeb50efcec"
   },
   "notices": {
     "LICENSE": "15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8",

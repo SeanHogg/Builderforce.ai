@@ -27,6 +27,44 @@ describe('buildLocalEvalPlan', () => {
     for (const row of plan.trainRows) expect(splitOf(row, SEED, DEFAULT_EVAL_RATIO)).toBe('train');
   });
 
+  it('uses the split the server reports (a custom seed and ratio) instead of the build defaults', () => {
+    const custom = { seed: 'custom-seed', evalRatio: 0.25 };
+    const customEval = rows.filter((row) => splitOf(row, custom.seed, custom.evalRatio) === 'eval');
+    const plan = buildLocalEvalPlan(jsonl, SEED, customEval.length, custom);
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    expect(plan.seed).toBe(custom.seed);
+    expect(plan.evalRatio).toBe(custom.evalRatio);
+    expect(plan.evalRows).toEqual(customEval);
+    expect(plan.evalRows.length + plan.trainRows.length).toBe(rows.length);
+    for (const row of plan.evalRows) expect(splitOf(row, custom.seed, custom.evalRatio)).toBe('eval');
+    for (const row of plan.trainRows) expect(splitOf(row, custom.seed, custom.evalRatio)).toBe('train');
+  });
+
+  it('falls back per field: a reported ratio over the default seed, a reported seed over the default ratio', () => {
+    const byRatio = rows.filter((row) => splitOf(row, SEED, 0.25) === 'eval');
+    const ratioPlan = buildLocalEvalPlan(jsonl, SEED, byRatio.length, { evalRatio: 0.25 });
+    expect(ratioPlan.ok).toBe(true);
+    if (ratioPlan.ok) {
+      expect(ratioPlan.seed).toBe(SEED);
+      expect(ratioPlan.evalRatio).toBe(0.25);
+      expect(ratioPlan.evalRows).toEqual(byRatio);
+    }
+    const bySeed = rows.filter((row) => splitOf(row, 'custom-seed', DEFAULT_EVAL_RATIO) === 'eval');
+    const seedPlan = buildLocalEvalPlan(jsonl, SEED, bySeed.length, { seed: 'custom-seed' });
+    expect(seedPlan.ok).toBe(true);
+    if (seedPlan.ok) {
+      expect(seedPlan.seed).toBe('custom-seed');
+      expect(seedPlan.evalRatio).toBe(DEFAULT_EVAL_RATIO);
+      expect(seedPlan.evalRows).toEqual(bySeed);
+    }
+  });
+
+  it('still refuses when even the reported split does not match the server\u2019s count', () => {
+    const customEval = rows.filter((row) => splitOf(row, 'custom-seed', 0.25) === 'eval').length;
+    expect(buildLocalEvalPlan(jsonl, SEED, customEval + 1, { seed: 'custom-seed', evalRatio: 0.25 })).toEqual({ ok: false, code: 'split_mismatch' });
+  });
+
   it('refuses when the server counted another split (a custom seed or ratio) instead of guessing', () => {
     expect(buildLocalEvalPlan(jsonl, SEED, evalCount + 1)).toEqual({ ok: false, code: 'split_mismatch' });
     expect(buildLocalEvalPlan(jsonl, SEED, 0)).toEqual({ ok: false, code: 'split_mismatch' });

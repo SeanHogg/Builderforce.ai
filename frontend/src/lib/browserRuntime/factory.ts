@@ -10,7 +10,7 @@ import LightningFS from '@isomorphic-git/lightning-fs';
 import { slugify } from '@builderforce/creation-canvas-contract';
 import { BrowserGitClient, type GitOps, type FsLike } from './gitClient';
 import { parseProposedChanges, type CodingDeps, type RepoContext } from './coding';
-import { DEFAULT_BROWSER_MODEL, type ModelCall } from './runner';
+import { dispatchModel, type ModelCall } from './runner';
 import { runBuildGate } from './buildGate';
 import { buildCheckPort, hasTypeScript, typecheckFiles } from './siteTools';
 import { readWorkingTree, type TreeFs } from './workingTree';
@@ -83,10 +83,10 @@ export function createCodingDeps(opts: {
     apiBase: opts.apiBase,
     authHeaders: opts.authHeaders,
   });
-  const model = (opts.dispatch.model ?? '').trim() || DEFAULT_BROWSER_MODEL;
+  const target = dispatchModel(opts.dispatch.model);
 
   const propose: CodingDeps['propose'] = async ({ role, input }) => {
-    const text = await opts.callModel({ model, prompt: codingPrompt(role, input) });
+    const text = await opts.callModel({ ...target, prompt: codingPrompt(role, input) });
     return parseProposedChanges(text, { fallbackBranch: `agentHost/${slug(input)}` });
   };
 

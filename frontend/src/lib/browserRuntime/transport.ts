@@ -2,14 +2,14 @@
  * Concrete BrowserRuntimeTransport backed by the BuilderForce API.
  *
  *  - claim()     → POST /api/agent-runtime/claim
- *  - callModel() → POST /v1/chat/completions   (the user's own model via gateway)
+ *  - callModel() → the shared Web model stream for prose and coding
  *  - report()    → POST /api/agent-runtime/:id/result   (drives autonomous advance)
  *
  * The HTTP primitive is injected (defaults to the app's authenticated apiRequest)
  * so this is unit-testable with a fake — and so the same transport works in a
  * in-browser runtime or a plain tab.
  */
-import { resolveBrainStream } from '@seanhogg/builderforce-brain-embedded';
+import { resolveBrainStream, type BrainStreamFn } from '@seanhogg/builderforce-brain-embedded';
 import { apiRequest } from '../apiClient';
 import type { BrowserRuntimeTransport, ClaimedDispatch, ModelCall } from './runner';
 import type { ToolCall } from './workerMessages';
@@ -47,8 +47,27 @@ export function toolCallsOf(res: ChatCompletionResponse): ToolCall[] {
     .map((c, i) => ({ id: c.id ?? `call_${i}`, name: c.function!.name!, arguments: c.function?.arguments ?? '{}' }));
 }
 
-export function createBrowserAgentTransport(deps: { request?: RequestFn } = {}): BrowserRuntimeTransport {
-  const request: RequestFn = deps.request ?? ((path, opts) => apiRequest(path, opts));
+const browserStream: BrainStreamFn = async (options, handlers) => {
+  const { brainConfig } = await import('@/lib/brain/runtime');
+  return resolveBrainStream(brainConfig)(options, handlers);
+};
+
+async function completeText(stream: BrainStreamFn, call: ModelCall): Promise<string> {
+  const result = await stream({
+    messages: [{ role: 'user', content: call.prompt }],
+    ...(call.auto ? {} : { model: call.model, modelStrict: true }),
+  });
+  if (!result.text.trim() || result.toolCalls.length || result.finishReason === 'length') {
+    throw new Error('Incomplete browser model completion.');
+  }
+  return result.text;
+}
+
+/** An isolated HTTP client must never open the signed-in page's stream. */
+export function createBrowserAgentTransport({
+  request: client, stream = client ? undefined : browserStream,
+}: { request?: RequestFn; stream?: BrainStreamFn } = {}): BrowserRuntimeTransport {
+  const request: RequestFn = client ?? ((path, opts) => apiRequest(path, opts));
 
   return {
     async claim(): Promise<ClaimedDispatch | null> {
@@ -65,6 +84,7 @@ export function createBrowserAgentTransport(deps: { request?: RequestFn } = {}):
     },
 
     async callModel(call: ModelCall): Promise<string> {
+      if (stream) return completeText(stream, call);
       const res = await request<ChatCompletionResponse>('/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -80,12 +100,7 @@ export function createBrowserAgentTransport(deps: { request?: RequestFn } = {}):
       return content;
     },
 
-    // Use the same authenticated gateway stream as other web runs. The injected
-    // HTTP client is for isolated queue clients and must never open a real stream.
-    ...(!deps.request ? { stream: async (options, handlers) => {
-      const { brainConfig } = await import('@/lib/brain/runtime');
-      return resolveBrainStream(brainConfig)(options, handlers);
-    } } : {}),
+    stream,
 
     async report(dispatchId, result): Promise<void> {
       await request(`/api/agent-runtime/${encodeURIComponent(dispatchId)}/result`, {

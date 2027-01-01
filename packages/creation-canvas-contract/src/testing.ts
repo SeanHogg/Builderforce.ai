@@ -90,6 +90,11 @@ const OLDER_CLIENT_CASES: readonly BoardHeaderCase[] = [
     writes: [...NAMED_SINCE, create({ title: UNNAMED_SESSION }, TAKEN), update({ title: 'Mine' }, 1, STALE)],
     stored: THEIRS,
   },
+  {
+    name: 'from an older client, a header in a folder makes a version also when it changes nothing, and the name queued on that version is accepted',
+    writes: [create({ title: 'Budget', folder: 'Work' }), update({ title: 'Budget', mode: 'chat', folder: 'Work' }), update({ title: 'Plans', mode: 'chat', folder: 'Work' }, 2)],
+    stored: { version: 3, title: 'Plans', mode: 'chat', folder: 'Work' },
+  },
 ];
 
 /** A change that gives a name says which one it takes the place of (`titleWas`): a name its writer never saw is never replaced. */
@@ -242,7 +247,7 @@ export const BOARD_HEADER_CASES: readonly BoardHeaderCase[] = [
   },
   {
     name: 'a header that changes nothing makes no version, in a folder either',
-    writes: [create({ title: 'Budget', folder: 'Work' }), update({ title: 'Budget' }), update({ title: 'Budget', folder: 'Work' })],
+    writes: [create({ title: 'Budget', folder: 'Work' }), update({ title: 'Budget', titleWas: 'Budget' }), update({ title: 'Budget', titleWas: 'Budget', folder: 'Work', folderWas: 'Work' })],
     stored: { version: 1, title: 'Budget', mode: 'chat', folder: 'Work' },
     before: { answers: ['accepted', 'accepted', 'accepted'], stored: { version: 2, title: 'Budget', mode: 'chat' } },
   },

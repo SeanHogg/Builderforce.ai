@@ -17,7 +17,7 @@ import * as path from "node:path";
 import nativeSource from "../../../../packages/bfi-node/SOURCE.json";
 import { loadNativeBfi, nativeAddonPath } from "@builderforce/agent-tools/node-bfi-host";
 import type { ArtifactManifest } from "@builderforce/model-artifact";
-import type { StudioLocalEvaluator } from "@builderforce/model-studio";
+import type { StudioLocalEvaluator } from "@builderforce/model-studio/host/engines";
 import { addonFileName, loadBfiNode } from "@seanhogg/bfi-node";
 import type { LocalCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { createBfiEvalEngine, createLocalModelEvaluator, type BfiEngineLike, type LocalEvalStore } from "./localEvaluator";

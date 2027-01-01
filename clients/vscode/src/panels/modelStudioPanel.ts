@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import type { DatasetRow } from "@builderforce/model-artifact";
-import type { StudioLocalEvalOutcome, StudioLocalEvalRequest, StudioLocalEvaluator } from "@builderforce/model-studio";
+import type { StudioLocalEvalOutcome, StudioLocalEvalRequest, StudioLocalEvaluator } from "@builderforce/model-studio/host/engines";
 import { activeWorkspaceRole, getTenantJwt, onSessionChange } from "../bfApi";
 import { getBaseUrl, getWebBaseUrl, SECRET_KEY } from "../gateway/gateway";
 import { authLabels } from "../auth/authLabels";

@@ -1,5 +1,5 @@
 /** The `bfi` module as a page engine sees it (PRD 34 §3.1): the wasm package's face, and the native addon's. */
-import type { ExpertSizes, LocalBackend, LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
+import type { EngineFitReport, ExpertSizes, LocalBackend, LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import type { BfiLoadFallback } from './bfiCpuRetry';
 import type { BfiLoadOptions } from './bfiKvPlan';
 
@@ -68,6 +68,16 @@ export interface BfiEngineStatic {
   /** What the experts of the model file at `path` take, from its header, and the context of a CPU load with `kvDtype`
    *  (default f32); null for a model without experts. A native addon only, and not in an older one. */
   expertSizes?(path: string, options?: { kvDtype?: 'f32' | 'q8_0' }): Promise<ExpertSizes | null>;
+  /** The load's own memory plan of the model file at `path` (`bfi-node` `BfiEngine.fit`), from its header: the
+   *  weights (a `loraAdapter` read from `dir` merged in, its F32 growth counted), the served context's K/V cache
+   *  and recurrent state, the working set, a draft, and where the experts go. The CPU backend's plan (`device`):
+   *  it says nothing of a GPU allocation. A native addon only, and not in one of interface 4 or older. */
+  fit?(
+    path: string,
+    options?: Pick<BfiLoadOptions, 'kvDtype' | 'kvBudgetBytes' | 'expertMemory'> & {
+      loraAdapter?: { dir: string; architecture?: string };
+    },
+  ): Promise<EngineFitReport>;
 }
 
 export interface BfiModule {

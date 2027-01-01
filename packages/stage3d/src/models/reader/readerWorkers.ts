@@ -33,7 +33,7 @@ export const READERS = 3;
 const KEPT_MS = 5_000;
 
 /** By default the package's own worker, in the form a bundler finds (the constructor has to be written out here, behind `typeof window`). Null where there is none. */
-const seam = workerSeam<ReaderWorker>(() => (typeof window !== 'undefined' && typeof Worker !== 'undefined'
+const seam = workerSeam<ReaderWorker>(() => (typeof window !== 'undefined'
   ? new Worker(new URL('./modelReader.worker.ts', import.meta.url), { type: 'module', name: 'model-reader' }) as unknown as ReaderWorker
   : null));
 const resting = new Map<ReaderWorker, ReturnType<typeof setTimeout>>();

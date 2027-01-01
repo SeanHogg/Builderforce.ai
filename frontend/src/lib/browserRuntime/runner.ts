@@ -1,8 +1,8 @@
 /**
  * Browser agent runner — the portable, transport-injected agent loop that runs
  * INSIDE the browser tab (the PWA / in-browser runtime). It claims a pending `browser`
- * dispatch from the platform, runs the agent step against the user's OWN model
- * (the LLM call routes through the BuilderForce gateway), and reports the
+ * dispatch from the platform, runs the agent step through the configured model
+ * transport, and reports the
  * terminal result — which drives autonomous swimlane advancement server-side.
  *
  * Pure orchestration with an injected {@link BrowserRuntimeTransport}; the
@@ -51,12 +51,19 @@ export interface RunHandlers extends WorkerPorts {
 export interface ModelCall {
   model: string;
   prompt: string;
+  /** Only legacy transports need the fallback id. Shared streams leave Auto unpinned. */
+  auto?: true;
+}
+
+export function dispatchModel(model: string | null): Pick<ModelCall, 'model' | 'auto'> {
+  const pin = model?.trim();
+  return pin ? { model: pin } : { model: DEFAULT_BROWSER_MODEL, auto: true };
 }
 
 export interface BrowserRuntimeTransport {
   /** Claim the next pending browser dispatch for this worker, or null if none. */
   claim(): Promise<ClaimedDispatch | null>;
-  /** Run one model completion through the gateway with the agent's own model. */
+  /** Run one prose or coding completion under the host's model policy. */
   callModel(call: ModelCall): Promise<string>;
   stream?: WorkerPorts['stream'];
   /** One model turn that may call tools — what the tool loop drives. Optional: a transport without it runs prose-only. */
@@ -119,11 +126,10 @@ export async function runOnce(
     }
   }
 
-  const model = (dispatch.model ?? '').trim() || DEFAULT_BROWSER_MODEL;
   const prompt = taskText(dispatch);
 
   try {
-    const output = await reason(transport, handlers, model, prompt, dispatch, measure);
+    const output = await reason(transport, handlers, prompt, dispatch, measure);
     await reportReasoning({ status: 'completed', output });
     return 'completed';
   } catch (err) {
@@ -139,16 +145,17 @@ export async function runOnce(
  * The reasoning step: a tool loop when there are tools and the transport speaks tool
  * calls, else (or when the model turns tools down) one prose completion.
  */
-async function reason(transport: BrowserRuntimeTransport, handlers: RunHandlers, model: string, prompt: string, dispatch: ClaimedDispatch, measure?: WorkflowMeasure): Promise<string> {
+async function reason(transport: BrowserRuntimeTransport, handlers: RunHandlers, prompt: string, dispatch: ClaimedDispatch, measure?: WorkflowMeasure): Promise<string> {
+  const target = dispatchModel(dispatch.model);
   // A prose completion is one model turn too: timed as such when the run is measured.
   const prose = (): Promise<string> =>
-    measureWorkflow(measure?.sink, { ...measure?.scope, entryPoint: BROWSER_WORKER_ENTRY, step: 0, operation: 'model_request' }, 'kernel', () => transport.callModel({ model, prompt }));
+    measureWorkflow(measure?.sink, { ...measure?.scope, entryPoint: BROWSER_WORKER_ENTRY, step: 0, operation: 'model_request' }, 'kernel', () => transport.callModel({ ...target, prompt }));
   const { tools } = handlers;
   const stream = handlers.stream ?? transport.stream;
   if (!tools || (!stream && !transport.callModelTurn)) return prose();
   try {
-    return await runWithTools(transport.callModelTurn?.bind(transport), tools, model, prompt, measure, {
-      ...handlers, stream, role: dispatch.role, strict: !!dispatch.model?.trim(), runKey: `browser-worker:${dispatch.dispatchId}`,
+    return await runWithTools(transport.callModelTurn?.bind(transport), tools, target.model, prompt, measure, {
+      ...handlers, stream, role: dispatch.role, strict: !target.auto, runKey: `browser-worker:${dispatch.dispatchId}`,
     });
   } catch (error) {
     if (!isToolsUnsupported(error)) throw error;

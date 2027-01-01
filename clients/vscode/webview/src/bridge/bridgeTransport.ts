@@ -65,8 +65,15 @@ const pending = new Map<string, Pending>();
  *  down mid-flight) would otherwise leak its promise + Map entry for the life of the
  *  webview. Reject + evict after this long so nothing accumulates. Generous, so a
  *  legitimately slow round-trip (a file picker the user leaves open, a slow tool)
- *  still resolves normally. */
+ *  still resolves normally. A request whose host job can outrun this budget overrides
+ *  it per call (`BridgeRequestOptions.timeoutMs`) — the budget itself stays shared. */
 const REQUEST_TIMEOUT_MS = 300_000;
+
+/** Per-request overrides; absent ⇒ the shared budget above. */
+export interface BridgeRequestOptions {
+  /** How long THIS request may wait for its answer (a legitimately long host job, e.g. a local evaluation). */
+  timeoutMs?: number;
+}
 
 /** Reject + evict a pending entry (timeout / teardown), clearing its timer. */
 function settlePending(id: string, error: Error): void {
@@ -80,10 +87,10 @@ function settlePending(id: string, error: Error): void {
 /** Request/response round-trip to the host (resolved by a matching `response`).
  *  Same typed vocabulary as {@link post} — a request nobody answers hangs until the
  *  timeout below, which is a slower and more confusing version of the same bug. */
-export function request<T = unknown>(type: HostMessageType, payload?: Record<string, unknown>): Promise<T> {
+export function request<T = unknown>(type: HostMessageType, payload?: Record<string, unknown>, options?: BridgeRequestOptions): Promise<T> {
   const id = nextId('r');
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => settlePending(id, requestTimeoutError(type)), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => settlePending(id, requestTimeoutError(type)), options?.timeoutMs ?? REQUEST_TIMEOUT_MS);
     pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
     api.postMessage(envelope(payload, { type, id }));
   });

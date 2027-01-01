@@ -9,10 +9,10 @@ const h = vi.hoisted(() => {
     nodes: [] as TestNode[], edges: [], setEdges: () => undefined,
     setNodes: (next: (current: TestNode[]) => TestNode[]) => { board.nodes = next(board.nodes); },
   };
-  return { board, apiRequest: vi.fn(), setNotice: vi.fn(), session: { sessionId: '', persistence: 'server', requireAccount: () => undefined } };
+  return { board, createProject: vi.fn(async () => ({ id: 7, name: 'Site' })), apiRequest: vi.fn(), setNotice: vi.fn(), session: { sessionId: '', persistence: 'server', requireAccount: () => undefined } };
 });
 vi.mock('@/lib/apiClient', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/apiClient')>()), apiRequest: h.apiRequest }));
-vi.mock('@/lib/api', () => ({ createProject: async () => ({ id: 7, name: 'Site' }) }));
+vi.mock('@/lib/api', () => ({ createProject: h.createProject }));
 vi.mock('@/lib/siteApi', () => ({ publishSite: async () => ({ url: 'https://s', pathUrl: 'https://p', subdomain: 's', assetCount: 1, totalBytes: 1, versionToken: 'v' }) }));
 vi.mock('@/components/ConfirmProvider', () => ({ useConfirm: () => async () => true }));
 vi.mock('@/i18n/useErrorMessage', () => ({ useErrorText: () => String }));
@@ -62,6 +62,20 @@ it('regression: after a sign-out the publish is not left busy, and nobody is tol
   expect(h.setNotice).not.toHaveBeenCalled();
   // Neither the link, nor an outcome, nor a failure report.
   expect(requests()).toEqual([]);
+});
+
+it('regression: a session that stops being held while the project is created does not hold up the publish', async () => {
+  h.session.sessionId = 'lost';
+  noteSessionHeld('lost', true);
+  h.createProject.mockImplementationOnce(async () => { noteSessionHeld('lost', false); return { id: 7, name: 'Site' }; });
+  const { result } = renderHook(() => useCanvasPublishing());
+  act(() => result.current.publishWebsite('w1'));
+  await waitFor(() => expect(siteStatus()).toBe('Published'));
+  const links = () => requests().filter((path) => path.endsWith('/lost/projects'));
+  expect(links()).toHaveLength(0);
+  act(() => noteSessionHeld('lost', true));
+  await settled();
+  expect(links()).toHaveLength(1);
 });
 
 it('a link that fails on its own is still reported', async () => {

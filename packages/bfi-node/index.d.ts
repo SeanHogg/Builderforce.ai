@@ -112,6 +112,59 @@ export interface BfiLoraAdapter {
   architecture?: string;
 }
 
+/** What one model file takes in a CPU `load` on this machine (`BfiEngine.fit`), every figure the
+ *  load's own: the weights as they are held, the served context's K/V cache and recurrent state,
+ *  the working set (and what a step holds beside it, for a model with experts or only recurrent
+ *  layers), a merged LoRA adapter's file bytes and F32 merge growth, and a draft model's
+ *  expected share. `device` names the backend the plan is for: it says nothing of a GPU
+ *  allocation. `unknowns` names what could not be derived exactly. */
+export interface BfiFitReport {
+  /** The backend the plan is for (`cpu`). */
+  device: string;
+  /** The file's model family (`general.architecture`). */
+  architecture?: string;
+  /** The K/V cache type the plan sizes with. */
+  kvDtype: 'f16' | 'f32' | 'q8_0';
+  /** `needBytes` is under `budgetBytes` and the served context is not 0. */
+  fits: boolean;
+  /** What the model takes: weights (adapter merge growth included), K/V, state, working set and draft. */
+  needBytes: number;
+  /** The most this host lets a CPU load keep (`support().backends.cpu.maxMemoryBytes`). */
+  budgetBytes: number;
+  /** The context a CPU load with the options given serves on this machine. */
+  contextTokens: number;
+  breakdown: {
+    /** The weights as they are held in memory, without the adapter's merge growth. */
+    weightsBytes: number;
+    kvCacheBytes: number;
+    recurrentStateBytes: number;
+    workingSetBytes: number;
+    /** What a step holds beside the working set (models with experts or only recurrent layers). */
+    stepBytes: number;
+    /** The adapter's safetensors, held while it merges (present with `loraAdapter`). */
+    loraAdapterBytes?: number;
+    /** The F32 growth of the merged targets over the packed weights (present with `loraAdapter`). */
+    loraMergeBytes?: number;
+    /** What a `draftModel` is expected to take (present with one). */
+    draftBytes?: number;
+  };
+  /** Present for a mixture-of-experts model: the sizes of `BfiExpertSizes`, and where a load with
+   *  the options given puts them — all in `memory`, read from `disk` through `budgetBytes`, or
+   *  `refused` when not even the least they run in fits. */
+  experts?: {
+    totalBytes: number;
+    memoryBytes: number;
+    tokenBytes: number;
+    minBudgetBytes: number;
+    placement: 'memory' | 'disk' | 'refused';
+    budgetBytes?: number;
+  };
+  /** Why it does not fit, when it does not (the load's own refusal wording). */
+  detail?: string;
+  /** What the plan could not derive exactly (never silently estimated). */
+  unknowns: string[];
+}
+
 /** A `draftModel`'s outcome: loaded, or refused (`refused` starts `draft_vocab_mismatch:` when its
  *  vocabulary is not the target's, `gpu_out_of_memory:` when the GPU had no room left for it,
  *  `load_failed:` when its stream was bad). Never a failed load. */
@@ -288,6 +341,20 @@ export declare class BfiEngine {
    *  `load` will get: `contextTokens` and `stepBytes` depend on it. A value that `load` ignores is
    *  ignored here too. Not in `bfi-web`. */
   static expertSizes(path: string, options?: Pick<BfiLoadOptions, 'kvDtype'>): Promise<BfiExpertSizes | null>;
+  /** The load's own memory plan of the model file at `path` (`BfiFitReport`), the first one of a
+   *  model in several parts, for a CPU load on this machine with `options`. Reads headers only,
+   *  and opens no device. `loraAdapter` here is `{ dir, architecture? }`: the adapter's folder
+   *  (`adapter_config.json` and `adapter_model.safetensors` are read from it) — declared without
+   *  `dir`, its file bytes count and its merge growth is an `unknowns` entry. Rejects with
+   *  `load_failed:` for a file or header the load cannot take, `adapter_refused:` for an adapter
+   *  the base refuses. The CPU backend's plan: it says nothing of a GPU allocation. Not in
+   *  `bfi-web`. An addon of interface 4 or older has no `fit`. */
+  static fit(
+    path: string,
+    options?: Pick<BfiLoadOptions, 'kvDtype' | 'kvBudgetBytes' | 'expertMemory' | 'draftModel'> & {
+      loraAdapter?: { dir: string; architecture?: string };
+    },
+  ): Promise<BfiFitReport>;
   /** Where the loaded model runs; before a load and after `unload`, the backend `create` opened.
    *  On an `auto` engine it can change with every `load` (see `BfiModelInfo.fallback`), so read
    *  it after the load, not once. */

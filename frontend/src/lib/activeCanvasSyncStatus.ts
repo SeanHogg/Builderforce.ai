@@ -93,8 +93,9 @@ export function noteSessionHeld(sessionId: string, held: boolean): void {
 export const isSessionHeld = (sessionId: string): boolean => !waiting.has(sessionId);
 
 /**
- * Runs `send` now, or once the server holds the session. Settles as `send` does. One that waited is sent only as the person, and in
- * the workspace, it was written by; otherwise it is dropped and rejects with {@link SessionChangedError}.
+ * Runs `send` now, and settles as it does, or keeps it until the server holds the session. One that is kept settles only when the
+ * session is held or the person signs out, and neither may come: nothing a person sees as busy may wait for it (`isSessionHeld`). It is
+ * sent only as the person, and in the workspace, it was written by; otherwise it is dropped and rejects with {@link SessionChangedError}.
  */
 export function whenSessionHeld<T>(sessionId: string, send: () => Promise<T>): Promise<T> {
   const queued = waiting.get(sessionId);

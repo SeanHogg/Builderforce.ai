@@ -40,13 +40,15 @@ import {
   type EvaluationDecision,
   type EvaluationRecord,
 } from "@builderforce/model-artifact";
+// The narrow subpaths, never the package barrel: the extension host's tsc has no JSX and no React,
+// and the barrel re-exports the Studio's TSX (`contracts/modelStudioPeers.test.ts`).
+import type { ClientEvalPost } from "@builderforce/model-studio/client";
 import type {
-  ClientEvalPost,
   StudioLocalEvalOutcome,
   StudioLocalEvalRefusal,
   StudioLocalEvalRequest,
   StudioLocalEvaluator,
-} from "@builderforce/model-studio";
+} from "@builderforce/model-studio/host/engines";
 import type { LocalCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { messageOf } from "../shared/messageOf";
 

@@ -15,8 +15,10 @@ const NO_OBJECTS: readonly string[] = [];
  */
 export function placeCalls<W extends Pick<WorldState, "agents" | "asks">>(world: W, placeOf: CallPlace): W {
   let moved = false;
+  // The last one each agent waits for: this runs for every event of a stream, whatever the number of agents and questions.
+  const asked = new Map(world.asks.filter(({ tool }) => tool).map((ask) => [ask.agentId, ask]));
   const agents = world.agents.map((agent) => {
-    const call = agent.state === "waiting" ? world.asks.filter(({ agentId, tool }) => agentId === agent.id && tool).at(-1) : agent.state === "executing" ? agent : undefined;
+    const call = agent.state === "waiting" ? asked.get(agent.id) : agent.state === "executing" ? agent : undefined;
     const focus = call?.tool ? placeOf(call.tool, call.objects ?? NO_OBJECTS) : undefined;
     if (!focus || focus === agent.focus) return agent;
     moved = true;

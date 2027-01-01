@@ -19,15 +19,13 @@ export type WorkerLike = HostWorker<WorkerIn, WorkerOut, Transferable>;
 /** Builds the worker, or returns null when this runtime has none. Throws when it has one it cannot start. */
 export type Spawn = () => WorkerLike | null;
 
-/** The package's own worker, in the statically bundled form. Null where there is none (a server render, jsdom). */
-export function spawnComputeWorker(): WorkerLike | null {
-    if (typeof window !== 'undefined' && typeof Worker !== 'undefined') {
+/** By default the package's own worker, in the statically bundled form. Null in a server render; the seam answers for a runtime without `Worker`. */
+const seam = workerSeam<WorkerLike>(() => {
+    if (typeof window !== 'undefined') {
         return new Worker(new URL('./graphCompute.worker.ts', import.meta.url), { type: 'module', name: 'kg-compute' }) as unknown as WorkerLike;
     }
     return null;
-}
-
-const seam = workerSeam<WorkerLike>(spawnComputeWorker);
+});
 
 /** The factory in effect: the host's, else the package's own. Read at every spawn, so a client built earlier picks a later one up on its next. */
 export const currentSpawn: Spawn = seam.spawn;
